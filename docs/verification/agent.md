@@ -669,6 +669,7 @@ Local fixtures:
 - Use `vi.waitFor` for work that needs no time to pass.
 - When two steps must happen at different instants, pass time between them.
 - The clock also runs each Personal Agent alarm that becomes due, for the Owners that the test added, and never while another job of that agent runs.
+- At the start and at the end of each test, the clock silences each Personal Agent that exists: its alarm does nothing from then on. Without this, workerd fires the real alarm of an earlier test's Owner when real time passes a fake date (`test/fake-clock.test.ts`). A later test of the same file must not depend on an alarm of that Owner.
 - `vi.useFakeTimers()` alone cannot do this: workerd refuses a timer callback that runs outside the Durable Object that set it, so `test/fake-timers.ts` fakes `Date` with Vitest and runs each `setTimeout` callback in its own context.
 - `scheduler.wait` stays on real time.
 - The `control` Eval test starts its Worker in another process, which no fake clock reaches, so it sets the Quiet Gap of the eval Worker to 0 (`EVAL_BURST_QUIET_MILLIS`).
