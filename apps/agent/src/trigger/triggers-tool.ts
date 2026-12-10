@@ -1,5 +1,5 @@
 import type { JSONValue } from "ai";
-import { DateTime, Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
 import type { CallClass } from "../approval/call-class.ts";
@@ -10,7 +10,6 @@ import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { callRefusalOf } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
-import { markUntrustedContent } from "../notes/note.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
@@ -40,6 +39,10 @@ import type {
   WatchDraft,
   WatchTurn,
 } from "./watch-drafts.ts";
+import { labelForModel, listWatches, liveStateOf } from "./watch-listing.ts";
+
+export const notConnectedWatchMessage = (service: string) =>
+  `${service} is not connected, so the watch stays paused. Code adds a button to connect it after your reply. Tell the Owner to tap it and then to ask again.`;
 
 export const alreadyRunningWatchMessage =
   "This watch already runs. Tell the Owner that it goes on. Nothing changed.";
@@ -87,7 +90,12 @@ type Target =
       readonly draft: WatchDraft;
     }
   | {
-      readonly op: "pause" | "resume" | "stop";
+      readonly op: "resume";
+      readonly trigger: StoredTrigger;
+      readonly signInId: string | undefined;
+    }
+  | {
+      readonly op: "pause" | "stop";
       readonly trigger: StoredTrigger;
     };
 
@@ -113,14 +121,29 @@ const watchOf = Effect.fnUntraced(function* watchOf(
     : trigger.value;
 });
 
-const liveStateOf = Effect.fnUntraced(function* liveStateOf({
-  state,
-  endsAt,
-}: StoredTrigger) {
-  const now = DateTime.formatIso(yield* DateTime.now);
-  return (state === "active" || state === "paused") && endsAt <= now
-    ? "ended"
-    : state;
+const resumeTargetOf = Effect.fnUntraced(function* resumeTargetOf(
+  { mcp }: TriggerToolServices,
+  { eventId }: WatchTurn,
+  trigger: StoredTrigger
+) {
+  if ((yield* liveStateOf(trigger)) === "active") {
+    return yield* new ToolFailed({ message: alreadyRunningWatchMessage });
+  }
+  const connection = trigger.read?.connection;
+  if (connection !== undefined && mcp.states.get(connection) !== "ready") {
+    yield* mcp.requestConnect(eventId, connection).pipe(Effect.orDie);
+    return yield* new ToolFailed({
+      message: notConnectedWatchMessage(
+        watchedServiceOf(mcp.catalog, connection).name
+      ),
+    });
+  }
+  return {
+    op: "resume",
+    trigger,
+    signInId:
+      connection === undefined ? undefined : mcp.signIns.get(connection),
+  } satisfies Target;
 });
 
 const targetOfCall = Effect.fnUntraced(function* targetOfCall(
@@ -155,8 +178,8 @@ const targetOfCall = Effect.fnUntraced(function* targetOfCall(
       }),
     } satisfies Target;
   }
-  if (call.op === "resume" && (yield* liveStateOf(trigger)) === "active") {
-    return yield* new ToolFailed({ message: alreadyRunningWatchMessage });
+  if (call.op === "resume") {
+    return yield* resumeTargetOf(services, turn, trigger);
   }
   return { op: call.op, trigger } satisfies Target;
 });
@@ -208,42 +231,6 @@ const cardOfTarget = Effect.fnUntraced(function* cardOfTarget(
       return Option.none();
     }
   }
-});
-
-const labelForModel = ({ label, trustLevel }: StoredTrigger) =>
-  trustLevel === "untrusted" ? markUntrustedContent(label) : label;
-
-const whenForModel = ({ whenLine, trustLevel }: StoredTrigger) =>
-  trustLevel === "untrusted" ? markUntrustedContent(whenLine) : whenLine;
-
-const listWatches = Effect.fnUntraced(function* listWatches(
-  { triggers, condition, mcp }: TriggerToolServices,
-  includeStopped: boolean
-) {
-  const timeZone = yield* condition.timeZone;
-  return {
-    watches: yield* Effect.forEach(
-      yield* includeStopped ? triggers.listEveryWatch : triggers.listWatches,
-      (trigger) =>
-        liveStateOf(trigger).pipe(
-          Effect.map((state) => ({
-            watchId: trigger.triggerId,
-            label: labelForModel(trigger),
-            when: whenForModel(trigger),
-            lastDay: endDayText(trigger, timeZone),
-            state,
-            ...(trigger.read === undefined
-              ? {}
-              : {
-                  service: watchedServiceOf(
-                    mcp.catalog,
-                    trigger.read.connection
-                  ).name,
-                }),
-          }))
-        )
-    ),
-  };
 });
 
 const watchingNow = Effect.fnUntraced(function* watchingNow(
@@ -305,7 +292,7 @@ const runTarget = Effect.fnUntraced(function* runTarget(
     }
     case "resume": {
       yield* approvedTrustLevelOf(call);
-      return (yield* triggers.resume(target.trigger.triggerId))
+      return (yield* triggers.resume(target.trigger.triggerId, target.signInId))
         ? yield* watchingNow(services, target.trigger)
         : yield* new ToolFailed({ message: changedSinceCardMessage });
     }
@@ -354,6 +341,9 @@ const targetStateOf = (target: Target) =>
     ? {
         version: target.trigger.version,
         stopped: target.trigger.state === "stopped",
+        ...(target.op === "resume" && target.signInId !== undefined
+          ? { signInId: target.signInId }
+          : {}),
       }
     : undefined;
 
@@ -388,7 +378,7 @@ export const triggersTool = (
 - script: a condition Script. Code stores it and runs it with no model: after each change of the sources, or after each read. It declares async function run(api) and returns { values: matches }. For sources, api is the api of ${runScriptToolName}. For read, api.readResult is { text, data }: the text of the result, and the parsed JSON or null; throw an Error when the result does not have the shape you expect, so that a bad answer is never read as nothing. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of the item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
 - list {includeStopped?}: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop. includeStopped: true also gives the stopped ones, only to forget them.
 - pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
-- resume {watchId}: a paused or ended watch runs again.
+- resume {watchId}: a paused or ended watch runs again. A watch that code paused shows pausedBecause. After a new connection of its service, resume it. When its check stopped working, use change with a new script, and give read again for a service.
 - change {watchId, label?, when?, sources?, read?, script?, endDay?}: give only what changes. Change the script when the condition changes.
 - set_up, resume, and change ask the Owner with a card. Nothing new runs before the tap.`,
       inputSchema: TriggersInput,

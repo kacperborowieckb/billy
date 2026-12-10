@@ -6,8 +6,10 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerChannelConversation } from "../personal-agent/owner-channel-conversation.ts";
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { stillPausedWatchesText } from "../trigger/trigger-text.ts";
+import { Triggers } from "../trigger/triggers.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
-import type { McpCatalog } from "./mcp-catalog.ts";
+import type { McpCatalog, McpCatalogEntry } from "./mcp-catalog.ts";
 import { McpConnections, McpConnectionStateSchema } from "./mcp-connections.ts";
 import {
   mcpDefinitionDriftsOf,
@@ -99,7 +101,7 @@ export const connectedMessageOf = (
     : `Connected ${displayName} (account ${accountLabel})`;
 
 const announceConnected = Effect.fnUntraced(function* announceConnected(
-  displayName: string,
+  { catalogId, displayName }: McpCatalogEntry,
   accountLabel: string | undefined
 ) {
   const channel = yield* Channel;
@@ -109,9 +111,18 @@ const announceConnected = Effect.fnUntraced(function* announceConnected(
   if (conversation === undefined) {
     return;
   }
+  const paused = (yield* (yield* Triggers).listWatches).filter(
+    ({ pausedFor, read }) =>
+      read?.connection === catalogId &&
+      (pausedFor === "lost_access" || pausedFor === "account_changed")
+  );
+  const connected = connectedMessageOf(displayName, accountLabel);
   yield* channel.send({
     conversationId: conversation.conversationId,
-    text: connectedMessageOf(displayName, accountLabel),
+    text:
+      paused.length === 0
+        ? connected
+        : `${connected}\n${stillPausedWatchesText(paused.map(({ label }) => label))}`,
   });
 });
 
@@ -166,6 +177,7 @@ export const receiveMcpConnected = Effect.fnUntraced(
           yield* connections.replaceTools(catalogId, tools);
           yield* recordMcpDefinitionDrifts(drifts);
           yield* changeMcpConnectionState(catalogId, "ready");
+          yield* connections.recordSignIn(catalogId, completionId);
           yield* journal.append({
             _tag: "McpConnectionAdded",
             eventId,
@@ -183,7 +195,7 @@ export const receiveMcpConnected = Effect.fnUntraced(
       return;
     }
     yield* mcpToolCatalogLog(entry, tools);
-    yield* announceConnected(entry.displayName, accountLabel).pipe(
+    yield* announceConnected(entry, accountLabel).pipe(
       Effect.catchCause((cause) =>
         Effect.logWarning("The Connected message was not sent", cause)
       )

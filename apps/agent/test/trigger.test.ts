@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { agentOf, approvalsOf } from "./mcp-approval-flow.ts";
+import { agentOf, approvalsOf, press } from "./mcp-approval-flow.ts";
 import {
   countOf,
   localClockMinutesAgo,
@@ -162,6 +162,81 @@ async function run(api) {
       expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
       expect(await countOf(ownerId, "trigger_fires")).toBe(1);
       expect(await traceResultsOf(ownerId)).toContain("trigger_check_failed");
+    }
+  );
+
+  it(
+    "pauses with OK when a watched Tracker is deleted",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await ownerWithRoutine(4110);
+      const [tracker] = await sqlIn<{ tracker_id: string }>(
+        ownerId,
+        "SELECT tracker_id FROM trackers"
+      );
+      await startWatch(4110, ownerId, {
+        ...setUpInput,
+        sources: { trackerIds: [tracker?.tracker_id ?? ""] },
+        script: "async function run() { return { values: [] }; }",
+      });
+
+      await sqlIn(ownerId, "DELETE FROM trackers");
+      await ringAlarm(ownerId);
+      await ringAlarm(ownerId);
+
+      const line =
+        'I stopped watching "Invoices": a Tracker it watches was deleted.';
+      await vi.waitFor(() => expect(sentTexts()).toContain(line));
+      expect(
+        JSON.stringify(fakeTelegram.sent.at(-1)?.body.reply_markup)
+      ).toContain('"OK"');
+      const [watch] = await sqlIn<{ state: string; trigger_id: string }>(
+        ownerId,
+        "SELECT state, trigger_id FROM triggers"
+      );
+      expect(watch?.state).toBe("paused");
+
+      await press(4110, `undo:n${watch?.trigger_id ?? ""}`, 1);
+      await vi.waitFor(async () => {
+        const [pressed] = await sqlIn<{ paused_for: string | null }>(
+          ownerId,
+          "SELECT paused_for FROM triggers"
+        );
+        expect(pressed?.paused_for).toBeNull();
+      });
+    }
+  );
+
+  it(
+    "retries a record watch after a temporary failure only after one hour, each time",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await ownerInWarsaw(4111);
+      await startWatch(4111, ownerId);
+      const retryAtOf = async () => {
+        const [watch] = await sqlIn<{ next_poll_at: string | null }>(
+          ownerId,
+          "SELECT next_poll_at FROM triggers"
+        );
+        return watch?.next_poll_at ?? null;
+      };
+      await sqlIn(
+        ownerId,
+        "UPDATE trigger_versions SET script = 'async function run() { await scheduler.wait(600000); }'"
+      );
+
+      await capture(4111, "invoice from Acme", []);
+      await vi.waitFor(async () => expect(await retryAtOf()).not.toBeNull(), {
+        timeout: 20_000,
+      });
+      await sqlIn(
+        ownerId,
+        "UPDATE triggers SET next_poll_at = '2000-01-01T00:00:00.000Z'"
+      );
+      await ringAlarm(ownerId);
+
+      const retryAt = await retryAtOf();
+      expect(Date.parse(retryAt ?? "")).toBeGreaterThan(Date.now() + 3_000_000);
     }
   );
 

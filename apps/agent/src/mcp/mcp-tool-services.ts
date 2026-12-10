@@ -43,6 +43,7 @@ export interface McpToolServices {
   readonly catalog: McpCatalog;
   readonly isSetUp: (entry: McpCatalogEntry) => boolean;
   readonly states: ReadonlyMap<string, McpConnectionState>;
+  readonly signIns: ReadonlyMap<string, string>;
   readonly copies: ReadonlyMap<string, readonly FingerprintedMcpToolCopy[]>;
   readonly readIds: ReadonlyMap<string, ReadonlySet<string>>;
   readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];

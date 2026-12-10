@@ -10,6 +10,8 @@ import {
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   sendIdOfOfferId,
+  triggerIdOfAcknowledgeOfferId,
+  triggerIdOfFixOfferId,
   triggerIdOfKeepWatchingOfferId,
   triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
@@ -20,6 +22,7 @@ import {
 } from "../receipt/change-undos.ts";
 import { isSettledSendState } from "../receipt/queued-send-line.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
+import type { TriggerPauseReason } from "../trigger/trigger-values.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { editedWithRetry } from "./approval-message-edit.ts";
 
@@ -37,10 +40,23 @@ const isUndone = Effect.fnUntraced(function* isUndone(offerId: string) {
   return Option.isSome(recorded) && recorded.value.undone;
 });
 
+const watchOf = (triggerId: string) =>
+  Triggers.pipe(Effect.flatMap((triggers) => triggers.byId(triggerId)));
+
 const watchStateOf = (triggerId: string) =>
-  Triggers.pipe(
-    Effect.flatMap((triggers) => triggers.byId(triggerId)),
-    Effect.map(Option.map(({ state }) => state))
+  watchOf(triggerId).pipe(Effect.map(Option.map(({ state }) => state)));
+
+const shownFailureOffer = (
+  offer: UndoOffer,
+  triggerId: string,
+  reason: TriggerPauseReason
+) =>
+  watchOf(triggerId).pipe(
+    Effect.map((trigger) =>
+      Option.exists(trigger, ({ pausedFor }) => pausedFor === reason)
+        ? offer
+        : { ...offer, watchFailureAnswered: true as const }
+    )
   );
 
 export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
@@ -81,6 +97,24 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
     return Option.isSome(state) && state.value === "ended"
       ? offer
       : { ...offer, keepWatchingAnswered: true as const };
+  }
+  const fixedTriggerId = triggerIdOfFixOfferId(offer.receiptItemId);
+  if (Option.isSome(fixedTriggerId)) {
+    return yield* shownFailureOffer(
+      offer,
+      fixedTriggerId.value,
+      "broken_check"
+    );
+  }
+  const acknowledgedTriggerId = triggerIdOfAcknowledgeOfferId(
+    offer.receiptItemId
+  );
+  if (Option.isSome(acknowledgedTriggerId)) {
+    return yield* shownFailureOffer(
+      offer,
+      acknowledgedTriggerId.value,
+      "tracker_deleted"
+    );
   }
   const grantId = grantIdOfOfferId(offer.receiptItemId);
   const settled = Option.isSome(grantId)

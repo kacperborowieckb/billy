@@ -16,6 +16,7 @@ export interface ShownUndoOffer extends UndoOffer {
   readonly keepGoingAnswered?: true;
   readonly watchStopped?: true;
   readonly keepWatchingAnswered?: true;
+  readonly watchFailureAnswered?: true;
   readonly sendSettledAs?: SettledSendState;
 }
 
@@ -105,6 +106,38 @@ export const keepWatchingOfferOf = (triggerId: string): UndoOffer => ({
   lines: [],
 });
 
+const fixWatchOfferPrefix = "f";
+
+export const triggerIdOfFixOfferId = (offerId: string): Option.Option<string> =>
+  offerId.startsWith(fixWatchOfferPrefix)
+    ? Option.some(offerId.slice(fixWatchOfferPrefix.length))
+    : Option.none();
+
+export const fixWatchOfferOf = (triggerId: string): UndoOffer => ({
+  receiptItemId: `${fixWatchOfferPrefix}${triggerId}`,
+  lines: [],
+});
+
+const acknowledgeOfferPrefix = "n";
+
+export const triggerIdOfAcknowledgeOfferId = (
+  offerId: string
+): Option.Option<string> =>
+  offerId.startsWith(acknowledgeOfferPrefix)
+    ? Option.some(offerId.slice(acknowledgeOfferPrefix.length))
+    : Option.none();
+
+export const acknowledgeOfferOf = (triggerId: string): UndoOffer => ({
+  receiptItemId: `${acknowledgeOfferPrefix}${triggerId}`,
+  lines: [],
+});
+
+const fixesWatch = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(triggerIdOfFixOfferId(receiptItemId));
+
+const acknowledges = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(triggerIdOfAcknowledgeOfferId(receiptItemId));
+
 const stopsWatch = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(triggerIdOfStopOfferId(receiptItemId));
 
@@ -140,6 +173,7 @@ export const isSettledOffer = (offer: ShownUndoOffer) =>
   offer.keepGoingAnswered === true ||
   offer.watchStopped === true ||
   offer.keepWatchingAnswered === true ||
+  offer.watchFailureAnswered === true ||
   offer.sendSettledAs !== undefined;
 
 const shortened = (text: string) => {
@@ -153,6 +187,12 @@ const shortened = (text: string) => {
 const verbOf = (offer: UndoOffer) => {
   if (keepsWatching(offer)) {
     return "Keep watching";
+  }
+  if (fixesWatch(offer)) {
+    return "Fix it";
+  }
+  if (acknowledges(offer)) {
+    return "OK";
   }
   if (stopsJob(offer) || stopsWatch(offer)) {
     return "Stop";

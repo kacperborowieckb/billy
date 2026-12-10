@@ -14,6 +14,8 @@ import {
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   sendIdOfOfferId,
+  triggerIdOfAcknowledgeOfferId,
+  triggerIdOfFixOfferId,
   triggerIdOfKeepWatchingOfferId,
   triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
@@ -39,7 +41,12 @@ import type { UndoPressedEvent } from "./inbox.ts";
 import { mainConversationTools } from "./owner-message-tools.ts";
 import { showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
-import { pressKeepWatching, pressStopWatch } from "./watch-press.ts";
+import {
+  pressAcknowledgeWatch,
+  pressFixWatch,
+  pressKeepWatching,
+  pressStopWatch,
+} from "./watch-press.ts";
 
 export const undonePressNotice = "Undone";
 
@@ -357,7 +364,20 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const stoppedTriggerId = triggerIdOfStopOfferId(receiptItemId);
   const keptTriggerId = triggerIdOfKeepWatchingOfferId(receiptItemId);
 
-  if (Option.isSome(stoppedTriggerId)) {
+  const fixedTriggerId = triggerIdOfFixOfferId(receiptItemId);
+  const acknowledgedTriggerId = triggerIdOfAcknowledgeOfferId(receiptItemId);
+
+  if (Option.isSome(fixedTriggerId)) {
+    yield* answerPress(
+      pressId,
+      yield* pressFixWatch(eventId, event.conversationId, fixedTriggerId.value)
+    );
+  } else if (Option.isSome(acknowledgedTriggerId)) {
+    yield* answerPress(
+      pressId,
+      yield* pressAcknowledgeWatch(acknowledgedTriggerId.value)
+    );
+  } else if (Option.isSome(stoppedTriggerId)) {
     yield* answerPress(
       pressId,
       yield* pressStopWatch(eventId, stoppedTriggerId.value)

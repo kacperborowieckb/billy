@@ -8,7 +8,26 @@ export const triggerStates = [
 
 export type TriggerState = (typeof triggerStates)[number];
 
-export const triggerNoticeKinds = ["ended"] as const;
+export const triggerPauseReasons = [
+  "lost_access",
+  "account_changed",
+  "tracker_deleted",
+  "broken_check",
+] as const;
+
+export type TriggerPauseReason = (typeof triggerPauseReasons)[number];
+
+export const triggerNoticeKinds = [
+  "ended",
+  ...triggerPauseReasons,
+  "unchecked",
+] as const;
+
+export type TriggerNoticeKind = (typeof triggerNoticeKinds)[number];
+
+export const uncheckedNoticeAfterHours = 24;
+
+export const recordRetrySeconds = 3600;
 
 export const triggerNoticeStates = ["waiting", "sending"] as const;
 

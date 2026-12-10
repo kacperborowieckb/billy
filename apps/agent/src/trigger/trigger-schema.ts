@@ -13,6 +13,7 @@ import { trustLevels } from "../personal-agent/storage-values.ts";
 import {
   triggerNoticeKinds,
   triggerNoticeStates,
+  triggerPauseReasons,
   triggerStates,
 } from "./trigger-values.ts";
 
@@ -40,6 +41,11 @@ export const triggers = sqliteTable(
     watchedSince: text("watched_since"),
     nextPollAt: text("next_poll_at"),
     forgetCount: integer("forget_count").notNull().default(0),
+    pausedFor: text("paused_for", { enum: triggerPauseReasons }),
+    failingSince: text("failing_since"),
+    toldUnchecked: integer("told_unchecked", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (table) => [
     index("triggers_state").on(table.state),

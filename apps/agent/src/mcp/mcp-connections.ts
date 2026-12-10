@@ -78,6 +78,30 @@ const makeMcpConnections = (
         });
     });
 
+    const signIns = database
+      .select({
+        catalogId: mcpConnections.catalogId,
+        signInId: mcpConnections.signInId,
+      })
+      .from(mcpConnections)
+      .pipe(
+        Effect.map(
+          (rows) =>
+            new Map(
+              rows.flatMap(({ catalogId, signInId }) =>
+                signInId === null ? [] : [[catalogId, signInId] as const]
+              )
+            )
+        )
+      );
+
+    const recordSignIn = (catalogId: string, signInId: string) =>
+      database
+        .update(mcpConnections)
+        .set({ signInId })
+        .where(eq(mcpConnections.catalogId, catalogId))
+        .pipe(Effect.asVoid);
+
     const tools = Effect.fnUntraced(function* tools(catalogId: string) {
       const rows = yield* database
         .select()
@@ -221,6 +245,8 @@ const makeMcpConnections = (
       states,
       stateOf,
       setState,
+      signIns,
+      recordSignIn,
       tools,
       replaceTools,
       readIds,

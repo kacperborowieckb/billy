@@ -6,8 +6,8 @@ import {
   checkDuePollsWithoutFailing,
   checkWokenTriggersWithoutFailing,
 } from "../trigger/trigger-checks.ts";
-import { endDueWatchesWithoutFailing } from "./ended-watches.ts";
 import { Inbox } from "./inbox.ts";
+import { sendDueWatchNoticesWithoutFailing } from "./watch-notices.ts";
 
 export const fireDueSchedulesThen = <E, R>(
   queueTurn: Effect.Effect<void, E, R>
@@ -37,9 +37,9 @@ export const checkTriggersThenFireSchedules = <E, R>(
   queueTurn: Effect.Effect<void, E, R>
 ) =>
   checkWokenTriggersWithoutFailing(behavior).pipe(
-    Effect.andThen(endDueWatchesWithoutFailing(behavior)),
     Effect.andThen(fireDueSchedulesThen(queueTurn)),
     Effect.andThen(checkDuePollsWithoutFailing(behavior)),
+    Effect.andThen(sendDueWatchNoticesWithoutFailing(behavior)),
     Effect.andThen(queueTurn),
     Effect.andThen(
       Schedules.pipe(

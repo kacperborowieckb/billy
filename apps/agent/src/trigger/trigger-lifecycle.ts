@@ -6,12 +6,28 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { insertFireKeys } from "./trigger-drafts.ts";
 import { decodeMatches } from "./trigger-matches.ts";
+import { decodeTriggerRead, encodeTriggerRead } from "./trigger-read.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import { triggerNotices, triggers, triggerVersions } from "./trigger-schema.ts";
 import { decodeTriggerSources, watchedColumnsOf } from "./trigger-sources.ts";
-import { triggerDays } from "./trigger-values.ts";
-import type { TriggerState } from "./trigger-values.ts";
+import {
+  recordRetrySeconds,
+  triggerDays,
+  uncheckedNoticeAfterHours,
+} from "./trigger-values.ts";
+import type {
+  TriggerNoticeKind,
+  TriggerPauseReason,
+  TriggerState,
+} from "./trigger-values.ts";
 
 type Database = AgentStorage["Service"]["database"];
+
+export interface CheckedVersion {
+  readonly triggerId: string;
+  readonly version: number;
+  readonly read?: TriggerRead | undefined;
+}
 
 const checkSoon = sql`${triggers.checkedSequence} + 1`;
 
@@ -21,6 +37,12 @@ const instantNow = DateTime.now.pipe(
     nextEnd: DateTime.formatIso(DateTime.add(now, { days: triggerDays })),
   }))
 );
+
+const noFailure = {
+  pausedFor: null,
+  failingSince: null,
+  toldUnchecked: false,
+} as const;
 
 const inStates = (triggerId: string, states: readonly TriggerState[]) =>
   and(eq(triggers.triggerId, triggerId), inArray(triggers.state, [...states]));
@@ -56,7 +78,104 @@ export const makeTriggerLifecycle = (database: Database) => {
       .where(eq(triggers.triggerId, triggerId))
       .pipe(Effect.map((rows) => rows[0]));
 
-  const pause = (triggerId: string) => move(triggerId, ["active"], "paused");
+  const pause = (triggerId: string) =>
+    database
+      .update(triggers)
+      .set({ ...noFailure, state: "paused" })
+      .where(inStates(triggerId, ["active"]))
+      .returning({ triggerId: triggers.triggerId })
+      .pipe(Effect.map((rows) => rows.length > 0));
+
+  const addNotice = (
+    noticeId: string,
+    triggerId: string,
+    kind: TriggerNoticeKind
+  ) =>
+    instantNow.pipe(
+      Effect.flatMap(({ now }) =>
+        database
+          .insert(triggerNotices)
+          .values({
+            noticeId,
+            triggerId,
+            kind,
+            state: "waiting",
+            sendAt: now,
+          })
+          .onConflictDoNothing()
+      )
+    );
+
+  const settlePermanentFailure = (
+    { triggerId, version }: CheckedVersion,
+    reason: TriggerPauseReason,
+    checkCount: number
+  ) =>
+    database.transaction(() =>
+      Effect.gen(function* settlePermanentFailureEffect() {
+        const current = yield* currentOf(triggerId);
+        if (current?.state !== "active" || current.version !== version) {
+          return;
+        }
+        yield* database
+          .update(triggers)
+          .set({ ...noFailure, state: "paused", pausedFor: reason })
+          .where(eq(triggers.triggerId, triggerId));
+        yield* dropNotices(triggerId);
+        yield* addNotice(
+          `trigger-failed:${triggerId}:${checkCount}`,
+          triggerId,
+          reason
+        );
+      })
+    );
+
+  const settleTemporaryFailure = (
+    { triggerId, version, read }: CheckedVersion,
+    checkCount: number
+  ) =>
+    database.transaction(() =>
+      Effect.gen(function* settleTemporaryFailureEffect() {
+        const current = yield* currentOf(triggerId);
+        if (current?.state !== "active" || current.version !== version) {
+          return;
+        }
+        const now = yield* DateTime.now;
+        const failingSince = current.failingSince ?? DateTime.formatIso(now);
+        const dayAgo = DateTime.formatIso(
+          DateTime.subtract(now, { hours: uncheckedNoticeAfterHours })
+        );
+        const tellsNow = !current.toldUnchecked && failingSince <= dayAgo;
+        yield* database
+          .update(triggers)
+          .set({
+            failingSince,
+            toldUnchecked: current.toldUnchecked || tellsNow,
+            ...(read === undefined
+              ? {
+                  nextPollAt: DateTime.formatIso(
+                    DateTime.add(now, { seconds: recordRetrySeconds })
+                  ),
+                }
+              : {}),
+          })
+          .where(eq(triggers.triggerId, triggerId));
+        if (tellsNow) {
+          yield* addNotice(
+            `trigger-unchecked:${triggerId}:${checkCount}`,
+            triggerId,
+            "unchecked"
+          );
+        }
+      })
+    );
+
+  const acknowledgePause = (triggerId: string) =>
+    database
+      .update(triggers)
+      .set({ pausedFor: null })
+      .where(inStates(triggerId, ["paused"]))
+      .pipe(Effect.asVoid);
 
   const stop = (triggerId: string) =>
     database.transaction(() =>
@@ -65,7 +184,34 @@ export const makeTriggerLifecycle = (database: Database) => {
       )
     );
 
-  const watchAgain = (triggerId: string, from: readonly TriggerState[]) =>
+  const approveSignIn = Effect.fnUntraced(function* approveSignIn(
+    triggerId: string,
+    version: number,
+    signInId: string | undefined
+  ) {
+    const [stored] = yield* database
+      .select({ read: triggerVersions.read })
+      .from(triggerVersions)
+      .where(versionOf(triggerId, version));
+    if (stored === undefined || stored.read === null) {
+      return;
+    }
+    const { signInId: _, ...read } = decodeTriggerRead(stored.read);
+    yield* database
+      .update(triggerVersions)
+      .set({
+        read: encodeTriggerRead(
+          signInId === undefined ? read : { ...read, signInId }
+        ),
+      })
+      .where(versionOf(triggerId, version));
+  });
+
+  const watchAgain = (
+    triggerId: string,
+    from: readonly TriggerState[],
+    approved?: { readonly signInId: string | undefined }
+  ) =>
     database.transaction(() =>
       Effect.gen(function* watchAgainEffect() {
         const current = yield* currentOf(triggerId);
@@ -85,9 +231,13 @@ export const makeTriggerLifecycle = (database: Database) => {
             .set({ endsAt: nextEnd })
             .where(versionOf(triggerId, current.version));
         }
+        if (approved !== undefined) {
+          yield* approveSignIn(triggerId, current.version, approved.signInId);
+        }
         yield* database
           .update(triggers)
           .set({
+            ...noFailure,
             state: "active",
             wakeSequence: checkSoon,
             ...(hasEnded ? { watchedSince: now } : {}),
@@ -125,6 +275,7 @@ export const makeTriggerLifecycle = (database: Database) => {
         yield* database
           .update(triggers)
           .set({
+            ...noFailure,
             state: "active",
             version,
             trustLevel: leastTrusted([current.trustLevel, trustLevel]),
@@ -168,16 +319,12 @@ export const makeTriggerLifecycle = (database: Database) => {
         );
       for (const { triggerId, endsAt } of due) {
         yield* move(triggerId, ["active", "paused"], "ended");
-        yield* database
-          .insert(triggerNotices)
-          .values({
-            noticeId: `trigger-ended:${triggerId}:${endsAt}`,
-            triggerId,
-            kind: "ended",
-            state: "waiting",
-            sendAt: now,
-          })
-          .onConflictDoNothing();
+        yield* dropNotices(triggerId);
+        yield* addNotice(
+          `trigger-ended:${triggerId}:${endsAt}`,
+          triggerId,
+          "ended"
+        );
       }
     })
   );
@@ -225,7 +372,11 @@ export const makeTriggerLifecycle = (database: Database) => {
   return {
     pause,
     stop,
-    resume: (triggerId: string) => watchAgain(triggerId, ["paused", "ended"]),
+    resume: (triggerId: string, signInId: string | undefined) =>
+      watchAgain(triggerId, ["paused", "ended"], { signInId }),
+    settlePermanentFailure,
+    settleTemporaryFailure,
+    acknowledgePause,
     keepWatching: (triggerId: string) => watchAgain(triggerId, ["ended"]),
     applyVersion,
     endDue,

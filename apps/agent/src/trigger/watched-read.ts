@@ -70,11 +70,13 @@ export const frozenReadOf = Effect.fnUntraced(function* frozenReadOf(
   if (JSON.stringify(sentArguments).length > maxTriggerReadArgumentCharacters) {
     return yield* failed(readTooLongMessage);
   }
+  const signInId = mcp.signIns.get(chosen.connection);
   return {
     connection: chosen.connection,
     tool: chosen.tool,
     arguments: sentArguments,
     expectedFingerprint,
+    ...(signInId === undefined ? {} : { signInId }),
   } satisfies TriggerRead;
 });
 

@@ -9,6 +9,7 @@ import type {
   ConditionResult,
   ConditionServices,
 } from "./condition-check.ts";
+import type { CheckFailureKind } from "./trigger-failure.ts";
 import { runTriggerRead } from "./trigger-read.ts";
 import type { TriggerRead } from "./trigger-read.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
@@ -36,7 +37,7 @@ export interface DryRun {
 
 export type DryRunResult =
   | ConditionResult
-  | { readonly _tag: "Unread"; readonly failureKind: string };
+  | { readonly _tag: "Unread"; readonly failureKind: CheckFailureKind };
 
 const conditionInputOf = Effect.fnUntraced(function* conditionInputOf(
   { mcp }: DryRunServices,

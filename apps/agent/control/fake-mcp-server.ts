@@ -90,16 +90,25 @@ const fixedAnswers = new Map([
 
 const growingQueryPrefix = "growing ";
 
-const growingPagesOf = (query: unknown, calls: readonly FakeMcpCall[]) => {
-  if (typeof query !== "string" || !query.startsWith(growingQueryPrefix)) {
-    return [];
-  }
-  const searches = calls.filter(
+const breakingQueryPrefix = "breaking ";
+
+const searchesOf = (query: unknown, calls: readonly FakeMcpCall[]) =>
+  calls.filter(
     (call) =>
       call.tool === "search" &&
       (call.arguments as { query?: unknown }).query === query
   ).length;
-  return Array.from({ length: searches - 1 }, (_, index) => ({
+
+const isBroken = (query: unknown, calls: readonly FakeMcpCall[]) =>
+  typeof query === "string" &&
+  query.startsWith(breakingQueryPrefix) &&
+  searchesOf(query, calls) > 1;
+
+const growingPagesOf = (query: unknown, calls: readonly FakeMcpCall[]) => {
+  if (typeof query !== "string" || !query.startsWith(growingQueryPrefix)) {
+    return [];
+  }
+  return Array.from({ length: searchesOf(query, calls) - 1 }, (_, index) => ({
     id: `${query}-${index + 1}`,
     title: `${query} ${index + 1}`,
   }));
@@ -172,6 +181,9 @@ export const createFakeMcpServer = ({
     }
     switch (name) {
       case "search": {
+        if (isBroken(args["query"], calls)) {
+          return textResult("The search page has a new shape");
+        }
         return textResult(
           JSON.stringify({
             results: [

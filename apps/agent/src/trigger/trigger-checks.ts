@@ -26,6 +26,8 @@ import type {
   ConditionResult,
   ConditionServices,
 } from "./condition-check.ts";
+import { pauseReasonOf } from "./trigger-failure.ts";
+import type { CheckFailureKind } from "./trigger-failure.ts";
 import { encodeMatches } from "./trigger-matches.ts";
 import type { TriggerMatch } from "./trigger-matches.ts";
 import { runTriggerRead } from "./trigger-read.ts";
@@ -113,7 +115,7 @@ const recordCheckTrace = Effect.fnUntraced(function* recordCheckTrace({
 
 const failureKindOf = (
   result: Exclude<ConditionResult, { readonly _tag: "Matched" }>
-) => {
+): CheckFailureKind => {
   switch (result._tag) {
     case "Failed": {
       return result.failure.kind;
@@ -132,7 +134,7 @@ const failureKindOf = (
 
 const settleFailure = Effect.fnUntraced(function* settleFailure(
   trigger: StoredTrigger,
-  failureKind: string,
+  failureKind: CheckFailureKind,
   frozen: FrozenSources | undefined
 ) {
   const { database } = yield* AgentStorage;
@@ -144,6 +146,10 @@ const settleFailure = Effect.fnUntraced(function* settleFailure(
         failureKind
       );
       if (Option.isSome(checkCount)) {
+        const reason = pauseReasonOf(failureKind);
+        yield* reason === undefined
+          ? triggers.settleTemporaryFailure(trigger, checkCount.value)
+          : triggers.settlePermanentFailure(trigger, reason, checkCount.value);
         yield* recordCheckTrace({
           trigger,
           checkCount: checkCount.value,
@@ -209,10 +215,13 @@ const checkRecords = Effect.fnUntraced(function* checkRecords(
   trigger: StoredTrigger
 ) {
   yield* recordUsageOfDay(behavior, trigger);
-  yield* checkInput(behavior, trigger, {
+  const checked = yield* checkInput(behavior, trigger, {
     _tag: "Records",
     sources: trigger.sources,
   });
+  if (checked !== "failed") {
+    yield* (yield* Triggers).clearRecordRetry(trigger.triggerId);
+  }
 });
 
 const serviceReadServicesOf = Effect.fnUntraced(function* serviceReadServicesOf(
@@ -231,6 +240,7 @@ const serviceReadServicesOf = Effect.fnUntraced(function* serviceReadServicesOf(
       ],
     ]),
     states: new Map(state === undefined ? [] : [[connection, state]]),
+    signIns: yield* connections.signIns,
     hub: yield* McpHubPort,
     behavior,
   };
@@ -308,13 +318,7 @@ const checkSafely = (behavior: BehaviorConfig, trigger: StoredTrigger) =>
   checkCurrent(behavior, trigger).pipe(
     Effect.catchCause((cause) =>
       Effect.logError("A Trigger check did not finish", cause).pipe(
-        Effect.andThen(
-          Triggers.pipe(
-            Effect.flatMap((triggers) =>
-              triggers.recordFailedCheck(trigger, "check_died")
-            )
-          )
-        )
+        Effect.andThen(settleFailure(trigger, "check_died", undefined))
       )
     )
   );
@@ -339,7 +343,10 @@ const checkDuePolls = Effect.fnUntraced(function* checkDuePolls(
   yield* triggers.onePollAtATime(
     Effect.gen(function* pollEach() {
       for (const trigger of yield* triggers.duePolls) {
-        yield* checkSafely(behavior, trigger);
+        const check = checkSafely(behavior, trigger);
+        yield* trigger.read === undefined
+          ? triggers.oneCheckAtATime(check)
+          : check;
       }
     })
   );
