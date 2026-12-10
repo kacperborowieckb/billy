@@ -196,6 +196,22 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case (the `background-job-*` cases in [Eval](#eval)).
 - Paid runs: state the run plan and the cost first.
 
+## Triggers
+
+A Trigger is not built ([Triggers](../areas/triggers.md), [decision 0109](../decisions/0109-trigger.md)). Each later ticket of [#798](https://github.com/kacperborowieckb/billy/issues/798) adds the checks of its part and puts them here:
+
+- Script runner by a stable id ([#801](https://github.com/kacperborowieckb/billy/issues/801)): the same Script runs twice by one id with two Snapshots and gives the result of each, with the network blocked.
+- Consent: no setup without Owner words, no check before the tap, and a changed read needs a new card.
+- Dry run read: when the source rule asks for it, nothing is read before the [Look] tap, and the Trigger card then has the dry run result.
+- Failed checks (each failure class): no fire, and the stored Fire keys stay. A changed Call Fingerprint pauses the Trigger.
+- Edge fire with a test clock: a key fires once, not again while it stays, and again after it left. A repeated alarm makes no second `TriggerFired` Event.
+- Cost: one `trigger_check` row for each Trigger and day. At a reached window, the plain alert line and no model call.
+- Failure messages: the plain line and buttons of each class, and the one-day notice with a test clock.
+- Forget: the storage manifest test, a deletion test for each store, and a Forget Eval Case.
+- Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case. State the run plan and the cost before a paid run.
+- Real Instance ([#807](https://github.com/kacperborowieckb/billy/issues/807)): control CLI proof over several days of a Tracker watch and a Google Calendar watch, with the measured cost of one Trigger for a day.
+- `cpu_limit` is proved only on a deployed dev Worker. Tests never run an endless Script.
+
 ## Mobile Channel: Pairing and the device socket
 
 - `test/device-pairing.test.ts` proves Pairing and the device socket through the real Edge, D1, the rate limit bindings, and the Personal Agent ([Mobile Channel](../areas/mobile-channel.md)):

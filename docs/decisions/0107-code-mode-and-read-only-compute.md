@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0108](0108-background-job.md): each step of a Background Job (a Helper) is one Job Turn, which can run Scripts. A step result is not limited to ids.
+Partly superseded: [0108](0108-background-job.md): each step of a Background Job (a Helper) is one Job Turn, which can run Scripts. A step result is not limited to ids. [0109](0109-trigger.md): a condition Script of a Trigger is stored and run by a stable id, with its own Usage, Owner Cost Limit, and Trace rules.
 
 Date: 2026-12-09
 

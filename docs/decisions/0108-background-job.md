@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0109](0109-trigger.md): adds the origin `trigger` and its consent rule to section 4.
+
 Date: 2026-12-09
 
 Issue [#769](https://github.com/kacperborowieckb/billy/issues/769), spec [#768](https://github.com/kacperborowieckb/billy/issues/768), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565) (phase 3). The repository owner grilled the spec on 2026-12-09. Terms follow [CONTEXT.md](../../CONTEXT.md).
