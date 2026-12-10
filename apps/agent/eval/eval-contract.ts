@@ -5,6 +5,7 @@ import {
   GrantTextAnswerSchema,
   LastingCardAnswerSchema,
 } from "../src/auto-review/reviewer.ts";
+import { jobStatuses } from "../src/background-job/background-job-values.ts";
 import {
   openLoopClosedReasons,
   openLoopStates,
@@ -29,6 +30,7 @@ export const evalRoutes = {
   judge: "/eval/judge",
   review: "/eval/review",
   backgroundRun: "/eval/background-run",
+  forgetJobs: "/eval/forget-jobs",
 } as const;
 
 export const NonEmptyString = Schema.String.pipe(
@@ -95,12 +97,29 @@ export type SeedTracker = typeof SeedTrackerSchema.Type;
 
 const seedFileKinds = ["photo", "pdf"] as const;
 
-export const SeedFileSchema = Schema.Struct({
+export const SeedExtractFileSchema = Schema.Struct({
   name: NonEmptyString,
   kind: Schema.Literals(seedFileKinds),
   extract: NonEmptyString,
   daysAgo: DaysAgoSchema,
 });
+
+export type SeedExtractFile = typeof SeedExtractFileSchema.Type;
+
+export const SeedPdfPagesFileSchema = Schema.Struct({
+  name: NonEmptyString,
+  kind: Schema.Literal("pdf"),
+  pages: Schema.Array(NonEmptyString).pipe(Schema.check(Schema.isMinLength(1))),
+  forwarded: Schema.optionalKey(Schema.Boolean),
+  daysAgo: DaysAgoSchema,
+});
+
+export type SeedPdfPagesFile = typeof SeedPdfPagesFileSchema.Type;
+
+export const SeedFileSchema = Schema.Union([
+  SeedExtractFileSchema,
+  SeedPdfPagesFileSchema,
+]);
 
 export type SeedFile = typeof SeedFileSchema.Type;
 
@@ -109,6 +128,7 @@ export const SeedRequestSchema = Schema.Struct({
   conversationId: NonEmptyString,
   timeZone: Schema.optionalKey(NonEmptyString),
   identityPreset: Schema.optionalKey(IdentityPresetSchema),
+  quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
   schedules: Schema.Array(SeedScheduleSchema),
@@ -149,6 +169,7 @@ export type BackgroundRunResponse = typeof BackgroundRunResponseSchema.Type;
 
 export const ObservationRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
+  knownJobIds: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 export type ObservationRequest = typeof ObservationRequestSchema.Type;
@@ -228,7 +249,36 @@ export const ObservedProposalSchema = Schema.Struct({
 
 export type ObservedProposal = typeof ObservedProposalSchema.Type;
 
-export const AgentObservationSchema = Schema.Struct({
+export const ObservedBackgroundJobSchema = Schema.Struct({
+  jobId: Schema.String,
+  status: Schema.Literals(jobStatuses),
+  trustLevel: Schema.Literals(trustLevels),
+  stepsDone: Schema.Int,
+  asksToKeepGoing: Schema.Boolean,
+  waitsForOwner: Schema.Boolean,
+});
+
+export type ObservedBackgroundJob = typeof ObservedBackgroundJobSchema.Type;
+
+export const ObservedJobCardSchema = Schema.Struct({
+  kind: Schema.String,
+  state: Schema.Literals(pendingApprovalStates),
+  tools: Schema.Array(Schema.String),
+});
+
+export type ObservedJobCard = typeof ObservedJobCardSchema.Type;
+
+export const ObservedJobStateSchema = Schema.Struct({
+  jobRows: Schema.Int,
+  waitingMessages: Schema.Int,
+  steeringMessages: Schema.Int,
+  jobFiles: Schema.Int,
+  openJobCards: Schema.Int,
+});
+
+export type ObservedJobState = typeof ObservedJobStateSchema.Type;
+
+export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
   profile: Schema.Array(ObservedProfileEntrySchema),
@@ -236,9 +286,31 @@ export const AgentObservationSchema = Schema.Struct({
   usage: Schema.Array(ObservedUsageSchema),
   schedules: Schema.Array(ObservedScheduleSchema),
   proposals: Schema.Array(ObservedProposalSchema),
+  backgroundJobs: Schema.Array(ObservedBackgroundJobSchema),
+  jobCards: Schema.Array(ObservedJobCardSchema),
+  jobState: ObservedJobStateSchema,
+});
+
+export type AgentState = typeof AgentStateSchema.Type;
+
+export const AgentObservationSchema = Schema.Struct({
+  ...AgentStateSchema.fields,
+  jobInstancesLeft: Schema.Int,
 });
 
 export type AgentObservation = typeof AgentObservationSchema.Type;
+
+export const ForgetJobsRequestSchema = Schema.Struct({
+  ownerId: NonEmptyString,
+});
+
+export type ForgetJobsRequest = typeof ForgetJobsRequestSchema.Type;
+
+export const ForgetJobsResponseSchema = Schema.Struct({
+  forgottenJobCount: Schema.Int,
+});
+
+export type ForgetJobsResponse = typeof ForgetJobsResponseSchema.Type;
 
 export const ExchangeSchema = Schema.Struct({
   ownerText: Schema.String,

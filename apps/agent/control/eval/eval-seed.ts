@@ -15,6 +15,9 @@ export const evalSeedOf = (
     ...(caseSeed?.timeZone === undefined
       ? {}
       : { timeZone: caseSeed.timeZone }),
+    ...(caseSeed?.quietHoursAwayFromNow === undefined
+      ? {}
+      : { quietHoursAwayFromNow: caseSeed.quietHoursAwayFromNow }),
     notes: caseSeed?.notes ?? [],
     profile: caseSeed?.profile ?? [],
     schedules: caseSeed?.schedules ?? [],

@@ -20,11 +20,12 @@ import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
 import { nextOccurrence } from "../src/time/next-occurrence.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import type {
+  JobTurnTrace,
   ModelTurnTrace,
   StoredTurnTrace,
 } from "../src/tracing/turn-trace.ts";
 import type {
-  AgentObservation,
+  AgentState,
   ObservedNote,
   ObservedProposal,
   ObservedSchedule,
@@ -35,12 +36,14 @@ import type {
   SeedResponse,
   SeedSchedule,
 } from "./eval-contract.ts";
+import { observeBackgroundJobs } from "./job-state.ts";
 import {
   localClockTimeOf,
   localDaysBetween,
   localDueTimeAfterDays,
   ownerZone,
 } from "./owner-clock.ts";
+import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
 import { seedFiles, seedTrackers } from "./seed-records.ts";
 
 export const seedEventId = "eval-seed";
@@ -127,6 +130,9 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   }
   if (request.identityPreset !== undefined) {
     yield* preferences.setIdentityPreset(request.identityPreset, seedEventId);
+  }
+  if (request.quietHoursAwayFromNow === true) {
+    yield* moveQuietHoursAwayFromNow(seedEventId);
   }
   const now = yield* DateTime.now;
   const timeZone = yield* ownerZone;
@@ -259,6 +265,8 @@ const observedProposal = (
 
 type StoredModelTurnTrace = StoredTurnTrace<ModelTurnTrace>;
 
+type StoredToolTurnTrace = StoredTurnTrace<ModelTurnTrace | JobTurnTrace>;
+
 const modelTurnTracesOf = (
   traces: readonly StoredTurnTrace[]
 ): StoredModelTurnTrace[] =>
@@ -270,8 +278,20 @@ const modelTurnTracesOf = (
       : []
   );
 
+const toolTurnTracesOf = (
+  traces: readonly StoredTurnTrace[]
+): StoredToolTurnTrace[] =>
+  traces.flatMap(({ trace, ...rest }) =>
+    trace.task === "reply" ||
+    trace.task === "scheduled_task" ||
+    trace.task === "proactive" ||
+    trace.task === "job_turn"
+      ? [{ ...rest, trace }]
+      : []
+  );
+
 const observedToolCalls = (
-  traces: readonly StoredModelTurnTrace[]
+  traces: readonly StoredToolTurnTrace[]
 ): ObservedToolCall[] =>
   traces.flatMap(({ trace }) =>
     trace.steps.flatMap((step) =>
@@ -304,7 +324,8 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   const now = yield* DateTime.now;
   const timeZone = yield* ownerZone;
   const pendingEventCount = (yield* inbox.pending).length;
-  const turns = modelTurnTracesOf(yield* traces.read);
+  const storedTraces = yield* traces.read;
+  const turns = modelTurnTracesOf(storedTraces);
   const approvals = yield* Effect.forEach(
     [...new Set(turns.map(({ trace }) => trace.eventId))],
     pendingApprovals.forTurn
@@ -317,7 +338,7 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
       source,
       text,
     })),
-    toolCalls: observedToolCalls(turns),
+    toolCalls: observedToolCalls(toolTurnTracesOf(storedTraces)),
     usage: (yield* usage.read).map(observedUsage),
     schedules: (yield* schedules.listActive).map((schedule) =>
       observedSchedule(schedule, now, timeZone)
@@ -326,5 +347,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
       .flat()
       .filter(isChoiceProposal)
       .map((approval) => observedProposal(approval, now, timeZone)),
-  } satisfies AgentObservation;
+    ...(yield* observeBackgroundJobs),
+  } satisfies AgentState;
 });

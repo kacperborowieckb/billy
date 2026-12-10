@@ -5,6 +5,7 @@ import {
   AgentObservationSchema,
   BackgroundRunResponseSchema,
   evalRoutes,
+  ForgetJobsResponseSchema,
   JudgeResultSchema,
   ReviewEvalResultSchema,
   SeedResponseSchema,
@@ -12,6 +13,7 @@ import {
 import type {
   AgentObservation,
   BackgroundRunRequest,
+  ForgetJobsRequest,
   JudgeRequest,
   ReviewEvalRequest,
   SeedRequest,
@@ -62,14 +64,22 @@ const decodedAnswer =
           new EvalWorkerFailed({ route, detail: `${status} ${text}` })
         );
 
+const jobsAreSettled = ({ backgroundJobs, jobState }: AgentObservation) =>
+  jobState.waitingMessages === 0 &&
+  backgroundJobs.every(
+    ({ status, waitsForOwner }) => status !== "running" || waitsForOwner
+  );
+
 export const evalWorkerClient = ({
   workerUrl,
   operatorToken,
   turnTimeoutMillis,
+  jobsTimeoutMillis,
 }: {
   readonly workerUrl: URL;
   readonly operatorToken: string;
   readonly turnTimeoutMillis: number;
+  readonly jobsTimeoutMillis: number;
 }) => {
   const post = <Answer>(
     route: string,
@@ -80,16 +90,40 @@ export const evalWorkerClient = ({
       Effect.flatMap(decodedAnswer(route, schema))
     );
 
-  const observe = (ownerId: string) =>
-    post(evalRoutes.observation, { ownerId }, AgentObservationSchema);
+  const knownJobIds = new Map<string, Set<string>>();
 
-  const timedOut = (ownerId: string, ownerText: string) =>
+  const knownJobIdsOf = (ownerId: string) => {
+    const known = knownJobIds.get(ownerId) ?? new Set<string>();
+    knownJobIds.set(ownerId, known);
+    return known;
+  };
+
+  const observe = (ownerId: string) =>
+    post(
+      evalRoutes.observation,
+      { ownerId, knownJobIds: [...knownJobIdsOf(ownerId)] },
+      AgentObservationSchema
+    ).pipe(
+      Effect.tap(({ backgroundJobs }) =>
+        Effect.sync(() => {
+          for (const { jobId } of backgroundJobs) {
+            knownJobIdsOf(ownerId).add(jobId);
+          }
+        })
+      )
+    );
+
+  const timedOut = (
+    ownerId: string,
+    ownerText: string,
+    timeoutMillis: number
+  ) =>
     observe(ownerId).pipe(
       Effect.flatMap(({ usage }) =>
         Effect.fail(
           new TurnUnfinished({
             ownerText,
-            timeoutMillis: turnTimeoutMillis,
+            timeoutMillis,
             usage,
           })
         )
@@ -99,7 +133,13 @@ export const evalWorkerClient = ({
   const observedUntil = (
     ownerId: string,
     ownerText: string,
-    until: (observation: AgentObservation) => boolean
+    {
+      until,
+      timeoutMillis,
+    }: {
+      readonly until: (observation: AgentObservation) => boolean;
+      readonly timeoutMillis: number;
+    }
   ) =>
     observe(ownerId).pipe(
       Effect.repeat({
@@ -107,28 +147,36 @@ export const evalWorkerClient = ({
         until,
       }),
       Effect.timeoutOrElse({
-        duration: turnTimeoutMillis,
-        orElse: () => timedOut(ownerId, ownerText),
+        duration: timeoutMillis,
+        orElse: () => timedOut(ownerId, ownerText, timeoutMillis),
       })
     );
 
   const settled = (ownerId: string, ownerText: string) =>
-    observedUntil(
-      ownerId,
-      ownerText,
-      (observation) => observation.pendingEventCount === 0
-    );
+    observedUntil(ownerId, ownerText, {
+      until: (observation) => observation.pendingEventCount === 0,
+      timeoutMillis: turnTimeoutMillis,
+    });
 
   const runSettled = (ownerId: string, ownerText: string, scheduleId: string) =>
-    observedUntil(
-      ownerId,
-      ownerText,
-      ({ pendingEventCount, schedules }) =>
+    observedUntil(ownerId, ownerText, {
+      until: ({ pendingEventCount, schedules }) =>
         pendingEventCount === 0 &&
-        schedules.every((schedule) => schedule.scheduleId !== scheduleId)
-    );
+        schedules.every((schedule) => schedule.scheduleId !== scheduleId),
+      timeoutMillis: turnTimeoutMillis,
+    });
+
+  const jobsSettled = (ownerId: string, ownerText: string) =>
+    observedUntil(ownerId, ownerText, {
+      until: (observation) =>
+        observation.pendingEventCount === 0 && jobsAreSettled(observation),
+      timeoutMillis: jobsTimeoutMillis,
+    });
 
   return {
+    jobsSettled,
+    forgetJobs: (request: ForgetJobsRequest) =>
+      post(evalRoutes.forgetJobs, request, ForgetJobsResponseSchema),
     seed: (request: SeedRequest) =>
       post(evalRoutes.seed, request, SeedResponseSchema),
     observe,
