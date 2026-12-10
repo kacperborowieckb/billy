@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -32,10 +32,30 @@ export const triggerAlarmAt = Effect.fnUntraced(function* triggerAlarmAt(
     .where(
       and(
         eq(triggers.state, "active"),
+        isNull(triggers.nextPollAt),
         gt(triggers.wakeSequence, triggers.checkedSequence),
         gt(triggerVersions.endsAt, DateTime.formatIso(now))
       )
     )
+    .limit(1);
+  const [nextPoll] = yield* database
+    .select({ nextPollAt: triggers.nextPollAt })
+    .from(triggers)
+    .innerJoin(
+      triggerVersions,
+      and(
+        eq(triggerVersions.triggerId, triggers.triggerId),
+        eq(triggerVersions.version, triggers.version)
+      )
+    )
+    .where(
+      and(
+        eq(triggers.state, "active"),
+        isNotNull(triggers.nextPollAt),
+        gt(triggerVersions.endsAt, DateTime.formatIso(now))
+      )
+    )
+    .orderBy(asc(triggers.nextPollAt))
     .limit(1);
   const unsent = yield* database
     .select({ heldUntil: triggerFires.heldUntil })
@@ -60,6 +80,10 @@ export const triggerAlarmAt = Effect.fnUntraced(function* triggerAlarmAt(
   const retryAt = DateTime.add(now, { milliseconds: unsentRetryMillis });
   return earliestOf([
     woken.length === 0 ? Option.none() : Option.some(now),
+    Option.fromNullishOr(nextPoll?.nextPollAt).pipe(
+      Option.flatMap((due) => DateTime.make(due)),
+      Option.map((due) => DateTime.max(due, now))
+    ),
     ...ends.map(({ endsAt }) => DateTime.make(endsAt)),
     ...notices.map(({ sendAt }) => DateTime.make(sendAt)),
     ...unsent.map(({ heldUntil }) =>

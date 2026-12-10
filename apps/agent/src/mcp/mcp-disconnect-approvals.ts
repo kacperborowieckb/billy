@@ -5,6 +5,10 @@ import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
 import { actionsOfOffer, ProposalOfferSchema } from "../approval/proposal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
+  lookForWatchToolName,
+  startWatchToolName,
+} from "../trigger/trigger-values.ts";
+import {
   callMcpToolToolName,
   disconnectMcpConnectionToolName,
 } from "./mcp-tool-names.ts";
@@ -12,6 +16,8 @@ import {
 const connectionToolNames = [
   callMcpToolToolName,
   disconnectMcpConnectionToolName,
+  lookForWatchToolName,
+  startWatchToolName,
 ];
 
 const ConnectionCallSchema = Schema.Struct({ connection: Schema.String });

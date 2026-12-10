@@ -20,7 +20,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - The MCP Hub is a Durable Object for each Owner, named by the Owner Id. It is separate from the Personal Agent. It owns the Agents SDK `MCPClientManager`.
 - The Personal Agent calls the hub only through RPC and the interface `McpHubPort`. SDK types stay inside `mcp-hub.ts`, `mcp-server-connector.ts`, and `sealed-oauth-provider.ts`.
 - **Lazy connect.** The hub uses a subclass of the manager that restores nothing on wake. The hub connects a server only on the first call for it, and waits at most `mcpConnectTimeoutMillis` (30 seconds).
-- The Personal Agent calls the hub only inside the MCP tools and at the add of a Connection. A Telegram message, an alarm, and an Approval press alone never call the hub.
+- The Personal Agent calls the hub inside the MCP tools, at the add of a Connection, and for the read of a Trigger: its dry run and its polls on the alarm ([Triggers](triggers.md)). A Telegram message and an Approval press alone never call the hub.
 - **One queue for each catalog entry** (`KeyedQueue`). All changes of the hub state of one Connection run in it, one at a time: an OAuth start, a callback, a replay, a connect, a token refresh, a move to `needs sign-in`, an API key connect, the Operator add, and a disconnect.
 - **SDK operations.** Each SDK operation belongs to one SDK id `<catalog id>:<epoch>`. A caller reads the epoch once, before its first await, and uses it for each later step, so a call that started before a disconnect never opens a connection after it. A deadline, a failed connect, an SDK timeout, and each close retire the id. A late result of a retired id touches only that id. Each connect retires each tracked id that is not current.
 - **Deadlines.** Each MCP request that is not a GET has a deadline of 120 seconds (`mcpRequestDeadlineMillis`), also for a streamed body. A GET stream has no request deadline. Each request to an OAuth endpoint has a deadline of 3 seconds, also for the body read. A call has `mcpCallTimeoutMillis` (30 seconds).
@@ -40,7 +40,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 - A Reviewed Profile is one JSON file, `apps/agent/src/mcp/profiles/<catalog id>.json`. The `McpCatalogEntry` Schema decodes it and refuses unknown keys. `reviewed-profiles.ts` imports each file. A test fails when the list and the folder differ.
 - A catalog id matches `^[a-z][a-z0-9_]{0,31}$`.
-- An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
+- An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, the poll rhythm (`pollSeconds`, at least 60; with none, no Trigger watches the server), and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
 - For each tool, the Operator writes only the exceptions: `kind`, `kindBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
 - **Result ids.** A `read` tool can declare the shape of the ids in its result: a UUID, a lowercase hex string of a fixed length from 16 to 64, or a safe integer. No shape can hold words.
 - **Test entries.** The test-only entries exist only when the Worker variable `MCP_TEST_SERVER_URL` is not empty. The Operator route `POST /operator/mcp-connections` adds a Connection with no sign-in. The add runs in the queue of the entry and never replaces `needs sign-in`. The test setup and `pnpm control request --mcp` use it. `pnpm control mcp-flow` runs the real Edge, Personal Agent, and MCP Hub against a fake Notion server. The deployed Worker does not include the flow Worker.
@@ -65,13 +65,13 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 ### The shipped profiles
 
-- **Notion** (`notion`, `https://mcp.notion.com/mcp`, OAuth). 18 reads have a pin and the class `read`: `notion-search`, `notion-fetch`, the list, get, query, and version reads. `notion-search` declares UUID result ids.
+- **Notion** (`notion`, `https://mcp.notion.com/mcp`, OAuth, poll rhythm 60 seconds). 18 reads have a pin and the class `read`: `notion-search`, `notion-fetch`, the list, get, query, and version reads. `notion-search` declares UUID result ids.
   - `notion-update-page` is `change` for the command `insert_content`. A call that sets `allow_deleting_content` always asks.
   - `send`: the comment tools, the suggested edit, the calendar event create and update, and the Custom Agent session start and message. `send` also covers a page create, a page update, a meeting note create, and a database create when its text mentions a person or a group (`user://`, `<mention-user`, or `space_permission_group`), or a page property holds an id.
   - `permissionChange`: the page move, the Skill settings, and a view create or update that sets `configure`.
   - `deletion`: the page delete, the database delete, the data source update, the folder update, the comment delete, the version restore, and the calendar event cancel.
   - The confirmation argument `user_confirmed` is named for the page delete, the database delete, and the version restore.
-- **Google Calendar** (`google_calendar`, `https://calendarmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`). It asks for the four Calendar scopes and sends `access_type=offline` and `prompt=consent`.
+- **Google Calendar** (`google_calendar`, `https://calendarmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`, poll rhythm 300 seconds). It asks for the four Calendar scopes and sends `access_type=offline` and `prompt=consent`.
   - Five reads have a pin. `get_event` has the class `read`.
   - `delete_event` has `deletion`. `respond_to_event` has `send`.
   - `create_event` and `delete_event` have a pin. `create_event` names `delete_event` as its inverse: `eventId` is the `id` of the result, and `calendarId` and `notificationLevel` are those of the call.
@@ -144,7 +144,7 @@ A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` c
 
 - The result comes inside the Untrusted Content markers, so the Turn becomes `untrusted`. Code cuts it at `mcpResultMaxCharacters` (8,000) with a visible notice.
 - A call that times out or fails returns a status and a notice to the model.
-- Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the call class, and the status. It holds no argument and no result.
+- Each call writes one `McpToolCalled` Journal Entry with the Connection, the tool, the call class, and the status. It holds no argument and no result. A Trigger poll writes one only when it fires or fails.
 - The stored Conversation keeps a Stub of the call ([conversation-and-turns.md](conversation-and-turns.md)). The Stub keeps at most 50 ordered result ids that match the declared shape.
 - **After an Approve.** An approved call that settles gets one reply Turn. The reply Turn gets the `call_mcp_tool` output as a completed step, so it is `untrusted`. A failed call gives the reason "The service reported an error" and then the error text of the service, inside the markers and cut at the result limit. A call that was never sent because the Connection was not ready at the run (for example it needs a new sign-in) gives the reason "The call was not sent" and the notice, so a retry is safe. A timeout gives the unconfirmed text, never "done".
 

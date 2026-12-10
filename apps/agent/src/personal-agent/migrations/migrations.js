@@ -113,6 +113,7 @@ import m0111 from "./20261210100841_trigger_wakes/migration.sql";
 import m0112 from "./20261210103143_drop_trigger_wakes/migration.sql";
 import m0113 from "./20261210103146_trigger_controls/migration.sql";
 import m0114 from "./20261210103148_restore_trigger_wakes/migration.sql";
+import m0115 from "./20261210105812_trigger_polls/migration.sql";
 
 export default {
   migrations: {
@@ -231,5 +232,6 @@ export default {
     "20261210103143_drop_trigger_wakes": m0112,
     "20261210103146_trigger_controls": m0113,
     "20261210103148_restore_trigger_wakes": m0114,
+    "20261210105812_trigger_polls": m0115,
   },
 };

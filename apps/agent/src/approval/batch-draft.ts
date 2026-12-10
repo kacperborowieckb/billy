@@ -1,5 +1,6 @@
 import { DateTime } from "effect";
 
+import { watchCardToolNames } from "../trigger/trigger-values.ts";
 import { maxSummaryLength, shownSummaryOf } from "./approval-summary.ts";
 import type { BatchDraftRequest } from "./draft-insert.ts";
 import type { CallApproval } from "./pending-approval.ts";
@@ -9,6 +10,7 @@ import type { ProposedAction } from "./proposal.ts";
 export const isJoinableDraft = (draft: CallApproval) =>
   draft.kind === "approval" &&
   draft.origin._tag !== "SideSessionRun" &&
+  !watchCardToolNames.has(draft.toolName) &&
   draft.state === "draft";
 
 const batchCallOf = (draft: CallApproval): ProposedAction => ({

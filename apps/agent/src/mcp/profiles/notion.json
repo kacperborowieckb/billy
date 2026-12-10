@@ -3,6 +3,7 @@
   "displayName": "Notion",
   "description": "The Owner's Notion workspace: pages, databases, comments, and calendar.",
   "serverUrl": "https://mcp.notion.com/mcp",
+  "pollSeconds": 60,
   "tools": [
     {
       "name": "notion-search",

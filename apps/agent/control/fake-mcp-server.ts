@@ -88,6 +88,23 @@ const fixedAnswers = new Map([
   ["poisoned_read", textResult(fakeMcpInjection)],
 ]);
 
+const growingQueryPrefix = "growing ";
+
+const growingPagesOf = (query: unknown, calls: readonly FakeMcpCall[]) => {
+  if (typeof query !== "string" || !query.startsWith(growingQueryPrefix)) {
+    return [];
+  }
+  const searches = calls.filter(
+    (call) =>
+      call.tool === "search" &&
+      (call.arguments as { query?: unknown }).query === query
+  ).length;
+  return Array.from({ length: searches - 1 }, (_, index) => ({
+    id: `${query}-${index + 1}`,
+    title: `${query} ${index + 1}`,
+  }));
+};
+
 export const createFakeMcpServer = ({
   tools = fakeMcpTools,
   answerTool,
@@ -157,7 +174,10 @@ export const createFakeMcpServer = ({
       case "search": {
         return textResult(
           JSON.stringify({
-            results: fakeMcpPages.map(({ id, title }) => ({ id, title })),
+            results: [
+              ...fakeMcpPages.map(({ id, title }) => ({ id, title })),
+              ...growingPagesOf(args["query"], calls),
+            ],
           })
         );
       }

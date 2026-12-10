@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-const invisibleCharacters =
+export const invisibleCharacters =
   /[\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
 const spacesAndControlCharacters = /[\s\p{Cc}]+/gu;

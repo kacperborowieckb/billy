@@ -3,7 +3,10 @@ import { Effect, Option } from "effect";
 
 import { approvalLineOf } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
+import {
+  mergedSourceConnections,
+  sourceConnectionsOfRows,
+} from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -50,6 +53,7 @@ interface SessionRequestInput {
   readonly behavior: BehaviorConfig;
   readonly instructions: readonly string[];
   readonly situation: readonly string[];
+  readonly situationSources?: readonly string[] | undefined;
   readonly inputs: readonly ModelMessage[];
   readonly earlier: readonly ModelMessage[];
   readonly trustLevel: TrustLevel;
@@ -152,7 +156,8 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
 
 const newRunBlock = Effect.fnUntraced(function* newRunBlock(
   behavior: BehaviorConfig,
-  situation: readonly string[]
+  situation: readonly string[],
+  situationSources: readonly string[]
 ) {
   const conversation = yield* Conversation;
   const recentChat = yield* conversation.recentTextRows(
@@ -163,7 +168,10 @@ const newRunBlock = Effect.fnUntraced(function* newRunBlock(
       recentChatSection(recentChat),
       ...situation,
     ]),
-    sourceConnections: sourceConnectionsOfRows(recentChat),
+    sourceConnections: mergedSourceConnections([
+      sourceConnectionsOfRows(recentChat),
+      situationSources,
+    ]),
   };
 });
 
@@ -198,6 +206,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     behavior,
     instructions,
     situation,
+    situationSources = [],
     inputs,
     earlier,
     trustLevel,
@@ -210,7 +219,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     const block = yield* keptRunBlockOr(
       eventId,
       trustLevel,
-      newRunBlock(behavior, situation)
+      newRunBlock(behavior, situation, situationSources)
     );
     return sessionRequestOf({
       system: systemPrompt({ behavior, instructions }),

@@ -50,6 +50,7 @@ import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { mainConversation } from "./turn-session.ts";
+import { answerWithWatchReply } from "./watch-reply.ts";
 
 export const failedApprovedCallMessage = (reason: string) =>
   `The approved call failed: ${reason}. Tell the Owner that it failed, and never say that it is done.`;
@@ -386,6 +387,14 @@ export const answerWithApprovalResult = Effect.fnUntraced(
     }
     if (
       yield* answerWithCheckInReply({
+        event: result.event,
+        approval: result.approval,
+      })
+    ) {
+      return;
+    }
+    if (
+      yield* answerWithWatchReply({
         event: result.event,
         approval: result.approval,
       })

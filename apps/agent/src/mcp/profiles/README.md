@@ -4,7 +4,9 @@ A Reviewed Profile is one JSON file for one MCP server: `<catalog id>.json` in t
 
 ## Fields
 
-The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, `authorizationRequest` when its OAuth sign-in needs its own scopes or provider parameters ([decision 0036](../../../../../docs/decisions/archive/0036-mcp-connections.md), "Scope and provider parameters"), and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
+The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, `authorizationRequest` when its OAuth sign-in needs its own scopes or provider parameters ([decision 0036](../../../../../docs/decisions/archive/0036-mcp-connections.md), "Scope and provider parameters"), `pollSeconds` when a [Trigger](../../../../../docs/areas/triggers.md) may watch the server, and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
+
+`pollSeconds` is the shortest poll rhythm of one watch, at least 60. Take it from the documented rate limit of the server, and count the limits that all Owners of the Instance share. Google Calendar MCP: 5,000 requests a day for each project ([quotas](https://developers.google.com/workspace/calendar/api/guides/quota), read 2026-12-10), so 300. Notion MCP: 180 requests a minute for each connection ([request limits](https://developers.notion.com/reference/request-limits), read 2026-12-10), so 60.
 
 A stored sign-in is bound to the origin (scheme, host, and port) of `serverUrl`. A change of that origin makes each Owner of the entry sign in again (decision 0036).
 

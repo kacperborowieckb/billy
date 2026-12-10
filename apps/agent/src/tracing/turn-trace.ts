@@ -39,6 +39,7 @@ const TriggerCheckTraceBodySchema = Schema.Struct({
   version: Schema.Number,
   script: Schema.String,
   rowIds: Schema.Array(Schema.String),
+  read: Schema.optionalKey(Schema.String),
   inputHash: Schema.NullOr(Schema.String),
   matches: Schema.String,
   failureKind: Schema.NullOr(Schema.String),

@@ -64,6 +64,7 @@ export const matchesMcpIdShape = (shape: McpIdShape, value: unknown) => {
   }
 };
 
+const minPollSeconds = 60;
 const catalogIdPattern = /^[a-z][a-z0-9_]{0,31}$/u;
 const toolNamePattern = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
@@ -156,6 +157,9 @@ export const McpCatalogEntrySchema = Schema.Struct({
   ),
   signIn: Schema.optionalKey(McpSignInSchema),
   authorizationRequest: Schema.optionalKey(McpAuthorizationRequestSchema),
+  pollSeconds: Schema.optionalKey(
+    Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(minPollSeconds)))
+  ),
   tools: Schema.Array(McpCatalogToolSchema),
 });
 

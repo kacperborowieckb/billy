@@ -171,7 +171,8 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
         details: redactor.redact(card.details),
       }))
     ),
-    Effect.map(Option.filter(({ line }) => fitsOneApprovalRow(line)))
+    Effect.map(Option.filter(({ line }) => fitsOneApprovalRow(line))),
+    Effect.mapError(({ message }) => callRefused(message))
   );
   const targetFingerprint = yield* tool
     .targetFingerprintOf(input)
@@ -239,12 +240,13 @@ export const draftCallApproval = Effect.fnUntraced(
     const grant = yield* offeredGrantOf(tool, call.input, origin);
     const draft = yield* pendingApprovals.draft({
       ...checked,
+      ...(codeCard?.runs === undefined ? {} : { targetFingerprint: undefined }),
       grant,
       ...cardColumnsOf(codeCard),
       turnEventId,
       toolCallId: call.callId,
-      toolName: call.name,
-      frozenInput: call.input,
+      toolName: codeCard?.runs?.toolName ?? call.name,
+      frozenInput: codeCard?.runs?.input ?? call.input,
       callClass: tool.callClassOf(call.input),
       reviewerReason: call.reviewerReason,
       trustLevel,

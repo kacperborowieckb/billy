@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Semaphore } from "effect";
 
@@ -9,102 +9,22 @@ import { Inbox } from "../personal-agent/inbox.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { insertFireKeys, makeTriggerDrafts } from "./trigger-drafts.ts";
 import { makeTriggerLifecycle } from "./trigger-lifecycle.ts";
-import {
-  decodeMatches,
-  decodeMatchValues,
-  encodeMatchValues,
-} from "./trigger-matches.ts";
-import type { MatchValues, TriggerMatch } from "./trigger-matches.ts";
+import { encodeMatchValues } from "./trigger-matches.ts";
+import type { TriggerMatch } from "./trigger-matches.ts";
+import { storedFireOf, storedTriggerOf } from "./trigger-rows.ts";
+import type {
+  CheckedMatches,
+  CommittedCheck,
+  StoredTrigger,
+} from "./trigger-rows.ts";
 import {
   triggerFireKeys,
   triggerFires,
   triggers,
   triggerVersions,
 } from "./trigger-schema.ts";
-import { decodeTriggerSources } from "./trigger-sources.ts";
-import type { TriggerSources } from "./trigger-sources.ts";
-import type { TriggerState } from "./trigger-values.ts";
 
-export interface StoredTrigger {
-  readonly triggerId: string;
-  readonly state: TriggerState;
-  readonly version: number;
-  readonly trustLevel: TrustLevel;
-  readonly label: string;
-  readonly whenLine: string;
-  readonly goal: string;
-  readonly script: string;
-  readonly sources: TriggerSources;
-  readonly dryRunMatches: readonly TriggerMatch[];
-  readonly endsAt: string;
-  readonly createdAt: string;
-  readonly watchedSince: string;
-  readonly wakeSequence: number;
-  readonly usageDay: string | null;
-  readonly lastCheckedAt: string | null;
-}
-
-export interface StoredFire {
-  readonly fireId: string;
-  readonly triggerId: string;
-  readonly version: number;
-  readonly matchValues: MatchValues;
-  readonly trustLevel: TrustLevel;
-  readonly readUntrustedFileText: boolean;
-  readonly recordIds: readonly string[];
-  readonly firedAt: string;
-}
-
-export interface CheckedMatches {
-  readonly triggerId: string;
-  readonly version: number;
-  readonly wakeSequence: number;
-  readonly matches: readonly TriggerMatch[];
-  readonly trustLevel: TrustLevel;
-  readonly readUntrustedFileText: boolean;
-  readonly recordIds: readonly string[];
-}
-
-export interface CommittedCheck {
-  readonly checkCount: number;
-  readonly fired: readonly TriggerMatch[];
-}
-
-const storedTriggerOf = ({
-  triggers: trigger,
-  trigger_versions: version,
-}: {
-  readonly triggers: typeof triggers.$inferSelect;
-  readonly trigger_versions: typeof triggerVersions.$inferSelect;
-}): StoredTrigger => ({
-  triggerId: trigger.triggerId,
-  state: trigger.state,
-  version: version.version,
-  trustLevel: trigger.trustLevel,
-  label: version.label,
-  whenLine: version.whenLine,
-  goal: version.goal,
-  script: version.script,
-  sources: decodeTriggerSources(version.sources),
-  dryRunMatches: decodeMatches(version.dryRunMatches),
-  endsAt: version.endsAt,
-  createdAt: trigger.createdAt,
-  watchedSince: trigger.watchedSince ?? trigger.createdAt,
-  wakeSequence: trigger.wakeSequence,
-  usageDay: trigger.usageDay,
-  lastCheckedAt: trigger.lastCheckedAt,
-});
-
-const storedFireOf = (row: typeof triggerFires.$inferSelect): StoredFire => ({
-  fireId: row.fireId,
-  triggerId: row.triggerId,
-  version: row.version,
-  matchValues: decodeMatchValues(row.matchValues),
-  trustLevel: row.trustLevel,
-  readUntrustedFileText: row.readUntrustedFileText,
-  recordIds: JSON.parse(row.recordIds) as string[],
-  firedAt: row.firedAt,
-});
+export type { StoredFire, StoredTrigger } from "./trigger-rows.ts";
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
@@ -113,6 +33,7 @@ const makeTriggers = (ownerId: OwnerId) =>
     const { database } = yield* AgentStorage;
     const inbox = yield* Inbox;
     const checking = yield* Semaphore.make(1);
+    const polling = yield* Semaphore.make(1);
 
     const withVersion = () =>
       database
@@ -166,14 +87,21 @@ const makeTriggers = (ownerId: OwnerId) =>
     const versionOfProposal = (proposalId: string) =>
       versionWhere(eq(triggerVersions.proposalId, proposalId));
 
-    const { deleteRows, dropProposedBefore, propose, proposeVersion } =
-      makeTriggerDrafts(database, ownerId);
+    const {
+      deleteRows,
+      dropProposedBefore,
+      propose,
+      proposeVersion,
+      completeLook,
+      dropVersion,
+    } = makeTriggerDrafts(database, ownerId);
 
     const woken = Effect.gen(function* wokenEffect() {
       const rows = yield* withVersion()
         .where(
           and(
             eq(triggers.state, "active"),
+            isNull(triggers.nextPollAt),
             gt(triggers.wakeSequence, triggers.checkedSequence),
             gt(triggerVersions.endsAt, yield* nowIso)
           )
@@ -182,7 +110,31 @@ const makeTriggers = (ownerId: OwnerId) =>
       return rows.map(storedTriggerOf);
     });
 
-    const activate = (triggerId: string, trustLevel: TrustLevel) =>
+    const duePolls = Effect.gen(function* duePollsEffect() {
+      const now = yield* nowIso;
+      const rows = yield* withVersion()
+        .where(
+          and(
+            eq(triggers.state, "active"),
+            lte(triggers.nextPollAt, now),
+            gt(triggerVersions.endsAt, now)
+          )
+        )
+        .orderBy(asc(triggers.nextPollAt), asc(triggers.triggerId));
+      return rows.map(storedTriggerOf);
+    });
+
+    const scheduleNextPoll = (triggerId: string, at: DateTime.Utc) =>
+      database
+        .update(triggers)
+        .set({ nextPollAt: DateTime.formatIso(at) })
+        .where(eq(triggers.triggerId, triggerId))
+        .pipe(Effect.asVoid);
+
+    const activate = (
+      { triggerId, read }: Pick<StoredTrigger, "triggerId" | "read">,
+      trustLevel: TrustLevel
+    ) =>
       nowIso.pipe(
         Effect.flatMap((watchedSince) =>
           database
@@ -192,6 +144,7 @@ const makeTriggers = (ownerId: OwnerId) =>
               trustLevel,
               wakeSequence: 1,
               watchedSince,
+              nextPollAt: read === undefined ? null : watchedSince,
             })
             .where(
               and(
@@ -339,6 +292,10 @@ const makeTriggers = (ownerId: OwnerId) =>
       versionOfProposal,
       listWatches,
       woken,
+      duePolls,
+      scheduleNextPoll,
+      completeLook,
+      dropVersion,
       activate,
       recordUsageDay,
       commitCheck,
@@ -348,6 +305,7 @@ const makeTriggers = (ownerId: OwnerId) =>
       forget,
       allIds,
       oneCheckAtATime: checking.withPermits(1),
+      onePollAtATime: polling.withPermits(1),
     };
   });
 
