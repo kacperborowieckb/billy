@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { treatmentFor } from "../src/forget/forget-treatments.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import type { Conversation } from "../src/personal-agent/conversation.ts";
@@ -388,6 +389,35 @@ describe("Replay", () => {
         { part: "tool_definitions", reason: "changed" },
         { part: "conversation_rows", reason: "changed" },
       ],
+    });
+  });
+});
+
+describe("Replay of a part that a Forget removed", () => {
+  it("reports the Owner Context Block version as removed by Forget and keeps the other parts", async () => {
+    const ownerId = await addOwner(7417);
+    await ownerSays(7417, "First words", 1);
+    const [first] = await waitForModelTraces(ownerId, 1);
+    if (first === undefined) {
+      throw new Error("Missing Trace");
+    }
+    const [part] = await query<{ rowId: number }>(
+      ownerId,
+      "SELECT rowid AS rowId FROM trace_request_parts WHERE kind = 'owner_context'"
+    );
+    const removeContent = treatmentFor("trace_request_parts");
+    if (part === undefined || removeContent === undefined) {
+      throw new Error("Missing Owner Context Block version or treatment");
+    }
+
+    await inAgent(
+      ownerId,
+      removeContent.apply({ rowIds: [part.rowId], forgottenIds: [] })
+    );
+
+    expect(await replayOf(ownerId, first)).toEqual({
+      _tag: "PartsDiffer",
+      problems: [{ part: "owner_context", reason: "removed_by_forget" }],
     });
   });
 });

@@ -143,27 +143,6 @@ const openRowIdsOf = Effect.fnUntraced(function* openRowIdsOf(
   return idsOf(found, "id");
 });
 
-const tracesOfPartRows = Effect.fnUntraced(function* tracesOfPartRows(
-  rows: readonly ScannedRow[],
-  previewEventIds: readonly string[]
-) {
-  const rowIds = rows
-    .filter(({ store }) => store === "trace_request_parts")
-    .map(({ rowId }) => rowId);
-  if (rowIds.length === 0) {
-    return [];
-  }
-  const { database } = yield* AgentStorage;
-  const found = yield* database.all<{ id: string }>(
-    sql`SELECT DISTINCT tt.event_id AS id FROM trace_request_parts p
-      JOIN trace_request_part_uses u ON u.kind = p.kind AND u.task = p.task AND u.hash = p.hash
-      JOIN turn_traces tt ON tt.sequence = u.trace_sequence
-      WHERE p.rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)}))
-        AND tt.event_id NOT IN (SELECT value FROM json_each(${idList(previewEventIds)}))`
-  );
-  return idsOf(found, "id");
-});
-
 const storeRowsOf = (rows: readonly ScannedRow[]) => {
   const byStore = new Map<string, Set<number>>();
   for (const { store, rowId } of rows) {
@@ -285,19 +264,16 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ],
     previewEventIds,
   });
-  const turnEventIds = sorted([
-    ...turnsOf(
-      yield* sourceTurnsOf({
-        noteIds,
-        profileEntryIds,
-        routineIds,
-        scheduleIds,
-        fileIds,
-      }),
-      [...idCopies, ...openItemCopies]
-    ),
-    ...(yield* tracesOfPartRows(copies, previewEventIds)),
-  ]).filter((eventId) => !previewEventIds.includes(eventId));
+  const turnEventIds = turnsOf(
+    yield* sourceTurnsOf({
+      noteIds,
+      profileEntryIds,
+      routineIds,
+      scheduleIds,
+      fileIds,
+    }),
+    [...idCopies, ...openItemCopies]
+  ).filter((eventId) => !previewEventIds.includes(eventId));
   if (!picksOneFileOnly && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }

@@ -29,7 +29,7 @@ export const storeRequestParts = (
             traceRequestParts.task,
             traceRequestParts.hash,
           ],
-          set: { lastUsedAt: usedAt },
+          set: { content, lastUsedAt: usedAt, removedByForget: false },
         })
         .pipe(
           Effect.andThen(

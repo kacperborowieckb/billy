@@ -23,6 +23,9 @@ export const traceRequestParts = sqliteTable(
     hash: text("hash").notNull(),
     content: text("content").notNull(),
     lastUsedAt: text("last_used_at").notNull(),
+    removedByForget: integer("removed_by_forget", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (table) => [
     primaryKey({ columns: [table.kind, table.task, table.hash] }),

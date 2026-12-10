@@ -24,7 +24,7 @@ export type ReplayedPart = RequestPartKind | "conversation_rows" | "tail";
 
 export interface ReplayProblem {
   readonly part: ReplayedPart;
-  readonly reason: "missing" | "changed";
+  readonly reason: "missing" | "changed" | "removed_by_forget";
 }
 
 export interface ReplayedRequest {
@@ -71,7 +71,10 @@ const checkedPart = Effect.fnUntraced(function* checkedPart<Value>(
 ) {
   const { database } = yield* AgentStorage;
   const [row] = yield* database
-    .select({ content: traceRequestParts.content })
+    .select({
+      content: traceRequestParts.content,
+      removedByForget: traceRequestParts.removedByForget,
+    })
     .from(traceRequestParts)
     .where(
       and(
@@ -82,6 +85,9 @@ const checkedPart = Effect.fnUntraced(function* checkedPart<Value>(
     );
   if (row === undefined) {
     return problemWith<Value>(part.kind, "missing");
+  }
+  if (row.removedByForget) {
+    return problemWith<Value>(part.kind, "removed_by_forget");
   }
   const decoded = decode(row.content);
   if ((yield* sha256Hex(row.content)) !== hash || Option.isNone(decoded)) {
