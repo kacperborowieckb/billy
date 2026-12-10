@@ -1,11 +1,4 @@
-import {
-  chmodSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { Effect } from "effect";
@@ -26,6 +19,7 @@ import {
   readMcpProfile,
 } from "./mcp-profile-file.ts";
 import { writeMcpProfileDraft } from "./mcp-profile-write.ts";
+import { makeTestDirectory } from "./test-directory.ts";
 
 const serverTools = await fingerprintedMcpCopiesOf(
   fakeMcpTools.map(toolCopyOf)
@@ -44,7 +38,7 @@ const profileFolder = (
   tools: readonly unknown[] = [],
   settings: Readonly<Record<string, unknown>> = {}
 ) => {
-  const directory = mkdtempSync(nodePath.join(tmpdir(), "mcp-profile-"));
+  const directory = makeTestDirectory("mcp-profile-");
   writeFileSync(
     mcpProfilePath(directory, catalogId),
     JSON.stringify({ ...header, ...settings, tools })

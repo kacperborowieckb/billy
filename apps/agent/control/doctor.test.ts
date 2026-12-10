@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { Effect } from "effect";
@@ -14,6 +13,7 @@ import {
 import { readFrictionCounts } from "./friction-counts.ts";
 import { readHitRate } from "./hit-rate.ts";
 import { operatorMetricSourceOf } from "./operator-metric-query.ts";
+import { makeTestDirectory } from "./test-directory.ts";
 import { wranglerConfigPath } from "./workspace.ts";
 
 const secretValues = {
@@ -32,7 +32,7 @@ const instanceWith = ({
   readonly config?: string;
   readonly devVars: Record<string, string>;
 }) => {
-  const directory = mkdtempSync(nodePath.join(tmpdir(), "agent-doctor-"));
+  const directory = makeTestDirectory("agent-doctor-");
   mkdirSync(nodePath.join(directory, "src"));
   writeFileSync(nodePath.join(directory, "src", "index.ts"), "");
   writeFileSync(nodePath.join(directory, "wrangler.jsonc"), config);
