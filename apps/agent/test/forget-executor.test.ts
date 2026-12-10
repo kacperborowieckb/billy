@@ -177,7 +177,7 @@ describe("the Forget executor", () => {
         ownerId,
         "SELECT content, removed_by_forget FROM trace_request_parts WHERE hash = 'oc1'"
       )
-    ).toEqual([{ content: "", removed_by_forget: 1 }]);
+    ).toEqual([{ content: "Forgotten", removed_by_forget: 1 }]);
     const tombstones = await rowsOf<{ record: string }>(
       ownerId,
       "SELECT record FROM journal_entries WHERE kind = 'Forgotten'"

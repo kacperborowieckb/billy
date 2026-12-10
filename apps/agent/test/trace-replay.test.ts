@@ -394,7 +394,7 @@ describe("Replay", () => {
 });
 
 describe("Replay of a part that a Forget removed", () => {
-  it("reports the Owner Context Block version as removed by Forget and keeps the other parts", async () => {
+  it("reports the Owner Context Block version as removed by Forget, and replays it again after a Turn sends the same version", async () => {
     const ownerId = await addOwner(7417);
     await ownerSays(7417, "First words", 1);
     const [first] = await waitForModelTraces(ownerId, 1);
@@ -419,6 +419,12 @@ describe("Replay of a part that a Forget removed", () => {
       _tag: "PartsDiffer",
       problems: [{ part: "owner_context", reason: "removed_by_forget" }],
     });
+
+    await ownerSays(7417, "Second words", 2);
+    await waitForModelTraces(ownerId, 2);
+
+    const replayedAgain = await replayOf(ownerId, first);
+    expect(replayedAgain._tag).toBe("Replayed");
   });
 });
 

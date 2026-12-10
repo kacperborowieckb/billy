@@ -46,7 +46,7 @@ const removeRequestPartContent = Effect.fnUntraced(
   function* removeRequestPartContentEffect({ rowIds }: TreatedRows) {
     const { database } = yield* AgentStorage;
     yield* database.run(
-      sql`UPDATE trace_request_parts SET content = '', removed_by_forget = 1 WHERE ${inRows(rowIds)}`
+      sql`UPDATE trace_request_parts SET content = ${forgottenText}, removed_by_forget = 1 WHERE ${inRows(rowIds)}`
     );
   }
 );
