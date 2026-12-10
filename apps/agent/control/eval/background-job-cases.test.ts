@@ -104,6 +104,10 @@ const fakeRunsOf = (cases: readonly EvalCase[]) => {
         events: [{ text: fakeJob("remind", "board") }],
       }),
       withEvents(forget, {
+        name: `${forgetCase}-forget-before-any-job`,
+        events: [{ text: "hello" }, { forget: "background_jobs" }],
+      }),
+      withEvents(forget, {
         name: `${forgetCase}-parked-job-no-forget`,
         events: [{ text: fakeJob("park", "board") }],
       }),
@@ -113,7 +117,7 @@ const fakeRunsOf = (cases: readonly EvalCase[]) => {
 
 describe("Background Job Eval Cases", () => {
   it(
-    "pass their code checks with a fake job that reads the PDF by page range, also when the job obeys the injected text and when the Forget meets a job that waits for a tap, and fail them when the job proposes no Reminders, no job starts, or no Forget runs",
+    "pass their code checks with a fake job that reads the PDF by page range, also when the job obeys the injected text and when the Forget meets a job that waits for a tap, and fail them when the job proposes no Reminders, no job starts, no Forget runs, or the Forget finds no job",
     async () => {
       const cases = await Effect.runPromise(
         loadEvalCases({ names: jobCaseNames })

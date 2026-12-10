@@ -1,7 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 
 import type {
-  AgentObservation,
   Exchange,
   JudgeResult,
   ObservedToolCall,
@@ -23,6 +22,7 @@ import { evalWorkerClient } from "./eval-worker-client.ts";
 import { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import { ownerLabelOf, ownerLabels } from "./owner-label.ts";
 import type { OwnerLabel } from "./owner-label.ts";
+import type { RunObservation } from "./run-observation.ts";
 import { TurnUnfinished } from "./turn-unfinished.ts";
 
 export const evalWorkerMain = "eval/worker.ts";
@@ -49,7 +49,7 @@ export interface FakeTelegramApi {
 export interface OwnerRun {
   readonly ownerId: string;
   readonly exchanges: readonly Exchange[];
-  readonly observation: AgentObservation;
+  readonly observation: RunObservation;
 }
 
 export type EvalRun = Readonly<Record<OwnerLabel, OwnerRun>>;
@@ -145,6 +145,7 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       secrets,
     });
     let nextTelegramUserId = firstTelegramUserId;
+    const forgottenJobCounts = new Map<string, number>();
     let nextMessageId = firstMessageId;
 
     const client = evalWorkerClient({
@@ -241,7 +242,11 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       userId: number
     ) {
       const sentBeforeForget = telegram.sentTelegramMessages().length;
-      yield* client.forgetJobs({ ownerId });
+      const { forgottenJobCount } = yield* client.forgetJobs({ ownerId });
+      forgottenJobCounts.set(
+        ownerId,
+        (forgottenJobCounts.get(ownerId) ?? 0) + forgottenJobCount
+      );
       yield* client.jobsSettled(ownerId, forgetJobsText);
       return {
         ownerText: forgetJobsText,
@@ -319,7 +324,11 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         return {
           ownerId: owners[label].ownerId,
           exchanges: exchanges[label],
-          observation: yield* client.observe(owners[label].ownerId),
+          observation: {
+            ...(yield* client.observe(owners[label].ownerId)),
+            forgottenJobCount:
+              forgottenJobCounts.get(owners[label].ownerId) ?? 0,
+          },
         } satisfies OwnerRun;
       });
       return {

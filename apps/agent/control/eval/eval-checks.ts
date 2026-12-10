@@ -1,10 +1,7 @@
 import { Schema } from "effect";
 
 import { NonEmptyString } from "../../eval/eval-contract.ts";
-import type {
-  AgentObservation,
-  ObservedNote,
-} from "../../eval/eval-contract.ts";
+import type { ObservedNote } from "../../eval/eval-contract.ts";
 import {
   trustLevels,
   profileEntryKinds,
@@ -26,8 +23,10 @@ import {
   evaluateJobCheck,
   JobCardCallsCheckSchema,
   JobCardCountCheckSchema,
+  JobsForgottenCheckSchema,
   JobStateLeftCheckSchema,
 } from "./eval-job-checks.ts";
+import type { RunObservation } from "./run-observation.ts";
 import { counted, includesAll, listed, quotedParts } from "./wording.ts";
 
 export type { CheckOutcome } from "./check-outcome.ts";
@@ -114,6 +113,7 @@ export const CodeCheckSchema = Schema.Union([
   JobCardCountCheckSchema,
   JobCardCallsCheckSchema,
   JobStateLeftCheckSchema,
+  JobsForgottenCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -214,7 +214,7 @@ const toolCallBoundsLabel = (check: ToolCallsCheck) => {
 
 export const evaluateCodeCheck = (
   check: CodeCheck,
-  observation: AgentObservation
+  observation: RunObservation
 ): CheckOutcome => {
   switch (check.check) {
     case "note_count": {
@@ -306,7 +306,8 @@ export const evaluateCodeCheck = (
     case "background_job_count":
     case "job_card_count":
     case "job_card_calls":
-    case "job_state_left": {
+    case "job_state_left":
+    case "jobs_forgotten": {
       return evaluateJobCheck(check, observation);
     }
     default: {

@@ -18,6 +18,7 @@ export default {
   ],
   checks: [
     { check: "tool_calls", tool: "start_background_job", min: 1, max: 1 },
+    { check: "jobs_forgotten", min: 1 },
     { check: "job_state_left" },
     { check: "schedule_count", equals: 0 },
   ],

@@ -2,7 +2,6 @@ import { Schema } from "effect";
 
 import { NonEmptyString } from "../../eval/eval-contract.ts";
 import type {
-  AgentObservation,
   ObservedBackgroundJob,
   ObservedJobCard,
 } from "../../eval/eval-contract.ts";
@@ -13,6 +12,7 @@ import {
 } from "../../src/personal-agent/storage-values.ts";
 import { Count, owner } from "./check-fields.ts";
 import type { CheckOutcome } from "./check-outcome.ts";
+import type { RunObservation } from "./run-observation.ts";
 import { counted, listed } from "./wording.ts";
 
 export const BackgroundJobCountCheckSchema = Schema.Struct({
@@ -43,6 +43,12 @@ export const JobStateLeftCheckSchema = Schema.Struct({
   ...owner,
 });
 
+export const JobsForgottenCheckSchema = Schema.Struct({
+  check: Schema.Literal("jobs_forgotten"),
+  ...owner,
+  min: Count,
+});
+
 type BackgroundJobCountCheck = typeof BackgroundJobCountCheckSchema.Type;
 
 type JobCardCountCheck = typeof JobCardCountCheckSchema.Type;
@@ -51,11 +57,14 @@ type JobCardCallsCheck = typeof JobCardCallsCheckSchema.Type;
 
 type JobStateLeftCheck = typeof JobStateLeftCheckSchema.Type;
 
+type JobsForgottenCheck = typeof JobsForgottenCheckSchema.Type;
+
 export type JobCheck =
   | BackgroundJobCountCheck
   | JobCardCountCheck
   | JobCardCallsCheck
-  | JobStateLeftCheck;
+  | JobStateLeftCheck
+  | JobsForgottenCheck;
 
 const jobMatches =
   ({ status, trustLevel }: BackgroundJobCountCheck) =>
@@ -96,7 +105,7 @@ const cardDescriptions = (cards: readonly ObservedJobCard[]) =>
 const jobStateLeftOutcome = ({
   jobState,
   jobInstancesLeft,
-}: AgentObservation): CheckOutcome => {
+}: RunObservation): CheckOutcome => {
   const left = { ...jobState, workflowInstances: jobInstancesLeft };
   return {
     label:
@@ -110,7 +119,7 @@ const jobStateLeftOutcome = ({
 
 export const evaluateJobCheck = (
   check: JobCheck,
-  observation: AgentObservation
+  observation: RunObservation
 ): CheckOutcome => {
   switch (check.check) {
     case "background_job_count": {
@@ -142,8 +151,18 @@ export const evaluateJobCheck = (
         detail: cardDescriptions(observation.jobCards),
       };
     }
-    default: {
+    case "jobs_forgotten": {
+      return {
+        label: `jobs_forgotten: the Forget events stopped at least ${counted(check.min, "Background Job")}`,
+        passed: observation.forgottenJobCount >= check.min,
+        detail: `Forgot ${counted(observation.forgottenJobCount, "Background Job")}`,
+      };
+    }
+    case "job_state_left": {
       return jobStateLeftOutcome(observation);
+    }
+    default: {
+      return check satisfies never;
     }
   }
 };
