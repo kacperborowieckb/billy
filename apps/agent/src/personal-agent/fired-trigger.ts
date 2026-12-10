@@ -1,0 +1,216 @@
+import { DateTime, Effect, Option } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
+import { Files } from "../file/files.ts";
+import type { OwnerId } from "../owner-id.ts";
+import { quietHoursEnd } from "../proactive/proactive-gate.ts";
+import { localTimeOf } from "../time/local-time.ts";
+import { ownerTimeZone } from "../time/owner-current-time.ts";
+import { triggerAlertText } from "../trigger/trigger-text.ts";
+import { Triggers } from "../trigger/triggers.ts";
+import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
+import { agentToolServices } from "./agent-tool-services.ts";
+import { inPrimaryChannel } from "./channel-of-event.ts";
+import { fail, recordFailure, send, sendFailureNotice } from "./delivery.ts";
+import { Inbox } from "./inbox.ts";
+import type { TriggerFiredEvent } from "./inbox.ts";
+import { runModelTurn } from "./model-turn.ts";
+import {
+  reachedCostLimit,
+  recordCostLimitReached,
+} from "./owner-cost-limit-gate.ts";
+import { scheduledTaskTools } from "./scheduled-task-tools.ts";
+import { replied } from "./stored-turn.ts";
+import { triggerInstructions, triggerSection } from "./trigger-section.ts";
+import { sendFailureOf } from "./turn-failure.ts";
+import { TurnProgress } from "./turn-progress.ts";
+import { triggerTraceOf } from "./turn-record.ts";
+import { settleFromJournal } from "./turn-recovery.ts";
+import { sideSession } from "./turn-session.ts";
+import type { TurnSession } from "./turn-session.ts";
+
+const goalInputOf = ({ goal }: Pick<StoredTrigger, "goal">) => ({
+  role: "user" as const,
+  content: goal,
+});
+
+const markerOf = Effect.fnUntraced(function* markerOf(
+  behavior: BehaviorConfig,
+  firedAt: string
+) {
+  const instant = DateTime.makeUnsafe(firedAt);
+  const timeZone = yield* ownerTimeZone(behavior);
+  return {
+    kind: "Trigger" as const,
+    localTime: Option.isSome(timeZone)
+      ? localTimeOf(instant, timeZone.value)
+      : `${DateTime.formatIso(instant)} UTC`,
+  };
+});
+
+interface TriggerRun {
+  readonly ownerId: OwnerId;
+  readonly behavior: BehaviorConfig;
+  readonly event: TriggerFiredEvent;
+  readonly trigger: StoredTrigger;
+  readonly fire: StoredFire;
+  readonly session: TurnSession;
+}
+
+const sendAlertWithoutModel = Effect.fnUntraced(
+  function* sendAlertWithoutModel({
+    event,
+    trigger,
+    fire,
+    session,
+  }: TriggerRun) {
+    const inbox = yield* Inbox;
+    const text = triggerAlertText(trigger);
+    const delivery = yield* send(event, text);
+    if (delivery._tag === "Failed") {
+      yield* fail(event, "trigger", sendFailureOf(delivery));
+      return;
+    }
+    yield* session.commit({
+      eventId: event.eventId,
+      inputs: [goalInputOf(trigger)],
+      steps: [],
+      ending: replied(text),
+      trustLevel: fire.trustLevel,
+    });
+    yield* inbox.markDone([event]);
+  }
+);
+
+const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
+  run: TriggerRun
+) {
+  const { ownerId, behavior, event, trigger, fire, session } = run;
+  const toolServices = yield* agentToolServices;
+  const inbox = yield* Inbox;
+  yield* recordScriptRunReads(fire.recordIds, event.eventId);
+  yield* (yield* Files).recordTextReadsOfRecords(fire.recordIds, event.eventId);
+  const result = yield* runModelTurn({
+    ownerId,
+    behavior,
+    session,
+    kind: {
+      task: "trigger",
+      event,
+      inputs: [goalInputOf(trigger)],
+      instructions: [triggerInstructions],
+      tools: scheduledTaskTools(event.eventId, { ...toolServices, behavior }),
+      trustLevel: fire.trustLevel,
+      approvals: {
+        _tag: "Propose",
+        origin: { _tag: "SideSessionRun", runEventId: event.eventId },
+      },
+      prepare: Effect.succeed({
+        situation: [triggerSection(trigger, fire)],
+        gotUntrustedFileText: fire.readUntrustedFileText,
+        lateText: (text: string) => text,
+      }),
+      traceOf: (model) =>
+        triggerTraceOf({
+          event,
+          triggerId: fire.triggerId,
+          version: fire.version,
+          ...model,
+        }),
+    },
+  });
+  switch (result._tag) {
+    case "Sent":
+    case "Silent": {
+      yield* inbox.markDone([event]);
+      break;
+    }
+    case "Failed": {
+      yield* recordFailure(event, "trigger", result.failure);
+      yield* sendFailureNotice({
+        event,
+        session,
+        text: triggerAlertText(trigger),
+      });
+      break;
+    }
+    case "SendFailed": {
+      yield* fail(event, "trigger", result.failure);
+      break;
+    }
+    case "Superseded": {
+      break;
+    }
+    default: {
+      return result satisfies never;
+    }
+  }
+});
+
+export const handleFiredTrigger = Effect.fnUntraced(
+  function* handleFiredTrigger(
+    ownerId: OwnerId,
+    behavior: BehaviorConfig,
+    event: TriggerFiredEvent
+  ) {
+    const inbox = yield* Inbox;
+    const triggers = yield* Triggers;
+    const progress = yield* TurnProgress;
+    const fire = yield* triggers.fireById(event.fireId);
+    const trigger = Option.isNone(fire)
+      ? Option.none<StoredTrigger>()
+      : yield* triggers.byId(fire.value.triggerId);
+    if (Option.isNone(fire) || Option.isNone(trigger)) {
+      yield* inbox.markDone([event]);
+      return;
+    }
+    const session = sideSession({
+      marker: yield* progress.keepWriteBackMarker(
+        event.eventId,
+        yield* markerOf(behavior, fire.value.firedAt)
+      ),
+      promptTrustLevel: fire.value.trustLevel,
+    });
+    const run = {
+      ownerId,
+      behavior,
+      event,
+      trigger: trigger.value,
+      fire: fire.value,
+      session,
+    };
+    const outcome = yield* settleFromJournal(event, {
+      turnKind: "trigger",
+      resumeUnsent: () => Effect.succeed("unanswered" as const),
+      failureNoticeText: () =>
+        Effect.succeed<string | undefined>(triggerAlertText(trigger.value)),
+      session,
+      trustLevel: fire.value.trustLevel,
+      inputs: [goalInputOf(trigger.value)],
+    });
+    if (outcome === "settled") {
+      return;
+    }
+    if ((yield* progress.usedStepCount(event.eventId)) === 0) {
+      const quietUntil = yield* quietHoursEnd(behavior);
+      if (Option.isSome(quietUntil)) {
+        yield* triggers.holdFire(event.fireId, quietUntil.value);
+        return;
+      }
+      const reached = yield* reachedCostLimit(behavior);
+      if (reached !== undefined) {
+        yield* recordCostLimitReached({
+          ownerId,
+          eventId: event.eventId,
+          status: reached,
+          turnKind: "trigger",
+        });
+        yield* sendAlertWithoutModel(run);
+        return;
+      }
+    }
+    yield* runTriggerTurn(run);
+  },
+  inPrimaryChannel
+);

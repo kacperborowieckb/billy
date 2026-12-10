@@ -218,7 +218,8 @@ const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {
   if (
     trace.task !== "reply" &&
     trace.task !== "scheduled_task" &&
-    trace.task !== "proactive"
+    trace.task !== "proactive" &&
+    trace.task !== "trigger"
   ) {
     return {};
   }

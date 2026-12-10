@@ -45,6 +45,7 @@ export const runFakeEval = (cases: readonly EvalCase[]) =>
               auto_review: "reviewer",
               style_writer: "primary",
               background_job: "primary",
+              trigger: "primary",
               file_extract: "primary",
             },
           },

@@ -21,6 +21,10 @@ export const scheduleFiredFields = {
   dueAt: Schema.String,
 };
 
+export const triggerFiredFields = {
+  fireId: Schema.String,
+};
+
 export const approvalAnsweredFields = {
   channel: ChannelNameSchema,
   pressId: Schema.String,
@@ -45,6 +49,7 @@ export const EventSchema = Schema.TaggedUnion({
   ScheduleFired: scheduleFiredFields,
   ApprovalAnswered: approvalAnsweredFields,
   UndoPressed: undoPressedFields,
+  TriggerFired: triggerFiredFields,
 });
 
 export const OwnerMessageSchema = EventSchema.cases.OwnerMessage;
@@ -55,11 +60,15 @@ export const ApprovalAnsweredSchema = EventSchema.cases.ApprovalAnswered;
 
 export const UndoPressedSchema = EventSchema.cases.UndoPressed;
 
+export const TriggerFiredSchema = EventSchema.cases.TriggerFired;
+
 export type Event = typeof EventSchema.Type;
 
 export type OwnerMessage = typeof OwnerMessageSchema.Type;
 
 export type ScheduleFired = typeof ScheduleFiredSchema.Type;
+
+export type TriggerFired = typeof TriggerFiredSchema.Type;
 
 export type ApprovalAnswered = typeof ApprovalAnsweredSchema.Type;
 

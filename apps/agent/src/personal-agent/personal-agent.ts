@@ -49,7 +49,7 @@ import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { progressFrame } from "../routine/routine-progress.ts";
-import { Schedules } from "../schedule/schedules.ts";
+import { Schedules, thenRearm } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import type { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -71,7 +71,7 @@ import {
   openDeviceSocket,
 } from "./device-socket.ts";
 import type { RevokedSockets } from "./device-socket.ts";
-import { fireDueSchedulesThen } from "./due-schedule-events.ts";
+import { checkTriggersThenFireSchedules } from "./due-schedule-events.ts";
 import { dueTurnWork } from "./due-turn-work.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
 import { showPickedLines } from "./line-selection-press.ts";
@@ -352,7 +352,7 @@ export class PersonalAgent extends Agent<Env> {
   backgroundJobs() {
     return new BackgroundJobsPort({
       run: (effect) =>
-        this.runtime.runPromise(effect.pipe(this.withTurnServices)),
+        this.runtime.runPromise(effect.pipe(thenRearm, this.withTurnServices)),
       behavior: this.behavior,
       waitUntil: (work) => this.ctx.waitUntil(work),
     });
@@ -389,9 +389,10 @@ export class PersonalAgent extends Agent<Env> {
       )
     );
     await this.runtime.runPromise(
-      fireDueSchedulesThen(
+      checkTriggersThenFireSchedules(
+        this.behavior,
         Effect.promise(() => this.queueTurnWhenDue()).pipe(Effect.asVoid)
-      )
+      ).pipe(this.withTurnServices)
     );
   }
 

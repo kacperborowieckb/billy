@@ -1,6 +1,8 @@
 import { DateTime, Effect } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { checkWokenTriggersWithoutFailing } from "../trigger/trigger-checks.ts";
 import { Inbox } from "./inbox.ts";
 
 export const fireDueSchedulesThen = <E, R>(
@@ -25,3 +27,11 @@ export const fireDueSchedulesThen = <E, R>(
   });
 
 export const storeDueScheduleEvents = fireDueSchedulesThen(Effect.void);
+
+export const checkTriggersThenFireSchedules = <E, R>(
+  behavior: BehaviorConfig,
+  queueTurn: Effect.Effect<void, E, R>
+) =>
+  checkWokenTriggersWithoutFailing(behavior).pipe(
+    Effect.andThen(fireDueSchedulesThen(queueTurn))
+  );

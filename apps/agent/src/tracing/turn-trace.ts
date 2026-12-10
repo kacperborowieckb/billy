@@ -26,6 +26,24 @@ const ScheduledTaskTraceBodySchema = Schema.Struct({
   ...modelTraceFields,
 });
 
+const TriggerTraceBodySchema = Schema.Struct({
+  task: Schema.Literal("trigger"),
+  triggerId: Schema.String,
+  version: Schema.Number,
+  ...modelTraceFields,
+});
+
+const TriggerCheckTraceBodySchema = Schema.Struct({
+  task: Schema.Literal("trigger_check"),
+  triggerId: Schema.String,
+  version: Schema.Number,
+  script: Schema.String,
+  rowIds: Schema.Array(Schema.String),
+  inputHash: Schema.NullOr(Schema.String),
+  matches: Schema.String,
+  failureKind: Schema.NullOr(Schema.String),
+});
+
 const ProactiveTraceBodySchema = Schema.Struct({
   task: Schema.Literal("proactive"),
   scheduleId: Schema.String,
@@ -95,6 +113,8 @@ const TraceBodySchema = Schema.Union([
   ScheduledTaskSkipTraceBodySchema,
   ReminderDeliveryTraceBodySchema,
   JobTurnTraceBodySchema,
+  TriggerTraceBodySchema,
+  TriggerCheckTraceBodySchema,
 ]);
 
 const traceFields = {
@@ -110,6 +130,16 @@ export const ReplyTurnTraceSchema = Schema.Struct({
 export const ScheduledTaskTurnTraceSchema = Schema.Struct({
   ...traceFields,
   ...ScheduledTaskTraceBodySchema.fields,
+});
+
+export const TriggerTurnTraceSchema = Schema.Struct({
+  ...traceFields,
+  ...TriggerTraceBodySchema.fields,
+});
+
+export const TriggerCheckTraceSchema = Schema.Struct({
+  ...traceFields,
+  ...TriggerCheckTraceBodySchema.fields,
 });
 
 export const ProactiveTurnTraceSchema = Schema.Struct({
@@ -151,11 +181,15 @@ export const TurnTraceSchema = Schema.Union([
   ScheduledTaskSkipTurnTraceSchema,
   ReminderDeliveryTurnTraceSchema,
   JobTurnTraceSchema,
+  TriggerTurnTraceSchema,
+  TriggerCheckTraceSchema,
 ]);
 
 export type ReplyTurnTrace = typeof ReplyTurnTraceSchema.Type;
 
 export type ScheduledTaskTurnTrace = typeof ScheduledTaskTurnTraceSchema.Type;
+
+export type TriggerTurnTrace = typeof TriggerTurnTraceSchema.Type;
 
 export type ProactiveTurnTrace = typeof ProactiveTurnTraceSchema.Type;
 
@@ -171,7 +205,8 @@ export type TurnTrace = typeof TurnTraceSchema.Type;
 export type ModelTurnTrace =
   | ReplyTurnTrace
   | ScheduledTaskTurnTrace
-  | ProactiveTurnTrace;
+  | ProactiveTurnTrace
+  | TriggerTurnTrace;
 
 export type EventTurnTrace = Exclude<TurnTrace, ModelTurnTrace>;
 

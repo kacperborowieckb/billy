@@ -108,6 +108,8 @@ import m0106 from "./20261209234522_background_job_stopped/migration.sql";
 import m0107 from "./20261209235452_job_steering/migration.sql";
 import m0108 from "./20261210000657_background_job_limits/migration.sql";
 import m0109 from "./20261210080333_trace_part_removed_by_forget/migration.sql";
+import m0110 from "./20261210100831_triggers/migration.sql";
+import m0111 from "./20261210100841_trigger_wakes/migration.sql";
 
 export default {
   migrations: {
@@ -221,5 +223,7 @@ export default {
     "20261209235452_job_steering": m0107,
     "20261210000657_background_job_limits": m0108,
     "20261210080333_trace_part_removed_by_forget": m0109,
+    "20261210100831_triggers": m0110,
+    "20261210100841_trigger_wakes": m0111,
   },
 };

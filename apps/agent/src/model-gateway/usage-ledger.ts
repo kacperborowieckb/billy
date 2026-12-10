@@ -112,13 +112,14 @@ const makeUsageLedger = (ownerId: OwnerId) =>
     });
 
     const recordScriptRun = Effect.fnUntraced(function* recordScriptRun(
-      eventId: string,
-      costUsd: number
+      eventId: string | null,
+      costUsd: number,
+      task: "script_run" | "trigger_check" = "script_run"
     ) {
       yield* database.insert(modelUsage).values({
         ownerId,
         recordedAt: DateTime.formatIso(yield* DateTime.now),
-        task: "script_run",
+        task,
         eventId,
         modelId: null,
         inputTokens: null,

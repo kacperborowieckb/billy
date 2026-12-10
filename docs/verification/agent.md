@@ -198,14 +198,12 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 
 ## Triggers
 
-A Trigger is not built ([Triggers](../areas/triggers.md), [decision 0109](../decisions/0109-trigger.md)). Each later ticket of [#798](https://github.com/kacperborowieckb/billy/issues/798) adds the checks of its part and puts them here:
+A watch over records is built ([Triggers](../areas/triggers.md), [decision 0109](../decisions/0109-trigger.md)). `test/trigger.test.ts` covers the card with the dry run, no check before the tap, the refusal with no Owner words, edge fire, the wakes of Notes, Files, and Tracker entries, a failed check, Quiet Hours, the plain line at a reached Owner Cost Limit, the Trust Level, and the Forget of all Trigger rows. `test/trigger-migration.test.ts` checks that the migration keeps the Traces. Each later ticket of [#798](https://github.com/kacperborowieckb/billy/issues/798) adds the checks of its part and puts them here:
 
 - Script runner by a stable id (built, [#801](https://github.com/kacperborowieckb/billy/issues/801)): `test/script-runner.test.ts` runs the same Script twice by one id with two Snapshots, gets the result of each, and blocks the network.
-- Consent: no setup without Owner words, no check before the tap, and a changed read needs a new card.
+- Consent: a changed read needs a new card.
 - Dry run read: when the source rule asks for it, nothing is read before the [Look] tap, and the Trigger card then has the dry run result.
-- Failed checks (each failure class): no fire, and the stored Fire keys stay. A changed Call Fingerprint pauses the Trigger.
-- Edge fire with a test clock: a key fires once, not again while it stays, and again after it left. A repeated alarm makes no second `TriggerFired` Event.
-- Cost: one `trigger_check` row for each Trigger and day. At a reached window, the plain alert line and no model call.
+- Failed checks (each failure class): a changed Call Fingerprint pauses the Trigger.
 - Failure messages: the plain line and buttons of each class, and the one-day notice with a test clock.
 - Forget: the storage manifest test, a deletion test for each store, and a Forget Eval Case.
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case. State the run plan and the cost before a paid run.

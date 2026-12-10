@@ -119,6 +119,9 @@ describe("ScheduleFired Event", () => {
         if (event._tag === "OwnerMessage") {
           return event.text;
         }
+        if (event._tag === "TriggerFired") {
+          return event.fireId;
+        }
         return event._tag === "ScheduleFired"
           ? event.scheduleId
           : event.pressId;
