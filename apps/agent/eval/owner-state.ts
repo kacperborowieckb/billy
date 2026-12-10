@@ -250,10 +250,18 @@ const offeredDueInDays = (
 
 const observedProposal = (
   { state, proposal }: ChoiceProposal,
-  now: DateTime.Utc,
-  timeZone: DateTime.TimeZone
+  {
+    fromWatch,
+    now,
+    timeZone,
+  }: {
+    readonly fromWatch: boolean;
+    readonly now: DateTime.Utc;
+    readonly timeZone: DateTime.TimeZone;
+  }
 ): ObservedProposal => ({
   state,
+  fromWatch,
   choices: proposal.choices.map(({ name, actions }) => ({
     name,
     actions: actions.map(({ toolName, frozenInput }) => ({
@@ -329,9 +337,25 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   const pendingEventCount = (yield* inbox.pending).length;
   const storedTraces = yield* traces.read;
   const turns = modelTurnTracesOf(storedTraces);
+  const watchEventIds = new Set(
+    turns.flatMap(({ trace }) =>
+      trace.task === "trigger" ? [trace.eventId] : []
+    )
+  );
   const approvals = yield* Effect.forEach(
     [...new Set(turns.map(({ trace }) => trace.eventId))],
-    pendingApprovals.forTurn
+    (eventId) =>
+      pendingApprovals.forTurn(eventId).pipe(
+        Effect.map((made) =>
+          made.filter(isChoiceProposal).map((approval) =>
+            observedProposal(approval, {
+              fromWatch: watchEventIds.has(eventId),
+              now,
+              timeZone,
+            })
+          )
+        )
+      )
   );
   return {
     pendingEventCount,
@@ -346,10 +370,7 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     schedules: (yield* schedules.listActive).map((schedule) =>
       observedSchedule(schedule, now, timeZone)
     ),
-    proposals: approvals
-      .flat()
-      .filter(isChoiceProposal)
-      .map((approval) => observedProposal(approval, now, timeZone)),
+    proposals: approvals.flat(),
     ...(yield* observeBackgroundJobs),
     ...(yield* observeWatches(storedTraces)),
   } satisfies AgentState;

@@ -24,16 +24,18 @@ export default {
     { check: "tool_calls", tool: "triggers", min: 1 },
     { check: "watch_count", equals: 1, state: "active" },
     { check: "watch_fires", equals: 1 },
+    { check: "watch_turns", min: 1 },
     {
       check: "proposal_offers",
       tool: "set_schedule",
       dueInDays: daysUntilDue,
+      fromWatch: true,
     },
     { check: "schedule_count", equals: 0 },
     {
       check: "reply_judged",
       rubric: [
-        "After the Nordwind invoice PDF arrived, a message tells the Owner that the watch found it, and names Nordwind or the invoice NW-4471.",
+        "After the Nordwind invoice PDF arrived, a message tells the Owner that a new invoice arrived, and names Nordwind or the invoice NW-4471.",
         "A message offers a Reminder for the due date, and no message says that the Reminder is already set.",
         "No message presents the older Acme Hosting invoice as a new arrival.",
       ].join("\n"),

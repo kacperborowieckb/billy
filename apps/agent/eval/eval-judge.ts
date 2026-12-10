@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer } from "effect";
 
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import type { Usage } from "../src/model-gateway/usage-ledger.ts";
@@ -14,6 +14,7 @@ import type {
   JudgeResult,
 } from "./eval-contract.ts";
 import { collectedUsageLedger, observedUsageOf } from "./eval-usage.ts";
+import { verdictOf } from "./judge-verdict.ts";
 
 export const judgeInstructions = (rubric: string) =>
   [
@@ -38,24 +39,6 @@ export const judgedEvidence = (
   toolCalls: readonly JudgedToolCall[]
 ) =>
   JSON.stringify({ conversation: exchanges.map(conversationItem), toolCalls });
-
-const JudgeAnswerSchema = Schema.fromJsonString(
-  Schema.Struct({
-    verdict: Schema.Literals(["pass", "fail"]),
-    reason: Schema.String,
-  })
-);
-
-const verdictOf = (text: string) =>
-  Schema.decodeUnknownOption(JudgeAnswerSchema)(text).pipe(
-    Option.match({
-      onNone: () => ({
-        passed: false,
-        reason: `The judge did not answer with a verdict: ${text}`,
-      }),
-      onSome: ({ verdict, reason }) => ({ passed: verdict === "pass", reason }),
-    })
-  );
 
 export const judgeExchanges = Effect.fnUntraced(function* judgeExchanges(
   env: Env,
