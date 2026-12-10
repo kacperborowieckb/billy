@@ -169,6 +169,7 @@ describe("Personal Agent migrations", () => {
         "trigger_wake_note_added",
         "trigger_wake_note_changed",
         "trigger_wake_note_deleted",
+        "trigger_wake_tracker_deleted",
         "turn_traces_no_recent_delete",
         "turn_traces_no_update",
       ]);
