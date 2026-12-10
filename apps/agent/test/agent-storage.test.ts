@@ -64,6 +64,32 @@ const runWithMigrations = <A, E>(
     )
   );
 
+const triggersRemovedPermanently: ReadonlySet<string> = new Set([
+  "turn_traces_no_delete",
+]);
+
+const createTriggerStatement =
+  /\bCREATE\s+TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?(?<trigger>\w+)/giu;
+
+const triggersThatMigrationsCreate = () =>
+  new Set(
+    Object.values<string>(personalAgentMigrations.migrations).flatMap(
+      (migration) =>
+        Array.from(
+          migration.matchAll(createTriggerStatement),
+          (match) => match.groups?.trigger ?? ""
+        )
+    )
+  );
+
+const triggersIn = (storage: DurableObjectStorage) =>
+  storage.sql
+    .exec<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger'"
+    )
+    .toArray()
+    .map((trigger) => trigger.name);
+
 describe("Personal Agent migrations", () => {
   it("keeps existing rows and applies a later migration once", async () => {
     const agent = await freshAgent("owner-upgrade");
@@ -129,50 +155,16 @@ describe("Personal Agent migrations", () => {
     });
   });
 
-  it("creates the triggers that keep the Journal and the Traces append-only, the Note search in step, and a changed prompt without a code origin", async () => {
-    const agent = await freshAgent("owner-journal-triggers");
+  it("keeps each trigger that a migration creates, also across a table rebuild", async () => {
+    const agent = await freshAgent("owner-triggers");
 
     await runInDurableObject(agent, async (_instance, state) => {
       await runWithMigrations(state.storage, undefined, appendOwnerMessage);
-      const triggers = state.storage.sql
-        .exec<{ name: string }>(
-          "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
-        )
-        .toArray()
-        .map((trigger) => trigger.name);
 
-      expect(triggers).toEqual([
-        "file_copies_before_text_read",
-        "file_copy_of_entry_revision",
-        "file_copy_of_note",
-        "file_copy_of_schedule",
-        "file_copy_of_tracker_entry",
-        "file_text_read_in_context",
-        "file_text_read_in_fired_schedule",
-        "file_text_read_in_proactive",
-        "file_text_read_in_progress",
-        "files_fts_delete",
-        "files_fts_insert",
-        "files_fts_update",
-        "journal_entries_no_delete",
-        "journal_entries_no_update",
-        "notes_fts_delete",
-        "notes_fts_insert",
-        "notes_fts_update",
-        "schedules_changed_code_prompt",
-        "trigger_wake_entry_added",
-        "trigger_wake_entry_changed",
-        "trigger_wake_entry_deleted",
-        "trigger_wake_file_added",
-        "trigger_wake_file_changed",
-        "trigger_wake_file_deleted",
-        "trigger_wake_note_added",
-        "trigger_wake_note_changed",
-        "trigger_wake_note_deleted",
-        "trigger_wake_tracker_deleted",
-        "turn_traces_no_recent_delete",
-        "turn_traces_no_update",
-      ]);
+      const expected = [...triggersThatMigrationsCreate()].filter(
+        (trigger) => !triggersRemovedPermanently.has(trigger)
+      );
+      expect(triggersIn(state.storage).toSorted()).toEqual(expected.toSorted());
     });
   });
 });
