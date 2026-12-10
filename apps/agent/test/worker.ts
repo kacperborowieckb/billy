@@ -30,7 +30,10 @@ import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
 import { changing } from "../src/receipt/tool-change.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
-import { recordBuiltPersonalAgent } from "./built-durable-objects.ts";
+import {
+  isSilencedPersonalAgent,
+  recordBuiltPersonalAgent,
+} from "./built-durable-objects.ts";
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
@@ -187,6 +190,12 @@ export class PersonalAgent extends LivePersonalAgent {
   ) {
     super(ctx, workerEnv);
     recordBuiltPersonalAgent(ctx);
+  }
+
+  override async alarm(...args: Parameters<LivePersonalAgent["alarm"]>) {
+    if (!isSilencedPersonalAgent(this.ctx.id.name)) {
+      await super.alarm(...args);
+    }
   }
 
   override async receiveMcpConnected(

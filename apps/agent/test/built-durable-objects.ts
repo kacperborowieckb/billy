@@ -1,5 +1,6 @@
 const personalAgentNames = new Set<string>();
 const mcpHubNames = new Set<string>();
+const silencedPersonalAgentNames = new Set<string>();
 
 const recordNameOf = (names: Set<string>, ctx: DurableObjectState) => {
   if (ctx.id.name !== undefined) {
@@ -18,7 +19,17 @@ export const builtObjectNames = () => ({
   mcpHubs: [...mcpHubNames],
 });
 
+export const silencePersonalAgents = (names: readonly string[]) => {
+  for (const name of names) {
+    silencedPersonalAgentNames.add(name);
+  }
+};
+
+export const isSilencedPersonalAgent = (name: string | undefined) =>
+  name !== undefined && silencedPersonalAgentNames.has(name);
+
 export const forgetBuiltObjects = () => {
   personalAgentNames.clear();
   mcpHubNames.clear();
+  silencedPersonalAgentNames.clear();
 };
