@@ -53,7 +53,7 @@ This record has no code. Its rules are accepted but not true in code until the t
 ### 5. Limits
 
 - At most 20 MB, 30 PDF pages, and 10 minutes of voice. Code checks each limit before the extraction.
-- **Over the page or duration limit**, Billy keeps the File, sets `too_large`, and says that it cannot read a file that long yet.
+- **Over the page or duration limit**, Billy keeps the File, sets `too_large`, and says that it cannot read a file that long yet. For a PDF, [0108](0108-background-job.md) changes this text: a Background Job reads it by page range.
 - **Over 20 MB**, code keeps no File, because the Telegram Bot API does not give a bot such a file. Both Channels follow the same rule. Billy says that the file is too large to take.
 - Long jobs wait for the Helper.
 

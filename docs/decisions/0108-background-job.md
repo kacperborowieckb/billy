@@ -194,7 +194,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - [0102](0102-gate-decides-by-value-source.md): supersedes in part. In a job, an `Undoable` call waits for a tap.
 - [0101](0101-one-call-class.md): adds to `Read` the calls that start or steer a job. They change job state, and no Owner record.
 - [0087](0087-batch-one-approval-for-the-waiting-calls-of-one-run.md) and [0100](0100-reminder-before-a-card-expires.md): adds the calls of a Job Turn to the runs that make a Batch, with an expiry of 7 days and no reply Turn.
-- [0106](0106-file-intake.md): adds Files that code makes from the text of a job, which its section 9 left out, and the read of a PDF by page range. The model still sets no field of a File.
+- [0106](0106-file-intake.md): adds Files that code makes from the text of a job, which its section 9 left out, and the read of a PDF by page range. The model still sets no field of a File. The notice of a PDF over the page limit says "I kept your PDF. It is too long to read in the chat, but I can read it as background work." in place of "I cannot read a file that long yet" ([#790](https://github.com/kacperborowieckb/billy/issues/790)), and the model learns that a job can read it.
 - The proactive gate ([Schedules and proactivity](../areas/schedules-and-proactivity.md#the-proactive-gate)): for a job message, only the Quiet Hours rule applies.
 - [0090](0090-owner-cost-limit.md): adds a check before each Job Turn. At a reached window the job waits. The windows and the defaults stay.
 - [0089](0089-forget-contract-and-storage-manifest.md), [0104](0104-grants.md), and [0008](0008-workers-paid-plan.md): no rule changes.

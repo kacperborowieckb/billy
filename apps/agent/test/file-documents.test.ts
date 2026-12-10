@@ -227,7 +227,8 @@ describe("a photo or a PDF from Telegram", { timeout: 30_000 }, () => {
     {
       name: "a PDF over 30 pages",
       pages: 31,
-      sentence: "cannot read a file that long yet",
+      sentence:
+        "It is too long to read in the chat, but I can read it as background work.",
       state: "too_large",
       userId: 9504,
     },
