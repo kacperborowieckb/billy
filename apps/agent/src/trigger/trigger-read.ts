@@ -6,6 +6,7 @@ import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import { callRefusalOf, mcpCallKind } from "../mcp/mcp-tool-services.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
+import type { CheckFailureKind } from "./trigger-failure.ts";
 import { maxTriggerReadCharacters } from "./trigger-values.ts";
 
 export const TriggerReadSchema = Schema.Struct({
@@ -13,6 +14,7 @@ export const TriggerReadSchema = Schema.Struct({
   tool: Schema.String,
   arguments: Schema.Record(Schema.String, Schema.Json),
   expectedFingerprint: Schema.String,
+  signInId: Schema.optionalKey(Schema.String),
 });
 
 export type TriggerRead = typeof TriggerReadSchema.Type;
@@ -25,7 +27,7 @@ export const decodeTriggerRead = Schema.decodeUnknownSync(ReadJsonSchema);
 
 export type ServiceReadServices = Pick<
   McpToolServices,
-  "catalog" | "copies" | "states" | "hub" | "behavior"
+  "catalog" | "copies" | "states" | "signIns" | "hub" | "behavior"
 >;
 
 export type ServiceReadOutcome =
@@ -36,12 +38,12 @@ export type ServiceReadOutcome =
     }
   | {
       readonly _tag: "Unread";
-      readonly failureKind: string;
+      readonly failureKind: CheckFailureKind;
       readonly status: McpCallStatus | undefined;
     };
 
 const unread = (
-  failureKind: string,
+  failureKind: CheckFailureKind,
   status?: McpCallStatus
 ): ServiceReadOutcome => ({ _tag: "Unread", failureKind, status });
 
@@ -49,10 +51,16 @@ const decodeJsonText = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Json)
 );
 
+export const isSignedInAsApproved = (
+  { signIns }: Pick<McpToolServices, "signIns">,
+  { connection, signInId }: TriggerRead
+) => signIns.get(connection) === signInId;
+
 const blockedBeforeSending = (
   services: ServiceReadServices,
-  { connection, tool, arguments: args }: TriggerRead
-) => {
+  read: TriggerRead
+): CheckFailureKind | undefined => {
+  const { connection, tool, arguments: args } = read;
   const call = { connection, tool, arguments: args };
   if (mcpEntryOf(services.catalog, connection)?.pollSeconds === undefined) {
     return "not_a_source";
@@ -60,6 +68,9 @@ const blockedBeforeSending = (
   const state = services.states.get(connection);
   if (state !== "ready") {
     return state === "needs_sign_in" ? "needs_sign_in" : "not_connected";
+  }
+  if (!isSignedInAsApproved(services, read)) {
+    return "account_changed";
   }
   if (callRefusalOf(services, call) !== undefined) {
     return "definition_changed";

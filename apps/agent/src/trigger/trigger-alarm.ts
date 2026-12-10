@@ -32,7 +32,7 @@ export const triggerAlarmAt = Effect.fnUntraced(function* triggerAlarmAt(
     .where(
       and(
         eq(triggers.state, "active"),
-        isNull(triggers.nextPollAt),
+        isNull(triggerVersions.read),
         gt(triggers.wakeSequence, triggers.checkedSequence),
         gt(triggerVersions.endsAt, DateTime.formatIso(now))
       )

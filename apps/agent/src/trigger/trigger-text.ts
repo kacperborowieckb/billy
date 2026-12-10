@@ -7,6 +7,7 @@ import { localPeriodOf, periodText } from "../routine/routine-period.ts";
 import type { MatchValues, TriggerMatch } from "./trigger-matches.ts";
 import type { TriggerRead } from "./trigger-read.ts";
 import { triggerDays } from "./trigger-values.ts";
+import type { TriggerPauseReason } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
 export const matchValuesText = (values: MatchValues) =>
@@ -198,12 +199,20 @@ export const changeCardOf = (
 export const resumeCardOf = (
   { trigger, readLines }: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>,
-  hasEnded: boolean
+  {
+    hasEnded,
+    isNewSignIn,
+  }: { readonly hasEnded: boolean; readonly isNewSignIn: boolean }
 ): CodeCard => ({
   line: watchQuestionOf(trigger),
   details: [
     "Nothing is checked before your tap.",
     ...readLines,
+    ...(isNewSignIn
+      ? [
+          "The service was connected again after your last OK. Billy reads the account that is connected now.",
+        ]
+      : []),
     hasEnded
       ? `Until: ${triggerDays} days from your tap.`
       : `Until: ${endDayText(trigger, timeZone)}.`,
@@ -233,6 +242,44 @@ export const endedWatchText = (trigger: StoredTrigger) => {
   const days = watchedDaysOf(trigger);
   return `I stopped watching ${quoted(trigger.label)} after ${days === 1 ? "1 day" : `${days} days`}.`;
 };
+
+const lostWatchLineOf = (reason: TriggerPauseReason, serviceName: string) => {
+  switch (reason) {
+    case "lost_access": {
+      return `I lost access to ${serviceName}.`;
+    }
+    case "account_changed": {
+      return `${serviceName} was connected again, and it can be a different account. Ask me to resume it if this account is right.`;
+    }
+    case "tracker_deleted": {
+      return "a Tracker it watches was deleted.";
+    }
+    case "broken_check": {
+      return "my check stopped working.";
+    }
+    default: {
+      return reason satisfies never;
+    }
+  }
+};
+
+export const pausedWatchText = (
+  { label }: Pick<StoredTrigger, "label">,
+  reason: TriggerPauseReason,
+  serviceName: string
+) =>
+  `I stopped watching ${quoted(label)}: ${lostWatchLineOf(reason, serviceName)}`;
+
+export const uncheckedWatchText = ({ label }: Pick<StoredTrigger, "label">) =>
+  `I could not check ${quoted(label)} since yesterday. I keep trying.`;
+
+export const fixWatchText = ({ label }: Pick<StoredTrigger, "label">) =>
+  `To fix ${quoted(label)}, reply "fix it". I write a new check, and you get a card before it runs.`;
+
+export const stillPausedWatchesText = (labels: readonly string[]) =>
+  labels.length === 1
+    ? `The watch ${quoted(labels[0] ?? "")} is still paused. Ask me to resume it.`
+    : `These watches are still paused: ${labels.map(quoted).join(", ")}. Ask me to resume them.`;
 
 export const triggerAlertText = ({
   label,

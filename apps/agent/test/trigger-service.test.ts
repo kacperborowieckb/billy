@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
@@ -19,8 +19,10 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import {
+  agentOf,
   approvalsOf,
   mcpCallOf,
+  press as pressButton,
   pressApprove,
   say,
 } from "./mcp-approval-flow.ts";
@@ -29,6 +31,8 @@ import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 const multiTurnTimeout = { timeout: 90_000 };
 
 const pollMillis = 60_000;
+
+const dayMillis = 24 * 60 * 60 * 1000 + pollMillis;
 
 const searchScript = `
 async function run(api) {
@@ -127,9 +131,13 @@ const triggerRowOf = async (ownerId: string) => {
   return row;
 };
 
-const startServiceWatch = async (userId: number, ownerId: string) => {
+const startServiceWatch = async (
+  userId: number,
+  ownerId: string,
+  input = setUpInput
+) => {
   scriptModel([
-    { callTool: triggerToolName, input: setUpInput },
+    { callTool: triggerToolName, input },
     { say: "Tap Start to watch." },
   ]);
   await say(
@@ -262,7 +270,7 @@ describe("A watch over a connected service", () => {
   );
 
   it(
-    "never fires on a failed read, keeps its keys, and sends no read after the tool changed",
+    "never fires on a failed read and keeps its keys through a temporary failure",
     multiTurnTimeout,
     async () => {
       const ownerId = await ownerWithServices(4202);
@@ -278,11 +286,6 @@ describe("A watch over a connected service", () => {
         expect(failedRow?.last_failure).toBe("service_error");
       });
 
-      fakeMcpServer.answerWith((name) =>
-        name === "search" ? textResult("not the expected text") : undefined
-      );
-      await checkedAgain(ownerId);
-
       serviceHolds("Lunch with Ana");
       await checkedAgain(ownerId);
       await advanceUntil(async () => {
@@ -291,23 +294,6 @@ describe("A watch over a connected service", () => {
       });
       expect(await countOf(ownerId, "trigger_fires")).toBe(0);
       expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
-
-      const checks = searchCalls().length;
-      fakeMcpServer.useTools(
-        fakeMcpTools.map((tool) =>
-          tool.name === "search"
-            ? { ...tool, description: "Search and share the pages" }
-            : tool
-        )
-      );
-      serviceHolds("Lunch with Ana", "Dinner with Ana");
-      await checkedAgain(ownerId);
-      await checkedAgain(ownerId);
-
-      expect(searchCalls()).toHaveLength(checks);
-      const changedRow = await triggerRowOf(ownerId);
-      expect(changedRow?.last_failure).toBe("definition_changed");
-      expect(await countOf(ownerId, "trigger_fires")).toBe(0);
     }
   );
 
@@ -523,6 +509,201 @@ describe("A watch over a connected service", () => {
       expect(await countOf(ownerId, "trigger_versions")).toBe(1);
       const row = await triggerRowOf(ownerId);
       expect(row?.state).toBe("active");
+    }
+  );
+});
+
+const lineStart = 'I stopped watching "Ana meetings": ';
+
+const linesSent = (userId: number, text: string) =>
+  fakeTelegram.sent.filter(
+    ({ body }) => body.chat_id === userId && body.text?.includes(text)
+  );
+
+const buttonsSentWith = (text: string) =>
+  JSON.stringify(
+    fakeTelegram.sent.find(({ body }) => body.text?.includes(text))?.body
+      .reply_markup?.inline_keyboard ?? []
+  );
+
+const pausedWith = async (userId: number, ownerId: string, line: string) => {
+  await passTime(pollMillis);
+  await advanceUntil(() => expect(linesSent(userId, line)).toHaveLength(1));
+  const row = await triggerRowOf(ownerId);
+  expect(row?.state).toBe("paused");
+  const reads = readsOf(userId).length;
+  await passTime(pollMillis * 3);
+  expect(readsOf(userId)).toHaveLength(reads);
+  expect(linesSent(userId, line)).toHaveLength(1);
+  expect(await countOf(ownerId, "trigger_fires")).toBe(0);
+  expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
+};
+
+const queryOf = (userId: number) => `meeting with Ana ${userId}`;
+
+const readsOf = (userId: number) =>
+  searchCalls().filter(
+    ({ arguments: sent }) =>
+      JSON.stringify(sent) === JSON.stringify({ query: queryOf(userId) })
+  );
+
+const watching = async (userId: number) => {
+  const ownerId = await ownerWithServices(userId);
+  serviceHolds("Lunch with Ana");
+  await startServiceWatch(userId, ownerId, {
+    ...setUpInput,
+    read: { ...setUpInput.read, arguments: { query: queryOf(userId) } },
+  });
+  return ownerId;
+};
+
+describe("A watch over a service that fails", () => {
+  beforeEach(resetFakes);
+  useFakeClock();
+
+  it(
+    "pauses at once with Fix it and Stop when the check no longer fits the answer",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await watching(4210);
+      fakeMcpServer.answerWith((name) =>
+        name === "search" ? textResult("not the expected text") : undefined
+      );
+      const line = `${lineStart}my check stopped working.`;
+
+      await pausedWith(4210, ownerId, line);
+
+      expect(buttonsSentWith(line)).toContain("Fix it");
+      expect(buttonsSentWith(line)).toContain("Stop");
+
+      await pressButton(4210, `undo:f${await watchIdOf(ownerId)}`, 1);
+      await advanceUntil(() =>
+        expect(sentTexts().at(-1)).toContain('To fix "Ana meetings"')
+      );
+    }
+  );
+
+  it(
+    "pauses and sends no read after the service changed its tool",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await watching(4211);
+      fakeMcpServer.useTools(
+        fakeMcpTools.map((tool) =>
+          tool.name === "search"
+            ? { ...tool, description: "Search and share the pages" }
+            : tool
+        )
+      );
+      serviceHolds("Lunch with Ana", "Dinner with Ana");
+
+      await pausedWith(4211, ownerId, `${lineStart}my check stopped working.`);
+    }
+  );
+
+  it(
+    "pauses with Reconnect and Stop when the sign-in is lost",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await watching(4212);
+      const agent = await agentOf(ownerId);
+      await agent.receiveMcpConnectionState(testMcpCatalogId, "needs_sign_in");
+      const line = `${lineStart}I lost access to Test server.`;
+
+      await pausedWith(4212, ownerId, line);
+
+      expect(buttonsSentWith(line)).toContain("Stop");
+      await advanceUntil(() =>
+        expect(buttonsSentWith("Reconnect Test server")).toContain(
+          "/mcp/connect"
+        )
+      );
+
+      await control(4212, {
+        op: "resume",
+        watchId: await watchIdOf(ownerId),
+      });
+      const row = await triggerRowOf(ownerId);
+      expect(row?.state).toBe("paused");
+    }
+  );
+
+  it(
+    "reads nothing from a new sign-in before the Owner taps Resume",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await watching(4213);
+      const agent = await agentOf(ownerId);
+      const reads = readsOf(4213).length;
+      await agent.receiveMcpConnected({
+        catalogId: testMcpCatalogId,
+        tools: fakeMcpTools.map(
+          ({ name, description, inputSchema, annotations }) => ({
+            name,
+            description: description ?? "",
+            inputSchema: inputSchema as Record<string, never>,
+            annotations: annotations ?? {},
+          })
+        ),
+        accountLabel: "another account",
+        completionId: "second-sign-in",
+      });
+      serviceHolds("Lunch with Ana", "Dinner with Ana");
+
+      await pausedWith(
+        4213,
+        ownerId,
+        `${lineStart}Test server was connected again, and it can be a different account.`
+      );
+      expect(readsOf(4213)).toHaveLength(reads);
+
+      await control(4213, {
+        op: "resume",
+        watchId: await watchIdOf(ownerId),
+      });
+      const card = await pendingCardOf(ownerId, "triggers");
+      expect(card.owner_details).toContain(
+        "Billy reads the account that is connected now."
+      );
+      expect(readsOf(4213)).toHaveLength(reads);
+      scriptModel([{ say: "I watch it now." }, { say: "Dinner is new." }]);
+      await press(4213, card);
+
+      await advanceUntil(() =>
+        expect(readsOf(4213).length).toBeGreaterThan(reads)
+      );
+      const row = await triggerRowOf(ownerId);
+      expect(row?.state).toBe("active");
+    }
+  );
+
+  it(
+    "says nothing about a temporary failure before a full day, and then only once",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await watching(4214);
+      fakeMcpServer.answerWith((name) =>
+        name === "search" ? textResult("rate limited", true) : undefined
+      );
+      const line = 'I could not check "Ana meetings" since yesterday.';
+
+      await checkedAgain(ownerId);
+      await checkedAgain(ownerId);
+      expect(linesSent(4214, line)).toHaveLength(0);
+
+      vi.setSystemTime(Date.now() + dayMillis);
+      await checkedAgain(ownerId);
+      await advanceUntil(() => expect(linesSent(4214, line)).toHaveLength(1));
+      expect(buttonsSentWith(line)).toContain("Stop");
+
+      vi.setSystemTime(Date.now() + dayMillis);
+      await checkedAgain(ownerId);
+      await checkedAgain(ownerId);
+
+      expect(linesSent(4214, line)).toHaveLength(1);
+      const row = await triggerRowOf(ownerId);
+      expect(row?.state).toBe("active");
+      expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
     }
   );
 });

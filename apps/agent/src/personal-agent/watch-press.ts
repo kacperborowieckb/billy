@@ -1,9 +1,10 @@
 import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { Channel } from "../channels/channel.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import { endDayText } from "../trigger/trigger-text.ts";
+import { endDayText, fixWatchText } from "../trigger/trigger-text.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
@@ -21,6 +22,48 @@ const ownerTapRow = (content: string): ConversationRow => ({
   message: { role: "assistant", content },
   trustLevel: "owner",
   sourceConnections: [],
+});
+
+export const acknowledgedWatchPressNotice = "OK";
+
+export const fixWatchPressNotice = "Tell me what to do";
+
+export const noLongerBrokenPressNotice = "This no longer needs a fix";
+
+export const pressAcknowledgeWatch = Effect.fnUntraced(
+  function* pressAcknowledgeWatch(triggerId: string) {
+    yield* (yield* Triggers).acknowledgePause(triggerId);
+    return acknowledgedWatchPressNotice;
+  }
+);
+
+export const pressFixWatch = Effect.fnUntraced(function* pressFixWatch(
+  eventId: string,
+  conversationId: string,
+  triggerId: string
+) {
+  const trigger = yield* (yield* Triggers).byId(triggerId);
+  if (Option.isNone(trigger) || trigger.value.pausedFor !== "broken_check") {
+    return noLongerBrokenPressNotice;
+  }
+  const text = fixWatchText(trigger.value);
+  yield* (yield* Channel).send({ conversationId, text });
+  yield* (yield* Conversation).append({
+    eventId,
+    recordedAs: `${eventId}:fix-watch`,
+    rows: [
+      {
+        kind: "receipt",
+        message: {
+          role: "assistant",
+          content: `(The Owner tapped Fix it for the watch ${triggerId}, which code paused because its check stopped working. Code asked the Owner to reply "fix it". On that reply, call the triggers tool: list, then change with a new script, and give read again for a service.)`,
+        },
+        trustLevel: "owner",
+        sourceConnections: [],
+      },
+    ],
+  });
+  return fixWatchPressNotice;
 });
 
 export const pressStopWatch = Effect.fnUntraced(function* pressStopWatch(

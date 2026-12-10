@@ -16,6 +16,7 @@ export const mcpConnections = sqliteTable(
     catalogId: text("catalog_id").primaryKey().notNull(),
     state: text("state", { enum: mcpConnectionStates }).notNull(),
     updatedAt: text("updated_at").notNull(),
+    signInId: text("sign_in_id"),
   },
   (table) => [
     check(

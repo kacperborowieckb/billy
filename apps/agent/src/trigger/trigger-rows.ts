@@ -10,7 +10,7 @@ import type {
 } from "./trigger-schema.ts";
 import { decodeTriggerSources } from "./trigger-sources.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
-import type { TriggerState } from "./trigger-values.ts";
+import type { TriggerPauseReason, TriggerState } from "./trigger-values.ts";
 
 export interface StoredTrigger {
   readonly triggerId: string;
@@ -32,6 +32,8 @@ export interface StoredTrigger {
   readonly forgetCount: number;
   readonly usageDay: string | null;
   readonly lastCheckedAt: string | null;
+  readonly pausedFor: TriggerPauseReason | null;
+  readonly toldUnchecked: boolean;
 }
 
 export interface StoredFire {
@@ -87,6 +89,8 @@ export const storedTriggerOf = ({
   forgetCount: trigger.forgetCount,
   usageDay: trigger.usageDay,
   lastCheckedAt: trigger.lastCheckedAt,
+  pausedFor: trigger.state === "paused" ? trigger.pausedFor : null,
+  toldUnchecked: trigger.toldUnchecked,
 });
 
 export const storedFireOf = (

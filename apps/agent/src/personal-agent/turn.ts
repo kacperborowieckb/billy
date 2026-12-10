@@ -35,7 +35,6 @@ import { compactWhenOverLimit } from "./compaction.ts";
 import type { CompactionResult } from "./compaction.ts";
 import { connectedProactivePreparation } from "./connected-proactive-section.ts";
 import { fail, failWithNotice } from "./delivery.ts";
-import { endDueWatchesWithoutFailing } from "./ended-watches.ts";
 import { handleFiredSchedule } from "./fired-schedule.ts";
 import { handleFiredTrigger } from "./fired-trigger.ts";
 import { Inbox } from "./inbox.ts";
@@ -62,6 +61,7 @@ import { restartOf, restartSection } from "./turn-restart.ts";
 import { mainConversation } from "./turn-session.ts";
 import { repliedToIdsOf, undoItemsSection } from "./undo-items-section.ts";
 import { handleUndoPressed } from "./undo-press.ts";
+import { sendDueWatchNoticesWithoutFailing } from "./watch-notices.ts";
 
 interface TurnSettings {
   readonly behavior: BehaviorConfig;
@@ -328,7 +328,7 @@ export const takeTurn = (
       }
     }
     yield* checkWokenTriggers(behavior);
-    yield* endDueWatchesWithoutFailing(behavior);
+    yield* sendDueWatchNoticesWithoutFailing(behavior);
     for (const event of yield* inbox.pending) {
       if (event._tag === "TriggerFired") {
         yield* handleFiredTrigger(ownerId, behavior, event);

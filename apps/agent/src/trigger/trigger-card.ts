@@ -4,6 +4,7 @@ import type { CodeCard } from "../approval/approval-summary.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import type { ConditionServices } from "./condition-check.ts";
+import { isSignedInAsApproved } from "./trigger-read.ts";
 import {
   changeCardOf,
   lookCardOf,
@@ -19,7 +20,10 @@ import type { StoredTrigger } from "./triggers.ts";
 
 export interface WatchCardServices {
   readonly condition: ConditionServices;
-  readonly mcp: { readonly catalog: McpCatalog };
+  readonly mcp: {
+    readonly catalog: McpCatalog;
+    readonly signIns: ReadonlyMap<string, string>;
+  };
 }
 
 export type CardedWatch =
@@ -112,10 +116,15 @@ export const watchCardOf = Effect.fnUntraced(function* watchCardOf(
 ) {
   const timeZone = yield* services.condition.timeZone;
   if (watch.kind === "resume") {
+    const { read } = watch.current;
     return resumeCardOf(
       yield* shownWatchOf(services, watch.current),
       timeZone,
-      watch.hasEnded
+      {
+        hasEnded: watch.hasEnded,
+        isNewSignIn:
+          read !== undefined && !isSignedInAsApproved(services.mcp, read),
+      }
     );
   }
   const { next } = watch;

@@ -69,6 +69,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
       state,
     ])
   );
+  const signIns = yield* connections.signIns;
   const copies = new Map<string, readonly FingerprintedMcpToolCopy[]>();
   for (const catalogId of states.keys()) {
     const tools = yield* connections.tools(catalogId);
@@ -82,6 +83,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
     catalog: connections.catalog,
     isSetUp: connections.isSetUp,
     states,
+    signIns,
     copies,
     readIds,
     rememberReadIds: (catalogId: string, ids: readonly string[]) =>
@@ -103,6 +105,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
         Effect.tap(() =>
           Effect.sync(() => {
             states.delete(catalogId);
+            signIns.delete(catalogId);
             copies.delete(catalogId);
             readIds.delete(catalogId);
           })

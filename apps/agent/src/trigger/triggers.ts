@@ -123,7 +123,7 @@ const makeTriggers = (ownerId: OwnerId) =>
         .where(
           and(
             eq(triggers.state, "active"),
-            isNull(triggers.nextPollAt),
+            isNull(triggerVersions.read),
             gt(triggers.wakeSequence, triggers.checkedSequence),
             gt(triggerVersions.endsAt, yield* nowIso)
           )
@@ -275,11 +275,20 @@ const makeTriggers = (ownerId: OwnerId) =>
               checkedSequence: checked.wakeSequence,
               lastCheckedAt: yield* nowIso,
               lastFailure: null,
+              failingSince: null,
+              toldUnchecked: false,
             })
             .where(eq(triggers.triggerId, triggerId));
           return Option.some<CommittedCheck>({ checkCount, fired });
         })
       );
+
+    const clearRecordRetry = (triggerId: string) =>
+      database
+        .update(triggers)
+        .set({ nextPollAt: null })
+        .where(eq(triggers.triggerId, triggerId))
+        .pipe(Effect.asVoid);
 
     const recordFailedCheck = (trigger: StoredTrigger, failureKind: string) =>
       database
@@ -340,6 +349,7 @@ const makeTriggers = (ownerId: OwnerId) =>
       recordUsageDay,
       commitCheck,
       recordFailedCheck,
+      clearRecordRetry,
       fireById,
       holdFire,
       discard,

@@ -126,6 +126,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - A watched record was deleted: `...: the note it watches was deleted.` [OK].
   - The service changed its tool (Call Fingerprint), or the Script failed (`script_threw`, `invalid_outcome`, `cpu_limit`, `subrequest_limit`, `network_blocked`): `...: my check stopped working.` [Fix it] (starts a change in the chat) [Stop].
   - A Snapshot over `scriptSnapshotMaxRows` counts as a broken check (chosen in this record).
+- **A new sign-in of the Connection** after the approval also pauses the Trigger, because it can be a different account (chosen in [#805](https://github.com/kacperborowieckb/billy/issues/805)). Rejected: a compare of account names, because not each service gives one, and a name does not prove an account.
 - **A failure that can fix itself** (a server error, a network error, a timeout) retries at the next wake with no message. Only when no check worked for a full day, code sends `I could not check "Invoice emails" since yesterday. I keep trying.` [Stop], once for each such period ("once" is chosen in this record).
 - A failed check never fires.
 - No line uses a technical word: no failure kind, no "Script", no "MCP".

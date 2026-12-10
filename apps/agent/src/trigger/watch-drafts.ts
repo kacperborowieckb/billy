@@ -340,7 +340,14 @@ const changedPartsOf = Effect.fnUntraced(function* changedPartsOf(
       ? yield* new ToolFailed({ message: incompleteChangeMessage })
       : { ...parts, sources: request.sources, read: undefined };
   }
-  return { ...parts, sources: current.sources, read: current.read };
+  return {
+    ...parts,
+    sources: current.sources,
+    read:
+      current.read === undefined
+        ? undefined
+        : yield* frozenReadOf(services.mcp, eventId, current.read),
+  };
 });
 
 export const planChange = Effect.fnUntraced(function* planChange(
