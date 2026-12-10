@@ -74,11 +74,19 @@ const usedOnlyByPreviewTraces = (previewEventIds: readonly string[]) =>
     AND NOT EXISTS (SELECT 1 FROM trace_request_part_uses u JOIN turn_traces tt ON tt.sequence = u.trace_sequence WHERE u.kind = t.kind AND u.task = t.task AND u.hash = t.hash AND tt.event_id NOT IN (SELECT value FROM json_each(${idList(previewEventIds)})))
   )`;
 
+const conversation = "conversation_messages";
+
+const notTheSummary = sql`t.kind <> 'summary'`;
+
 const extraConditionOf = (
   { store }: ScanTarget,
   previewEventIds: readonly string[]
-): SQL =>
-  store === traceParts ? usedOnlyByPreviewTraces(previewEventIds) : sql`1`;
+): SQL => {
+  if (store === traceParts) {
+    return usedOnlyByPreviewTraces(previewEventIds);
+  }
+  return store === conversation ? notTheSummary : sql`1`;
+};
 
 interface TargetScan extends ReferenceScan {
   readonly target: ScanTarget;
