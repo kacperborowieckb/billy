@@ -46,8 +46,11 @@ export const operatorSecretRefusal =
 export const approvalUnavailableRefusal =
   "This call needs the Owner's Approval, which this Turn cannot ask for, so it did not run. Tell the Owner that you could not do it.";
 
+export const proposalLimitText =
+  "does not wait for Approval: one message can offer at most";
+
 export const proposalLimitRefusal = (limit: number) =>
-  `This call did not run, and it does not wait for Approval: one message can offer at most ${limit} changes. Do not try it again. Tell the Owner in your message what else you would change.`;
+  `This call did not run, and it ${proposalLimitText} ${limit} changes. Do not try it again. Tell the Owner in your message what else you would change.`;
 
 export const summaryTooLongRefusal =
   "This call is too long to show to the Owner for Approval, so it did not run. Tell the Owner that you could not do it, and ask for a shorter request.";

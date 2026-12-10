@@ -30,8 +30,11 @@ export const updateNoteToolName = "update_note";
 export const noteNotUpdatedMessage =
   "The Note was not updated. Tell the Owner that you could not change it.";
 
+export const inBothLinkListsText =
+  "are in both linkedNoteIds and unlinkedNoteIds";
+
 export const linkedAndUnlinkedMessage = (noteIds: readonly string[]) =>
-  `The Note was not updated. The Note ids ${noteIds.join(", ")} are in both linkedNoteIds and unlinkedNoteIds. Give each id in one list only and call ${updateNoteToolName} again.`;
+  `The Note was not updated. The Note ids ${noteIds.join(", ")} ${inBothLinkListsText}. Give each id in one list only and call ${updateNoteToolName} again.`;
 
 export const nothingToUpdateMessage =
   "The Note was not updated. Give new text, Notes to link, Notes to unlink, or an Open Loop.";

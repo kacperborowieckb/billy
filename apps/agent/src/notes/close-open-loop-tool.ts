@@ -25,7 +25,7 @@ export const closeOpenLoopToolName = "close_open_loop";
 export const openLoopNotClosedMessage =
   "The Open Loop was not closed. Tell the Owner that you could not close it.";
 
-const noOpenLoopEnd = " has no open Open Loop, so";
+export const noOpenLoopEnd = " has no open Open Loop, so";
 
 const isNoOpenLoopMessage = (message: string) =>
   message.startsWith("The Note ") && message.includes(noOpenLoopEnd);

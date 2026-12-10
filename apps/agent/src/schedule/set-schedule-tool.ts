@@ -61,8 +61,11 @@ export const noDueGivenMessage = `Neither a local due time nor a repeat rule was
 
 export const dueAndRepeatGivenMessage = `Both a local due time and a repeat rule were given, so no Schedule was set. Give only one of them and call ${setScheduleToolName} again.`;
 
+export const mutedOpenLoopsStart =
+  "The Owner asked for less of these Open Loops: ";
+
 export const mutedOpenLoopsMessage = (noteIds: readonly string[]) =>
-  `The Owner asked for less of these Open Loops: ${noteIds.join(", ")}. No Schedule was set. They appear only in the Brief. Set no follow-up for them.`;
+  `${mutedOpenLoopsStart}${noteIds.join(", ")}. No Schedule was set. They appear only in the Brief. Set no follow-up for them.`;
 
 export const scheduleChangedSinceSetMessage =
   "This Schedule was set before and was changed or ended since, so nothing was changed. Tell the Owner this, and call list_schedules to see the active Schedules.";

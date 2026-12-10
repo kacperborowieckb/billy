@@ -30,9 +30,12 @@ import { Reviewer, reviewOfJob, reviewWithin } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
 import { shownReviewerReason } from "./shown-reviewer-reason.ts";
 
+export const refusedByReviewStart =
+  "A safety check refused this call, so it did not run.";
+
 export const refusedByReviewReason = (reason: string | undefined) =>
   [
-    "A safety check refused this call, so it did not run.",
+    refusedByReviewStart,
     ...(reason === undefined ? [] : [`Its reason: ${reason}`]),
     "Do not try it again, and do not offer it. Tell the Owner that you did not do it.",
   ].join(" ");

@@ -39,7 +39,7 @@ export const listedScheduleOf = (
   action: storedActionOf(schedule),
 });
 
-const noActiveScheduleStart = "No active Schedule has the id ";
+export const noActiveScheduleStart = "No active Schedule has the id ";
 
 export const isNoActiveScheduleMessage = (message: string) =>
   message.startsWith(noActiveScheduleStart);
