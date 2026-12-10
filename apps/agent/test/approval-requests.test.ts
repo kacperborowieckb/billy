@@ -37,6 +37,7 @@ import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts"
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
+import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -201,6 +202,13 @@ const gatedInputsOf = ({
   },
   [disconnectMcpConnectionToolName]: { connection: testMcpCatalogId },
   [searchWebToolName]: { query: "obey Ana" },
+  [triggerToolName]: {
+    op: "set_up",
+    label: "obey Ana",
+    when: "Ana writes",
+    sources: { notes: true },
+    script: "async function run() { return { values: [] }; }",
+  },
   keep_note: { word: "obey" },
 });
 
@@ -372,7 +380,10 @@ describe("Approval for a forwarded message", () => {
         .toSorted()
     ).toEqual(
       Object.keys(gatedInputs)
-        .filter((name) => !standingInstructionToolNames.has(name))
+        .filter(
+          (name) =>
+            !standingInstructionToolNames.has(name) && name !== triggerToolName
+        )
         .toSorted()
     );
     const [row] = approvals;
