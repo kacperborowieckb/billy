@@ -7,6 +7,7 @@ import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { insertFireKeys } from "./trigger-drafts.ts";
 import { decodeMatches } from "./trigger-matches.ts";
 import { decodeTriggerRead, encodeTriggerRead } from "./trigger-read.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import { triggerNotices, triggers, triggerVersions } from "./trigger-schema.ts";
 import { decodeTriggerSources, watchedColumnsOf } from "./trigger-sources.ts";
 import {
@@ -25,6 +26,7 @@ type Database = AgentStorage["Service"]["database"];
 export interface CheckedVersion {
   readonly triggerId: string;
   readonly version: number;
+  readonly read?: TriggerRead | undefined;
 }
 
 const checkSoon = sql`${triggers.checkedSequence} + 1`;
@@ -129,7 +131,7 @@ export const makeTriggerLifecycle = (database: Database) => {
     );
 
   const settleTemporaryFailure = (
-    { triggerId, version }: CheckedVersion,
+    { triggerId, version, read }: CheckedVersion,
     checkCount: number
   ) =>
     database.transaction(() =>
@@ -149,7 +151,7 @@ export const makeTriggerLifecycle = (database: Database) => {
           .set({
             failingSince,
             toldUnchecked: current.toldUnchecked || tellsNow,
-            ...(current.nextPollAt === null
+            ...(read === undefined
               ? {
                   nextPollAt: DateTime.formatIso(
                     DateTime.add(now, { seconds: recordRetrySeconds })

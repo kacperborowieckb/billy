@@ -208,6 +208,39 @@ async function run(api) {
   );
 
   it(
+    "retries a record watch after a temporary failure only after one hour, each time",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await ownerInWarsaw(4111);
+      await startWatch(4111, ownerId);
+      const retryAtOf = async () => {
+        const [watch] = await sqlIn<{ next_poll_at: string | null }>(
+          ownerId,
+          "SELECT next_poll_at FROM triggers"
+        );
+        return watch?.next_poll_at ?? null;
+      };
+      await sqlIn(
+        ownerId,
+        "UPDATE trigger_versions SET script = 'async function run() { await scheduler.wait(600000); }'"
+      );
+
+      await capture(4111, "invoice from Acme", []);
+      await vi.waitFor(async () => expect(await retryAtOf()).not.toBeNull(), {
+        timeout: 20_000,
+      });
+      await sqlIn(
+        ownerId,
+        "UPDATE triggers SET next_poll_at = '2000-01-01T00:00:00.000Z'"
+      );
+      await ringAlarm(ownerId);
+
+      const retryAt = await retryAtOf();
+      expect(Date.parse(retryAt ?? "")).toBeGreaterThan(Date.now() + 3_000_000);
+    }
+  );
+
+  it(
     "refuses a setup with no words of the Owner",
     multiTurnTimeout,
     async () => {

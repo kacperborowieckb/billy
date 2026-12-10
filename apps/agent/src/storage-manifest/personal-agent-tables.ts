@@ -304,7 +304,9 @@ const applicationTables: readonly StorageEntry[] = [
   }),
   personalAgentTable("mcp_connections", {
     scope: perOwnerObject,
-    content: noOwnerContent("A catalog id, a state code, and a time"),
+    content: noOwnerContent(
+      "A catalog id, a state code, the id of the sign-in, and a time"
+    ),
     forget: keepBecause("The state of a Connection holds no Owner content"),
     export: exportRows,
   }),
