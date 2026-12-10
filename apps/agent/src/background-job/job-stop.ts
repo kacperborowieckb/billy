@@ -20,6 +20,7 @@ const stopInStore = (jobId: string, eventId: string) =>
         if (Option.isNone(stopped)) {
           return Option.none();
         }
+        yield* jobs.steering.deleteOfJob(jobId);
         const withdrawn = yield* withdrawOpenCardsOf(eventId, [stopped.value]);
         return Option.some({
           workflowInstanceId: stopped.value.workflowInstanceId,

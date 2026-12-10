@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs run at once. The job limits and steering come with the later tickets of #768.
+A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs run at once. The Owner can steer a running job in their own words. The job limits come with the later tickets of #768.
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -24,6 +24,17 @@ Each ticket of #768 adds here the rules that it builds.
 - **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
 - **The Stop button.** The reply of the Turn that started a job carries a Stop button while the job runs. It uses the buttons of Receipt lines (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
 - **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap.
+
+## Steering
+
+- **The steering tool.** `message_background_job` is a tool of the Owner message Turn only. Its call class is `Read`: it changes only job state ([0108](../decisions/0108-background-job.md) section 5).
+- **The Owner's own words.** Code takes the text from the Owner's own messages of the Burst, as for the start. The model writes no text of the steering. A Burst with no such text gets a refusal, and nothing changes. A forward or a File of the steering Burst does not reach the job.
+- **One job.** The input is the job id, from the start call or from `list_background_jobs`. With no id, code takes the only running job; with no running job or more than one, the model gets a plain answer, and nothing changes.
+- **An ended job** (`done`, `failed`, `stopped`, or `forgotten`) gets a plain answer, and nothing changes.
+- **Storage.** Each steering message is a row of `background_job_steering` (job id, Event id of the Turn, text, time). The Event id keys the row, so a replayed call adds no second row.
+- **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap.
+- **Not consent.** A steering message gives no Owner words to the gate. Each call that is not `Read` or `Blocked` still waits for a tap, and no Grant covers it.
+- **At the end.** Code deletes the steering rows when the job ends, when the Owner stops it, and in the Forget step of the job.
 
 ## Engine
 
@@ -88,7 +99,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm tries again until the delete succeeds.
 - **Job Files.** A File that a job made has the job id in `files.job_id`. It has no original in R2: its extract is its text.
 - **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it when Forget-me is built.
-- **Manifest.** `background_jobs`, `background_job_messages`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
+- **Manifest.** `background_jobs`, `background_job_messages`, `background_job_steering`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
 
@@ -102,6 +113,8 @@ Each ticket of #768 adds here the rules that it builds.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
 - The chat model has no tool to stop a job; the Owner stops it with the button.
+- A steering message does not wake a job that waits for a tap. The job reads it after the tap.
+- The steering messages of a job have no count or size limit beyond the length of the Owner's messages.
 - The local Workflow engine logs "Aborting engine: User called delete" for each delete in tests. This is not an error.
 
 ## Why

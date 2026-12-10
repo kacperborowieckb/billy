@@ -5,8 +5,8 @@ import type { Burst } from "../personal-agent/burst.ts";
 import { trustLevelOfBurst } from "../personal-agent/burst.ts";
 import { eventMessage } from "../personal-agent/event-message.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
-import type { JobTrust } from "./background-jobs.ts";
 import type { JobStartContext } from "./job-start-context.ts";
+import type { JobTrust } from "./job-trust.ts";
 
 export interface JobStartOfBurst {
   readonly context: JobStartContext;
@@ -21,18 +21,25 @@ const forwardTextOf = (event: OwnerMessageEvent) => {
   return typeof content === "string" ? content : "";
 };
 
-export const jobStartOf = (burst: Burst): Option.Option<JobStartOfBurst> => {
+export const ownWordsOf = (burst: Burst): Option.Option<string> => {
   const ownWords = burst
     .filter((event) => !isForward(event))
     .map(({ text }) => text.trim())
     .filter((text) => text !== "");
-  if (ownWords.length === 0) {
+  return ownWords.length === 0
+    ? Option.none()
+    : Option.some(ownWords.join("\n"));
+};
+
+export const jobStartOf = (burst: Burst): Option.Option<JobStartOfBurst> => {
+  const goal = ownWordsOf(burst);
+  if (Option.isNone(goal)) {
     return Option.none();
   }
   const forwards = burst.filter(isForward).map(forwardTextOf);
   return Option.some({
     context: {
-      goal: ownWords.join("\n"),
+      goal: goal.value,
       forwards,
       fileIds: burst.flatMap(({ file }) =>
         file === undefined ? [] : [file.fileId]
