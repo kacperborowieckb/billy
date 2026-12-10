@@ -13,6 +13,7 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
   displayName: "Test server",
   description: "A test-only MCP server with fake pages.",
   serverUrl,
+  pollSeconds: 60,
   tools: [
     {
       name: "search",

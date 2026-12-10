@@ -1,9 +1,11 @@
 import { DateTime, Duration, Option } from "effect";
 
-import { quoted } from "../approval/approval-summary.ts";
+import { quoted, shortenedTo } from "../approval/approval-summary.ts";
 import type { CodeCard } from "../approval/approval-summary.ts";
+import { invisibleCharacters, shownLineTextOf } from "../mcp/mcp-line-text.ts";
 import { localPeriodOf, periodText } from "../routine/routine-period.ts";
 import type { MatchValues, TriggerMatch } from "./trigger-matches.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import { triggerDays } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
@@ -14,24 +16,38 @@ export const matchValuesText = (values: MatchValues) =>
 
 const shownMatches = 5;
 
-const matchLinesOf = (matches: readonly TriggerMatch[]) => [
+const maxServiceMatchCharacters = 200;
+
+const matchLinesOf = (
+  matches: readonly TriggerMatch[],
+  shownText: (text: string) => string
+) => [
   ...matches
     .slice(0, shownMatches)
-    .map(({ key, values }) => `- ${matchValuesText(values) || key}`),
+    .map(({ key, values }) => `- ${shownText(matchValuesText(values) || key)}`),
   ...(matches.length > shownMatches
     ? [`- and ${matches.length - shownMatches} more`]
     : []),
 ];
 
-const rightNowLinesOf = (matches: readonly TriggerMatch[]) =>
-  matches.length === 0
-    ? ["Right now: no match."]
-    : [
-        `Right now: ${matches.length === 1 ? "1 match" : `${matches.length} matches`}. These send no message:`,
-        ...matchLinesOf(matches),
-      ];
+const rightNowLinesOf = ({ dryRunMatches, read }: StoredTrigger) => {
+  const count = dryRunMatches.length;
+  if (count === 0) {
+    return ["Right now: no match."];
+  }
+  return [
+    `Right now: ${count === 1 ? "1 match" : `${count} matches`}. These send no message:`,
+    ...matchLinesOf(
+      dryRunMatches,
+      read === undefined
+        ? (text) => text
+        : (text) =>
+            shortenedTo(maxServiceMatchCharacters, shownLineTextOf(text))
+    ),
+  ];
+};
 
-const readsTextOf = (
+export const recordsReadText = (
   { sources }: StoredTrigger,
   trackerNames: readonly string[]
 ) =>
@@ -40,6 +56,49 @@ const readsTextOf = (
     ...(sources.fileExtracts === true ? ["the text of your files"] : []),
     ...trackerNames.map((name) => `your Tracker ${quoted(name)}`),
   ].join(", ");
+
+const escapedInvisibleCharacters = (text: string) =>
+  text.replaceAll(
+    invisibleCharacters,
+    (character) => `\\u{${character.codePointAt(0)?.toString(16)}}`
+  );
+
+const toolTitleOf = (toolName: string) =>
+  toolName.replaceAll(/[^A-Za-z0-9]+/gu, " ").trim();
+
+const argumentTextsOf = ({ arguments: args }: TriggerRead) =>
+  Object.entries(args).map(([name, value]) =>
+    escapedInvisibleCharacters(`${name}: ${JSON.stringify(value)}`)
+  );
+
+export const readLinesOf = (read: TriggerRead) => [
+  `- Action: ${toolTitleOf(read.tool)}`,
+  ...argumentTextsOf(read).map((text) => `- ${text}`),
+];
+
+const secondsInMinute = 60;
+
+export const rhythmText = (pollSeconds: number) => {
+  const minutes = Math.ceil(pollSeconds / secondsInMinute);
+  return minutes <= 1 ? "about every minute" : `about every ${minutes} minutes`;
+};
+
+export interface WatchedService {
+  readonly name: string;
+  readonly pollSeconds: number;
+}
+
+export const serviceReadText = (read: TriggerRead, { name }: WatchedService) =>
+  `${name} (${[toolTitleOf(read.tool), ...argumentTextsOf(read)].join(", ")})`;
+
+export const serviceReadLines = (
+  read: TriggerRead,
+  { name, pollSeconds }: WatchedService
+) => [
+  `Billy reads from ${name}:`,
+  ...readLinesOf(read),
+  `It checks ${rhythmText(pollSeconds)}.`,
+];
 
 export const endDayText = (
   { endsAt }: Pick<StoredTrigger, "endsAt">,
@@ -54,7 +113,10 @@ export const endDayText = (
     )
   );
 
-export const triggerSummaryOf = ({ label, whenLine }: StoredTrigger) =>
+export const triggerSummaryOf = ({
+  label,
+  whenLine,
+}: Pick<StoredTrigger, "label" | "whenLine">) =>
   `Watch ${quoted(label)}: tell the Owner when ${whenLine}`;
 
 const onFireLine =
@@ -63,34 +125,33 @@ const onFireLine =
 const watchQuestionOf = ({ label, whenLine }: StoredTrigger) =>
   `Watch ${quoted(label)}: tell you when ${whenLine}?`;
 
+export interface ShownWatch {
+  readonly trigger: StoredTrigger;
+  readonly readText: string;
+  readonly readLines: readonly string[];
+}
+
 export const triggerCardOf = (
-  trigger: StoredTrigger,
-  trackerNames: readonly string[],
+  { trigger, readLines }: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>
 ): CodeCard => ({
   line: watchQuestionOf(trigger),
   details: [
     "Nothing is watched before your tap.",
-    `Billy reads: ${readsTextOf(trigger, trackerNames)}.`,
-    "It checks each time one of these changes.",
+    ...readLines,
     `Until: ${endDayText(trigger, timeZone)}.`,
     onFireLine,
-    ...rightNowLinesOf(trigger.dryRunMatches),
+    ...rightNowLinesOf(trigger),
   ].join("\n"),
   answerLabels: { approve: "Start", reject: "No" },
 });
-
-export interface WatchWithNames {
-  readonly trigger: StoredTrigger;
-  readonly trackerNames: readonly string[];
-}
 
 const changedLineOf = (name: string, before: string, after: string) =>
   before === after ? [] : [`- ${name}: was ${before}, now ${after}.`];
 
 const changeLinesOf = (
-  current: WatchWithNames,
-  next: WatchWithNames,
+  current: ShownWatch,
+  next: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>
 ) => [
   ...changedLineOf(
@@ -103,11 +164,7 @@ const changeLinesOf = (
     quoted(current.trigger.whenLine),
     quoted(next.trigger.whenLine)
   ),
-  ...changedLineOf(
-    "Reads",
-    readsTextOf(current.trigger, current.trackerNames),
-    readsTextOf(next.trigger, next.trackerNames)
-  ),
+  ...changedLineOf("Reads", current.readText, next.readText),
   ...changedLineOf(
     "Until",
     endDayText(current.trigger, timeZone),
@@ -119,8 +176,8 @@ const changeLinesOf = (
 ];
 
 export const changeCardOf = (
-  current: WatchWithNames,
-  next: WatchWithNames,
+  current: ShownWatch,
+  next: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>
 ): CodeCard => ({
   line: `Change the watch ${quoted(current.trigger.label)}: tell you when ${next.trigger.whenLine}?`,
@@ -130,24 +187,23 @@ export const changeCardOf = (
       : "The watch does not run now. It starts again with the change on your tap.",
     "What changes:",
     ...changeLinesOf(current, next, timeZone),
-    `Billy reads: ${readsTextOf(next.trigger, next.trackerNames)}.`,
+    ...next.readLines,
     `Until: ${endDayText(next.trigger, timeZone)}.`,
     onFireLine,
-    ...rightNowLinesOf(next.trigger.dryRunMatches),
+    ...rightNowLinesOf(next.trigger),
   ].join("\n"),
   answerLabels: { approve: "Change", reject: "No" },
 });
 
 export const resumeCardOf = (
-  { trigger, trackerNames }: WatchWithNames,
+  { trigger, readLines }: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>,
   hasEnded: boolean
 ): CodeCard => ({
   line: watchQuestionOf(trigger),
   details: [
     "Nothing is checked before your tap.",
-    `Billy reads: ${readsTextOf(trigger, trackerNames)}.`,
-    "It checks each time one of these changes.",
+    ...readLines,
     hasEnded
       ? `Until: ${triggerDays} days from your tap.`
       : `Until: ${endDayText(trigger, timeZone)}.`,
@@ -183,3 +239,46 @@ export const triggerAlertText = ({
   whenLine,
 }: Pick<StoredTrigger, "label" | "whenLine">) =>
   `Heads up: you asked to hear when ${whenLine}, and it happened (${quoted(label)}).`;
+
+export const lookCardOf = (
+  { label }: Pick<StoredTrigger, "label">,
+  read: TriggerRead,
+  {
+    service,
+    isChange,
+  }: { readonly service: WatchedService; readonly isChange: boolean }
+): CodeCard => ({
+  line: `Look at ${service.name} now, to ${isChange ? "change" : "set up"} the watch ${quoted(label)}?`,
+  details: [
+    "Nothing is read before your tap.",
+    `Billy reads from ${service.name}, once:`,
+    ...readLinesOf(read),
+    isChange
+      ? "Then you get a card with what changes. The watch stays as it is until you tap Change on it."
+      : "Then you get a card with what Billy found. Nothing is watched before you tap Start on it.",
+  ].join("\n"),
+  answerLabels: { approve: "Look", reject: "No" },
+});
+
+export const lookedText = (isChange: boolean) =>
+  `I looked. Tap ${isChange ? "Change" : "Start"} on the card.`;
+
+export const watchStartedText = (label: string, untilDay: string) =>
+  `I watch ${quoted(label)} now, until ${untilDay}.`;
+
+export const watchNotSetUpText =
+  "I could not set up or change that watch, so nothing changed. Ask me again to retry.";
+
+export const lookFailedText = (
+  label: string,
+  service: string,
+  isChange: boolean
+) =>
+  `I could not look at ${service}, so ${isChange ? `the watch ${quoted(label)} did not change` : `I did not set up the watch ${quoted(label)}`}. Ask me again to retry.`;
+
+export const lookedCheckFailedText = (
+  label: string,
+  service: string,
+  isChange: boolean
+) =>
+  `I looked at ${service}, but my check did not work, so ${isChange ? `the watch ${quoted(label)} did not change` : `I did not set up the watch ${quoted(label)}`}. Ask me again to retry.`;

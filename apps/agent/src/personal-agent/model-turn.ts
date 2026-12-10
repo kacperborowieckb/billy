@@ -101,6 +101,7 @@ export const runModelTurn = <Failure, Requirements>({
           : []),
         ...preparation.situation,
       ],
+      situationSources: preparation.situationSources,
       inputs: kind.inputs,
       earlier,
       trustLevel: kind.trustLevel,

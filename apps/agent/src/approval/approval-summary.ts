@@ -1,3 +1,4 @@
+import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 
 import type { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -61,6 +62,10 @@ export interface CodeCard {
   readonly line: string;
   readonly details: string;
   readonly answerLabels: AnswerLabels;
+  readonly runs?: {
+    readonly toolName: string;
+    readonly input: JSONValue;
+  };
 }
 
 export interface InputCodeCard<Input> {
@@ -68,13 +73,13 @@ export interface InputCodeCard<Input> {
   readonly of: (
     input: Input,
     access: OwnerSummaryAccess
-  ) => Effect.Effect<Option.Option<CodeCard>>;
+  ) => Effect.Effect<Option.Option<CodeCard>, ToolFailed>;
 }
 
 export type CodeCardOf = (
   input: unknown,
   access: OwnerSummaryAccess
-) => Effect.Effect<Option.Option<CodeCard>>;
+) => Effect.Effect<Option.Option<CodeCard>, ToolFailed>;
 
 export const codeCardOf =
   <Input>(card: InputCodeCard<Input> | undefined): CodeCardOf =>

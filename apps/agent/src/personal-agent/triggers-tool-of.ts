@@ -6,44 +6,40 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { triggerToolName } from "../trigger/trigger-values.ts";
 import { triggersTool } from "../trigger/triggers-tool.ts";
 import type { Burst } from "./burst.ts";
+import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
+
+export const triggerToolServicesOf = (services: OwnerMessageToolServices) => {
+  const { routines, notes, files, journal, preferences, behavior } = services;
+  return {
+    triggers: services.triggers,
+    condition: {
+      stores: { routines, notes, files, journal },
+      runner: services.scriptRuns.runner,
+      limits: behavior,
+      timeZone: ownerTimeZone(behavior).pipe(
+        Effect.provideService(OwnerPreferences, preferences),
+        Effect.orDie
+      ),
+    },
+    mcp: mcpToolServicesOf(services),
+    behavior,
+    recordRunUsage: services.scriptRuns.recordRunUsage,
+    recordRunReads: services.scriptRuns.recordRunReads,
+    progress: services.progress,
+    redactor: services.redactor,
+  };
+};
 
 export const triggersToolOf = (
   {
     burst,
     eventId,
   }: { readonly burst: Option.Option<Burst>; readonly eventId: string },
-  {
-    triggers,
-    scriptRuns,
-    routines,
-    notes,
-    files,
-    journal,
-    preferences,
-    behavior,
-    progress,
-    redactor,
-  }: OwnerMessageToolServices
+  services: OwnerMessageToolServices
 ) => ({
   [triggerToolName]: triggersTool(
-    {
-      triggers,
-      condition: {
-        stores: { routines, notes, files, journal },
-        runner: scriptRuns.runner,
-        limits: behavior,
-        timeZone: ownerTimeZone(behavior).pipe(
-          Effect.provideService(OwnerPreferences, preferences),
-          Effect.orDie
-        ),
-      },
-      behavior,
-      recordRunUsage: scriptRuns.recordRunUsage,
-      recordRunReads: scriptRuns.recordRunReads,
-      progress,
-      redactor,
-    },
+    triggerToolServicesOf(services),
     burst,
     eventId
   ),

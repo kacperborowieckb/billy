@@ -6,6 +6,8 @@ import type { OwnerId } from "../owner-id.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { encodeMatches } from "./trigger-matches.ts";
 import type { TriggerMatch } from "./trigger-matches.ts";
+import { encodeTriggerRead } from "./trigger-read.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import {
   triggerFireKeys,
   triggerFires,
@@ -27,6 +29,8 @@ export interface ProposedTrigger {
   readonly goal: string;
   readonly script: string;
   readonly sources: TriggerSources;
+  readonly read: TriggerRead | undefined;
+  readonly awaitsLook: boolean;
   readonly dryRunMatches: readonly TriggerMatch[];
   readonly endsAt: string;
 }
@@ -39,6 +43,8 @@ export type ProposedVersion = Pick<
   | "goal"
   | "script"
   | "sources"
+  | "read"
+  | "awaitsLook"
   | "dryRunMatches"
   | "endsAt"
 > & { readonly proposalId: string };
@@ -58,6 +64,12 @@ export const insertFireKeys = (
         .values({ triggerId, fireKey })
         .onConflictDoNothing(),
     { discard: true }
+  );
+
+const versionIs = (triggerId: string, version: number) =>
+  and(
+    eq(triggerVersions.triggerId, triggerId),
+    eq(triggerVersions.version, version)
   );
 
 export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
@@ -117,6 +129,9 @@ export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
       goal: proposed.goal,
       script: proposed.script,
       sources: encodeTriggerSources(proposed.sources),
+      read:
+        proposed.read === undefined ? null : encodeTriggerRead(proposed.read),
+      awaitsLook: proposed.awaitsLook,
       dryRunMatches: encodeMatches(proposed.dryRunMatches),
       endsAt: proposed.endsAt,
       createdAt,
@@ -164,5 +179,48 @@ export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
       })
     );
 
-  return { deleteRows, dropProposedBefore, propose, proposeVersion };
+  const completeLook = (
+    { triggerId, version }: { triggerId: string; version: number },
+    dryRunMatches: readonly TriggerMatch[],
+    { isFirstVersion }: { readonly isFirstVersion: boolean }
+  ) =>
+    database.transaction(() =>
+      Effect.gen(function* completeLookEffect() {
+        const lookedAt = yield* nowIso;
+        yield* database
+          .update(triggerVersions)
+          .set({
+            awaitsLook: false,
+            dryRunMatches: encodeMatches(dryRunMatches),
+            createdAt: lookedAt,
+          })
+          .where(versionIs(triggerId, version));
+        if (isFirstVersion) {
+          yield* database
+            .update(triggers)
+            .set({ createdAt: lookedAt })
+            .where(eq(triggers.triggerId, triggerId));
+          yield* insertFireKeys(
+            database,
+            triggerId,
+            dryRunMatches.map(({ key }) => key)
+          );
+        }
+      })
+    );
+
+  const dropVersion = (triggerId: string, version: number) =>
+    database
+      .delete(triggerVersions)
+      .where(versionIs(triggerId, version))
+      .pipe(Effect.asVoid);
+
+  return {
+    deleteRows,
+    dropProposedBefore,
+    propose,
+    proposeVersion,
+    completeLook,
+    dropVersion,
+  };
 };

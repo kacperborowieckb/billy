@@ -5,6 +5,11 @@ import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { FrozenSources } from "../code-mode/script-sources.ts";
 import { Files } from "../file/files.ts";
 import { Journal } from "../journal/journal.ts";
+import { journalMcpCall } from "../mcp/mcp-call-journal.ts";
+import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import { McpConnections } from "../mcp/mcp-connections.ts";
+import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
+import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { leastTrusted } from "../notes/note.ts";
 import { Notes } from "../notes/notes.ts";
@@ -16,9 +21,15 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { recordIdsOf, runCondition } from "./condition-check.ts";
-import type { ConditionResult, ConditionServices } from "./condition-check.ts";
+import type {
+  ConditionInput,
+  ConditionResult,
+  ConditionServices,
+} from "./condition-check.ts";
 import { encodeMatches } from "./trigger-matches.ts";
 import type { TriggerMatch } from "./trigger-matches.ts";
+import { runTriggerRead } from "./trigger-read.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import { Triggers } from "./triggers.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
@@ -89,6 +100,9 @@ const recordCheckTrace = Effect.fnUntraced(function* recordCheckTrace({
     triggerId: trigger.triggerId,
     version: trigger.version,
     script: redactor.redact(trigger.script),
+    ...(trigger.read === undefined
+      ? {}
+      : { read: `${trigger.read.connection} ${trigger.read.tool}` }),
     rowIds: frozen === undefined ? [] : recordIdsOf(frozen),
     inputHash: frozen?.snapshotHash ?? null,
     matches: redactor.redact(encodeMatches(matches)),
@@ -135,15 +149,15 @@ const settleFailure = Effect.fnUntraced(function* settleFailure(
   });
 });
 
-const checkTrigger = Effect.fnUntraced(function* checkTrigger(
+const checkInput = Effect.fnUntraced(function* checkInput(
   behavior: BehaviorConfig,
-  trigger: StoredTrigger
+  trigger: StoredTrigger,
+  input: ConditionInput
 ) {
   const triggers = yield* Triggers;
-  yield* recordUsageOfDay(behavior, trigger);
   const result = yield* runCondition(yield* conditionServicesOf(behavior), {
     script: trigger.script,
-    sources: trigger.sources,
+    input,
     triggerId: trigger.triggerId,
   });
   if (result._tag !== "Matched") {
@@ -152,7 +166,7 @@ const checkTrigger = Effect.fnUntraced(function* checkTrigger(
       failureKindOf(result),
       result._tag === "Failed" ? result.frozen : undefined
     );
-    return;
+    return "failed" as const;
   }
   const { frozen, matches } = result;
   const committed = yield* triggers.commitCheck({
@@ -164,16 +178,129 @@ const checkTrigger = Effect.fnUntraced(function* checkTrigger(
     readUntrustedFileText: frozen.readUntrustedFileText,
     recordIds: recordIdsOf(frozen),
   });
-  if (Option.isSome(committed) && committed.value.fired.length > 0) {
-    yield* recordCheckTrace({
-      trigger,
-      checkCount: committed.value.checkCount,
-      frozen,
-      matches: committed.value.fired,
-      failureKind: null,
+  if (Option.isNone(committed) || committed.value.fired.length === 0) {
+    return "unchanged" as const;
+  }
+  yield* recordCheckTrace({
+    trigger,
+    checkCount: committed.value.checkCount,
+    frozen,
+    matches: committed.value.fired,
+    failureKind: null,
+  });
+  return "fired" as const;
+});
+
+const checkRecords = Effect.fnUntraced(function* checkRecords(
+  behavior: BehaviorConfig,
+  trigger: StoredTrigger
+) {
+  yield* recordUsageOfDay(behavior, trigger);
+  yield* checkInput(behavior, trigger, {
+    _tag: "Records",
+    sources: trigger.sources,
+  });
+});
+
+const serviceReadServicesOf = Effect.fnUntraced(function* serviceReadServicesOf(
+  behavior: BehaviorConfig,
+  { connection }: TriggerRead
+) {
+  const connections = yield* McpConnections;
+  const tools = yield* connections.tools(connection);
+  const state = yield* connections.stateOf(connection);
+  return {
+    catalog: connections.catalog,
+    copies: new Map([
+      [
+        connection,
+        yield* Effect.promise(() => fingerprintedMcpCopiesOf(tools)),
+      ],
+    ]),
+    states: new Map(state === undefined ? [] : [[connection, state]]),
+    hub: yield* McpHubPort,
+    behavior,
+  };
+});
+
+const unlistedRetrySeconds = 3600;
+
+const scheduleAfterRhythm = Effect.fnUntraced(function* scheduleAfterRhythm(
+  { triggerId }: StoredTrigger,
+  { connection }: TriggerRead
+) {
+  const triggers = yield* Triggers;
+  const { catalog } = yield* McpConnections;
+  const seconds =
+    mcpEntryOf(catalog, connection)?.pollSeconds ?? unlistedRetrySeconds;
+  yield* triggers.scheduleNextPoll(
+    triggerId,
+    DateTime.add(yield* DateTime.now, { seconds })
+  );
+});
+
+const readAndCheck = Effect.fnUntraced(function* readAndCheck(
+  behavior: BehaviorConfig,
+  trigger: StoredTrigger,
+  read: TriggerRead
+) {
+  const outcome = yield* runTriggerRead(
+    yield* serviceReadServicesOf(behavior, read),
+    read
+  );
+  if (outcome._tag === "Unread") {
+    yield* settleFailure(trigger, outcome.failureKind, undefined);
+    return { checked: "failed" as const, status: outcome.status };
+  }
+  const checked = yield* checkInput(behavior, trigger, {
+    _tag: "Service",
+    readResult: outcome.result,
+  });
+  return { checked, status: outcome.status };
+});
+
+const checkService = Effect.fnUntraced(function* checkService(
+  behavior: BehaviorConfig,
+  trigger: StoredTrigger,
+  read: TriggerRead
+) {
+  yield* scheduleAfterRhythm(trigger, read);
+  yield* recordUsageOfDay(behavior, trigger);
+  const { checked, status } = yield* readAndCheck(behavior, trigger, read);
+  if (checked !== "unchanged" && status !== undefined) {
+    yield* journalMcpCall(yield* Journal, {
+      _tag: "McpToolCalled",
+      eventId: `trigger-check:${trigger.triggerId}`,
+      catalogId: read.connection,
+      tool: read.tool,
+      callClass: "Read",
+      status,
     });
   }
 });
+
+const checkSafely = (behavior: BehaviorConfig, trigger: StoredTrigger) =>
+  Effect.suspend(() =>
+    trigger.read === undefined
+      ? checkRecords(behavior, trigger)
+      : checkService(behavior, trigger, trigger.read)
+  ).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logError("A Trigger check did not finish", cause).pipe(
+        Effect.andThen(
+          Triggers.pipe(
+            Effect.flatMap((triggers) =>
+              triggers.recordFailedCheck(
+                trigger.triggerId,
+                trigger.wakeSequence,
+                "check_died"
+              )
+            )
+          )
+        )
+      )
+    )
+  );
 
 export const checkWokenTriggers = Effect.fnUntraced(
   function* checkWokenTriggers(behavior: BehaviorConfig) {
@@ -181,28 +308,35 @@ export const checkWokenTriggers = Effect.fnUntraced(
     yield* triggers.oneCheckAtATime(
       Effect.gen(function* checkEach() {
         for (const trigger of yield* triggers.woken) {
-          yield* checkTrigger(behavior, trigger).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logError("A Trigger check did not finish", cause).pipe(
-                Effect.andThen(
-                  triggers.recordFailedCheck(
-                    trigger.triggerId,
-                    trigger.wakeSequence,
-                    "check_died"
-                  )
-                )
-              )
-            )
-          );
+          yield* checkSafely(behavior, trigger);
         }
       })
     );
   }
 );
 
-export const checkWokenTriggersWithoutFailing = (behavior: BehaviorConfig) =>
-  checkWokenTriggers(behavior).pipe(
+const checkDuePolls = Effect.fnUntraced(function* checkDuePolls(
+  behavior: BehaviorConfig
+) {
+  const triggers = yield* Triggers;
+  yield* triggers.onePollAtATime(
+    Effect.gen(function* pollEach() {
+      for (const trigger of yield* triggers.duePolls) {
+        yield* checkSafely(behavior, trigger);
+      }
+    })
+  );
+});
+
+const withoutFailing = <A, E, R>(checks: Effect.Effect<A, E, R>) =>
+  checks.pipe(
     Effect.catchCause((cause) =>
       Effect.logError("The Trigger checks did not run", cause)
     )
   );
+
+export const checkDuePollsWithoutFailing = (behavior: BehaviorConfig) =>
+  withoutFailing(checkDuePolls(behavior));
+
+export const checkWokenTriggersWithoutFailing = (behavior: BehaviorConfig) =>
+  withoutFailing(checkWokenTriggers(behavior));

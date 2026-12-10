@@ -30,10 +30,16 @@ export interface ScriptLimits {
   readonly resultMaxBytes: number;
 }
 
+export interface ServiceReadResult {
+  readonly text: string;
+  readonly data: unknown;
+}
+
 export interface ScriptSnapshot {
   readonly today: string;
   readonly timeZone: string;
   readonly rows: SnapshotRows;
+  readonly readResult?: ServiceReadResult;
 }
 
 export interface ScriptRun {
@@ -52,20 +58,22 @@ interface ScriptCallData {
   readonly sourceSnapshot: unknown;
   readonly today: string;
   readonly timeZone: string;
+  readonly readResult?: ServiceReadResult | undefined;
 }
 
 interface ScriptEntrypoint {
   readonly run: (data: ScriptCallData) => Promise<unknown>;
 }
 
-const entrypointModule = `import { WorkerEntrypoint } from "cloudflare:workers";
+export const scriptEntrypointModule = `import { WorkerEntrypoint } from "cloudflare:workers";
 import run from "./script.js";
 
 export default class ScriptEntrypoint extends WorkerEntrypoint {
-  async run({ sourceSnapshot, today, timeZone }) {
+  async run({ sourceSnapshot, today, timeZone, readResult }) {
     const api = Object.freeze({
       today,
       timeZone,
+      readResult,
       trackers: () => sourceSnapshot.trackers(),
       entries: (trackerId, range) => sourceSnapshot.entries(trackerId, range),
       dayStates: (trackerId, range) => sourceSnapshot.dayStates(trackerId, range),
@@ -95,7 +103,7 @@ const workerCodeOf = ({
   compatibilityDate: scriptCompatibilityDate,
   mainModule: "entrypoint.js",
   modules: {
-    "entrypoint.js": entrypointModule,
+    "entrypoint.js": scriptEntrypointModule,
     "script.js": scriptModuleOf(script),
   },
   globalOutbound: null,
@@ -112,11 +120,12 @@ const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
     sandbox,
     run
   ).getEntrypoint() as unknown as ScriptEntrypoint;
-  const { rows, today, timeZone } = run.snapshot;
+  const { rows, today, timeZone, readResult } = run.snapshot;
   return entrypoint.run({
     sourceSnapshot: sandbox.sourceSnapshotOf(rows),
     today,
     timeZone,
+    readResult,
   });
 };
 

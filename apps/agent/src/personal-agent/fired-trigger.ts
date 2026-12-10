@@ -108,6 +108,8 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
       },
       prepare: Effect.succeed({
         situation: [triggerSection(trigger, fire)],
+        situationSources:
+          trigger.read === undefined ? [] : [trigger.read.connection],
         gotUntrustedFileText: fire.readUntrustedFileText,
         lateText: (text: string) => text,
       }),

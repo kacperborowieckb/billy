@@ -26,6 +26,7 @@ export const triggerTables: readonly StorageEntry[] = [
       "when_line",
       "goal",
       "script",
+      "read",
       "dry_run_matches"
     ),
     forget: deleteRows("trigger_id"),

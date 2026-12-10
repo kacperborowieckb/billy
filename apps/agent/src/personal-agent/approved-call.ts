@@ -11,6 +11,7 @@ import type {
   ApprovedToolCall,
   PendingApproval,
 } from "../approval/pending-approval.ts";
+import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { forgetExecuteTool } from "../forget/forget-execute-tool.ts";
 import { forgetExecuteToolName } from "../forget/forget-plans.ts";
@@ -36,10 +37,13 @@ import {
 import { snoozeCheckInTool } from "../routine/snooze-check-in-tool.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { watchCardTools } from "../trigger/watch-card-tools.ts";
+import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
 import { originBurstOf } from "./origin-burst.ts";
 import { mainConversationTools } from "./owner-message-tools.ts";
+import { triggerToolServicesOf } from "./triggers-tool-of.ts";
 
 export interface ApprovalAnswerSettings {
   readonly behavior: BehaviorConfig;
@@ -124,6 +128,17 @@ export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
   const services = yield* agentToolServices;
   return Option.some<AgentTools>({
     ...tools.value,
+    ...watchCardTools(
+      {
+        ...triggerToolServicesOf({
+          ...services,
+          behavior: settings.behavior,
+        }),
+        database: (yield* AgentStorage).database,
+        draftCard: (yield* PendingApprovals).draft,
+      },
+      approval.turnEventId
+    ),
     [forgetExecuteToolName]: forgetExecuteTool({
       forgetExecutor: services.forgetExecutor,
       eventId: approval.turnEventId,

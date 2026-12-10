@@ -2,17 +2,21 @@
 
 The accepted design is [decision 0109](../decisions/0109-trigger.md), spec [#798](https://github.com/kacperborowieckb/billy/issues/798). Terms follow [CONTEXT.md](../../CONTEXT.md): Trigger, Trigger version, Wake, Trigger read, Fire key, and Trigger Turn.
 
-This doc holds only the rules that are true in code. They come from a watch over records ([#802](https://github.com/kacperborowieckb/billy/issues/802)) and from the Owner controls and the end date ([#803](https://github.com/kacperborowieckb/billy/issues/803)). The code is in `apps/agent/src/trigger`. Each later ticket of #798 updates it.
+This doc holds only the rules that are true in code. They come from a watch over records ([#802](https://github.com/kacperborowieckb/billy/issues/802)) from the Owner controls and the end date ([#803](https://github.com/kacperborowieckb/billy/issues/803)), and from a watch over a connected service ([#804](https://github.com/kacperborowieckb/billy/issues/804)). The code is in `apps/agent/src/trigger`. Each later ticket of #798 updates it.
 
 ## Setup
 
 - **The tool.** `triggers` has the ops `set_up`, `list`, `pause`, `resume`, `change`, and `stop` ([Owner controls](#owner-controls)). It is in the tool set of the main Conversation, and `make_proposal` cannot offer it. `list`, `pause`, and `stop` are `Read`. `set_up`, `resume`, and `change` are `AlwaysAsk`, so no Grant and no Owner words skip the card.
 - **Owner words.** Code refuses a setup when the Burst has no words that the Owner wrote, and in a Turn with no Burst. The stored goal is the text of the Owner's own messages of the Burst.
-- **Input.** `label` (40 characters), `when` (120 characters, the end of "tell you when ..."), `sources` (`trackerIds`, `notes`, `fileExtracts`, at least one), `script`, and `endDay` (optional, a local `YYYY-MM-DD`).
-- **Dry run.** Before the card, code runs the Script once on the real data on the `load()` path of the Script runner, with one `script_run` Usage row, and records the reads for Forget as for `run_script`. A Script that fails makes no card, and the model gets the failure. The failure message is left out when the data was `untrusted`.
-- **Proposed.** The Trigger and its version are stored as `proposed`, with the matches of the dry run as its first Fire keys. A `proposed` Trigger is never checked. Code deletes one that is older than the Approval expiry at the next setup.
-- **The card.** The question is `Watch "<label>": tell you when <when>?` with [Start], [Details], and [No]. Details say what Billy reads, that it checks on each change, the last day, what a fire does, and what the check finds now.
-- **The tap.** [Start] makes the Trigger `active` with the Trust Level of the setup Turn and checks it once.
+- **Input.** `label` (40 characters), `when` (120 characters, the end of "tell you when ..."), `script`, `endDay` (optional, a local `YYYY-MM-DD`), and exactly one of `sources` (`trackerIds`, `notes`, `fileExtracts`, at least one) or `read` (`connection`, `tool`, `arguments`).
+- **Service read.** The call must be a `read` tool of a `ready` Connection whose Reviewed Profile has a poll rhythm. Its arguments must fit the cached input schema, and their JSON is at most 2,000 characters, so the card shows all of them. Code freezes the connection, the tool, the sent arguments, and the Call Fingerprint in the Trigger version.
+- **Dry run.** Before the card, code runs the Script once on the real data on the `load()` path of the Script runner, with one `script_run` Usage row, and records the reads for Forget as for `run_script`. A read or a Script that fails makes no card, and the model gets the failure. The failure message is left out when the data was `untrusted`.
+- **[Look].** When the source rule asks for the read (an `untrusted` Turn, a Connection that is not a source, arguments that are not all Bounded values, and a read that the current version does not already hold), code reads nothing and makes a Look card: `Look at <service> now, to set up the watch "<label>"?` (or `to change`) with [Look], [Details], and [No]. Details show the exact read. The tap runs the code tool `look_for_watch`: it reads, runs the dry run, and drafts the Trigger card or the change card with no model call. The Owner words and the Trust Level of the asking Turn stay.
+- **A failed Look** of a setup deletes the Trigger. A failed Look of a change deletes only the new version, and the watch stays as it is. Code tells the Owner in a plain line. A lost sign-in also gets the Reconnect button. The model gets no run for it.
+- **Look card rules.** It is a normal Pending Approval with the expiry of an Approval, and it never joins a Batch. The card after it gets its own full expiry. A disconnect of the Connection expires both.
+- **Proposed.** The Trigger and its version are stored as `proposed`, with the matches of the dry run as its first Fire keys. A `proposed` Trigger is never checked. A version that waits for [Look] has `awaits_look` and no dry run result, and no tap activates it. Code deletes a `proposed` Trigger that is older than the Approval expiry at the next setup.
+- **The card.** The question is `Watch "<label>": tell you when <when>?` with [Start], [Details], and [No]. Details say what Billy reads (for a service: its name, the tool, and each argument), when it checks, the last day, what a fire does, and what the check finds now. A watch card never joins a Batch.
+- **The tap.** [Start] makes the Trigger `active` with the Trust Level of the setup Turn and checks it once. For a service watch, [Start] and [Change] run the code tool `start_watch`, and code answers with one line and no model call.
 - **End date.** 30 days after the setup, or 23:59 local time of `endDay` when the Owner asked for another end. A day that is not real or is in the past makes no card.
 
 ## Owner controls
@@ -35,10 +39,13 @@ This doc holds only the rules that are true in code. They come from a watch over
 ## Check
 
 - **Record wake.** Database triggers on `notes`, `files`, and `tracker_entries` count a write for each `active` Trigger that watches that record. A migration that rebuilds one of these tables must create the triggers again.
-- **When.** Code checks at the end of each Turn that the Personal Agent takes and on its alarm, which is due at once while a check waits. One check runs at a time.
-- **No model.** The stored Script runs on the Script runner by the stable id `trigger:<Trigger id>:<hash of the Script, limits, and compatibility date>` over a Snapshot of the declared sources.
+- **When.** Code checks a record watch at the end of each Turn that the Personal Agent takes and on its alarm, which is due at once while a check waits. One record check runs at a time.
+- **Poll.** A service watch is checked on the one alarm of the Personal Agent, after the due Schedules, one poll at a time. The rhythm is `pollSeconds` of the Reviewed Profile: Google Calendar 300 seconds (its MCP server allows 5,000 requests a day for the whole project), Notion 60 seconds. Code sets the next poll before it reads, so a failed or dead check waits one rhythm.
+- **Approved read only.** A check sends the frozen call of the current version through the MCP Hub with the frozen Call Fingerprint and no new gate decision. It sends nothing when the Connection is not `ready`, the profile has no rhythm, the arguments no longer fit the tool, or the tool is no longer a `read`. The Hub sends nothing when the Call Fingerprint differs. There is no automatic re-pin.
+- **No model.** The stored Script runs on the Script runner by the stable id `trigger:<Trigger id>:<hash of the Script, limits, entrypoint, and compatibility date>` over a Snapshot of the declared sources, or over `api.readResult` (`text`, and `data`: the structured result or the parsed JSON, else `null`) for a service. A result over 500,000 characters, an error result, and a Server Question are failed checks.
 - **Result.** `{ values: [{ key, values }] }`: the matches, each with a Fire key (200 characters) and flat values. `noData` counts as no match. Intents are an `invalid_outcome`.
 - **Usage.** One `trigger_check` Usage row for each Trigger and local day, at `scriptRunCostUsd`. A reached Owner Cost Limit does not stop checks.
+- **Journal.** A poll writes one `McpToolCalled` Journal Entry only when it fires or fails.
 - **Failure.** A failed check never fires and changes no stored Fire key. It is retried at the next wake. Plain failure lines and a pause are not built ([#805](https://github.com/kacperborowieckb/billy/issues/805)).
 
 ## Fire
@@ -46,13 +53,13 @@ This doc holds only the rules that are true in code. They come from a watch over
 - **Edge fire.** A match fires when its Fire key was not in the matches of the last successful check. Code stores the keys of that check.
 - **One Event.** In one transaction, code stores the keys, one `trigger_fires` row for each new key, and one `TriggerFired` Inbox Event for each, keyed by the Trigger id, the version, the key, and the number of the check.
 - **Trigger Turn.** A Side Session run with the Model Task `trigger`. The input is the stored goal. The Run block has the label and the values of the match, marked as Untrusted Content when the fire is `untrusted`. The tool set is that of a Scheduled Task Turn. It writes a Write-back with the kind `Trigger`.
-- **Trust.** A fire is `untrusted` when the check read an `untrusted` row or the Trigger is `untrusted`. An `untrusted` File extract makes it a run that got `untrusted` File text.
+- **Trust.** A fire is `untrusted` when the check read a service or an `untrusted` row, or when the Trigger is `untrusted`. The Connection of a service read is a Source Connection of the Trigger Turn, so a write in it becomes a Proposal. An `untrusted` File extract makes it a run that got `untrusted` File text.
 - **Delivery.** One message in the Primary Channel. Only Quiet Hours hold it. The send Budget, the cost Budget, Mutes, and Merge do not apply, and it records no Outcome. The message has [Stop]. A fire of a stopped watch sends nothing. A held fire of an earlier version uses the label and the goal of that version.
 - **Plain line.** At a reached Owner Cost Limit, and when the Trigger Turn fails, code sends `Heads up: you asked to hear when <when>, and it happened ("<label>").` At a reached limit there is no model call.
 
 ## Trace
 
-- A check that fires or fails writes a Trace with the task `trigger_check` (`trigger_check_fired` or `trigger_check_failed`): the Trigger id, version, Script, row ids, input hash, new matches, and failure kind. A check that does not fire writes no Trace.
+- A check that fires or fails writes a Trace with the task `trigger_check` (`trigger_check_fired` or `trigger_check_failed`): the Trigger id, version, Script, the service tool, row ids, input hash, new matches, and failure kind. A check that does not fire writes no Trace.
 - A Trigger Turn writes a Trace with the task `trigger`.
 
 ## Storage and Forget
@@ -61,3 +68,12 @@ This doc holds only the rules that are true in code. They come from a watch over
 - Code deletes a version that waits for a tap longer than the Approval expiry at the next setup or change.
 - `forgetTrigger` and `forgetEveryTrigger` (`trigger-forget.ts`) delete all rows of one Trigger or of each Trigger of the Owner. No path of the Owner calls them yet ([#806](https://github.com/kacperborowieckb/billy/issues/806)). A pending `TriggerFired` Event of a deleted fire sends nothing.
 - Stop of a Trigger by a Forget of a watched record, redaction, open Proposals, and export are not built ([#806](https://github.com/kacperborowieckb/billy/issues/806)).
+
+## Known limits
+
+- A frozen read cannot move its time window.
+- A read gives one result. A service that pages its result shows only the first page, so an item that moves off the page and back fires again.
+- A service that answers an error as a normal result looks like no match. The stored keys then leave, and the next good answer can fire again. The tool description asks the Script to throw on an unexpected shape.
+- Until [#805](https://github.com/kacperborowieckb/billy/issues/805), a watch whose Connection is lost or changed stays `active`, polls each rhythm, writes a failed Trace each time, and tells the Owner nothing.
+- A disconnect and a new connect of a service keep the watch, which then reads the new account.
+- Each watch has its own poll. Many watches of one service can reach its rate limit; those checks fail and retry.

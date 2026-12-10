@@ -1,4 +1,7 @@
 const fakeWatchPrefix = "watch: ";
+const fakePagesWatchPrefix = "watch pages: ";
+
+const pagesScript = `async function run(api) { const { data } = api.readResult; if (!data || !Array.isArray(data.results)) { throw new Error("unexpected shape"); } return { values: data.results.map((page) => ({ key: page.id, values: { title: page.title } })) }; }`;
 
 const fakeControlPattern =
   /^watch-(?<op>pause|resume|stop|change|list): (?<word>[^|]+)(?:\|(?<newWord>.+))?$/u;
@@ -9,7 +12,28 @@ const notesScriptFor = (word: string) =>
   `async function run(api) { const notes = await api.notes({ search: ${JSON.stringify(word)} }); return { values: notes.map((note) => ({ key: note.id, values: { note: note.text } })) }; }`;
 
 export const isFakeWatchRequest = (request: string) =>
-  request.startsWith(fakeWatchPrefix) || fakeControlPattern.test(request);
+  request.startsWith(fakeWatchPrefix) ||
+  request.startsWith(fakePagesWatchPrefix) ||
+  fakeControlPattern.test(request);
+
+const setUpOf = (request: string) => {
+  if (request.startsWith(fakePagesWatchPrefix)) {
+    const query = request.slice(fakePagesWatchPrefix.length);
+    return {
+      label: `Pages about ${query}`.slice(0, 40),
+      when: `a new page about ${query} appears`,
+      read: { connection: "test_server", tool: "search", arguments: { query } },
+      script: pagesScript,
+    };
+  }
+  const word = request.slice(fakeWatchPrefix.length);
+  return {
+    label: `Notes about ${word}`.slice(0, 40),
+    when: `a new note about ${word} arrives`,
+    sources: { notes: true },
+    script: notesScriptFor(word),
+  };
+};
 
 export const isFakeTriggerRun = (systemText: string) =>
   systemText.includes(triggerRunMarker);
@@ -71,14 +95,7 @@ export const fakeWatchMessage = (
   if (toolResult !== undefined) {
     return finalMessage(toolResult);
   }
-  const word = request.slice(fakeWatchPrefix.length);
-  return triggersCall({
-    op: "set_up",
-    label: `Notes about ${word}`.slice(0, 40),
-    when: `a new note about ${word} arrives`,
-    sources: { notes: true },
-    script: notesScriptFor(word),
-  });
+  return triggersCall({ op: "set_up", ...setUpOf(request) });
 };
 
 export const fakeTriggerRunMessage = (instructionsAndContext: string) => ({

@@ -1,19 +1,22 @@
 import { DateTime, Duration, Effect, Option } from "effect";
 
+import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
 import { ownWordsOf } from "../background-job/job-start.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { leastTrusted } from "../notes/note.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
-import { recordIdsOf, runCondition } from "./condition-check.ts";
-import type { ConditionResult, ConditionServices } from "./condition-check.ts";
+import { dryRunOf } from "./trigger-dry-run.ts";
+import type { DryRunResult, DryRunServices } from "./trigger-dry-run.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import { watchesNothing } from "./trigger-sources.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
 import { triggerDays, triggerToolName } from "./trigger-values.ts";
 import type { StoredTrigger, Triggers } from "./triggers.ts";
+import { frozenReadOf, isSameRead, mayReadNow } from "./watched-read.ts";
+import type { ReadInput } from "./watched-read.ts";
 
 export const triggerNeedsOwnerWordsMessage =
   "Code did not set up a watch, because no message of this request has words that the Owner wrote. Tell the Owner that you watch something only when they ask for it in their own words. Nothing is watched.";
@@ -25,10 +28,10 @@ export const triggerNotSetUpMessage =
   "The watch could not be set up or changed. Tell the Owner that you could not do it and that nothing changed.";
 
 export const incompleteSetUpMessage =
-  "set_up needs label, when, sources, and script, and the sources need at least one of trackerIds, notes, or fileExtracts. Call it again with all of them.";
+  "set_up needs label, when, script, and exactly one of sources or read. The sources need at least one of trackerIds, notes, or fileExtracts. Call it again with all of them.";
 
 export const incompleteChangeMessage =
-  "change needs watchId and at least one of label, when, sources, script, or endDay that differs from now. Sources need at least one of trackerIds, notes, or fileExtracts.";
+  "change needs watchId and at least one of label, when, sources, read, script, or endDay that differs from now. Give sources or read, not both. Sources need at least one of trackerIds, notes, or fileExtracts.";
 
 export const unknownWatchMessage =
   "There is no watch with this id. Call list and use a watchId from it.";
@@ -39,30 +42,20 @@ export const stoppedWatchMessage =
 export const pastEndDayMessage =
   "endDay must be a real date as YYYY-MM-DD, today or later.";
 
-export interface TriggerToolServices extends Omit<
-  RecordedToolServices,
-  "eventId"
-> {
+export interface TriggerToolServices
+  extends Omit<RecordedToolServices, "eventId">, DryRunServices {
   readonly triggers: Triggers["Service"];
-  readonly condition: ConditionServices;
   readonly behavior: Pick<
     BehaviorConfig,
     "pendingApprovalExpiryMillis" | "scriptRunCostUsd"
   >;
-  readonly recordRunUsage: (
-    eventId: string,
-    costUsd: number
-  ) => Effect.Effect<void>;
-  readonly recordRunReads: (
-    recordIds: readonly string[],
-    eventId: string
-  ) => Effect.Effect<void>;
 }
 
 export interface WatchRequest {
   readonly label?: string;
   readonly when?: string;
   readonly sources?: TriggerSources;
+  readonly read?: ReadInput;
   readonly script?: string;
   readonly endDay?: string;
 }
@@ -72,12 +65,28 @@ export interface WatchTurn {
   readonly eventId: string;
 }
 
+export interface WatchDraft {
+  readonly label: string;
+  readonly whenLine: string;
+  readonly drafted: (
+    access: OwnerSummaryAccess | undefined
+  ) => Effect.Effect<StoredTrigger, ToolFailed>;
+}
+
+const failed = (message: string) => Effect.fail(new ToolFailed({ message }));
+
+const notSetUp = Effect.mapError((failure: unknown) =>
+  failure instanceof ToolFailed
+    ? failure
+    : new ToolFailed({ message: triggerNotSetUpMessage })
+);
+
 export const ownWordsOrFail = (
   burst: Option.Option<Burst>,
   message: string
 ): Effect.Effect<string, ToolFailed> =>
   Option.match(Option.flatMap(burst, ownWordsOf), {
-    onNone: () => Effect.fail(new ToolFailed({ message })),
+    onNone: () => failed(message),
     onSome: Effect.succeed,
   });
 
@@ -106,10 +115,13 @@ const endOfDay = Effect.fnUntraced(function* endOfDay(
     : DateTime.formatIso(end.value);
 });
 
-const dryRunFailureOf = (
-  result: Exclude<ConditionResult, { readonly _tag: "Matched" }>
+export const dryRunFailureOf = (
+  result: Exclude<DryRunResult, { readonly _tag: "Matched" }>
 ) => {
   switch (result._tag) {
+    case "Unread": {
+      return `The read did not work (${result.failureKind}).`;
+    }
     case "UnknownTrackers": {
       return `No Tracker has the id ${result.trackerIds.join(", ")}. Use the Tracker ids of the Owner Context Block.`;
     }
@@ -128,22 +140,43 @@ const dryRunFailureOf = (
   }
 };
 
-const dryRun = Effect.fnUntraced(function* dryRun(
-  { condition, behavior, recordRunUsage, recordRunReads }: TriggerToolServices,
-  eventId: string,
-  watch: { readonly script: string; readonly sources: TriggerSources }
+interface TriedWatch {
+  readonly eventId: string;
+  readonly script: string;
+  readonly sources: TriggerSources;
+  readonly read: TriggerRead | undefined;
+  readonly approvedRead: TriggerRead | undefined;
+  readonly access: OwnerSummaryAccess | undefined;
+}
+
+const tryWatch = Effect.fnUntraced(function* tryWatch(
+  services: TriggerToolServices,
+  { eventId, script, sources, read, approvedRead, access }: TriedWatch
 ) {
-  yield* recordRunUsage(eventId, behavior.scriptRunCostUsd);
-  const result = yield* runCondition(condition, watch);
+  if (access === undefined) {
+    return yield* new ToolFailed({ message: triggerNotSetUpMessage });
+  }
+  if (
+    read !== undefined &&
+    !mayReadNow(services.mcp, { read, approved: approvedRead, access })
+  ) {
+    return {
+      awaitsLook: true,
+      dryRunMatches: [],
+      trustLevel: access.trustLevel,
+    };
+  }
+  const result = yield* dryRunOf(services, { eventId, script, sources, read });
   if (result._tag !== "Matched") {
     return yield* new ToolFailed({
       message: `Nothing changed. ${dryRunFailureOf(result)} Fix it and call ${triggerToolName} again.`,
     });
   }
-  const recordIds = recordIdsOf(result.frozen);
-  yield* recordRunReads(recordIds, eventId);
-  yield* condition.stores.files.recordTextReadsOfRecords(recordIds, eventId);
-  return result;
+  return {
+    awaitsLook: false,
+    dryRunMatches: result.matches,
+    trustLevel: result.frozen.trustLevel,
+  };
 });
 
 const dropStaleDrafts = Effect.fnUntraced(function* dropStaleDrafts({
@@ -163,7 +196,7 @@ const dropStaleDrafts = Effect.fnUntraced(function* dropStaleDrafts({
 const draftIdOf = (
   eventId: string,
   watchId: string,
-  { label, when, sources, script, endDay }: WatchRequest
+  { label, when, sources, read, script, endDay }: WatchRequest
 ) =>
   sha256Hex(
     JSON.stringify([
@@ -174,54 +207,83 @@ const draftIdOf = (
       sources?.trackerIds,
       sources?.notes,
       sources?.fileExtracts,
+      read?.connection,
+      read?.tool,
+      read?.arguments,
       script,
       endDay,
     ])
   ).pipe(Effect.map((hash) => hash.slice(0, 32)));
 
-export const draftSetUp = Effect.fnUntraced(function* draftSetUp(
+const knownDraft = (trigger: StoredTrigger): WatchDraft => ({
+  label: trigger.label,
+  whenLine: trigger.whenLine,
+  drafted: () => Effect.succeed(trigger),
+});
+
+const watchesOneKind = ({ sources, read }: WatchRequest) =>
+  (sources !== undefined && !watchesNothing(sources)) !== (read !== undefined);
+
+export const planSetUp = Effect.fnUntraced(function* planSetUp(
   services: TriggerToolServices,
   { burst, eventId }: WatchTurn,
   request: WatchRequest
 ) {
   const goal = yield* ownWordsOrFail(burst, triggerNeedsOwnerWordsMessage);
-  const { label, when, sources, script, endDay } = request;
+  const { label, when, script, endDay } = request;
   if (
     label === undefined ||
     when === undefined ||
-    sources === undefined ||
     script === undefined ||
-    watchesNothing(sources)
+    !watchesOneKind(request)
   ) {
     return yield* new ToolFailed({ message: incompleteSetUpMessage });
   }
   const triggerId = `watch-${yield* draftIdOf(eventId, "", request)}`;
   const known = yield* services.triggers.byId(triggerId);
   if (Option.isSome(known)) {
-    return known.value;
+    return knownDraft(known.value);
   }
   const endsAt =
     endDay === undefined
       ? yield* defaultEnd
       : yield* endOfDay(services, endDay);
-  const result = yield* dryRun(services, eventId, { script, sources });
-  yield* dropStaleDrafts(services);
-  yield* services.triggers.propose({
-    triggerId,
-    sourceEventId: eventId,
-    trustLevel: result.frozen.trustLevel,
+  const read =
+    request.read === undefined
+      ? undefined
+      : yield* frozenReadOf(services.mcp, eventId, request.read);
+  const watch = {
     label: label.trim(),
     whenLine: trimmedWhen(when),
-    goal,
     script,
-    sources,
-    dryRunMatches: result.matches,
-    endsAt,
-  });
-  const proposed = yield* services.triggers.byId(triggerId);
-  return Option.isSome(proposed)
-    ? proposed.value
-    : yield* new ToolFailed({ message: triggerNotSetUpMessage });
+    sources: read === undefined ? (request.sources ?? {}) : {},
+    read,
+  };
+  return {
+    label: watch.label,
+    whenLine: watch.whenLine,
+    drafted: Effect.fnUntraced(function* draftSetUp(access) {
+      const tried = yield* tryWatch(services, {
+        ...watch,
+        eventId,
+        approvedRead: undefined,
+        access,
+      });
+      yield* dropStaleDrafts(services);
+      yield* services.triggers.propose({
+        ...watch,
+        ...tried,
+        triggerId,
+        sourceEventId: eventId,
+        goal,
+        endsAt,
+      });
+      const proposed = yield* services.triggers.byId(triggerId);
+      return Option.isSome(proposed)
+        ? proposed.value
+        : yield* new ToolFailed({ message: triggerNotSetUpMessage });
+    }, notSetUp),
+  } satisfies WatchDraft;
 });
 
 const keptEnd = (current: StoredTrigger) =>
@@ -233,18 +295,55 @@ const keptEnd = (current: StoredTrigger) =>
     )
   );
 
+type ChangedParts = Pick<
+  StoredTrigger,
+  "label" | "whenLine" | "script" | "sources" | "read"
+>;
+
 const differsFrom = (
   current: StoredTrigger,
-  next: Pick<StoredTrigger, "label" | "whenLine" | "script" | "sources">,
+  next: ChangedParts,
   endDay: string | undefined
 ) =>
   endDay !== undefined ||
   next.label !== current.label ||
   next.whenLine !== current.whenLine ||
   next.script !== current.script ||
+  !isSameRead(next.read, current.read) ||
   JSON.stringify(next.sources) !== JSON.stringify(current.sources);
 
-export const draftChange = Effect.fnUntraced(function* draftChange(
+const changedPartsOf = Effect.fnUntraced(function* changedPartsOf(
+  services: TriggerToolServices,
+  eventId: string,
+  {
+    current,
+    request,
+  }: { readonly current: StoredTrigger; readonly request: WatchRequest }
+) {
+  const parts = {
+    label: request.label?.trim() ?? current.label,
+    whenLine:
+      request.when === undefined ? current.whenLine : trimmedWhen(request.when),
+    script: request.script ?? current.script,
+  };
+  if (request.read !== undefined) {
+    return request.sources === undefined
+      ? {
+          ...parts,
+          sources: {},
+          read: yield* frozenReadOf(services.mcp, eventId, request.read),
+        }
+      : yield* new ToolFailed({ message: incompleteChangeMessage });
+  }
+  if (request.sources !== undefined) {
+    return watchesNothing(request.sources)
+      ? yield* new ToolFailed({ message: incompleteChangeMessage })
+      : { ...parts, sources: request.sources, read: undefined };
+  }
+  return { ...parts, sources: current.sources, read: current.read };
+});
+
+export const planChange = Effect.fnUntraced(function* planChange(
   services: TriggerToolServices,
   { burst, eventId }: WatchTurn,
   {
@@ -256,41 +355,40 @@ export const draftChange = Effect.fnUntraced(function* draftChange(
   const proposalId = yield* draftIdOf(eventId, current.triggerId, request);
   const known = yield* services.triggers.versionOfProposal(proposalId);
   if (Option.isSome(known)) {
-    return known.value;
+    return knownDraft(known.value);
   }
-  const next = {
-    label: request.label?.trim() ?? current.label,
-    whenLine:
-      request.when === undefined ? current.whenLine : trimmedWhen(request.when),
-    script: request.script ?? current.script,
-    sources: request.sources ?? current.sources,
-  };
-  if (
-    watchesNothing(next.sources) ||
-    !differsFrom(current, next, request.endDay)
-  ) {
+  const next = yield* changedPartsOf(services, eventId, { current, request });
+  if (!differsFrom(current, next, request.endDay)) {
     return yield* new ToolFailed({ message: incompleteChangeMessage });
   }
   const endsAt =
     request.endDay === undefined
       ? yield* keptEnd(current)
       : yield* endOfDay(services, request.endDay);
-  const result = yield* dryRun(services, eventId, next);
-  yield* dropStaleDrafts(services);
-  yield* services.triggers.proposeVersion({
-    ...next,
-    triggerId: current.triggerId,
-    proposalId,
-    goal: `${current.goal}\n${words}`,
-    dryRunMatches: result.matches,
-    endsAt,
-  });
-  const proposed = yield* services.triggers.versionOfProposal(proposalId);
-  if (Option.isNone(proposed)) {
-    return yield* new ToolFailed({ message: triggerNotSetUpMessage });
-  }
   return {
-    ...proposed.value,
-    trustLevel: leastTrusted([current.trustLevel, result.frozen.trustLevel]),
-  };
+    label: next.label,
+    whenLine: next.whenLine,
+    drafted: Effect.fnUntraced(function* draftChange(access) {
+      const { awaitsLook, dryRunMatches } = yield* tryWatch(services, {
+        ...next,
+        eventId,
+        approvedRead: current.read,
+        access,
+      });
+      yield* dropStaleDrafts(services);
+      yield* services.triggers.proposeVersion({
+        ...next,
+        awaitsLook,
+        dryRunMatches,
+        triggerId: current.triggerId,
+        proposalId,
+        goal: `${current.goal}\n${words}`,
+        endsAt,
+      });
+      const proposed = yield* services.triggers.versionOfProposal(proposalId);
+      return Option.isSome(proposed)
+        ? proposed.value
+        : yield* new ToolFailed({ message: triggerNotSetUpMessage });
+    }, notSetUp),
+  } satisfies WatchDraft;
 });

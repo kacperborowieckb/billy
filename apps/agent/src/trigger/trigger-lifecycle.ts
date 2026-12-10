@@ -117,6 +117,7 @@ export const makeTriggerLifecycle = (database: Database) => {
           current.state === "proposed" ||
           current.state === "stopped" ||
           next.version <= current.version ||
+          next.awaitsLook ||
           next.endsAt <= now
         ) {
           return false;
@@ -128,6 +129,7 @@ export const makeTriggerLifecycle = (database: Database) => {
             version,
             trustLevel: leastTrusted([current.trustLevel, trustLevel]),
             wakeSequence: checkSoon,
+            nextPollAt: next.read === null ? null : now,
             ...watchedColumnsOf(decodeTriggerSources(next.sources)),
             ...(current.state === "ended" ? { watchedSince: now } : {}),
           })

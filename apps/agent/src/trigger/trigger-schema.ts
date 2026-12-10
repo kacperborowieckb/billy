@@ -38,6 +38,7 @@ export const triggers = sqliteTable(
     lastCheckedAt: text("last_checked_at"),
     lastFailure: text("last_failure"),
     watchedSince: text("watched_since"),
+    nextPollAt: text("next_poll_at"),
   },
   (table) => [
     index("triggers_state").on(table.state),
@@ -60,6 +61,10 @@ export const triggerVersions = sqliteTable(
     endsAt: text("ends_at").notNull(),
     createdAt: text("created_at").notNull(),
     proposalId: text("proposal_id"),
+    read: text("read"),
+    awaitsLook: integer("awaits_look", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (table) => [primaryKey({ columns: [table.triggerId, table.version] })]
 );

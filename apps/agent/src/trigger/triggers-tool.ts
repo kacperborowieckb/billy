@@ -1,9 +1,13 @@
 import type { JSONValue } from "ai";
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
 import type { CallClass } from "../approval/call-class.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
+import { chosenMcpCallOf } from "../mcp/mcp-call-connection.ts";
+import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
+import { callRefusalOf } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
@@ -12,14 +16,9 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
+import { watchCardOf, watchedServiceOf } from "./trigger-card.ts";
 import { TriggerSourcesSchema } from "./trigger-sources.ts";
-import {
-  changeCardOf,
-  endDayText,
-  resumeCardOf,
-  triggerCardOf,
-  triggerSummaryOf,
-} from "./trigger-text.ts";
+import { endDayText, triggerSummaryOf } from "./trigger-text.ts";
 import {
   maxTriggerLabelCharacters,
   maxTriggerWhenCharacters,
@@ -29,14 +28,18 @@ import {
 import type { StoredTrigger } from "./triggers.ts";
 import {
   controlNeedsOwnerWordsMessage,
-  draftChange,
-  draftSetUp,
   ownWordsOrFail,
+  planChange,
+  planSetUp,
   stoppedWatchMessage,
   triggerNotSetUpMessage,
   unknownWatchMessage,
 } from "./watch-drafts.ts";
-import type { TriggerToolServices, WatchTurn } from "./watch-drafts.ts";
+import type {
+  TriggerToolServices,
+  WatchDraft,
+  WatchTurn,
+} from "./watch-drafts.ts";
 
 export const alreadyRunningWatchMessage =
   "This watch already runs. Tell the Owner that it goes on. Nothing changed.";
@@ -55,12 +58,19 @@ const operations = [
   "stop",
 ] as const;
 
+const ReadInputSchema = Schema.Struct({
+  connection: Schema.optionalKey(Schema.String),
+  tool: Schema.String,
+  arguments: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
+});
+
 const TriggersInput = Schema.Struct({
   op: Schema.Literals(operations),
   watchId: Schema.optionalKey(Schema.String),
   label: Schema.optionalKey(boundedText(maxTriggerLabelCharacters)),
   when: Schema.optionalKey(boundedText(maxTriggerWhenCharacters)),
   sources: Schema.optionalKey(TriggerSourcesSchema),
+  read: Schema.optionalKey(ReadInputSchema),
   script: Schema.optionalKey(boundedText(maxScriptCharacters)),
   endDay: Schema.optionalKey(PeriodSchema),
 });
@@ -69,11 +79,11 @@ type TriggersCall = typeof TriggersInput.Type;
 
 type Target =
   | { readonly op: "list" }
-  | { readonly op: "set_up"; readonly trigger: StoredTrigger }
+  | { readonly op: "set_up"; readonly draft: WatchDraft }
   | {
       readonly op: "change";
       readonly trigger: StoredTrigger;
-      readonly next: StoredTrigger;
+      readonly draft: WatchDraft;
     }
   | {
       readonly op: "pause" | "resume" | "stop";
@@ -123,7 +133,7 @@ const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   if (call.op === "set_up") {
     return {
       op: "set_up",
-      trigger: yield* draftSetUp(services, turn, call),
+      draft: yield* planSetUp(services, turn, call),
     } satisfies Target;
   }
   yield* ownWordsOrFail(turn.burst, controlNeedsOwnerWordsMessage);
@@ -135,7 +145,7 @@ const targetOfCall = Effect.fnUntraced(function* targetOfCall(
     return {
       op: "change",
       trigger,
-      next: yield* draftChange(services, turn, {
+      draft: yield* planChange(services, turn, {
         current: trigger,
         request: call,
       }),
@@ -158,53 +168,36 @@ const targetOf =
       )
     );
 
-const trackerNamesOf = Effect.fnUntraced(function* trackerNamesOf(
-  { condition }: TriggerToolServices,
-  { sources }: StoredTrigger
-) {
-  const routines = yield* condition.stores.routines.list;
-  const names = new Map(
-    routines.flatMap(({ trackers }) =>
-      trackers.map(({ trackerId, name }) => [trackerId, name] as const)
-    )
-  );
-  return (sources.trackerIds ?? []).map((id) => names.get(id) ?? id);
-});
-
-const withNames = (services: TriggerToolServices, trigger: StoredTrigger) =>
-  trackerNamesOf(services, trigger).pipe(
-    Effect.map((trackerNames) => ({ trigger, trackerNames }))
-  );
-
 const cardOfTarget = Effect.fnUntraced(function* cardOfTarget(
   services: TriggerToolServices,
-  target: Target
+  target: Target,
+  access: OwnerSummaryAccess
 ) {
-  const timeZone = yield* services.condition.timeZone;
   switch (target.op) {
     case "set_up": {
-      const { trigger, trackerNames } = yield* withNames(
-        services,
-        target.trigger
+      return Option.some(
+        yield* watchCardOf(services, {
+          kind: "set_up",
+          next: yield* target.draft.drafted(access),
+        })
       );
-      return Option.some(triggerCardOf(trigger, trackerNames, timeZone));
     }
     case "change": {
       return Option.some(
-        changeCardOf(
-          yield* withNames(services, target.trigger),
-          yield* withNames(services, target.next),
-          timeZone
-        )
+        yield* watchCardOf(services, {
+          kind: "change",
+          current: target.trigger,
+          next: yield* target.draft.drafted(access),
+        })
       );
     }
     case "resume": {
       return Option.some(
-        resumeCardOf(
-          yield* withNames(services, target.trigger),
-          timeZone,
-          (yield* liveStateOf(target.trigger)) === "ended"
-        )
+        yield* watchCardOf(services, {
+          kind: "resume",
+          current: target.trigger,
+          hasEnded: (yield* liveStateOf(target.trigger)) === "ended",
+        })
       );
     }
     default: {
@@ -222,6 +215,7 @@ const whenForModel = ({ whenLine, trustLevel }: StoredTrigger) =>
 const listWatches = Effect.fnUntraced(function* listWatches({
   triggers,
   condition,
+  mcp,
 }: TriggerToolServices) {
   const timeZone = yield* condition.timeZone;
   return {
@@ -233,6 +227,12 @@ const listWatches = Effect.fnUntraced(function* listWatches({
           when: whenForModel(trigger),
           lastDay: endDayText(trigger, timeZone),
           state,
+          ...(trigger.read === undefined
+            ? {}
+            : {
+                service: watchedServiceOf(mcp.catalog, trigger.read.connection)
+                  .name,
+              }),
         }))
       )
     ),
@@ -262,6 +262,14 @@ const approvedTrustLevelOf = ({ ownerApproval }: WorkCall) =>
 const changedSinceCardMessage =
   "The watch could not change: it was stopped, changed, or its end date passed after the card. Nothing changed.";
 
+const recordWatchOf = (draft: WatchDraft) =>
+  draft.drafted(undefined).pipe(
+    Effect.filterOrFail(
+      (trigger) => trigger.read === undefined,
+      () => new ToolFailed({ message: triggerNotSetUpMessage })
+    )
+  );
+
 const runTarget = Effect.fnUntraced(function* runTarget(
   services: TriggerToolServices,
   target: Target,
@@ -273,20 +281,19 @@ const runTarget = Effect.fnUntraced(function* runTarget(
       return yield* listWatches(services);
     }
     case "set_up": {
-      yield* triggers.activate(
-        target.trigger.triggerId,
-        yield* approvedTrustLevelOf(call)
-      );
-      return yield* watchingNow(services, target.trigger);
+      const next = yield* recordWatchOf(target.draft);
+      yield* triggers.activate(next, yield* approvedTrustLevelOf(call));
+      return yield* watchingNow(services, next);
     }
     case "change": {
+      const next = yield* recordWatchOf(target.draft);
       const applied = yield* triggers.applyVersion(
         target.trigger.triggerId,
-        target.next.version,
+        next.version,
         yield* approvedTrustLevelOf(call)
       );
       return applied
-        ? yield* watchingNow(services, target.next)
+        ? yield* watchingNow(services, next)
         : yield* new ToolFailed({ message: changedSinceCardMessage });
     }
     case "resume": {
@@ -317,10 +324,10 @@ const summaryOfTarget = (target: Target) => {
       return "List the watches";
     }
     case "set_up": {
-      return triggerSummaryOf(target.trigger);
+      return triggerSummaryOf(target.draft);
     }
     case "change": {
-      return `Change the watch to: ${triggerSummaryOf(target.next)}`;
+      return `Change the watch to: ${triggerSummaryOf(target.draft)}`;
     }
     case "resume": {
       return `Resume: ${triggerSummaryOf(target.trigger)}`;
@@ -343,6 +350,20 @@ const targetStateOf = (target: Target) =>
       }
     : undefined;
 
+const readDestinationsOf = (
+  { mcp }: TriggerToolServices,
+  { op, read }: TriggersCall
+): readonly string[] => {
+  if ((op !== "set_up" && op !== "change") || read === undefined) {
+    return [];
+  }
+  const chosen = chosenMcpCallOf(mcp, read);
+  return chosen._tag === "Success" &&
+    callRefusalOf(mcp, chosen.success) === undefined
+    ? [chosen.success.connection]
+    : [];
+};
+
 export const triggersTool = (
   services: TriggerToolServices,
   burst: Option.Option<Burst>,
@@ -353,17 +374,20 @@ export const triggersTool = (
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: triggerToolName,
-      description: `Watch the Owner's own records and tell them when something happens, such as "tell me when a new invoice PDF arrives" or "ping me if my sleep average falls below 6 h this week". Use it only when the Owner asks to be told when something happens; a message at a set time is a Schedule.
-- set_up {label, when, sources, script, endDay?}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". sources: what the check reads: trackerIds, notes: true, fileExtracts: true. endDay: the last day as YYYY-MM-DD, only when the Owner asks for one; without it the watch ends after ${triggerDays} days.
-- script: a condition Script with the api of ${runScriptToolName}. Code stores it and runs it after each change of the sources, with no model. It declares async function run(api) and returns { values: matches }. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of a Note or a File for a new item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
+      description: `Watch the Owner's own records or a connected service and tell them when something happens, such as "tell me when a new invoice PDF arrives" or "tell me when a meeting with Ana appears in my calendar". Use it only when the Owner asks to be told when something happens; a message at a set time is a Schedule.
+- set_up {label, when, script, exactly one of sources or read, endDay?}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". endDay: the last day as YYYY-MM-DD, only when the Owner asks for one; without it the watch ends after ${triggerDays} days.
+- sources: the Owner's records that the check reads: trackerIds, notes: true, fileExtracts: true.
+- read {connection, tool, arguments}: one tool of a connected service that only reads. Code sends exactly this call at each check until the watch ends, so the arguments must stay right for ${triggerDays} days: no time window that ends sooner. Call the same tool once with ${callMcpToolToolName} first to learn the shape of its result.
+- script: a condition Script. Code stores it and runs it with no model: after each change of the sources, or after each read. It declares async function run(api) and returns { values: matches }. For sources, api is the api of ${runScriptToolName}. For read, api.readResult is { text, data }: the text of the result, and the parsed JSON or null; throw an Error when the result does not have the shape you expect, so that a bad answer is never read as nothing. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of the item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
 - list: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop.
 - pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
 - resume {watchId}: a paused or ended watch runs again.
-- change {watchId, label?, when?, sources?, script?, endDay?}: give only what changes. Change the script when the condition changes.
+- change {watchId, label?, when?, sources?, read?, script?, endDay?}: give only what changes. Change the script when the condition changes.
 - set_up, resume, and change ask the Owner with a card. Nothing new runs before the tap.`,
       inputSchema: TriggersInput,
       callClass: "Read",
       callClassOfInput: callClassOfOperation,
+      outsideDestinationsOf: (input) => readDestinationsOf(services, input),
       decidingValues: () => Effect.succeed([]),
       change: ({ op }) => {
         if (op === "list") {
@@ -374,10 +398,14 @@ export const triggersTool = (
       resolve,
       approvalSummary: summaryOfTarget,
       targetState: targetStateOf,
-      codeCardOf: (input) =>
+      codeCardOf: (input, access) =>
         resolve(input).pipe(
-          Effect.flatMap((target) => cardOfTarget(services, target)),
-          Effect.orElseSucceed(() => Option.none())
+          Effect.flatMap((target) => cardOfTarget(services, target, access)),
+          Effect.mapError((failure) =>
+            failure instanceof ToolFailed
+              ? failure
+              : new ToolFailed({ message: triggerNotSetUpMessage })
+          )
         ),
       failureMessage: triggerNotSetUpMessage,
       work: (target: Target, call) => runTarget(services, target, call),
