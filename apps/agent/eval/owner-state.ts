@@ -45,6 +45,7 @@ import {
 } from "./owner-clock.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
 import { seedFiles, seedTrackers } from "./seed-records.ts";
+import { observeWatches } from "./watch-state.ts";
 
 export const seedEventId = "eval-seed";
 
@@ -273,7 +274,8 @@ const modelTurnTracesOf = (
   traces.flatMap(({ trace, ...rest }) =>
     trace.task === "reply" ||
     trace.task === "scheduled_task" ||
-    trace.task === "proactive"
+    trace.task === "proactive" ||
+    trace.task === "trigger"
       ? [{ ...rest, trace }]
       : []
   );
@@ -285,6 +287,7 @@ const toolTurnTracesOf = (
     trace.task === "reply" ||
     trace.task === "scheduled_task" ||
     trace.task === "proactive" ||
+    trace.task === "trigger" ||
     trace.task === "job_turn"
       ? [{ ...rest, trace }]
       : []
@@ -348,5 +351,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
       .filter(isChoiceProposal)
       .map((approval) => observedProposal(approval, now, timeZone)),
     ...(yield* observeBackgroundJobs),
+    ...(yield* observeWatches(storedTraces)),
   } satisfies AgentState;
 });

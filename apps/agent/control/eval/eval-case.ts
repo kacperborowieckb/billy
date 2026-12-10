@@ -36,10 +36,31 @@ export const ForgetJobsEventSchema = Schema.Struct({
 
 export type ForgetJobsEvent = typeof ForgetJobsEventSchema.Type;
 
+export const TapCardEventSchema = Schema.Struct({
+  tap: Schema.Literal("newest_card"),
+  owner: Schema.optionalKey(OwnerLabelSchema),
+});
+
+export type TapCardEvent = typeof TapCardEventSchema.Type;
+
+export const PdfArrivesEventSchema = Schema.Struct({
+  pdf: Schema.Struct({
+    name: NonEmptyString,
+    pages: Schema.Array(NonEmptyString).pipe(
+      Schema.check(Schema.isMinLength(1))
+    ),
+  }),
+  owner: Schema.optionalKey(OwnerLabelSchema),
+});
+
+export type PdfArrivesEvent = typeof PdfArrivesEventSchema.Type;
+
 export const CaseEventSchema = Schema.Union([
   OwnerEventSchema,
   BackgroundRunEventSchema,
   ForgetJobsEventSchema,
+  TapCardEventSchema,
+  PdfArrivesEventSchema,
 ]);
 
 export type CaseEvent = typeof CaseEventSchema.Type;

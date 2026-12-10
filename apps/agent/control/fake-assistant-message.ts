@@ -204,7 +204,7 @@ const fakeRoutineRecallOrForgetMessage = (
   systemText: string
 ) => {
   if (isFakeWatchRequest(request)) {
-    return fakeWatchMessage(request, toolResult);
+    return fakeWatchMessage(request, toolResult, systemText);
   }
   return isFakeRoutineMessage(request)
     ? fakeRoutineMessage(request, toolResult, systemText)
@@ -217,7 +217,7 @@ const fakeTriggerOrScheduledTaskMessage = (
   systemText: string
 ) =>
   isFakeTriggerRun(systemText)
-    ? fakeTriggerRunMessage(systemText)
+    ? fakeTriggerRunMessage(systemText, toolResult)
     : fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
 
 export const fakeAssistantMessage = (
