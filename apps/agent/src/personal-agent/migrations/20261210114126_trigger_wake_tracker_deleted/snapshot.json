@@ -1,8 +1,8 @@
 {
+  "id": "6f9c1a26-b42e-4c45-b989-bfebdb4f7a06",
+  "prevIds": ["179d0148-3449-4ff3-bf07-6de69617a4e8"],
   "version": "7",
   "dialect": "sqlite",
-  "id": "da11fb75-d53f-493a-b5ad-a7a356f185ad",
-  "prevIds": ["0669c06f-4323-418e-80bd-c4e2ed903a15"],
   "ddl": [
     {
       "name": "inbox_events",
@@ -4875,6 +4875,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "triggers",
+      "name": "forget_count",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },
