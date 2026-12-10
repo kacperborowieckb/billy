@@ -82,8 +82,8 @@ const responseOf = (
 ) =>
   canRead(binding)
     ? Effect.tryPromise({
-        try: () =>
-          binding.quickAction("markdown", {
+        try: async () =>
+          await binding.quickAction("markdown", {
             url,
             gotoOptions: {
               timeout: navigationTimeoutMillis,

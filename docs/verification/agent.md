@@ -2151,6 +2151,16 @@ A real search is a live check. It costs money, so it needs the repository owner'
 - `test/page-read.test.ts` runs the Durable Object with the scripted model and the live layer over the fake binding. It proves the gate through the Call Runner: an `owner` Turn reads any URL with no Approval; after a search made the Turn `untrusted`, a URL from the Owner words, from a search result, and from a page result is read with no Approval; a search URL with one changed character or an added query string asks with `Read <host>: <url>` and is read once after Approve; a URL that is not found asks also when its host is a source; a URL that only a forwarded message holds asks; a hidden character shows as its code point. It also checks the marked output with `truncated`, the source of the final host after a redirect, the fixed text and the `PageRead` Entry for HTTP 403, HTTP 429, an empty page, and a failed request, one `page_read` Usage row from the browser time also for a failed read, a read whose cost alone reaches the daily Owner Cost Limit, and that no Journal Entry, Trace, log line, or metric holds a path, a query string, or page text.
 - `test/page-read-side-sessions.test.ts` proves that a Scheduled Task Turn and a Job Turn read a found URL and deny a URL that is not found with `url_not_found` and no card.
 
+**Real reads with the remote binding** (2026-12-10). A script ran the live layer (`bindingPageReader` and `readPageOutputOf`, with the Behavior Config values) in local workerd through `getPlatformProxy` with `"browser": { "binding": "BROWSER", "remote": true }` on the account of the Operator:
+
+| Page | Result | Browser time | Cost |
+| --- | --- | --- | --- |
+| `https://example.com/` (static) | `ok`, 991 characters, final URL the same | 1.1 s | 0.00003 USD |
+| `https://quotes.toscrape.com/js/` (JavaScript renders the quotes) | `ok`, 1,719 characters with the quotes | 2.1 s | 0.00005 USD |
+| `https://quotes.toscrape.com/no-such-page` | `failed`, `page_error` (HTTP 404 in `meta.status`) | 1.5 s | 0.00004 USD |
+
+The Markdown starts with a front matter block that holds the page title. Through the Node proxy of `getPlatformProxy`, the binding result has a `then` that is not a function, so the live layer awaits the call in an `async` function. The script is not in the repository.
+
 ## Grants
 
 `test/grants.test.ts` proves, through the Edge, the Durable Object, the scripted model, the fake Telegram API, and the fake MCP server: an Always press sends once and stores one Grant, the next send in the Owner words waits in the Outbox with no card and has the "Sends in 20 s" Receipt line, a send with text from a forward and a send to another address get a card, and a delete card has no Always button. Control CLI proof: `pnpm control request --mcp --message "mcp-send: anna@example.com|hello" --choice "Always for anna@example.com" --after-press "mcp-send: anna@example.com|see you at eight" --after-press "mcp-send: bob@example.com|see you at eight"`.
