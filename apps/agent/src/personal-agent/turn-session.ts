@@ -28,6 +28,7 @@ import {
 } from "../time/owner-current-time.ts";
 import { Conversation } from "./conversation.ts";
 import type { StoredConversationRow } from "./conversation.ts";
+import { historyWithoutReasoning } from "./history-without-reasoning.ts";
 import {
   identityWithOfferWhenDue,
   identityWithoutOffer,
@@ -72,8 +73,10 @@ const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
   ...parts,
   messages: [
     parts.ownerContext,
-    ...parts.rows.map((row) => row.message),
-    ...parts.tail,
+    ...historyWithoutReasoning([
+      ...parts.rows.map((row) => row.message),
+      ...parts.tail,
+    ]),
   ],
 });
 
