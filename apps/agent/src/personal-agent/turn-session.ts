@@ -73,8 +73,10 @@ const sessionRequestOf = (parts: SessionRequestParts): SessionRequest => ({
   ...parts,
   messages: [
     parts.ownerContext,
-    ...historyWithoutReasoning(parts.rows.map((row) => row.message)),
-    ...parts.tail,
+    ...historyWithoutReasoning([
+      ...parts.rows.map((row) => row.message),
+      ...parts.tail,
+    ]),
   ],
 });
 
