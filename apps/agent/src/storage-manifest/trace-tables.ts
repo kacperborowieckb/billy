@@ -6,6 +6,7 @@ import {
   ownerColumn,
   ownerContent,
   perOwnerObject,
+  redactRows,
   tableEntry,
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
@@ -23,7 +24,7 @@ export const traceTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "trace_request_parts", {
     scope: perOwnerObject,
     content: ownerContent("content"),
-    forget: deleteRows("content"),
+    forget: redactRows("content"),
     export: exportNone("Request parts that Traces share"),
   }),
   tableEntry("personal-agent", "trace_request_part_uses", {

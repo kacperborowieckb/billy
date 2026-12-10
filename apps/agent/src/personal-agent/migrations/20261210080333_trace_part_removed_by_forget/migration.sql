@@ -1,0 +1,1 @@
+ALTER TABLE `trace_request_parts` ADD `removed_by_forget` integer DEFAULT false NOT NULL;

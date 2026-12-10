@@ -42,14 +42,11 @@ const deleteTraceRows = Effect.fnUntraced(function* deleteTraceRowsEffect({
   yield* database.run(sql`DELETE FROM turn_traces WHERE ${inRows(rowIds)}`);
 });
 
-const deleteRequestParts = Effect.fnUntraced(
-  function* deleteRequestPartsEffect({ rowIds }: TreatedRows) {
+const removeRequestPartContent = Effect.fnUntraced(
+  function* removeRequestPartContentEffect({ rowIds }: TreatedRows) {
     const { database } = yield* AgentStorage;
     yield* database.run(
-      sql`DELETE FROM trace_request_part_uses WHERE (kind, task, hash) IN (SELECT kind, task, hash FROM trace_request_parts WHERE ${inRows(rowIds)})`
-    );
-    yield* database.run(
-      sql`DELETE FROM trace_request_parts WHERE ${inRows(rowIds)}`
+      sql`UPDATE trace_request_parts SET content = ${forgottenText}, removed_by_forget = 1 WHERE ${inRows(rowIds)}`
     );
   }
 );
@@ -130,7 +127,7 @@ const specialTreatments: Readonly<Record<string, StoreTreatment>> = {
   proposal_action_runs: redactActionRuns,
   query_misses: redactQueryMisses,
   turn_traces: deleteTraceRows,
-  trace_request_parts: deleteRequestParts,
+  trace_request_parts: removeRequestPartContent,
   notes_fts: () => Effect.void,
   files_fts: () => Effect.void,
 };

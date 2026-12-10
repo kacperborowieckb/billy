@@ -50,7 +50,7 @@ const seedFalcon = async (userId: number) => {
     `INSERT INTO schedules (schedule_id, owner_id, action, set_by, text, prompt_origin, note_id, next_due_at, state, source_event_id, request_key, created_at, changed_at) VALUES ('schedule-text', 'owner', 'send_text', 'owner', 'Ask about ${falcon}', 'code', NULL, '2099-12-11T09:00:00.000Z', 'active', 'turn-milk', 'k2', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z')`,
     "INSERT INTO mcp_read_ids (catalog_id, result_id, event_id) VALUES ('notion', 'old-page', NULL), ('notion', 'new-page', 'turn-read')",
     `INSERT INTO display_transcript_items (item_id, kind, channel, channel_message_id, text, event_id, recorded_at) VALUES ('item-falcon-id', 'BillyText', 'app', 'item-falcon-id', 'Saved as ${falcon}', NULL, '2026-12-01T10:00:00.000Z')`,
-    "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'oc1', 'Profile: Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
+    "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'oc1', 'Profile: - entry-1 (fact, source owner): Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
   ]);
   return { ownerId, falcon };
 };
@@ -100,6 +100,9 @@ describe("the Forget executor", () => {
       `INSERT INTO forget_plans (forget_id, pending_approval_id, plan_hash, plan, created_at) VALUES ('rejected-forget', 'rejected-approval', 'old-hash', '{"scope":{"noteIds":["${falcon}"]}}', '2026-12-01T10:00:00.000Z')`,
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, owner_summary) VALUES ('rejected-approval', 'forget_plan', 903, 'old-preview-turn', 'c4', 'forget_execute', '{"forgetId":"rejected-forget","planHash":"old-hash"}', 'Forget 1 Note', 'owner', 'withdrawn', '2026-12-01T10:00:00.000Z', '2026-12-01T10:10:00.000Z', 'AlwaysAsk', 'I will delete: Project Falcon budget is 40k')`,
       `INSERT INTO pending_approvals (pending_approval_id, kind, position, turn_event_id, tool_call_id, tool_name, frozen_input, summary, trust_level, state, created_at, expires_at, call_class, result) VALUES ('done-approval', 'approval', 904, 'turn-done', 'c5', 'update_note', '{"noteId":"other"}', 'Update a note', 'owner', 'approved', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z', 'Undoable', '{"updated":"${falcon}"}')`,
+      traceRow("turn-block", '{"step":"weather"}'),
+      "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) SELECT sequence, 'owner_context', 'reply', 'oc1' FROM turn_traces WHERE event_id = 'turn-block'",
+      conversationRow("turn-block", "Talked about the weather"),
     ]);
     const approval = await previewAndGetApproval(300_001, ownerId, falcon);
 
@@ -157,6 +160,24 @@ describe("the Forget executor", () => {
       )
     ).toHaveLength(0);
     expect(await rowsOf(ownerId, "SELECT * FROM mcp_read_ids")).toHaveLength(0);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT event_id FROM turn_traces WHERE event_id = 'turn-block'"
+      )
+    ).toHaveLength(1);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT message FROM conversation_messages WHERE event_id = 'turn-block' AND instr(message, 'Talked about the weather') > 0"
+      )
+    ).toHaveLength(1);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT content, removed_by_forget FROM trace_request_parts WHERE hash = 'oc1'"
+      )
+    ).toEqual([{ content: "Forgotten", removed_by_forget: 1 }]);
     const tombstones = await rowsOf<{ record: string }>(
       ownerId,
       "SELECT record FROM journal_entries WHERE kind = 'Forgotten'"

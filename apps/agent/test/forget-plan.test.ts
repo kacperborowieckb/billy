@@ -185,14 +185,17 @@ describe("the Forget Plan", () => {
       expect(plan?.plan.previewEventIds).toEqual(["preview-turn"]);
     });
 
-    it("finds the stored Owner Context Block versions that hold the text of a forgotten Profile entry", async () => {
+    it("finds the stored Owner Context Block versions that hold the text of a forgotten Profile entry, and leaves out the Turns that only used a version", async () => {
       const ownerId = await addOwner(200_013);
       await keepNote(ownerId, "Seed", "seed-turn");
       await execute(ownerId, [
         "INSERT INTO profile_entries (entry_id, owner_id, kind, text, source, source_event_id, added_at) VALUES ('entry-1', 'owner', 'fact', 'Allergic to peanuts', 'owner', 'turn-profile', '2026-12-01T10:00:00.000Z')",
-        "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'h1', 'Profile: Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
+        "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'h1', 'Profile: - entry-1 (fact, source owner): Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
         "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('owner_context', 'reply', 'h2', 'Profile: nothing', '2026-12-01T10:00:00.000Z')",
         "INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('system', 'reply', 'h3', 'Allergic to peanuts', '2026-12-01T10:00:00.000Z')",
+        "INSERT INTO turn_traces (sequence, owner_id, recorded_at, event_id, result, record) VALUES (901, 'owner', '2026-12-04T10:00:00.000Z', 'turn-block', 'model_replied', '{}')",
+        "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) VALUES (901, 'owner_context', 'reply', 'h1')",
+        conversationRow("turn-block", "Talked about the weather"),
       ]);
 
       const previewed = await previewOf(ownerId, {
@@ -209,7 +212,7 @@ describe("the Forget Plan", () => {
       expect(plan?.plan.scope.turnEventIds).toEqual(["turn-profile"]);
     });
 
-    it("adds the Turns that used a shared Trace part with a forgotten id, and finds an open Approval that holds a forgotten id", async () => {
+    it("leaves out the Turns that used a shared Trace part with a forgotten id, and finds an open Approval that holds a forgotten id", async () => {
       const ownerId = await addOwner(200_014);
       await keepNote(ownerId, "Project Falcon budget is 40k", "turn-capture");
       const falcon = await noteIdOf(ownerId, "Project Falcon budget is 40k");
@@ -224,7 +227,12 @@ describe("the Forget Plan", () => {
       await previewOf(ownerId, { noteIds: [falcon] });
 
       const plan = await planOf(ownerId);
-      expect(plan?.plan.scope.turnEventIds).toContain("turn-parts");
+      expect(plan?.plan.scope.turnEventIds).not.toContain("turn-parts");
+      expect(
+        plan?.plan.scope.storeRows.find(
+          ({ store }) => store === "trace_request_parts"
+        )?.rowIds
+      ).toHaveLength(1);
       expect(plan?.plan.scope.pendingApprovalIds).toEqual(["open-approval"]);
       expect(plan?.plan.scope.turnEventIds).toContain("turn-approval");
       const stores = plan?.plan.scope.storeRows.map(({ store }) => store);
