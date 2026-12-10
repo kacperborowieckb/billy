@@ -11,6 +11,15 @@ import { decodeForgottenResult } from "./forget-result.ts";
 import type { ForgottenResult } from "./forget-result.ts";
 import { openStepNamesOf, runOpenForgetSteps } from "./forget-steps.ts";
 
+const recordsLine = ({
+  notes,
+  profileEntries,
+  routines,
+}: Pick<ForgottenResult, "notes" | "profileEntries" | "routines">) =>
+  routines === 0
+    ? `I deleted ${countOf(notes, "Note", "Notes")} and ${countOf(profileEntries, "Profile entry", "Profile entries")}.`
+    : `I deleted ${countOf(notes, "Note", "Notes")}, ${countOf(profileEntries, "Profile entry", "Profile entries")}, and ${countOf(routines, "Routine", "Routines")}, with the check-ins and logged days.`;
+
 export const forgetReplyText = ({
   notes,
   profileEntries,
@@ -35,9 +44,9 @@ export const forgetReplyText = ({
       : [
           `I deleted ${countOf(trackerEntries, "logged day", "logged days")} that came from ${files === 1 ? "the File" : "the Files"}.`,
         ]),
-    routines === 0
-      ? `I deleted ${countOf(notes, "Note", "Notes")} and ${countOf(profileEntries, "Profile entry", "Profile entries")}.`
-      : `I deleted ${countOf(notes, "Note", "Notes")}, ${countOf(profileEntries, "Profile entry", "Profile entries")}, and ${countOf(routines, "Routine", "Routines")}, with the check-ins and logged days.`,
+    ...(watches > 0 && notes + profileEntries + routines === 0
+      ? []
+      : [recordsLine({ notes, profileEntries, routines })]),
     ...(watches === 0
       ? []
       : [
