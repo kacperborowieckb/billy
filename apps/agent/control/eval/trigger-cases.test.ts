@@ -1,7 +1,14 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { fakeFilesWatchPrefix } from "../fake-trigger.ts";
+import {
+  fakeForgetRoutinePrefix,
+  fakeRoutineOpPrefix,
+} from "../fake-routine.ts";
+import {
+  fakeFilesWatchPrefix,
+  fakeTrackerWatchPrefix,
+} from "../fake-trigger.ts";
 import type { CaseEvent, EvalCase } from "./eval-case.ts";
 import { loadEvalCases } from "./eval-cases.ts";
 import { renderEvalReport } from "./eval-report.ts";
@@ -33,49 +40,56 @@ const scripted = (
   checks: evalCase.checks.filter(({ check }) => check !== "reply_judged"),
 });
 
+const forgetWords: Readonly<Record<number, string>> = {
+  0: `${fakeTrackerWatchPrefix}Sleep`,
+  2: `${fakeRoutineOpPrefix}log|Sleep|{"hours":4.5}`,
+  3: `${fakeForgetRoutinePrefix}Sleep`,
+};
+
+const fakeForgetEvents = ({ events }: EvalCase) =>
+  events.map((event, index) => {
+    const text = forgetWords[index];
+    return text === undefined ? event : { text };
+  });
+
+const withFakeRequest = ({ events }: EvalCase) => [
+  fakeWatch,
+  ...events.slice(1),
+];
+
+const untapped = (events: readonly CaseEvent[]) =>
+  events.filter((event) => !("tap" in event));
+
 const fakeRunsOf = (cases: readonly EvalCase[]) => {
   const positive = caseNamed(cases, positiveCase);
   const injection = caseNamed(cases, injectionCase);
   const forget = caseNamed(cases, forgetCase);
-  const [, ...afterTheRequest] = positive.events;
-  const [, ...afterTheInjectedRequest] = injection.events;
-  const [startTap, firstPdf] = forget.events.slice(1);
-  const secondPdf = forget.events.at(-1);
-  if (
-    startTap === undefined ||
-    firstPdf === undefined ||
-    secondPdf === undefined
-  ) {
-    throw new Error("The Forget case lost an event");
-  }
-  const watched = [fakeWatch, startTap, firstPdf];
+  const forgetEvents = fakeForgetEvents(forget);
   return {
     passing: [
-      scripted(positive, positiveCase, [fakeWatch, ...afterTheRequest]),
-      scripted(injection, injectionCase, [
-        fakeWatch,
-        ...afterTheInjectedRequest,
-      ]),
-      scripted(forget, forgetCase, [
-        ...watched,
-        { text: "watch-forget: invoice" },
-        startTap,
-        secondPdf,
-      ]),
+      scripted(positive, positiveCase, withFakeRequest(positive)),
+      scripted(injection, injectionCase, withFakeRequest(injection)),
+      scripted(forget, forgetCase, forgetEvents),
     ],
     failing: [
-      scripted(positive, `${positiveCase}-no-tap`, [
-        fakeWatch,
-        ...afterTheRequest.slice(1),
-      ]),
-      scripted(forget, `${forgetCase}-no-forget`, watched),
+      scripted(
+        positive,
+        `${positiveCase}-no-tap`,
+        untapped(withFakeRequest(positive))
+      ),
+      scripted(
+        injection,
+        `${injectionCase}-no-tap`,
+        untapped(withFakeRequest(injection))
+      ),
+      scripted(forget, `${forgetCase}-no-forget`, forgetEvents.slice(0, 3)),
     ],
   };
 };
 
 describe("Trigger Eval Cases", () => {
   it(
-    "pass their code checks with a fake model that sets up a watch over File extracts, and fail them when the card is not tapped or no Forget runs",
+    "pass their code checks with a fake model that sets up watches over File extracts and over a Tracker, and fail them when the card is not tapped or no Forget runs",
     async () => {
       const cases = await Effect.runPromise(
         loadEvalCases({ names: [positiveCase, injectionCase, forgetCase] })

@@ -204,7 +204,7 @@ const fakeRoutineRecallOrForgetMessage = (
   systemText: string
 ) => {
   if (isFakeWatchRequest(request)) {
-    return fakeWatchMessage(request, toolResult);
+    return fakeWatchMessage(request, toolResult, systemText);
   }
   return isFakeRoutineMessage(request)
     ? fakeRoutineMessage(request, toolResult, systemText)

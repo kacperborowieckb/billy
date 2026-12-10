@@ -88,7 +88,7 @@ export const evalWatchExchanges = ({
         },
       },
     });
-    yield* client.watchesSettled(ownerId, ownerText);
+    yield* client.settled(ownerId, ownerText);
     return {
       ownerText,
       agentReply: sentSince(userId, sentBeforeInput),
@@ -119,7 +119,7 @@ export const evalWatchExchanges = ({
       })
     );
     yield* answeredAfter(sentBeforeTap);
-    yield* client.watchesSettled(ownerId, tapText);
+    yield* client.settled(ownerId, tapText);
     return {
       ownerText: tapText,
       agentReply: sentSince(userId, sentBeforeTap),

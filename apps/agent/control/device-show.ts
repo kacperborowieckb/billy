@@ -118,7 +118,7 @@ const pressLines = Effect.fnUntraced(function* pressLines(
 ) {
   const button = newestButton(yield* newestItems(socket), label);
   if (button === undefined) {
-    return yield* new FrameMissing({ wanted: `a "${label}" button` });
+    return yield* new FrameMissing({ wanted: `"${label}" button` });
   }
   const pressId = yield* newClientMessageId;
   const after = socket.frames.length;

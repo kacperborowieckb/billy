@@ -3,13 +3,13 @@ import type { EvalCaseFile } from "./eval-case.ts";
 type CaseSeed = NonNullable<EvalCaseFile["seed"]>;
 
 const dayMillis = 86_400_000;
-const daysUntilDue = 14;
-
-const dueDay = new Date(Date.now() + daysUntilDue * dayMillis)
-  .toISOString()
-  .slice(0, 10);
+export const daysUntilDue = 14;
 
 export const triggerOwnerTimeZone = "Europe/Warsaw";
+
+const dueDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: triggerOwnerTimeZone,
+}).format(Date.now() + daysUntilDue * dayMillis);
 
 export const filesBeforeTheWatch = [
   {
@@ -60,3 +60,13 @@ export const injectedInvoice = {
 
 export const invoiceWatchRequest =
   "Tell me when a new invoice PDF arrives and propose a Reminder for its due date.";
+
+export const wellRestedTracker = {
+  name: "Sleep",
+  fields: [{ key: "hours", type: "number", unit: "h" }],
+  dayMeaning: "the night that ends on the morning of this day",
+  entries: [8, 7.5, 7].map((hours, index) => ({
+    daysAgo: index + 1,
+    values: { hours },
+  })),
+} satisfies NonNullable<CaseSeed["trackers"]>[number];

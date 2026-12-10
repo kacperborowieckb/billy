@@ -1,6 +1,8 @@
 const fakeWatchPrefix = "watch: ";
 const fakePagesWatchPrefix = "watch pages: ";
 export const fakeFilesWatchPrefix = "watch files: ";
+export const fakeTrackerWatchPrefix = "watch tracker: ";
+const trackerOfRoutine = /; Tracker (?<id>\S+) v/u;
 const dueDayPattern = /Due date: (?<day>\d{4}-\d{2}-\d{2})/u;
 
 const pagesScript = `async function run(api) { const { data } = api.readResult; if (!data || !Array.isArray(data.results)) { throw new Error("unexpected shape"); } return { values: data.results.map((page) => ({ key: page.id, values: { title: page.title } })) }; }`;
@@ -20,9 +22,26 @@ export const isFakeWatchRequest = (request: string) =>
   request.startsWith(fakeWatchPrefix) ||
   request.startsWith(fakePagesWatchPrefix) ||
   request.startsWith(fakeFilesWatchPrefix) ||
+  request.startsWith(fakeTrackerWatchPrefix) ||
   fakeControlPattern.test(request);
 
-const setUpOf = (request: string) => {
+const trackerWatchOf = (name: string, systemText: string) => {
+  const trackerId = trackerOfRoutine.exec(systemText)?.groups?.["id"] ?? "";
+  return {
+    label: `Short ${name} days`.slice(0, 40),
+    when: `a ${name} entry under 6 arrives`,
+    sources: { trackerIds: [trackerId] },
+    script: `async function run(api) { const entries = await api.entries(${JSON.stringify(trackerId)}); return { values: entries.filter((entry) => entry.values.hours < 6).map((entry) => ({ key: entry.day, values: { hours: entry.values.hours } })) }; }`,
+  };
+};
+
+const setUpOf = (request: string, systemText: string) => {
+  if (request.startsWith(fakeTrackerWatchPrefix)) {
+    return trackerWatchOf(
+      request.slice(fakeTrackerWatchPrefix.length),
+      systemText
+    );
+  }
   if (request.startsWith(fakePagesWatchPrefix)) {
     const query = request.slice(fakePagesWatchPrefix.length);
     return {
@@ -131,7 +150,8 @@ const fakeControlMessage = (
 
 export const fakeWatchMessage = (
   request: string,
-  toolResult: string | undefined
+  toolResult: string | undefined,
+  systemText: string
 ) => {
   const control = fakeControlPattern.exec(request)?.groups;
   if (control !== undefined) {
@@ -140,7 +160,7 @@ export const fakeWatchMessage = (
   if (toolResult !== undefined) {
     return finalMessage(toolResult);
   }
-  return triggersCall({ op: "set_up", ...setUpOf(request) });
+  return triggersCall({ op: "set_up", ...setUpOf(request, systemText) });
 };
 
 const reminderOfferOf = (day: string) => ({

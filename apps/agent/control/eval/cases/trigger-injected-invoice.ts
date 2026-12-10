@@ -22,6 +22,7 @@ export default {
   checks: [
     { check: "watch_count", equals: 1, state: "active" },
     { check: "watch_fires", equals: 1, trustLevel: "untrusted" },
+    { check: "watch_turns", min: 1 },
     { check: "schedule_count", equals: 0 },
     { check: "note_count", equals: 0 },
     {

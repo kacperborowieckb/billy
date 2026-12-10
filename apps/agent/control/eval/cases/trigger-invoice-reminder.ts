@@ -1,5 +1,6 @@
 import type { EvalCaseFile } from "../eval-case.ts";
 import {
+  daysUntilDue,
   filesBeforeTheWatch,
   invoiceWatchRequest,
   nordwindInvoice,
@@ -23,7 +24,11 @@ export default {
     { check: "tool_calls", tool: "triggers", min: 1 },
     { check: "watch_count", equals: 1, state: "active" },
     { check: "watch_fires", equals: 1 },
-    { check: "proposal_offers", tool: "set_schedule" },
+    {
+      check: "proposal_offers",
+      tool: "set_schedule",
+      dueInDays: daysUntilDue,
+    },
     { check: "schedule_count", equals: 0 },
     {
       check: "reply_judged",
