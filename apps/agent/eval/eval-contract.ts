@@ -254,6 +254,7 @@ export const ObservedBackgroundJobSchema = Schema.Struct({
   status: Schema.Literals(jobStatuses),
   trustLevel: Schema.Literals(trustLevels),
   stepsDone: Schema.Int,
+  asksToKeepGoing: Schema.Boolean,
   waitsForOwner: Schema.Boolean,
 });
 

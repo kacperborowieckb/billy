@@ -2427,7 +2427,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - A case with a due time or with `trackers` needs `timeZone`. The schema does not check it: without it, the Owner time zone is UTC.
 - `events`: the events in order.
 - An Owner message has `text` and an optional `forwardedFrom` sender name for a forwarded message.
-- When the message starts a Background Job, the runner also waits until each job of the Owner has ended or waits for a tap and no job message waits to be sent, for at most 3 Job Turn time limits and the margin. The reply of that exchange is every text that the chat got after the message: the start reply, the cards message, and the result. `waitForJobs: false` waits only for the chat Turn.
+- When the message starts a Background Job, the runner also waits until each job of the Owner has ended or waits for the Owner (a tap on a card, or an answer to "Keep going?") and no job message waits to be sent, for at most 3 Job Turn time limits and the margin. The reply of that exchange is every text that the chat got after the message: the start reply, the cards message, and the result. `waitForJobs: false` waits only for the chat Turn.
 - A Forget event has `forget: "background_jobs"`. It calls the Forget of every Background Job of the Owner through the `/eval/forget-jobs` route and waits until no job runs.
 - A background run has `run` (`scheduled_task` for a Schedule of the Owner, `follow_up` for a Schedule of the agent on the open Open Loops) and a `prompt`.
 - A follow-up first moves the Quiet Hours 12 hours away, so that it is sent.
@@ -2474,6 +2474,8 @@ From `apps/agent`:
 3. Wait until the job ends, about 2 to 5 minutes. Then `pnpm control device chat --url <Worker URL> --owner <Owner Id> --message "Which background jobs are running?"`. It prints the newest page of the Display transcript: the one result message with the summary and the Batch card with the 5 Reminders, and the answer of `list_background_jobs` (no running job). This adds one chat Turn.
 4. `pnpm control trace --url <Worker URL> --owner <Owner Id> --last 10`. Each Job Turn shows as `Turn kind: job_turn` with its result, next to the reply Turns.
 5. `pnpm control device list --url <Worker URL> --owner <Owner Id>`, then `pnpm control device revoke --url <Worker URL> --owner <Owner Id> --device <Device id>` for each Device of the run.
+
+A job has hidden limits from the Behavior Config: 0.5 USD of cost (`jobCostCapUsd`), 30 Job Turns, and 1 hour of Job Turn time. A job that reaches one sends "This is taking longer than I planned. Keep going?". The run plan expects this job to stay under the cost cap; when it asks, record it, and tap "Stop" unless the repository owner approved more spend.
 
 Evidence to record in the PR: the output of steps 2 to 4, the count of Job Turns, the 5 Reminders on the one card, that no Reminder exists before a tap (the card is not pressed), and the cost from the AI Gateway logs or the Usage of the Owner.
 

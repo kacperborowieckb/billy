@@ -60,11 +60,12 @@ const observedJobsOf = Effect.gen(function* observedJobsOfEffect() {
       status: backgroundJobs.status,
       trustLevel: backgroundJobs.trustLevel,
       stepsDone: backgroundJobs.stepsDone,
+      asksToKeepGoing: backgroundJobs.asksToKeepGoing,
     })
     .from(backgroundJobs);
   return rows.map((row): ObservedBackgroundJob => ({
     ...row,
-    waitsForOwner: waiting.has(row.jobId),
+    waitsForOwner: waiting.has(row.jobId) || row.asksToKeepGoing,
   }));
 });
 

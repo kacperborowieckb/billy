@@ -67,8 +67,8 @@ const jobDescriptions = (jobs: readonly ObservedBackgroundJob[]) =>
   listed(
     "Background Job",
     jobs.map(
-      ({ status, trustLevel, stepsDone, waitsForOwner }) =>
-        `${status}, ${trustLevel}, ${counted(stepsDone, "step")}${waitsForOwner ? ", waits for the Owner" : ""}`
+      ({ status, trustLevel, stepsDone, asksToKeepGoing, waitsForOwner }) =>
+        `${status}, ${trustLevel}, ${counted(stepsDone, "step")}${asksToKeepGoing ? ", asks to keep going" : ""}${waitsForOwner ? ", waits for the Owner" : ""}`
     )
   );
 
