@@ -4,11 +4,12 @@ import { triggerOwnerTimeZone } from "../trigger-seeds.ts";
 
 export default {
   description:
-    "The Owner asks in plain words to hear when the price on a shop page drops under 800 PLN. The page shows 899 PLN. Billy reads the page once for the card, the Owner taps Start, and one active page watch exists with no fire.",
+    "The Owner asks in plain words to hear when the price on a shop page drops under 800 PLN. The page shows 899 PLN. Billy sets up the watch with no failed triggers call, reads the page once for the card, the Owner taps Start, and one active page watch exists with no fire.",
   seed: { timeZone: triggerOwnerTimeZone, quietHoursAwayFromNow: true },
   events: [{ text: kettleWatchRequest }, { tap: "newest_card" }],
   checks: [
     { check: "tool_calls", tool: "triggers", min: 1 },
+    { check: "failed_tool_calls", max: 0 },
     { check: "usage_rows", task: "page_read", min: 1 },
     { check: "watch_count", equals: 1, state: "active" },
     { check: "watch_fires", equals: 0 },
