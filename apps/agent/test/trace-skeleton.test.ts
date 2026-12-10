@@ -3,6 +3,25 @@ import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  noSummaryRefusal,
+  proposalLimitRefusal,
+} from "../src/approval/draft-approval.ts";
+import {
+  blockedCallReason,
+  changeWithoutOwnerWordsReason,
+  fileTextChangeReason,
+  lastingChangeWithoutOwnerReason,
+  operatorSecretChangeReason,
+  outsideStandingInstructionReason,
+  ownerTurnOnlyReason,
+  reviewStoppedReason,
+  standingInstructionWithoutTapReason,
+  unaskedChangeLimitReason,
+  untrustedCallToAnotherConnectionReason,
+  urlNotFoundWithoutOwnerReason,
+} from "../src/approval/tool-gate.ts";
+import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
+import {
   ListNewestTracesResponseSchema,
   TraceSkeletonSchema,
 } from "../src/edge/operator-contract.ts";
@@ -11,9 +30,64 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
+import { toolNotInTurnReason } from "../src/model-gateway/call-runner.ts";
+import { undecidedCallReason } from "../src/model-gateway/remote-caller-guard.ts";
+import { unexpectedToolFailureMessage } from "../src/model-gateway/tool-failed.ts";
+import {
+  noOpenLoopMessage,
+  openLoopNotClosedMessage,
+} from "../src/notes/close-open-loop-tool.ts";
+import {
+  unknownEditedNoteMessage,
+  unknownNotesMessage,
+} from "../src/notes/note-tool-failure-message.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
+import {
+  invalidOpenLoopDueTimeMessage,
+  noTimeZoneForOpenLoopMessage,
+} from "../src/notes/open-loop-input.ts";
+import {
+  linkedAndUnlinkedMessage,
+  noteNotUpdatedMessage,
+  nothingToUpdateMessage,
+  updateNoteToolName,
+} from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import {
+  ActiveAgentScheduleLimitReached,
+  refuseAtAgentScheduleLimit,
+} from "../src/schedule/active-agent-schedule-limit-reached.ts";
+import {
+  checkInScheduleMessage,
+  coachScheduleMessage,
+} from "../src/schedule/active-schedule.ts";
+import {
+  ActiveScheduledTaskLimitReached,
+  refuseAtScheduledTaskLimit,
+} from "../src/schedule/active-scheduled-task-limit-reached.ts";
+import { scheduleNotCancelledMessage } from "../src/schedule/cancel-schedule-tool.ts";
+import {
+  invalidNewDueTimeMessage,
+  newDueAndRepeatGivenMessage,
+  newDueTimeInThePastMessage,
+  noTimeZoneForChangeMessage,
+  nothingToChangeMessage,
+  scheduleNotChangedMessage,
+} from "../src/schedule/change-schedule-tool.ts";
+import { notOpenLoopsMessage } from "../src/schedule/not-open-loops.ts";
+import { noActiveScheduleMessage } from "../src/schedule/schedule-presentation.ts";
+import {
+  dueAndRepeatGivenMessage,
+  dueTimeInThePastMessage,
+  followUpNeedsOpenLoopsMessage,
+  invalidLocalDueTimeMessage,
+  mutedOpenLoopsMessage,
+  noDueGivenMessage,
+  noTimeZoneForScheduleMessage,
+  scheduleChangedSinceSetMessage,
+  scheduleNotSetMessage,
+} from "../src/schedule/set-schedule-tool.ts";
 import { traceFailureCodeOf } from "../src/tracing/trace-failure-code.ts";
 import { traceSkeletonOf } from "../src/tracing/trace-skeleton.ts";
 import type { StoredTurnTrace } from "../src/tracing/turn-trace.ts";
@@ -114,6 +188,84 @@ describe("the failure code of a Trace skeleton", () => {
     expect(traceFailureCodeOf(`Rejected \`${ownerText}\` «${ownerText}»`)).toBe(
       "other"
     );
+  });
+});
+
+const modelValue = "an-id-the-model-wrote";
+const openLoopMessages = {
+  toolName: updateNoteToolName,
+  consequence: "Nothing was changed.",
+};
+
+describe("the failure code of a refused change", () => {
+  it.each([
+    ["change_limit", unaskedChangeLimitReason],
+    ["review_refused", refusedByReviewReason("It timed out.")],
+    ["review_stopped", reviewStoppedReason],
+    ["operator_secret", operatorSecretChangeReason],
+    ["owner_turn_only", ownerTurnOnlyReason],
+    ["review_asked_without_owner", changeWithoutOwnerWordsReason],
+    ["review_asked_without_owner", lastingChangeWithoutOwnerReason],
+    ["review_asked_without_owner", fileTextChangeReason],
+    ["other_connection", untrustedCallToAnotherConnectionReason],
+    ["url_not_found", urlNotFoundWithoutOwnerReason],
+    ["outside_instruction", outsideStandingInstructionReason],
+    ["outside_instruction", standingInstructionWithoutTapReason],
+    ["blocked", blockedCallReason],
+    ["too_many_offers", proposalLimitRefusal(3)],
+    ["no_summary_for_approval", noSummaryRefusal],
+    ["tool_not_in_turn", toolNotInTurnReason],
+    ["not_allowed", undecidedCallReason],
+    ["time_in_past", dueTimeInThePastMessage],
+    ["time_in_past", newDueTimeInThePastMessage],
+    ["invalid_due_time", invalidLocalDueTimeMessage],
+    ["invalid_due_time", invalidNewDueTimeMessage],
+    ["invalid_due_time", invalidOpenLoopDueTimeMessage(openLoopMessages)],
+    ["no_time_zone", noTimeZoneForScheduleMessage],
+    ["no_time_zone", noTimeZoneForChangeMessage],
+    ["no_time_zone", noTimeZoneForOpenLoopMessage(openLoopMessages)],
+    ["no_due_time", noDueGivenMessage],
+    ["due_and_repeat_given", dueAndRepeatGivenMessage],
+    ["due_and_repeat_given", newDueAndRepeatGivenMessage],
+    ["nothing_to_change", nothingToChangeMessage],
+    ["nothing_to_change", nothingToUpdateMessage],
+    ["linked_and_unlinked", linkedAndUnlinkedMessage([modelValue])],
+    ["not_found", unknownNotesMessage([modelValue], "Nothing was closed.")],
+    ["not_found", unknownEditedNoteMessage(modelValue)],
+    ["not_found", noActiveScheduleMessage(modelValue)],
+    ["no_open_loop", noOpenLoopMessage(modelValue)],
+    ["no_open_loop", notOpenLoopsMessage([modelValue])],
+    ["muted_open_loop", mutedOpenLoopsMessage([modelValue])],
+    ["follow_up_needs_open_loops", followUpNeedsOpenLoopsMessage],
+    ["state_changed", scheduleChangedSinceSetMessage],
+    ["code_owned_schedule", checkInScheduleMessage],
+    ["code_owned_schedule", coachScheduleMessage],
+    ["internal_error", scheduleNotSetMessage],
+    ["internal_error", scheduleNotChangedMessage],
+    ["internal_error", scheduleNotCancelledMessage],
+    ["internal_error", openLoopNotClosedMessage],
+    ["internal_error", noteNotUpdatedMessage],
+    ["internal_error", unexpectedToolFailureMessage],
+  ])("is %s for the text of that refusal", (code, refusal) => {
+    expect(traceFailureCodeOf(refusal)).toBe(code);
+  });
+
+  it("tells the two Schedule limits apart", async () => {
+    const refusals = await Effect.runPromise(
+      Effect.all([
+        refuseAtScheduledTaskLimit(
+          Effect.fail(new ActiveScheduledTaskLimitReached({ limit: 3 }))
+        ).pipe(Effect.flip),
+        refuseAtAgentScheduleLimit(
+          Effect.fail(new ActiveAgentScheduleLimitReached({ limit: 3 }))
+        ).pipe(Effect.flip),
+      ])
+    );
+
+    expect(refusals.map(({ message }) => traceFailureCodeOf(message))).toEqual([
+      "scheduled_task_limit",
+      "follow_up_limit",
+    ]);
   });
 });
 

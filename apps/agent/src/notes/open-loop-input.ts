@@ -40,11 +40,13 @@ export interface OpenLoopInputMessages {
   readonly consequence: string;
 }
 
+export const dueTimeNotReadableText = "so the due time cannot be read.";
+
 export const noTimeZoneForOpenLoopMessage = ({
   toolName,
   consequence,
 }: OpenLoopInputMessages) =>
-  `The time zone of the Owner is not known, so the due time cannot be read. ${consequence} Call ${toolName} again without localDueTime, and ask the Owner for their time zone.`;
+  `The time zone of the Owner is not known, ${dueTimeNotReadableText} ${consequence} Call ${toolName} again without localDueTime, and ask the Owner for their time zone.`;
 
 export const invalidOpenLoopDueTimeMessage = ({
   toolName,

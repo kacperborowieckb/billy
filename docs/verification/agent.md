@@ -2226,7 +2226,9 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 - A call shows its tool name, `FAILED`, and `WAITS FOR APPROVAL`.
 - An MCP call also shows the catalog id, the MCP tool, the argument names, and the status.
 - The `MCP call` lines give the call class and the status that the Journal recorded at the time of each call.
-- A failed call or a notice shows a fixed code, for example `not_connected` or `definition_changed`, else `other`.
+- A failed call or a notice shows a fixed code, for example `not_connected`, `definition_changed`, or `change_limit`, else `other`.
+- `test/trace-skeleton.test.ts` proves the code of each refusal of the gate and of the local change tools, and `test/undoable-changes.test.ts` proves `change_limit` through the Operator route.
+- Control CLI proof of a refused Schedule: `pnpm control request --message "remind in two steps: buy milk" --traces` prints `failure: no_time_zone`.
 - An input that does not decode also shows each failed field and its problem (`missing` or `invalid`).
 - A tool that the Turn did not offer shows as `unknown`.
 - So does an MCP tool that the reviewed profile does not list, or an argument of a definition that the Operator did not review.

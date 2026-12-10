@@ -2,7 +2,7 @@ import { Cause, Option } from "effect";
 
 import { UnknownNotes } from "./unknown-notes.ts";
 
-const unknownNotesStart = "No Note of the Owner has the id ";
+export const unknownNotesStart = "No Note of the Owner has the id ";
 
 export const isUnknownNotesMessage = (message: string) =>
   message.startsWith(unknownNotesStart);
@@ -13,7 +13,7 @@ export const unknownNotesMessage = (
 ) =>
   `${unknownNotesStart}${noteIds.join(", ")}. ${consequence} Use a Note id that search_notes or capture_note returned.`;
 
-const unknownEditedNoteStart = "The Note to change does not exist: ";
+export const unknownEditedNoteStart = "The Note to change does not exist: ";
 
 export const isUnknownEditedNoteMessage = (message: string) =>
   message.startsWith(unknownEditedNoteStart);

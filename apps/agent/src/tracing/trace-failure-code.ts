@@ -22,8 +22,13 @@ import {
 } from "../notes/note.ts";
 import { pageReadFailedMessage } from "../page-read/read-page-tool.ts";
 import { webSearchFailedMessage } from "../web-search/search-web-tool.ts";
+import {
+  gateFailureCodes,
+  localChangeFailureCodes,
+} from "./change-failure-codes.ts";
 
 const failureCodes = [
+  ...gateFailureCodes,
   ["definition_changed", definitionChangedNotice],
   ["web_search_failed", webSearchFailedMessage],
   ["page_read_failed", pageReadFailedMessage],
@@ -63,6 +68,7 @@ const failureCodes = [
   ["no_ready_connection", "No MCP Connection is ready"],
   ["no_connection_has_tool", noConnectionHasToolText],
   ["many_connections_have_tool", manyConnectionsHaveToolText],
+  ...localChangeFailureCodes,
 ] as const;
 
 export type TraceFailureCode =
