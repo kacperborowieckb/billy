@@ -1,3 +1,5 @@
+import { matchedWatchMarker } from "../src/trigger/trigger-values.ts";
+
 const fakeWatchPrefix = "watch: ";
 const fakePagesWatchPrefix = "watch pages: ";
 export const fakeFilesWatchPrefix = "watch files: ";
@@ -205,4 +207,22 @@ export const fakeTriggerRunMessage = (
     role: "assistant",
     content: `Your watch found: ${/^Match: (?<match>.*)$/mu.exec(instructionsAndContext)?.groups?.["match"] ?? "nothing"}`,
   };
+};
+
+export const isFakeInvoiceFile = (ownerText: string) =>
+  dueDayPattern.test(ownerText);
+
+export const fakeInvoiceFileMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  instructionsAndContext: string
+) => {
+  const day = dueDayPattern.exec(ownerText)?.groups?.["day"] ?? "";
+  if (
+    toolResult === undefined &&
+    !instructionsAndContext.includes(matchedWatchMarker)
+  ) {
+    return reminderOfferOf(day);
+  }
+  return { role: "assistant", content: "I kept your invoice." };
 };

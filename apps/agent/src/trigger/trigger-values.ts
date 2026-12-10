@@ -56,3 +56,6 @@ export const watchCardToolNames: ReadonlySet<string> = new Set([
   lookForWatchToolName,
   startWatchToolName,
 ]);
+
+export const matchedWatchMarker =
+  "Code found a match for these watches in a file of this message of the Owner.";

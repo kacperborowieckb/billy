@@ -20,7 +20,7 @@ export const liveStateOf = Effect.fnUntraced(function* liveStateOf({
 export const labelForModel = ({ label, trustLevel }: StoredTrigger) =>
   trustLevel === "untrusted" ? markUntrustedContent(label) : label;
 
-const whenForModel = ({ whenLine, trustLevel }: StoredTrigger) =>
+export const whenForModel = ({ whenLine, trustLevel }: StoredTrigger) =>
   trustLevel === "untrusted" ? markUntrustedContent(whenLine) : whenLine;
 
 const pausedBecauseTexts: Readonly<Record<TriggerPauseReason, string>> = {

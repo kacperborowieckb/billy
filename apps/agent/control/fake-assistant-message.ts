@@ -63,8 +63,10 @@ import {
   isFakeTimeZoneMessage,
 } from "./fake-time-zone.ts";
 import {
+  fakeInvoiceFileMessage,
   fakeTriggerRunMessage,
   fakeWatchMessage,
+  isFakeInvoiceFile,
   isFakeTriggerRun,
   isFakeWatchRequest,
 } from "./fake-trigger.ts";
@@ -220,6 +222,15 @@ const fakeTriggerOrScheduledTaskMessage = (
     ? fakeTriggerRunMessage(systemText, toolResult)
     : fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
 
+const fakeInvoiceStyleRuleOrEchoMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  isFakeInvoiceFile(ownerText)
+    ? fakeInvoiceFileMessage(ownerText, toolResult, systemText)
+    : fakeStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
+
 export const fakeAssistantMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -282,5 +293,5 @@ export const fakeAssistantMessage = (
   }
   return isFakeKeepMessage(request)
     ? fakeKeepMessage(request, toolResult)
-    : fakeStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
+    : fakeInvoiceStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
 };

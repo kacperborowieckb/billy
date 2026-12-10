@@ -39,7 +39,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 ## Check
 
 - **Record wake.** Database triggers on `notes`, `files`, `tracker_entries`, and a delete of `trackers` count a write for each `active` Trigger that watches that record. A migration that rebuilds one of these tables must create the triggers again.
-- **When.** Code checks a record watch at the end of each Turn that the Personal Agent takes and on its alarm, which is due at once while a check waits. One record check runs at a time.
+- **When.** Code checks a record watch before the reply Turn of a Burst with a File, at the end of each Turn that the Personal Agent takes, and on its alarm, which is due at once while a check waits. One record check runs at a time.
 - **Poll.** A service watch is checked on the one alarm of the Personal Agent, after the due Schedules, one poll at a time. The rhythm is `pollSeconds` of the Reviewed Profile: Google Calendar 300 seconds (its MCP server allows 5,000 requests a day for the whole project), Notion 60 seconds. Code sets the next poll before it reads, so a failed or dead check waits one rhythm.
 - **Approved read only.** A check sends the frozen call of the current version through the MCP Hub with the frozen Call Fingerprint and no new gate decision. It sends nothing when the Connection is not `ready`, the Connection got a new sign-in after the approval, the profile has no rhythm, the arguments no longer fit the tool, or the tool is no longer a `read`. The Hub sends nothing when the Call Fingerprint differs. There is no automatic re-pin.
 - **No model.** The stored Script runs on the Script runner by the stable id `trigger:<Trigger id>:<hash of the Script, limits, entrypoint, and compatibility date>` over a Snapshot of the declared sources, or over `api.readResult` (`text`, and `data`: the structured result or the parsed JSON, else `null`) for a service. A result over 500,000 characters, an error result, and a Server Question are failed checks.
@@ -68,6 +68,9 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Fire
 
+- **One speaker for what the Owner sends** ([#821](https://github.com/kacperborowieckb/billy/issues/821)). The Trigger Turn makes the offer or does the follow-up that the Owner asked the watch for. The reply Turn does not, unless the message of the Owner itself asks for it.
+  - **A sent File.** After code reads the Files of a Burst, and before the reply Turn, code checks the woken record watches. The Turn context of the reply names each watch that has a fire from a check that read a File of the Burst. The fire message still comes after the reply.
+  - **What the reply Turn keeps.** A Note or a Tracker entry is written during the reply Turn, so code cannot know the match before it. Only a standing rule in the instructions of the main Conversation tells the model to leave the follow-up to the watch. The Trigger Turn does not get this rule.
 - **Edge fire.** A match fires when its Fire key was not in the matches of the last successful check. Code stores the keys of that check.
 - **One Event.** In one transaction, code stores the keys, one `trigger_fires` row for each new key, and one `TriggerFired` Inbox Event for each, keyed by the Trigger id, the version, the key, and the number of the check.
 - **Trigger Turn.** A Side Session run with the Model Task `trigger`. The input is the stored goal. The Run block has the label and the values of the match, marked as Untrusted Content when the fire is `untrusted`. The tool set is that of a Scheduled Task Turn. It writes a Write-back with the kind `Trigger`.
@@ -95,6 +98,10 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Known limits
 
+- The reply Turn leaves the follow-up to the watch only by what the model reads. Code removes no tool from it.
+- A check keeps the ids of all records that it read, not of the record that matched. So a watch that fires for another thing in the same check as a sent File is named too.
+- In Quiet Hours the reply makes no offer, and the offer of the watch comes after them.
+- For a Note or a Tracker entry, a model that sees a match that the Script does not see can make no offer at all.
 - A record watch that matched text of a forgotten record with no id keeps that Fire key until its next good check.
 - A later Turn that listed an open Proposal of a Note, not of a watch, keeps that line after a Forget of the Note ([Storage and Forget](storage-and-forget.md#the-forget-plan)).
 - A watch that fired more than 200 times can be forgotten only alone, one watch in a plan.
