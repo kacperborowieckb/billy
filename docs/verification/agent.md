@@ -595,6 +595,8 @@ After a change to a table schema, run `pnpm --filter @repo/agent migrations:gene
 
 `migrations:generate` runs Drizzle Kit for both stores. It adds the `sqlite_sequence` statements to a rebuilt table with `AUTOINCREMENT`, so the row counter stays ([decision 0038](../decisions/archive/0038-conversation-tool-history.md) needs this for `conversation_messages`). It writes `migrations.js` and formats the generated files. Do not add these statements by hand. Do not run `oxfmt` yourself. For SQL that Drizzle Kit cannot write, run `pnpm --filter @repo/agent migrations:generate --custom <name>`.
 
+A table rebuild drops the triggers of the table, and Drizzle Kit does not create them again. Create them again in the migration. `test/agent-storage.test.ts` fails when a Personal Agent trigger that a migration creates is not there after all migrations. When a migration removes a trigger permanently, add its name to `triggersRemovedPermanently` in that test.
+
 After a `git rebase` over a merged Personal Agent migration, run `pnpm --filter @repo/agent migrations:rebase`. Do not delete your migration folders and generate again.
 
 1. When `git rebase` stops on `migrations.js`, run the command. It takes the file of the base and stages it. Then run `git rebase --continue`. Repeat for each stop.
