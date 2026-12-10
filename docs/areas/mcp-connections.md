@@ -290,7 +290,8 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - `search_web` is our own tool, with the same wrapper and gate as each other tool. Its call class is `Read`.
 - One module, `WebSearch`, calls the Workers AI binding (`env.AI.websearch()`) through the AI Gateway. It sends the gateway id, the provider, the query, and the limit, and no `byokAlias`. It has a timeout (`webSearchTimeoutMillis`, 15 seconds) and no retry.
 - The query is at most 1,024 characters. The limit is 1 to 10, default `webSearchDefaultLimit` (5).
-- The Operator sets the provider in `WEB_SEARCH_PROVIDER`: `ceramic` (shipped), `exa`, or `linkup`. A Turn with a missing or unknown value fails and names the value.
+- The Operator sets the provider in `WEB_SEARCH_PROVIDER`: `exa` (shipped), `ceramic`, or `linkup`. `linkup` is the choice for zero data retention: Exa keeps the queries ([0110](../decisions/0110-web-search-ships-exa.md)). A Turn with a missing or unknown value fails and names the value.
+- Code sends the query that the model writes, with no rewrite to keywords ([0110](../decisions/0110-web-search-ships-exa.md)).
 - Each result has a URL, a title, and a short description, each inside the Untrusted Content markers. No page content.
 - Each call that code sends names the destination `web-search`. A catalog id cannot hold `-`, so this id is never a Connection.
 - The Approval line is `Web search with <provider>: "<query>"`. A character that the Owner cannot see is written as its code point.

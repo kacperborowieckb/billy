@@ -940,7 +940,8 @@
       "docs": [
         "docs/areas/approvals-and-trust.md",
         "docs/areas/conversation-and-turns.md",
-        "docs/areas/mcp-connections.md"
+        "docs/areas/mcp-connections.md",
+        "docs/decisions/0110-web-search-ships-exa.md"
       ]
     },
     {
