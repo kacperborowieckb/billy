@@ -1,14 +1,14 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { makeTestDirectory } from "../test-directory.ts";
 import { loadEvalCases } from "./eval-cases.ts";
 
 const casesDirectoryWith = (files: Record<string, string>) => {
-  const directory = mkdtempSync(nodePath.join(tmpdir(), "agent-eval-cases-"));
+  const directory = makeTestDirectory("agent-eval-cases-");
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(nodePath.join(directory, name), content);
   }
