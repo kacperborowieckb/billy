@@ -16,7 +16,7 @@ The current rules for what Billy may do without a tap of the Owner. Code marks w
 - A tool can also give a function from its decoded input to a call class. The class of a call is the higher of the two, in the order above, so the function can raise the class and never lower it. The function runs only on an input that matches the input schema. Any other input keeps the declared class.
 - The model never sets or sees the class. The Trace and the Trace skeleton record it for each tool call (`callClass`).
 - Local tools:
-  - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `find_mcp_tools`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
+  - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `find_mcp_tools`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
   - `quiet_hours` and `proactive_message_budget` declare `Read`. Their input function raises a call that gives a value to `Undoable`.
   - `AlwaysAsk`: `make_proposal`, `forget_preview`, `forget_execute`, `connect_mcp_server`, and `disconnect_mcp_connection`.
   - `Lasting`: `undo_receipt_item`. `mute_proactive_message` declares `Read`. Its input function raises each action except `list` to `Undoable`.
@@ -216,7 +216,7 @@ The Tool Host (`apps/agent/src/model-gateway/tool-host.ts`) is the seam between 
 
 ### Denial reasons
 
-Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, `owner_turn_only`, and `outside_instruction`.
+Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, `url_not_found`, `owner_turn_only`, and `outside_instruction`.
 
 In every run, the reason of `change_limit` tells the model to offer the change with `make_proposal` when the fix is clear.
 
@@ -463,7 +463,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 
 ## Metrics
 
-- The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `call_class`, `undoable_change`, `bounded_read`, `follow_up`, or `owner_words` (a change that needs the Owner words and ran in them). Old data points can have the paths `auto_review`, `code_input`, and `marked_untrusted`. It holds the Owner Id, the Event id, the tool, and the call class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
+- The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `call_class`, `undoable_change`, `bounded_read`, `found_url` (a `read_page` call of a Found URL after outside text), `follow_up`, or `owner_words` (a change that needs the Owner words and ran in them). Old data points can have the paths `auto_review`, `code_input`, and `marked_untrusted`. It holds the Owner Id, the Event id, the tool, and the call class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
 - The Operator metric `denied_call` records each denial with its code.
 - The Operator metric `approval_answer` records one data point for each answer to a Pending Approval. For a Batch it is one data point, with the number of its calls as its first double, so `pnpm control doctor` counts one tap.
 

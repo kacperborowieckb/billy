@@ -47,6 +47,7 @@ import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
+import type { PageReader } from "../page-read/page-reader.ts";
 import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { progressFrame } from "../routine/routine-progress.ts";
 import { Schedules, thenRearm } from "../schedule/schedules.ts";
@@ -98,7 +99,8 @@ export type TurnServices = Layer.Layer<
   | OperatorMetrics
   | Redactor
   | Reviewer
-  | WebSearch,
+  | WebSearch
+  | PageReader,
   unknown,
   UsageLedger | DisplayTranscript | DeviceSockets
 >;

@@ -26,6 +26,7 @@ export const denyCodes = [
   "review_refused",
   "review_asked_without_owner",
   "other_connection",
+  "url_not_found",
   "owner_turn_only",
   "outside_instruction",
 ] as const;

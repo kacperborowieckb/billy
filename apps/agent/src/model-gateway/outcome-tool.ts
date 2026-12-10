@@ -10,6 +10,7 @@ import {
   inputValidationOf,
   noExpectedFingerprint,
   noGrant,
+  noReadUrl,
   ToolFailed,
 } from "./agent-tool.ts";
 import type { AgentTool } from "./agent-tool.ts";
@@ -32,6 +33,7 @@ export const outcomeTool = <Input>(
   ...callClassified({ callClass: "Read" }),
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
+  readUrlOf: noReadUrl,
   expectedFingerprintOf: noExpectedFingerprint,
   targetFingerprintOf: noTargetFingerprint,
   hasExternalEffectOf: () => Effect.succeed(false),

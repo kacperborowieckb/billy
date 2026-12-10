@@ -11,6 +11,7 @@ import type { Journal } from "../journal/journal.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
+import type { PageReader } from "../page-read/page-reader.ts";
 import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
@@ -39,6 +40,7 @@ export interface OwnerMessageToolServices
   readonly behavior: BehaviorConfig;
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
+  readonly pageReader: PageReader["Service"];
   readonly recordToolCost: RecordToolCost;
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;

@@ -42,7 +42,7 @@ export interface PreviewTexts {
 export const forgetStaysLines = [
   ...channelChats.map(({ forgetStaysLine }) => forgetStaysLine),
   "- Data at a connected service, for example a Notion page or a Calendar event that I wrote earlier. A removal there is a separate step.",
-  "- Logs of the model provider and of the search provider.",
+  "- Logs of the model provider, of the search provider, and of the websites of the pages that I read.",
   "- Copies that hold no id, for example a paraphrase of a deleted Note in another Note, or your own words in a later message.",
 ] as const;
 

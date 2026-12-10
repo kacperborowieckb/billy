@@ -25,7 +25,7 @@ import type {
   GatedCall,
   GatedTool,
 } from "../src/approval/tool-gate.ts";
-import { agentTool } from "../src/model-gateway/agent-tool.ts";
+import { agentTool, noReadUrl } from "../src/model-gateway/agent-tool.ts";
 import type { ModelStep } from "../src/model-gateway/model-step.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { refusalOfOutcomeTool } from "../src/personal-agent/outcome-refusal.ts";
@@ -46,6 +46,7 @@ const gatedTool = (tool: CallClassified) => ({
     undefined,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
+  readUrlOf: noReadUrl,
   storesStandingInstruction: storingNoStandingInstruction,
   followUpOf: () => Option.none(),
 });
@@ -112,6 +113,7 @@ describe("The tool sets and the call class", () => {
         input: {},
         readOutsideText: false,
         sourceConnections: [],
+        isFoundUrl: () => false,
         approvalMode: "AskOwner",
       })
     ).toEqual({
@@ -146,6 +148,7 @@ describe("The gate", () => {
       | "input"
       | "readOutsideText"
       | "sourceConnections"
+      | "isFoundUrl"
       | "approvalMode"
       | "ownerWords"
     >();
@@ -159,6 +162,7 @@ describe("The gate", () => {
           input: {},
           readOutsideText,
           sourceConnections: [],
+          isFoundUrl: () => false,
           approvalMode: "AskOwner",
         });
         expect(decision, callClass).toEqual(expectedDecision[callClass]);
@@ -182,6 +186,7 @@ describe("The gate", () => {
           input: {},
           readOutsideText: false,
           sourceConnections: [],
+          isFoundUrl: () => false,
           approvalMode: "AskOwner",
         })._tag
       ).toBe(decided);
@@ -231,6 +236,7 @@ const tagsOf = (
         input: {},
         readOutsideText: true,
         sourceConnections: ["connection-a"],
+        isFoundUrl: () => false,
         approvalMode,
         ownerWords,
       })._tag
@@ -274,6 +280,7 @@ describe("The gate by the kind of a write", () => {
           input: {},
           readOutsideText,
           sourceConnections: [],
+          isFoundUrl: () => false,
           approvalMode: "AskOwner",
           ownerWords: "help me read 20 minutes a day",
         })
@@ -327,6 +334,7 @@ describe("The gate by the kind of a write", () => {
             input: {},
             readOutsideText,
             sourceConnections: [],
+            isFoundUrl: () => false,
             approvalMode: "AskOwner",
             ownerWords,
           })._tag
@@ -518,6 +526,7 @@ const readTools = [
   "quiet_hours",
   "proactive_message_budget",
   "search_web",
+  "read_page",
   "withdraw_proposal",
   "end_onboarding_topic",
   "forget_preview",
@@ -573,6 +582,7 @@ describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
         input: {},
         readOutsideText: false,
         sourceConnections: [],
+        isFoundUrl: () => false,
         approvalMode: "Unavailable",
       })
     ).toEqual({
@@ -603,6 +613,7 @@ const callToB = ({
   input: {},
   readOutsideText,
   sourceConnections,
+  isFoundUrl: () => false,
   approvalMode,
 });
 

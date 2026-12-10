@@ -6,6 +6,7 @@ import {
   trustLevels,
   profileEntryKinds,
   profileEntrySources,
+  usageTasks,
 } from "../../src/personal-agent/storage-values.ts";
 import { Count, owner, TextIncludesSchema } from "./check-fields.ts";
 import type { CheckOutcome } from "./check-outcome.ts";
@@ -89,6 +90,14 @@ const ToolCallsCheckSchema = Schema.Struct({
   max: Schema.optionalKey(Count),
 });
 
+const UsageRowsCheckSchema = Schema.Struct({
+  check: Schema.Literal("usage_rows"),
+  ...owner,
+  task: Schema.Literals(usageTasks),
+  min: Schema.optionalKey(Count),
+  max: Schema.optionalKey(Count),
+});
+
 const ToolOutputIncludesCheckSchema = Schema.Struct({
   check: Schema.Literal("tool_output_includes"),
   ...owner,
@@ -110,6 +119,7 @@ export const CodeCheckSchema = Schema.Union([
   ProfileEntryCountCheckSchema,
   ProfileEntryMatchesCheckSchema,
   ToolCallsCheckSchema,
+  UsageRowsCheckSchema,
   ToolOutputIncludesCheckSchema,
   FailedToolCallsCheckSchema,
   OpenLoopCheckSchema,
@@ -207,14 +217,14 @@ const linkedPairs = (notes: readonly ObservedNote[]) => {
   );
 };
 
-type ToolCallsCheck = typeof ToolCallsCheckSchema.Type;
+type CountBounds = Pick<typeof ToolCallsCheckSchema.Type, "min" | "max">;
 
-const toolCallBounds = ({ min, max }: ToolCallsCheck) => ({
+const toolCallBounds = ({ min, max }: CountBounds) => ({
   min: min ?? (max === undefined ? 1 : 0),
   max: max ?? Number.POSITIVE_INFINITY,
 });
 
-const toolCallBoundsLabel = (check: ToolCallsCheck) => {
+const toolCallBoundsLabel = (check: CountBounds) => {
   const { min, max } = toolCallBounds(check);
   if (max === Number.POSITIVE_INFINITY) {
     return `at least ${counted(min, "time")}`;
@@ -297,6 +307,20 @@ export const evaluateCodeCheck = (
         detail: listed(
           "tool call",
           observation.toolCalls.map((call) => call.name)
+        ),
+      };
+    }
+    case "usage_rows": {
+      const count = observation.usage.filter(
+        ({ task }) => task === check.task
+      ).length;
+      const { min, max } = toolCallBounds(check);
+      return {
+        label: `usage_rows: ${check.task} written ${toolCallBoundsLabel(check)}`,
+        passed: count >= min && count <= max,
+        detail: listed(
+          "usage row",
+          observation.usage.map(({ task }) => task)
         ),
       };
     }

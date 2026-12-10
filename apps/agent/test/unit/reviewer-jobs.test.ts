@@ -47,6 +47,7 @@ interface ToolShape {
   readonly ownerTurnOnly?: true;
   readonly outsideDestinations?: readonly string[];
   readonly sendsOnlyBoundedValues?: boolean;
+  readonly readUrl?: string;
   readonly followUp?: FollowUpCall;
   readonly ownerValuesNeeded?: DecidingArguments;
   readonly storesText?: string;
@@ -81,6 +82,10 @@ const toolOf = (shape: ToolShape): AgentTool => ({
   ...(shape.ownerTurnOnly === undefined ? {} : { ownerTurnOnly: true }),
   outsideDestinationsOf: () => shape.outsideDestinations ?? [],
   sendsOnlyBoundedValues: () => shape.sendsOnlyBoundedValues ?? false,
+  readUrlOf: () =>
+    shape.readUrl === undefined
+      ? undefined
+      : { url: shape.readUrl, asksWhenNotFound: true },
   followUpOf: () => Option.fromNullishOr(shape.followUp),
   ownerValuesNeededOf: () =>
     shape.ownerValuesNeeded === undefined
@@ -95,6 +100,7 @@ interface TurnShape {
   readonly trust?: "owner" | "untrusted";
   readonly approvalMode?: ApprovalMode;
   readonly ownerWords?: string | undefined;
+  readonly foundUrls?: readonly string[];
 }
 
 const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
@@ -103,6 +109,7 @@ const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
     current: () => trust,
     change: () => Option.none(),
     sourceConnections: () => [],
+    isFoundUrl: (url) => (turn.foundUrls ?? []).includes(url),
     ownerWords: () => Option.fromNullishOr(words),
     gotUntrustedFileText: () => false,
     readToolResults: () => {},
@@ -174,6 +181,18 @@ const gatePaths: readonly GatePath[] = [
     turn: { trust: "untrusted" },
     gate: "RunBoundedRead",
     settled: "RunBoundedRead",
+    jobs: [],
+  },
+  {
+    name: "a read of a found URL under the source rule",
+    tool: {
+      callClass: "Read",
+      outsideDestinations: ["page:a.example"],
+      readUrl: "https://a.example/menu",
+    },
+    turn: { trust: "untrusted", foundUrls: ["https://a.example/menu"] },
+    gate: "RunFoundUrl",
+    settled: "RunFoundUrl",
     jobs: [],
   },
   {
@@ -387,6 +406,7 @@ const decisionTags = Object.keys({
   Run: true,
   RunInOwnerWords: true,
   RunBoundedRead: true,
+  RunFoundUrl: true,
   RunGranted: true,
   RunUndoableChange: true,
   RunFollowUp: true,
@@ -429,6 +449,7 @@ describe("the gate paths that call the reviewer", () => {
           input,
           readOutsideText: turn?.trust === "untrusted",
           sourceConnections: [],
+          isFoundUrl: turnGate.trust.isFoundUrl,
           approvalMode: turnGate.approvalMode,
           ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
         })._tag

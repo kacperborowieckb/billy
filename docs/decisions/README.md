@@ -49,3 +49,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0108: A Background Job is a Workflow of Job Turns, and each change that it proposes waits for the Owner](0108-background-job.md)
 - [0109: A Trigger checks a source with code and no model, and one tap approves what it reads](0109-trigger.md)
 - [0110: Web Search ships with the provider Exa](0110-web-search-ships-exa.md)
+- [0111: Billy reads a page through Browser Run, and only a found URL is read with no tap after outside text](0111-page-read-and-found-url.md)

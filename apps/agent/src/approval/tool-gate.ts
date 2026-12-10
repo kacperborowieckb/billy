@@ -9,9 +9,15 @@ import { makeProposalToolName } from "./proposal-tool-names.ts";
 import { holdsTextOutsideOwnerWords } from "./standing-instruction.ts";
 import type { StandingInstruction } from "./standing-instruction.ts";
 
+export interface ReadUrl {
+  readonly url: string;
+  readonly asksWhenNotFound: boolean;
+}
+
 export interface GatedTool extends CallClassified {
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
+  readonly readUrlOf: (input: unknown) => ReadUrl | undefined;
   readonly storesStandingInstruction: (
     input: unknown
   ) => StandingInstruction | undefined;
@@ -39,6 +45,7 @@ export interface GatedCall {
   readonly input: unknown;
   readonly readOutsideText: boolean;
   readonly sourceConnections: readonly string[];
+  readonly isFoundUrl: (url: string) => boolean;
   readonly approvalMode: ApprovalMode;
   readonly ownerWords?: string | undefined;
 }
@@ -47,6 +54,7 @@ export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunInOwnerWords"; readonly ownerWords?: string }
   | { readonly _tag: "RunBoundedRead" }
+  | { readonly _tag: "RunFoundUrl" }
   | { readonly _tag: "RunGranted" }
   | { readonly _tag: "RunUndoableChange"; readonly ownerWords?: string }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
@@ -67,6 +75,7 @@ export const untappedPaths = [
   "undoable_change",
   "auto_review",
   "bounded_read",
+  "found_url",
   "follow_up",
   "owner_words",
   "grant",
@@ -79,6 +88,7 @@ const untappedPathOfDecision: Readonly<
 > = {
   Run: "call_class",
   RunBoundedRead: "bounded_read",
+  RunFoundUrl: "found_url",
   RunGranted: "grant",
   RunUndoableChange: "undoable_change",
   RunFollowUp: "follow_up",
@@ -301,6 +311,33 @@ const untrustedDataElsewhereDecision = (
     : callToAnotherConnectionWithoutOwner;
 };
 
+export const urlNotFoundWithoutOwnerReason =
+  "This run read text from outside, and this URL is not in the words of the Owner or in a search or page result of this run. A URL that you write can carry data, so this read waits for the Owner's tap. This run cannot ask the Owner, so the page was not read. Do not try it again. Tell the Owner in your message which page you would read.";
+
+const runFoundUrl: SettledGateDecision = { _tag: "RunFoundUrl" };
+
+const urlNotFoundWithoutOwner: SettledGateDecision = {
+  _tag: "Deny",
+  reason: urlNotFoundWithoutOwnerReason,
+  code: "url_not_found",
+};
+
+const readUrlDecisionOf = (
+  { tool, input, readOutsideText, isFoundUrl, approvalMode }: GatedCall,
+  callClass: CallClass
+): SettledGateDecision | undefined => {
+  const readUrl = callClass === "Read" ? tool.readUrlOf(input) : undefined;
+  if (!readOutsideText || readUrl === undefined) {
+    return undefined;
+  }
+  if (isFoundUrl(readUrl.url)) {
+    return runFoundUrl;
+  }
+  return readUrl.asksWhenNotFound && approvalMode === "AskOwner"
+    ? askOwner
+    : urlNotFoundWithoutOwner;
+};
+
 const outsideOwnerTurn = ({ tool, ownerWords, approvalMode }: GatedCall) =>
   tool.ownerTurnOnly === true &&
   (ownerWords === undefined || approvalMode !== "AskOwner");
@@ -312,6 +349,10 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   const callClass = call.tool.callClassOf(call.input);
   if (call.approvalMode !== "AskOwner" && writesOutside(call, callClass)) {
     return unattendedOutsideWriteDecision(call);
+  }
+  const readUrlDecision = readUrlDecisionOf(call, callClass);
+  if (readUrlDecision !== undefined) {
+    return readUrlDecision;
   }
   if (callClass !== "Blocked" && sendsOutsideTextElsewhere(call)) {
     return untrustedDataElsewhereDecision(call, callClass);

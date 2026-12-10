@@ -18,6 +18,7 @@ import type {
   SeedResponse,
 } from "./eval-contract.ts";
 import { EvalWorkerVarsSchema } from "./eval-contract.ts";
+import { evalPageReader } from "./eval-pages.ts";
 import { evalWebSearch } from "./eval-web-search.ts";
 import { observeOwnerState, seedOwnerState } from "./owner-state.ts";
 
@@ -30,9 +31,10 @@ const evalBehaviorOf = (env: Env): BehaviorConfig => {
 };
 
 const evalTurnServices = (env: Env, ownerId: OwnerId) =>
-  Layer.merge(
+  Layer.mergeAll(
     liveTurnServices(env, ownerId),
-    evalWebSearch(env.WEB_SEARCH_PROVIDER)
+    evalWebSearch(env.WEB_SEARCH_PROVIDER),
+    evalPageReader
   );
 
 export class EvalPersonalAgent extends PersonalAgent {

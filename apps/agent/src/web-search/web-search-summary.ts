@@ -1,14 +1,9 @@
+import { withVisibleCharacters } from "../approval/visible-characters.ts";
 import { webSearchProviders } from "../personal-agent/storage-values.ts";
 import type { WebSearchProvider } from "../personal-agent/storage-values.ts";
 
-const charactersThatTheOwnerCannotSee =
-  /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u{2800}]|(?! )\p{Zs}/gu;
-
-const escaped = (character: string) =>
-  `\\u{${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}}`;
-
 const quotedQuery = (query: string) =>
-  JSON.stringify(query).replaceAll(charactersThatTheOwnerCannotSee, escaped);
+  withVisibleCharacters(JSON.stringify(query));
 
 const summaryOpening = "Web search with";
 

@@ -30,6 +30,8 @@ import {
   searchNotesTool,
   searchNotesToolName,
 } from "../notes/search-notes-tool.ts";
+import { readPageToolName } from "../page-read/page-read-names.ts";
+import { readPageTool } from "../page-read/read-page-tool.ts";
 import { mcpToolServicesOf } from "../personal-agent/mcp-tool-services-of.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
@@ -155,6 +157,7 @@ const outsideReadToolsOf = (
   const mcpServices = mcpToolServicesOf(services);
   return {
     [searchWebToolName]: searchWebTool(services, eventId),
+    [readPageToolName]: readPageTool(services, eventId, "Deny"),
     [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),
     [callMcpToolToolName]: readCallsOnly(
       callMcpToolTool(mcpServices, eventId, "SideSession")

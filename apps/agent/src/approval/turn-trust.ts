@@ -4,6 +4,7 @@ import { Option } from "effect";
 import { holdsUntrustedFileText } from "../file/file-text.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { foundUrlsOfResults, isFoundAmong, urlsInText } from "./found-urls.ts";
 import {
   mergedSourceConnections,
   sourceConnectionsOfResults,
@@ -23,6 +24,7 @@ export interface TurnTrust {
   readonly sourceConnections: () => readonly string[];
   readonly gotUntrustedFileText: () => boolean;
   readonly ownerWords: () => Option.Option<string>;
+  readonly isFoundUrl: (url: string) => boolean;
   readonly readToolResults: (results: readonly ToolResultOfTurn[]) => void;
 }
 
@@ -53,6 +55,10 @@ const turnTrust = (
 ): TurnTrust => {
   let change = Option.none<TrustLevelChange>();
   let { sourceConnections, gotUntrustedFileText } = start;
+  let foundUrls: readonly string[] = Option.match(start.ownerWords, {
+    onNone: () => [],
+    onSome: urlsInText,
+  });
   const readToolResults = (results: readonly ToolResultOfTurn[]) => {
     gotUntrustedFileText ||= results.some(({ output }) =>
       holdsUntrustedFileText(output)
@@ -64,6 +70,7 @@ const turnTrust = (
       sourceConnections,
       sourceConnectionsOfResults(results),
     ]);
+    foundUrls = [...foundUrls, ...foundUrlsOfResults(results)];
     if (start.trustLevel === "owner" && Option.isNone(change)) {
       change = untrustedChangeOf(results);
     }
@@ -75,6 +82,7 @@ const turnTrust = (
     sourceConnections: () => (gotUntrustedFileText ? [] : sourceConnections),
     gotUntrustedFileText: () => gotUntrustedFileText,
     ownerWords: () => start.ownerWords,
+    isFoundUrl: (url) => isFoundAmong(url, foundUrls),
     readToolResults,
   };
 };

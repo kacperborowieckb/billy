@@ -206,6 +206,7 @@ describe("the tools of a Scheduled Task Turn", () => {
       "list_schedules",
       "make_proposal",
       "read_file",
+      "read_page",
       "search_notes",
       "search_web",
     ]);

@@ -28,6 +28,8 @@ import {
   retiredAllowRuleEndReasons,
   sendFailureKinds,
   turnModelTasks,
+  pageReadFailureReasons,
+  pageReadStatuses,
   webSearchFailureReasons,
   webSearchProviders,
   webSearchStatuses,
@@ -313,6 +315,13 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     status: Schema.Literals(webSearchStatuses),
     reason: Schema.optionalKey(Schema.Literals(webSearchFailureReasons)),
     resultCount: Schema.Int,
+  },
+  PageRead: {
+    eventId: IdText,
+    host: ContentText,
+    status: Schema.Literals(pageReadStatuses),
+    reason: Schema.optionalKey(Schema.Literals(pageReadFailureReasons)),
+    characterCount: Schema.Int,
   },
   McpConnectionAdded: {
     eventId: IdText,

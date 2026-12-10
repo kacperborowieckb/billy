@@ -694,12 +694,14 @@
         "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf). Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
         "A tool can give a code card for an input (codeCardOf: one line, the full details, and the labels of the approve and reject buttons); a gate Pending Approval then stores the line as owner_summary, the details as owner_details, and the labels as answer_labels, Telegram and the app show the labels in place of Approve and Reject, and Details sends the details text in place of the frozen input.",
         "An approval_status row of the Conversation starts with \"(Card status that code wrote, not you:\" (approval-status-row), and the system prompt says that card statuses and Receipt lines are code text that the model never repeats, claims, or apologizes for.",
-        "A tool names where a call of it sends data outside (call_mcp_tool names its Connection, search_web names the fixed destination web-search, and a call that code refuses names none).",
+        "A tool names where a call of it sends data outside (call_mcp_tool names its Connection, search_web names the fixed destination web-search, read_page names page:<host>, and a call that code refuses names none).",
         "In a run that read outside text, a call that is not blocked and sends data to a destination that is not a source asks the Owner, also a read call, before any review, and a Turn that cannot ask denies it (decision 0040).",
         "A read call whose tool says that it sends only Bounded values is the exception: it runs in every Turn (RunBoundedRead, decision 0073), and its untapped_call data point has the path bounded_read.",
+        "A read call whose tool names the URL that it reads (readUrlOf, only read_page) follows the found-URL rule in place of the source rule after outside text: a Found URL runs (RunFoundUrl, path found_url), and another URL asks the Owner, also when its host is a source, or is denied with url_not_found where the tool or the Turn cannot ask (decision 0111).",
+        "The Turn trust keeps the Found URLs of the run: the URLs of the Owner words and of each search_web and read_page result (approval/found-urls), and the gate gets isFoundUrl.",
         "The gate tells the tool that the call runs as a bounded read (ToolCall boundedRead); call_mcp_tool writes boundedRead in its output, and its declared result sources give no Connection for it, so a bounded read makes no Source Connection in the run or in the stored rows (decision 0093).",
         "The source Connections of a Turn are those of the Conversation rows of its request or of its Run block, and those that a tool declares for each of its results that hold Untrusted Content.",
-        "A tool declares them as a function from the input that matches its input schema, and from the output (call_mcp_tool gives its Connection, find_mcp_tools gives its Connection, or each Connection with a definition that is not pinned, and search_web gives the destination web-search); a tool with no declaration gives none.",
+        "A tool declares them as a function from the input that matches its input schema, and from the output (call_mcp_tool gives its Connection, find_mcp_tools gives its Connection, or each Connection with a definition that is not pinned, search_web gives the destination web-search, and read_page gives page:<host of the final URL>); a tool with no declaration gives none.",
         "Every call with the Owner tap BeforeEveryRun asks the Owner.",
         "Next to the class, a tool declares where a call sends data and whether it stores a Standing Instruction (storesStandingInstruction defaults to no, and the model cannot set it); a test requires the class Undoable for each local change with an inverse and a higher class for each other one.",
         "In each run an Undoable call that is no follow-up and needs no Owner words runs (RunUndoableChange) with no Pending Approval and no review, also a service write after the source rule (#689).",
@@ -804,6 +806,7 @@
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/decisions/0108-background-job.md",
+        "docs/decisions/0111-page-read-and-found-url.md",
         "docs/areas/background-jobs.md"
       ]
     },
@@ -945,6 +948,24 @@
       ]
     },
     {
+      "id": "page-read",
+      "purpose": [
+        "Page read: the read_page tool and the PageReader service, the only module that calls the Browser Run binding BROWSER.",
+        "The live layer calls the quick action markdown with the URL, a navigation timeout, and bestAttempt, and gives the Markdown, the final URL, and the browser time of X-Browser-Ms-Used, or a failure with a fixed reason, with a timeout and no retry.",
+        "The tool is read, names the destination page:<host>, declares the URL that it reads for the found-URL rule, declares the host of the final URL as the source of a result with page text, writes the Approval line Read <host>: <url> with each hidden character shown, and marks every string of a result as Untrusted Content.",
+        "It cuts the Markdown at pageReadMaxCharacters with a truncated flag, gives one fixed text for a failed or empty read, appends one PageRead Journal Entry for each sent read (a failed Journal write is logged and keeps the outcome), and writes one page_read Usage row from the browser time.",
+        "page-read-trace removes the URL and the page text from what a Trace stores.",
+        "The Owner message, Scheduled Task, Proactive, Trigger, and Job Turn tool sets have the tool; the Job Turn tool set denies a URL that is not found."
+      ],
+      "roots": ["apps/agent/src/page-read"],
+      "docs": [
+        "docs/areas/mcp-connections.md",
+        "docs/areas/approvals-and-trust.md",
+        "docs/areas/conversation-and-turns.md",
+        "docs/decisions/0111-page-read-and-found-url.md"
+      ]
+    },
+    {
       "id": "tracing",
       "purpose": [
         "The Trace and the Operator metrics of a Turn.",
@@ -961,7 +982,7 @@
         "replayTurn builds the exact request from the versions and rows, checks each hash, and reports a part that is missing, changed, or removed by Forget.",
         "Retention deletes, once a day on the fireDueSchedules alarm, the Traces and compacted Conversation rows older than traceRetentionDays and the stored versions that are not current and have no Trace, and a storage trigger refuses every update and a delete of a Trace newer than 7 days.",
         "It holds private content, so it stays with the Owner.",
-        "It holds no query and no result text of a Web Search: the web-search primitive writes the traced form of a search_web call and of an Approval line (decision 0051).",
+        "It holds no query and no result text of a Web Search, and no URL path, query string, or page text of a Page read: tracing/read-tool-trace applies the traced form that the web-search and page-read primitives declare for a call, a tool result, and an Approval line (decisions 0051 and 0111).",
         "The Operator metrics are one Analytics Engine data point for each Turn, Reminder, skipped Scheduled Task, and refused request.",
         "A data point for an Event has the Event id as its fifth blob.",
         "A reply Turn, Scheduled Task Turn, or proactive Turn records its outcome (reply, silent, or reaction with its emoji and the requested emoji when code replaced it, or null when the model failed) and the refused outcome tools in its Trace, and a turn data point has the outcome kind as its sixth blob, the result silent for a silent Turn, and the result reacted for a delivered reaction.",

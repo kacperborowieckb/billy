@@ -53,6 +53,7 @@ import {
   fakeToolApprovalExpiryMillis,
   fakeTranscription,
   fakeTraceRetention,
+  fakePageReaderLayer,
   fakeWebSearchLayer,
   testTypingRepeatMillis,
 } from "./fakes.ts";
@@ -108,6 +109,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
           });
     }).pipe(Layer.provide(fakeModelProvider)),
     fakeWebSearchLayer,
+    fakePageReaderLayer,
     Layer.succeed(ToolPlacement, placedAsInTest)
   );
 

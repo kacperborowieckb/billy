@@ -15,6 +15,7 @@ import type { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { sumUsage } from "../model-gateway/usage-ledger.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { ValueSourceLog } from "../model-gateway/value-source-log.ts";
+import { tracedToolCallOf } from "../tracing/outside-read-traces.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import type { TracedRequestRecord } from "../tracing/traced-request.ts";
 import type {
@@ -23,7 +24,6 @@ import type {
   ScheduledTaskTurnTrace,
   TriggerTurnTrace,
 } from "../tracing/turn-trace.ts";
-import { tracedToolCallOf } from "../web-search/web-search-trace.ts";
 import type {
   InboxEvent,
   ScheduleFiredEvent,

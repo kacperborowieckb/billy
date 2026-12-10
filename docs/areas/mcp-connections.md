@@ -164,9 +164,9 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Source Connections
 
-- Each tool declares where a call sends data outside, from its checked input. `call_mcp_tool` names the Connection of the call. `search_web` names `web-search`. No other tool names a destination.
+- Each tool declares where a call sends data outside, from its checked input. `call_mcp_tool` names the Connection of the call. `search_web` names `web-search`. `read_page` names `page:<host>`. No other tool names a destination.
 - A call that code refuses before the server sends nothing, so it names no destination. `find_mcp_tools` and `connect_mcp_server` name no destination.
-- A destination becomes a source of a request when it gave Untrusted Content to it: a `call_mcp_tool` result inside the marker (also an error text of the server), a `find_mcp_tools` definition that is not pinned, or a `search_web` result. Code reads the id from the checked input of the call, never from text of the server or of the model.
+- A destination becomes a source of a request when it gave Untrusted Content to it: a `call_mcp_tool` result inside the marker (also an error text of the server), a `find_mcp_tools` definition that is not pinned, a `search_web` result, or a `read_page` result with page text (the host of its final URL). Code reads the id from the checked input of the call, never from text of the server or of the model; for a page, from the final URL that Browser Run gave.
 - A result of a bounded read makes no source ([approvals-and-trust.md](approvals-and-trust.md), [0093](../decisions/0093-bounded-read-adds-no-source.md)).
 - The sources of a Turn are the sources of the rows that its request sends or its Run block quotes, and of the tool results of the Turn. They only grow in a Turn.
 - **Stored.** Each Conversation row has the column `source_connections`. The reply of a run and a Write-back hold the sources of that run. The Summary of a Compaction holds the sources of each row that it read. Each other row holds none.
@@ -178,14 +178,14 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`.
 - A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)).
 - The rule comes after the Grant check and before the Lasting card job of Auto-review. The card job never sees such a call. The Grant text job can see it first, when a live Grant can cover it ([approvals-and-trust.md](approvals-and-trust.md#grants)).
-- A call to a source runs by its call class and its Owner tap.
+- A call to a source runs by its call class and its Owner tap. `read_page` is the exception: after outside text it runs with no tap only for a Found URL ([Page read](#page-read)).
 - A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later call with a text to it still follows this rule.
 - An `owner` Turn can call each Connection by the call class and the Owner tap of each call until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.
 - After the Owner approves a call to a destination, that destination is a source of the reply Turn and of the later Turns that send its rows.
 
 ## Side Sessions
 
-- A Scheduled Task Turn and a Proactive Turn have `find_mcp_tools`, `call_mcp_tool`, and `search_web`.
+- A Scheduled Task Turn, a Proactive Turn, and a Trigger Turn have `find_mcp_tools`, `call_mcp_tool`, `search_web`, and `read_page`.
 - A `read` call runs by the destination rule, also for a tool that no profile lists.
 - A call that is not `read` never runs without a tap. It becomes a Proposal or is denied ([proposals.md](proposals.md)).
 - A Connection that is not `ready` returns its state to the model as a tool failure. The Turn continues and sends its message.
@@ -300,6 +300,28 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - **Records.** Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed`. When the Journal write fails, code logs the error and keeps the outcome.
 - No Journal Entry, Trace, log line, or metric holds the query or the result text. A Trace keeps the call with a removal mark in place of the query, and the provider and the result count in place of the results. Code removes the query from an Approval line in the tail of a Trace.
 - These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). No prompt rule or code check enforces this yet (see Known limits). The reply follows the rules of each reply.
+
+## Page read
+
+[Decision 0111](../decisions/0111-page-read-and-found-url.md).
+
+- `read_page` is our own tool, with the same wrapper and gate as each other tool. Its call class is `Read`. Its input is one URL: `http` or `https`, at most 2,048 characters, no white space, and no user name or password.
+- The Owner message Turn, the Side Session (Scheduled Task, Proactive, and Trigger Turns), and the Job Turn have the tool.
+- One module, `PageReader`, calls the Browser Run quick action `/markdown` on the Worker binding `BROWSER` (`env.BROWSER.quickAction("markdown", ...)`), for static and JavaScript pages. It waits for `networkidle2` with the navigation timeout `pageNavigationTimeoutMillis` (20 seconds) and `bestAttempt`. Code stops the read after `pageReadTimeoutMillis` (30 seconds). There is no retry and no plain `fetch()` path. Browser Run always signs its requests as a bot, and its IP address cannot be changed.
+- **Output.** The Markdown cut at `pageReadMaxCharacters` (20,000) with a `truncated` flag, the final URL, and the character count before the cut. The URL and the Markdown are inside the Untrusted Content markers.
+- **Failure.** HTTP 403 of the page or a bot challenge is `blocked`, HTTP 429 is `rate_limited`, another status of 400 or more is `page_error`, and code also has `timed_out`, `request_failed`, `invalid_response`, and `binding_unavailable`. A page with only white space is `empty`. For each of them the model gets one fixed text: tell the Owner that the page could not be read, and never answer as if it was read. A failed or empty read gives no source.
+- **Destination.** Each call names `page:<host>` for the host of its URL. A catalog id cannot hold `:`, so this id is never a Connection. A result with page text makes `page:<host of the final URL>` a source.
+- **Found URL.** A URL is found when its exact string is in the Owner words of the Turn, or in a `search_web` or `read_page` result of the same run. Code finds URLs in a text by their shape (`http://` or `https://` up to white space, `<`, `>`, a quote, or a backtick). A found URL also counts with its closing punctuation (`.,;:!?)]}*_`) removed. A shorter part of a URL, a changed character, or an added path or query string is not found. Text of a forwarded message, a Note, an MCP result, and a tool input finds no URL.
+- **The gate.** In a run that read no outside text, any URL is read with no tap. In a run that read outside text:
+  - a found URL is read with no tap (gate decision `RunFoundUrl`, metric path `found_url`);
+  - a URL that is not found asks with the card `Read <host>: <url>` in an Owner message Turn, also when its host is a source. A character that the Owner cannot see is written as its code point;
+  - a Side Session and a Job Turn deny such a call (denial code `url_not_found`).
+- An approved read runs once.
+- **Usage.** Each read that Browser Run answered with `X-Browser-Ms-Used` writes one Usage row with the task `page_read`, no model id, no tokens, the Event id of the Turn, and the cost of that time at `browserRunHourCostUsd` (0.09 USD for each hour). A failed read with the header writes the row too. A read with no header writes no row. The [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) counts the row.
+- **Records.** Each read that code sends appends one `PageRead` Journal Entry: the Event id, the host (a content field), the status (`ok`, `empty`, or `failed` with a fixed reason), and the character count. When the Journal write fails, code logs the error and keeps the outcome.
+- No Journal Entry, Trace, log line, or metric holds the path or the query string of a URL, or the page text. A Trace keeps the call with the host and a removal mark in place of the URL, and the status and the character count in place of the result. Code removes the URL from an Approval line `Read <host>: <url>` in the tail of a Trace. These rules cover only records about a read; the reply and the Owner words follow their own rules.
+- **Storage.** The storage manifest has the `BROWSER` binding and the external store `page-host-logs` with `keep`. The Forget reply names the logs of the websites of the pages that Billy read.
+- No Script page binding: `run_script` gets no page source.
 
 ## Connect
 
@@ -429,6 +451,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - `notion-update-sidebar-tabs` can remove tabs and shortcuts. It has no `deletion` mark, so a server that marks it not destructive makes it `change`. The draft shows that change.
 - The Owner Summary and the `server_question` column of `pending_approvals` hold server text. A Forget redacts both in each Pending Approval of its plan ([storage-and-forget.md](storage-and-forget.md#the-forget-executor)). The MCP Hub stores neither.
 - The search provider sees each query, also one that an instruction made. AI Gateway logs of the Operator can keep the query. A Trace whose tail held a search has a tail that differs from what was sent, so a replay reports the tail as changed. No test calls a real provider.
+- A page lists URLs, and the model chooses one. A read of a found URL tells the page author which one, also when an instruction made the choice, and a chain of pages can ask for a choice on each page. The server of a page sees each read and its URL. A client-side redirect can leave the final URL, and so the source, on the first host ([0111](../decisions/0111-page-read-and-found-url.md)).
 
 - The undo of a service write cannot see a later change of the item in the service. It removes a calendar event also after the Owner or a guest changed it.
 - An undo of a created event with guests runs with no button, and Google can email the guests about the delete.

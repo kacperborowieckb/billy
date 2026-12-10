@@ -64,6 +64,7 @@ describe("the denied call data point", () => {
         current: () => "owner",
         change: () => Option.none(),
         sourceConnections: () => [],
+        isFoundUrl: () => false,
         ownerWords: () => Option.none(),
         gotUntrustedFileText: () => false,
         readToolResults: () => {},
