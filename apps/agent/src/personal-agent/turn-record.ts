@@ -21,9 +21,14 @@ import type {
   ProactiveTurnTrace,
   ReplyTurnTrace,
   ScheduledTaskTurnTrace,
+  TriggerTurnTrace,
 } from "../tracing/turn-trace.ts";
 import { tracedToolCallOf } from "../web-search/web-search-trace.ts";
-import type { InboxEvent, ScheduleFiredEvent } from "./inbox.ts";
+import type {
+  InboxEvent,
+  ScheduleFiredEvent,
+  TriggerFiredEvent,
+} from "./inbox.ts";
 import type { OutcomeKind } from "./storage-values.ts";
 
 export type ModelFailure = ModelUnavailable | StepLimitReached;
@@ -300,6 +305,27 @@ export const scheduledTaskTraceOf = ({
     input.outcome._tag === "Replied"
       ? "scheduled_task_replied"
       : "scheduled_task_failed",
+});
+
+interface TriggerTraceInput extends ModelTraceInput {
+  readonly event: TriggerFiredEvent;
+  readonly triggerId: string;
+  readonly version: number;
+}
+
+export const triggerTraceOf = ({
+  event,
+  triggerId,
+  version,
+  ...input
+}: TriggerTraceInput): TriggerTurnTrace => ({
+  ...modelTraceOf(input),
+  eventId: event.eventId,
+  task: "trigger",
+  triggerId,
+  version,
+  result:
+    input.outcome._tag === "Replied" ? "trigger_replied" : "trigger_failed",
 });
 
 interface ProactiveTraceInput extends ModelTraceInput {

@@ -27,6 +27,7 @@ export default defineConfig({
     "./src/file/file-schema.ts",
     "./src/code-mode/script-run-reads-schema.ts",
     "./src/background-job/background-job-schema.ts",
+    "./src/trigger/trigger-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

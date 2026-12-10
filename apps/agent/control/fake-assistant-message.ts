@@ -62,6 +62,12 @@ import {
   fakeTimeZoneMessage,
   isFakeTimeZoneMessage,
 } from "./fake-time-zone.ts";
+import {
+  fakeTriggerRunMessage,
+  fakeWatchMessage,
+  isFakeTriggerRun,
+  isFakeWatchRequest,
+} from "./fake-trigger.ts";
 import { fakeUndoMessage, isFakeUndoRequest } from "./fake-undo.ts";
 import {
   fakeWebSearchMessage,
@@ -188,16 +194,31 @@ const fakeRecallForgetOrFileMessage = (
     : fakeRecallOrForgetMessage(request, toolResult);
 
 const isFakeRoutineRecallOrForget = (request: string) =>
-  isFakeRoutineMessage(request) || isFakeRecallForgetOrFile(request);
+  isFakeWatchRequest(request) ||
+  isFakeRoutineMessage(request) ||
+  isFakeRecallForgetOrFile(request);
 
 const fakeRoutineRecallOrForgetMessage = (
   request: string,
   toolResult: string | undefined,
   systemText: string
-) =>
-  isFakeRoutineMessage(request)
+) => {
+  if (isFakeWatchRequest(request)) {
+    return fakeWatchMessage(request, toolResult);
+  }
+  return isFakeRoutineMessage(request)
     ? fakeRoutineMessage(request, toolResult, systemText)
     : fakeRecallForgetOrFileMessage(request, toolResult);
+};
+
+const fakeTriggerOrScheduledTaskMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) =>
+  isFakeTriggerRun(systemText)
+    ? fakeTriggerRunMessage(systemText)
+    : fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
 
 export const fakeAssistantMessage = (
   ownerText: string,
@@ -208,7 +229,7 @@ export const fakeAssistantMessage = (
     return fakeProactiveTurnMessage(ownerText, toolResult, systemText);
   }
   if (systemText.includes(scheduledTaskMarker)) {
-    return fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
+    return fakeTriggerOrScheduledTaskMessage(ownerText, toolResult, systemText);
   }
   const request = withoutBurstLabel(ownerText);
   if (isFakeNotionMessage(request)) {

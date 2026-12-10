@@ -86,6 +86,7 @@ import {
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
 import type { StyleLearning } from "../style-writer/style-learning.ts";
+import type { Triggers } from "../trigger/triggers.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
@@ -98,6 +99,7 @@ import { runScriptToolOf } from "./run-script-tool-of.ts";
 import type { ScriptRunServices } from "./run-script-tool-of.ts";
 import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
+import { triggersToolOf } from "./triggers-tool-of.ts";
 
 export interface OwnerMessageToolServices
   extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
@@ -119,6 +121,7 @@ export interface OwnerMessageToolServices
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly triggers: Triggers["Service"];
   readonly mcp: Omit<
     McpToolServices,
     | "behavior"
@@ -159,6 +162,7 @@ const callToolsOf = (
     forgetPlans: _forgetPlans,
     forgetExecutor: _forgetExecutor,
     backgroundJobs: _backgroundJobs,
+    triggers: _triggers,
     grants: _grants,
     outbox,
     files,
@@ -365,6 +369,7 @@ export const mainConversationTools = (
     [reactToolName]: reactTool,
     ...forgetToolOf({ answeredBurst, ...scope }, services),
     ...runScriptToolOf(scope.eventId, services),
+    ...triggersToolOf(scope, services),
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,
       catalog: services.mcp.catalog,

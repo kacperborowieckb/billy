@@ -13,6 +13,7 @@ import {
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { checkWokenTriggers } from "../trigger/trigger-checks.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
@@ -35,6 +36,7 @@ import type { CompactionResult } from "./compaction.ts";
 import { connectedProactivePreparation } from "./connected-proactive-section.ts";
 import { fail, failWithNotice } from "./delivery.ts";
 import { handleFiredSchedule } from "./fired-schedule.ts";
+import { handleFiredTrigger } from "./fired-trigger.ts";
 import { Inbox } from "./inbox.ts";
 import { mainConversationInstructions } from "./main-conversation-instructions.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
@@ -322,6 +324,12 @@ export const takeTurn = (
     for (const event of events) {
       if (event._tag === "ScheduleFired" && stillPending.has(event.eventId)) {
         yield* handleFiredSchedule(ownerId, behavior, event);
+      }
+    }
+    yield* checkWokenTriggers(behavior);
+    for (const event of yield* inbox.pending) {
+      if (event._tag === "TriggerFired") {
+        yield* handleFiredTrigger(ownerId, behavior, event);
       }
     }
     yield* schedules.rearmWithoutFailing;

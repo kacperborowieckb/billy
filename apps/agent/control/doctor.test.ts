@@ -170,7 +170,7 @@ describe("doctor Hit Rate check", () => {
     expect(query).toContain("blob2 = 'none'");
     expect(query).toMatch(/ FORMAT JSON$/u);
     expect(query).toContain(
-      "blob6 IN ('reply', 'scheduled_task', 'proactive')"
+      "blob6 IN ('reply', 'scheduled_task', 'proactive', 'trigger')"
     );
     expect(query).toContain("INTERVAL '24' HOUR");
     expect(query).toContain("double9 >= 0 AND double9 <= 60");

@@ -30,7 +30,8 @@ const offeredToolsOf = Effect.fnUntraced(function* offeredToolsOf({
   if (
     (trace.task !== "reply" &&
       trace.task !== "scheduled_task" &&
-      trace.task !== "proactive") ||
+      trace.task !== "proactive" &&
+      trace.task !== "trigger") ||
     trace.request.kind !== "pointer"
   ) {
     return new Map<string, ReadonlySet<string>>();

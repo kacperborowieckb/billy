@@ -149,26 +149,30 @@ const budgetFold = Effect.fnUntraced(function* budgetFold(
   return Option.some({ ...fold, ...exceeded });
 });
 
-const quietHoursHold = Effect.fnUntraced(function* quietHoursHold(
-  behavior: GateBehavior,
-  timeZone: Option.Option<DateTime.TimeZone>
+export const quietHoursEnd = Effect.fnUntraced(function* quietHoursEnd(
+  behavior: Pick<GateBehavior, "defaultTimeZone" | "quietHours">
 ) {
+  const timeZone = yield* ownerTimeZone(behavior);
   if (Option.isNone(timeZone)) {
-    return Option.none<ProactiveGateDecision>();
+    return Option.none<DateTime.Utc>();
   }
   const preferences = yield* OwnerPreferences;
   const { quietHours } = yield* preferences.quietHours(behavior.quietHours);
-  const until = endOfQuietHours(
-    quietHours,
-    yield* DateTime.now,
-    timeZone.value
-  );
-  return Option.map(until, (end): ProactiveGateDecision => ({
-    _tag: "Hold",
-    until: end,
-    reason: "quiet_hours",
-  }));
+  return endOfQuietHours(quietHours, yield* DateTime.now, timeZone.value);
 });
+
+const quietHoursHold = (
+  behavior: Pick<GateBehavior, "defaultTimeZone" | "quietHours">
+) =>
+  quietHoursEnd(behavior).pipe(
+    Effect.map(
+      Option.map((until): ProactiveGateDecision => ({
+        _tag: "Hold",
+        until,
+        reason: "quiet_hours",
+      }))
+    )
+  );
 
 const sendBudgetFold = Effect.fnUntraced(function* sendBudgetFold(
   behavior: GateBehavior,
@@ -190,7 +194,7 @@ export const decideCheckIn = Effect.fnUntraced(function* decideCheckIn(
   behavior: GateBehavior
 ) {
   const timeZone = yield* ownerTimeZone(behavior);
-  const hold = yield* quietHoursHold(behavior, timeZone);
+  const hold = yield* quietHoursHold(behavior);
   if (Option.isSome(hold)) {
     return hold.value;
   }
@@ -204,7 +208,7 @@ export const decideCoaching = Effect.fnUntraced(function* decideCoaching(
   behavior: GateBehavior
 ) {
   const timeZone = yield* ownerTimeZone(behavior);
-  const hold = yield* quietHoursHold(behavior, timeZone);
+  const hold = yield* quietHoursHold(behavior);
   if (Option.isSome(hold)) {
     return hold.value;
   }
@@ -243,7 +247,7 @@ export const decideProactiveMessage = Effect.fnUntraced(
       } satisfies ProactiveGateDecision;
     }
     const timeZone = yield* ownerTimeZone(behavior);
-    const hold = yield* quietHoursHold(behavior, timeZone);
+    const hold = yield* quietHoursHold(behavior);
     if (Option.isSome(hold)) {
       return hold.value;
     }

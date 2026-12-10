@@ -39,6 +39,7 @@ import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
+import { Triggers } from "../trigger/triggers.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { BurstWait } from "./burst-wait.ts";
 import { StoredFormLimits } from "./conversation-stubs.ts";
@@ -96,6 +97,9 @@ export const personalAgentLayer = (
   const outbox = Outbox.layer.pipe(
     Layer.provide(Layer.mergeAll(journal, grants, schedules))
   );
+  const inbox = Inbox.layer.pipe(
+    Layer.provide(Layer.merge(journal, TurnProgress.layer))
+  );
   const fileObjects = FileObjects.layer(ownerId, fileBucket);
   const files = Files.layer(ownerId).pipe(Layer.provide(fileObjects));
   const backgroundJobs = BackgroundJobs.layer(ownerId).pipe(
@@ -117,7 +121,8 @@ export const personalAgentLayer = (
     forgetSteppedLayer,
     forgetExecutor,
     files,
-    Inbox.layer.pipe(Layer.provide(Layer.merge(journal, TurnProgress.layer))),
+    inbox,
+    Triggers.layer(ownerId).pipe(Layer.provide(inbox)),
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),
     Profile.layer(ownerId).pipe(Layer.provide(journal)),

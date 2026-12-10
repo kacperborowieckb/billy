@@ -629,7 +629,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching and the effort of the route, decision 0082).",
-        "The Model Tasks are reply, scheduled_task, proactive, eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), and style_writer (the writer of style rules, decision 0076).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), and style_writer (the writer of style rules, decision 0076).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -952,6 +952,7 @@
         "A skipped Scheduled Task has a record with the Schedule id, the due instant, the Budget, the spent cost in USD, and the message.",
         "It has no model fields.",
         "A Reminder delivery has a record with the Schedule id, the due instant, the text, and the result, and no model fields.",
+        "A Trigger check that fires or fails has a record with the task trigger_check and no model fields, and a Trigger Turn has a record with the task trigger.",
         "The records are in the Personal Agent SQLite.",
         "A model-answered record has the request pointer, the model settings, tool calls, the reviews of Auto-review with their job, the refused Stub replies, the reply or the error, Usage, and latency.",
         "The pointer holds hashes of the system text, the serialized tool definitions, and the Owner Context Block, the range and hash of the Conversation rows that the request sent, and in full only the tail (the Turn Context Block or Run block with the new input) with its hash.",
@@ -994,7 +995,9 @@
         "docs/areas/identity-and-voice.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0109-trigger.md",
+        "docs/areas/triggers.md"
       ]
     },
     {
@@ -1401,6 +1404,22 @@
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md"
+      ]
+    },
+    {
+      "id": "trigger",
+      "purpose": [
+        "A Trigger is a watch that the Owner approved: code checks the Owner's records with no model and one Trigger Turn tells the Owner about each new match (decision 0109).",
+        "The triggers tool (set_up, list) runs the condition Script once on the real data and makes the card; set_up is AlwaysAsk and refused with no Owner words, and the tap on Start activates the Trigger.",
+        "Database triggers on notes, files, and tracker_entries wake each Trigger that watches the record; checkWokenTriggers runs the stored Script by a stable id, writes one trigger_check Usage row for each Trigger and local day, and in one transaction stores the Fire keys, one fire, and one TriggerFired Event for each new key.",
+        "The Triggers store holds the Trigger, its version, the Fire keys of the last check, and the fires, runs one check at a time, and forgets a Trigger."
+      ],
+      "roots": ["apps/agent/src/trigger"],
+      "docs": [
+        "docs/decisions/0109-trigger.md",
+        "docs/areas/triggers.md",
+        "docs/decisions/0107-code-mode-and-read-only-compute.md",
+        "docs/areas/code-mode.md"
       ]
     }
   ]

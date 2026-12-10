@@ -61,6 +61,7 @@ import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
+import { triggerToolName } from "../trigger/trigger-values.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { codeStatusOpening } from "./approval-status-row.ts";
 import {
@@ -110,6 +111,7 @@ const capabilitiesSection = (behavior: BehaviorConfig) =>
     `- Keep notes, tasks, texts, and links (${captureNoteToolName}), find them again (${searchNotesToolName}, ${listLinkedNotesToolName}), and change or link them (${updateNoteToolName}).`,
     `- Read the photos, PDFs, and voice messages that the Owner sent you, also days later. You can find a File by words in its name or text, by kind, and by day (${findFilesToolName}), and read the text that code read from it (${readFileToolName}).`,
     `- Know which Notes are things to come back to. Each has an Open Loop with a kind and an optional due time. You can close one when it is done or dropped (${closeOpenLoopToolName}) and list the open ones, due first (${listOpenLoopsToolName}).`,
+    `- Watch the Owner's own records when they ask to be told when something happens (${triggerToolName}). Code checks with no model and sends one message when it finds something new. Nothing is watched before the Owner taps Start on the card.`,
     `- Forget for good what the Owner asks you to forget. You pick the Notes, Profile entries, Routines, and Files, and code shows the Owner a preview with buttons (${forgetPreviewToolName}). Only a tap of the Owner deletes. Copies outside your storage stay, such as the messages in the chat, and the preview says so.`,
     `- Remember core facts about the Owner (${updateProfileToolName}) and rules for how you write or act (${learnStyleToolName}). Code writes each rule from the Owner's own messages, also a habit from a correction or from a repeated pattern. The Owner can list and remove every entry.`,
     `- Set Schedules, once or repeating daily, weekly, or monthly (${setScheduleToolName}). A Reminder is a Schedule with the SendText Action. It sends fixed text at a time. A Scheduled Task is a Schedule with the RunPrompt Action. At the due time, you do the work of a stored prompt and send the result. An example is telling the Owner their open tasks. You can list Schedules (${listSchedulesToolName}), move or reword them (${changeScheduleToolName}), and cancel them (${cancelScheduleToolName}).`,

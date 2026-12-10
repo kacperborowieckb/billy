@@ -137,7 +137,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 
 - The Owner Preference `quiet_hours`, default 22:00 to 08:00 (Behavior Config `quietHours`). `start` and `end` are local `HH:mm`. The start is inside Quiet Hours and the end is not. A start after the end crosses midnight. A start equal to the end is refused.
 - The end of Quiet Hours is the next occurrence of the end time after now, so a daylight saving gap moves it to the next real instant.
-- Quiet Hours apply only to Proactive Messages and to the reminder before a card expires ([approvals-and-trust.md](approvals-and-trust.md)). Reminders and Scheduled Tasks that the Owner set still arrive.
+- Quiet Hours apply only to Proactive Messages, to Trigger messages ([Triggers](triggers.md#fire)), and to the reminder before a card expires ([approvals-and-trust.md](approvals-and-trust.md)). Reminders and Scheduled Tasks that the Owner set still arrive.
 - **`quiet_hours` tool.** No input reads the value, with its source (`owner` or `default`). Both `start` and `end` change it.
 - In the transaction of a change, an active Brief that repeats Daily at the old end moves to the new end. A Brief at another time stays.
 

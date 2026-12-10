@@ -15,6 +15,7 @@ import type { BurstWait } from "../personal-agent/burst-wait.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { traceRetentionAlarmAt } from "../tracing/trace-retention.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
+import { triggerAlarmAt } from "../trigger/trigger-alarm.ts";
 import { earliestOf } from "./outcome-alarm-queries.ts";
 import { promptOriginOf } from "./prompt-origin.ts";
 import { actionColumnOfTag, columnsOfAction } from "./schedule-action.ts";
@@ -92,6 +93,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     Effect.suspend(() => traceRetentionAlarmAt(database, traceRetention())),
     Effect.suspend(() => forgetStepsAlarmAt(database)),
     Effect.suspend(() => outboxAlarmAt(database)),
+    Effect.suspend(() => triggerAlarmAt(database)),
     Effect.suspend(() =>
       backgroundJobAlarmAt(database, endedJobDeleteDelayMillis())
     ),
@@ -362,3 +364,12 @@ export class Schedules extends Context.Service<
     alarmLimits: AlarmLimits = defaultAlarmLimits
   ) => Layer.effect(Schedules, makeSchedules(ownerId, clock, alarmLimits));
 }
+
+export const thenRearm = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  work.pipe(
+    Effect.tap(() =>
+      Schedules.pipe(
+        Effect.flatMap((schedules) => schedules.rearmWithoutFailing)
+      )
+    )
+  );

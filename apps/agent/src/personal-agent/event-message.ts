@@ -111,6 +111,7 @@ const textOf = (event: InboxEvent) =>
       `The Owner pressed ${answer} on the Approval ${pendingApprovalId}.`,
     UndoPressed: ({ receiptItemId }) =>
       `The Owner pressed Undo on the change ${receiptItemId}.`,
+    TriggerFired: ({ fireId }) => `A watch found a match. Fire id: ${fireId}.`,
   });
 
 export const eventMessage = (event: InboxEvent): ModelMessage => ({

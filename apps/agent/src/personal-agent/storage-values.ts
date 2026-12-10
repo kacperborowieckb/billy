@@ -3,6 +3,7 @@ export const eventKinds = [
   "ScheduleFired",
   "ApprovalAnswered",
   "UndoPressed",
+  "TriggerFired",
 ] as const;
 
 export { approvalAnswers } from "@repo/contracts/approval";
@@ -60,6 +61,7 @@ export const writeBackKinds = [
   "Schedule",
   "Check-in",
   "Coaching",
+  "Trigger",
 ] as const;
 
 export type WriteBackKind = (typeof writeBackKinds)[number];
@@ -108,6 +110,10 @@ export const turnResults = [
   "proactive_message_held",
   "proactive_message_folded",
   "proactive_message_skipped",
+  "trigger_replied",
+  "trigger_failed",
+  "trigger_check_fired",
+  "trigger_check_failed",
 ] as const;
 
 export const outcomeKinds = ["reply", "reaction", "silent"] as const;
@@ -137,13 +143,23 @@ export const modelTasks = [
   "auto_review",
   "style_writer",
   "background_job",
+  "trigger",
 ] as const;
 
-export const usageTasks = [...modelTasks, "script_run"] as const;
+export const usageTasks = [
+  ...modelTasks,
+  "script_run",
+  "trigger_check",
+] as const;
 
 export type UsageTask = (typeof usageTasks)[number];
 
-export const turnModelTasks = ["reply", "scheduled_task", "proactive"] as const;
+export const turnModelTasks = [
+  "reply",
+  "scheduled_task",
+  "proactive",
+  "trigger",
+] as const;
 
 export type TurnModelTask = (typeof turnModelTasks)[number];
 
@@ -240,7 +256,7 @@ export const pendingApprovalStates = [
 
 export type PendingApprovalState = (typeof pendingApprovalStates)[number];
 
-export const modelTurnTasks = ["reply", "scheduled_task", "proactive"] as const;
+export const modelTurnTasks = turnModelTasks;
 
 export type ModelTurnTask = (typeof modelTurnTasks)[number];
 

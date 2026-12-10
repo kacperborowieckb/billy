@@ -492,6 +492,7 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   undo_receipt_item: [
     { input: { itemId: "u1" }, reversal: "cannot be undone" },
   ],
+  triggers: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
 };
 
 const readTools = [

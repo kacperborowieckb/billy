@@ -103,6 +103,7 @@
         "auto_review": "reviewer",
         "style_writer": "secondary",
         "background_job": "secondary",
+        "trigger": "secondary",
       },
     },
     "MODEL_BILLING": "byok",

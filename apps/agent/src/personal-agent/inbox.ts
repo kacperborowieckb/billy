@@ -5,6 +5,7 @@ import {
   approvalAnsweredFields,
   ownerMessageFields,
   scheduleFiredFields,
+  triggerFiredFields,
   undoPressedFields,
 } from "../event.ts";
 import type {
@@ -12,11 +13,13 @@ import type {
   Event,
   OwnerMessage,
   ScheduleFired,
+  TriggerFired,
   UndoPressed,
 } from "../event.ts";
 import { files } from "../file/file-schema.ts";
 import { MessageFileSchema } from "../file/message-file.ts";
 import { Journal } from "../journal/journal.ts";
+import { triggerFires } from "../trigger/trigger-schema.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { makeBurstWaitQueries } from "./burst-wait.ts";
 import { ownWordsQueriesOf } from "./own-words.ts";
@@ -49,6 +52,10 @@ export const InboxEventSchema = Schema.TaggedUnion({
     ...undoPressedFields,
     ...inboxFields,
   },
+  TriggerFired: {
+    ...triggerFiredFields,
+    ...inboxFields,
+  },
 });
 
 export type InboxEvent = typeof InboxEventSchema.Type;
@@ -56,6 +63,8 @@ export type InboxEvent = typeof InboxEventSchema.Type;
 export type OwnerMessageEvent = Extract<InboxEvent, { _tag: "OwnerMessage" }>;
 
 export type ScheduleFiredEvent = Extract<InboxEvent, { _tag: "ScheduleFired" }>;
+
+export type TriggerFiredEvent = Extract<InboxEvent, { _tag: "TriggerFired" }>;
 
 export type ApprovalAnsweredEvent = Extract<
   InboxEvent,
@@ -65,6 +74,9 @@ export type ApprovalAnsweredEvent = Extract<
 export type UndoPressedEvent = Extract<InboxEvent, { _tag: "UndoPressed" }>;
 
 export type StoreResult = "stored" | "duplicate";
+
+const isNotHeld = (now: DateTime.Utc) =>
+  sql`NOT EXISTS (SELECT 1 FROM ${triggerFires} WHERE ${triggerFires.fireId} = ${inboxEvents.fireId} AND ${triggerFires.heldUntil} > ${DateTime.formatIso(now)})`;
 
 const decodeInboxEvent = Schema.decodeUnknownSync(InboxEventSchema);
 
@@ -102,7 +114,8 @@ const toJoinedInboxEvent = ({
   readonly files: typeof files.$inferSelect | null;
 }) => toInboxEvent(row, file);
 
-const hasOwnerPriority = (event: InboxEvent) => event._tag !== "ScheduleFired";
+const hasOwnerPriority = (event: InboxEvent) =>
+  event._tag !== "ScheduleFired" && event._tag !== "TriggerFired";
 
 const ownerEventsFirst = (events: readonly InboxEvent[]) => [
   ...events.filter(hasOwnerPriority),
@@ -167,9 +180,23 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       .returning({ eventId: inboxEvents.eventId });
   });
 
+  const insertTriggerFired = Effect.fnUntraced(function* insertTriggerFired({
+    _tag,
+    ...fired
+  }: TriggerFired) {
+    return yield* database
+      .insert(inboxEvents)
+      .values({ ...(yield* newPendingRow()), kind: _tag, ...fired })
+      .onConflictDoNothing({ target: [inboxEvents.fireId] })
+      .returning({ eventId: inboxEvents.eventId });
+  });
+
   const inserted = (event: Event, givenEventId: string | undefined) => {
     if (event._tag === "OwnerMessage") {
       return insertOwnerMessage(event, givenEventId);
+    }
+    if (event._tag === "TriggerFired") {
+      return insertTriggerFired(event);
     }
     return event._tag === "ScheduleFired"
       ? insertScheduleFired(event)
@@ -233,10 +260,14 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       .where(eq(inboxEvents.eventId, eventId))
       .pipe(Effect.asVoid);
 
-  const pending = withFiles()
-    .where(eq(inboxEvents.state, "pending"))
-    .orderBy(asc(inboxEvents.sequence))
-    .pipe(Effect.map((rows) => ownerEventsFirst(rows.map(toJoinedInboxEvent))));
+  const pending = DateTime.now.pipe(
+    Effect.flatMap((now) =>
+      withFiles()
+        .where(and(eq(inboxEvents.state, "pending"), isNotHeld(now)))
+        .orderBy(asc(inboxEvents.sequence))
+    ),
+    Effect.map((rows) => ownerEventsFirst(rows.map(toJoinedInboxEvent)))
+  );
 
   const ownerMessageRowsWithId = (eventId: string) =>
     withFiles().where(
