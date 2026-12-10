@@ -81,7 +81,7 @@ describe("doctor", () => {
     },
     {
       name: "no Web Search provider",
-      change: ['"WEB_SEARCH_PROVIDER": "ceramic",', ""],
+      change: ['"WEB_SEARCH_PROVIDER": "exa",', ""],
       line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
     },
   ])("reports $name as a problem", ({ change: [from = "", to = ""], line }) => {

@@ -51,7 +51,7 @@
     "TELEGRAM_API_URL": "https://api.telegram.org",
     "AI_GATEWAY_URL": "",
     "AI_GATEWAY_ID": "assistant",
-    "WEB_SEARCH_PROVIDER": "ceramic",
+    "WEB_SEARCH_PROVIDER": "exa",
     "MODEL_ROUTES": {
       "primary": {
         "format": "anthropic",
