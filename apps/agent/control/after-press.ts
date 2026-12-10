@@ -103,20 +103,20 @@ const waitForEdit = Effect.fnUntraced(function* waitForEdit(
 });
 
 const waitForMessage = Effect.fnUntraced(function* waitForMessage(
-  { seconds, shown }: { readonly seconds: number; readonly shown: number },
+  { text, since }: { readonly text: string; readonly since: number },
   { fakes }: AfterPress
 ) {
-  const sent = yield* Effect.sync(() => fakes.sentTelegramMessages()).pipe(
+  return yield* Effect.sync(() => fakes.sentTelegramMessages()).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(pollInterval),
-      until: (messages) => messages.length > shown,
+      until: (sent) =>
+        sent.slice(since).some((message) => message.text.includes(text)),
     }),
     Effect.timeoutOrElse({
-      duration: `${seconds} seconds`,
-      orElse: () => Effect.fail(new MessageNotShown({ seconds })),
+      duration: replyTimeout,
+      orElse: () => Effect.fail(new MessageNotShown({ text })),
     })
   );
-  return { lines: sent.slice(shown).map(sentLine), shown: sent.length };
 });
 
 export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
@@ -125,14 +125,15 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   const { messages, workerUrl, secrets, ownerId, fakes, fakeMcp } = afterPress;
   const lines: string[] = [];
   let shown = fakes.sentTelegramMessages().length;
+  let stepStart = shown;
   for (const [index, text] of messages.entries()) {
     if (text.startsWith(waitMessagePrefix)) {
-      const waited = yield* waitForMessage(
-        { seconds: Number(text.slice(waitMessagePrefix.length)), shown },
+      const sent = yield* waitForMessage(
+        { text: text.slice(waitMessagePrefix.length), since: stepStart },
         afterPress
       );
-      lines.push(...waited.lines);
-      ({ shown } = waited);
+      lines.push(...sent.slice(shown).map(sentLine));
+      shown = sent.length;
       continue;
     }
     if (text.startsWith(waitEditPrefix)) {
@@ -155,6 +156,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
       continue;
     }
     const sentBefore = fakes.sentTelegramMessages().length;
+    stepStart = sentBefore;
     const messageId = firstMessageId + index;
     const fileFields = yield* fileFieldsOf(
       { text, messageId },
