@@ -112,6 +112,7 @@ const runGateOf = (
         input,
         readOutsideText: turnGate.trust.current() === "untrusted",
         sourceConnections: turnGate.trust.sourceConnections(),
+        isFoundUrl: turnGate.trust.isFoundUrl,
         approvalMode: turnGate.approvalMode,
         ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
       });

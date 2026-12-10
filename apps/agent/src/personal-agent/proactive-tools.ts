@@ -16,6 +16,8 @@ import {
   searchNotesTool,
   searchNotesToolName,
 } from "../notes/search-notes-tool.ts";
+import { readPageToolName } from "../page-read/page-read-names.ts";
+import { readPageTool } from "../page-read/read-page-tool.ts";
 import {
   listSchedulesTool,
   listSchedulesToolName,
@@ -61,6 +63,7 @@ export const proactiveTools = (
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
     [setScheduleToolName]: setScheduleTool(scheduleServices, eventId),
     [searchWebToolName]: searchWebTool(services, eventId),
+    [readPageToolName]: readPageTool(services, eventId),
     ...sideSessionMcpTools(eventId, services),
     [makeProposalToolName]: sideSessionProposalTool(services, eventId),
   };

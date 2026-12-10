@@ -15,6 +15,7 @@ import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { removedFromTrace } from "../src/tracing/read-tool-trace.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   webSearchEmptyNotice,
@@ -24,7 +25,6 @@ import {
   searchWebToolName,
   webSearchDestination,
 } from "../src/web-search/web-search-names.ts";
-import { removedFromTrace } from "../src/web-search/web-search-trace.ts";
 import {
   fakeMcpServer,
   fakeMetrics,

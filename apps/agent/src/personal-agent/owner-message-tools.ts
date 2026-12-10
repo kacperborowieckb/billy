@@ -35,6 +35,8 @@ import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
+import { readPageToolName } from "../page-read/page-read-names.ts";
+import { readPageTool } from "../page-read/read-page-tool.ts";
 import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
 import { connectPhoneTool } from "../pairing/connect-phone-tool.ts";
 import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";
@@ -104,6 +106,7 @@ const callToolsOf = (
     styleLearning: _styleLearning,
     scriptRuns: _scriptRuns,
     webSearch,
+    pageReader,
     recordToolCost,
     withdrawProposal,
     forgetPlans: _forgetPlans,
@@ -233,6 +236,10 @@ const callToolsOf = (
     [showDevicesToolName]: showDevicesTool(noteServices, eventId),
     [searchWebToolName]: searchWebTool(
       { webSearch, recordToolCost, journal, behavior, progress, redactor },
+      eventId
+    ),
+    [readPageToolName]: readPageTool(
+      { pageReader, recordToolCost, journal, behavior, progress, redactor },
       eventId
     ),
     [withdrawProposalToolName]: withdrawProposalTool(

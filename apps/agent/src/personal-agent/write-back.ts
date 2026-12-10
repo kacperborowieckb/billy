@@ -18,6 +18,7 @@ import { listLinkedNotesToolName } from "../notes/list-linked-notes-tool.ts";
 import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { searchNotesToolName } from "../notes/search-notes-tool.ts";
+import { readPageToolName } from "../page-read/page-read-names.ts";
 import { receiptTextForModel } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
@@ -95,6 +96,7 @@ const readToolNames: ReadonlySet<string> = new Set([
   listOpenLoopsToolName,
   listSchedulesToolName,
   searchWebToolName,
+  readPageToolName,
 ]);
 
 const decodeMcpCallOutput = Schema.decodeUnknownOption(McpCallOutputSchema);

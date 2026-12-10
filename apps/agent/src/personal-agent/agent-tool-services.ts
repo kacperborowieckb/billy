@@ -23,6 +23,7 @@ import { removeMcpConnection } from "../mcp/receive-mcp-copy.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
+import { PageReader } from "../page-read/page-reader.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
 import { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -174,6 +175,7 @@ export const agentToolServices = Effect.gen(
       redactor: yield* Redactor,
       styleLearning: yield* styleLearning,
       webSearch: yield* WebSearch,
+      pageReader: yield* PageReader,
       withdrawProposal: (yield* PendingApprovals).withdraw,
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,

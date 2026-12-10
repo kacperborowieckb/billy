@@ -13,12 +13,12 @@ import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { removedFromTrace } from "../src/tracing/read-tool-trace.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   searchWebToolName,
   webSearchDestination,
 } from "../src/web-search/web-search-names.ts";
-import { removedFromTrace } from "../src/web-search/web-search-trace.ts";
 import {
   fakeMetrics,
   fakeModel,

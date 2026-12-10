@@ -17,6 +17,7 @@ import {
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { ModelRouteTableSchema } from "../model-gateway/model-routes.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { bindingPageReader } from "../page-read/binding-page-reader.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { bindingWebSearch } from "../web-search/binding-web-search.ts";
@@ -96,7 +97,8 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
         bindingWebSearch(env.AI, {
           gatewayId: config.AI_GATEWAY_ID,
           provider: config.WEB_SEARCH_PROVIDER,
-        })
+        }),
+        bindingPageReader(env.BROWSER)
       )
     )
   );

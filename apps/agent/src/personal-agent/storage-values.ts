@@ -150,6 +150,7 @@ export const toolCostTasks = [
   "script_run",
   "trigger_check",
   "web_search",
+  "page_read",
 ] as const;
 
 export type ToolCostTask = (typeof toolCostTasks)[number];
@@ -316,3 +317,19 @@ export const webSearchFailureReasons = [
 ] as const;
 
 export type WebSearchFailureReason = (typeof webSearchFailureReasons)[number];
+
+export const pageReadStatuses = ["ok", "empty", "failed"] as const;
+
+export type PageReadStatus = (typeof pageReadStatuses)[number];
+
+export const pageReadFailureReasons = [
+  "blocked",
+  "rate_limited",
+  "page_error",
+  "timed_out",
+  "request_failed",
+  "invalid_response",
+  "binding_unavailable",
+] as const;
+
+export type PageReadFailureReason = (typeof pageReadFailureReasons)[number];

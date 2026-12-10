@@ -9,6 +9,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { FileBucket } from "../src/file/file-objects.ts";
 import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
+import { bindingPageReader } from "../src/page-read/binding-page-reader.ts";
 import {
   ownerContextLabel,
   runBlockLabel,
@@ -926,6 +927,7 @@ export const resetFakes = () => {
   fakeFileDeletes.failuresLeft = 0;
   fakeApp.reset();
   fakeWebSearch.reset();
+  fakeBrowser.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;
   fakeCatalogServer.url = undefined;
@@ -1064,3 +1066,82 @@ const defaultFakeMcpLimits = {
 export const fakeMcpLimits = { ...defaultFakeMcpLimits };
 
 export const fakeCompletion = { failures: 0, failuresAfterCommit: 0 };
+
+export interface FakePage {
+  readonly markdown?: string;
+  readonly status?: number;
+  readonly title?: string;
+  readonly finalUrl?: string;
+  readonly answerStatus?: number;
+  readonly browserMillis?: number;
+  readonly throws?: true;
+}
+
+export const fakePageMarkdownOf = (url: string) =>
+  `# The page at ${url}\n\nThe ferry leaves at 9. More at https://linked.example/next.`;
+
+export const fakeBrowserMillis = 2000;
+
+const fakeBrowserState = {
+  reads: [] as string[],
+  pages: new Map<string, FakePage>(),
+  hold: Promise.resolve() as Promise<undefined>,
+};
+
+const fakePageResponseOf = (url: string, page: FakePage) => {
+  const browserMillis = page.browserMillis ?? fakeBrowserMillis;
+  const headers = { "X-Browser-Ms-Used": String(browserMillis) };
+  return page.answerStatus === undefined
+    ? Response.json(
+        {
+          success: true,
+          result: page.markdown ?? fakePageMarkdownOf(url),
+          meta: {
+            status: page.status ?? 200,
+            title: page.title ?? "A page",
+            finalUrl: page.finalUrl ?? url,
+          },
+        },
+        { headers }
+      )
+    : Response.json(
+        { success: false, errors: [{ message: "failed", code: 2001 }] },
+        { status: page.answerStatus, headers }
+      );
+};
+
+export const fakeBrowser = {
+  get reads(): readonly string[] {
+    return fakeBrowserState.reads;
+  },
+  answer: (url: string, page: FakePage) => {
+    fakeBrowserState.pages.set(url, page);
+  },
+  holdAnswers: () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    fakeBrowserState.hold = promise;
+    return () => resolve(undefined);
+  },
+  reset: () => {
+    fakeBrowserState.reads = [];
+    fakeBrowserState.pages.clear();
+    fakeBrowserState.hold = Promise.resolve(undefined);
+  },
+  binding: {
+    quickAction: async (
+      _action: "markdown",
+      options: BrowserRunMarkdownOptions
+    ) => {
+      const url = "url" in options ? options.url : "";
+      fakeBrowserState.reads.push(url);
+      await fakeBrowserState.hold;
+      const page = fakeBrowserState.pages.get(url) ?? {};
+      if (page.throws === true) {
+        throw new Error("The fake browser failed");
+      }
+      return fakePageResponseOf(url, page);
+    },
+  },
+};
+
+export const fakePageReaderLayer = bindingPageReader(fakeBrowser.binding);

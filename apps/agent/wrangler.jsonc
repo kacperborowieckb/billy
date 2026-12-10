@@ -24,6 +24,7 @@
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "assistant-files" }],
   "ai": { "binding": "AI" },
+  "browser": { "binding": "BROWSER" },
   "worker_loaders": [{ "binding": "SCRIPT_LOADER" }],
   "workflows": [
     {

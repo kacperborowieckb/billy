@@ -72,6 +72,7 @@ const trustedRunWithOwnerWords: TurnTrust = {
   current: () => "owner",
   change: () => Option.none(),
   sourceConnections: () => [],
+  isFoundUrl: () => false,
   ownerWords: () => Option.some("send it to anna"),
   gotUntrustedFileText: () => false,
   readToolResults: () => {},

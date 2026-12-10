@@ -3,6 +3,7 @@ import type { ModelMessage, ToolResultPart } from "ai";
 import { callMcpToolResultSources } from "../mcp/call-mcp-tool-input.ts";
 import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
+import { readPageResultSources } from "../page-read/read-page-tool.ts";
 import { searchWebResultSources } from "../web-search/search-web-tool.ts";
 import type { ResultSources } from "./result-sources.ts";
 
@@ -50,6 +51,7 @@ const declaredResultSources: ReadonlyMap<string, ResultSources> = new Map(
     callMcpToolResultSources,
     findMcpToolsResultSources,
     searchWebResultSources,
+    readPageResultSources,
   ].map((declared) => [declared.toolName, declared])
 );
 

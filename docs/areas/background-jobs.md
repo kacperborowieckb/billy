@@ -59,7 +59,7 @@ Each ticket of #768 adds here the rules that it builds.
 
 - **Tool set.** `jobTurnToolsOf` gives:
   - Recall and queries: `search_notes`, `list_linked_notes`, `list_open_loops`, `find_files`, `read_file`, and `run_script`.
-  - Outside reads: `search_web`, `find_mcp_tools`, and `call_mcp_tool`.
+  - Outside reads: `search_web`, `read_page`, `find_mcp_tools`, and `call_mcp_tool`. A `read_page` call of a URL that is not a Found URL, after outside text, is denied, not asked ([MCP Connections](mcp-connections.md#page-read)).
   - Files: `read_file_pages` and `save_job_file`.
   - The change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it).
   - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result). A step that ends with no outcome tool fails and is retried.

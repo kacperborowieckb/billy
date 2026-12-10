@@ -29,6 +29,10 @@ export interface BehaviorConfig {
   readonly webSearchDefaultLimit: number;
   readonly webSearchTimeoutMillis: number;
   readonly webSearchCostUsd: Readonly<Record<WebSearchProvider, number>>;
+  readonly pageReadMaxCharacters: number;
+  readonly pageReadTimeoutMillis: number;
+  readonly pageNavigationTimeoutMillis: number;
+  readonly browserRunHourCostUsd: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
   readonly scheduledTaskDailyCostBudgetUsd: number;
@@ -105,6 +109,10 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   webSearchDefaultLimit: 5,
   webSearchTimeoutMillis: 15_000,
   webSearchCostUsd: { exa: 0.007, linkup: 0.005, ceramic: 0.00025 },
+  pageReadMaxCharacters: 20_000,
+  pageReadTimeoutMillis: 30_000,
+  pageNavigationTimeoutMillis: 20_000,
+  browserRunHourCostUsd: 0.09,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
   scheduledTaskDailyCostBudgetUsd: 1,

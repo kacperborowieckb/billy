@@ -10,6 +10,7 @@ import type {
 } from "../approval/approval-summary.ts";
 import type { OwnerTap } from "../approval/call-class.ts";
 import type { CallGrant } from "../approval/grant.ts";
+import type { ReadUrl } from "../approval/tool-gate.ts";
 import {
   agentTool,
   effectInputSchema,
@@ -68,6 +69,7 @@ export type RecordedToolDefinition<
     readonly recordedInput?: (input: Input) => JSONValue;
     readonly outsideDestinationsOf?: (input: Input) => readonly string[];
     readonly sendsOnlyBoundedValues?: (input: Input) => boolean;
+    readonly readUrlOf?: (input: Input) => ReadUrl;
     readonly storedInputOf?: (input: Input) => JSONValue;
     readonly grantOf?: (input: Input) => CallGrant | undefined;
     readonly expectedFingerprintOf?: (input: Input) => string | undefined;
@@ -232,6 +234,14 @@ export const recordedTool = <
           sendsOnlyBoundedValues: {
             isInput: Schema.is(definition.inputSchema),
             holds: definition.sendsOnlyBoundedValues,
+          },
+        }),
+    ...(definition.readUrlOf === undefined
+      ? {}
+      : {
+          readUrl: {
+            isInput: Schema.is(definition.inputSchema),
+            of: definition.readUrlOf,
           },
         }),
     ...(definition.storedInputOf === undefined

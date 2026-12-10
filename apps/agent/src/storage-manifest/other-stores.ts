@@ -93,6 +93,16 @@ export const bindingEntries: readonly StorageEntry[] = [
     ),
     export: exportNone("The provider keeps its own logs"),
   }),
+  bindingEntry("BROWSER", {
+    scope: globalBecause("A service call that keeps no data of Billy"),
+    content: noOwnerContent(
+      "Page reads through the Browser Run binding. Billy keeps nothing in it"
+    ),
+    forget: keepBecause(
+      "Browser Run and the servers of the pages keep their own logs"
+    ),
+    export: exportNone("Browser Run keeps its own logs"),
+  }),
   bindingEntry("SCRIPT_LOADER", {
     scope: globalBecause(
       "A Worker Loader that keeps no data of Billy after a Script run"
@@ -152,6 +162,12 @@ export const externalEntries: readonly StorageEntry[] = [
     "web-search-provider-logs",
     outsideBilly(
       "Logs of the search provider stay. The Operator checklist records the setting"
+    )
+  ),
+  externalEntry(
+    "page-host-logs",
+    outsideBilly(
+      "Logs of the servers of the pages that Billy read stay. Billy cannot reach them"
     )
   ),
 ];

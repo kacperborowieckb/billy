@@ -51,6 +51,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   stay_silent: [row("Read")],
   react: [row("Read", { emoji: "👍" })],
   search_web: [row("Read", { query: "a" })],
+  read_page: [row("Read", { url: "https://a.example/menu" })],
   withdraw_proposal: [row("Read", { proposalId: "a" })],
   end_onboarding_topic: [row("Read")],
   forget_preview: [row("AlwaysAsk")],
@@ -188,6 +189,7 @@ const asksTheOwner = (tool: GatedTool, input: unknown) => {
           input,
           readOutsideText,
           sourceConnections: destinations,
+          isFoundUrl: () => false,
           approvalMode,
         })._tag === "AskOwner"
     )
@@ -206,6 +208,7 @@ const localCallsThatAsked = [
   "change_routine set_up",
   "disconnect_mcp_connection",
   "make_proposal",
+  "read_page",
   "triggers set_up",
   "undo_receipt_item",
 ];
