@@ -40,6 +40,7 @@ export interface ScriptRun {
   readonly script: string;
   readonly snapshot: ScriptSnapshot;
   readonly limits: ScriptLimits;
+  readonly stableId?: string;
 }
 
 export interface ScriptSandbox {
@@ -47,25 +48,30 @@ export interface ScriptSandbox {
   readonly sourceSnapshotOf: (rows: SnapshotRows) => unknown;
 }
 
+interface ScriptCallData {
+  readonly sourceSnapshot: unknown;
+  readonly today: string;
+  readonly timeZone: string;
+}
+
 interface ScriptEntrypoint {
-  readonly run: () => Promise<unknown>;
+  readonly run: (data: ScriptCallData) => Promise<unknown>;
 }
 
 const entrypointModule = `import { WorkerEntrypoint } from "cloudflare:workers";
 import run from "./script.js";
 
 export default class ScriptEntrypoint extends WorkerEntrypoint {
-  async run() {
-    const { SNAPSHOT, TODAY, TIME_ZONE } = this.env;
+  async run({ sourceSnapshot, today, timeZone }) {
     const api = Object.freeze({
-      today: TODAY,
-      timeZone: TIME_ZONE,
-      trackers: () => SNAPSHOT.trackers(),
-      entries: (trackerId, range) => SNAPSHOT.entries(trackerId, range),
-      dayStates: (trackerId, range) => SNAPSHOT.dayStates(trackerId, range),
-      notes: (filter) => SNAPSHOT.notes(filter),
-      fileExtracts: (filter) => SNAPSHOT.fileExtracts(filter),
-      journal: (filter) => SNAPSHOT.journal(filter),
+      today,
+      timeZone,
+      trackers: () => sourceSnapshot.trackers(),
+      entries: (trackerId, range) => sourceSnapshot.entries(trackerId, range),
+      dayStates: (trackerId, range) => sourceSnapshot.dayStates(trackerId, range),
+      notes: (filter) => sourceSnapshot.notes(filter),
+      fileExtracts: (filter) => sourceSnapshot.fileExtracts(filter),
+      journal: (filter) => sourceSnapshot.journal(filter),
     });
     return await run(api);
   }
@@ -82,27 +88,37 @@ const failedWith = (cause: unknown) => {
   return new ScriptFailed({ kind: failureKindOfMessage(message), message });
 };
 
-const loadedEntrypoint = (
-  sandbox: ScriptSandbox,
-  { script, snapshot, limits }: ScriptRun
-) =>
-  sandbox.loader
-    .load({
-      compatibilityDate: scriptCompatibilityDate,
-      mainModule: "entrypoint.js",
-      modules: {
-        "entrypoint.js": entrypointModule,
-        "script.js": scriptModuleOf(script),
-      },
-      env: {
-        SNAPSHOT: sandbox.sourceSnapshotOf(snapshot.rows),
-        TODAY: snapshot.today,
-        TIME_ZONE: snapshot.timeZone,
-      },
-      globalOutbound: null,
-      limits: { cpuMs: limits.cpuMs, subRequests: limits.subRequests },
-    })
-    .getEntrypoint() as unknown as ScriptEntrypoint;
+const workerCodeOf = ({
+  script,
+  limits,
+}: ScriptRun): WorkerLoaderWorkerCode => ({
+  compatibilityDate: scriptCompatibilityDate,
+  mainModule: "entrypoint.js",
+  modules: {
+    "entrypoint.js": entrypointModule,
+    "script.js": scriptModuleOf(script),
+  },
+  globalOutbound: null,
+  limits: { cpuMs: limits.cpuMs, subRequests: limits.subRequests },
+});
+
+const workerOf = ({ loader }: ScriptSandbox, run: ScriptRun) =>
+  run.stableId === undefined
+    ? loader.load(workerCodeOf(run))
+    : loader.get(run.stableId, () => workerCodeOf(run));
+
+const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
+  const entrypoint = workerOf(
+    sandbox,
+    run
+  ).getEntrypoint() as unknown as ScriptEntrypoint;
+  const { rows, today, timeZone } = run.snapshot;
+  return entrypoint.run({
+    sourceSnapshot: sandbox.sourceSnapshotOf(rows),
+    today,
+    timeZone,
+  });
+};
 
 const timedOut = (wallMillis: number) =>
   new ScriptFailed({
@@ -136,7 +152,7 @@ const decodedOutcome = (output: unknown, resultMaxBytes: number) =>
 
 const runIn = (sandbox: ScriptSandbox) => (run: ScriptRun) =>
   Effect.tryPromise({
-    try: () => loadedEntrypoint(sandbox, run).run(),
+    try: () => callScript(sandbox, run),
     catch: failedWith,
   }).pipe(
     Effect.timeoutOrElse({
