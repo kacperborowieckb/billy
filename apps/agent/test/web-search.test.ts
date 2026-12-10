@@ -100,6 +100,19 @@ const searchEntriesOf = async (ownerId: string) => {
   return records.filter((record) => record._tag === "WebSearched");
 };
 
+const searchUsageOf = (ownerId: string) =>
+  rowsOf<{
+    event_id: string;
+    model_id: string | null;
+    input_tokens: number | null;
+    cost_usd: number;
+  }>(
+    ownerId,
+    "SELECT event_id, model_id, input_tokens, cost_usd FROM model_usage WHERE task = 'web_search' ORDER BY sequence"
+  );
+
+const exaSearchCostUsd = defaultBehaviorConfig.webSearchCostUsd.exa;
+
 const tracesOf = (ownerId: string) =>
   inAgent(
     ownerId,
@@ -252,6 +265,18 @@ describe("search_web in an owner Turn", multiTurnTimeout, () => {
     expect(await searchEntriesOf(ownerId)).toMatchObject([
       { provider: "exa", status: "ok", resultCount: 5 },
     ]);
+    const [replyStep] = await rowsOf<{ event_id: string }>(
+      ownerId,
+      "SELECT event_id FROM model_usage WHERE task = 'reply'"
+    );
+    expect(await searchUsageOf(ownerId)).toEqual([
+      {
+        event_id: replyStep?.event_id,
+        model_id: null,
+        input_tokens: null,
+        cost_usd: exaSearchCostUsd,
+      },
+    ]);
   });
 
   it("gives at most the limit of the call, and a later Turn sees a Stub", async () => {
@@ -296,6 +321,7 @@ describe("search_web in an owner Turn", multiTurnTimeout, () => {
     expect(fakeWebSearch.queries).toHaveLength(1);
     expect(lastPrompt()).toContain("Found page 1");
     expect(await searchEntriesOf(ownerId)).toHaveLength(1);
+    expect(await searchUsageOf(ownerId)).toHaveLength(1);
   });
 });
 
@@ -531,8 +557,13 @@ describe("Web Search as a source", multiTurnTimeout, () => {
 });
 
 describe("a search that fails or finds nothing", multiTurnTimeout, () => {
-  it.each([["timed_out", 100_581]] as const)(
-    "gives the model the failure message and records %s, with no retry",
+  it.each([
+    ["timed_out", 100_581],
+    ["binding_unavailable", 100_582],
+    ["request_failed", 100_583],
+    ["http_error", 100_584],
+  ] as const)(
+    "gives the model the failure message and records %s, with no retry and no cost",
     async (reason, telegramUserId) => {
       const ownerId = await addOwner(telegramUserId);
       fakeWebSearch.failWith(reason);
@@ -549,8 +580,26 @@ describe("a search that fails or finds nothing", multiTurnTimeout, () => {
       expect(await searchEntriesOf(ownerId)).toMatchObject([
         { status: "failed", reason, resultCount: 0 },
       ]);
+      expect(await searchUsageOf(ownerId)).toEqual([]);
     }
   );
+
+  it("counts the cost of a search that the provider answered with a response that code cannot read", async () => {
+    const ownerId = await addOwner(100_585);
+    fakeWebSearch.failWith("invalid_response");
+
+    await say({
+      telegramUserId: 100_585,
+      steps: [search("ferry"), { say: "The search failed." }],
+    });
+
+    expect(await searchEntriesOf(ownerId)).toMatchObject([
+      { status: "failed", reason: "invalid_response" },
+    ]);
+    expect(await searchUsageOf(ownerId)).toMatchObject([
+      { cost_usd: exaSearchCostUsd },
+    ]);
+  });
 
   it("records an empty result, which stays trusted", async () => {
     const ownerId = await addOwner(9623);
@@ -570,6 +619,9 @@ describe("a search that fails or finds nothing", multiTurnTimeout, () => {
     expect(await searchEntriesOf(ownerId)).toMatchObject([
       { status: "empty", resultCount: 0 },
     ]);
+    expect(await searchUsageOf(ownerId)).toMatchObject([
+      { cost_usd: exaSearchCostUsd },
+    ]);
     await vi.waitFor(async () =>
       expect(await tracesOf(ownerId)).toHaveLength(1)
     );
@@ -578,6 +630,39 @@ describe("a search that fails or finds nothing", multiTurnTimeout, () => {
     expect(await replySourcesOf(ownerId)).toEqual([[]]);
   });
 });
+
+describe(
+  "the cost of a search and the Owner Cost Limit",
+  multiTurnTimeout,
+  () => {
+    it("stops the next Turn when the cost of one search alone reaches the daily limit", async () => {
+      const ownerId = await addOwner(100_586);
+      const agent = await agentOf(ownerId);
+      await agent.setCostLimit("daily", exaSearchCostUsd);
+      await agent.setCostLimit("monthly", "unlimited");
+
+      await say({
+        telegramUserId: 100_586,
+        steps: [search("ferry to Hel"), { say: "It leaves at 9." }],
+      });
+      expect(await searchUsageOf(ownerId)).toMatchObject([
+        { cost_usd: exaSearchCostUsd },
+      ]);
+      const modelCalls = fakeModel.doGenerateCalls.length;
+
+      await telegramWebhook(
+        textUpdate({ fromUserId: 100_586, text: "and the way back?" })
+      );
+
+      await vi.waitFor(() =>
+        expect(fakeTelegram.sent.at(-1)?.body.text).toMatch(
+          /^I have reached my daily limit, so I cannot answer now\./u
+        )
+      );
+      expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
+    });
+  }
+);
 
 describe("the query and the results of a search", multiTurnTimeout, () => {
   it("are in no Journal Entry, Trace, log line, or metric", async () => {

@@ -22,7 +22,7 @@ export const collectedUsageLedger = (collected: Usage[]) =>
       Effect.sync(() => {
         collected.push(usage);
       }),
-    recordScriptRun: () => Effect.void,
+    recordToolCost: () => Effect.void,
     read: Effect.succeed([]),
     tokensSpent: () => Effect.succeed(0),
     costSpentUsd: () => Effect.succeed(0),

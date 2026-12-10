@@ -5,10 +5,12 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { JournalRecord } from "../journal/journal-record.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { changingNothing } from "../receipt/tool-change.ts";
+import type { WebSearchFailed } from "./web-search-failed.ts";
 import { searchWebToolName, webSearchDestination } from "./web-search-names.ts";
 import { webSearchSummaryOf } from "./web-search-summary.ts";
 import {
@@ -58,10 +60,11 @@ export interface SearchWebToolServices extends Omit<
   "eventId"
 > {
   readonly webSearch: WebSearch["Service"];
+  readonly recordToolCost: RecordToolCost;
   readonly journal: Journal["Service"];
   readonly behavior: Pick<
     BehaviorConfig,
-    "webSearchDefaultLimit" | "webSearchTimeoutMillis"
+    "webSearchDefaultLimit" | "webSearchTimeoutMillis" | "webSearchCostUsd"
   >;
 }
 
@@ -94,8 +97,18 @@ const journalSearch = (
       )
     );
 
+const failedAfterProviderAnswered = (failure: WebSearchFailed) =>
+  failure.reason === "invalid_response";
+
 export const searchWebTool = (
-  { webSearch, journal, behavior, progress, redactor }: SearchWebToolServices,
+  {
+    webSearch,
+    recordToolCost,
+    journal,
+    behavior,
+    progress,
+    redactor,
+  }: SearchWebToolServices,
   eventId: string
 ) =>
   recordedTool<SearchInput, SearchOutput, ToolFailed>(
@@ -119,6 +132,11 @@ export const searchWebTool = (
           eventId,
           provider: webSearch.provider,
         };
+        const recordSearchCost = recordToolCost({
+          task: "web_search",
+          eventId,
+          costUsd: behavior.webSearchCostUsd[webSearch.provider],
+        });
         return webSearch
           .search({
             query,
@@ -126,6 +144,12 @@ export const searchWebTool = (
             timeoutMillis: behavior.webSearchTimeoutMillis,
           })
           .pipe(
+            Effect.tapError((failure) =>
+              failedAfterProviderAnswered(failure)
+                ? recordSearchCost
+                : Effect.void
+            ),
+            Effect.tap(() => recordSearchCost),
             Effect.tap((results) =>
               journalSearch(journal, {
                 ...searched,

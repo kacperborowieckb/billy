@@ -1,3 +1,4 @@
+import type { WebSearchProvider } from "../personal-agent/storage-values.ts";
 import { TraceRetentionDaysSchema } from "../tracing/trace-retention-days.ts";
 import type { TraceRetentionDays } from "../tracing/trace-retention-days.ts";
 
@@ -27,6 +28,7 @@ export interface BehaviorConfig {
   readonly mcpResultMaxCharacters: number;
   readonly webSearchDefaultLimit: number;
   readonly webSearchTimeoutMillis: number;
+  readonly webSearchCostUsd: Readonly<Record<WebSearchProvider, number>>;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
   readonly scheduledTaskDailyCostBudgetUsd: number;
@@ -102,6 +104,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   mcpResultMaxCharacters: 8000,
   webSearchDefaultLimit: 5,
   webSearchTimeoutMillis: 15_000,
+  webSearchCostUsd: { exa: 0.007, linkup: 0.005, ceramic: 0.00025 },
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
   scheduledTaskDailyCostBudgetUsd: 1,

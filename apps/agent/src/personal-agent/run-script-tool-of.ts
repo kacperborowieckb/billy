@@ -12,7 +12,7 @@ import type { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 
 export interface ScriptRunServices {
   readonly runner: ScriptRunner["Service"];

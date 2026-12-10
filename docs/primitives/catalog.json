@@ -653,7 +653,7 @@
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
         "An agent tool also tells the change that a call of an input makes (changeOf) and the result that an output of a change gives (changeResultOf: ran, changed nothing, listed as saved, not run, unconfirmed, or waits) and the changes that Billy saved by itself that an output reports (savedItemsOf), for the Receipt (decisions 0071 and 0076).",
         "Before a change call runs, the approval status asks the call review whether the run is at its change limit, and it admits each undoable change with the value source of the call (#689).",
-        "The Usage ledger also records one script_run row for each Script run, with no model id, no tokens, and its cost."
+        "The Usage ledger also records the rows of tool calls that cost money and are no model call (recordToolCost): script_run for each Script run, trigger_check for each Trigger and local day, and web_search for each search that the provider answered, each with no model id, no tokens, and its cost."
       ],
       "roots": ["apps/agent/src/model-gateway"],
       "docs": [

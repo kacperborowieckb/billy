@@ -1,34 +1,24 @@
 import { Option } from "effect";
 
-import type { Grants } from "../approval/grants.ts";
 import { listGrantsToolName } from "../approval/list-grants-tool-name.ts";
 import { listGrantsTool } from "../approval/list-grants-tool.ts";
 import { makeProposalTool } from "../approval/make-proposal-tool.ts";
-import type { Outbox } from "../approval/outbox.ts";
-import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
   makeProposalToolName,
   withdrawProposalToolName,
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
-import type { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { listBackgroundJobsToolName } from "../background-job/list-background-jobs-tool-name.ts";
 import { listBackgroundJobsTool } from "../background-job/list-background-jobs-tool.ts";
 import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
 import { messageBackgroundJobTool } from "../background-job/message-background-job-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
-import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { fileToolsFor } from "../file/file-tools.ts";
-import type { Files } from "../file/files.ts";
-import type { ForgetExecutor } from "../forget/forget-executor.ts";
-import type { ForgetPlans } from "../forget/forget-plans.ts";
 import {
   forgetPreviewTool,
   forgetPreviewToolName,
 } from "../forget/forget-preview-tool.ts";
-import type { Journal } from "../journal/journal.ts";
 import { callMcpToolTool } from "../mcp/call-mcp-tool-tool.ts";
 import { connectMcpServerTool } from "../mcp/connect-mcp-server-tool.ts";
 import { disconnectMcpConnectionTool } from "../mcp/disconnect-mcp-connection-tool.ts";
@@ -39,9 +29,7 @@ import {
   disconnectMcpConnectionToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
-import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { noteToolsFor } from "../notes/note-tools.ts";
 import {
   endOnboardingTopicTool,
@@ -49,13 +37,9 @@ import {
 } from "../onboarding/end-onboarding-topic-tool.ts";
 import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
 import { connectPhoneTool } from "../pairing/connect-phone-tool.ts";
-import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
 import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";
 import { showDevicesTool } from "../pairing/show-devices-tool.ts";
-import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { profileLimitsOf } from "../profile/profile-limits.ts";
-import type { Profile } from "../profile/profile.ts";
 import {
   updateProfileTool,
   updateProfileToolName,
@@ -65,7 +49,6 @@ import {
   undoReceiptItemToolName,
 } from "../receipt/undo-receipt-item-tool.ts";
 import { routineToolsOf } from "../routine/routine-tools.ts";
-import type { Routines } from "../routine/routines.ts";
 import {
   cancelScheduleTool,
   cancelScheduleToolName,
@@ -78,61 +61,24 @@ import {
   listSchedulesTool,
   listSchedulesToolName,
 } from "../schedule/list-schedules-tool.ts";
-import type { Schedules } from "../schedule/schedules.ts";
 import {
   setScheduleTool,
   setScheduleToolName,
 } from "../schedule/set-schedule-tool.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
-import type { StyleLearning } from "../style-writer/style-learning.ts";
-import type { Triggers } from "../trigger/triggers.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
-import type { WebSearch } from "../web-search/web-search.ts";
 import { ownerWordsOfBurst, trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 import { preferenceToolsOf } from "./preference-tools-of.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
 import { runScriptToolOf } from "./run-script-tool-of.ts";
-import type { ScriptRunServices } from "./run-script-tool-of.ts";
 import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
 import { triggersToolOf } from "./triggers-tool-of.ts";
-
-export interface OwnerMessageToolServices
-  extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
-  readonly journal: Journal["Service"];
-  readonly grants: Grants["Service"];
-  readonly outbox: Outbox["Service"];
-  readonly forgetPlans: ForgetPlans["Service"];
-  readonly forgetExecutor: ForgetExecutor["Service"];
-  readonly files: Files["Service"];
-  readonly profile: Profile["Service"];
-  readonly preferences: OwnerPreferences["Service"];
-  readonly proactiveMessages: ProactiveMessages["Service"];
-  readonly schedules: Schedules["Service"];
-  readonly routines: Routines["Service"];
-  readonly coachingSignals: CoachingSignals["Service"];
-  readonly behavior: BehaviorConfig;
-  readonly styleLearning: StyleLearning;
-  readonly webSearch: WebSearch["Service"];
-  readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
-  readonly scriptRuns: ScriptRunServices;
-  readonly backgroundJobs: BackgroundJobs["Service"];
-  readonly triggers: Triggers["Service"];
-  readonly mcp: Omit<
-    McpToolServices,
-    | "behavior"
-    | "journal"
-    | "ownerTimeZone"
-    | "progress"
-    | "queueSend"
-    | "recordUndo"
-    | "redactor"
-  >;
-}
 
 interface ToolScope {
   readonly burst: Option.Option<Burst>;
@@ -158,6 +104,7 @@ const callToolsOf = (
     styleLearning: _styleLearning,
     scriptRuns: _scriptRuns,
     webSearch,
+    recordToolCost,
     withdrawProposal,
     forgetPlans: _forgetPlans,
     forgetExecutor: _forgetExecutor,
@@ -285,7 +232,7 @@ const callToolsOf = (
     [connectPhoneToolName]: connectPhoneTool(noteServices, eventId),
     [showDevicesToolName]: showDevicesTool(noteServices, eventId),
     [searchWebToolName]: searchWebTool(
-      { webSearch, journal, behavior, progress, redactor },
+      { webSearch, recordToolCost, journal, behavior, progress, redactor },
       eventId
     ),
     [withdrawProposalToolName]: withdrawProposalTool(

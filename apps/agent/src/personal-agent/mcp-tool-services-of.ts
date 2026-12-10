@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 
 export const mcpToolServicesOf = ({
   mcp,

@@ -7,7 +7,7 @@ import { triggerToolName } from "../trigger/trigger-values.ts";
 import { triggersTool } from "../trigger/triggers-tool.ts";
 import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
-import type { OwnerMessageToolServices } from "./owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 
 export const triggerToolServicesOf = (services: OwnerMessageToolServices) => {
   const { routines, notes, files, journal, preferences, behavior } = services;

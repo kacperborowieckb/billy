@@ -146,11 +146,15 @@ export const modelTasks = [
   "trigger",
 ] as const;
 
-export const usageTasks = [
-  ...modelTasks,
+export const toolCostTasks = [
   "script_run",
   "trigger_check",
+  "web_search",
 ] as const;
+
+export type ToolCostTask = (typeof toolCostTasks)[number];
+
+export const usageTasks = [...modelTasks, ...toolCostTasks] as const;
 
 export type UsageTask = (typeof usageTasks)[number];
 

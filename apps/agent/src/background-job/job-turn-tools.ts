@@ -31,7 +31,7 @@ import {
   searchNotesToolName,
 } from "../notes/search-notes-tool.ts";
 import { mcpToolServicesOf } from "../personal-agent/mcp-tool-services-of.ts";
-import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
 import { scheduleToolServicesOf } from "../personal-agent/schedule-tool-services-of.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";

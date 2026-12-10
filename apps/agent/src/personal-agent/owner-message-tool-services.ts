@@ -1,0 +1,57 @@
+import type { Grants } from "../approval/grants.ts";
+import type { Outbox } from "../approval/outbox.ts";
+import type { PendingApprovals } from "../approval/pending-approvals.ts";
+import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { CoachingSignals } from "../coaching/coaching-signals.ts";
+import type { Files } from "../file/files.ts";
+import type { ForgetExecutor } from "../forget/forget-executor.ts";
+import type { ForgetPlans } from "../forget/forget-plans.ts";
+import type { Journal } from "../journal/journal.ts";
+import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
+import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
+import type { NoteToolServices } from "../notes/note-tool-services.ts";
+import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
+import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
+import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import type { Profile } from "../profile/profile.ts";
+import type { Routines } from "../routine/routines.ts";
+import type { Schedules } from "../schedule/schedules.ts";
+import type { StyleLearning } from "../style-writer/style-learning.ts";
+import type { Triggers } from "../trigger/triggers.ts";
+import type { WebSearch } from "../web-search/web-search.ts";
+import type { ScriptRunServices } from "./run-script-tool-of.ts";
+
+export interface OwnerMessageToolServices
+  extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
+  readonly journal: Journal["Service"];
+  readonly grants: Grants["Service"];
+  readonly outbox: Outbox["Service"];
+  readonly forgetPlans: ForgetPlans["Service"];
+  readonly forgetExecutor: ForgetExecutor["Service"];
+  readonly files: Files["Service"];
+  readonly profile: Profile["Service"];
+  readonly preferences: OwnerPreferences["Service"];
+  readonly proactiveMessages: ProactiveMessages["Service"];
+  readonly schedules: Schedules["Service"];
+  readonly routines: Routines["Service"];
+  readonly coachingSignals: CoachingSignals["Service"];
+  readonly behavior: BehaviorConfig;
+  readonly styleLearning: StyleLearning;
+  readonly webSearch: WebSearch["Service"];
+  readonly recordToolCost: RecordToolCost;
+  readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
+  readonly scriptRuns: ScriptRunServices;
+  readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly triggers: Triggers["Service"];
+  readonly mcp: Omit<
+    McpToolServices,
+    | "behavior"
+    | "journal"
+    | "ownerTimeZone"
+    | "progress"
+    | "queueSend"
+    | "recordUndo"
+    | "redactor"
+  >;
+}

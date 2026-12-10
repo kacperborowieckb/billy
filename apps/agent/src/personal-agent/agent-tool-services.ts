@@ -21,6 +21,7 @@ import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { removeMcpConnection } from "../mcp/receive-mcp-copy.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
+import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { Notes } from "../notes/notes.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
 import { PairingButtons } from "../pairing/pairing-buttons.ts";
@@ -131,7 +132,9 @@ const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
         Effect.orDie
       ),
     recordRunUsage: (eventId: string, costUsd: number) =>
-      ledger.recordScriptRun(eventId, costUsd).pipe(Effect.orDie),
+      ledger
+        .recordToolCost({ task: "script_run", eventId, costUsd })
+        .pipe(Effect.orDie),
     recordRunReads: (recordIds: readonly string[], eventId: string) =>
       recordScriptRunReads(recordIds, eventId).pipe(
         Effect.provideService(AgentStorage, storage),
@@ -140,11 +143,19 @@ const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
   };
 });
 
+const toolCostRecorder = Effect.map(
+  UsageLedger,
+  (ledger): RecordToolCost =>
+    (cost) =>
+      ledger.recordToolCost(cost).pipe(Effect.orDie)
+);
+
 export const agentToolServices = Effect.gen(
   function* agentToolServicesEffect() {
     return {
       mcp: yield* mcpSnapshot,
       scriptRuns: yield* scriptRunSnapshot,
+      recordToolCost: yield* toolCostRecorder,
       journal: yield* Journal,
       grants: yield* Grants,
       outbox: yield* Outbox,

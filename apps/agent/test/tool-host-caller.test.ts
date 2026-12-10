@@ -41,7 +41,7 @@ const gatewayOutsideTheAgent = ModelGateway.layer.pipe(
   Layer.provide(
     Layer.succeed(UsageLedger, {
       record: () => Effect.void,
-      recordScriptRun: () => Effect.void,
+      recordToolCost: () => Effect.void,
       read: Effect.succeed([]),
       tokensSpent: () => Effect.succeed(0),
       costSpentUsd: () => Effect.succeed(0),
