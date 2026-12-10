@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0109](0109-trigger.md): the pause and the stop of a Trigger are `Read`, and its setup, change, and resume are `AlwaysAsk`.
+
 ## Decision
 
 This record replaces the Risk Class parts of [0027](archive/0027-actions-and-approval.md) and [0046](archive/0046-annotation-risk-classes.md), and the write classes of [0075](archive/0075-write-classes.md) ([#666](https://github.com/kacperborowieckb/billy/issues/666)).

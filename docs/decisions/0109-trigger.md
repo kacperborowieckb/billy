@@ -59,6 +59,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 ### 3. Sources
 
 - **First sources:** Tracker entries, Notes, new Files (their Extracts), and MCP `read` calls of the MCP Catalog (now Google Calendar and Notion).
+- **Gmail is not a source yet.** It is not in the MCP Catalog ([#318](https://github.com/kacperborowieckb/billy/issues/318)).
 - **Web Search is not a source.** A snippet is not a fact, and a fire on it is a false claim. A price watch waits for Browser read ([#799](https://github.com/kacperborowieckb/billy/issues/799)), and the exit criterion of #565 moves with it.
 - **A Trigger read is frozen.** The card shows it in plain words: the service and what it searches. The tap approves that exact read for each check of that version. Any change of the read is a new version with a new card. A check never uses a read that the Owner did not approve.
 - **A check does not ask the gate again** (chosen in this record). The Trigger read enters the Call Runner with the Owner's tap on the card and runs on the approved path, as a call after an Approval tap does. So it is not a bounded read ([0093](0093-bounded-read-adds-no-source.md)).
@@ -67,14 +68,17 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 ### 4. Setup and consent
 
-- **Only the Owner message Turn can set up** (the `set_up` op of the `triggers` tool). Code refuses a setup when the Burst has no Owner words.
+- **Only the Owner message Turn can set up** (the `set_up` op of the `triggers` tool; the op name is chosen in this record). Code refuses a setup when the Burst has no Owner words.
 - **Every setup and every change waits for a card.** There is no path with no card, as there is for a Routine: the Owner cannot read the code, and it runs for weeks with nobody watching.
   - The card is one question, for example `Watch "Invoice emails": tell you when a new invoice PDF arrives?`, with [Start] [Details] [No].
   - Details say in plain words what Billy reads, how often, until when, what a fire does, and what the check finds right now.
   - The card is a Resource Grant, as the Manifest card is. It confines what the Trigger reads and does, and it gives no Standing Permission.
   - The setup, the change, and the resume have the call class `AlwaysAsk`, so no Grant and no Owner words skip the card (chosen in this record).
 - **Dry run.** Before the card, code runs the Script once on the real data. Details show the result in plain words, for example "Right now: no new invoice PDF". A Script that fails the dry run makes no card, and the model gets the failure (chosen in this record).
-- **The dry run read follows the gate** (chosen in this record). It is a `Read` call of the setup Turn, so the source rule applies to it. When the gate does not let it run, code reads nothing and runs no dry run. The card is then the Owner's approval of the read, and Details say that Billy has not looked yet.
+- **The dry run read follows the gate** (chosen in this record). It is a `Read` call of the setup Turn, so the source rule applies to it. When the rule asks the Owner for it, there are two cards:
+  - First, code asks to look: [Look] [Details] [No]. Details show the exact read. Nothing is read before the tap.
+  - After the tap, code runs the read on the approved path, runs the dry run, and sends the Trigger card, with no model call. The setup keeps the Owner words and the Trust Level of the setup Turn.
+  - So each Trigger card has a dry run result.
 - **The stored goal is Owner words.** Code takes the text of the Owner's own messages of the Burst, as for a Background Job. The model writes no stored instruction, so a Trigger stores no Standing Instruction of the model.
 - **The label and the "when" line** follow the label rules of a Routine: a length cap, the Untrusted Content marker for the model, and plain text for the Owner.
 - **The Trust Level of a Trigger** is the Trust Level of its setup Turn. It never goes back to `owner`, as for a Routine.
@@ -82,7 +86,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 ### 5. Fire
 
 - **Edge fire with a Fire key.** A match fires when its Fire key was not in the matches of the last successful check. A key fires again only after it left the matches. Code stores the keys of the last check. A failed check changes no stored key and never fires.
-- **The first result is the baseline** (chosen in this record). The keys of the dry run of a version are its first stored keys, so what the card showed does not fire. With no dry run, the first successful check stores its keys and fires nothing.
+- **The first result is the baseline** (chosen in this record). The keys of the dry run of a version are its first stored keys, so what the card showed does not fire.
 - **One Event for each fire.** A fire enters the Inbox as a `TriggerFired` Event, keyed by the Trigger id, the version, the Fire key, and the first check that saw it, so a repeated alarm makes no second Event.
 - **Trigger Turn.** A fire starts one Side Session run with its own system text.
   - Its Run block holds the stored goal, the label, and the values of the match.
@@ -91,7 +95,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - It is `untrusted` when its check read a service or an `untrusted` row, or when the Trigger is `untrusted`. A check that read an `untrusted` File extract makes it a run that got `untrusted` File text ([0107](0107-code-mode-and-read-only-compute.md), principle 3).
   - It writes a Write-back.
 - **A failed Trigger Turn** sends the plain alert line of [section 7](#7-timing-and-cost), so a fire is never silent (chosen in this record).
-- **Proactive gate.** Only Quiet Hours hold a Trigger message, also the lines of this section and of [section 8](#8-failure). The send Budget, the cost Budget, Mutes, and Merge do not apply, and no fire folds into the Brief, because the Owner asked for the watch. Each fire message has a Stop button.
+- **Proactive gate.** Only Quiet Hours hold a Trigger message, also the lines of this section and of [section 8](#8-failure) (that the failure and end lines count as Trigger messages is chosen in this record). The send Budget, the cost Budget, Mutes, and Merge do not apply, and no fire folds into the Brief, because the Owner asked for the watch. Each fire message has a Stop button.
 - **A Trigger message** goes to the Primary Channel. It records no Outcome and does not count toward the send Budget (chosen in this record).
 
 ### 6. End date and Owner controls
@@ -100,7 +104,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - **The `triggers` tool** of the Owner message Turn has the ops `set_up`, `list`, `pause`, `resume`, `change`, and `stop`.
   - `list` is `Read`.
   - `pause` and `stop` run in Owner words with no card, because they only reduce what runs. Their call class is `Read`, as for the start of a Background Job: they change only Trigger state. Code refuses them for a Burst with no Owner words (class and refusal chosen in this record).
-  - `resume` and `change` wait for the card. A change shows a dry run and what changed, and the old version runs until the tap.
+  - `resume` and `change` wait for the card. A change shows a dry run and what changed, and the old version runs until the tap (chosen in this record).
 - **The Stop button** of a fire message stops the Trigger by an Owner tap.
 - **A stopped Trigger** runs no check, sends nothing more, also no held message, and cannot resume. A paused one runs no check and keeps its Fire keys (chosen in this record).
 
@@ -122,7 +126,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - A watched record was deleted: `...: the note it watches was deleted.` [OK].
   - The service changed its tool (Call Fingerprint), or the Script failed (`script_threw`, `invalid_outcome`, `cpu_limit`, `subrequest_limit`, `network_blocked`): `...: my check stopped working.` [Fix it] (starts a change in the chat) [Stop].
   - A Snapshot over `scriptSnapshotMaxRows` counts as a broken check (chosen in this record).
-- **A failure that can fix itself** (a server error, a network error, a timeout) retries at the next wake with no message. Only when no check worked for a full day, code sends `I could not check "Invoice emails" since yesterday. I keep trying.` [Stop], once for each such period.
+- **A failure that can fix itself** (a server error, a network error, a timeout) retries at the next wake with no message. Only when no check worked for a full day, code sends `I could not check "Invoice emails" since yesterday. I keep trying.` [Stop], once for each such period ("once" is chosen in this record).
 - A failed check never fires.
 - No line uses a technical word: no failure kind, no "Script", no "MCP".
 
@@ -162,7 +166,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
   - **Sections 4 and 5.** A check uses `get()` with a stable id, not `load()`, and its data enters per call, not through `props`.
   - **Section 3 (step 4) and section 6 (result type).** A condition Script returns matches, not an Intent. The Trigger Turn proposes changes.
 - [0108](0108-background-job.md), **section 4 (An origin).** Adds the origin `trigger` and its consent rule ([section 10](#10-a-background-job-from-a-fire-designed-built-later)). Built later.
-- The proactive gate ([Schedules and proactivity](../areas/schedules-and-proactivity.md#the-proactive-gate)): for a Trigger message, only rule 2 (Quiet Hours) applies. Rules 1 (muted), 4 (Brief soon), 5 (send Budget), and 6 (cost Budget), the fold, and the Merge do not.
+- The proactive gate ([Schedules and proactivity](../areas/schedules-and-proactivity.md#the-proactive-gate)): for a Trigger message, only rule 2 (Quiet Hours) applies. Rules 1 (muted), 4 (Brief soon), 5 (send Budget), and 6 (cost Budget), the fold, and the Merge do not. The rule that Quiet Hours apply only to Proactive Messages and the card reminder ([Quiet Hours](../areas/schedules-and-proactivity.md#quiet-hours)) gets the Trigger messages as one more case.
 - [0090](0090-owner-cost-limit.md): adds a check before each Trigger Turn, with the plain line at a reached window. The Usage of checks still grows at a reached window.
 - [0101](0101-one-call-class.md): adds to `Read` the pause and the stop of a Trigger, and to `AlwaysAsk` its setup, change, and resume.
 - [0089](0089-forget-contract-and-storage-manifest.md), [0093](0093-bounded-read-adds-no-source.md), [0103](0103-no-tool-exceptions-in-the-gate.md), and [0104](0104-grants.md): no rule changes.
@@ -194,7 +198,8 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - A frozen read cannot move its time window. The read of a version must stay right until its end date.
 - A record wake checks only after a write. A condition about something that did not happen, or a window that moves with time, is seen at the next write.
 - Many new matches in one check give many messages, one for each Fire key.
-- With no dry run (the gate did not let the read run), the Owner approves a Script that has not run, and what already matches at the first check does not fire.
+- A condition that is already true at the setup does not fire until it was false once. Only the card shows it.
+- When the source rule asks for the dry run read, the Owner taps two cards.
 - Cloudflare counts a unique worker for each id and code each day. A change on the same day starts a second one that the one Usage row does not count. The local day of the row is not always the day of Cloudflare.
 - A warm isolate can keep module state of its own Trigger between checks.
 - A stored Script that loops blocks the Personal Agent for `cpuMs` plus about 2 s, until the `cpu_limit` failure pauses it.

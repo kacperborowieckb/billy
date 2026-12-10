@@ -202,7 +202,7 @@ A Trigger is not built ([Triggers](../areas/triggers.md), [decision 0109](../dec
 
 - Script runner by a stable id ([#801](https://github.com/kacperborowieckb/billy/issues/801)): the same Script runs twice by one id with two Snapshots and gives the result of each, with the network blocked.
 - Consent: no setup without Owner words, no check before the tap, and a changed read needs a new card.
-- Dry run read: in a run that read outside text, a read that the source rule stops does not run before the tap.
+- Dry run read: when the source rule asks for it, nothing is read before the [Look] tap, and the Trigger card then has the dry run result.
 - Failed checks (each failure class): no fire, and the stored Fire keys stay. A changed Call Fingerprint pauses the Trigger.
 - Edge fire with a test clock: a key fires once, not again while it stays, and again after it left. A repeated alarm makes no second `TriggerFired` Event.
 - Cost: one `trigger_check` row for each Trigger and day. At a reached window, the plain alert line and no model call.
