@@ -143,6 +143,23 @@ const startPageWatch = async (userId: number, ownerId: string) => {
   return await watchIdOf(ownerId);
 };
 
+const warsawHourOf = (millis: number) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Warsaw",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(millis)
+  );
+
+const startAtNextWarsawMorning = () => {
+  const now = Date.now();
+  const hoursAhead = Array.from({ length: 24 }, (_, hour) => hour + 1).find(
+    (hour) => warsawHourOf(now + hour * hourMillis) === 9
+  );
+  vi.setSystemTime(now + (hoursAhead ?? 0) * hourMillis);
+};
+
 const checkedAfterAnHour = async (ownerId: string) => {
   const before = await triggerRowOf(ownerId);
   const reads = fakeBrowser.reads.length;
@@ -202,6 +219,7 @@ describe("A watch over a web page", () => {
     "shows the page on the card, reads it each hour, and fires once, untrusted, when the condition becomes true",
     multiTurnTimeout,
     async () => {
+      startAtNextWarsawMorning();
       const ownerId = await ownerInWarsaw(4801);
       pagePrice(900);
 
