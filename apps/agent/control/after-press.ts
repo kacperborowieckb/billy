@@ -1,9 +1,11 @@
 import { Data, Effect, Schedule } from "effect";
 
+import { fileFieldsOf } from "./attached-file.ts";
 import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import { MessageNotShown } from "./message-not-shown.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "./telegram-update.ts";
 
 export const sampleTelegramUserId = 424_242;
@@ -14,6 +16,7 @@ const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
 const waitEditPrefix = "wait-edit: ";
+const waitMessagePrefix = "wait-message: ";
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
   readonly label: string;
@@ -34,6 +37,7 @@ export interface AfterPress {
   readonly fakes: {
     readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
     readonly edits: () => readonly FakeTelegramEdit[];
+    readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
   };
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
 }
@@ -98,12 +102,40 @@ const waitForEdit = Effect.fnUntraced(function* waitForEdit(
   ];
 });
 
+const waitForMessage = Effect.fnUntraced(function* waitForMessage(
+  { text, since }: { readonly text: string; readonly since: number },
+  { fakes }: AfterPress
+) {
+  return yield* Effect.sync(() => fakes.sentTelegramMessages()).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(pollInterval),
+      until: (sent) =>
+        sent.slice(since).some((message) => message.text.includes(text)),
+    }),
+    Effect.timeoutOrElse({
+      duration: replyTimeout,
+      orElse: () => Effect.fail(new MessageNotShown({ text })),
+    })
+  );
+});
+
 export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   afterPress: AfterPress
 ) {
   const { messages, workerUrl, secrets, ownerId, fakes, fakeMcp } = afterPress;
   const lines: string[] = [];
+  let shown = fakes.sentTelegramMessages().length;
+  let stepStart = shown;
   for (const [index, text] of messages.entries()) {
+    if (text.startsWith(waitMessagePrefix)) {
+      const sent = yield* waitForMessage(
+        { text: text.slice(waitMessagePrefix.length), since: stepStart },
+        afterPress
+      );
+      lines.push(...sent.slice(shown).map(sentLine));
+      shown = sent.length;
+      continue;
+    }
     if (text.startsWith(waitEditPrefix)) {
       lines.push(
         ...(yield* waitForEdit(
@@ -124,7 +156,12 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
       continue;
     }
     const sentBefore = fakes.sentTelegramMessages().length;
+    stepStart = sentBefore;
     const messageId = firstMessageId + index;
+    const fileFields = yield* fileFieldsOf(
+      { text, messageId },
+      fakes.keepTelegramFile
+    );
     yield* sendTelegramUpdate({
       workerUrl,
       webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
@@ -133,6 +170,7 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
         messageId,
         userId: sampleTelegramUserId,
         text,
+        fileFields,
       },
     });
     yield* settledDelivery({
@@ -142,9 +180,11 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
       messageId,
       timeout: replyTimeout,
     });
+    const sent = fakes.sentTelegramMessages();
+    shown = sent.length;
     lines.push(
       `Message after the press: "${text}"`,
-      ...fakes.sentTelegramMessages().slice(sentBefore).map(sentLine),
+      ...sent.slice(sentBefore).map(sentLine),
       mcpCallsLine(fakeMcp)
     );
   }

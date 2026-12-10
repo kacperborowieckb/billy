@@ -66,7 +66,7 @@ const attachedFileOf = Effect.fnUntraced(function* attachedFileOf(
 });
 
 export const fileFieldsOf = Effect.fnUntraced(function* fileFieldsOf(
-  { text, messageId }: NumberedMessage,
+  { text, messageId }: Pick<NumberedMessage, "text" | "messageId">,
   keepTelegramFile: (fileId: string, bytes: Buffer) => void
 ) {
   if (!isAttachMessage(text)) {

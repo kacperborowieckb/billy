@@ -1417,7 +1417,8 @@
         "A service watch polls its frozen MCP read on the one alarm of the Personal Agent at the pollSeconds of the Reviewed Profile; when the source rule asks, a [Look] card comes before the dry run read. The frozen read holds the sign-in of its MCP Connection.",
         "A failure that does not fix itself (lost access, a new sign-in, a deleted Tracker, a broken check) pauses the Trigger with one plain line and buttons; a temporary failure sends one line only after a day with no working check.",
         "The Triggers store holds the Trigger, its versions, the Fire keys of the last check, the fires, and the lines that wait to be sent, moves a Trigger between active, paused, ended, and stopped, runs one check at a time, and discards a draft.",
-        "A Forget deletes a picked watch and each watch whose current version names a forgotten record, redacts the fire records of a watch that only read one, cancels its waiting alerts, and gives each watch that stays a new Script worker id."
+        "A Forget deletes a picked watch and each watch whose current version names a forgotten record, redacts the fire records of a watch that only read one, cancels its waiting alerts, and gives each watch that stays a new Script worker id.",
+        "For a Burst with a File, code checks the woken record watches before the reply Turn and names in its Turn context each watch that fired on a check that read the File, so only the Trigger Turn makes the follow-up."
       ],
       "roots": ["apps/agent/src/trigger"],
       "docs": [

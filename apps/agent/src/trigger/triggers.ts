@@ -34,6 +34,7 @@ import {
   triggerVersions,
 } from "./trigger-schema.ts";
 import type { TriggerState } from "./trigger-values.ts";
+import { makeWatchesFiredOn } from "./watches-fired-on.ts";
 
 export type { StoredFire, StoredTrigger } from "./trigger-rows.ts";
 
@@ -351,6 +352,7 @@ const makeTriggers = (ownerId: OwnerId) =>
       recordFailedCheck,
       clearRecordRetry,
       fireById,
+      watchesFiredOn: makeWatchesFiredOn(database),
       holdFire,
       discard,
       oneCheckAtATime: checking.withPermits(1),

@@ -39,6 +39,7 @@ import { handleFiredSchedule } from "./fired-schedule.ts";
 import { handleFiredTrigger } from "./fired-trigger.ts";
 import { Inbox } from "./inbox.ts";
 import { mainConversationInstructions } from "./main-conversation-instructions.ts";
+import { matchedWatchSection } from "./matched-watch-section.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { runModelTurn } from "./model-turn.ts";
 import { openApprovalsSection } from "./open-approvals-section.ts";
@@ -155,6 +156,7 @@ const answer = (
 
     yield* linkBurst(burst);
     yield* recordBurstTextReads(burst);
+    const matchedWatches = yield* matchedWatchSection(behavior, burst);
     const result = yield* runModelTurn({
       ownerId,
       behavior,
@@ -183,6 +185,7 @@ const answer = (
           situation: [
             ...openApprovals.situation,
             ...undoItems,
+            ...matchedWatches,
             ...preparation.situation,
           ],
         }),
