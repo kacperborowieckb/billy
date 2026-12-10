@@ -121,15 +121,6 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     );
   });
 
-  const summaryRowsAmong = Effect.fnUntraced(function* summaryRowsAmong(
-    rowIds: readonly number[]
-  ) {
-    const [counted] = yield* database.all<{ total: number }>(
-      sql`SELECT count(*) AS total FROM conversation_messages WHERE kind = 'summary' AND rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)}))`
-    );
-    return counted?.total ?? 0;
-  });
-
   const countOfTraceUses = Effect.fnUntraced(function* countOfTraceUses() {
     const [counted] = yield* database.all<{ total: number }>(
       sql`SELECT count(*) AS total FROM trace_request_part_uses`
@@ -167,19 +158,12 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         (first, second) => first - second
       );
       if (treated !== undefined && rowIds.length > 0) {
-        const summaries =
-          store === "conversation_messages"
-            ? yield* summaryRowsAmong(rowIds)
-            : 0;
         yield* treated.apply({ rowIds, forgottenIds });
         counts.push({
           store,
           treatment: treated.treatment,
-          rows: rowIds.length - summaries,
+          rows: rowIds.length,
         });
-        if (summaries > 0) {
-          counts.push({ store, treatment: "delete", rows: summaries });
-        }
       }
     }
     return counts;

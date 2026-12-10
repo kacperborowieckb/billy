@@ -70,9 +70,6 @@ const redactConversation = Effect.fnUntraced(
   function* redactConversationEffect({ rowIds }: TreatedRows) {
     const { database } = yield* AgentStorage;
     yield* database.run(
-      sql`DELETE FROM conversation_messages WHERE kind = 'summary' AND ${inRows(rowIds)}`
-    );
-    yield* database.run(
       sql`UPDATE conversation_messages SET message = json_object('role', CASE WHEN json_extract(message, '$.role') = 'user' THEN 'user' ELSE 'assistant' END, 'content', ${forgottenText}) WHERE ${inRows(rowIds)}`
     );
   }

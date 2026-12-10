@@ -1,6 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ForgetExecutor } from "../src/forget/forget-executor.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
@@ -56,20 +56,24 @@ const seedFalcon = async (userId: number) => {
 };
 
 const previewWithLaterSteps =
-  (laterSteps: readonly { readonly say: string }[]) =>
+  (
+    laterSteps: readonly { readonly say: string }[],
+    replyUsage: { readonly inputTokens?: number } = {}
+  ) =>
   async (userId: number, ownerId: string, falcon: string) => {
+    const sentBefore = fakeTelegram.sent.length;
     scriptModel([
       {
         callTool: forgetPreviewToolName,
         input: { noteIds: [falcon], profileEntryIds: ["entry-1"] },
       },
-      { say: "Tap Approve to delete it." },
+      { say: "Tap Approve to delete it.", ...replyUsage },
       ...laterSteps,
     ]);
     await telegramWebhook(
       textUpdate({ fromUserId: userId, text: "Forget project Falcon" })
     );
-    await waitForReplies(2);
+    await waitForReplies(sentBefore + 2);
     const [approval] = await rowsOf<{
       pending_approval_id: string;
       channel_message_id: string;
@@ -85,6 +89,30 @@ const previewWithLaterSteps =
 
 const previewAndGetApproval = previewWithLaterSteps([]);
 
+const chatBelowTheCompactionLimit = async (userId: number) => {
+  scriptModel([
+    { say: "First answer", inputTokens: 2000 },
+    { say: "Second answer", inputTokens: 20_000 },
+  ]);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: "first" }));
+  await waitForReplies(1);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: "second" }));
+  await waitForReplies(2);
+};
+
+const waitForCompaction = (ownerId: string) =>
+  vi.waitFor(
+    async () => {
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT * FROM conversation_messages WHERE kind = 'summary' AND event_id GLOB 'compaction-*'"
+        )
+      ).toHaveLength(1);
+    },
+    { timeout: 10_000 }
+  );
+
 beforeEach(() => {
   resetFakes();
 });
@@ -94,6 +122,34 @@ afterEach(() => {
 });
 
 describe("the Forget executor", () => {
+  it("deletes all with one tap when a Compaction wrote a Summary that names a forgotten id after the preview", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_009);
+    await chatBelowTheCompactionLimit(300_009);
+    const approval = await previewWithLaterSteps(
+      [{ say: `The Owner asked to forget the Note ${falcon}.` }],
+      { inputTokens: 31_000 }
+    )(300_009, ownerId, falcon);
+    await waitForCompaction(ownerId);
+
+    await tapApprove(300_009, approval);
+    await waitForReplies(5);
+
+    const storedTexts = await everyStoreText(ownerId);
+    expect(storedTexts.join("\n")).not.toContain(falcon);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending'"
+      )
+    ).toHaveLength(0);
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM journal_entries WHERE kind = 'Forgotten'"
+      )
+    ).toHaveLength(1);
+  }, 20_000);
+
   it("leaves no store with a forgotten id or its text, writes the Tombstone, and answers with a reply that names what stays", async () => {
     const { ownerId, falcon } = await seedFalcon(300_001);
     await execute(ownerId, [
