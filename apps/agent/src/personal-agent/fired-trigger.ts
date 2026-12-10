@@ -160,8 +160,12 @@ export const handleFiredTrigger = Effect.fnUntraced(
     const fire = yield* triggers.fireById(event.fireId);
     const trigger = Option.isNone(fire)
       ? Option.none<StoredTrigger>()
-      : yield* triggers.byId(fire.value.triggerId);
-    if (Option.isNone(fire) || Option.isNone(trigger)) {
+      : yield* triggers.byVersion(fire.value.triggerId, fire.value.version);
+    if (
+      Option.isNone(fire) ||
+      Option.isNone(trigger) ||
+      trigger.value.state === "stopped"
+    ) {
       yield* inbox.markDone([event]);
       return;
     }

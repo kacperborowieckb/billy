@@ -25,6 +25,7 @@ import { messageWithReceipt } from "../receipt/receipt.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
 import { undoOffersOf } from "../receipt/undo-offers-of.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { watchStopOffersOf } from "../trigger/watch-stop-offers.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { InboxEvent } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
@@ -167,6 +168,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     [
       ...(yield* undoOffersOf(event.eventId, receipt)),
       ...(yield* jobStopOffersOf(event.eventId)),
+      ...(yield* watchStopOffersOf(event)),
       ...Option.match(grantList, {
         onNone: () => [],
         onSome: (list) => list.offers,

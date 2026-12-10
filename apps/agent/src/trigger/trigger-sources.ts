@@ -16,6 +16,16 @@ export const watchesNothing = ({
   fileExtracts = false,
 }: TriggerSources) => trackerIds.length === 0 && !notes && !fileExtracts;
 
+export const watchedColumnsOf = ({
+  trackerIds = [],
+  notes = false,
+  fileExtracts = false,
+}: TriggerSources) => ({
+  watchedTrackerIds: JSON.stringify(trackerIds),
+  watchesNotes: notes,
+  watchesFileExtracts: fileExtracts,
+});
+
 export const scriptSourcesOf = (sources: TriggerSources): ScriptSources => ({
   ...sources,
   drafts: false,

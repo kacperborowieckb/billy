@@ -35,6 +35,7 @@ import { compactWhenOverLimit } from "./compaction.ts";
 import type { CompactionResult } from "./compaction.ts";
 import { connectedProactivePreparation } from "./connected-proactive-section.ts";
 import { fail, failWithNotice } from "./delivery.ts";
+import { endDueWatchesWithoutFailing } from "./ended-watches.ts";
 import { handleFiredSchedule } from "./fired-schedule.ts";
 import { handleFiredTrigger } from "./fired-trigger.ts";
 import { Inbox } from "./inbox.ts";
@@ -327,6 +328,7 @@ export const takeTurn = (
       }
     }
     yield* checkWokenTriggers(behavior);
+    yield* endDueWatchesWithoutFailing(behavior);
     for (const event of yield* inbox.pending) {
       if (event._tag === "TriggerFired") {
         yield* handleFiredTrigger(ownerId, behavior, event);

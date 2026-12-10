@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Semaphore } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
@@ -6,10 +7,11 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { insertFireKeys, makeTriggerDrafts } from "./trigger-drafts.ts";
+import { makeTriggerLifecycle } from "./trigger-lifecycle.ts";
 import {
   decodeMatches,
   decodeMatchValues,
-  encodeMatches,
   encodeMatchValues,
 } from "./trigger-matches.ts";
 import type { MatchValues, TriggerMatch } from "./trigger-matches.ts";
@@ -19,10 +21,7 @@ import {
   triggers,
   triggerVersions,
 } from "./trigger-schema.ts";
-import {
-  decodeTriggerSources,
-  encodeTriggerSources,
-} from "./trigger-sources.ts";
+import { decodeTriggerSources } from "./trigger-sources.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
 import type { TriggerState } from "./trigger-values.ts";
 
@@ -39,22 +38,10 @@ export interface StoredTrigger {
   readonly dryRunMatches: readonly TriggerMatch[];
   readonly endsAt: string;
   readonly createdAt: string;
+  readonly watchedSince: string;
   readonly wakeSequence: number;
   readonly usageDay: string | null;
   readonly lastCheckedAt: string | null;
-}
-
-export interface ProposedTrigger {
-  readonly triggerId: string;
-  readonly sourceEventId: string;
-  readonly trustLevel: TrustLevel;
-  readonly label: string;
-  readonly whenLine: string;
-  readonly goal: string;
-  readonly script: string;
-  readonly sources: TriggerSources;
-  readonly dryRunMatches: readonly TriggerMatch[];
-  readonly endsAt: string;
 }
 
 export interface StoredFire {
@@ -92,7 +79,7 @@ const storedTriggerOf = ({
 }): StoredTrigger => ({
   triggerId: trigger.triggerId,
   state: trigger.state,
-  version: trigger.version,
+  version: version.version,
   trustLevel: trigger.trustLevel,
   label: version.label,
   whenLine: version.whenLine,
@@ -102,6 +89,7 @@ const storedTriggerOf = ({
   dryRunMatches: decodeMatches(version.dryRunMatches),
   endsAt: version.endsAt,
   createdAt: trigger.createdAt,
+  watchedSince: trigger.watchedSince ?? trigger.createdAt,
   wakeSequence: trigger.wakeSequence,
   usageDay: trigger.usageDay,
   lastCheckedAt: trigger.lastCheckedAt,
@@ -147,10 +135,39 @@ const makeTriggers = (ownerId: OwnerId) =>
           )
         );
 
-    const listActive = withVersion()
-      .where(eq(triggers.state, "active"))
+    const listWatches = withVersion()
+      .where(inArray(triggers.state, ["active", "paused", "ended"]))
       .orderBy(asc(triggers.createdAt), asc(triggers.triggerId))
       .pipe(Effect.map((rows) => rows.map(storedTriggerOf)));
+
+    const versionWhere = (condition: SQL | undefined) =>
+      database
+        .select()
+        .from(triggers)
+        .innerJoin(
+          triggerVersions,
+          eq(triggerVersions.triggerId, triggers.triggerId)
+        )
+        .where(condition)
+        .pipe(
+          Effect.map((rows) =>
+            Option.fromNullishOr(rows[0]).pipe(Option.map(storedTriggerOf))
+          )
+        );
+
+    const byVersion = (triggerId: string, version: number) =>
+      versionWhere(
+        and(
+          eq(triggers.triggerId, triggerId),
+          eq(triggerVersions.version, version)
+        )
+      );
+
+    const versionOfProposal = (proposalId: string) =>
+      versionWhere(eq(triggerVersions.proposalId, proposalId));
+
+    const { deleteRows, dropProposedBefore, propose, proposeVersion } =
+      makeTriggerDrafts(database, ownerId);
 
     const woken = Effect.gen(function* wokenEffect() {
       const rows = yield* withVersion()
@@ -165,84 +182,26 @@ const makeTriggers = (ownerId: OwnerId) =>
       return rows.map(storedTriggerOf);
     });
 
-    const deleteRows = (triggerIds: readonly string[]) =>
-      Effect.all(
-        [triggerFires, triggerFireKeys, triggerVersions, triggers].map(
-          (table) =>
-            database
-              .delete(table)
-              .where(inArray(table.triggerId, [...triggerIds]))
-        ),
-        { discard: true }
-      );
-
-    const dropProposedBefore = Effect.fnUntraced(function* dropProposedBefore(
-      createdBefore: string
-    ) {
-      const stale = yield* database
-        .select({ triggerId: triggers.triggerId })
-        .from(triggers)
-        .where(
-          and(
-            eq(triggers.state, "proposed"),
-            lt(triggers.createdAt, createdBefore)
-          )
-        );
-      yield* deleteRows(stale.map(({ triggerId }) => triggerId));
-    });
-
-    const insertKeys = (triggerId: string, keys: readonly string[]) =>
-      Effect.forEach(
-        keys,
-        (fireKey) =>
-          database.insert(triggerFireKeys).values({ triggerId, fireKey }),
-        { discard: true }
-      );
-
-    const propose = (proposed: ProposedTrigger) =>
-      database.transaction(() =>
-        Effect.gen(function* proposeEffect() {
-          const createdAt = yield* nowIso;
-          const { triggerId, sources } = proposed;
-          yield* database.insert(triggers).values({
-            triggerId,
-            ownerId,
-            state: "proposed",
-            version: 1,
-            trustLevel: proposed.trustLevel,
-            sourceEventId: proposed.sourceEventId,
-            createdAt,
-            watchedTrackerIds: JSON.stringify(sources.trackerIds ?? []),
-            watchesNotes: sources.notes ?? false,
-            watchesFileExtracts: sources.fileExtracts ?? false,
-          });
-          yield* database.insert(triggerVersions).values({
-            triggerId,
-            version: 1,
-            label: proposed.label,
-            whenLine: proposed.whenLine,
-            goal: proposed.goal,
-            script: proposed.script,
-            sources: encodeTriggerSources(sources),
-            dryRunMatches: encodeMatches(proposed.dryRunMatches),
-            endsAt: proposed.endsAt,
-            createdAt,
-          });
-          yield* insertKeys(
-            triggerId,
-            proposed.dryRunMatches.map(({ key }) => key)
-          );
-        })
-      );
-
     const activate = (triggerId: string, trustLevel: TrustLevel) =>
-      database
-        .update(triggers)
-        .set({ state: "active", trustLevel, wakeSequence: 1 })
-        .where(
-          and(eq(triggers.triggerId, triggerId), eq(triggers.state, "proposed"))
-        )
-        .pipe(Effect.asVoid);
+      nowIso.pipe(
+        Effect.flatMap((watchedSince) =>
+          database
+            .update(triggers)
+            .set({
+              state: "active",
+              trustLevel,
+              wakeSequence: 1,
+              watchedSince,
+            })
+            .where(
+              and(
+                eq(triggers.triggerId, triggerId),
+                eq(triggers.state, "proposed")
+              )
+            )
+        ),
+        Effect.asVoid
+      );
 
     const recordUsageDay = (triggerId: string, usageDay: string) =>
       database
@@ -305,7 +264,8 @@ const makeTriggers = (ownerId: OwnerId) =>
           yield* database
             .delete(triggerFireKeys)
             .where(eq(triggerFireKeys.triggerId, triggerId));
-          yield* insertKeys(
+          yield* insertFireKeys(
+            database,
             triggerId,
             matches.map(({ key }) => key)
           );
@@ -370,11 +330,15 @@ const makeTriggers = (ownerId: OwnerId) =>
       .pipe(Effect.map((rows) => rows.map(({ triggerId }) => triggerId)));
 
     return {
-      byId,
-      listActive,
-      woken,
+      ...makeTriggerLifecycle(database),
       dropProposedBefore,
       propose,
+      proposeVersion,
+      byId,
+      byVersion,
+      versionOfProposal,
+      listWatches,
+      woken,
       activate,
       recordUsageDay,
       commitCheck,

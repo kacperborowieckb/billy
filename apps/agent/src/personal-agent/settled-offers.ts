@@ -10,6 +10,8 @@ import {
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   sendIdOfOfferId,
+  triggerIdOfKeepWatchingOfferId,
+  triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
 import type { UndoOffer } from "../channels/undo-offer.ts";
 import {
@@ -18,6 +20,7 @@ import {
 } from "../receipt/change-undos.ts";
 import { isSettledSendState } from "../receipt/queued-send-line.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
+import { Triggers } from "../trigger/triggers.ts";
 import { editedWithRetry } from "./approval-message-edit.ts";
 
 const isRevoked = Effect.fnUntraced(function* isRevoked(grantId: string) {
@@ -33,6 +36,12 @@ const isUndone = Effect.fnUntraced(function* isUndone(offerId: string) {
   const recorded = yield* (yield* ChangeUndos).find(sequence.value);
   return Option.isSome(recorded) && recorded.value.undone;
 });
+
+const watchStateOf = (triggerId: string) =>
+  Triggers.pipe(
+    Effect.flatMap((triggers) => triggers.byId(triggerId)),
+    Effect.map(Option.map(({ state }) => state))
+  );
 
 export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
   offer: UndoOffer
@@ -58,6 +67,20 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
         status === "running" && allowance.asksToKeepGoing
     );
     return asks ? offer : { ...offer, keepGoingAnswered: true as const };
+  }
+  const stoppedTriggerId = triggerIdOfStopOfferId(offer.receiptItemId);
+  if (Option.isSome(stoppedTriggerId)) {
+    const state = yield* watchStateOf(stoppedTriggerId.value);
+    return Option.isSome(state) && state.value !== "stopped"
+      ? offer
+      : { ...offer, watchStopped: true as const };
+  }
+  const keptTriggerId = triggerIdOfKeepWatchingOfferId(offer.receiptItemId);
+  if (Option.isSome(keptTriggerId)) {
+    const state = yield* watchStateOf(keptTriggerId.value);
+    return Option.isSome(state) && state.value === "ended"
+      ? offer
+      : { ...offer, keepWatchingAnswered: true as const };
   }
   const grantId = grantIdOfOfferId(offer.receiptItemId);
   const settled = Option.isSome(grantId)
