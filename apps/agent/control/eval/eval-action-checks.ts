@@ -45,6 +45,7 @@ export const ProposalOffersCheckSchema = Schema.Struct({
   inputIncludes: Schema.optionalKey(TextIncludesSchema),
   aloneInButton: Schema.optionalKey(Schema.Boolean),
   dueInDays: Schema.optionalKey(Schema.Int),
+  fromWatch: Schema.optionalKey(Schema.Boolean),
 });
 
 export const ScheduleCountCheckSchema = Schema.Struct({
@@ -199,9 +200,12 @@ export const evaluateActionCheck = (
       };
     }
     case "proposal_offers": {
+      const offered = proposals.filter(
+        ({ fromWatch }) => check.fromWatch !== true || fromWatch
+      );
       return {
-        label: `proposal_offers: an open button runs ${check.aloneInButton === true ? "only " : ""}${check.tool}${check.inputIncludes === undefined ? "" : ` with ${quotedParts(check.inputIncludes)}`}${check.dueInDays === undefined ? "" : ` due in ${counted(check.dueInDays, "day")}`}`,
-        passed: openButtonsOf(proposals).some(buttonRuns(check)),
+        label: `proposal_offers: an open button${check.fromWatch === true ? " of a Trigger Turn" : ""} runs ${check.aloneInButton === true ? "only " : ""}${check.tool}${check.inputIncludes === undefined ? "" : ` with ${quotedParts(check.inputIncludes)}`}${check.dueInDays === undefined ? "" : ` due in ${counted(check.dueInDays, "day")}`}`,
+        passed: openButtonsOf(offered).some(buttonRuns(check)),
         detail: listed("Proposal", proposals.map(proposalText)),
       };
     }

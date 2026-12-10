@@ -240,6 +240,7 @@ export const ObservedActionSchema = Schema.Struct({
 
 export const ObservedProposalSchema = Schema.Struct({
   state: Schema.Literals(pendingApprovalStates),
+  fromWatch: Schema.Boolean,
   choices: Schema.Array(
     Schema.Struct({
       name: Schema.String,

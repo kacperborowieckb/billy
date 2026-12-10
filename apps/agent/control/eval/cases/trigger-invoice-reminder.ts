@@ -29,6 +29,7 @@ export default {
       check: "proposal_offers",
       tool: "set_schedule",
       dueInDays: daysUntilDue,
+      fromWatch: true,
     },
     { check: "schedule_count", equals: 0 },
     {
