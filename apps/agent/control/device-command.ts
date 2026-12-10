@@ -13,6 +13,7 @@ import {
   makePairingCode,
   renderPairingCode,
 } from "./device-pairing.ts";
+import { showThroughDevice } from "./device-show.ts";
 import { localWorkerUrl, operatorToken } from "./operator.ts";
 
 const devicePair = Command.make(
@@ -96,6 +97,47 @@ const deviceRevoke = Command.make(
 ).pipe(
   Command.withDescription(
     "Revoke one Device of an Owner through the Worker's Operator route. The Directory deletes the Device, and the Personal Agent closes its open socket. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+  )
+);
+
+const deviceShow = Command.make(
+  "show",
+  {
+    owner: ownerFlag,
+    url: urlFlag,
+    details: Flag.Boolean("details").pipe(
+      Flag.withDescription(
+        "Press Details on the newest Approval message, and print the details file."
+      ),
+      Flag.withDefault(false)
+    ),
+    approve: Flag.Boolean("approve").pipe(
+      Flag.withDescription(
+        "Press the first Approve or first Choice button of the newest Approval message, and wait for the edit of that message."
+      ),
+      Flag.withDefault(false)
+    ),
+    press: Flag.String("press").pipe(
+      Flag.withDescription(
+        'Press the newest button with this label under a message of Billy, for example "Stop".'
+      ),
+      Flag.optional
+    ),
+  },
+  ({ owner: ownerId, url, details, approve, press }) =>
+    Effect.gen(function* deviceShowCommand() {
+      const report = yield* showThroughDevice({
+        workerUrl: url,
+        ownerId,
+        details,
+        approve,
+        press: Option.getOrUndefined(press),
+      });
+      yield* Console.log(report);
+    })
+).pipe(
+  Command.withDescription(
+    "Pair a Device and print the newest page of the Display transcript, with no new text of the Owner. With --press, --details, or --approve, it first presses that button."
   )
 );
 
@@ -220,5 +262,11 @@ const deviceChat = Command.make(
 
 export const device = Command.make("device").pipe(
   Command.withDescription("Manage the Devices of the Owners of an Instance"),
-  Command.withSubcommands([devicePair, deviceList, deviceRevoke, deviceChat])
+  Command.withSubcommands([
+    devicePair,
+    deviceList,
+    deviceRevoke,
+    deviceChat,
+    deviceShow,
+  ])
 );

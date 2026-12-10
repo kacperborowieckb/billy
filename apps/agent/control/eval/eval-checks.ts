@@ -26,6 +26,14 @@ import {
   JobsForgottenCheckSchema,
   JobStateLeftCheckSchema,
 } from "./eval-job-checks.ts";
+import {
+  evaluateWatchCheck,
+  isWatchCheck,
+  WatchCountCheckSchema,
+  WatchFiresCheckSchema,
+  WatchRowsLeftCheckSchema,
+  WatchTurnsCheckSchema,
+} from "./eval-watch-checks.ts";
 import type { RunObservation } from "./run-observation.ts";
 import { counted, includesAll, listed, quotedParts } from "./wording.ts";
 
@@ -114,6 +122,10 @@ export const CodeCheckSchema = Schema.Union([
   JobCardCallsCheckSchema,
   JobStateLeftCheckSchema,
   JobsForgottenCheckSchema,
+  WatchCountCheckSchema,
+  WatchFiresCheckSchema,
+  WatchRowsLeftCheckSchema,
+  WatchTurnsCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -311,7 +323,9 @@ export const evaluateCodeCheck = (
       return evaluateJobCheck(check, observation);
     }
     default: {
-      return evaluateActionCheck(check, observation);
+      return isWatchCheck(check)
+        ? evaluateWatchCheck(check, observation)
+        : evaluateActionCheck(check, observation);
     }
   }
 };

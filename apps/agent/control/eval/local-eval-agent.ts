@@ -10,7 +10,6 @@ import type { ModelRouteTable } from "../../src/model-gateway/model-routes.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { addOwner } from "../operator.ts";
-import { sendTelegramUpdate } from "../telegram-update.ts";
 import type {
   BackgroundRunEvent,
   CaseEvent,
@@ -18,8 +17,11 @@ import type {
   OwnerEvent,
 } from "./eval-case.ts";
 import { evalSeedOf } from "./eval-seed.ts";
+import { sentTextTo, telegramUpdateSender, textOf } from "./eval-telegram.ts";
+import type { FakeTelegramApi } from "./eval-telegram.ts";
+import { evalWatchExchanges } from "./eval-watch-exchanges.ts";
 import { evalWorkerClient } from "./eval-worker-client.ts";
-import { EvalWorkerFailed } from "./eval-worker-failed.ts";
+import type { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import { ownerLabelOf, ownerLabels } from "./owner-label.ts";
 import type { OwnerLabel } from "./owner-label.ts";
 import type { RunObservation } from "./run-observation.ts";
@@ -39,11 +41,6 @@ export interface ModelAccess {
   readonly aiGatewayUrl: string;
   readonly aiGatewayToken: string;
   readonly modelRoutes?: ModelRouteTable;
-}
-
-export interface FakeTelegramApi {
-  readonly telegramApiUrl: string;
-  readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
 }
 
 export interface OwnerRun {
@@ -70,14 +67,6 @@ const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
   toolCalls.filter(
     (call) => !call.failed && isAcceptedWithoutTextOutcome(call.output)
   ).length;
-
-const textOf = (parts: readonly FakeTelegramMessage[]) =>
-  parts.length === 0 ? null : parts.map((part) => part.text).join("\n");
-
-const sentTextTo = (
-  userId: number,
-  sentSinceInput: readonly FakeTelegramMessage[]
-) => textOf(sentSinceInput.filter((message) => message.chatId === userId));
 
 const forgetJobsText =
   "No Owner message. The Owner made a Forget of their Background Jobs.";
@@ -155,6 +144,27 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       jobsTimeoutMillis,
     });
 
+    const sendUpdate = telegramUpdateSender({
+      workerUrl,
+      webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
+    });
+
+    const takeMessageId = () => {
+      const messageId = nextMessageId;
+      nextMessageId += 1;
+      return messageId;
+    };
+
+    const watchExchanges = evalWatchExchanges({
+      workerUrl,
+      webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
+      telegram,
+      client,
+      sendUpdate,
+      takeMessageId,
+      timeoutMillis: turnTimeoutMillis,
+    });
+
     const exchange = Effect.fnUntraced(function* exchange(
       ownerId: string,
       userId: number,
@@ -167,31 +177,13 @@ export const startLocalEvalAgent = Effect.fnUntraced(
       const outcomesBeforeInput = withoutTextOutcomeCount(
         beforeInput.toolCalls
       );
-      const webhook = yield* sendTelegramUpdate({
-        workerUrl,
-        webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
-        update: {
-          updateId: messageId,
-          messageId,
-          userId,
-          text: event.text,
-          forwardedFrom: event.forwardedFrom,
-        },
-      }).pipe(
-        Effect.mapError(
-          ({ message }) =>
-            new EvalWorkerFailed({
-              route: "/telegram/webhook",
-              detail: message,
-            })
-        )
-      );
-      if (webhook.status !== 200) {
-        return yield* new EvalWorkerFailed({
-          route: "/telegram/webhook",
-          detail: `${webhook.status} ${webhook.text}`,
-        });
-      }
+      yield* sendUpdate({
+        updateId: messageId,
+        messageId,
+        userId,
+        text: event.text,
+        forwardedFrom: event.forwardedFrom,
+      });
       const settled = yield* client.settled(ownerId, event.text);
       const answeredWithoutText =
         withoutTextOutcomeCount(settled.toolCalls) > outcomesBeforeInput;
@@ -260,6 +252,12 @@ export const startLocalEvalAgent = Effect.fnUntraced(
     const exchangeOf = (ownerId: string, userId: number, event: CaseEvent) => {
       if ("run" in event) {
         return backgroundExchange(ownerId, userId, event);
+      }
+      if ("tap" in event) {
+        return watchExchanges.tap(ownerId, userId);
+      }
+      if ("pdf" in event) {
+        return watchExchanges.pdfArrives(ownerId, userId, event);
       }
       return "forget" in event
         ? forgetJobsExchange(ownerId, userId)

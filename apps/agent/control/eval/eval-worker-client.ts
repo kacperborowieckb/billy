@@ -158,6 +158,14 @@ export const evalWorkerClient = ({
       timeoutMillis: turnTimeoutMillis,
     });
 
+  const watchesSettled = (ownerId: string, ownerText: string) =>
+    observedUntil(ownerId, ownerText, {
+      until: ({ pendingEventCount, watches }) =>
+        pendingEventCount === 0 &&
+        watches.every(({ checkPending }) => !checkPending),
+      timeoutMillis: turnTimeoutMillis,
+    });
+
   const runSettled = (ownerId: string, ownerText: string, scheduleId: string) =>
     observedUntil(ownerId, ownerText, {
       until: ({ pendingEventCount, schedules }) =>
@@ -181,6 +189,7 @@ export const evalWorkerClient = ({
       post(evalRoutes.seed, request, SeedResponseSchema),
     observe,
     settled,
+    watchesSettled,
     runSettled,
     backgroundRun: (request: BackgroundRunRequest) =>
       post(evalRoutes.backgroundRun, request, BackgroundRunResponseSchema),

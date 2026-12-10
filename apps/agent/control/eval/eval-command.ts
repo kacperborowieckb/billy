@@ -5,8 +5,9 @@ import { localValue } from "../local-values.ts";
 import type { EvalCase } from "./eval-case.ts";
 import { loadEvalCases } from "./eval-cases.ts";
 import { renderEvalPlan, renderEvalReport } from "./eval-report.ts";
+import type { FakeTelegramApi } from "./eval-telegram.ts";
 import { startLocalEvalAgent } from "./local-eval-agent.ts";
-import type { FakeTelegramApi, ModelAccess } from "./local-eval-agent.ts";
+import type { ModelAccess } from "./local-eval-agent.ts";
 import { casePassed, runEvalCase } from "./run-eval.ts";
 
 export class ModelAccessMissing extends Data.TaggedError("ModelAccessMissing")<{

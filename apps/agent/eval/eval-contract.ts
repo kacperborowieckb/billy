@@ -23,6 +23,7 @@ import {
   LocalClockTimeSchema,
   RecurrenceRuleSchema,
 } from "../src/time/recurrence-rule.ts";
+import { triggerStates } from "../src/trigger/trigger-values.ts";
 
 export const evalRoutes = {
   seed: "/eval/seed",
@@ -278,6 +279,32 @@ export const ObservedJobStateSchema = Schema.Struct({
 
 export type ObservedJobState = typeof ObservedJobStateSchema.Type;
 
+export const ObservedWatchSchema = Schema.Struct({
+  state: Schema.Literals(triggerStates),
+  trustLevel: Schema.Literals(trustLevels),
+  checkPending: Schema.Boolean,
+});
+
+export type ObservedWatch = typeof ObservedWatchSchema.Type;
+
+export const ObservedWatchFireSchema = Schema.Struct({
+  trustLevel: Schema.Literals(trustLevels),
+  matchValues: Schema.String,
+});
+
+export type ObservedWatchFire = typeof ObservedWatchFireSchema.Type;
+
+export const ObservedWatchRowsSchema = Schema.Struct({
+  watches: Schema.Int,
+  versions: Schema.Int,
+  fireKeys: Schema.Int,
+  fires: Schema.Int,
+  notices: Schema.Int,
+  checkTraces: Schema.Int,
+});
+
+export type ObservedWatchRows = typeof ObservedWatchRowsSchema.Type;
+
 export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
@@ -289,6 +316,9 @@ export const AgentStateSchema = Schema.Struct({
   backgroundJobs: Schema.Array(ObservedBackgroundJobSchema),
   jobCards: Schema.Array(ObservedJobCardSchema),
   jobState: ObservedJobStateSchema,
+  watches: Schema.Array(ObservedWatchSchema),
+  watchFires: Schema.Array(ObservedWatchFireSchema),
+  watchRows: ObservedWatchRowsSchema,
 });
 
 export type AgentState = typeof AgentStateSchema.Type;

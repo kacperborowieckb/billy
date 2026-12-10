@@ -3,6 +3,7 @@ import type { ServerFrame } from "@repo/contracts/device-socket";
 import type {
   PageFrame,
   ShownApproval,
+  ShownUndoButton,
   TranscriptItem,
 } from "@repo/contracts/transcript";
 import { Effect } from "effect";
@@ -21,6 +22,11 @@ const approvalLine = (approval: ShownApproval) =>
 
 const approvalsText = (approvals: readonly ShownApproval[]) =>
   approvals.map(approvalLine).join(" | ");
+
+const buttonsText = (buttons: readonly ShownUndoButton[] | undefined) =>
+  buttons === undefined || buttons.length === 0
+    ? ""
+    : ` [buttons: ${buttons.map(({ label }) => label).join(", ")}]`;
 
 export const itemLine = (item: TranscriptItem) => {
   const head = `  ${item.cursor} ${item._tag} (${item.channel})`;
@@ -41,12 +47,16 @@ export const itemLine = (item: TranscriptItem) => {
       return `${head} of ${item.editsItemId}: ${approvalsText(item.approvals)}`;
     }
     case "BillyTextEdited": {
-      return `${head} of ${item.editsItemId}: "${item.text}"`;
+      return `${head} of ${item.editsItemId}: "${item.text}"${buttonsText(item.undoButtons)}`;
     }
     default: {
+      const text =
+        item._tag === "BillyText"
+          ? `"${item.text}"${buttonsText(item.undoButtons)}`
+          : `"${item.text}"`;
       return item.repliedTo === undefined
-        ? `${head}: "${item.text}"`
-        : `${head}: "${item.text}" in reply to ${item.repliedTo.channelMessageId}`;
+        ? `${head}: ${text}`
+        : `${head}: ${text} in reply to ${item.repliedTo.channelMessageId}`;
     }
   }
 };

@@ -217,7 +217,7 @@ const fakeTriggerOrScheduledTaskMessage = (
   systemText: string
 ) =>
   isFakeTriggerRun(systemText)
-    ? fakeTriggerRunMessage(systemText)
+    ? fakeTriggerRunMessage(systemText, toolResult)
     : fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
 
 export const fakeAssistantMessage = (

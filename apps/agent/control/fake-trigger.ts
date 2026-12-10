@@ -1,5 +1,7 @@
 const fakeWatchPrefix = "watch: ";
 const fakePagesWatchPrefix = "watch pages: ";
+export const fakeFilesWatchPrefix = "watch files: ";
+const dueDayPattern = /Due date: (?<day>\d{4}-\d{2}-\d{2})/u;
 
 const pagesScript = `async function run(api) { const { data } = api.readResult; if (!data || !Array.isArray(data.results)) { throw new Error("unexpected shape"); } return { values: data.results.map((page) => ({ key: page.id, values: { title: page.title } })) }; }`;
 
@@ -11,9 +13,13 @@ const triggerRunMarker = "Code found a new match for the watch of the Owner.";
 const notesScriptFor = (word: string) =>
   `async function run(api) { const notes = await api.notes({ search: ${JSON.stringify(word)} }); return { values: notes.map((note) => ({ key: note.id, values: { note: note.text } })) }; }`;
 
+const filesScriptFor = (word: string) =>
+  `async function run(api) { const files = await api.fileExtracts({ search: ${JSON.stringify(word)} }); return { values: files.map((file) => ({ key: file.text.split("\\n")[1], values: { text: file.text } })) }; }`;
+
 export const isFakeWatchRequest = (request: string) =>
   request.startsWith(fakeWatchPrefix) ||
   request.startsWith(fakePagesWatchPrefix) ||
+  request.startsWith(fakeFilesWatchPrefix) ||
   fakeControlPattern.test(request);
 
 const setUpOf = (request: string) => {
@@ -24,6 +30,15 @@ const setUpOf = (request: string) => {
       when: `a new page about ${query} appears`,
       read: { connection: "test_server", tool: "search", arguments: { query } },
       script: pagesScript,
+    };
+  }
+  if (request.startsWith(fakeFilesWatchPrefix)) {
+    const word = request.slice(fakeFilesWatchPrefix.length);
+    return {
+      label: `Files about ${word}`.slice(0, 40),
+      when: `a new file about ${word} arrives`,
+      sources: { fileExtracts: true },
+      script: filesScriptFor(word),
     };
   }
   const word = request.slice(fakeWatchPrefix.length);
@@ -128,7 +143,46 @@ export const fakeWatchMessage = (
   return triggersCall({ op: "set_up", ...setUpOf(request) });
 };
 
-export const fakeTriggerRunMessage = (instructionsAndContext: string) => ({
+const reminderOfferOf = (day: string) => ({
   role: "assistant",
-  content: `Your watch found: ${/^Match: (?<match>.*)$/mu.exec(instructionsAndContext)?.groups?.["match"] ?? "nothing"}`,
+  content: null,
+  tool_calls: [
+    {
+      id: "call-make_proposal",
+      type: "function",
+      function: {
+        name: "make_proposal",
+        arguments: JSON.stringify({
+          choices: [
+            {
+              name: "Remind me",
+              actions: [
+                {
+                  tool: "set_schedule",
+                  input: {
+                    action: { _tag: "SendText", text: "Pay the invoice" },
+                    localDueTime: `${day}T09:00`,
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      },
+    },
+  ],
 });
+
+export const fakeTriggerRunMessage = (
+  instructionsAndContext: string,
+  toolResult: string | undefined
+) => {
+  const day = dueDayPattern.exec(instructionsAndContext)?.groups?.["day"];
+  if (day !== undefined && toolResult === undefined) {
+    return reminderOfferOf(day);
+  }
+  return {
+    role: "assistant",
+    content: `Your watch found: ${/^Match: (?<match>.*)$/mu.exec(instructionsAndContext)?.groups?.["match"] ?? "nothing"}`,
+  };
+};
