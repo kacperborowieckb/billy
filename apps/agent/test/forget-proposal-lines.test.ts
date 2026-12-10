@@ -1,0 +1,133 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  everyStoreText,
+  keepNote,
+  noteIdOf,
+  rowsOf,
+  tapApprove,
+} from "./forget-test-agent.ts";
+import { say } from "./mcp-approval-flow.ts";
+import { ownerInWarsaw } from "./routine-flow.ts";
+import { sentTexts } from "./trigger-flow.ts";
+
+const noteText = "Project Falcon budget is 40k";
+const firstLine = "Pay the Falcon invoice";
+const secondLine = "Ring the Falcon accountant";
+
+const proposalOf = (name: string) => ({
+  callTool: makeProposalToolName,
+  input: {
+    choices: [
+      {
+        name,
+        actions: [
+          {
+            tool: setScheduleToolName,
+            input: {
+              action: { _tag: "SendText", text: name },
+              localDueTime: "2099-11-26T09:00",
+              ownerAskedForSchedule: false,
+            },
+          },
+        ],
+      },
+      { name: "No", actions: [] },
+    ],
+  },
+});
+
+const waitForPendingProposals = (ownerId: string, count: number) =>
+  vi.waitFor(async () => {
+    const rows = await rowsOf(
+      ownerId,
+      "SELECT pending_approval_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL"
+    );
+    expect(rows).toHaveLength(count);
+  });
+
+const forgetNote = async (userId: number, ownerId: string, noteId: string) => {
+  scriptModel([
+    {
+      callTool: forgetPreviewToolName,
+      input: { noteIds: [noteId], profileEntryIds: [] },
+    },
+    { say: "Tap Approve to delete it." },
+  ]);
+  await say(userId, "forget it", fakeTelegram.sent.length);
+  const card = await vi.waitFor(async () => {
+    const [row] = await rowsOf<{
+      pending_approval_id: string;
+      channel_message_id: string;
+    }>(
+      ownerId,
+      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
+    );
+    expect(row).toBeDefined();
+    return row as NonNullable<typeof row>;
+  });
+  await tapApprove(userId, {
+    pendingApprovalId: card.pending_approval_id,
+    messageId: Number(card.channel_message_id),
+  });
+  await vi.waitFor(
+    () => expect(sentTexts().at(-1)).toContain("I emptied my records"),
+    { timeout: 10_000 }
+  );
+};
+
+const turnContextsListing = (ownerId: string, line: string) =>
+  rowsOf(
+    ownerId,
+    `SELECT event_id FROM conversation_messages WHERE instr(message, '[Turn context]') > 0 AND instr(message, '${line}') > 0`
+  );
+
+const storedTexts = async (ownerId: string) => {
+  const rows = await everyStoreText(ownerId);
+  return rows.join("\n");
+};
+
+describe("Forget of the lines of open Proposals", () => {
+  beforeEach(resetFakes);
+
+  it(
+    "keeps no line of a cancelled Proposal in the later Turns that listed it",
+    { timeout: 30_000 },
+    async () => {
+      const ownerId = await ownerInWarsaw(300_814);
+      await keepNote(ownerId, noteText, "turn-capture");
+      const noteId = await noteIdOf(ownerId, noteText);
+      scriptModel([
+        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        proposalOf(firstLine),
+        { say: "I can set a reminder." },
+      ]);
+      await say(300_814, "what about the budget", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 1);
+      scriptModel([proposalOf(secondLine), { say: "Or this one." }]);
+      await say(300_814, "how is the weather", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 2);
+      scriptModel([{ say: "Sleep well." }]);
+      await say(300_814, "good night", fakeTelegram.sent.length);
+      expect(await turnContextsListing(ownerId, firstLine)).not.toEqual([]);
+      expect(await turnContextsListing(ownerId, secondLine)).not.toEqual([]);
+
+      await forgetNote(300_814, ownerId, noteId);
+
+      const after = await storedTexts(ownerId);
+      expect(after).not.toContain(firstLine);
+      expect(after).not.toContain(secondLine);
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT state FROM pending_approvals WHERE state IN ('draft', 'pending')"
+        )
+      ).toEqual([]);
+    }
+  );
+});

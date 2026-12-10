@@ -108,7 +108,6 @@ This doc holds only the rules that are true in code. They come from a watch over
 - In Quiet Hours the reply makes no offer, and the offer of the watch comes after them.
 - For a Note or a Tracker entry, a model that sees a match that the Script does not see can make no offer at all.
 - A record watch that matched text of a forgotten record with no id keeps that Fire key until its next good check.
-- A later Turn that listed an open Proposal of a Note, not of a watch, keeps that line after a Forget of the Note ([Storage and Forget](storage-and-forget.md#the-forget-plan)).
 - A watch that fired more than 200 times can be forgotten only alone, one watch in a plan.
 - A frozen read cannot move its time window.
 - A read gives one result. A service that pages its result shows only the first page, so an item that moves off the page and back fires again.

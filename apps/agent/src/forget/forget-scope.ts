@@ -134,6 +134,18 @@ interface OpenRows {
   readonly openStates: readonly string[];
 }
 
+const openApprovals: OpenRows = {
+  table: "pending_approvals",
+  idColumn: "pending_approval_id",
+  openStates: ["draft", "pending"],
+};
+
+const openEvents: OpenRows = {
+  table: "inbox_events",
+  idColumn: "event_id",
+  openStates: ["pending"],
+};
+
 const openRowIdsOf = Effect.fnUntraced(function* openRowIdsOf(
   { table, idColumn, openStates }: OpenRows,
   rows: readonly ScannedRow[]
@@ -187,6 +199,48 @@ const turnsOf = (sourceTurns: readonly string[], rows: readonly ScannedRow[]) =>
       turnEventId === undefined ? [] : [turnEventId]
     ),
   ]);
+
+interface CopySeed {
+  readonly sourceTurns: readonly string[];
+  readonly idCopies: readonly ScannedRow[];
+  readonly previewEventIds: readonly string[];
+}
+
+const copiesWithOpenItemsOf = Effect.fnUntraced(
+  function* copiesWithOpenItemsOf({
+    sourceTurns,
+    idCopies,
+    previewEventIds,
+  }: CopySeed) {
+    const searchedIds = new Set<string>();
+    const copies = [...idCopies];
+    while (true) {
+      const turnEventIds = turnsOf(sourceTurns, copies).filter(
+        (eventId) => !previewEventIds.includes(eventId)
+      );
+      const rows = [
+        ...copies,
+        ...(yield* scanForTurns({ ids: turnEventIds, previewEventIds })),
+      ];
+      const unsearchedIds = [
+        ...(yield* openRowIdsOf(openApprovals, rows)),
+        ...(yield* openRowIdsOf(openEvents, rows)),
+      ].filter((id) => !searchedIds.has(id));
+      if (unsearchedIds.length === 0) {
+        return { turnEventIds, rows };
+      }
+      for (const id of unsearchedIds) {
+        searchedIds.add(id);
+      }
+      for (const copy of yield* scanForIds({
+        ids: unsearchedIds,
+        previewEventIds,
+      })) {
+        copies.push(copy);
+      }
+    }
+  }
+);
 
 export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   noteIds: pickedNoteIds,
@@ -271,26 +325,8 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: yield* profileTextsOf(profileEntryIds),
     previewEventIds,
   });
-  const openApprovals: OpenRows = {
-    table: "pending_approvals",
-    idColumn: "pending_approval_id",
-    openStates: ["draft", "pending"],
-  };
-  const openEvents: OpenRows = {
-    table: "inbox_events",
-    idColumn: "event_id",
-    openStates: ["pending"],
-  };
-  const idCopies = [...copies, ...ownerContextCopies];
-  const openItemCopies = yield* scanForIds({
-    ids: [
-      ...(yield* openRowIdsOf(openApprovals, idCopies)),
-      ...(yield* openRowIdsOf(openEvents, idCopies)),
-    ],
-    previewEventIds,
-  });
-  const turnEventIds = turnsOf(
-    yield* sourceTurnsOf({
+  const { turnEventIds, rows } = yield* copiesWithOpenItemsOf({
+    sourceTurns: yield* sourceTurnsOf({
       noteIds,
       profileEntryIds,
       routineIds,
@@ -298,16 +334,12 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
       fileIds,
       triggerIds,
     }),
-    [...idCopies, ...openItemCopies]
-  ).filter((eventId) => !previewEventIds.includes(eventId));
+    idCopies: [...copies, ...ownerContextCopies],
+    previewEventIds,
+  });
   if (!picksOneUnsplittableItem && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
-  const turnRows = yield* scanForTurns({
-    ids: turnEventIds,
-    previewEventIds,
-  });
-  const rows = [...idCopies, ...openItemCopies, ...turnRows];
   const waitingFireEventIds = yield* waitingFireEventIdsOf(
     rows
       .filter(({ store }) => store === "trigger_fires")
