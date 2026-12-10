@@ -1,2 +1,4 @@
+export const jobTurnEventIdPrefixOf = (jobId: string) => `${jobId}:`;
+
 export const jobTurnEventIdOf = (jobId: string, stepNumber: number) =>
-  `${jobId}:${stepNumber}`;
+  `${jobTurnEventIdPrefixOf(jobId)}${stepNumber}`;

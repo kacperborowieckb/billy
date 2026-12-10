@@ -4,6 +4,7 @@ import type { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { failBackgroundJob, tendBackgroundJobs } from "./job-end.ts";
 import { forgetEveryBackgroundJob } from "./job-forget.ts";
+import { keepGoingWaitOf } from "./job-limits.ts";
 import { ownerWaitOf } from "./job-owner-wait.ts";
 import { openJobTurn } from "./job-turn.ts";
 
@@ -11,6 +12,7 @@ type PortEffect =
   | ReturnType<typeof openJobTurn>
   | ReturnType<typeof failBackgroundJob>
   | ReturnType<typeof ownerWaitOf>
+  | ReturnType<typeof keepGoingWaitOf>
   | ReturnType<typeof tendBackgroundJobs>
   | typeof forgetEveryBackgroundJob;
 
@@ -46,6 +48,11 @@ export class BackgroundJobsPort extends RpcTarget {
   async ownerWaitOf(jobId: string, stepNumber: number) {
     await this.tend();
     return await this.host.run(ownerWaitOf(jobId, stepNumber));
+  }
+
+  async keepGoingWaitOf(jobId: string) {
+    await this.tend();
+    return await this.host.run(keepGoingWaitOf(jobId));
   }
 
   async failBackgroundJob(jobId: string) {

@@ -8,12 +8,18 @@ import {
   PendingApprovals,
 } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import {
+  appChannelName,
+  appConversationId,
+} from "../channels/app/mobile-channel.ts";
+import { jobStopOfferOf, keepGoingOfferOf } from "../channels/undo-offer.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
 import { ownerChat } from "../personal-agent/owner-chat.ts";
 import { quietUntil } from "../personal-agent/remind-due-approvals.ts";
+import { UndoMessages } from "../receipt/undo-messages.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
@@ -96,15 +102,50 @@ const draftsToSend = Effect.fnUntraced(function* draftsToSend(
 const approvalRequestOfRow = (approval: PendingApproval) =>
   approvalRequestOf(draftApprovalOf(approval));
 
-const deliveryOf = Effect.fnUntraced(function* deliveryOf(
+const keepGoingDeliveryOf = Effect.fnUntraced(function* keepGoingDeliveryOf(
   { channel, conversationId }: OwnerChat,
-  { text, approvalsEventId }: JobMessageRow
+  { messageId, jobId, text }: JobMessageRow
 ) {
+  const offers = [keepGoingOfferOf(jobId), jobStopOfferOf(jobId)];
+  const sent = yield* channel.send({
+    conversationId,
+    text,
+    undoOffers: offers,
+  });
+  if (sent._tag !== "Confirmed") {
+    return sent;
+  }
+  const undoMessages = yield* UndoMessages;
+  return {
+    _tag: "Confirmed",
+    recordSent:
+      sent.undoMessages === undefined
+        ? Effect.void
+        : undoMessages.record({
+            eventId: messageId,
+            conversationIdOf: (name) =>
+              name === appChannelName ? appConversationId : conversationId,
+            messages: sent.undoMessages,
+            text,
+            offers,
+          }),
+  } as const;
+});
+
+const deliveryOf = Effect.fnUntraced(function* deliveryOf(
+  chat: OwnerChat,
+  message: JobMessageRow
+) {
+  if (message.kind === "keep_going") {
+    return yield* keepGoingDeliveryOf(chat, message);
+  }
+  const { channel, conversationId } = chat;
+  const { text, approvalsEventId } = message;
   const [first, ...others] = yield* draftsToSend(approvalsEventId);
   if (approvalsEventId === null || first === undefined) {
     const sent = yield* channel.send({ conversationId, text });
     return sent._tag === "Confirmed"
-      ? ({ _tag: "Confirmed", openCards: Effect.void } as const)
+      ? ({ _tag: "Confirmed", recordSent: Effect.void } as const)
       : sent;
   }
   const pendingApprovals = yield* PendingApprovals;
@@ -119,7 +160,7 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
   return sent._tag === "Confirmed"
     ? ({
         _tag: "Confirmed",
-        openCards: pendingApprovals.openDrafts({
+        recordSent: pendingApprovals.openDrafts({
           turnEventId: approvalsEventId,
           channel: channel.name,
           approvalMessages: sent.approvalMessages,
@@ -173,7 +214,7 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
         ],
       })
       .pipe(
-        Effect.andThen(delivery.openCards),
+        Effect.andThen(delivery.recordSent),
         Effect.andThen(
           database
             .delete(backgroundJobMessages)

@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs run at once. The Owner can steer a running job in their own words. The job limits come with the later tickets of #768.
+A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs run at once. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -19,7 +19,7 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Stop
 
-- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. Each Stop button calls it, also the later "Keep going?" message. It returns `Stopped`, or `NotRunning` for a job that already ended.
+- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. Each Stop button calls it, also the Stop button of the "Keep going?" message. It returns `Stopped`, or `NotRunning` for a job that already ended.
 - **What Stop does.** In one transaction, code marks the job `stopped` (it clears the start context and the notepad), drops its messages that wait, deletes the drafts of its steps, and withdraws each open card of its steps (`ApprovalWithdrawn` in the Journal). Then code edits each withdrawn card to show that it was withdrawn, wakes the Workflow, and arms the alarm.
 - **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
 - **The Stop button.** The reply of the Turn that started a job carries a Stop button while the job runs. It uses the buttons of Receipt lines (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
@@ -35,6 +35,16 @@ Each ticket of #768 adds here the rules that it builds.
 - **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap.
 - **Not consent.** A steering message gives no Owner words to the gate. Each call that is not `Read` or `Blocked` still waits for a tap, and no Grant covers it.
 - **At the end.** Code deletes the steering rows when the job ends, when the Owner stops it, and in the Forget step of the job.
+
+## Job limits
+
+- **Code sets the limits.** The Behavior Config holds the size of one allowance: the cost cap `jobCostCapUsd` (first value 0.5 USD), the step limit `jobMaxJobTurns` (30 Job Turns), and the job time `jobTimeLimitMillis` (1 hour). The model sets none of them.
+- **What counts.** The cost of a job is the cost of its Usage rows, whose Event ids start with `<job id>:` (Job Turns, page reads, and Scripts), priced as for the Owner Cost Limit. The steps are the Job Turns done. The job time is the sum of the run times of its Job Turns, so a wait for a tap, for "Keep going", or for a cost reset uses no job time.
+- **The check.** Before each Job Turn, after the Owner Cost Limit, `openJobTurn` checks each limit against the use since the last "Keep going" (`allowance_from_*` on the job row). So a job can pass a limit by at most one Job Turn, which has its own limits.
+- **The pause.** At a limit, in one transaction, code marks the job `asks_to_keep_going` and queues one `keep_going` message: "This is taking longer than I planned. Keep going?". It names no amount. The message has the buttons "Keep going" (offer id `k<job id>`, Telegram data `undo:k<job id>`) and "Stop" (the Stop button of the job). Only Quiet Hours hold it, as any job message. The job loses nothing: its checkpoint, notepad, and cards stay. The Workflow waits as for a card (`waitForEvent`, checked again each hour) and uses no compute. A retried check sends no second message.
+- **Keep going.** `keepBackgroundJobGoing` sets the start of the next allowance to the use at the tap, so each tap gives one more allowance of the same size, also after a Job Turn that went past the cap. Then it wakes the Workflow, and the job goes on with the next Job Turn. The tap answers "Going on", adds a `receipt` row to the Conversation, and removes the Keep going button. A tap when the job does not ask answers "This work already goes on", and a tap after the end answers "This work already ended".
+- **Stop** on the question is `stopBackgroundJob`, as the Stop button of the start reply.
+- **The Owner Cost Limit** is not a job limit. At a reached window, the Workflow sleeps until the reset and sends nothing.
 
 ## Engine
 
@@ -62,7 +72,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **Job notepad.** The model rewrites it in full at each `keep_working`. Its limit is `jobNotepadMaxCharacters` (first value 4000).
 - **Limits of one Job Turn.** `jobTurnMaxToolSteps` (20) and `jobTurnTimeLimitMillis` (5 minutes) in the Behavior Config.
 - **Usage.** Each model step writes a Usage row under the Model Task `background_job`, with the Event id `<job id>:<step number>`. The Owner Cost Limit counts it.
-- **Cost check.** Before each Job Turn, code checks the Owner Cost Limit. At a reached window, the Workflow sleeps until the reset and sends nothing.
+- **Cost check.** Before each Job Turn, code checks the Owner Cost Limit. At a reached window, the Workflow sleeps until the reset and sends nothing. Then code checks the job limits ([Job limits](#job-limits)).
 - **Trace.** Each Job Turn writes a Trace with the task `job_turn`, the job id, and the step number, under the Event id `<job id>:<step number>`. The Trace keeps the full request, because the context is small.
 
 ## Trust
@@ -95,7 +105,7 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Storage and Forget
 
-- **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, and times. When a job ends, code clears its start context and notepad.
+- **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, job time, the use at the last "Keep going", whether it asks to keep going, and times. When a job ends, code clears its start context and notepad.
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm tries again until the delete succeeds.
 - **Job Files.** A File that a job made has the job id in `files.job_id`. It has no original in R2: its extract is its text.
 - **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it when Forget-me is built.
@@ -113,8 +123,11 @@ Each ticket of #768 adds here the rules that it builds.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
 - The chat model has no tool to stop a job; the Owner stops it with the button.
-- A steering message does not wake a job that waits for a tap. The job reads it after the tap.
-- The steering messages of a job have no count or size limit beyond the length of the Owner's messages.
+- A steering message does not wake a job that waits for a tap or for "Keep going". The job reads it after the tap.
+- The steering messages of a job have no count or size limit beyond the length of the Owner's messages. The job cost cap bounds what they cost in the Job Turns.
+- A Job Turn that crashes before it ends adds no job time; its retry does.
+- The Stop button of a "Keep going?" message stays after a "Keep going" tap, as the Stop button of the start reply does.
+- A job that a Forget ends while it asks to keep going keeps its buttons until a tap answers that the work already ended.
 - The local Workflow engine logs "Aborting engine: User called delete" for each delete in tests. This is not an error.
 
 ## Why

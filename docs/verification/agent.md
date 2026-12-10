@@ -142,7 +142,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 
 ## Background Jobs
 
-A Background Job that reads the Notes, proposes Reminders that wait for a tap, and stops with a Stop button is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
+A Background Job that reads the Notes, proposes Reminders that wait for a tap, stops with a Stop button, and pauses at its job limits is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
 
 - `test/background-job.test.ts` runs real Workflow instances of `BackgroundJob` in the Workers pool, with a scripted model for Job Turns (`test/fake-job-model.ts`) and the Workflow test helpers:
   - A request in the chat gets the reply at once, two Job Turns run, and one result message follows. The job row ends `done`, its instance is gone, and no message waits.
@@ -172,19 +172,24 @@ A Background Job that reads the Notes, proposes Reminders that wait for a tap, a
   - A job that reads a forwarded PDF becomes `untrusted`. Its Write-back is a Stub with the result File id and no result text. A later Owner message Turn reads the File with `read_file`, gets the File text mark, writes a `file_text_reads` row, and stores an `untrusted` reply.
   - `save_job_file` keeps a job File, and `forgetEveryBackgroundJob` deletes it and the result File, with their index rows, and keeps the Owner's own File.
   - The Job Turn gets the full read tool set and `set_schedule`, and no other tool. An MCP read runs, and an MCP write is refused before it reaches the service.
+- `test/background-job-limits.test.ts` ([#774](https://github.com/kacperborowieckb/billy/issues/774)) runs jobs with small job limits (`fakeJobLimits`):
+  - At the step limit, the job pauses after its checkpoint and sends one "Keep going?" message with the buttons "Keep going" and "Stop", and no amount. While it waits, no model call runs and no second message comes. "Keep going" continues it to its result, and the Keep going button goes away.
+  - At the cost cap, the job pauses the same way. "Stop" on the question stops it with no result, and a later "Keep going" answers that the work already ended.
+  - At the Owner Cost Limit, the job waits with no message and no model call. A job whose Job Turn met the Owner Cost Limit (Workflow test helpers `mockStepResult` and `disableSleeps`) goes on after the reset and sends only its result.
+- `test/unit/job-limits.test.ts` checks each job limit on its own and the allowance after "Keep going", also after a Job Turn that went past the cap.
 
 Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768) adds the checks of its part:
 
 - Tool Host ([#770](https://github.com/kacperborowieckb/billy/issues/770), catalog entry `tool-host`): `test/tool-host-rpc.test.ts` runs the same scripted Turn in process and with its tools reached by RPC (`ToolPlacement`), and compares the tool definitions and prompts that the model got, the Trace, the Notes, and the cards. It covers an undoable change, an input that does not decode, a call that waits, Script Intents, an `untrusted` MCP read, and an outcome tool. `test/tool-host-caller.test.ts` runs the model step loop outside the Personal Agent, and shows that a caller cannot run a call that the gate did not allow or lose the `untrusted` result of a step.
 - Gated calls ([#773](https://github.com/kacperborowieckb/billy/issues/773)): `test/background-job-cards.test.ts` and `test/unit/job-gate.test.ts` above. A call that was in flight at a crash of the approved path is `unconfirmed` through the approved path of every card (`settleLostRun`), which the Approval tests cover.
 - Stop ([#772](https://github.com/kacperborowieckb/billy/issues/772)): `test/background-job-stop.test.ts` above.
-- Job limits: the "Keep going?" message and one more allowance after the tap.
+- Job limits ([#774](https://github.com/kacperborowieckb/billy/issues/774)): `test/background-job-limits.test.ts` and `test/unit/job-limits.test.ts` above.
 - Number of jobs ([#772](https://github.com/kacperborowieckb/billy/issues/772)): `test/background-job-stop.test.ts` above.
 - Start context: the job gets the Owner's messages and no text of the model.
 - Messages: Quiet Hours hold a job message, and the send Budget does not fold it.
 - Trust: the Trust Level, the File text fact, and the Source Connections stay across the Job Turns of a job.
 - Result: an `untrusted` result is a Stub in a later Turn, and a read of the result File makes that Turn `untrusted`.
-- Cost: Usage rows with the Model Task `background_job`, the check before each Job Turn, and the wait at the Owner Cost Limit.
+- Cost: Usage rows with the Model Task `background_job` and the check before each Job Turn (`test/background-job.test.ts`), and the wait at the Owner Cost Limit (`test/background-job-limits.test.ts`).
 - Forget: a running job and an ended job leave no instance, job row, File of the job, open card, or held message.
 - Real Instance ([#777](https://github.com/kacperborowieckb/billy/issues/777)): control CLI proof of one job over a long PDF that proposes Reminders, with the Traces and the messages.
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case.

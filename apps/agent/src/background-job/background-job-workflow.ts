@@ -32,10 +32,18 @@ const endStepConfig: WorkflowStepConfig = {
   timeout: "1 minute",
 };
 
-export const jobTurnStepName = (stepNumber: number, costWaits: number) =>
-  costWaits === 0
-    ? `job turn ${stepNumber}`
-    : `job turn ${stepNumber} after cost wait ${costWaits}`;
+const waitsText = (costWaits: number, pauses: number) => {
+  if (pauses === 0) {
+    return costWaits === 0 ? "" : ` after cost wait ${costWaits}`;
+  }
+  return ` after cost wait ${costWaits} and pause ${pauses}`;
+};
+
+export const jobTurnStepName = (
+  stepNumber: number,
+  costWaits: number,
+  pauses = 0
+) => `job turn ${stepNumber}${waitsText(costWaits, pauses)}`;
 
 export const costWaitStepName = (stepNumber: number, costWaits: number) =>
   `wait for the cost reset before job turn ${stepNumber}, wait ${costWaits}`;
@@ -48,20 +56,54 @@ export const ownerWaitCheckStepName = (stepNumber: number, wait: number) =>
 export const ownerWaitStepName = (stepNumber: number, wait: number) =>
   `wait for the Owner after job turn ${stepNumber}, wait ${wait}`;
 
+export const keepGoingCheckStepName = (
+  stepNumber: number,
+  pause: number,
+  wait: number
+) =>
+  `check the Keep going answer before job turn ${stepNumber}, pause ${pause}, check ${wait}`;
+
+export const keepGoingWaitStepName = (
+  stepNumber: number,
+  pause: number,
+  wait: number
+) =>
+  `wait for Keep going before job turn ${stepNumber}, pause ${pause}, wait ${wait}`;
+
 export const ownerWaitTimeout = "1 hour";
 
 const endOfWait = (wait: Promise<unknown>) =>
   wait.then(() => "answered" as const).catch(() => "timed_out" as const);
 
-interface OwnerWaitPosition {
-  readonly stepNumber: number;
+interface AnswerWait {
+  readonly checkStepName: (wait: number) => string;
+  readonly waitStepName: (wait: number) => string;
+  readonly check: (port: JobPortRpc) => PromiseLike<OwnerWait>;
   readonly wait: number;
 }
 
 interface JobPosition {
   readonly stepNumber: number;
   readonly costWaits: number;
+  readonly pauses: number;
 }
+
+const cardsWaitOf = (jobId: string, stepNumber: number): AnswerWait => ({
+  checkStepName: (wait) => ownerWaitCheckStepName(stepNumber, wait),
+  waitStepName: (wait) => ownerWaitStepName(stepNumber, wait),
+  check: (port) => port.ownerWaitOf(jobId, stepNumber),
+  wait: 1,
+});
+
+const keepGoingWaitOf = (
+  jobId: string,
+  { stepNumber, pauses }: JobPosition
+): AnswerWait => ({
+  checkStepName: (wait) => keepGoingCheckStepName(stepNumber, pauses + 1, wait),
+  waitStepName: (wait) => keepGoingWaitStepName(stepNumber, pauses + 1, wait),
+  check: (port) => port.keepGoingWaitOf(jobId),
+  wait: 1,
+});
 
 const liveJobTurnModels = (env: Env, ownerId: OwnerId): JobTurnModels =>
   Layer.unwrap(
@@ -100,11 +142,11 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
   private async nextResult(
     { ownerId, jobId }: JobWorkflowParams,
     step: WorkflowStep,
-    { stepNumber, costWaits }: JobPosition
+    { stepNumber, costWaits, pauses }: JobPosition
   ) {
     try {
       return await step.do(
-        jobTurnStepName(stepNumber, costWaits),
+        jobTurnStepName(stepNumber, costWaits, pauses),
         jobTurnStepConfig,
         () => this.jobTurn(ownerId, jobId, stepNumber)
       );
@@ -117,39 +159,39 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
     }
   }
 
-  private async ownerWaitOf(
-    { ownerId, jobId }: JobWorkflowParams,
+  private async answerOf(
+    { ownerId }: JobWorkflowParams,
     step: WorkflowStep,
-    { stepNumber, wait }: OwnerWaitPosition
+    answerWait: AnswerWait
   ) {
     return await step.do(
-      ownerWaitCheckStepName(stepNumber, wait),
+      answerWait.checkStepName(answerWait.wait),
       endStepConfig,
       async () => {
         using port = await this.portOf(ownerId);
-        return await port.ownerWaitOf(jobId, stepNumber);
+        return await answerWait.check(port);
       }
     );
   }
 
-  private async waitForOwner(
+  private async waitForAnswer(
     params: JobWorkflowParams,
     step: WorkflowStep,
-    position: OwnerWaitPosition
+    answerWait: AnswerWait
   ): Promise<Exclude<OwnerWait, "Waits">> {
-    const state = await this.ownerWaitOf(params, step, position);
+    const state = await this.answerOf(params, step, answerWait);
     if (state !== "Waits") {
       return state;
     }
     await endOfWait(
-      step.waitForEvent(ownerWaitStepName(position.stepNumber, position.wait), {
+      step.waitForEvent(answerWait.waitStepName(answerWait.wait), {
         type: ownerAnsweredEventType,
         timeout: ownerWaitTimeout,
       })
     );
-    return await this.waitForOwner(params, step, {
-      ...position,
-      wait: position.wait + 1,
+    return await this.waitForAnswer(params, step, {
+      ...answerWait,
+      wait: answerWait.wait + 1,
     });
   }
 
@@ -167,11 +209,26 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
       );
       return await this.runFrom(params, step, { ...position, costWaits });
     }
-    if (result._tag === "WaitsForOwner") {
-      const answered = await this.waitForOwner(params, step, {
-        stepNumber: position.stepNumber,
-        wait: 1,
+    if (result._tag === "JobLimitReached") {
+      const answered = await this.waitForAnswer(
+        params,
+        step,
+        keepGoingWaitOf(params.jobId, position)
+      );
+      if (answered === "Ended") {
+        return { _tag: "Ended" };
+      }
+      return await this.runFrom(params, step, {
+        ...position,
+        pauses: position.pauses + 1,
       });
+    }
+    if (result._tag === "WaitsForOwner") {
+      const answered = await this.waitForAnswer(
+        params,
+        step,
+        cardsWaitOf(params.jobId, position.stepNumber)
+      );
       if (answered === "Ended") {
         return { _tag: "Ended" };
       }
@@ -180,6 +237,7 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
       return await this.runFrom(params, step, {
         stepNumber: position.stepNumber + 1,
         costWaits: 0,
+        pauses: 0,
       });
     }
     return result;
@@ -192,6 +250,7 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
     const ended = await this.runFrom(event.payload, step, {
       stepNumber: 1,
       costWaits: 0,
+      pauses: 0,
     });
     return { ended: ended._tag };
   }

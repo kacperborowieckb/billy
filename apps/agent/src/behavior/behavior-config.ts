@@ -11,6 +11,9 @@ export interface BehaviorConfig {
   readonly jobFileMaxCharacters: number;
   readonly endedJobInstanceDeleteDelayMillis: number;
   readonly maxRunningBackgroundJobs: number;
+  readonly jobCostCapUsd: number;
+  readonly jobMaxJobTurns: number;
+  readonly jobTimeLimitMillis: number;
   readonly maxStubReplyRetries: number;
   readonly maxProfileCharacters: number;
   readonly maxLearnedStyleRules: number;
@@ -83,6 +86,9 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   jobFileMaxCharacters: 200_000,
   endedJobInstanceDeleteDelayMillis: 60_000,
   maxRunningBackgroundJobs: 3,
+  jobCostCapUsd: 0.5,
+  jobMaxJobTurns: 30,
+  jobTimeLimitMillis: 60 * 60 * 1000,
   maxStubReplyRetries: 2,
   maxProfileCharacters: 2000,
   maxLearnedStyleRules: 5,

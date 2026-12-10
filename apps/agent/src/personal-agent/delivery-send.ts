@@ -17,7 +17,7 @@ import type {
   OutgoingMessage,
   ReactionDelivery,
 } from "../channels/channel.ts";
-import { textWithUndoneLines } from "../channels/undo-offer.ts";
+import { isSettledOffer, textWithUndoneLines } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
@@ -28,11 +28,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { InboxEvent } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
-import {
-  isSettledOffer,
-  shownOfferOf,
-  showWhenSettled,
-} from "./settled-offers.ts";
+import { shownOfferOf, showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
 export const noOwnerConversationReason =

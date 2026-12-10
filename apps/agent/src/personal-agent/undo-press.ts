@@ -4,11 +4,14 @@ import { Effect, Option } from "effect";
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import type { OutboxSend } from "../approval/outbox.ts";
+import { keepBackgroundJobGoing } from "../background-job/job-limits.ts";
+import type { KeepGoing } from "../background-job/job-limits.ts";
 import { stopBackgroundJob } from "../background-job/job-stop.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
 import {
   grantIdOfOfferId,
+  jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   sendIdOfOfferId,
 } from "../channels/undo-offer.ts";
@@ -59,6 +62,10 @@ export const failedSendPressNotice = "This was not sent: it failed";
 export const stoppedJobPressNotice = "Stopped";
 
 export const endedJobPressNotice = "This work already ended";
+
+export const keptGoingPressNotice = "Going on";
+
+export const alreadyGoingOnPressNotice = "This work already goes on";
 
 const noticeOfFailure: Readonly<Record<string, string>> = {
   [alreadyUndoneMessage]: alreadyUndonePressNotice,
@@ -276,6 +283,39 @@ const pressStopJob = Effect.fnUntraced(function* pressStopJob(
   return stoppedJobPressNotice;
 });
 
+const keptGoingRow: ConversationRow = {
+  kind: "receipt",
+  message: {
+    role: "assistant",
+    content:
+      "(The Owner tapped Keep going. The Background Job goes on with one more allowance of the same size.)",
+  },
+  trustLevel: "owner",
+  sourceConnections: [],
+};
+
+const noticeOfKeepGoing: Readonly<Record<KeepGoing, string>> = {
+  KeptGoing: keptGoingPressNotice,
+  NotAsked: alreadyGoingOnPressNotice,
+  NotRunning: endedJobPressNotice,
+};
+
+const pressKeepGoing = Effect.fnUntraced(function* pressKeepGoing(
+  behavior: BehaviorConfig,
+  eventId: string,
+  jobId: string
+) {
+  const kept = yield* keepBackgroundJobGoing(jobId, behavior);
+  if (kept === "KeptGoing") {
+    yield* (yield* Conversation).append({
+      eventId,
+      recordedAs: `${eventId}:keep-going`,
+      rows: [keptGoingRow],
+    });
+  }
+  return noticeOfKeepGoing[kept];
+});
+
 const answerPress = (pressId: string, notice: string) =>
   Channel.pipe(
     Effect.flatMap((channel) => channel.answerPress({ pressId, notice })),
@@ -310,8 +350,14 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const grantId = grantIdOfOfferId(receiptItemId);
   const sendId = sendIdOfOfferId(receiptItemId);
   const jobId = jobIdOfOfferId(receiptItemId);
+  const keepGoingJobId = jobIdOfKeepGoingOfferId(receiptItemId);
 
-  if (Option.isSome(jobId)) {
+  if (Option.isSome(keepGoingJobId)) {
+    yield* answerPress(
+      pressId,
+      yield* pressKeepGoing(settings.behavior, eventId, keepGoingJobId.value)
+    );
+  } else if (Option.isSome(jobId)) {
     yield* answerPress(pressId, yield* pressStopJob(eventId, jobId.value));
   } else if (Option.isSome(sendId)) {
     yield* answerPress(
