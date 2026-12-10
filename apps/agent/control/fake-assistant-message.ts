@@ -39,7 +39,12 @@ import {
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
 import { fakeFactMessage, isFakeFactMessage } from "./fake-profile.ts";
-import { fakeProposalMessage, fakeProposalPrefix } from "./fake-proposal.ts";
+import {
+  fakeNoteProposalMessage,
+  fakeNoteProposalPrefix,
+  fakeProposalMessage,
+  fakeProposalPrefix,
+} from "./fake-proposal.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
 import { fakeRoutineMessage, isFakeRoutineMessage } from "./fake-routine.ts";
 import {
@@ -185,15 +190,21 @@ const fakeCancelOrUndoMessage = (
 };
 
 const isFakeRecallForgetOrFile = (request: string) =>
-  isFakeRecallOrForget(request) || isFakeFileQuestion(request);
+  request.startsWith(fakeNoteProposalPrefix) ||
+  isFakeRecallOrForget(request) ||
+  isFakeFileQuestion(request);
 
 const fakeRecallForgetOrFileMessage = (
   request: string,
   toolResult: string | undefined
-) =>
-  isFakeFileQuestion(request)
+) => {
+  if (request.startsWith(fakeNoteProposalPrefix)) {
+    return fakeNoteProposalMessage(request, toolResult);
+  }
+  return isFakeFileQuestion(request)
     ? fakeFileQuestionMessage(request, toolResult)
     : fakeRecallOrForgetMessage(request, toolResult);
+};
 
 const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeWatchRequest(request) ||

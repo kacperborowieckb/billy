@@ -1,6 +1,18 @@
+import { Option, Schema } from "effect";
+
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 
 export const fakeProposalPrefix = "propose page: ";
+
+export const fakeNoteProposalPrefix = "propose page from note: ";
+
+const FoundNoteTextsSchema = Schema.fromJsonString(
+  Schema.Struct({
+    notes: Schema.Array(Schema.Struct({ text: Schema.String })),
+  })
+);
+
+const decodeFoundNoteTexts = Schema.decodeUnknownOption(FoundNoteTextsSchema);
 
 export const fakeProposalMessage = (
   prompt: string,
@@ -30,4 +42,33 @@ export const fakeProposalMessage = (
         role: "assistant",
         content: `I can create the page ${title}, tap Approve.`,
       };
+};
+
+export const fakeNoteProposalMessage = (
+  prompt: string,
+  toolResult: string | undefined
+) => {
+  if (toolResult === undefined) {
+    return {
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        {
+          id: "call-note-proposal-search",
+          type: "function",
+          function: {
+            name: "search_notes",
+            arguments: JSON.stringify({
+              query: prompt.slice(fakeNoteProposalPrefix.length),
+            }),
+          },
+        },
+      ],
+    };
+  }
+  const found = decodeFoundNoteTexts(toolResult);
+  const [note] = Option.isSome(found) ? found.value.notes : [];
+  return note === undefined
+    ? { role: "assistant", content: "I asked you to approve the page." }
+    : fakeProposalMessage(`${fakeProposalPrefix}${note.text}`, undefined);
 };
