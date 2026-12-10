@@ -1,0 +1,150 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { ScriptRunner } from "../src/code-mode/script-runner.ts";
+import type { ScriptRun } from "../src/code-mode/script-runner.ts";
+import { sourceSnapshotBindingOf } from "../src/code-mode/source-snapshot.ts";
+
+const limits = {
+  cpuMs: 50,
+  subRequests: 50,
+  wallMillis: 2000,
+  resultMaxBytes: 32_768,
+};
+
+const snapshotOf = (today: string, timeZone: string, noteText: string) => ({
+  today,
+  timeZone,
+  rows: {
+    trackers: [],
+    entries: [],
+    dayStates: [],
+    notes: [
+      {
+        id: noteText,
+        day: today,
+        capturedAt: `${today}T08:00:00Z`,
+        text: noteText,
+        url: null,
+        trustLevel: "owner" as const,
+      },
+    ],
+    fileExtracts: null,
+    journal: null,
+  },
+});
+
+const monday = snapshotOf("2026-12-07", "Europe/Warsaw", "first");
+const tuesday = snapshotOf("2026-12-08", "America/New_York", "second");
+
+const runInAgent = (runs: readonly ScriptRun[]) => {
+  const agent = env.PERSONAL_AGENT.get(
+    env.PERSONAL_AGENT.idFromName(crypto.randomUUID())
+  );
+  return runInDurableObject(agent, (_instance, state) =>
+    Effect.runPromise(
+      ScriptRunner.pipe(
+        Effect.flatMap((runner) =>
+          Effect.forEach(runs, (run) => Effect.result(runner.run(run)))
+        ),
+        Effect.provide(
+          ScriptRunner.layer(() => ({
+            loader: env.SCRIPT_LOADER,
+            sourceSnapshotOf: sourceSnapshotBindingOf(state.exports),
+          }))
+        )
+      )
+    )
+  );
+};
+
+const countingScript = `
+let calls = 0;
+async function run(api) {
+  calls += 1;
+  const notes = await api.notes();
+  return {
+    values: {
+      calls,
+      today: api.today,
+      timeZone: api.timeZone,
+      notes: notes.map((note) => note.text),
+    },
+  };
+}
+`;
+
+const outcomeWith = (values: Record<string, unknown>) => ({
+  _tag: "Success",
+  success: { values },
+});
+
+describe("a Script run by a stable id", () => {
+  it("keeps one worker and gives each call its own Snapshot, today, and time zone", async () => {
+    const stableId = crypto.randomUUID();
+
+    const outcomes = await runInAgent(
+      [monday, tuesday].map((snapshot) => ({
+        script: countingScript,
+        snapshot,
+        limits,
+        stableId,
+      }))
+    );
+
+    expect(outcomes).toMatchObject([
+      outcomeWith({
+        calls: 1,
+        today: "2026-12-07",
+        timeZone: "Europe/Warsaw",
+        notes: ["first"],
+      }),
+      outcomeWith({
+        calls: 2,
+        today: "2026-12-08",
+        timeZone: "America/New_York",
+        notes: ["second"],
+      }),
+    ]);
+  });
+
+  it("starts a new worker for each run with no stable id", async () => {
+    const outcomes = await runInAgent(
+      [monday, tuesday].map((snapshot) => ({
+        script: countingScript,
+        snapshot,
+        limits,
+      }))
+    );
+
+    expect(outcomes).toMatchObject([
+      outcomeWith({ calls: 1, notes: ["first"] }),
+      outcomeWith({ calls: 1, notes: ["second"] }),
+    ]);
+  });
+
+  it("blocks fetch() and connect() on each call", async () => {
+    const fetching = `async function run() { await fetch("https://example.com"); return { values: null }; }`;
+    const connecting = `async function run() {
+      const { connect } = await import("cloudflare:sockets");
+      await connect("example.com:443").opened;
+      return { values: null };
+    }`;
+
+    const outcomes = await runInAgent(
+      [fetching, connecting].flatMap((script) => {
+        const stableId = crypto.randomUUID();
+        const run = { script, snapshot: monday, limits, stableId };
+        return [run, run];
+      })
+    );
+
+    expect(outcomes).toMatchObject(
+      Array.from({ length: 4 }, () => ({
+        _tag: "Failure",
+        failure: { kind: "network_blocked" },
+      }))
+    );
+  });
+});

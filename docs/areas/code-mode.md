@@ -4,7 +4,10 @@ The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.
 
 ## Parts
 
-- **Script runner** (`script-runner.ts`): the Effect service `ScriptRunner`. It loads a Script on Worker Loader (binding `SCRIPT_LOADER`) with `globalOutbound: null`, `limits: { cpuMs, subRequests }`, and the pinned compatibility date `2026-11-13`, and calls the Script entry once over RPC.
+- **Script runner** (`script-runner.ts`): the Effect service `ScriptRunner`. It runs a Script on Worker Loader (binding `SCRIPT_LOADER`) with `globalOutbound: null`, `limits: { cpuMs, subRequests }`, and the pinned compatibility date `2026-11-13`, and calls the Script entry over RPC once for each run. It has two paths:
+  - **`load()`**: a run with no stable id starts a new Dynamic Worker. `run_script` uses this path.
+  - **`get()`**: a run with a stable id uses the Dynamic Worker of that id, which Cloudflare can keep for a later run. The caller gives one id only to the same Script and limits. No part of Billy uses this path yet; the Trigger check is its first caller ([0109](../decisions/0109-trigger.md)).
+- **Data of a run.** The read binding, `today`, and `timeZone` are the argument of the call on both paths. The Dynamic Worker has no `env`, because `get()` keeps the first one.
 - **Read binding** (`source-snapshot.ts`): the `WorkerEntrypoint` `SourceSnapshot`, a top-level export of the Worker. Its `props` hold the frozen rows of one run. The Personal Agent makes it with `ctx.exports.SourceSnapshot({ props })`.
 - **Word search** (`word-search.ts`): `matchesWholeWords`, the `search` of Notes and File extracts.
 - **Snapshot read** (`script-sources.ts`): reads the frozen rows of the declared sources before the run, counts them, and hashes them.
@@ -13,7 +16,7 @@ The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.
 
 ## The Script
 
-- A Script is plain JavaScript with no types, no import, and no export. It declares `async function run(api)` and returns `{ values }`, with `intents` or not. Code adds `export default run` and an entry module that builds a frozen `api` over the read binding.
+- A Script is plain JavaScript with no types, no import, and no export. It declares `async function run(api)` and returns `{ values }`, with `intents` or not. Code adds `export default run` and an entry module that builds a frozen `api` over the read binding of the call.
 - The `api` has `today` and `timeZone` (of the Owner, UTC when unknown), `trackers()`, `entries(trackerId, range?)`, `dayStates(trackerId, range?)`, `notes(filter?)`, `fileExtracts(filter?)`, and `journal(filter?)`. Each call is one binding RPC call, so `subRequests` bounds the read calls of a run. A Tracker or a source that the Script did not declare gives an error.
 - **Outcome.** The runner decodes the result with Effect Schema as either `{ values: Json, intents?: { tool, input }[] }` or `{ noData: { kind, trackerIds } }`, with no other key, and checks that its JSON is at most `scriptResultMaxBytes`. A refusal has no Intents.
 - **Typed refusal.** `noData` says that the data for the question is not there. A refusal has no values. Its kinds are `no_tracker` (no Tracker holds what the question asks) and `before_first_entry` (the question asks about a period before the first entry of a Tracker). Its `trackerIds` must be declared sources, else the run is `invalid_outcome`, so a refusal never carries other text. The tool text tells the model to return `noData` each time it would say that it has no data, to tell the Owner with no number, and to run no other Script for that question.

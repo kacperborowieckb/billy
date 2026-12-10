@@ -130,7 +130,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
 
 - Call Runner (built): the existing Approvals, gate, Grant, Outbox, Undo, and Receipt suites pass with no change to their expectations. `test/model-gateway.test.ts` ("The Call Runner") gives a typed call and the same model call the same outcome, tool effect, and observer reports for each call class. A typed call that waits asks the card maker of the Turn with the same call as the model's Approval request, and a Turn with no card maker refuses it.
 - Intents (built, [#746](https://github.com/kacperborowieckb/billy/issues/746)): `test/code-mode-intents.test.ts` gives the same call as a model call and as an Intent the same card fields, Outbox row, and Receipt text; an undoable Intent runs with a Receipt line and its Undo button removes it; a `Lasting` Intent waits for the tap and runs after it; a Grant covers an Intent only for the same target as the model call; an Intent for a tool outside the tool set or for `run_script` is refused; Intents count against the change limit as model calls do; an Intent after an `untrusted` read is decided with `readOutsideText`, and after an `untrusted` File extract it waits for the Owner; the model sees each outcome, and the Trace keeps the Intents.
-- Script runner: Worker tests for network blocking (`fetch()` and `connect()` give `network_blocked`), outcome decode, each Script failure kind, and the function that maps the runtime message to the kind.
+- Script runner: Worker tests for network blocking (`fetch()` and `connect()` give `network_blocked`), outcome decode, each Script failure kind, and the function that maps the runtime message to the kind. See [Triggers](#triggers) for the stable id path.
 - Limits: `cpu_limit` and `subrequest_limit` are not enforced locally, so only a deployed dev Worker (its own name and Durable Object, no production D1 or R2 binding) proves them, and the Personal Agent runs the next Turn normally. Tests never run an endless Script, because it hangs the test process.
 - Taint, Usage, the Owner Cost Limit, Forget, and the storage manifest: Worker tests through the public paths of the Personal Agent, with each new store and binding in the manifest.
 - Prefix bytes: the tool definitions of the Owner message Turn are the same bytes when the Owner's Trackers change.
@@ -200,7 +200,7 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 
 A Trigger is not built ([Triggers](../areas/triggers.md), [decision 0109](../decisions/0109-trigger.md)). Each later ticket of [#798](https://github.com/kacperborowieckb/billy/issues/798) adds the checks of its part and puts them here:
 
-- Script runner by a stable id ([#801](https://github.com/kacperborowieckb/billy/issues/801)): the same Script runs twice by one id with two Snapshots and gives the result of each, with the network blocked.
+- Script runner by a stable id (built, [#801](https://github.com/kacperborowieckb/billy/issues/801)): `test/script-runner.test.ts` runs the same Script twice by one id with two Snapshots, gets the result of each, and blocks the network.
 - Consent: no setup without Owner words, no check before the tap, and a changed read needs a new card.
 - Dry run read: when the source rule asks for it, nothing is read before the [Look] tap, and the Trigger card then has the dry run result.
 - Failed checks (each failure class): no fire, and the stored Fire keys stay. A changed Call Fingerprint pauses the Trigger.
