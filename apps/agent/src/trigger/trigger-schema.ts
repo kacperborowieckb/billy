@@ -10,7 +10,11 @@ import {
 import { valueIn } from "../check-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
-import { triggerStates } from "./trigger-values.ts";
+import {
+  triggerNoticeKinds,
+  triggerNoticeStates,
+  triggerStates,
+} from "./trigger-values.ts";
 
 export const triggers = sqliteTable(
   "triggers",
@@ -33,6 +37,7 @@ export const triggers = sqliteTable(
     usageDay: text("usage_day"),
     lastCheckedAt: text("last_checked_at"),
     lastFailure: text("last_failure"),
+    watchedSince: text("watched_since"),
   },
   (table) => [
     index("triggers_state").on(table.state),
@@ -54,6 +59,7 @@ export const triggerVersions = sqliteTable(
     dryRunMatches: text("dry_run_matches").notNull(),
     endsAt: text("ends_at").notNull(),
     createdAt: text("created_at").notNull(),
+    proposalId: text("proposal_id"),
   },
   (table) => [primaryKey({ columns: [table.triggerId, table.version] })]
 );
@@ -88,6 +94,27 @@ export const triggerFires = sqliteTable(
     check(
       "trigger_fires_trust_level_check",
       valueIn(table.trustLevel, trustLevels)
+    ),
+  ]
+);
+
+export const triggerNotices = sqliteTable(
+  "trigger_notices",
+  {
+    noticeId: text("notice_id").primaryKey(),
+    triggerId: text("trigger_id").notNull(),
+    kind: text("kind", { enum: triggerNoticeKinds }).notNull(),
+    state: text("state", { enum: triggerNoticeStates }).notNull(),
+    sendAt: text("send_at").notNull(),
+  },
+  (table) => [
+    check(
+      "trigger_notices_kind_check",
+      valueIn(table.kind, triggerNoticeKinds)
+    ),
+    check(
+      "trigger_notices_state_check",
+      valueIn(table.state, triggerNoticeStates)
     ),
   ]
 );

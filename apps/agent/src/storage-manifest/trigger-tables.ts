@@ -1,5 +1,6 @@
 import {
   deleteRows,
+  exportNone,
   exportRows,
   noOwnerContent,
   ownerColumn,
@@ -41,5 +42,11 @@ export const triggerTables: readonly StorageEntry[] = [
     content: ownerContent("fire_key", "match_values"),
     forget: deleteRows("trigger_id", "record_ids"),
     export: exportRows,
+  }),
+  tableEntry("personal-agent", "trigger_notices", {
+    scope: perOwnerObject,
+    content: noOwnerContent("Kind, state, and send time of a plain line"),
+    forget: deleteRows("trigger_id"),
+    export: exportNone("Working state of a message that waits to be sent"),
   }),
 ];

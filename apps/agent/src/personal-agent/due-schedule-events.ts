@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { checkWokenTriggersWithoutFailing } from "../trigger/trigger-checks.ts";
+import { endDueWatchesWithoutFailing } from "./ended-watches.ts";
 import { Inbox } from "./inbox.ts";
 
 export const fireDueSchedulesThen = <E, R>(
@@ -33,5 +34,6 @@ export const checkTriggersThenFireSchedules = <E, R>(
   queueTurn: Effect.Effect<void, E, R>
 ) =>
   checkWokenTriggersWithoutFailing(behavior).pipe(
+    Effect.andThen(endDueWatchesWithoutFailing(behavior)),
     Effect.andThen(fireDueSchedulesThen(queueTurn))
   );

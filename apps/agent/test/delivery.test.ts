@@ -38,6 +38,7 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import type { Triggers } from "../src/trigger/triggers.ts";
 import { fakeMetrics, fakeTelegram, resetFakes } from "./fakes.ts";
 import { addOwner } from "./telegram-requests.ts";
 
@@ -295,6 +296,7 @@ const inAgent = async <A, E>(
     | StoredFormLimits
     | TurnProgress
     | TurnTraces
+    | Triggers
     | UndoMessages
   >
 ) =>

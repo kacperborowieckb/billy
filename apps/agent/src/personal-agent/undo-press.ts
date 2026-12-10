@@ -14,6 +14,8 @@ import {
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   sendIdOfOfferId,
+  triggerIdOfKeepWatchingOfferId,
+  triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
@@ -37,6 +39,7 @@ import type { UndoPressedEvent } from "./inbox.ts";
 import { mainConversationTools } from "./owner-message-tools.ts";
 import { showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
+import { pressKeepWatching, pressStopWatch } from "./watch-press.ts";
 
 export const undonePressNotice = "Undone";
 
@@ -351,8 +354,20 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const sendId = sendIdOfOfferId(receiptItemId);
   const jobId = jobIdOfOfferId(receiptItemId);
   const keepGoingJobId = jobIdOfKeepGoingOfferId(receiptItemId);
+  const stoppedTriggerId = triggerIdOfStopOfferId(receiptItemId);
+  const keptTriggerId = triggerIdOfKeepWatchingOfferId(receiptItemId);
 
-  if (Option.isSome(keepGoingJobId)) {
+  if (Option.isSome(stoppedTriggerId)) {
+    yield* answerPress(
+      pressId,
+      yield* pressStopWatch(eventId, stoppedTriggerId.value)
+    );
+  } else if (Option.isSome(keptTriggerId)) {
+    yield* answerPress(
+      pressId,
+      yield* pressKeepWatching(settings.behavior, eventId, keptTriggerId.value)
+    );
+  } else if (Option.isSome(keepGoingJobId)) {
     yield* answerPress(
       pressId,
       yield* pressKeepGoing(settings.behavior, eventId, keepGoingJobId.value)

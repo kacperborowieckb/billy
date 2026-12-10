@@ -1,8 +1,7 @@
 import type { JSONValue } from "ai";
-import { DateTime, Duration, Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
-import { ownWordsOf } from "../background-job/job-start.ts";
-import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { CallClass } from "../approval/call-class.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -10,218 +9,154 @@ import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import type {
-  RecordedToolServices,
-  WorkCall,
-} from "../personal-agent/recorded-tool.ts";
+import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
-import { sha256Hex } from "../sha256-hex.ts";
-import { recordIdsOf, runCondition } from "./condition-check.ts";
-import type { ConditionResult, ConditionServices } from "./condition-check.ts";
-import { TriggerSourcesSchema, watchesNothing } from "./trigger-sources.ts";
-import { endDayText, triggerCardOf, triggerSummaryOf } from "./trigger-text.ts";
+import { PeriodSchema } from "../routine/routine-period.ts";
+import { TriggerSourcesSchema } from "./trigger-sources.ts";
+import {
+  changeCardOf,
+  endDayText,
+  resumeCardOf,
+  triggerCardOf,
+  triggerSummaryOf,
+} from "./trigger-text.ts";
 import {
   maxTriggerLabelCharacters,
   maxTriggerWhenCharacters,
   triggerDays,
   triggerToolName,
 } from "./trigger-values.ts";
-import type { StoredTrigger, Triggers } from "./triggers.ts";
+import type { StoredTrigger } from "./triggers.ts";
+import {
+  controlNeedsOwnerWordsMessage,
+  draftChange,
+  draftSetUp,
+  ownWordsOrFail,
+  stoppedWatchMessage,
+  triggerNotSetUpMessage,
+  unknownWatchMessage,
+} from "./watch-drafts.ts";
+import type { TriggerToolServices, WatchTurn } from "./watch-drafts.ts";
 
-export const triggerNeedsOwnerWordsMessage =
-  "Code did not set up a watch, because no message of this request has words that the Owner wrote. Tell the Owner that you watch something only when they ask for it in their own words. Nothing is watched.";
-
-export const triggerNotSetUpMessage =
-  "The watch could not be set up. Tell the Owner that you could not set it up and that nothing is watched.";
-
-export const incompleteSetUpMessage =
-  "set_up needs label, when, sources, and script, and the sources need at least one of trackerIds, notes, or fileExtracts. Call it again with all of them.";
+export const alreadyRunningWatchMessage =
+  "This watch already runs. Tell the Owner that it goes on. Nothing changed.";
 
 const boundedText = (maxLength: number) =>
   Schema.String.pipe(
     Schema.check(Schema.isPattern(/\S/u), Schema.isMaxLength(maxLength))
   );
 
+const operations = [
+  "set_up",
+  "list",
+  "pause",
+  "resume",
+  "change",
+  "stop",
+] as const;
+
 const TriggersInput = Schema.Struct({
-  op: Schema.Literals(["set_up", "list"]),
+  op: Schema.Literals(operations),
+  watchId: Schema.optionalKey(Schema.String),
   label: Schema.optionalKey(boundedText(maxTriggerLabelCharacters)),
   when: Schema.optionalKey(boundedText(maxTriggerWhenCharacters)),
   sources: Schema.optionalKey(TriggerSourcesSchema),
   script: Schema.optionalKey(boundedText(maxScriptCharacters)),
+  endDay: Schema.optionalKey(PeriodSchema),
 });
 
 type TriggersCall = typeof TriggersInput.Type;
 
-export interface TriggerToolServices extends Omit<
-  RecordedToolServices,
-  "eventId"
-> {
-  readonly triggers: Triggers["Service"];
-  readonly condition: ConditionServices;
-  readonly behavior: Pick<
-    BehaviorConfig,
-    "pendingApprovalExpiryMillis" | "scriptRunCostUsd"
-  >;
-  readonly recordRunUsage: (
-    eventId: string,
-    costUsd: number
-  ) => Effect.Effect<void>;
-  readonly recordRunReads: (
-    recordIds: readonly string[],
-    eventId: string
-  ) => Effect.Effect<void>;
-}
-
 type Target =
   | { readonly op: "list" }
-  | { readonly op: "set_up"; readonly trigger: StoredTrigger };
-
-interface SetUpRequest {
-  readonly label: string;
-  readonly when: string;
-  readonly sources: typeof TriggerSourcesSchema.Type;
-  readonly script: string;
-  readonly goal: string;
-}
-
-const setUpRequestOf = (
-  { label, when, sources, script }: TriggersCall,
-  burst: Option.Option<Burst>
-): Effect.Effect<SetUpRequest, ToolFailed> => {
-  const goal = Option.flatMap(burst, ownWordsOf);
-  if (Option.isNone(goal)) {
-    return Effect.fail(
-      new ToolFailed({ message: triggerNeedsOwnerWordsMessage })
-    );
-  }
-  return label === undefined ||
-    when === undefined ||
-    sources === undefined ||
-    script === undefined ||
-    watchesNothing(sources)
-    ? Effect.fail(new ToolFailed({ message: incompleteSetUpMessage }))
-    : Effect.succeed({
-        label: label.trim(),
-        when: when.trim().replace(/[.?!]+$/u, ""),
-        sources,
-        script,
-        goal: goal.value,
-      });
-};
-
-const triggerIdOf = (
-  eventId: string,
-  { label, when, sources, script }: SetUpRequest
-) =>
-  sha256Hex(
-    JSON.stringify([
-      eventId,
-      label,
-      when,
-      sources.trackerIds ?? [],
-      sources.notes ?? false,
-      sources.fileExtracts ?? false,
-      script,
-    ])
-  ).pipe(Effect.map((hash) => `watch-${hash.slice(0, 32)}`));
-
-const dryRunFailureOf = (
-  result: Exclude<ConditionResult, { readonly _tag: "Matched" }>
-) => {
-  switch (result._tag) {
-    case "UnknownTrackers": {
-      return `No Tracker has the id ${result.trackerIds.join(", ")}. Use the Tracker ids of the Owner Context Block.`;
+  | { readonly op: "set_up"; readonly trigger: StoredTrigger }
+  | {
+      readonly op: "change";
+      readonly trigger: StoredTrigger;
+      readonly next: StoredTrigger;
     }
-    case "TooManyRows": {
-      return `The sources hold ${result.rows} rows, and a check may read at most ${result.limit}. Declare fewer sources.`;
-    }
-    case "Failed": {
-      const { kind, message } = result.failure;
-      return result.frozen.trustLevel === "owner"
-        ? `The check failed with ${kind}: ${message}`
-        : `The check failed with ${kind}.`;
-    }
-    default: {
-      return result satisfies never;
-    }
-  }
-};
+  | {
+      readonly op: "pause" | "resume" | "stop";
+      readonly trigger: StoredTrigger;
+    };
 
-interface DraftIds {
-  readonly eventId: string;
-  readonly triggerId: string;
-}
+const cardedOperations: ReadonlySet<string> = new Set([
+  "set_up",
+  "resume",
+  "change",
+]);
 
-const proposeAfterDryRun = Effect.fnUntraced(function* proposeAfterDryRun(
-  {
-    triggers,
-    condition,
-    behavior,
-    recordRunUsage,
-    recordRunReads,
-  }: TriggerToolServices,
-  { eventId, triggerId }: DraftIds,
-  { label, when, sources, script, goal }: SetUpRequest
+const callClassOfOperation = ({ op }: TriggersCall): CallClass =>
+  cardedOperations.has(op) ? "AlwaysAsk" : "Read";
+
+const watchOf = Effect.fnUntraced(function* watchOf(
+  { triggers }: TriggerToolServices,
+  watchId: string | undefined
 ) {
-  yield* recordRunUsage(eventId, behavior.scriptRunCostUsd);
-  const result = yield* runCondition(condition, { script, sources });
-  if (result._tag !== "Matched") {
-    return yield* new ToolFailed({
-      message: `The watch was not set up and nothing is watched. ${dryRunFailureOf(result)} Fix it and call ${triggerToolName} set_up again.`,
-    });
-  }
-  const recordIds = recordIdsOf(result.frozen);
-  yield* recordRunReads(recordIds, eventId);
-  yield* condition.stores.files.recordTextReadsOfRecords(recordIds, eventId);
-  const now = yield* DateTime.now;
-  yield* triggers.dropProposedBefore(
-    DateTime.formatIso(
-      DateTime.subtractDuration(
-        now,
-        Duration.millis(behavior.pendingApprovalExpiryMillis)
-      )
-    )
-  );
-  yield* triggers.propose({
-    triggerId,
-    sourceEventId: eventId,
-    trustLevel: result.frozen.trustLevel,
-    label,
-    whenLine: when,
-    goal,
-    script,
-    sources,
-    dryRunMatches: result.matches,
-    endsAt: DateTime.formatIso(DateTime.add(now, { days: triggerDays })),
-  });
+  const trigger =
+    watchId === undefined
+      ? Option.none<StoredTrigger>()
+      : yield* triggers.byId(watchId);
+  return Option.isNone(trigger) || trigger.value.state === "proposed"
+    ? yield* new ToolFailed({ message: unknownWatchMessage })
+    : trigger.value;
 });
 
-const targetOf = (
+const liveStateOf = Effect.fnUntraced(function* liveStateOf({
+  state,
+  endsAt,
+}: StoredTrigger) {
+  const now = DateTime.formatIso(yield* DateTime.now);
+  return (state === "active" || state === "paused") && endsAt <= now
+    ? "ended"
+    : state;
+});
+
+const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   services: TriggerToolServices,
-  burst: Option.Option<Burst>,
-  eventId: string
-): ((call: TriggersCall) => Effect.Effect<Target, ToolFailed>) =>
-  Effect.fnUntraced(
-    function* resolveTarget(call: TriggersCall) {
-      if (call.op === "list") {
-        return { op: "list" } satisfies Target;
-      }
-      const request = yield* setUpRequestOf(call, burst);
-      const triggerId = yield* triggerIdOf(eventId, request);
-      if (Option.isNone(yield* services.triggers.byId(triggerId))) {
-        yield* proposeAfterDryRun(services, { eventId, triggerId }, request);
-      }
-      const trigger = yield* services.triggers.byId(triggerId);
-      return Option.isNone(trigger)
-        ? yield* new ToolFailed({ message: triggerNotSetUpMessage })
-        : ({ op: "set_up", trigger: trigger.value } satisfies Target);
-    },
-    Effect.mapError((failure) =>
-      failure instanceof ToolFailed
-        ? failure
-        : new ToolFailed({ message: triggerNotSetUpMessage })
-    )
-  );
+  turn: WatchTurn,
+  call: TriggersCall
+) {
+  if (call.op === "list") {
+    return { op: "list" } satisfies Target;
+  }
+  if (call.op === "set_up") {
+    return {
+      op: "set_up",
+      trigger: yield* draftSetUp(services, turn, call),
+    } satisfies Target;
+  }
+  yield* ownWordsOrFail(turn.burst, controlNeedsOwnerWordsMessage);
+  const trigger = yield* watchOf(services, call.watchId);
+  if (call.op !== "stop" && trigger.state === "stopped") {
+    return yield* new ToolFailed({ message: stoppedWatchMessage });
+  }
+  if (call.op === "change") {
+    return {
+      op: "change",
+      trigger,
+      next: yield* draftChange(services, turn, {
+        current: trigger,
+        request: call,
+      }),
+    } satisfies Target;
+  }
+  if (call.op === "resume" && (yield* liveStateOf(trigger)) === "active") {
+    return yield* new ToolFailed({ message: alreadyRunningWatchMessage });
+  }
+  return { op: call.op, trigger } satisfies Target;
+});
+
+const targetOf =
+  (services: TriggerToolServices, turn: WatchTurn) =>
+  (call: TriggersCall): Effect.Effect<Target, ToolFailed> =>
+    targetOfCall(services, turn, call).pipe(
+      Effect.mapError((failure) =>
+        failure instanceof ToolFailed
+          ? failure
+          : new ToolFailed({ message: triggerNotSetUpMessage })
+      )
+    );
 
 const trackerNamesOf = Effect.fnUntraced(function* trackerNamesOf(
   { condition }: TriggerToolServices,
@@ -236,6 +171,48 @@ const trackerNamesOf = Effect.fnUntraced(function* trackerNamesOf(
   return (sources.trackerIds ?? []).map((id) => names.get(id) ?? id);
 });
 
+const withNames = (services: TriggerToolServices, trigger: StoredTrigger) =>
+  trackerNamesOf(services, trigger).pipe(
+    Effect.map((trackerNames) => ({ trigger, trackerNames }))
+  );
+
+const cardOfTarget = Effect.fnUntraced(function* cardOfTarget(
+  services: TriggerToolServices,
+  target: Target
+) {
+  const timeZone = yield* services.condition.timeZone;
+  switch (target.op) {
+    case "set_up": {
+      const { trigger, trackerNames } = yield* withNames(
+        services,
+        target.trigger
+      );
+      return Option.some(triggerCardOf(trigger, trackerNames, timeZone));
+    }
+    case "change": {
+      return Option.some(
+        changeCardOf(
+          yield* withNames(services, target.trigger),
+          yield* withNames(services, target.next),
+          timeZone
+        )
+      );
+    }
+    case "resume": {
+      return Option.some(
+        resumeCardOf(
+          yield* withNames(services, target.trigger),
+          timeZone,
+          (yield* liveStateOf(target.trigger)) === "ended"
+        )
+      );
+    }
+    default: {
+      return Option.none();
+    }
+  }
+});
+
 const labelForModel = ({ label, trustLevel }: StoredTrigger) =>
   trustLevel === "untrusted" ? markUntrustedContent(label) : label;
 
@@ -246,83 +223,164 @@ const listWatches = Effect.fnUntraced(function* listWatches({
   triggers,
   condition,
 }: TriggerToolServices) {
-  const now = DateTime.formatIso(yield* DateTime.now);
   const timeZone = yield* condition.timeZone;
   return {
-    watches: (yield* triggers.listActive).map((trigger) => ({
-      label: labelForModel(trigger),
-      when: whenForModel(trigger),
-      until: endDayText(trigger, timeZone),
-      state: trigger.endsAt > now ? "active" : "ended",
-    })),
+    watches: yield* Effect.forEach(yield* triggers.listWatches, (trigger) =>
+      liveStateOf(trigger).pipe(
+        Effect.map((state) => ({
+          watchId: trigger.triggerId,
+          label: labelForModel(trigger),
+          when: whenForModel(trigger),
+          lastDay: endDayText(trigger, timeZone),
+          state,
+        }))
+      )
+    ),
   };
 });
 
-const startWatch = Effect.fnUntraced(function* startWatch(
+const watchingNow = Effect.fnUntraced(function* watchingNow(
   { triggers, condition }: TriggerToolServices,
-  trigger: StoredTrigger,
-  { ownerApproval }: WorkCall
+  { triggerId }: StoredTrigger
 ) {
-  if (ownerApproval === undefined) {
+  const trigger = yield* triggers.byId(triggerId);
+  if (Option.isNone(trigger)) {
     return yield* new ToolFailed({ message: triggerNotSetUpMessage });
   }
-  yield* triggers.activate(
-    trigger.triggerId,
-    ownerApproval.questionTurn.trustLevel
-  );
   return {
-    watching: labelForModel(trigger),
-    until: endDayText(trigger, yield* condition.timeZone),
+    watching: labelForModel(trigger.value),
+    until: endDayText(trigger.value, yield* condition.timeZone),
     next: "Say in one short line that you watch it now and until when.",
   };
 });
+
+const approvedTrustLevelOf = ({ ownerApproval }: WorkCall) =>
+  ownerApproval === undefined
+    ? Effect.fail(new ToolFailed({ message: triggerNotSetUpMessage }))
+    : Effect.succeed(ownerApproval.questionTurn.trustLevel);
+
+const changedSinceCardMessage =
+  "The watch could not change: it was stopped, changed, or its end date passed after the card. Nothing changed.";
+
+const runTarget = Effect.fnUntraced(function* runTarget(
+  services: TriggerToolServices,
+  target: Target,
+  call: WorkCall
+) {
+  const { triggers } = services;
+  switch (target.op) {
+    case "list": {
+      return yield* listWatches(services);
+    }
+    case "set_up": {
+      yield* triggers.activate(
+        target.trigger.triggerId,
+        yield* approvedTrustLevelOf(call)
+      );
+      return yield* watchingNow(services, target.trigger);
+    }
+    case "change": {
+      const applied = yield* triggers.applyVersion(
+        target.trigger.triggerId,
+        target.next.version,
+        yield* approvedTrustLevelOf(call)
+      );
+      return applied
+        ? yield* watchingNow(services, target.next)
+        : yield* new ToolFailed({ message: changedSinceCardMessage });
+    }
+    case "resume": {
+      yield* approvedTrustLevelOf(call);
+      return (yield* triggers.resume(target.trigger.triggerId))
+        ? yield* watchingNow(services, target.trigger)
+        : yield* new ToolFailed({ message: changedSinceCardMessage });
+    }
+    case "pause": {
+      return (yield* triggers.pause(target.trigger.triggerId))
+        ? { paused: labelForModel(target.trigger) }
+        : { changed: false, state: yield* liveStateOf(target.trigger) };
+    }
+    case "stop": {
+      return (yield* triggers.stop(target.trigger.triggerId))
+        ? { stopped: labelForModel(target.trigger) }
+        : { changed: false, state: target.trigger.state };
+    }
+    default: {
+      return target satisfies never;
+    }
+  }
+});
+
+const summaryOfTarget = (target: Target) => {
+  switch (target.op) {
+    case "list": {
+      return "List the watches";
+    }
+    case "set_up": {
+      return triggerSummaryOf(target.trigger);
+    }
+    case "change": {
+      return `Change the watch to: ${triggerSummaryOf(target.next)}`;
+    }
+    case "resume": {
+      return `Resume: ${triggerSummaryOf(target.trigger)}`;
+    }
+    case "pause":
+    case "stop": {
+      return `${target.op === "pause" ? "Pause" : "Stop"}: ${triggerSummaryOf(target.trigger)}`;
+    }
+    default: {
+      return target satisfies never;
+    }
+  }
+};
+
+const targetStateOf = (target: Target) =>
+  target.op === "change" || target.op === "resume"
+    ? {
+        version: target.trigger.version,
+        stopped: target.trigger.state === "stopped",
+      }
+    : undefined;
 
 export const triggersTool = (
   services: TriggerToolServices,
   burst: Option.Option<Burst>,
   eventId: string
 ): AgentTool => {
-  const resolve = targetOf(services, burst, eventId);
+  const resolve = targetOf(services, { burst, eventId });
   return recordedTool<TriggersCall, JSONValue, unknown, Target>(
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: triggerToolName,
       description: `Watch the Owner's own records and tell them when something happens, such as "tell me when a new invoice PDF arrives" or "ping me if my sleep average falls below 6 h this week". Use it only when the Owner asks to be told when something happens; a message at a set time is a Schedule.
-- set_up {label, when, sources, script}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". sources: what the check reads: trackerIds, notes: true, fileExtracts: true.
+- set_up {label, when, sources, script, endDay?}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". sources: what the check reads: trackerIds, notes: true, fileExtracts: true. endDay: the last day as YYYY-MM-DD, only when the Owner asks for one; without it the watch ends after ${triggerDays} days.
 - script: a condition Script with the api of ${runScriptToolName}. Code stores it and runs it after each change of the sources, with no model. It declares async function run(api) and returns { values: matches }. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of a Note or a File for a new item, or a stable text such as "sleep-low" plus the week for a threshold. Return [] when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
-- Code tries the Script on the data of today and asks the Owner with a card. Nothing is watched before the tap.
-- list: the watches of the Owner.`,
+- list: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop.
+- pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
+- resume {watchId}: a paused or ended watch runs again.
+- change {watchId, label?, when?, sources?, script?, endDay?}: give only what changes. Change the script when the condition changes.
+- set_up, resume, and change ask the Owner with a card. Nothing new runs before the tap.`,
       inputSchema: TriggersInput,
       callClass: "Read",
-      callClassOfInput: ({ op }) => (op === "set_up" ? "AlwaysAsk" : "Read"),
+      callClassOfInput: callClassOfOperation,
       decidingValues: () => Effect.succeed([]),
-      change: ({ op }) => (op === "set_up" ? changing("new watch") : undefined),
+      change: ({ op }) => {
+        if (op === "list") {
+          return;
+        }
+        return changing(op === "set_up" ? "new watch" : "change to a watch");
+      },
       resolve,
-      approvalSummary: (target: Target) =>
-        target.op === "set_up"
-          ? triggerSummaryOf(target.trigger)
-          : "List the watches",
+      approvalSummary: summaryOfTarget,
+      targetState: targetStateOf,
       codeCardOf: (input) =>
         resolve(input).pipe(
-          Effect.flatMap((target) =>
-            target.op === "set_up"
-              ? Effect.all([
-                  trackerNamesOf(services, target.trigger),
-                  services.condition.timeZone,
-                ]).pipe(
-                  Effect.map(([names, timeZone]) =>
-                    Option.some(triggerCardOf(target.trigger, names, timeZone))
-                  )
-                )
-              : Effect.succeedNone
-          ),
+          Effect.flatMap((target) => cardOfTarget(services, target)),
           Effect.orElseSucceed(() => Option.none())
         ),
       failureMessage: triggerNotSetUpMessage,
-      work: (target: Target, call) =>
-        target.op === "list"
-          ? listWatches(services)
-          : startWatch(services, target.trigger, call),
+      work: (target: Target, call) => runTarget(services, target, call),
     }
   );
 };

@@ -14,6 +14,8 @@ export interface ShownUndoOffer extends UndoOffer {
   readonly undone?: true;
   readonly jobEnded?: true;
   readonly keepGoingAnswered?: true;
+  readonly watchStopped?: true;
+  readonly keepWatchingAnswered?: true;
   readonly sendSettledAs?: SettledSendState;
 }
 
@@ -75,6 +77,40 @@ export const keepGoingOfferOf = (jobId: string): UndoOffer => ({
   lines: [],
 });
 
+const watchStopOfferPrefix = "x";
+
+export const triggerIdOfStopOfferId = (
+  offerId: string
+): Option.Option<string> =>
+  offerId.startsWith(watchStopOfferPrefix)
+    ? Option.some(offerId.slice(watchStopOfferPrefix.length))
+    : Option.none();
+
+export const watchStopOfferOf = (triggerId: string): UndoOffer => ({
+  receiptItemId: `${watchStopOfferPrefix}${triggerId}`,
+  lines: [],
+});
+
+const keepWatchingOfferPrefix = "e";
+
+export const triggerIdOfKeepWatchingOfferId = (
+  offerId: string
+): Option.Option<string> =>
+  offerId.startsWith(keepWatchingOfferPrefix)
+    ? Option.some(offerId.slice(keepWatchingOfferPrefix.length))
+    : Option.none();
+
+export const keepWatchingOfferOf = (triggerId: string): UndoOffer => ({
+  receiptItemId: `${keepWatchingOfferPrefix}${triggerId}`,
+  lines: [],
+});
+
+const stopsWatch = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(triggerIdOfStopOfferId(receiptItemId));
+
+const keepsWatching = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(triggerIdOfKeepWatchingOfferId(receiptItemId));
+
 const keepsJobGoing = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(jobIdOfKeepGoingOfferId(receiptItemId));
 
@@ -102,6 +138,8 @@ export const isSettledOffer = (offer: ShownUndoOffer) =>
   offer.undone === true ||
   offer.jobEnded === true ||
   offer.keepGoingAnswered === true ||
+  offer.watchStopped === true ||
+  offer.keepWatchingAnswered === true ||
   offer.sendSettledAs !== undefined;
 
 const shortened = (text: string) => {
@@ -113,7 +151,10 @@ const shortened = (text: string) => {
 };
 
 const verbOf = (offer: UndoOffer) => {
-  if (stopsJob(offer)) {
+  if (keepsWatching(offer)) {
+    return "Keep watching";
+  }
+  if (stopsJob(offer) || stopsWatch(offer)) {
     return "Stop";
   }
   if (keepsJobGoing(offer)) {
