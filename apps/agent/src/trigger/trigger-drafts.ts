@@ -53,7 +53,10 @@ export const insertFireKeys = (
   Effect.forEach(
     keys,
     (fireKey) =>
-      database.insert(triggerFireKeys).values({ triggerId, fireKey }),
+      database
+        .insert(triggerFireKeys)
+        .values({ triggerId, fireKey })
+        .onConflictDoNothing(),
     { discard: true }
   );
 

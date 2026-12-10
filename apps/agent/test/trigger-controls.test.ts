@@ -204,6 +204,29 @@ describe("Owner controls of a watch", () => {
   );
 
   it(
+    "tells a match only once when the old version told it while a change waited",
+    multiTurnTimeout,
+    async () => {
+      const { ownerId, watchId } = await startedWatch(4205);
+      await control(4205, "call it Bills", {
+        op: "change",
+        watchId,
+        label: "Bills",
+      });
+      const card = await pendingCardOf(ownerId);
+      await capture(4205, "invoice from Acme", ["Acme sent an invoice."]);
+
+      scriptModel([{ say: "Renamed." }, { say: "Acme again." }]);
+      await pressApprove(4205, card);
+      await vi.waitFor(() => expect(sentTexts()).toContain("Renamed."));
+      await capture(4205, "buy milk");
+
+      expect(await versionOf(ownerId)).toBe(2);
+      expect(await countOf(ownerId, "trigger_fires")).toBe(1);
+    }
+  );
+
+  it(
     "stops a watch with the Stop button of a fire message, once",
     multiTurnTimeout,
     async () => {

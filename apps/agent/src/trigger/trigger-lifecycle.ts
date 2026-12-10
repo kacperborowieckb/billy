@@ -6,12 +6,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { insertFireKeys } from "./trigger-drafts.ts";
 import { decodeMatches } from "./trigger-matches.ts";
-import {
-  triggerFireKeys,
-  triggerNotices,
-  triggers,
-  triggerVersions,
-} from "./trigger-schema.ts";
+import { triggerNotices, triggers, triggerVersions } from "./trigger-schema.ts";
 import { decodeTriggerSources, watchedColumnsOf } from "./trigger-sources.ts";
 import { triggerDays } from "./trigger-values.ts";
 import type { TriggerState } from "./trigger-values.ts";
@@ -137,9 +132,6 @@ export const makeTriggerLifecycle = (database: Database) => {
             ...(current.state === "ended" ? { watchedSince: now } : {}),
           })
           .where(eq(triggers.triggerId, triggerId));
-        yield* database
-          .delete(triggerFireKeys)
-          .where(eq(triggerFireKeys.triggerId, triggerId));
         yield* insertFireKeys(
           database,
           triggerId,
