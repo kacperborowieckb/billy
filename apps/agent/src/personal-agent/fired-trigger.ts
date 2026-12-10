@@ -7,6 +7,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { quietHoursEnd } from "../proactive/proactive-gate.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
+import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { triggerAlertText } from "../trigger/trigger-text.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
@@ -109,7 +110,9 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
       prepare: Effect.succeed({
         situation: [triggerSection(trigger, fire)],
         situationSources:
-          trigger.read === undefined ? [] : [trigger.read.connection],
+          trigger.read === undefined
+            ? []
+            : [sourceConnectionOfRead(trigger.read)],
         gotUntrustedFileText: fire.readUntrustedFileText,
         lateText: (text: string) => text,
       }),

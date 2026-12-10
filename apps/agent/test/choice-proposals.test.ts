@@ -335,6 +335,7 @@ const probeChoicesDraftOf = async (
           turnEventId: "probe-turn",
           trustLevel: "owner",
           sourceConnections: [],
+          isFoundUrl: () => false,
           ownerWords: undefined,
           tools: {},
           expiryMillis: 24 * hourMillis,

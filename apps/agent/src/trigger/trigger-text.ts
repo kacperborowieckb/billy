@@ -2,11 +2,13 @@ import { DateTime, Duration, Option } from "effect";
 
 import { quoted, shortenedTo } from "../approval/approval-summary.ts";
 import type { CodeCard } from "../approval/approval-summary.ts";
+import { withVisibleCharacters } from "../approval/visible-characters.ts";
 import { invisibleCharacters, shownLineTextOf } from "../mcp/mcp-line-text.ts";
+import { pageHostOf } from "../page-read/page-url.ts";
 import { localPeriodOf, periodText } from "../routine/routine-period.ts";
 import type { MatchValues, TriggerMatch } from "./trigger-matches.ts";
-import type { TriggerRead } from "./trigger-read.ts";
-import { triggerDays } from "./trigger-values.ts";
+import type { PageWatchRead, ServiceRead } from "./trigger-read.ts";
+import { pageWatchPollSeconds, triggerDays } from "./trigger-values.ts";
 import type { TriggerPauseReason } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
@@ -67,20 +69,25 @@ const escapedInvisibleCharacters = (text: string) =>
 const toolTitleOf = (toolName: string) =>
   toolName.replaceAll(/[^A-Za-z0-9]+/gu, " ").trim();
 
-const argumentTextsOf = ({ arguments: args }: TriggerRead) =>
+const argumentTextsOf = ({ arguments: args }: ServiceRead) =>
   Object.entries(args).map(([name, value]) =>
     escapedInvisibleCharacters(`${name}: ${JSON.stringify(value)}`)
   );
 
-export const readLinesOf = (read: TriggerRead) => [
+export const readLinesOf = (read: ServiceRead) => [
   `- Action: ${toolTitleOf(read.tool)}`,
   ...argumentTextsOf(read).map((text) => `- ${text}`),
 ];
 
 const secondsInMinute = 60;
 
+const minutesInHour = 60;
+
 export const rhythmText = (pollSeconds: number) => {
   const minutes = Math.ceil(pollSeconds / secondsInMinute);
+  if (minutes === minutesInHour) {
+    return "about every hour";
+  }
   return minutes <= 1 ? "about every minute" : `about every ${minutes} minutes`;
 };
 
@@ -89,17 +96,35 @@ export interface WatchedService {
   readonly pollSeconds: number;
 }
 
-export const serviceReadText = (read: TriggerRead, { name }: WatchedService) =>
+export const serviceReadText = (read: ServiceRead, { name }: WatchedService) =>
   `${name} (${[toolTitleOf(read.tool), ...argumentTextsOf(read)].join(", ")})`;
 
 export const serviceReadLines = (
-  read: TriggerRead,
+  read: ServiceRead,
   { name, pollSeconds }: WatchedService
 ) => [
   `Billy reads from ${name}:`,
   ...readLinesOf(read),
   `It checks ${rhythmText(pollSeconds)}.`,
 ];
+
+const visiblePageOf = ({ url }: PageWatchRead) => ({
+  host: withVisibleCharacters(pageHostOf(url)),
+  url: withVisibleCharacters(url),
+});
+
+export const pageReadText = (read: PageWatchRead) =>
+  `the page ${visiblePageOf(read).url}`;
+
+export const pageReadLines = (read: PageWatchRead) => {
+  const { host, url } = visiblePageOf(read);
+  return [
+    `Billy reads a page from ${host}:`,
+    `- ${url}`,
+    `It checks ${rhythmText(pageWatchPollSeconds)}.`,
+    "When the page cannot be read or the check finds no value, nothing is told.",
+  ];
+};
 
 export const endDayText = (
   { endsAt }: Pick<StoredTrigger, "endsAt">,
@@ -287,19 +312,36 @@ export const triggerAlertText = ({
 }: Pick<StoredTrigger, "label" | "whenLine">) =>
   `Heads up: you asked to hear when ${whenLine}, and it happened (${quoted(label)}).`;
 
+export interface WatchLook {
+  readonly sourceName: string;
+  readonly readLines: readonly string[];
+}
+
+export const serviceLookOf = (
+  read: ServiceRead,
+  service: WatchedService
+): WatchLook => ({
+  sourceName: service.name,
+  readLines: [`Billy reads from ${service.name}, once:`, ...readLinesOf(read)],
+});
+
+export const pageLookOf = (read: PageWatchRead): WatchLook => {
+  const { host, url } = visiblePageOf(read);
+  return {
+    sourceName: host,
+    readLines: [`Billy reads a page from ${host}, once:`, `- ${url}`],
+  };
+};
+
 export const lookCardOf = (
   { label }: Pick<StoredTrigger, "label">,
-  read: TriggerRead,
-  {
-    service,
-    isChange,
-  }: { readonly service: WatchedService; readonly isChange: boolean }
+  { sourceName, readLines }: WatchLook,
+  isChange: boolean
 ): CodeCard => ({
-  line: `Look at ${service.name} now, to ${isChange ? "change" : "set up"} the watch ${quoted(label)}?`,
+  line: `Look at ${sourceName} now, to ${isChange ? "change" : "set up"} the watch ${quoted(label)}?`,
   details: [
     "Nothing is read before your tap.",
-    `Billy reads from ${service.name}, once:`,
-    ...readLinesOf(read),
+    ...readLines,
     isChange
       ? "Then you get a card with what changes. The watch stays as it is until you tap Change on it."
       : "Then you get a card with what Billy found. Nothing is watched before you tap Start on it.",

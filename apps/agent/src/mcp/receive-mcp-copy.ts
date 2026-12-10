@@ -6,6 +6,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerChannelConversation } from "../personal-agent/owner-channel-conversation.ts";
 import type { McpConnectionState } from "../personal-agent/storage-values.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { serviceReadOf } from "../trigger/trigger-read.ts";
 import { stillPausedWatchesText } from "../trigger/trigger-text.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
@@ -113,7 +114,7 @@ const announceConnected = Effect.fnUntraced(function* announceConnected(
   }
   const paused = (yield* (yield* Triggers).listWatches).filter(
     ({ pausedFor, read }) =>
-      read?.connection === catalogId &&
+      serviceReadOf(read)?.connection === catalogId &&
       (pausedFor === "lost_access" || pausedFor === "account_changed")
   );
   const connected = connectedMessageOf(displayName, accountLabel);

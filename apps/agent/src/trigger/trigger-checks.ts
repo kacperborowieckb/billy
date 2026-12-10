@@ -10,29 +10,37 @@ import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
-import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { leastTrusted } from "../notes/note.ts";
 import { Notes } from "../notes/notes.ts";
+import {
+  browserCostUsdOf,
+  journalPageRead,
+} from "../page-read/page-read-outcome.ts";
+import { PageReader } from "../page-read/page-reader.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { localPeriodOf } from "../routine/routine-period.ts";
 import { Routines } from "../routine/routines.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import { Redactor } from "../tracing/redactor.ts";
-import { TurnTraces } from "../tracing/turn-trace.ts";
 import { recordIdsOf, runCondition } from "./condition-check.ts";
 import type {
   ConditionInput,
   ConditionResult,
   ConditionServices,
 } from "./condition-check.ts";
+import { readWatchedPage } from "./page-watch-read.ts";
+import { recordCheckTrace, recordUsageOfDay } from "./trigger-check-records.ts";
 import { pauseReasonOf } from "./trigger-failure.ts";
 import type { CheckFailureKind } from "./trigger-failure.ts";
-import { encodeMatches } from "./trigger-matches.ts";
-import type { TriggerMatch } from "./trigger-matches.ts";
-import { runTriggerRead } from "./trigger-read.ts";
-import type { TriggerRead } from "./trigger-read.ts";
-import { triggerCheckEventPrefix } from "./trigger-values.ts";
+import { isPageWatchRead, runTriggerRead } from "./trigger-read.ts";
+import type {
+  PageWatchRead,
+  ServiceRead,
+  TriggerRead,
+} from "./trigger-read.ts";
+import {
+  pageWatchPollSeconds,
+  triggerCheckEventPrefix,
+} from "./trigger-values.ts";
 import { Triggers } from "./triggers.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
@@ -55,67 +63,6 @@ export const conditionServicesOf = Effect.fnUntraced(
     } satisfies ConditionServices;
   }
 );
-
-const recordUsageOfDay = Effect.fnUntraced(function* recordUsageOfDay(
-  behavior: BehaviorConfig,
-  { triggerId, usageDay }: StoredTrigger
-) {
-  const { database } = yield* AgentStorage;
-  const triggers = yield* Triggers;
-  const ledger = yield* UsageLedger;
-  const timeZone = Option.getOrElse(
-    yield* ownerTimeZone(behavior),
-    (): DateTime.TimeZone => DateTime.zoneMakeOffset(0)
-  );
-  const today = localPeriodOf(yield* DateTime.now, timeZone);
-  if (usageDay === today) {
-    return;
-  }
-  yield* database.transaction(() =>
-    ledger
-      .recordToolCost({
-        task: "trigger_check",
-        eventId: null,
-        costUsd: behavior.scriptRunCostUsd,
-      })
-      .pipe(Effect.andThen(triggers.recordUsageDay(triggerId, today)))
-  );
-});
-
-interface CheckTrace {
-  readonly trigger: StoredTrigger;
-  readonly checkCount: number;
-  readonly frozen: FrozenSources | undefined;
-  readonly matches: readonly TriggerMatch[];
-  readonly failureKind: string | null;
-}
-
-const recordCheckTrace = Effect.fnUntraced(function* recordCheckTrace({
-  trigger,
-  checkCount,
-  frozen,
-  matches,
-  failureKind,
-}: CheckTrace) {
-  const traces = yield* TurnTraces;
-  const redactor = yield* Redactor;
-  yield* traces.record({
-    eventId: `${triggerCheckEventPrefix}${trigger.triggerId}:${checkCount}`,
-    task: "trigger_check",
-    result:
-      failureKind === null ? "trigger_check_fired" : "trigger_check_failed",
-    triggerId: trigger.triggerId,
-    version: trigger.version,
-    script: redactor.redact(trigger.script),
-    ...(trigger.read === undefined
-      ? {}
-      : { read: `${trigger.read.connection} ${trigger.read.tool}` }),
-    rowIds: frozen === undefined ? [] : recordIdsOf(frozen),
-    inputHash: frozen?.snapshotHash ?? null,
-    matches: redactor.redact(encodeMatches(matches)),
-    failureKind,
-  });
-});
 
 const failureKindOf = (
   result: Exclude<ConditionResult, { readonly _tag: "Matched" }>
@@ -150,7 +97,10 @@ const settleFailure = Effect.fnUntraced(function* settleFailure(
         failureKind
       );
       if (Option.isSome(checkCount)) {
-        const reason = pauseReasonOf(failureKind);
+        const reason = pauseReasonOf(failureKind, {
+          readsAPage:
+            trigger.read !== undefined && isPageWatchRead(trigger.read),
+        });
         yield* reason === undefined
           ? triggers.settleTemporaryFailure(trigger, checkCount.value)
           : triggers.settlePermanentFailure(trigger, reason, checkCount.value);
@@ -230,7 +180,7 @@ const checkRecords = Effect.fnUntraced(function* checkRecords(
 
 const serviceReadServicesOf = Effect.fnUntraced(function* serviceReadServicesOf(
   behavior: BehaviorConfig,
-  { connection }: TriggerRead
+  { connection }: ServiceRead
 ) {
   const connections = yield* McpConnections;
   const tools = yield* connections.tools(connection);
@@ -252,14 +202,24 @@ const serviceReadServicesOf = Effect.fnUntraced(function* serviceReadServicesOf(
 
 const unlistedRetrySeconds = 3600;
 
+const rhythmSecondsOf = Effect.fnUntraced(function* rhythmSecondsOf(
+  read: TriggerRead
+) {
+  if (isPageWatchRead(read)) {
+    return pageWatchPollSeconds;
+  }
+  const { catalog } = yield* McpConnections;
+  return (
+    mcpEntryOf(catalog, read.connection)?.pollSeconds ?? unlistedRetrySeconds
+  );
+});
+
 const scheduleAfterRhythm = Effect.fnUntraced(function* scheduleAfterRhythm(
   { triggerId }: StoredTrigger,
-  { connection }: TriggerRead
+  read: TriggerRead
 ) {
   const triggers = yield* Triggers;
-  const { catalog } = yield* McpConnections;
-  const seconds =
-    mcpEntryOf(catalog, connection)?.pollSeconds ?? unlistedRetrySeconds;
+  const seconds = yield* rhythmSecondsOf(read);
   yield* triggers.scheduleNextPoll(
     triggerId,
     DateTime.add(yield* DateTime.now, { seconds })
@@ -269,7 +229,7 @@ const scheduleAfterRhythm = Effect.fnUntraced(function* scheduleAfterRhythm(
 const readAndCheck = Effect.fnUntraced(function* readAndCheck(
   behavior: BehaviorConfig,
   trigger: StoredTrigger,
-  read: TriggerRead
+  read: ServiceRead
 ) {
   const outcome = yield* runTriggerRead(
     yield* serviceReadServicesOf(behavior, read),
@@ -289,7 +249,7 @@ const readAndCheck = Effect.fnUntraced(function* readAndCheck(
 const checkService = Effect.fnUntraced(function* checkService(
   behavior: BehaviorConfig,
   trigger: StoredTrigger,
-  read: TriggerRead
+  read: ServiceRead
 ) {
   yield* scheduleAfterRhythm(trigger, read);
   yield* recordUsageOfDay(behavior, trigger);
@@ -306,6 +266,48 @@ const checkService = Effect.fnUntraced(function* checkService(
   }
 });
 
+const checkPage = Effect.fnUntraced(function* checkPage(
+  behavior: BehaviorConfig,
+  trigger: StoredTrigger,
+  read: PageWatchRead
+) {
+  yield* scheduleAfterRhythm(trigger, read);
+  const outcome = yield* readWatchedPage(yield* PageReader, behavior, read);
+  yield* recordUsageOfDay(
+    behavior,
+    trigger,
+    browserCostUsdOf(outcome.page, behavior)
+  );
+  const checked =
+    outcome._tag === "Unread"
+      ? yield* settleFailure(trigger, outcome.failureKind, undefined).pipe(
+          Effect.as("failed" as const)
+        )
+      : yield* checkInput(behavior, trigger, {
+          _tag: "Service",
+          readResult: outcome.result,
+        });
+  if (checked !== "unchanged") {
+    yield* journalPageRead(
+      yield* Journal,
+      {
+        eventId: `${triggerCheckEventPrefix}${trigger.triggerId}`,
+        url: read.url,
+      },
+      outcome.page
+    );
+  }
+});
+
+const checkRead = (
+  behavior: BehaviorConfig,
+  trigger: StoredTrigger,
+  read: TriggerRead
+) =>
+  isPageWatchRead(read)
+    ? checkPage(behavior, trigger, read)
+    : checkService(behavior, trigger, read);
+
 const checkCurrent = Effect.fnUntraced(function* checkCurrent(
   behavior: BehaviorConfig,
   trigger: StoredTrigger
@@ -315,7 +317,7 @@ const checkCurrent = Effect.fnUntraced(function* checkCurrent(
   }
   yield* trigger.read === undefined
     ? checkRecords(behavior, trigger)
-    : checkService(behavior, trigger, trigger.read);
+    : checkRead(behavior, trigger, trigger.read);
 });
 
 const checkSafely = (behavior: BehaviorConfig, trigger: StoredTrigger) =>

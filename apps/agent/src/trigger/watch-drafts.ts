@@ -8,14 +8,21 @@ import type { Burst } from "../personal-agent/burst.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
-import { dryRunOf } from "./trigger-dry-run.ts";
-import type { DryRunResult, DryRunServices } from "./trigger-dry-run.ts";
+import { ensurePageWatchRoom, isActivePageWatch } from "./page-watch-limit.ts";
+import { dryRunFailureOf, dryRunOf } from "./trigger-dry-run.ts";
+import type { DryRunServices } from "./trigger-dry-run.ts";
+import { isPageWatchRead } from "./trigger-read.ts";
 import type { TriggerRead } from "./trigger-read.ts";
 import { watchesNothing } from "./trigger-sources.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
 import { triggerDays, triggerToolName } from "./trigger-values.ts";
 import type { StoredTrigger, Triggers } from "./triggers.ts";
-import { frozenReadOf, isSameRead, mayReadNow } from "./watched-read.ts";
+import {
+  frozenPageReadOf,
+  frozenReadOf,
+  isSameRead,
+  mayReadNow,
+} from "./watched-read.ts";
 import type { ReadInput } from "./watched-read.ts";
 
 export const triggerNeedsOwnerWordsMessage =
@@ -28,10 +35,10 @@ export const triggerNotSetUpMessage =
   "The watch could not be set up or changed. Tell the Owner that you could not do it and that nothing changed.";
 
 export const incompleteSetUpMessage =
-  "set_up needs label, when, script, and exactly one of sources or read. The sources need at least one of trackerIds, notes, or fileExtracts. Call it again with all of them.";
+  "set_up needs label, when, script, and exactly one of sources, read, or page. The sources need at least one of trackerIds, notes, or fileExtracts. Call it again with all of them.";
 
 export const incompleteChangeMessage =
-  "change needs watchId and at least one of label, when, sources, read, script, or endDay that differs from now. Give sources or read, not both. Sources need at least one of trackerIds, notes, or fileExtracts.";
+  "change needs watchId and at least one of label, when, sources, read, page, script, or endDay that differs from now. Give only one of sources, read, or page. Sources need at least one of trackerIds, notes, or fileExtracts.";
 
 export const unknownWatchMessage =
   "There is no watch with this id. Call list and use a watchId from it.";
@@ -45,10 +52,8 @@ export const pastEndDayMessage =
 export interface TriggerToolServices
   extends Omit<RecordedToolServices, "eventId">, DryRunServices {
   readonly triggers: Triggers["Service"];
-  readonly behavior: Pick<
-    BehaviorConfig,
-    "pendingApprovalExpiryMillis" | "scriptRunCostUsd"
-  >;
+  readonly behavior: DryRunServices["behavior"] &
+    Pick<BehaviorConfig, "pendingApprovalExpiryMillis">;
 }
 
 export interface WatchRequest {
@@ -56,8 +61,13 @@ export interface WatchRequest {
   readonly when?: string;
   readonly sources?: TriggerSources;
   readonly read?: ReadInput;
+  readonly page?: PageInput;
   readonly script?: string;
   readonly endDay?: string;
+}
+
+export interface PageInput {
+  readonly url: string;
 }
 
 export interface WatchTurn {
@@ -115,31 +125,6 @@ const endOfDay = Effect.fnUntraced(function* endOfDay(
     : DateTime.formatIso(end.value);
 });
 
-export const dryRunFailureOf = (
-  result: Exclude<DryRunResult, { readonly _tag: "Matched" }>
-) => {
-  switch (result._tag) {
-    case "Unread": {
-      return `The read did not work (${result.failureKind}).`;
-    }
-    case "UnknownTrackers": {
-      return `No Tracker has the id ${result.trackerIds.join(", ")}. Use the Tracker ids of the Owner Context Block.`;
-    }
-    case "TooManyRows": {
-      return `The sources hold ${result.rows} rows, and a check may read at most ${result.limit}. Declare fewer sources.`;
-    }
-    case "Failed": {
-      const { kind, message } = result.failure;
-      return result.frozen.trustLevel === "owner"
-        ? `The check failed with ${kind}: ${message}`
-        : `The check failed with ${kind}.`;
-    }
-    default: {
-      return result satisfies never;
-    }
-  }
-};
-
 interface TriedWatch {
   readonly eventId: string;
   readonly script: string;
@@ -196,7 +181,7 @@ const dropStaleDrafts = Effect.fnUntraced(function* dropStaleDrafts({
 const draftIdOf = (
   eventId: string,
   watchId: string,
-  { label, when, sources, read, script, endDay }: WatchRequest
+  { label, when, sources, read, page, script, endDay }: WatchRequest
 ) =>
   sha256Hex(
     JSON.stringify([
@@ -210,6 +195,7 @@ const draftIdOf = (
       read?.connection,
       read?.tool,
       read?.arguments,
+      page?.url,
       script,
       endDay,
     ])
@@ -221,8 +207,28 @@ const knownDraft = (trigger: StoredTrigger): WatchDraft => ({
   drafted: () => Effect.succeed(trigger),
 });
 
-const watchesOneKind = ({ sources, read }: WatchRequest) =>
-  (sources !== undefined && !watchesNothing(sources)) !== (read !== undefined);
+const watchesOneKind = ({ sources, read, page }: WatchRequest) =>
+  [
+    sources !== undefined && !watchesNothing(sources),
+    read !== undefined,
+    page !== undefined,
+  ].filter(Boolean).length === 1;
+
+const requestedReadOf = Effect.fnUntraced(function* requestedReadOf(
+  services: TriggerToolServices,
+  eventId: string,
+  { read, page }: Pick<WatchRequest, "read" | "page">
+) {
+  if (page !== undefined) {
+    return yield* frozenPageReadOf(page.url);
+  }
+  return read === undefined
+    ? undefined
+    : yield* frozenReadOf(services.mcp, eventId, read);
+});
+
+const readsAPage = (read: TriggerRead | undefined) =>
+  read !== undefined && isPageWatchRead(read);
 
 export const planSetUp = Effect.fnUntraced(function* planSetUp(
   services: TriggerToolServices,
@@ -248,10 +254,10 @@ export const planSetUp = Effect.fnUntraced(function* planSetUp(
     endDay === undefined
       ? yield* defaultEnd
       : yield* endOfDay(services, endDay);
-  const read =
-    request.read === undefined
-      ? undefined
-      : yield* frozenReadOf(services.mcp, eventId, request.read);
+  const read = yield* requestedReadOf(services, eventId, request);
+  if (readsAPage(read)) {
+    yield* ensurePageWatchRoom(services.triggers, undefined);
+  }
   const watch = {
     label: label.trim(),
     whenLine: trimmedWhen(when),
@@ -326,12 +332,12 @@ const changedPartsOf = Effect.fnUntraced(function* changedPartsOf(
       request.when === undefined ? current.whenLine : trimmedWhen(request.when),
     script: request.script ?? current.script,
   };
-  if (request.read !== undefined) {
-    return request.sources === undefined
+  if (request.read !== undefined || request.page !== undefined) {
+    return watchesOneKind(request)
       ? {
           ...parts,
           sources: {},
-          read: yield* frozenReadOf(services.mcp, eventId, request.read),
+          read: yield* requestedReadOf(services, eventId, request),
         }
       : yield* new ToolFailed({ message: incompleteChangeMessage });
   }
@@ -344,8 +350,8 @@ const changedPartsOf = Effect.fnUntraced(function* changedPartsOf(
     ...parts,
     sources: current.sources,
     read:
-      current.read === undefined
-        ? undefined
+      current.read === undefined || isPageWatchRead(current.read)
+        ? current.read
         : yield* frozenReadOf(services.mcp, eventId, current.read),
   };
 });
@@ -367,6 +373,9 @@ export const planChange = Effect.fnUntraced(function* planChange(
   const next = yield* changedPartsOf(services, eventId, { current, request });
   if (!differsFrom(current, next, request.endDay)) {
     return yield* new ToolFailed({ message: incompleteChangeMessage });
+  }
+  if (readsAPage(next.read) && !isActivePageWatch(current)) {
+    yield* ensurePageWatchRoom(services.triggers, current.triggerId);
   }
   const endsAt =
     request.endDay === undefined

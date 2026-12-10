@@ -6,7 +6,7 @@ import type { AgentTool, OwnerApproval } from "../model-gateway/agent-tool.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
-import { watchCardOf, watchedServiceOf } from "./trigger-card.ts";
+import { watchCardOf, watchedSourceNameOf } from "./trigger-card.ts";
 import type { CardedWatch } from "./trigger-card.ts";
 import { dryRunOf } from "./trigger-dry-run.ts";
 import type { DryRunResult } from "./trigger-dry-run.ts";
@@ -90,7 +90,10 @@ const failedLook = Effect.fnUntraced(function* failedLook(
   yield* isChange
     ? services.triggers.dropVersion(next.triggerId, next.version)
     : services.triggers.discard(next.triggerId);
-  const { name } = watchedServiceOf(services.mcp.catalog, connection);
+  const name =
+    next.read === undefined
+      ? connection
+      : watchedSourceNameOf(services.mcp.catalog, next.read);
   if (result._tag !== "Unread") {
     return { line: lookedCheckFailedText(current.label, name, isChange) };
   }

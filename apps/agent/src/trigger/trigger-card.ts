@@ -1,15 +1,27 @@
 import { Effect } from "effect";
 
 import type { CodeCard } from "../approval/approval-summary.ts";
+import { withVisibleCharacters } from "../approval/visible-characters.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
+import { pageDestinationOf } from "../page-read/page-read-names.ts";
+import { pageHostOf } from "../page-read/page-url.ts";
 import type { ConditionServices } from "./condition-check.ts";
-import { isSignedInAsApproved } from "./trigger-read.ts";
+import {
+  isPageWatchRead,
+  isSignedInAsApproved,
+  serviceReadOf,
+} from "./trigger-read.ts";
+import type { TriggerRead } from "./trigger-read.ts";
 import {
   changeCardOf,
   lookCardOf,
+  pageLookOf,
+  pageReadLines,
+  pageReadText,
   recordsReadText,
   resumeCardOf,
+  serviceLookOf,
   serviceReadLines,
   serviceReadText,
   triggerCardOf,
@@ -50,6 +62,16 @@ export const watchedServiceOf = (
   };
 };
 
+export const watchedSourceNameOf = (catalog: McpCatalog, read: TriggerRead) =>
+  isPageWatchRead(read)
+    ? withVisibleCharacters(pageHostOf(read.url))
+    : watchedServiceOf(catalog, read.connection).name;
+
+export const sourceConnectionOfRead = (read: TriggerRead) =>
+  isPageWatchRead(read)
+    ? pageDestinationOf(pageHostOf(read.url))
+    : read.connection;
+
 const trackerNamesOf = Effect.fnUntraced(function* trackerNamesOf(
   { condition }: WatchCardServices,
   { sources }: StoredTrigger
@@ -68,6 +90,13 @@ const shownWatchOf = Effect.fnUntraced(function* shownWatchOf(
   trigger: StoredTrigger
 ) {
   const { read } = trigger;
+  if (read !== undefined && isPageWatchRead(read)) {
+    return {
+      trigger,
+      readText: pageReadText(read),
+      readLines: pageReadLines(read),
+    } satisfies ShownWatch;
+  }
   if (read !== undefined) {
     const service = watchedServiceOf(services.mcp.catalog, read.connection);
     return {
@@ -103,7 +132,7 @@ const startedByCodeTool = (
           toolName: next.awaitsLook ? lookForWatchToolName : startWatchToolName,
           input: {
             triggerId: next.triggerId,
-            connection: next.read.connection,
+            connection: sourceConnectionOfRead(next.read),
             version: next.version,
             replaces,
           },
@@ -116,7 +145,7 @@ export const watchCardOf = Effect.fnUntraced(function* watchCardOf(
 ) {
   const timeZone = yield* services.condition.timeZone;
   if (watch.kind === "resume") {
-    const { read } = watch.current;
+    const read = serviceReadOf(watch.current.read);
     return resumeCardOf(
       yield* shownWatchOf(services, watch.current),
       timeZone,
@@ -132,10 +161,16 @@ export const watchCardOf = Effect.fnUntraced(function* watchCardOf(
     watch.kind === "change" ? watch.current.version : next.version;
   if (next.awaitsLook && next.read !== undefined) {
     return startedByCodeTool(
-      lookCardOf(watch.kind === "change" ? watch.current : next, next.read, {
-        service: watchedServiceOf(services.mcp.catalog, next.read.connection),
-        isChange: watch.kind === "change",
-      }),
+      lookCardOf(
+        watch.kind === "change" ? watch.current : next,
+        isPageWatchRead(next.read)
+          ? pageLookOf(next.read)
+          : serviceLookOf(
+              next.read,
+              watchedServiceOf(services.mcp.catalog, next.read.connection)
+            ),
+        watch.kind === "change"
+      ),
       next,
       replaces
     );

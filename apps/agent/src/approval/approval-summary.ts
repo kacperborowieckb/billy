@@ -25,6 +25,7 @@ export const approvalSummaryOf =
 export interface OwnerSummaryAccess {
   readonly mayReachDestinations: boolean;
   readonly trustLevel: TrustLevel;
+  readonly isFoundUrl: (url: string) => boolean;
 }
 
 export interface InputOwnerSummary<Input> {

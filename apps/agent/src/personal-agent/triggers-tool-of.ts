@@ -23,6 +23,8 @@ export const triggerToolServicesOf = (services: OwnerMessageToolServices) => {
       ),
     },
     mcp: mcpToolServicesOf(services),
+    pageReader: services.pageReader,
+    recordToolCost: services.recordToolCost,
     behavior,
     recordRunUsage: services.scriptRuns.recordRunUsage,
     recordRunReads: services.scriptRuns.recordRunReads,

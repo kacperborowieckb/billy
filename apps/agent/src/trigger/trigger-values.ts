@@ -29,6 +29,12 @@ export const uncheckedNoticeAfterHours = 24;
 
 export const recordRetrySeconds = 3600;
 
+export const pageWatchPollSeconds = 3600;
+
+export const pageWatchPauseAfterHours = 72;
+
+export const maxActivePageWatches = 10;
+
 export const triggerNoticeStates = ["waiting", "sending"] as const;
 
 export const triggerDays = 30;
@@ -50,6 +56,8 @@ export const lookForWatchToolName = "look_for_watch";
 export const startWatchToolName = "start_watch";
 
 export const triggerCheckEventPrefix = "trigger-check:";
+
+export const triggerUsageEventPrefix = "trigger-usage:";
 
 export const watchCardToolNames: ReadonlySet<string> = new Set([
   triggerToolName,

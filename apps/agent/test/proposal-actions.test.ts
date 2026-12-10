@@ -688,6 +688,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
                 turnEventId: "turn-without-owner-message",
                 trustLevel: "owner",
                 sourceConnections: [],
+                isFoundUrl: () => false,
                 ownerWords: undefined,
                 tools,
                 expiryMillis: defaultBehaviorConfig.pendingApprovalExpiryMillis,
