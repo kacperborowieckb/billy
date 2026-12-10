@@ -1,11 +1,13 @@
 /* The drawn iPhone and the chat inside it (src/components/phone.astro,
-   src/scripts/chat.ts). Bubbles, cards and chips follow the component
-   contracts in docs/product/components.md; the motion borrows a texting
-   app's springs: a sent message rises from the composer, a received one
-   grows out of Billy's corner. */
+   src/scripts/chat.ts), drawn after the iOS app (apps/mobile/src/chat): the
+   chat has no header, the Composer and the ... button are glass, and each
+   size below is the app's size in points. A phone shows the app at
+   --phone-scale; the hero and "What Billy keeps" show the same chat with
+   their own zoom. */
 
 .phone {
   --pw: 320px;
+  --phone-scale: 0.84;
   position: relative;
   inline-size: var(--pw);
   aspect-ratio: 9 / 19.5;
@@ -91,111 +93,111 @@
   background: var(--color-phone-bezel);
 }
 
-.phone-head {
-  display: grid;
-  flex: none;
-  grid-template-columns: 28px 1fr 28px;
-  align-items: center;
-  padding: 0 var(--space-3) var(--space-2);
-  border-block-end: 1px solid var(--color-line);
-}
-
-.phone-head .back {
-  inline-size: 11px;
-  block-size: 18px;
-  color: var(--color-forest);
-}
-
-.phone-who {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  font: 500 11.5px / 1 var(--font-sans);
-}
-
-.phone-who .disc {
-  display: grid;
-  inline-size: 34px;
-  block-size: 34px;
-  overflow: hidden;
-  border-radius: var(--radius-round);
-  background: var(--color-avatar-ground);
-}
-
-.phone-who img {
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-.chat-thread {
+.phone-app {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: var(--space-3) var(--space-3) var(--space-2);
-  overflow: hidden;
-  font-size: 14px;
-  line-height: 1.38;
+  min-block-size: 0;
+  zoom: var(--phone-scale);
+}
+
+.phone .chat-thread {
+  --chat-inset: var(--space-4);
+  padding-block-start: calc(var(--size-touch) + var(--space-3));
+  mask-image: linear-gradient(
+    transparent,
+    var(--color-ink) calc(var(--size-touch) + var(--space-2))
+  );
+}
+
+.glass {
+  background: color-mix(in srgb, var(--color-surface-raised) 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    var(--shadow-composer);
+  backdrop-filter: blur(12px) saturate(1.4);
+  color: var(--color-ink);
+}
+
+.glass-circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--size-touch);
+  block-size: var(--size-touch);
+  border-radius: var(--radius-round);
+}
+
+.glass-circle .sym {
+  inline-size: 21px;
+  block-size: 21px;
+}
+
+.phone-more {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-4);
 }
 
 .phone-composer {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 6px;
-  block-size: 40px;
-  margin: 4px 10px 2px;
-  padding: 0 4px 0 14px;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  box-shadow:
-    0 0 0 1px var(--color-line),
-    var(--shadow-composer);
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-1);
 }
 
 .phone-field {
   flex: 1;
-  overflow: hidden;
+  min-block-size: var(--size-touch);
+  padding: 9px var(--space-4);
+  border-radius: calc(var(--size-touch) / 2);
   color: var(--color-ink-muted);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: var(--text-body-lg);
 }
 
-.phone-field.is-typing {
+.phone-composer.is-typing .phone-field {
   color: var(--color-ink);
 }
 
-.phone-field.is-typing::after {
+.phone-composer.is-typing .phone-field::after {
   content: "";
   display: inline-block;
-  inline-size: 1.5px;
-  block-size: 1.05em;
+  inline-size: 2px;
+  block-size: 1.1em;
   margin-inline-start: 1px;
-  vertical-align: -2px;
+  vertical-align: -3px;
   background: var(--color-forest);
 }
 
 .phone-send {
-  display: grid;
+  display: none;
   flex: none;
   place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: var(--size-touch);
+  block-size: var(--size-touch);
   border-radius: var(--radius-round);
   background: var(--color-forest);
   color: var(--color-on-forest);
   transition: scale var(--duration-quick) var(--easing-standard);
 }
 
-.phone-send.is-pressed {
-  scale: 0.88;
+.phone-composer.is-typing .phone-send {
+  display: grid;
 }
 
-.phone-send svg {
-  inline-size: 15px;
-  block-size: 15px;
+.phone-composer.is-typing .phone-mic {
+  display: none;
+}
+
+.phone-send.is-pressed {
+  scale: 0.97;
+}
+
+.phone-send .sym {
+  inline-size: 18px;
+  block-size: 18px;
 }
 
 .phone-homebar {
@@ -207,105 +209,97 @@
   background: var(--color-ink);
 }
 
-.phone {
-  --phone-scale: 0.84;
+/* Symbols: filled parts take the fill, line parts the stroke. */
+.sym {
+  flex: none;
+  fill: currentcolor;
 }
 
-.phone .chat-thread {
-  gap: calc(var(--space-1) * var(--phone-scale));
-  padding: calc(var(--space-3) * var(--phone-scale));
-  font-size: calc(15px * var(--phone-scale));
-  line-height: calc(22px * var(--phone-scale));
+.sym .line,
+.sym .cut {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.phone
-  .chat-row
-  + .chat-row:not(
-    .chat-row--you + .chat-row--you,
-    .chat-row--him + .chat-row--him
-  ) {
-  margin-block-start: calc(
-    (var(--space-3) - var(--space-1)) * var(--phone-scale)
-  );
+.sym .bold {
+  stroke-width: 1.9;
 }
 
-.phone .chat-bubble {
-  padding: calc(var(--space-2) * var(--phone-scale))
-    calc(var(--space-3) * var(--phone-scale));
-  border-radius: calc(var(--radius-lg) * var(--phone-scale));
+.sym .cut {
+  stroke: var(--cut, var(--color-surface));
+  stroke-width: 1.6;
 }
 
-.phone .chat-row--you.is-grouped .chat-bubble {
-  border-end-end-radius: calc(var(--radius-tail) * var(--phone-scale));
+/* The thread: Bubble groups as in the app (metrics.ts, bubble.tsx). */
+.chat-thread {
+  --chat-inset: 0px;
+  --chat-avatar: 36px;
+  --chat-avatar-slot: calc(var(--chat-avatar) + var(--space-1));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-block-size: 0;
+  padding-block-end: var(--space-2);
+  overflow: hidden;
+  font: var(--text-body);
 }
 
-.phone .chat-row--you .chat-bubble.is-follow {
-  border-start-end-radius: calc(var(--radius-tail) * var(--phone-scale));
-}
-
-.phone .chat-row--him.is-grouped .chat-bubble {
-  border-end-start-radius: calc(var(--radius-tail) * var(--phone-scale));
-}
-
-.phone .chat-row--him .chat-bubble.is-follow {
-  border-start-start-radius: calc(var(--radius-tail) * var(--phone-scale));
-}
-
-.phone .chat-avatar {
-  inline-size: calc(var(--size-avatar) * var(--phone-scale));
-  block-size: calc(var(--size-avatar) * var(--phone-scale));
-}
-
-.phone .chat-card {
-  padding: calc(var(--space-2) * var(--phone-scale));
-  font-size: calc(13px * var(--phone-scale));
-  line-height: calc(18px * var(--phone-scale));
-}
-
-.phone .chat-chip {
-  min-block-size: calc(30px * var(--phone-scale));
-  padding: calc(5px * var(--phone-scale))
-    calc(var(--space-3) * var(--phone-scale));
-  font-size: calc(12px * var(--phone-scale));
-  line-height: calc(16px * var(--phone-scale));
-}
-
-.phone .chat-stamp {
-  font-size: calc(11px * var(--phone-scale));
-}
-
-.phone .phone-who {
-  font: 600 calc(16px * var(--phone-scale)) / 1 var(--font-sans);
-}
-
-.phone .phone-field {
-  font-size: calc(16px * var(--phone-scale));
-}
-
-/* Rows, groups, avatar. */
 .chat-row {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
+  padding-inline: var(--chat-inset);
+  margin-block-start: var(--space-2);
+}
+
+.chat-row--him {
+  padding-inline-start: calc(var(--chat-inset) + var(--chat-avatar-slot));
 }
 
 .chat-row--you {
   justify-content: flex-end;
 }
 
-.chat-row
-  + .chat-row:not(
-    .chat-row--you + .chat-row--you,
-    .chat-row--him + .chat-row--him
-  ) {
-  margin-block-start: 6px;
+.chat-row.is-follow {
+  margin-block-start: var(--space-1);
+}
+
+.chat-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+  max-inline-size: 82%;
+}
+
+.chat-row--you .chat-stack {
+  align-items: flex-end;
+}
+
+.chat-stack.is-rich {
+  flex: 1;
+  align-items: stretch;
+  max-inline-size: none;
+}
+
+.chat-stack.is-rich > .chat-bubble-wrap {
+  align-self: flex-start;
+  max-inline-size: 82%;
+}
+
+.chat-bubble-wrap {
+  position: relative;
 }
 
 .chat-avatar {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: calc(var(--chat-avatar-slot) * -1);
   display: grid;
-  flex: none;
-  inline-size: 26px;
-  block-size: 26px;
+  inline-size: var(--chat-avatar);
+  block-size: var(--chat-avatar);
   overflow: hidden;
   border-radius: var(--radius-round);
   background: var(--color-avatar-ground);
@@ -321,28 +315,28 @@
 }
 
 .chat-bubble {
-  max-inline-size: 80%;
-  padding: 8px 12px;
+  --cut: var(--color-bubble-billy);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
+  background: var(--color-bubble-billy);
+  color: var(--color-ink);
+  line-height: 20px;
 }
 
 .chat-row--you .chat-bubble {
   background: var(--color-bubble-you);
   color: var(--color-on-bubble-you);
-  transform-origin: right bottom;
 }
 
-.chat-row--him .chat-bubble {
-  background: var(--color-bubble-billy);
-  color: var(--color-ink);
-  transform-origin: left bottom;
+.chat-row--you.is-pending .chat-bubble {
+  opacity: 0.6;
 }
 
 .chat-row--you.is-grouped .chat-bubble {
   border-end-end-radius: var(--radius-tail);
 }
 
-.chat-row--you .chat-bubble.is-follow {
+.chat-row--you.is-follow .chat-bubble {
   border-start-end-radius: var(--radius-tail);
 }
 
@@ -350,212 +344,570 @@
   border-end-start-radius: var(--radius-tail);
 }
 
-.chat-row--him .chat-bubble.is-follow {
+.chat-row--him.is-follow .chat-bubble {
   border-start-start-radius: var(--radius-tail);
 }
 
 .chat-stamp {
-  align-self: center;
-  padding: 10px 0 6px;
+  padding-block-start: var(--space-3);
   color: var(--color-ink-muted);
-  font: 500 11px / 1 var(--font-sans);
+  font: var(--text-caption);
+  font-weight: 600;
+  text-align: center;
 }
 
-/* Cards inside a bubble: a confirmation is forest-soft with its icon. */
-.chat-card {
+/* Billy's typing bubble (typing-bubble.tsx). */
+.chat-bubble.is-typing {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-1);
+  block-size: var(--chat-avatar);
+}
+
+.chat-bubble.is-typing i {
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-ink-muted);
+  opacity: 0.35;
+}
+
+.chat-row--him.is-dots .chat-avatar {
+  visibility: visible;
+}
+
+/* The set card under a Billy message (set-card.tsx): a hairline, the kind
+   symbol and the detail, and Undo. A press fades the detail out under a
+   blur and the outcome in with a check that settles from half size. */
+.chat-set {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin-block-start: var(--space-2);
-  padding: 4px 8px 4px 4px;
-  border-radius: var(--radius-md);
-  background: var(--color-forest-soft);
-  color: var(--color-forest-ink);
-  font: 600 13px / 1.25 var(--font-sans);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-line);
+  font: var(--text-label);
 }
 
-.chat-card:first-child {
-  margin-block-start: 0;
+.chat-set-status {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
 }
 
-.chat-card img {
-  flex: none;
-  inline-size: 32px;
-  block-size: 32px;
+.chat-set-layer {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.chat-undo {
-  margin-inline-start: auto;
-  padding: 4px 6px;
+.chat-set-layer > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-set-layer .sym {
+  inline-size: 14px;
+  block-size: 14px;
   color: var(--color-forest);
 }
 
-.chat-card.is-struck > span:first-of-type {
+.chat-set-result,
+[data-choice].is-chosen .chat-set-detail,
+[data-choice].is-undone .chat-set .plain-button {
+  opacity: 0;
+  filter: blur(5px);
+}
+
+.chat-set .sym--undo,
+[data-choice].is-undone .chat-set .chat-check {
+  display: none;
+}
+
+[data-choice].is-chosen .chat-set-result {
+  opacity: 1;
+  filter: none;
+}
+
+[data-choice].is-undone .chat-set-result {
   color: var(--color-ink-muted);
-  text-decoration: line-through;
 }
 
-/* Reminder rows and the Brief: open control-line circles that tick. */
-.chat-tasks {
+[data-choice].is-undone .chat-set .sym--undo {
+  display: block;
+  color: var(--color-ink-muted);
+}
+
+.chat-check {
+  scale: 0.5;
+}
+
+:is([data-choice].is-chosen, .is-done) .chat-check {
+  scale: 1;
+}
+
+.plain-button {
+  padding-block: var(--space-1);
+  color: var(--color-forest);
+  font: var(--text-label);
+  font-weight: 700;
+  transition: scale var(--duration-quick) var(--easing-standard);
+}
+
+/* Card buttons (card-button.tsx): a row under the bubble, or a stack in the
+   Approval card. A press collapses them under a blur. */
+.chat-actions {
   display: grid;
-  margin-block-start: var(--space-2);
-  padding: 2px 10px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  box-shadow: 0 0 0 1px var(--color-line);
+  grid-template-rows: 1fr;
+  align-self: stretch;
 }
 
-.chat-task {
+.chat-actions > div {
   display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-block: 8px;
+  gap: var(--space-1);
+  min-block-size: 0;
+  padding-block-start: var(--space-1);
+  overflow: hidden;
 }
 
-.chat-task + .chat-task {
+.chat-actions.is-stacked > div {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chat-actions.is-stacked .card-button {
+  flex: none;
+}
+
+[data-choice].is-chosen .chat-actions {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  filter: blur(5px);
+}
+
+.card-button {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-forest-soft);
+  color: var(--color-forest);
+  font: var(--text-label);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: scale var(--duration-quick) var(--easing-standard);
+}
+
+.card-button.is-primary {
+  background: var(--color-forest);
+  color: var(--color-on-forest);
+}
+
+:is(.card-button, .plain-button, .ask-button).is-pressed {
+  scale: 0.97;
+}
+
+/* The Approval card (approval-card.tsx). */
+.approval {
+  --cut: var(--color-surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.approval-head {
+  color: var(--color-ink-muted);
+  font: var(--text-caption);
+  font-weight: 400;
+}
+
+.approval-body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.approval-status {
+  display: none;
+  color: var(--color-forest-ink);
+  font: var(--text-caption);
+  font-weight: 600;
+}
+
+[data-choice].is-chosen .approval-status {
+  display: block;
+}
+
+[data-choice].is-chosen > .approval {
+  gap: 0;
+}
+
+/* Rich cards under a Billy message (rich-card.tsx, src/lab). */
+.chat-rich {
+  margin-block-start: var(--space-1);
+}
+
+.card {
+  --cut: var(--color-surface-raised);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font: var(--text-body);
+}
+
+.card-label,
+.card-foot {
+  color: var(--color-ink-muted);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+.card-label {
+  margin-block-end: var(--space-2);
+}
+
+.card-foot {
+  margin-block-start: var(--space-3);
+}
+
+.card-section + .card-section {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
   border-block-start: 1px solid var(--color-line);
 }
 
-.chat-tick {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 17px;
-  block-size: 17px;
-  border-radius: var(--radius-round);
-  box-shadow: inset 0 0 0 1.5px var(--color-control-line);
-  color: var(--color-on-forest);
-  transition:
-    background-color var(--duration-standard) var(--easing-standard),
-    box-shadow var(--duration-standard) var(--easing-standard);
+.card-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font: var(--text-label);
+  font-weight: 700;
 }
 
-.chat-tick svg,
-.chat-chip svg {
-  inline-size: 11px;
-  block-size: 11px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2.2;
+.card-section-head span {
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+
+.brief-day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+  white-space: nowrap;
+}
+
+.brief-day .sym {
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--color-forest);
+}
+
+.brief-day b {
+  font-weight: 700;
+}
+
+.brief-day span {
+  overflow: hidden;
+  color: var(--color-ink-muted);
+  text-overflow: ellipsis;
+}
+
+/* Item rows (item-row.tsx) and Open Loops (brief-loops.tsx, open-loops.tsx):
+   a ring that turns into a check, then the title strikes through. */
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.item-lead {
+  display: grid;
+  flex: none;
+  place-items: center start;
+  block-size: 30px;
+}
+
+.item-lead.time {
+  color: var(--color-ink-muted);
+  font: var(--text-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-body {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.item-body b,
+.item-body small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-body b {
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.item-body small {
+  color: var(--color-ink-muted);
+  font: var(--text-label);
+  font-weight: 400;
+  line-height: 14px;
+}
+
+.loop .item-lead > * {
+  grid-area: 1 / 1;
+}
+
+.loop .ring {
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.5px solid var(--color-control-line);
+  border-radius: var(--radius-round);
+}
+
+.loop .chat-check {
+  inline-size: 24px;
+  block-size: 24px;
+  color: var(--color-forest);
+  opacity: 0;
+}
+
+.loop--loops {
+  padding-block: var(--space-2);
+}
+
+.loop--loops .item-lead {
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+}
+
+.loop--loops .ring {
+  inline-size: 22px;
+  block-size: 22px;
+}
+
+.loop--loops .chat-check {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.loop.is-done {
+  opacity: 0.55;
+}
+
+.loop--loops.is-done {
+  opacity: 0.5;
+}
+
+.loop.is-done .ring {
+  opacity: 0;
+}
+
+.loop.is-done .chat-check {
+  opacity: 1;
+}
+
+.loop.is-done b {
+  text-decoration: line-through;
+}
+
+/* The Brief's decision strip (brief-events.tsx). */
+.ask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block-end: var(--space-1);
+  padding: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-forest-soft);
+}
+
+.ask-text {
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-forest-ink);
+  font: var(--text-label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-button {
+  display: grid;
+  place-items: center;
+  block-size: 24px;
+  padding-inline: var(--space-3);
+  border-radius: calc(var(--radius-md) - var(--space-1));
+  color: var(--color-forest);
+  font: var(--text-label);
+  font-weight: 700;
+  transition: scale var(--duration-quick) var(--easing-standard);
+}
+
+.ask-button.is-primary {
+  background: var(--color-forest);
+  color: var(--color-on-forest);
+}
+
+.time-after,
+.ask-done,
+[data-choice].is-chosen .ask-open,
+[data-choice].is-chosen:not(.is-kept) .time-before {
+  display: none;
+}
+
+[data-choice].is-chosen:not(.is-kept) .time-after,
+[data-choice].is-chosen .ask-done {
+  display: grid;
+}
+
+/* The Receipt (receipt-card.tsx): it opens, and its steps arrive in a
+   short stagger out of a blur. */
+.receipt-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.receipt-head b {
+  flex: 1;
+  font-weight: 700;
+}
+
+.receipt-head .chat-check {
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--color-forest);
+  scale: 1;
+}
+
+.receipt-head .sym--chevronDown {
+  inline-size: 14px;
+  block-size: 14px;
+  color: var(--color-ink-muted);
+}
+
+.receipt.is-open .sym--chevronDown {
+  rotate: 180deg;
+}
+
+.receipt-steps {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.receipt.is-open .receipt-steps {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.receipt-steps > div {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.receipt-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  opacity: 0;
+  filter: blur(4px);
+  translate: 0 var(--space-2);
+}
+
+.receipt.is-open .receipt-step {
+  opacity: 1;
+  filter: none;
+  translate: 0 0;
+}
+
+/* A metric tile (metric-tile.tsx). */
+.metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.metric-name {
+  color: var(--color-ink-muted);
+  font: var(--text-label);
+  font-weight: 600;
+}
+
+.metric-value {
+  font: var(--text-title);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-delta {
+  color: var(--color-forest);
+  font: var(--text-label);
+  font-weight: 700;
+}
+
+.metric-line {
+  flex: none;
+  inline-size: 120px;
+  block-size: 36px;
+  fill: var(--color-forest);
+  stroke: var(--color-forest);
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.chat-tick path,
-.chat-chip path {
-  stroke-dasharray: 14;
-  stroke-dashoffset: 14;
-  transition: stroke-dashoffset var(--duration-standard) var(--easing-standard)
-    60ms;
+.metric-line polyline {
+  fill: none;
 }
 
-.chat-task-title {
-  position: relative;
+.metric-line circle {
+  stroke: none;
 }
 
-.chat-task-title::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 52%;
-  block-size: 1.5px;
-  background: currentcolor;
-  scale: 0 1;
-  transform-origin: left;
-  transition: scale var(--duration-standard) var(--easing-standard);
-}
-
-.chat-time {
-  margin-inline-start: auto;
-  color: var(--color-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.chat-task.is-done .chat-tick {
-  background: var(--color-forest);
-  box-shadow: none;
-}
-
-.chat-task.is-done path,
-.chat-chip.is-picked path {
-  stroke-dashoffset: 0;
-}
-
-.chat-task.is-done .chat-task-title {
-  color: var(--color-ink-muted);
-}
-
-.chat-task.is-done .chat-task-title::after {
-  scale: 1 1;
-}
-
-/* Quick replies: chips with a control-line edge; the picked one turns
-   honey and a check draws in. */
-.chat-chips {
+.metric-periods {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1);
   margin-block-start: var(--space-2);
 }
 
-.chat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-block-size: 30px;
-  padding: 5px 11px;
-  border: 1px solid var(--color-control-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+.metric-periods span {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-forest-soft);
   color: var(--color-forest);
-  font: 500 13px / 1.2 var(--font-sans);
-  transition:
-    background-color var(--duration-standard) var(--easing-standard),
-    border-color var(--duration-standard) var(--easing-standard),
-    color var(--duration-standard) var(--easing-standard),
-    opacity var(--duration-standard) var(--easing-standard),
-    scale var(--duration-quick) var(--easing-standard);
+  font: var(--text-label);
+  font-weight: 700;
 }
 
-.chat-chip svg {
-  margin-inline-end: -5px;
-  inline-size: 0;
-  transition:
-    inline-size var(--duration-standard) var(--easing-standard),
-    margin var(--duration-standard) var(--easing-standard);
-}
-
-.chat-chip.is-picked {
-  border-color: var(--color-honey-line);
-  background: var(--color-honey);
-  color: var(--color-on-honey);
-}
-
-.chat-chip.is-picked svg {
-  margin-inline-end: 0;
-  inline-size: 11px;
-}
-
-.chat-chip.is-pressed {
-  scale: 0.94;
-}
-
-.chat-chip.is-dim {
-  opacity: 0.45;
-}
-
-.chat-dots {
-  display: inline-flex;
-  gap: 4px;
-  padding-block: 5px;
-}
-
-.chat-dots i {
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: var(--radius-round);
-  background: var(--color-ink-muted);
-  opacity: 0.45;
+.metric-periods .is-on {
+  background: var(--color-forest);
+  color: var(--color-on-forest);
 }
 
 @keyframes chat-dot {
@@ -568,57 +920,68 @@
 
   30% {
     opacity: 1;
-    translate: 0 -3px;
-  }
-}
-
-@keyframes chat-pop {
-  from {
-    opacity: 0;
+    translate: 0 calc(var(--space-1) / -2);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .chat-row--you .chat-bubble {
-    transition:
-      translate var(--duration-send) var(--easing-send),
-      scale var(--duration-send) var(--easing-send),
-      opacity 100ms linear;
-  }
-
-  .chat-row--him .chat-bubble,
-  .chat-row--him .chat-avatar {
-    transition:
-      scale var(--duration-receive) var(--easing-receive),
-      opacity 90ms linear;
-  }
-
-  .chat-row--you.is-entering .chat-bubble {
-    opacity: 0;
-    translate: 0 18px;
-    scale: 0.96;
-  }
-
-  .chat-row--him.is-entering .chat-bubble,
-  .chat-row--him.is-entering:not(.keeps-avatar) .chat-avatar {
-    opacity: 0;
-    scale: 0.5;
-  }
-
-  .chat-stamp {
+  .chat-row--you .chat-bubble,
+  .chat-row.is-dots {
     transition: opacity var(--duration-standard) var(--easing-standard);
   }
 
-  .chat-stamp.is-entering {
+  .chat-row.is-fading {
     opacity: 0;
   }
 
-  .chat-row--him:not(.is-still) :is(.chat-card, .chat-tasks, .chat-chips) {
-    animation: chat-pop 220ms var(--easing-standard) 160ms both;
+  .chat-set-layer,
+  .chat-set .plain-button,
+  .chat-set .chat-check {
+    transition:
+      opacity var(--duration-quick) var(--easing-standard),
+      filter var(--duration-quick) var(--easing-standard),
+      scale 400ms var(--easing-standard);
   }
 
-  .chat-row--him:not(.is-still) .chat-chips {
-    animation-delay: 260ms;
+  [data-choice].is-chosen .chat-set-result {
+    transition-duration:
+      var(--duration-standard), var(--duration-standard), 400ms;
+  }
+
+  .chat-actions {
+    transition:
+      grid-template-rows var(--duration-quick) var(--easing-standard),
+      opacity var(--duration-quick) var(--easing-standard),
+      filter var(--duration-quick) var(--easing-standard);
+  }
+
+  .loop .chat-check {
+    transition: scale 400ms var(--easing-standard);
+  }
+
+  .receipt-steps,
+  .receipt-step {
+    transition:
+      grid-template-rows var(--duration-quick) var(--easing-standard),
+      opacity var(--duration-quick) var(--easing-standard),
+      filter var(--duration-quick) var(--easing-standard),
+      translate var(--duration-quick) var(--easing-standard);
+  }
+
+  .receipt.is-open :is(.receipt-steps, .receipt-step) {
+    transition-duration: var(--duration-standard);
+  }
+
+  .receipt.is-open .receipt-step {
+    transition-delay: var(--delay, 0ms);
+  }
+
+  .receipt-head .sym--chevronDown {
+    transition: rotate var(--duration-quick) var(--easing-standard);
+  }
+
+  .chat-thread.is-still * {
+    transition: none;
   }
 
   .chat-thread.is-clearing > * {
@@ -629,15 +992,16 @@
       filter 180ms var(--easing-standard);
   }
 
-  .chat-dots i {
-    animation: chat-dot 1.1s var(--easing-float) infinite;
+  .chat-bubble.is-typing i {
+    animation: chat-dot var(--duration-typing) var(--easing-float) infinite
+      backwards;
   }
 
-  .chat-dots i:nth-child(2) {
-    animation-delay: 150ms;
+  .chat-bubble.is-typing i:nth-child(2) {
+    animation-delay: calc(var(--duration-typing) / 3);
   }
 
-  .chat-dots i:nth-child(3) {
-    animation-delay: 300ms;
+  .chat-bubble.is-typing i:nth-child(3) {
+    animation-delay: calc(var(--duration-typing) * 2 / 3);
   }
 }

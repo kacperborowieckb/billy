@@ -1,7 +1,7 @@
 // The app explorer's features (src/components/explorer.astro). Every name,
 // time and price is an example of the kind of thing Billy does.
 import type { IconName, Outfit } from "../art";
-import { card, chips, task, tasks } from "./markup";
+import { brief } from "./markup";
 import type { Step } from "./markup";
 
 export interface Feature {
@@ -26,12 +26,26 @@ export const today: readonly Feature[] = [
       { you: "What did Anna want for her birthday?" },
       { typing: 900 },
       {
-        him: `The green notebook and a ceramics class. You told me in May.${card("note", "Anna · Gift ideas")}${chips("Remind me a week before")}`,
+        him: {
+          text: "The green notebook and a ceramics class. You told me in May.",
+          item: {
+            kind: "note",
+            detail: "Anna · Gift ideas",
+            actions: [{ label: "Remind me a week before", primary: true }],
+          },
+        },
       },
-      { tap: ".chat-chip" },
+      { press: "Remind me a week before" },
       { typing: 700 },
       {
-        him: `Done. I'll remind you on 7 June.${card("reminder", "Anna's gift · 7 Jun")}`,
+        him: {
+          text: "Done. I'll remind you on 7 June.",
+          item: {
+            kind: "reminder",
+            detail: "Anna's gift · 7 Jun",
+            canUndo: true,
+          },
+        },
       },
     ],
   },
@@ -42,14 +56,31 @@ export const today: readonly Feature[] = [
     line: "He notices what is still open and asks.",
     outfit: "office",
     script: [
-      { stamp: "Wednesday 10:15" },
+      { stamp: "Today 10:15" },
       {
-        him: `Tom still hasn't sent the flat contract. Should I nudge him?${chips("Nudge Tom", "Wait a day")}`,
+        him: {
+          text: "Tom still hasn't sent the flat contract. Should I nudge him?",
+          item: {
+            kind: "sent",
+            detail: "Message to Tom",
+            actions: [
+              { label: "Wait a day" },
+              { label: "Nudge Tom", primary: true },
+            ],
+          },
+        },
       },
-      { tap: ".chat-chip" },
+      { press: "Nudge Tom" },
       { typing: 800 },
       {
-        him: `Done. I'll message Tom at 9:00 tomorrow.${card("reminder", "Nudge Tom · Thu 9:00")}`,
+        him: {
+          text: "Done. I'll message Tom at 9:00 tomorrow.",
+          item: {
+            kind: "reminder",
+            detail: "Nudge Tom · Thu 9:00",
+            canUndo: true,
+          },
+        },
       },
     ],
   },
@@ -60,13 +91,34 @@ export const today: readonly Feature[] = [
     line: "Your day in one message, at 8:00.",
     outfit: "sports",
     script: [
-      { stamp: "Today 08:00" },
+      { stamp: "Today 8:00" },
       {
-        him: `Good morning. Three things today:${tasks(task("Invoice to Marta", "14:00"), task("Dentist", "17:30"), task("Call mum", "18:00"))}`,
+        him: {
+          text: "Good morning. Here is your day.",
+          rich: brief({
+            day: "Thursday",
+            weather: "9°, rain after 15:00",
+            events: [
+              { time: "10:30", title: "Dentist" },
+              {
+                time: "13:00",
+                title: "Lunch with Anna",
+                ask: { from: "Anna", time: "13:30" },
+              },
+              { time: "19:00", title: "Sam's birthday dinner" },
+            ],
+            loops: [
+              { title: "Buy Sam's present", note: "Dinner tonight" },
+              { title: "Book the follow-up", note: "Within 2 weeks" },
+            ],
+            quiet: "Quiet Hours until 8:00",
+          }),
+        },
       },
+      { press: "Move" },
       { tick: 700 },
       { typing: 700 },
-      { him: "That's all three. Enjoy your evening." },
+      { him: "Both done, and lunch is at 13:30. Enjoy your evening." },
     ],
   },
 ];
