@@ -2,6 +2,10 @@ import { Option, Schema } from "effect";
 
 export const fakeFactPrefix = "fact: ";
 
+export const fakeForgetFactPrefix = "forget fact: ";
+
+const profileLine = /^- (?<entryId>\S+) \(\w+, source \w+\): (?<text>.+)$/gmu;
+
 const AddedFactSchema = Schema.fromJsonString(
   Schema.Struct({ text: Schema.String })
 );
@@ -9,12 +13,56 @@ const AddedFactSchema = Schema.fromJsonString(
 const decodeAdded = Schema.decodeUnknownOption(AddedFactSchema);
 
 export const isFakeFactMessage = (ownerText: string) =>
-  ownerText.startsWith(fakeFactPrefix);
+  ownerText.startsWith(fakeFactPrefix) ||
+  ownerText.startsWith(fakeForgetFactPrefix);
+
+const toolCall = (name: string, input: Record<string, unknown>) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: `call-${name}`,
+      type: "function",
+      function: { name, arguments: JSON.stringify(input) },
+    },
+  ],
+});
+
+const entryIdWith = (words: string, systemText: string) =>
+  [...systemText.matchAll(profileLine)].find(({ groups }) =>
+    groups?.["text"]?.includes(words)
+  )?.groups?.["entryId"];
+
+const fakeForgetFactMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) => {
+  if (toolResult !== undefined) {
+    return {
+      role: "assistant",
+      content: toolResult.includes("preview_waits_for_tap")
+        ? "Preview ready, tap Approve to delete."
+        : `Sorry, no preview: ${toolResult}`,
+    };
+  }
+  const entryId = entryIdWith(
+    ownerText.slice(fakeForgetFactPrefix.length),
+    systemText
+  );
+  return entryId === undefined
+    ? { role: "assistant", content: "I found no Profile entry." }
+    : toolCall("forget_preview", { noteIds: [], profileEntryIds: [entryId] });
+};
 
 export const fakeFactMessage = (
   ownerText: string,
-  toolResult: string | undefined
+  toolResult: string | undefined,
+  systemText: string
 ) => {
+  if (ownerText.startsWith(fakeForgetFactPrefix)) {
+    return fakeForgetFactMessage(ownerText, toolResult, systemText);
+  }
   if (toolResult === undefined) {
     return {
       role: "assistant",

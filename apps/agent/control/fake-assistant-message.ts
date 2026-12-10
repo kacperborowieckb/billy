@@ -137,7 +137,7 @@ const fakePreferenceMessage = (
     return fakeOnboardingSkipMessage(ownerText, toolResult);
   }
   return isFakeFactMessage(ownerText)
-    ? fakeFactMessage(ownerText, toolResult)
+    ? fakeFactMessage(ownerText, toolResult, systemText)
     : fakeTimeZoneMessage(ownerText, toolResult, systemText);
 };
 
