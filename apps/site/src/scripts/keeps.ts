@@ -3,46 +3,38 @@
 // open: a new loop lands on top and the others step down. Errand: the steps
 // tick and the bar fills. Under reduced motion each rests on its finished
 // picture.
-import { icons } from "../art";
-import type { IconName } from "../art";
 import { createChat } from "./chat";
-import { task } from "./markup";
+import { loopRow } from "./markup";
 import { noteLoops } from "./stories";
 import { after, inSequence, repeat, wait } from "./timing";
 import { isReduced, whenActive } from "./watch";
 
 const reminders: readonly {
-  icon: IconName;
   title: string;
   line: string;
   time: string;
 }[] = [
   {
-    icon: "email",
     line: "owes you a contract",
     time: "5 days",
     title: "Tom",
   },
   {
-    icon: "reminder",
     line: "runs out soon",
     time: "Mon",
     title: "Passport",
   },
   {
-    icon: "connector",
     line: "you promised a quote",
     time: "today",
     title: "Plumber",
   },
   {
-    icon: "email",
     line: "has not paid you",
     time: "12 days",
     title: "Marta",
   },
   {
-    icon: "calendar",
     line: "you said you would call",
     time: "Sunday",
     title: "Mum",
@@ -50,16 +42,18 @@ const reminders: readonly {
 ];
 
 const errand = [
-  task("Found three places near you", "2 min"),
-  task("You said yes", "19:02"),
-  task("Table booked", "19:30"),
-].join("");
+  { title: "Found three places near you", note: "In 2 minutes" },
+  { title: "You said yes", note: "19:02" },
+  { title: "Table booked", note: "Fri 19:30" },
+]
+  .map((step) => loopRow(step, "brief"))
+  .join("");
 
 const reminderRow = (item: (typeof reminders)[number], slot: number) => {
   const row = document.createElement("div");
   row.className = "keep-row";
   row.style.setProperty("--slot", String(slot));
-  row.innerHTML = `<img class="px" src="${icons[item.icon]}" alt="" width="32" height="32"><span><b>${item.title}</b><small>${item.line}</small></span><time>${item.time}</time>`;
+  row.innerHTML = `<i class="ring"></i><span class="item-body"><b>${item.title}</b><small>${item.line}</small></span><time>${item.time}</time>`;
   return row;
 };
 

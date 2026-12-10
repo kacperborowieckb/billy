@@ -38,7 +38,7 @@ import { billy, icons, world } from "../art";
         <div class="win parallax">
           <p class="win-head"><img class="px" src={icons.web} alt="" width="16" height="16" />Dinner for four<small>Fri 19:30</small></p>
           <span class="bar"><i data-bar></i></span>
-          <div class="chat-tasks brief" data-brief></div>
+          <div class="steps" data-brief></div>
           <p class="done" data-done><img class="px" src={billy.portrait} alt="" width="20" height="20" />Booked. I put it in your calendar.</p>
         </div>
       </div>
@@ -152,13 +152,13 @@ import { billy, icons, world } from "../art";
     block-size: var(--size-keep-window);
     overflow: hidden;
     z-index: 1;
-    padding: 14px;
-    border-radius: 18px;
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-raised);
     box-shadow:
       0 0 0 1px var(--color-line),
       var(--shadow-float);
-    font-size: 14px;
+    font: var(--text-body);
   }
 
   .win-head {
@@ -177,14 +177,10 @@ import { billy, icons, world } from "../art";
   }
 
   .mini {
-    block-size: var(--size-keep-thread);
+    --chat-avatar-slot: 0px;
+    block-size: calc(var(--size-keep-thread) / 0.88);
     padding: 0;
-  }
-
-  .mini :global(.chat-bubble) {
-    max-inline-size: 92%;
-    padding: 8px 11px;
-    font-size: 13.5px;
+    zoom: 0.88;
   }
 
   .rows {
@@ -197,11 +193,10 @@ import { billy, icons, world } from "../art";
     inset: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
     block-size: 50px;
-    padding-inline: 8px 10px;
+    padding-inline: var(--space-2);
     border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
     transform: translateY(calc(var(--slot, 0) * 56px));
     transition:
       transform 520ms var(--easing-move),
@@ -210,25 +205,20 @@ import { billy, icons, world } from "../art";
       background-color 600ms var(--easing-standard);
   }
 
-  .rows :global(.keep-row b) {
-    display: block;
-    font: 600 13.5px / 1.2 var(--font-sans);
-  }
-
-  .rows :global(.keep-row small) {
-    color: var(--color-ink-muted);
-    font-size: 12px;
+  .rows :global(.keep-row .ring) {
+    flex: none;
+    inline-size: 22px;
+    block-size: 22px;
+    border: 1.5px solid var(--color-control-line);
+    border-radius: var(--radius-round);
   }
 
   .rows :global(.keep-row time) {
-    margin-inline-start: auto;
-    white-space: nowrap;
-    padding: 4px 7px;
-    border-radius: 6px;
-    background: var(--color-forest-soft);
-    color: var(--color-forest-ink);
-    font: 500 12px var(--font-sans);
+    color: var(--color-ink-muted);
+    font: var(--text-label);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .rows :global(.keep-row.is-new) {
@@ -241,7 +231,7 @@ import { billy, icons, world } from "../art";
   }
 
   .rows :global(.keep-row.is-fresh) {
-    background: var(--color-honey);
+    background: var(--color-forest-soft);
   }
 
   .bar {
@@ -262,10 +252,16 @@ import { billy, icons, world } from "../art";
     transition: scale 500ms var(--easing-standard);
   }
 
-  .brief {
-    margin: 0;
-    padding: 0;
-    box-shadow: none;
+  .steps {
+    --cut: var(--color-surface-raised);
+  }
+
+  .steps :global(.loop.is-done) {
+    opacity: 1;
+  }
+
+  .steps :global(.loop.is-done b) {
+    text-decoration: none;
   }
 
   .done {

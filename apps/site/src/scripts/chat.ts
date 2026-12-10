@@ -1,87 +1,123 @@
-// A drawn iPhone chat that plays a short script: your message types into the
-// composer and rises into the thread, Billy types and his answer grows out of
-// his corner, and the thread slides up as each message lands. Every script
-// can also be drawn at once, finished, so the page reads whole before (or
-// without) any motion.
+// A chat drawn after the iOS app that plays a short script: your message
+// types into the Composer and lands in the thread, Billy's typing bubble fades
+// in, and the thread scrolls up as each message lands, the way the app's list
+// follows a new message. Presses, ticks and opened Receipts move the way the
+// app's set cards, Open Loops and Receipts do. Every script can also be drawn
+// at once, finished, so the page reads whole before (or without) any motion.
 import { billy } from "../art";
-import { lastGroup, pick, plain } from "./markup";
-import type { Step } from "./markup";
+import {
+  approvalStack,
+  choose,
+  closeLoop,
+  messageOf,
+  newest,
+  plain,
+  stackOf,
+  typingStack,
+} from "./markup";
+import type { Message, Step } from "./markup";
 import { frame, inSequence, wait } from "./timing";
 import { isReduced } from "./watch";
 
+const scrollMilliseconds = 340;
+const scrollEasing = "cubic-bezier(0.23, 1, 0.32, 1)";
+const pendingMilliseconds = 450;
+
+const rowElement = (className: string, html: string) => {
+  const element = document.createElement("div");
+  element.className = className;
+  element.innerHTML = html;
+  return element;
+};
+
+const scrollUp = (moving: readonly HTMLElement[], tops: readonly number[]) => {
+  const shifts = moving.map(
+    (child, index) => (tops[index] ?? 0) - child.getBoundingClientRect().top
+  );
+  for (const [index, child] of moving.entries()) {
+    const shift = shifts[index] ?? 0;
+    if (shift) {
+      child.animate(
+        [{ transform: `translateY(${shift}px)` }, { transform: "none" }],
+        { duration: scrollMilliseconds, easing: scrollEasing }
+      );
+    }
+  }
+  return shifts.at(-1) ?? 0;
+};
+
 export const createChat = (thread: HTMLElement, avatar = true) => {
-  const screen = thread.parentElement;
+  const screen = thread.closest(".phone-screen");
+  const composer = screen?.querySelector<HTMLElement>("[data-composer]");
   const field = screen?.querySelector<HTMLElement>("[data-field]");
   const send = screen?.querySelector<HTMLElement>("[data-send]");
   const placeholder = field?.textContent ?? "";
+  const portrait = avatar
+    ? `<span class="chat-avatar"><img class="px" src="${billy.portrait}" alt="" width="36" height="36"></span>`
+    : "";
   let run = 0;
   let last: HTMLElement | null = null;
-  let pendingDots: HTMLElement | null = null;
+  let dots: HTMLElement | null = null;
 
-  const row = (who: "you" | "him", html: string) => {
-    const element = document.createElement("div");
-    element.className = `chat-row chat-row--${who}`;
-    if (who === "him" && avatar) {
-      element.insertAdjacentHTML(
-        "beforeend",
-        `<span class="chat-avatar"><img class="px" src="${billy.portrait}" alt="" width="26" height="26"></span>`
-      );
+  const row = (who: "you" | "him", message: Message) => {
+    const element = rowElement(
+      `chat-row chat-row--${who}`,
+      stackOf(message, who === "him" ? portrait : "")
+    );
+    if (last?.matches(`.chat-row--${who}:not(.chat-row--card)`)) {
+      last.classList.add("is-grouped");
+      element.classList.add("is-follow");
     }
-    const bubble = document.createElement("div");
-    bubble.className = "chat-bubble";
-    bubble.innerHTML = html;
-    element.append(bubble);
-    // A group: one sender's messages in a row share a tail corner, and
-    // Billy's avatar stays beside the last one.
-    const continues = last?.classList.contains(`chat-row--${who}`) ?? false;
-    if (continues) {
-      last?.classList.add("is-grouped");
-      bubble.classList.add("is-follow");
-    }
-    element.classList.toggle("keeps-avatar", continues || Boolean(pendingDots));
+    last = element;
+    return element;
+  };
+
+  const approvalRow = (step: Required<Pick<Step, "approval">>) => {
+    const element = rowElement(
+      "chat-row chat-row--him chat-row--card",
+      approvalStack(step.approval)
+    );
     last = element;
     return element;
   };
 
   const stamp = (text: string) => {
-    const element = document.createElement("div");
-    element.className = "chat-stamp";
+    const element = rowElement("chat-stamp", "");
     element.textContent = text;
     last = element;
     return element;
   };
 
-  // The thread slides up as a message lands: each older message starts where
-  // it was and eases to its new place (transform only).
+  const resetComposer = () => {
+    composer?.classList.remove("is-typing");
+    if (field) {
+      field.textContent = placeholder;
+    }
+  };
+
   const add = async (element: HTMLElement) => {
     const older = ([...thread.children] as HTMLElement[]).filter(
-      (child) => child !== pendingDots
+      (child) => child !== dots
     );
-    const before = older.map((child) => child.getBoundingClientRect().top);
-    element.classList.add("is-entering");
-    pendingDots?.remove();
-    pendingDots = null;
+    const tops = older.map((child) => child.getBoundingClientRect().top);
+    dots?.remove();
+    dots = null;
     thread.append(element);
     if (!isReduced()) {
-      for (const [index, child] of older.entries()) {
-        const shift = (before[index] ?? 0) - child.getBoundingClientRect().top;
-        if (shift) {
-          child.animate(
-            [{ transform: `translateY(${shift}px)` }, { transform: "none" }],
-            { duration: 340, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
-          );
-        }
-      }
+      const shift = scrollUp(older, tops) || element.offsetHeight;
+      element.animate(
+        [{ transform: `translateY(${shift}px)` }, { transform: "none" }],
+        { duration: scrollMilliseconds, easing: scrollEasing }
+      );
     }
     await frame();
-    element.classList.remove("is-entering");
   };
 
   const typeIn = async (text: string, live: () => boolean) => {
-    if (!field || isReduced()) {
+    if (!(field && composer) || isReduced()) {
       return;
     }
-    field.classList.add("is-typing");
+    composer.classList.add("is-typing");
     const ends = Array.from(
       { length: Math.ceil(text.length / 2) },
       (_, k) => (k + 1) * 2
@@ -93,7 +129,6 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       return wait(Math.min(64, 1700 / text.length));
     });
     await wait(200);
-    // A newer run owns the composer now: leave it alone.
     if (!live()) {
       return;
     }
@@ -101,57 +136,71 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     await wait(140);
     send?.classList.remove("is-pressed");
     if (live()) {
-      field.classList.remove("is-typing");
-      field.textContent = placeholder;
+      resetComposer();
     }
   };
 
-  const press = async (selector: string, live: () => boolean) => {
-    const chip = lastGroup(thread)?.querySelector<HTMLElement>(selector);
-    if (!chip) {
+  const sendYours = async (html: string) => {
+    const element = row("you", { text: html });
+    element.classList.add("is-pending");
+    await add(element);
+    window.setTimeout(
+      () => element.classList.remove("is-pending"),
+      pendingMilliseconds
+    );
+  };
+
+  const typing = async (ms: number) => {
+    const element = rowElement(
+      "chat-row chat-row--him is-dots",
+      typingStack(portrait)
+    );
+    element.classList.add("is-fading");
+    await add(element);
+    element.classList.remove("is-fading");
+    dots = element;
+    await wait(ms);
+  };
+
+  const pressable = (label: string) =>
+    [...thread.querySelectorAll<HTMLElement>("[data-press]")].findLast(
+      (button) => button.dataset.press === label
+    );
+
+  const press = async (label: string, live: () => boolean) => {
+    const button = pressable(label);
+    if (!button) {
       return;
     }
-    chip.classList.add("is-pressed");
+    button.classList.add("is-pressed");
     await wait(160);
-    chip.classList.remove("is-pressed");
-    // A stop during the press leaves the reply unpicked.
+    button.classList.remove("is-pressed");
     if (!live()) {
       return;
     }
-    pick(chip);
+    choose(button);
     await wait(520);
   };
 
-  const typing = async (ms: number, live: () => boolean) => {
-    const previous = thread.lastElementChild as HTMLElement | null;
-    const dots = row(
-      "him",
-      '<span class="chat-dots"><i></i><i></i><i></i></span>'
+  const newestLoops = () => {
+    const card = [...thread.querySelectorAll(".card")].findLast((element) =>
+      element.querySelector("[data-loop]")
     );
-    await add(dots);
-    await wait(ms);
-    if (live()) {
-      pendingDots = dots;
-      previous?.classList.remove("is-grouped");
-      last = previous;
-    }
+    return [...(card?.querySelectorAll("[data-loop]") ?? [])];
   };
 
   const tickAll = (gap: number, live: () => boolean) =>
-    inSequence(thread.querySelectorAll(".chat-task"), (item) => {
+    inSequence(newestLoops(), (loop) => {
       if (!live()) {
         return;
       }
-      item.classList.add("is-done");
+      closeLoop(loop);
       return wait(gap);
     });
 
-  const strike = () =>
-    [...thread.querySelectorAll(".chat-card")]
-      .pop()
-      ?.classList.add("is-struck");
+  const openReceipt = () =>
+    newest(thread, "[data-receipt]")?.classList.add("is-open");
 
-  // A step's messages: a timestamp, your message, Billy typing, his answer.
   const say = async (step: Step, live: () => boolean) => {
     if (step.stamp) {
       await add(stamp(step.stamp));
@@ -160,32 +209,36 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     if (step.you) {
       await typeIn(plain(step.you), live);
       if (live()) {
-        await add(row("you", step.you));
+        await sendYours(step.you);
         await wait(step.after ?? 650);
       }
     }
     if (step.typing && live()) {
-      await typing(step.typing, live);
+      await typing(step.typing);
     }
     if (step.him && live()) {
-      await add(row("him", step.him));
+      await add(row("him", messageOf(step.him)));
+      await wait(step.after ?? 900);
+    }
+    if (step.approval && live()) {
+      await add(approvalRow({ approval: step.approval }));
       await wait(step.after ?? 900);
     }
   };
 
-  // A step's actions: a quick reply, ticking tasks, a strike, a pause.
   const act = async (step: Step, live: () => boolean) => {
-    if (step.tap && live()) {
-      await press(step.tap, live);
+    if (step.press && live()) {
+      await press(step.press, live);
     }
     if (step.tick !== undefined && live()) {
       await tickAll(step.tick, live);
     }
-    if (step.strike && live()) {
-      strike();
-      await wait(400);
+    if (step.open && live()) {
+      openReceipt();
+      await wait(500);
     }
-    if (step.after && !(step.you || step.him) && live()) {
+    const spoke = step.you || step.him || step.approval;
+    if (step.after && !spoke && live()) {
       await wait(step.after);
     }
   };
@@ -197,49 +250,55 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     }
   };
 
+  const drawStill = (step: Step) => {
+    if (step.stamp) {
+      thread.append(stamp(step.stamp));
+    }
+    if (step.you) {
+      thread.append(row("you", { text: step.you }));
+    }
+    if (step.him) {
+      thread.append(row("him", messageOf(step.him)));
+    }
+    if (step.approval) {
+      thread.append(approvalRow({ approval: step.approval }));
+    }
+    if (step.press) {
+      const button = pressable(step.press);
+      if (button) {
+        choose(button);
+      }
+    }
+    if (step.tick !== undefined) {
+      for (const loop of newestLoops()) {
+        closeLoop(loop);
+      }
+    }
+    if (step.open) {
+      openReceipt();
+    }
+  };
+
+  const clear = () => {
+    thread.replaceChildren();
+    last = null;
+    dots = null;
+  };
+
   return {
-    /** Draw the finished conversation at once. */
     fill(script: readonly Step[]) {
-      thread.replaceChildren();
-      last = null;
-      pendingDots = null;
+      clear();
+      thread.classList.add("is-still");
       for (const step of script) {
-        if (step.stamp) {
-          thread.append(stamp(step.stamp));
-        }
-        for (const [who, html] of [
-          ["you", step.you],
-          ["him", step.him],
-        ] as const) {
-          if (html) {
-            const element = row(who, html);
-            element.classList.add("is-still");
-            thread.append(element);
-          }
-        }
-        if (step.tap) {
-          pick(lastGroup(thread)?.querySelector(step.tap) ?? undefined);
-        }
-        if (step.tick !== undefined) {
-          for (const item of thread.querySelectorAll(".chat-task")) {
-            item.classList.add("is-done");
-          }
-        }
-        if (step.strike) {
-          strike();
-        }
+        drawStill(step);
       }
     },
 
-    /** Play the conversation; a newer call stops an older one. */
     async play(script: readonly Step[]) {
       run += 1;
       const id = run;
       const live = () => id === run;
-      if (field) {
-        field.classList.remove("is-typing");
-        field.textContent = placeholder;
-      }
+      resetComposer();
       if (isReduced()) {
         this.fill(script);
         return;
@@ -251,32 +310,25 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       if (!live()) {
         return;
       }
-      thread.classList.remove("is-clearing");
-      thread.replaceChildren();
-      last = null;
-      pendingDots = null;
+      thread.classList.remove("is-clearing", "is-still");
+      clear();
       await inSequence(script, (step) => play(step, live));
     },
 
-    /** Stop playing: typing dots go, and the thread shows again. */
     stop() {
       run += 1;
-      // The thread's animations (slide-ups, and pops and transitions inside
-      // each message) stop with it.
       for (const child of thread.children) {
         for (const animation of child.getAnimations({ subtree: true })) {
           animation.cancel();
         }
       }
-      for (const dots of thread.querySelectorAll(".chat-dots")) {
-        dots.closest(".chat-row")?.remove();
+      dots?.remove();
+      dots = null;
+      for (const pending of thread.querySelectorAll(".is-pending")) {
+        pending.classList.remove("is-pending");
       }
-      pendingDots = null;
       thread.classList.remove("is-clearing");
-      if (field) {
-        field.classList.remove("is-typing");
-        field.textContent = placeholder;
-      }
+      resetComposer();
     },
   };
 };

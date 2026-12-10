@@ -3,7 +3,7 @@
 // screenshots, your calendar) so you type less, and he does the errand in
 // his own browser. Every name, time and price is an example.
 import type { Feature } from "./features";
-import { card, chips, task, tasks } from "./markup";
+import { loops, metric, receipt } from "./markup";
 
 export const soon: readonly Feature[] = [
   {
@@ -16,14 +16,29 @@ export const soon: readonly Feature[] = [
     script: [
       { stamp: "Today 16:05" },
       {
-        him: `From the screenshot you took: Tom's new address and his door code. I saved both.${card("note", "Tom · New flat")}`,
+        him: {
+          text: "From the screenshot you took: Tom's new address and his door code. I saved both.",
+          item: { kind: "note", detail: "Tom · New flat", canUndo: true },
+        },
       },
       {
-        him: `His housewarming is on Saturday. Want a Reminder to buy a plant?${chips("Friday evening", "Skip")}`,
+        him: {
+          text: "His housewarming is on Saturday. Want a Reminder to buy a plant?",
+          item: {
+            kind: "reminder",
+            detail: "Plant for Tom · Fri 18:00",
+            actions: [
+              { label: "Skip" },
+              {
+                label: "Friday evening",
+                outcome: "Reminder set for Fri 18:00",
+                primary: true,
+              },
+            ],
+          },
+        },
       },
-      { tap: ".chat-chip" },
-      { typing: 700 },
-      { him: `Set.${card("reminder", "Plant for Tom · Fri 18:00")}` },
+      { press: "Friday evening", after: 1200 },
     ],
   },
   {
@@ -34,16 +49,35 @@ export const soon: readonly Feature[] = [
     outfit: "office",
     soon: true,
     script: [
-      { stamp: "Tuesday 09:10" },
+      { stamp: "Today 9:10" },
       {
-        him: `You went to the gym once in two months, at €39 a month. Cancel it?${chips("Cancel it", "Keep it")}`,
+        him: "You went to the gym once in two months, at €39 a month. Cancel it?",
+        after: 500,
       },
-      { tap: ".chat-chip" },
+      {
+        approval: {
+          summary: "Cancel the gym membership on the gym site",
+          status: "Approved",
+        },
+      },
+      { press: "Approve" },
       { typing: 1100 },
-      { him: card("web", "gym site · cancellation form"), after: 500 },
       {
-        him: `Cancelled. The last day is 31 December, and I filed the confirmation.${card("email", "Membership cancelled · Receipt")}`,
+        him: {
+          text: "Cancelled. The last day is 31 December.",
+          rich: receipt([
+            { title: "Opened the gym site", note: "In my own browser" },
+            { title: "Sent the cancellation form", note: "Ends 31 December" },
+            {
+              title: "Saved a Note",
+              note: "Gym · Cancellation receipt",
+              canUndo: true,
+            },
+          ]),
+        },
+        after: 500,
       },
+      { open: true, after: 1200 },
     ],
   },
   {
@@ -54,17 +88,36 @@ export const soon: readonly Feature[] = [
     outfit: "sports",
     soon: true,
     script: [
-      { stamp: "Sunday 19:00" },
+      { stamp: "Today 19:00" },
       {
-        him: `Your week: 3 of 4 runs and 2 evenings of reading. The 10 km race is five weeks away.${tasks(task("Runs", "3 of 4"), task("Reading", "2 of 3"), task("Sleep before 23:30", "4 of 7"))}`,
+        him: {
+          text: "Your week: 3 of 4 runs. The 10 km race is five weeks away.",
+          rich: metric({
+            name: "Runs",
+            value: "3 runs",
+            delta: "+1 on last week",
+            values: [1, 2, 2, 1, 2, 3],
+          }),
+        },
       },
-      { tick: 500 },
       {
-        him: `Add a long run on Saturday morning? Your calendar is free.${chips("Add it", "Not this week")}`,
+        him: {
+          text: "Add a long run on Saturday morning? Your calendar is free.",
+          item: {
+            kind: "schedule",
+            detail: "Long run, 8 km · Sat 9:00",
+            actions: [
+              { label: "Not this week" },
+              {
+                label: "Add it",
+                outcome: "Added to your calendar",
+                primary: true,
+              },
+            ],
+          },
+        },
       },
-      { tap: ".chat-chip" },
-      { typing: 700 },
-      { him: `Added.${card("calendar", "Long run, 8 km · Sat 9:00", true)}` },
+      { press: "Add it", after: 1200 },
     ],
   },
   {
@@ -75,15 +128,38 @@ export const soon: readonly Feature[] = [
     outfit: "office",
     soon: true,
     script: [
-      { stamp: "Wednesday 17:40" },
+      { stamp: "Today 17:40" },
       {
-        him: `You want to lead a team next year, and your 1:1 is tomorrow. Three points from your Notes:${tasks(task("Ask about the lead role", "goal"), task("The launch you ran in May", "win"), task("Budget for a course", "ask"))}`,
+        him: {
+          text: "You want to lead a team next year, and your 1:1 is tomorrow. Three points from your Notes:",
+          rich: loops(
+            [
+              { title: "Ask about the lead role", note: "Your goal" },
+              { title: "The launch you ran in May", note: "A win to name" },
+              { title: "Budget for a course", note: "An ask" },
+            ],
+            "points"
+          ),
+        },
       },
-      { tick: 450 },
-      { him: `Put them in the meeting notes?${chips("Add them", "Not now")}` },
-      { tap: ".chat-chip" },
-      { typing: 700 },
-      { him: `Added.${card("calendar", "1:1 with Ola · Thu 10:00")}` },
+      {
+        him: {
+          text: "Put them in the meeting notes?",
+          item: {
+            kind: "note",
+            detail: "1:1 with Ola · Thu 10:00",
+            actions: [
+              { label: "Not now" },
+              {
+                label: "Add them",
+                outcome: "Added to the notes",
+                primary: true,
+              },
+            ],
+          },
+        },
+      },
+      { press: "Add them", after: 1200 },
     ],
   },
   {
@@ -94,14 +170,28 @@ export const soon: readonly Feature[] = [
     outfit: "forest",
     soon: true,
     script: [
-      { stamp: "Monday 12:30" },
+      { stamp: "Today 12:30" },
       {
-        him: `You and Jakub have not talked since August. He started his new job today. Send him a few words?${chips("Draft it", "Later")}`,
+        him: {
+          text: "You and Jakub have not talked since August. He started his new job today. Send him a few words?",
+          item: {
+            kind: "sent",
+            detail: "Message to Jakub",
+            actions: [{ label: "Later" }, { label: "Draft it", primary: true }],
+          },
+        },
       },
-      { tap: ".chat-chip" },
+      { press: "Draft it" },
       { typing: 900 },
       {
-        him: `"Big day! Hope the first week is good. Beer on Friday?" Sending waits for your yes.${card("email", "Message to Jakub · Draft")}`,
+        him: '"Big day! Hope the first week is good. Beer on Friday?"',
+        after: 400,
+      },
+      {
+        approval: {
+          summary: "Send this message to Jakub",
+          status: "Approved. Sent.",
+        },
       },
     ],
   },
