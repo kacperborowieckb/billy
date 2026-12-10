@@ -38,6 +38,7 @@ import { tracedMessageOf } from "../web-search/web-search-trace.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
+import { pausedAtJobLimit } from "./job-limits.ts";
 import type { JobTrust } from "./job-trust.ts";
 import {
   committedEnd,
@@ -127,7 +128,8 @@ export type JobTurnOpening =
   | { readonly _tag: "Continued" }
   | { readonly _tag: "WaitsForOwner" }
   | { readonly _tag: "Ended" }
-  | { readonly _tag: "CostLimitReached"; readonly resetsAt: string };
+  | { readonly _tag: "CostLimitReached"; readonly resetsAt: string }
+  | { readonly _tag: "JobLimitReached" };
 
 const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {
   if (run._tag === "Replied") {
@@ -207,6 +209,7 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   run: JobTurnRun
 ) {
   yield* turn.closeStep;
+  yield* (yield* BackgroundJobs).addWorkTime(turn.job.jobId, run.latencyMillis);
   const traces = yield* TurnTraces;
   yield* traces.record(yield* jobTurnTraceOf(turn, run));
   const ending: JobTurnEnding =
@@ -273,6 +276,9 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       _tag: "CostLimitReached",
       resetsAt: reached.resetsAt,
     } satisfies JobTurnOpening;
+  }
+  if (yield* pausedAtJobLimit(job, behavior, onMessageWaits)) {
+    return { _tag: "JobLimitReached" } satisfies JobTurnOpening;
   }
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
   yield* (yield* PendingApprovals).dropDrafts(eventId);

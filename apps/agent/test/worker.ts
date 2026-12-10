@@ -32,6 +32,7 @@ import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { recordBuiltPersonalAgent } from "./built-durable-objects.ts";
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
+import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
 import {
   fakeBurstWait,
@@ -217,6 +218,15 @@ export class PersonalAgent extends LivePersonalAgent {
     ...defaultBehaviorConfig,
     typingRepeatMillis: testTypingRepeatMillis,
     endedJobInstanceDeleteDelayMillis: 200,
+    get jobCostCapUsd() {
+      return fakeJobLimits.jobCostCapUsd;
+    },
+    get jobMaxJobTurns() {
+      return fakeJobLimits.jobMaxJobTurns;
+    },
+    get jobTimeLimitMillis() {
+      return fakeJobLimits.jobTimeLimitMillis;
+    },
     get turnTimeLimitMillis() {
       return fakeModelLimits.turnTimeLimitMillis;
     },

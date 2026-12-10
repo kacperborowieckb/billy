@@ -13,6 +13,7 @@ export interface UndoOffer {
 export interface ShownUndoOffer extends UndoOffer {
   readonly undone?: true;
   readonly jobEnded?: true;
+  readonly keepGoingAnswered?: true;
   readonly sendSettledAs?: SettledSendState;
 }
 
@@ -57,6 +58,26 @@ export const jobStopOfferOf = (jobId: string): UndoOffer => ({
   lines: [],
 });
 
+const keepGoingOfferPrefix = "k";
+
+export const keepGoingOfferIdOf = (jobId: string) =>
+  `${keepGoingOfferPrefix}${jobId}`;
+
+export const jobIdOfKeepGoingOfferId = (
+  offerId: string
+): Option.Option<string> =>
+  offerId.startsWith(keepGoingOfferPrefix)
+    ? Option.some(offerId.slice(keepGoingOfferPrefix.length))
+    : Option.none();
+
+export const keepGoingOfferOf = (jobId: string): UndoOffer => ({
+  receiptItemId: keepGoingOfferIdOf(jobId),
+  lines: [],
+});
+
+const keepsJobGoing = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(jobIdOfKeepGoingOfferId(receiptItemId));
+
 const revokesGrant = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(grantIdOfOfferId(receiptItemId));
 
@@ -77,9 +98,10 @@ const settledLineOf = (offer: ShownUndoOffer, line: string) => {
   return revokesGrant(offer) ? revokedLineOf(line) : undoneLineOf(line);
 };
 
-const isSettled = (offer: ShownUndoOffer) =>
+export const isSettledOffer = (offer: ShownUndoOffer) =>
   offer.undone === true ||
   offer.jobEnded === true ||
+  offer.keepGoingAnswered === true ||
   offer.sendSettledAs !== undefined;
 
 const shortened = (text: string) => {
@@ -93,6 +115,9 @@ const shortened = (text: string) => {
 const verbOf = (offer: UndoOffer) => {
   if (stopsJob(offer)) {
     return "Stop";
+  }
+  if (keepsJobGoing(offer)) {
+    return "Keep going";
   }
   return revokesGrant(offer) ? "Revoke" : "Undo";
 };
@@ -109,7 +134,7 @@ export const undoButtonsOf = (
   offers: readonly ShownUndoOffer[]
 ): readonly ShownUndoButton[] =>
   offers.flatMap((offer) =>
-    isSettled(offer)
+    isSettledOffer(offer)
       ? []
       : [
           {
@@ -125,7 +150,7 @@ export const textWithUndoneLines = (
 ) => {
   const settled = new Map(
     offers.flatMap((offer) =>
-      isSettled(offer)
+      isSettledOffer(offer)
         ? offer.lines.map((line) => [line, settledLineOf(offer, line)] as const)
         : []
     )

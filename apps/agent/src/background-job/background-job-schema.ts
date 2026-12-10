@@ -3,6 +3,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
 } from "drizzle-orm/sqlite-core";
@@ -34,6 +35,17 @@ export const backgroundJobs = sqliteTable(
     }).notNull(),
     notepad: text("notepad"),
     stepsDone: integer("steps_done").notNull(),
+    workMillis: integer("work_millis").notNull().default(0),
+    allowanceFromCostUsd: real("allowance_from_cost_usd").notNull().default(0),
+    allowanceFromJobTurns: integer("allowance_from_job_turns")
+      .notNull()
+      .default(0),
+    allowanceFromWorkMillis: integer("allowance_from_work_millis")
+      .notNull()
+      .default(0),
+    asksToKeepGoing: integer("asks_to_keep_going", { mode: "boolean" })
+      .notNull()
+      .default(false),
     startedAt: text("started_at").notNull(),
     endedAt: text("ended_at"),
     instanceDeletedAt: text("instance_deleted_at"),

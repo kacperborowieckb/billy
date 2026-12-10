@@ -15,6 +15,8 @@ import type {
   JobStatus,
 } from "./background-job-values.ts";
 import { instanceDeleteDueAt } from "./job-alarm.ts";
+import { jobAllowanceOf, jobAllowanceQueriesOf } from "./job-allowances.ts";
+import type { JobAllowance } from "./job-allowances.ts";
 import {
   resultFileNameOf,
   resultFileSourceEventIdOf,
@@ -42,6 +44,7 @@ export interface BackgroundJob {
   readonly trust: JobTrust;
   readonly notepad: string | null;
   readonly stepsDone: number;
+  readonly allowance: JobAllowance;
 }
 
 export interface JobStart {
@@ -63,7 +66,7 @@ export interface JobContinuation {
   readonly cards: JobMessage | undefined;
 }
 
-interface QueuedJobMessage extends JobMessage {
+export interface QueuedJobMessage extends JobMessage {
   readonly trustLevel: TrustLevel;
   readonly fileId?: string | null;
 }
@@ -86,6 +89,7 @@ const jobOfRow = (row: JobRow): BackgroundJob => ({
   },
   notepad: row.notepad,
   stepsDone: row.stepsDone,
+  allowance: jobAllowanceOf(row),
 });
 
 const endedContent = { startContext: null, notepad: null } as const;
@@ -404,6 +408,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       recordContinued,
       recordFinished,
       recordFailed,
+      ...jobAllowanceQueriesOf(database, insertMessage),
       endedWithInstance,
       deleteEndedInstances,
       markForgotten,

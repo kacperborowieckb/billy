@@ -6,10 +6,12 @@ import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { Channels } from "../channels/channels.ts";
 import {
   grantIdOfOfferId,
+  isSettledOffer,
+  jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   sendIdOfOfferId,
 } from "../channels/undo-offer.ts";
-import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
+import type { UndoOffer } from "../channels/undo-offer.ts";
 import {
   ChangeUndos,
   sequenceOfReceiptItemId,
@@ -47,19 +49,22 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
     const running = yield* (yield* BackgroundJobs).isRunning(jobId.value);
     return running ? offer : { ...offer, jobEnded: true as const };
   }
+  const keepGoingJobId = jobIdOfKeepGoingOfferId(offer.receiptItemId);
+  if (Option.isSome(keepGoingJobId)) {
+    const job = yield* (yield* BackgroundJobs).byId(keepGoingJobId.value);
+    const asks = Option.exists(
+      job,
+      ({ status, allowance }) =>
+        status === "running" && allowance.asksToKeepGoing
+    );
+    return asks ? offer : { ...offer, keepGoingAnswered: true as const };
+  }
   const grantId = grantIdOfOfferId(offer.receiptItemId);
   const settled = Option.isSome(grantId)
     ? yield* isRevoked(grantId.value)
     : yield* isUndone(offer.receiptItemId);
   return settled ? { ...offer, undone: true as const } : offer;
 });
-
-export const isSettledOffer = ({
-  undone,
-  jobEnded,
-  sendSettledAs,
-}: ShownUndoOffer) =>
-  undone === true || jobEnded === true || sendSettledAs !== undefined;
 
 export const showSettled = Effect.fnUntraced(function* showSettled(
   receiptItemId: string

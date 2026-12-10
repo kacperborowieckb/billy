@@ -1,5 +1,7 @@
 import { MockLanguageModelV4 } from "ai/test";
 
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+
 export type ScriptedJobStep =
   | { readonly callTool: string; readonly input: unknown }
   | { readonly say: string }
@@ -21,9 +23,18 @@ export const holdJobModel = () => {
   return () => resolve(undefined);
 };
 
+const defaultJobLimits = {
+  jobCostCapUsd: defaultBehaviorConfig.jobCostCapUsd,
+  jobMaxJobTurns: defaultBehaviorConfig.jobMaxJobTurns,
+  jobTimeLimitMillis: defaultBehaviorConfig.jobTimeLimitMillis,
+};
+
+export const fakeJobLimits = { ...defaultJobLimits };
+
 export const resetJobModel = () => {
   jobScript.length = 0;
   jobModelHold = Promise.resolve();
+  Object.assign(fakeJobLimits, defaultJobLimits);
 };
 
 const jobStepUsage = {

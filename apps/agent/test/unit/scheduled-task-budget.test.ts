@@ -50,6 +50,7 @@ const budgetIsSpentAt = (isoInstant: string, spent: readonly SpentCost[]) => {
       stepsAfterEvent: () => Effect.die("not used"),
       tokensSpent: () => Effect.die("not used"),
       ownerCostSpentUsd: () => Effect.die("not used"),
+      eventPrefixCostUsd: () => Effect.die("not used"),
       costSpentUsd: (_task, since) =>
         Effect.succeed(
           spent

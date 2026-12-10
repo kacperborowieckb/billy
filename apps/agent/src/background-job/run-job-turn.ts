@@ -48,12 +48,16 @@ export interface JobPortRpc extends Disposable {
     jobId: string,
     stepNumber: number
   ) => PromiseLike<RemoteJobTurnOpening>;
+  readonly keepGoingWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
   readonly failBackgroundJob: (jobId: string) => PromiseLike<unknown>;
 }
 
 export type JobStepResult =
   | Exclude<JobTurnEnd, { readonly _tag: "Failed" }>
-  | Extract<JobTurnOpening, { readonly _tag: "CostLimitReached" }>;
+  | Extract<
+      JobTurnOpening,
+      { readonly _tag: "CostLimitReached" | "JobLimitReached" }
+    >;
 
 export class JobTurnFailed extends Data.TaggedError("JobTurnFailed")<{
   readonly reason: string;

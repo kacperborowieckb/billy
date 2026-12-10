@@ -5,6 +5,7 @@ import {
   gt,
   gte,
   isNotNull,
+  like,
   max,
   ne,
   sql,
@@ -149,7 +150,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
 
     const costSpentWhere = (
       taskFilter: SQL | undefined,
-      since: DateTime.Utc,
+      since: DateTime.Utc | undefined,
       {
         unknownCostUsdPerMillionInputTokens,
         unknownCostUsdPerMillionCachedInputTokens,
@@ -168,7 +169,9 @@ const makeUsageLedger = (ownerId: OwnerId) =>
           and(
             eq(modelUsage.ownerId, ownerId),
             taskFilter,
-            gte(modelUsage.recordedAt, DateTime.formatIso(since))
+            since === undefined
+              ? undefined
+              : gte(modelUsage.recordedAt, DateTime.formatIso(since))
           )
         )
         .pipe(Effect.map(([row]) => roundedToNanoUsd(Number(row?.spent ?? 0))));
@@ -183,6 +186,16 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       since: DateTime.Utc,
       prices: UnknownCostPrices
     ) => costSpentWhere(ne(modelUsage.task, "eval_judge"), since, prices);
+
+    const eventPrefixCostUsd = (
+      eventIdPrefix: string,
+      prices: UnknownCostPrices
+    ) =>
+      costSpentWhere(
+        like(modelUsage.eventId, `${eventIdPrefix}%`),
+        undefined,
+        prices
+      );
 
     const lastSequenceOf = (eventId: string) =>
       database
@@ -229,6 +242,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       tokensSpent,
       costSpentUsd,
       ownerCostSpentUsd,
+      eventPrefixCostUsd,
       stepsAfterEvent,
     };
   });
