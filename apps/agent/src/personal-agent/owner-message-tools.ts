@@ -324,6 +324,7 @@ const forgetToolOf = (
     notes,
     profile,
     routines,
+    triggers,
     progress,
     redactor,
   }: OwnerMessageToolServices
@@ -334,6 +335,7 @@ const forgetToolOf = (
     notes,
     profile,
     routines,
+    triggers,
     inOwnerMessageTurn: Option.exists(
       answeredBurst,
       (burst) => trustLevelOfBurst(burst) === "owner"

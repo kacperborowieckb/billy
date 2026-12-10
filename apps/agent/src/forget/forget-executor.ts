@@ -8,6 +8,10 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
 import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import {
+  releaseCancelledFires,
+  settleWatchesAfterForget,
+} from "../trigger/trigger-forget.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
 import { decodeForgetPlan, pickedOf, sameForgetScope } from "./forget-plan.ts";
@@ -154,6 +158,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ...scope.fileIds,
       ...scope.trackerEntryIds,
       ...scope.pendingApprovalIds,
+      ...scope.triggerIds,
     ];
     const counts: StoreCount[] = [];
     for (const store of applyOrderOf([...byStore.keys()])) {
@@ -213,6 +218,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ...scope.scheduleIds,
       ...scope.fileIds,
       ...scope.trackerEntryIds,
+      ...scope.triggerIds,
     ]);
     const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
     const staleApprovals = yield* database.all<{ rowId: number }>(
@@ -267,6 +273,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       routineIds: scope.routineIds,
       scheduleIds: scope.scheduleIds,
       fileIds: scope.fileIds,
+      triggerIds: scope.triggerIds,
       openSteps,
     });
     for (const step of openSteps) {
@@ -289,9 +296,11 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         .filter(({ isNeededFor }) => isNeededFor?.(scope) ?? true)
         .map(({ name }) => name);
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
+      yield* releaseCancelledFires(scope.pendingEventIds);
       yield* cancelOpenWork(scope);
       const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, scope, extraInbox);
+      const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
       const leftovers = yield* removeLeftovers(request.forgetId, scope);
       const traceUses = {
@@ -301,6 +310,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       };
       const counts = [
         ...treated,
+        ...checkTraces,
         ...leftovers,
         ...(traceUses.rows > 0 ? [traceUses] : []),
       ];
@@ -384,6 +394,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
             notes: plan.scope.noteIds.length,
             profileEntries: plan.scope.profileEntryIds.length,
             routines: plan.scope.routineIds.length,
+            watches: plan.scope.triggerIds.length,
             cancelledSchedules: plan.scope.cancelledScheduleIds.length,
             cancelledApprovals: plan.scope.pendingApprovalIds.length,
             cancelledEvents: plan.scope.pendingEventIds.length,

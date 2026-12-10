@@ -14,6 +14,7 @@ export const ForgetScopeSchema = Schema.Struct({
   profileEntryIds: IdsSchema,
   routineIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   fileIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  triggerIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   trackerEntryIds: IdsSchema.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([]))
   ),
@@ -32,6 +33,7 @@ const ForgetPickedSchema = Schema.Struct({
   profileEntryIds: IdsSchema,
   routineIds: IdsSchema,
   fileIds: IdsSchema,
+  triggerIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
 });
 
 export type ForgetPicked = typeof ForgetPickedSchema.Type;

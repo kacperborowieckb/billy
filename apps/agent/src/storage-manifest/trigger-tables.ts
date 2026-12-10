@@ -6,6 +6,7 @@ import {
   ownerColumn,
   ownerContent,
   perOwnerObject,
+  redactRows,
   tableEntry,
 } from "./storage-entry-builders.ts";
 import type { StorageEntry } from "./storage-entry.ts";
@@ -16,7 +17,7 @@ export const triggerTables: readonly StorageEntry[] = [
     content: noOwnerContent(
       "State, version, Trust Level, ids of the watched Trackers, counters, and times"
     ),
-    forget: deleteRows("trigger_id"),
+    forget: deleteRows("trigger_id", "watched_tracker_ids"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "trigger_versions", {
@@ -29,19 +30,27 @@ export const triggerTables: readonly StorageEntry[] = [
       "read",
       "dry_run_matches"
     ),
-    forget: deleteRows("trigger_id"),
+    forget: deleteRows(
+      "trigger_id",
+      "label",
+      "when_line",
+      "goal",
+      "script",
+      "sources",
+      "read"
+    ),
     export: exportRows,
   }),
   tableEntry("personal-agent", "trigger_fire_keys", {
     scope: perOwnerObject,
     content: ownerContent("fire_key"),
-    forget: deleteRows("trigger_id"),
+    forget: deleteRows("trigger_id", "fire_key"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "trigger_fires", {
     scope: perOwnerObject,
     content: ownerContent("fire_key", "match_values"),
-    forget: deleteRows("trigger_id", "record_ids"),
+    forget: redactRows("trigger_id", "record_ids", "fire_key", "match_values"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "trigger_notices", {

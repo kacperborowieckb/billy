@@ -1,4 +1,14 @@
-import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Semaphore } from "effect";
 
@@ -23,10 +33,17 @@ import {
   triggers,
   triggerVersions,
 } from "./trigger-schema.ts";
+import type { TriggerState } from "./trigger-values.ts";
 
 export type { StoredFire, StoredTrigger } from "./trigger-rows.ts";
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+
+const sameSinceForget = ({
+  triggerId,
+  forgetCount,
+}: Pick<StoredTrigger, "triggerId" | "forgetCount">) =>
+  and(eq(triggers.triggerId, triggerId), eq(triggers.forgetCount, forgetCount));
 
 const makeTriggers = (ownerId: OwnerId) =>
   Effect.gen(function* makeTriggersEffect() {
@@ -56,10 +73,15 @@ const makeTriggers = (ownerId: OwnerId) =>
           )
         );
 
-    const listWatches = withVersion()
-      .where(inArray(triggers.state, ["active", "paused", "ended"]))
-      .orderBy(asc(triggers.createdAt), asc(triggers.triggerId))
-      .pipe(Effect.map((rows) => rows.map(storedTriggerOf)));
+    const watchesIn = (states: readonly TriggerState[]) =>
+      withVersion()
+        .where(inArray(triggers.state, [...states]))
+        .orderBy(asc(triggers.createdAt), asc(triggers.triggerId))
+        .pipe(Effect.map((rows) => rows.map(storedTriggerOf)));
+
+    const listWatches = watchesIn(["active", "paused", "ended"]);
+
+    const listEveryWatch = watchesIn(["active", "paused", "ended", "stopped"]);
 
     const versionWhere = (condition: SQL | undefined) =>
       database
@@ -163,14 +185,27 @@ const makeTriggers = (ownerId: OwnerId) =>
         .where(eq(triggers.triggerId, triggerId))
         .pipe(Effect.asVoid);
 
-    const currentCheck = (triggerId: string, version: number) =>
+    const isStillCurrent = (trigger: StoredTrigger) =>
+      database
+        .select({ triggerId: triggers.triggerId })
+        .from(triggers)
+        .where(
+          and(
+            sameSinceForget(trigger),
+            eq(triggers.version, trigger.version),
+            eq(triggers.state, "active")
+          )
+        )
+        .pipe(Effect.map((rows) => rows.length > 0));
+
+    const currentCheck = (checked: CheckedMatches) =>
       database
         .select({ checkCount: triggers.checkCount })
         .from(triggers)
         .where(
           and(
-            eq(triggers.triggerId, triggerId),
-            eq(triggers.version, version),
+            sameSinceForget(checked),
+            eq(triggers.version, checked.version),
             eq(triggers.state, "active")
           )
         )
@@ -202,8 +237,8 @@ const makeTriggers = (ownerId: OwnerId) =>
     const commitCheck = (checked: CheckedMatches) =>
       database.transaction(() =>
         Effect.gen(function* commitCheckEffect() {
-          const { triggerId, version, matches } = checked;
-          const current = yield* currentCheck(triggerId, version);
+          const { triggerId, matches } = checked;
+          const current = yield* currentCheck(checked);
           if (Option.isNone(current)) {
             return Option.none<CommittedCheck>();
           }
@@ -214,9 +249,15 @@ const makeTriggers = (ownerId: OwnerId) =>
             .where(eq(triggerFireKeys.triggerId, triggerId));
           const storedKeys = new Set(stored.map(({ fireKey }) => fireKey));
           const fired = matches.filter(({ key }) => !storedKeys.has(key));
-          yield* database
-            .delete(triggerFireKeys)
-            .where(eq(triggerFireKeys.triggerId, triggerId));
+          yield* database.delete(triggerFireKeys).where(
+            and(
+              eq(triggerFireKeys.triggerId, triggerId),
+              notInArray(
+                triggerFireKeys.fireKey,
+                matches.map(({ key }) => key)
+              )
+            )
+          );
           yield* insertFireKeys(
             database,
             triggerId,
@@ -240,21 +281,23 @@ const makeTriggers = (ownerId: OwnerId) =>
         })
       );
 
-    const recordFailedCheck = (
-      triggerId: string,
-      wakeSequence: number,
-      failureKind: string
-    ) =>
+    const recordFailedCheck = (trigger: StoredTrigger, failureKind: string) =>
       database
         .update(triggers)
         .set({
-          checkedSequence: wakeSequence,
+          checkedSequence: trigger.wakeSequence,
           checkCount: sql`${triggers.checkCount} + 1`,
           lastFailure: failureKind,
         })
-        .where(eq(triggers.triggerId, triggerId))
+        .where(sameSinceForget(trigger))
         .returning({ checkCount: triggers.checkCount })
-        .pipe(Effect.map((rows) => rows[0]?.checkCount ?? 0));
+        .pipe(
+          Effect.map((rows) =>
+            Option.fromNullishOr(rows[0]).pipe(
+              Option.map(({ checkCount }) => checkCount)
+            )
+          )
+        );
 
     const fireById = (fireId: string) =>
       database
@@ -274,13 +317,8 @@ const makeTriggers = (ownerId: OwnerId) =>
         .where(eq(triggerFires.fireId, fireId))
         .pipe(Effect.asVoid);
 
-    const forget = (triggerIds: readonly string[]) =>
-      database.transaction(() => deleteRows(triggerIds));
-
-    const allIds = database
-      .select({ triggerId: triggers.triggerId })
-      .from(triggers)
-      .pipe(Effect.map((rows) => rows.map(({ triggerId }) => triggerId)));
+    const discard = (triggerId: string) =>
+      database.transaction(() => deleteRows([triggerId]));
 
     return {
       ...makeTriggerLifecycle(database),
@@ -291,6 +329,8 @@ const makeTriggers = (ownerId: OwnerId) =>
       byVersion,
       versionOfProposal,
       listWatches,
+      listEveryWatch,
+      isStillCurrent,
       woken,
       duePolls,
       scheduleNextPoll,
@@ -302,8 +342,7 @@ const makeTriggers = (ownerId: OwnerId) =>
       recordFailedCheck,
       fireById,
       holdFire,
-      forget,
-      allIds,
+      discard,
       oneCheckAtATime: checking.withPermits(1),
       onePollAtATime: polling.withPermits(1),
     };

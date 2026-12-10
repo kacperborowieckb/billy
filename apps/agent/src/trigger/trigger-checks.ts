@@ -30,6 +30,7 @@ import { encodeMatches } from "./trigger-matches.ts";
 import type { TriggerMatch } from "./trigger-matches.ts";
 import { runTriggerRead } from "./trigger-read.ts";
 import type { TriggerRead } from "./trigger-read.ts";
+import { triggerCheckEventPrefix } from "./trigger-values.ts";
 import { Triggers } from "./triggers.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
@@ -93,7 +94,7 @@ const recordCheckTrace = Effect.fnUntraced(function* recordCheckTrace({
   const traces = yield* TurnTraces;
   const redactor = yield* Redactor;
   yield* traces.record({
-    eventId: `trigger-check:${trigger.triggerId}:${checkCount}`,
+    eventId: `${triggerCheckEventPrefix}${trigger.triggerId}:${checkCount}`,
     task: "trigger_check",
     result:
       failureKind === null ? "trigger_check_fired" : "trigger_check_failed",
@@ -134,19 +135,25 @@ const settleFailure = Effect.fnUntraced(function* settleFailure(
   failureKind: string,
   frozen: FrozenSources | undefined
 ) {
+  const { database } = yield* AgentStorage;
   const triggers = yield* Triggers;
-  const checkCount = yield* triggers.recordFailedCheck(
-    trigger.triggerId,
-    trigger.wakeSequence,
-    failureKind
+  yield* database.transaction(() =>
+    Effect.gen(function* settleFailureEffect() {
+      const checkCount = yield* triggers.recordFailedCheck(
+        trigger,
+        failureKind
+      );
+      if (Option.isSome(checkCount)) {
+        yield* recordCheckTrace({
+          trigger,
+          checkCount: checkCount.value,
+          frozen,
+          matches: [],
+          failureKind,
+        });
+      }
+    })
   );
-  yield* recordCheckTrace({
-    trigger,
-    checkCount,
-    frozen,
-    matches: [],
-    failureKind,
-  });
 });
 
 const checkInput = Effect.fnUntraced(function* checkInput(
@@ -158,7 +165,7 @@ const checkInput = Effect.fnUntraced(function* checkInput(
   const result = yield* runCondition(yield* conditionServicesOf(behavior), {
     script: trigger.script,
     input,
-    triggerId: trigger.triggerId,
+    stored: trigger,
   });
   if (result._tag !== "Matched") {
     yield* settleFailure(
@@ -169,26 +176,32 @@ const checkInput = Effect.fnUntraced(function* checkInput(
     return "failed" as const;
   }
   const { frozen, matches } = result;
-  const committed = yield* triggers.commitCheck({
-    triggerId: trigger.triggerId,
-    version: trigger.version,
-    wakeSequence: trigger.wakeSequence,
-    matches,
-    trustLevel: leastTrusted([trigger.trustLevel, frozen.trustLevel]),
-    readUntrustedFileText: frozen.readUntrustedFileText,
-    recordIds: recordIdsOf(frozen),
-  });
-  if (Option.isNone(committed) || committed.value.fired.length === 0) {
-    return "unchanged" as const;
-  }
-  yield* recordCheckTrace({
-    trigger,
-    checkCount: committed.value.checkCount,
-    frozen,
-    matches: committed.value.fired,
-    failureKind: null,
-  });
-  return "fired" as const;
+  const { database } = yield* AgentStorage;
+  return yield* database.transaction(() =>
+    Effect.gen(function* commitCheckedEffect() {
+      const committed = yield* triggers.commitCheck({
+        triggerId: trigger.triggerId,
+        version: trigger.version,
+        wakeSequence: trigger.wakeSequence,
+        forgetCount: trigger.forgetCount,
+        matches,
+        trustLevel: leastTrusted([trigger.trustLevel, frozen.trustLevel]),
+        readUntrustedFileText: frozen.readUntrustedFileText,
+        recordIds: recordIdsOf(frozen),
+      });
+      if (Option.isNone(committed) || committed.value.fired.length === 0) {
+        return "unchanged" as const;
+      }
+      yield* recordCheckTrace({
+        trigger,
+        checkCount: committed.value.checkCount,
+        frozen,
+        matches: committed.value.fired,
+        failureKind: null,
+      });
+      return "fired" as const;
+    })
+  );
 });
 
 const checkRecords = Effect.fnUntraced(function* checkRecords(
@@ -270,7 +283,7 @@ const checkService = Effect.fnUntraced(function* checkService(
   if (checked !== "unchanged" && status !== undefined) {
     yield* journalMcpCall(yield* Journal, {
       _tag: "McpToolCalled",
-      eventId: `trigger-check:${trigger.triggerId}`,
+      eventId: `${triggerCheckEventPrefix}${trigger.triggerId}`,
       catalogId: read.connection,
       tool: read.tool,
       callClass: "Read",
@@ -279,22 +292,26 @@ const checkService = Effect.fnUntraced(function* checkService(
   }
 });
 
+const checkCurrent = Effect.fnUntraced(function* checkCurrent(
+  behavior: BehaviorConfig,
+  trigger: StoredTrigger
+) {
+  if (!(yield* (yield* Triggers).isStillCurrent(trigger))) {
+    return;
+  }
+  yield* trigger.read === undefined
+    ? checkRecords(behavior, trigger)
+    : checkService(behavior, trigger, trigger.read);
+});
+
 const checkSafely = (behavior: BehaviorConfig, trigger: StoredTrigger) =>
-  Effect.suspend(() =>
-    trigger.read === undefined
-      ? checkRecords(behavior, trigger)
-      : checkService(behavior, trigger, trigger.read)
-  ).pipe(
+  checkCurrent(behavior, trigger).pipe(
     Effect.catchCause((cause) =>
       Effect.logError("A Trigger check did not finish", cause).pipe(
         Effect.andThen(
           Triggers.pipe(
             Effect.flatMap((triggers) =>
-              triggers.recordFailedCheck(
-                trigger.triggerId,
-                trigger.wakeSequence,
-                "check_died"
-              )
+              triggers.recordFailedCheck(trigger, "check_died")
             )
           )
         )

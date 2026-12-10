@@ -29,6 +29,7 @@ export interface StoredTrigger {
   readonly createdAt: string;
   readonly watchedSince: string;
   readonly wakeSequence: number;
+  readonly forgetCount: number;
   readonly usageDay: string | null;
   readonly lastCheckedAt: string | null;
 }
@@ -48,6 +49,7 @@ export interface CheckedMatches {
   readonly triggerId: string;
   readonly version: number;
   readonly wakeSequence: number;
+  readonly forgetCount: number;
   readonly matches: readonly TriggerMatch[];
   readonly trustLevel: TrustLevel;
   readonly readUntrustedFileText: boolean;
@@ -82,6 +84,7 @@ export const storedTriggerOf = ({
   createdAt: trigger.createdAt,
   watchedSince: trigger.watchedSince ?? trigger.createdAt,
   wakeSequence: trigger.wakeSequence,
+  forgetCount: trigger.forgetCount,
   usageDay: trigger.usageDay,
   lastCheckedAt: trigger.lastCheckedAt,
 });

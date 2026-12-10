@@ -46,7 +46,10 @@ export type ConditionInput =
 export interface Condition {
   readonly script: string;
   readonly input: ConditionInput;
-  readonly triggerId?: string;
+  readonly stored?: {
+    readonly triggerId: string;
+    readonly forgetCount: number;
+  };
 }
 
 export type ConditionResult =
@@ -84,13 +87,18 @@ export const recordIdsOf = ({ rowIds }: FrozenSources) => [
   ...rowIds.files,
 ];
 
-const stableIdOf = (triggerId: string, script: string, limits: ScriptLimits) =>
+const stableIdOf = (
+  { triggerId, forgetCount }: NonNullable<Condition["stored"]>,
+  script: string,
+  limits: ScriptLimits
+) =>
   sha256Hex(
     JSON.stringify([
       scriptCompatibilityDate,
       scriptEntrypointModule,
       limits,
       script,
+      forgetCount,
     ])
   ).pipe(Effect.map((hash) => `trigger:${triggerId}:${hash}`));
 
@@ -107,7 +115,7 @@ const withServiceRead = Effect.fnUntraced(function* withServiceRead(
 
 export const runCondition = Effect.fnUntraced(function* runCondition(
   { stores, runner, limits, timeZone }: ConditionServices,
-  { script, input, triggerId }: Condition
+  { script, input, stored }: Condition
 ) {
   const zone = Option.getOrElse(yield* timeZone, (): DateTime.TimeZone =>
     DateTime.zoneMakeOffset(0)
@@ -131,9 +139,9 @@ export const runCondition = Effect.fnUntraced(function* runCondition(
       : yield* withServiceRead(read.frozen, readResult);
   const scriptLimits = scriptLimitsOf(limits);
   const stableId =
-    triggerId === undefined
+    stored === undefined
       ? undefined
-      : yield* stableIdOf(triggerId, script, scriptLimits);
+      : yield* stableIdOf(stored, script, scriptLimits);
   return yield* runner
     .run({
       script,

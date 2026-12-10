@@ -39,6 +39,7 @@ export const triggers = sqliteTable(
     lastFailure: text("last_failure"),
     watchedSince: text("watched_since"),
     nextPollAt: text("next_poll_at"),
+    forgetCount: integer("forget_count").notNull().default(0),
   },
   (table) => [
     index("triggers_state").on(table.state),

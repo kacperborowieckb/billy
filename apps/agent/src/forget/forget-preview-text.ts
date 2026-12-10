@@ -33,6 +33,7 @@ export interface PreviewTexts {
   readonly profileTexts: readonly string[];
   readonly routineNames: readonly string[];
   readonly fileNames: readonly string[];
+  readonly watchLabels: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
   readonly checkInCount: number;
@@ -55,6 +56,9 @@ export const forgetCountsLine = (scope: ForgetScope) =>
     ...(scope.fileIds.length === 0
       ? []
       : [countOf(scope.fileIds.length, "File", "Files")]),
+    ...(scope.triggerIds.length === 0
+      ? []
+      : [countOf(scope.triggerIds.length, "watch", "watches")]),
     countOf(scope.turnEventIds.length, "Turn", "Turns"),
   ].join(", ");
 
@@ -89,6 +93,7 @@ const previewWith = (
     profileTexts,
     routineNames,
     fileNames,
+    watchLabels,
     reminderTexts,
     taskTexts,
     checkInCount,
@@ -121,6 +126,11 @@ const previewWith = (
       ? []
       : [
           `- ${countOf(scope.routineIds.length, "Routine", "Routines")}: ${quotedTitles(routineNames, titleCharacters)}, with the Trackers, logged days, and check-ins.`,
+        ]),
+    ...(scope.triggerIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.triggerIds.length, "watch", "watches")}: ${quotedTitles(watchLabels, titleCharacters)}. ${scope.triggerIds.length === 1 ? "It checks" : "They check"} nothing more, and what ${scope.triggerIds.length === 1 ? "it" : "they"} stored goes.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []

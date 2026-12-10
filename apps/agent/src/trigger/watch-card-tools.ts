@@ -89,7 +89,7 @@ const failedLook = Effect.fnUntraced(function* failedLook(
   const { next, current, isChange } = version;
   yield* isChange
     ? services.triggers.dropVersion(next.triggerId, next.version)
-    : services.triggers.forget([next.triggerId]);
+    : services.triggers.discard(next.triggerId);
   const { name } = watchedServiceOf(services.mcp.catalog, connection);
   if (result._tag !== "Unread") {
     return { line: lookedCheckFailedText(current.label, name, isChange) };

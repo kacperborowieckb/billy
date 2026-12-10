@@ -1,16 +1,9 @@
 import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { forgetEveryTrigger } from "../src/trigger/trigger-forget.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import {
-  agentOf,
-  approvalsOf,
-  pressApprove,
-  say,
-} from "./mcp-approval-flow.ts";
+import { agentOf, approvalsOf } from "./mcp-approval-flow.ts";
 import {
   countOf,
   localClockMinutesAgo,
@@ -20,91 +13,16 @@ import {
   sqlIn,
 } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
-
-const multiTurnTimeout = { timeout: 30_000 };
-
-const invoiceScript = `
-async function run(api) {
-  const notes = await api.notes({ search: "invoice" });
-  return { values: notes.map((note) => ({ key: note.text, values: { note: note.text } })) };
-}`;
-
-const setUpInput: {
-  op: string;
-  label: string;
-  when: string;
-  sources: Record<string, unknown>;
-  script: string;
-} = {
-  op: "set_up",
-  label: "Invoices",
-  when: "a new invoice note arrives",
-  sources: { notes: true },
-  script: invoiceScript,
-};
-
-const ringAlarm = async (ownerId: string) =>
-  runInDurableObject(await agentOf(ownerId), async (instance) => {
-    await instance.fireDueSchedules();
-  });
-
-const capture = async (
-  userId: number,
-  text: string,
-  after: readonly string[]
-) => {
-  const sentBefore = fakeTelegram.sent.length;
-  scriptModel([
-    { callTool: captureNoteToolName, input: { text } },
-    { say: "Noted." },
-    ...after.map((reply) => ({ say: reply })),
-  ]);
-  await say(userId, `note: ${text}`, sentBefore);
-  await vi.waitFor(() =>
-    expect(fakeTelegram.sent.length).toBeGreaterThanOrEqual(
-      sentBefore + 1 + after.length
-    )
-  );
-};
-
-const askForWatch = async (userId: number, input = setUpInput) => {
-  scriptModel([
-    { callTool: triggerToolName, input },
-    { say: "Tap Start to watch." },
-  ]);
-  await say(
-    userId,
-    "tell me when a new invoice note arrives",
-    fakeTelegram.sent.length
-  );
-};
-
-const pendingCardOf = (ownerId: string) =>
-  vi.waitFor(async () => {
-    const rows = await approvalsOf(ownerId);
-    const card = rows.find(
-      (row) => row.state === "pending" && row.channel_message_id !== null
-    );
-    expect(card).toBeDefined();
-    return card as NonNullable<typeof card>;
-  });
-
-const startWatch = async (
-  userId: number,
-  ownerId: string,
-  input = setUpInput
-) => {
-  await askForWatch(userId, input);
-  const card = await pendingCardOf(ownerId);
-  const sentBefore = fakeTelegram.sent.length;
-  scriptModel([{ say: "I watch it now." }]);
-  await pressApprove(userId, card);
-  await vi.waitFor(() =>
-    expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore)
-  );
-};
-
-const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text ?? "");
+import {
+  askForWatch,
+  capture,
+  multiTurnTimeout,
+  pendingCardOf,
+  ringAlarm,
+  sentTexts,
+  setUpInput,
+  startWatch,
+} from "./trigger-flow.ts";
 
 const usageRowsOf = async (ownerId: string) => {
   const rows = await sqlIn<{ task: string }>(
@@ -121,13 +39,6 @@ const traceResultsOf = async (ownerId: string) => {
   );
   return rows.map(({ result }) => result);
 };
-
-const triggerTables = [
-  "triggers",
-  "trigger_versions",
-  "trigger_fire_keys",
-  "trigger_fires",
-];
 
 describe("A watch over records", () => {
   beforeEach(resetFakes);
@@ -362,26 +273,6 @@ async function run(api) {
       expect(fires.map(({ trust_level }) => trust_level)).toEqual([
         "untrusted",
       ]);
-    }
-  );
-
-  it(
-    "leaves no Trigger data after a Forget of the Trigger",
-    multiTurnTimeout,
-    async () => {
-      const ownerId = await ownerInWarsaw(4106);
-      await capture(4106, "invoice from Acme", []);
-      await startWatch(4106, ownerId);
-      await capture(4106, "invoice from Globex", ["Globex sent an invoice."]);
-
-      await runInDurableObject(await agentOf(ownerId), async (instance) => {
-        await instance.runtime.runPromise(forgetEveryTrigger);
-      });
-
-      const counts = await Promise.all(
-        triggerTables.map((table) => countOf(ownerId, table))
-      );
-      expect(counts).toEqual(triggerTables.map(() => 0));
     }
   );
 });

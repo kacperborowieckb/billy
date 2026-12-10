@@ -4,7 +4,7 @@ const fakePagesWatchPrefix = "watch pages: ";
 const pagesScript = `async function run(api) { const { data } = api.readResult; if (!data || !Array.isArray(data.results)) { throw new Error("unexpected shape"); } return { values: data.results.map((page) => ({ key: page.id, values: { title: page.title } })) }; }`;
 
 const fakeControlPattern =
-  /^watch-(?<op>pause|resume|stop|change|list): (?<word>[^|]+)(?:\|(?<newWord>.+))?$/u;
+  /^watch-(?<op>pause|resume|stop|change|list|forget): (?<word>[^|]+)(?:\|(?<newWord>.+))?$/u;
 
 const triggerRunMarker = "Code found a new match for the watch of the Owner.";
 
@@ -57,6 +57,25 @@ const finalMessage = (toolResult: string) => ({
     : `Watch: ${toolResult}`,
 });
 
+const forgetPreviewCall = (watchId: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: "call-forget-preview",
+      type: "function",
+      function: {
+        name: "forget_preview",
+        arguments: JSON.stringify({
+          noteIds: [],
+          profileEntryIds: [],
+          watchIds: [watchId],
+        }),
+      },
+    },
+  ],
+});
+
 const controlInputOf = (
   op: string,
   watchId: string,
@@ -76,11 +95,22 @@ const fakeControlMessage = (
   toolResult: string | undefined
 ) => {
   if (toolResult === undefined) {
-    return triggersCall({ op: "list" });
+    return triggersCall(
+      op === "forget" ? { op: "list", includeStopped: true } : { op: "list" }
+    );
+  }
+  if (toolResult.includes("preview_waits_for_tap")) {
+    return {
+      role: "assistant",
+      content: "Preview ready, tap Approve to delete.",
+    };
   }
   const watchId = /"watchId":"(?<id>[^"]+)"/u.exec(toolResult)?.groups?.["id"];
-  return op === "list" || watchId === undefined
-    ? finalMessage(toolResult)
+  if (op === "list" || watchId === undefined) {
+    return finalMessage(toolResult);
+  }
+  return op === "forget"
+    ? forgetPreviewCall(watchId)
     : triggersCall(controlInputOf(op, watchId, newWord));
 };
 
