@@ -22,16 +22,40 @@ import {
   secondsAgo,
   sqlIn,
   tapChoice,
+  zone,
 } from "./routine-flow.ts";
 
 useFakeClock();
 
-const wednesdayNoonInWarsaw = "2026-12-09T11:00:00Z";
-const sundayNoonInWarsaw = "2026-12-13T11:00:00Z";
+const mondayOfAFutureWeek = DateTime.startOf(
+  DateTime.add(DateTime.removeTime(DateTime.nowUnsafe()), { weeks: 1 }),
+  "week",
+  { weekStartsOn: 1 }
+);
+const testWednesday = DateTime.add(mondayOfAFutureWeek, { days: 2 });
+
+const dayFromWednesday = (days: number) =>
+  DateTime.add(testWednesday, { days });
+
+const periodFromWednesday = (days: number) =>
+  DateTime.formatIsoDate(dayFromWednesday(days));
+
+const warsawTimeFromWednesday = (days: number, hour: number) => {
+  const { year, month, day } = DateTime.toParts(dayFromWednesday(days));
+  return DateTime.toUtc(
+    DateTime.makeZonedUnsafe(
+      { year, month, day, hour },
+      { timeZone: zone, adjustForTimeZone: true }
+    )
+  );
+};
+
+const wednesdayNoonInWarsaw = warsawTimeFromWednesday(0, 12);
+const sundayNoonInWarsaw = warsawTimeFromWednesday(4, 12);
 const coachingWords = "Two weeks under half of your target. Lower it?";
 
-const setTime = (instant: string) =>
-  vi.setSystemTime(DateTime.toEpochMillis(DateTime.makeUnsafe(instant)));
+const setTime = (instant: DateTime.Utc) =>
+  vi.setSystemTime(DateTime.toEpochMillis(instant));
 
 const daysLater = (days: number) =>
   vi.setSystemTime(Date.now() + days * 86_400_000);
@@ -65,7 +89,7 @@ const setOldTarget = (ownerId: string, perWeek: number) =>
   sqlIn(
     ownerId,
     "UPDATE routine_versions SET manifest = json_set(manifest, '$.target', json(?)) WHERE version = (SELECT current_version FROM routines WHERE routines.routine_id = routine_versions.routine_id)",
-    JSON.stringify({ perWeek, effectiveFrom: "2026-11-01" })
+    JSON.stringify({ perWeek, effectiveFrom: periodFromWednesday(-38) })
   );
 
 const currentManifest = async (ownerId: string) => {
@@ -136,7 +160,7 @@ const lastPromptText = () =>
 const ownerWithLowTarget = async (userId: number) => {
   const ownerId = await ownerWithRoutine(userId);
   await setOldTarget(ownerId, 5);
-  await seedDone(ownerId, ["2026-11-24", "2026-12-01"]);
+  await seedDone(ownerId, [periodFromWednesday(-15), periodFromWednesday(-8)]);
   return ownerId;
 };
 
@@ -311,13 +335,13 @@ describe("the Sunday review", () => {
     const userId = 63_318;
     const ownerId = await ownerWithRoutine(userId);
     await Promise.all(
-      [1, 2, 3, 4, 5, 6, 7, 8].map((day) =>
+      [-8, -7, -6, -5, -4, -3, -2, -1].map((day) =>
         sqlIn(
           ownerId,
           "INSERT INTO tracker_entries (entry_id, routine_id, tracker_id, tracker_version, period, \"values\", origin, record_state, trust_level, source_event_id, created_at) SELECT ?, routine_id, tracker_id, 1, ?, '{\"done\":true}', 'words', 'confirmed', 'owner', 'seed', ? FROM trackers",
           `word-${day}`,
-          `2026-12-0${day}`,
-          `2026-12-0${day}T05:00:00.000Z`
+          periodFromWednesday(day),
+          DateTime.formatIso(warsawTimeFromWednesday(day, 6))
         )
       )
     );
@@ -339,7 +363,7 @@ describe("the Sunday review", () => {
   it("sends the numbers of the week from code with Keep, Lower the target, and Pause", async () => {
     const userId = 63_311;
     const ownerId = await ownerWithLowTarget(userId);
-    await seedDone(ownerId, ["2026-12-08", "2026-12-10"]);
+    await seedDone(ownerId, [periodFromWednesday(-1), periodFromWednesday(1)]);
     const routineId = await routineIdNamed(ownerId, routineName);
     const sentBefore = fakeTelegram.sent.length;
     scriptModel([{ say: "Your week: 2 of 7 days." }]);
@@ -359,14 +383,9 @@ describe("the Sunday review", () => {
 });
 
 describe("the code line after an entry", () => {
-  const sixDaysBefore = [
-    "2026-12-03",
-    "2026-12-04",
-    "2026-12-05",
-    "2026-12-06",
-    "2026-12-07",
-    "2026-12-08",
-  ];
+  const sixDaysBefore = [-6, -5, -4, -3, -2, -1].map((day) =>
+    periodFromWednesday(day)
+  );
 
   it("adds no news with light", async () => {
     const userId = 63_314;
@@ -401,7 +420,7 @@ describe("a weekly target in words", () => {
     expect(set.version).toBe(2);
     expect(set.manifest["target"]).toEqual({
       perWeek: 4,
-      effectiveFrom: "2026-12-09",
+      effectiveFrom: periodFromWednesday(0),
     });
 
     await callRoutineTool(userId, "make it 8", {
