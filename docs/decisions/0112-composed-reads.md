@@ -18,6 +18,8 @@ It follows these records:
 - [0103](0103-no-tool-exceptions-in-the-gate.md): the gate has no rule for one tool.
 - [0107](0107-code-mode-and-read-only-compute.md): code mode, the Script runner, and the Call Runner.
 - [0108](0108-background-job.md): Background Jobs and the Job Turn.
+- [0109](0109-trigger.md): the Trigger and its frozen read.
+- [0110](0110-web-search-ships-exa.md): Web Search.
 - [0111](0111-page-read-and-found-url.md): the Page read and the Found URL rule.
 
 The section [What this changes in earlier records](#what-this-changes-in-earlier-records) names each rule that it changes.
@@ -51,7 +53,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 - **The RPC target.** The Personal Agent gives the Script one RPC target for the run, as part of the call argument, the same way as the read binding of the Snapshot. The Dynamic Worker still has no `env` and no network (`globalOutbound: null`).
 - **One gate path.** Each call goes through the Call Runner: the input decode, the chosen input (for example the chosen `connection` of `call_mcp_tool`), the gate decision from the value source, the run, the Usage row, the Journal Entry, the ids that code read, and the call log. There is no second gate path and no gate rule for a Script read ([0103](0103-no-tool-exceptions-in-the-gate.md)).
 - **Decide only, never ask.** A Script read uses a mode of the Call Runner in which a decision that would ask the Owner makes no Pending Approval and no card. The call does not run.
-- **Job Turn.** In a Job Turn, the gate denies a call that would ask in an Owner message Turn ([0108](0108-background-job.md), [0111](0111-page-read-and-found-url.md)). A Script read of a Job Turn gets the same decision: `refused` with the reason of the denial, not `needs_owner`. Chosen in this record, because the same model call of a Job Turn cannot ask either.
+- **Job Turn.** A Script read of a Job Turn gets the decision of the same model call of the Job Turn. A call that would make a job card gives `needs_owner`. A call that the Job Turn denies, for example a `read_page` with a URL that is not found after outside text ([0111](0111-page-read-and-found-url.md)), gives `refused` with the reason of the denial.
 - **Outcome to the Script.** A returned value, never a thrown error, so a Script can go on with partial data:
   - `{ status: "ok", text, data }`: `text` is the result text, and `data` is the structured result or the parsed JSON, else `null`. This is the shape of `api.readResult` of a Trigger.
   - `{ status: "needs_owner" }`: the gate would ask the Owner.
@@ -99,7 +101,7 @@ The rules of the gate do not change. They apply to a new caller:
   - the gate decision,
   - the status,
   - the size,
-  - a hash (SHA-256) of the result text.
+  - a hash (SHA-256, as the Snapshot hash; chosen in this record) of the result text.
 
   It keeps no result text and no free-text argument, the same rule as for Web Search in the Trace. The Trace skeleton adds the tool names.
 
