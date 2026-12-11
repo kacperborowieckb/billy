@@ -230,46 +230,51 @@ export const storedScriptRunsUnderTheGrant = Effect.fnUntraced(
   }
 );
 
+const actedEventTitle = "Pilates";
+
 export const watchFireRunsAStoredScript = Effect.fnUntraced(
   function* watchFireRunsAStoredScript(run: FlowRun) {
     const { owner } = run;
-    const label = `${grantedEventTitle} notes`;
-    const createsBefore = (yield* createdWithTitle(run, grantedEventTitle))
+    const label = `${actedEventTitle} notes`;
+    const createsBefore = (yield* createdWithTitle(run, actedEventTitle))
       .length;
-    yield* owner.say(`${fakeCalendarWatchPrefix}${grantedEventTitle}`);
+    yield* owner.say(`${fakeCalendarWatchPrefix}${actedEventTitle}`);
     yield* owner.nextMessage("reply to the watch request");
     const card = yield* owner.nextMessage("watch card with a Stored Script");
     yield* expectText(
       "watch card from the manifest",
       card,
-      `Watch "${label}": when a note about ${grantedEventTitle} arrives, change Google Calendar create_event (title ${grantedEventTitle}, guests ana@example.com)?`
+      `Watch "${label}": when a note about ${actedEventTitle} arrives, change Google Calendar create_event (title ${actedEventTitle})?`
     );
     yield* owner.press(card, "Start");
     yield* owner.nextEdit("Start press of the watch card");
     yield* owner.nextMessage("answer after the Start press");
-    yield* owner.say(`${fakeKeepPrefix}${grantedEventTitle} class on Thursday`);
+    yield* owner.say(`${fakeKeepPrefix}${actedEventTitle} class on Thursday`);
     yield* owner.nextMessage("reply to the kept note");
     const ran = yield* owner.nextMessage("Stored Script run of the fire");
     yield* expectText("fire run message", ran, `"${label}" ran.`);
-    yield* expectText("covered create of the fire run", ran, "Adds in 20 s: ");
+    yield* expectText(
+      "uncovered change of an untrusted fire waits",
+      ran,
+      "Some changes wait for your tap."
+    );
     yield* flowCheck(
       "no Trigger Turn message",
       !ran.text.includes("Heads up"),
       `the fire message is ${ran.text}`
     );
     yield* expectText(
-      "covered create of the fire run sent",
-      yield* owner.nextEdit("Outbox send of the fire run create"),
-      "Added: "
+      "card of the waiting change",
+      yield* owner.nextMessage("card of the fire run change"),
+      `"${actedEventTitle}"`
     );
     yield* flowCheck(
-      "covered create of the fire run sent once",
-      (yield* createdWithTitle(run, grantedEventTitle)).length ===
-        createsBefore + 1,
-      "the server did not get the fire run create once"
+      "no create before the tap",
+      (yield* createdWithTitle(run, actedEventTitle)).length === createsBefore,
+      "the server got a create with no tap"
     );
     yield* Console.log(
-      "The Owner set up a watch that acts. Code wrote one card with the manifest lines. A new note fired the watch, and code ran its Stored Script in place of a Trigger Turn, with no model call; the Grant covered the create, so it waited in the Outbox and the alarm sent it."
+      "The Owner set up a watch that acts. Code wrote one card with the manifest lines. A new note fired the watch, and code ran its Stored Script in place of a Trigger Turn, with no model call. The note came from outside, and no Grant covers the title, so the create waits on a card that code sent."
     );
   }
 );

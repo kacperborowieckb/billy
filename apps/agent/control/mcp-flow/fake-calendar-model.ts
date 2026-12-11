@@ -206,7 +206,7 @@ async function run(api) {
       input: {
         connection: "${calendarCatalogEntry.catalogId}",
         tool: "create_event",
-        arguments: ${JSON.stringify(newEventArguments(title))},
+        arguments: ${JSON.stringify(ownEventArguments(title))},
       },
     }],
   };
@@ -233,10 +233,7 @@ const watchMessage = (title: string) => ({
               {
                 connection: calendarCatalogEntry.catalogId,
                 tool: "create_event",
-                bounds: {
-                  summary: { values: [title] },
-                  attendeeEmails: { values: ["ana@example.com"] },
-                },
+                bounds: { summary: { values: [title] } },
               },
             ],
           },
