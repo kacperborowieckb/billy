@@ -4,7 +4,7 @@ import {
   reset,
   runInDurableObject,
 } from "cloudflare:test";
-import { afterEach, beforeAll, inject } from "vitest";
+import { afterEach, beforeAll, beforeEach, inject } from "vitest";
 
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -12,6 +12,7 @@ import {
   builtObjectNames,
   forgetBuiltObjects,
 } from "./built-durable-objects.ts";
+import { silenceOwnersSoFar } from "./earlier-owners.ts";
 import { resetFakes, takeUndecodedToolCalls } from "./fakes.ts";
 
 const ownersInTheDirectory = async () => {
@@ -56,6 +57,11 @@ beforeAll(async () => {
       `${owners} Owners of an earlier test file are still in the Directory. Their due work can send into this file.`
     );
   }
+});
+
+beforeEach(async () => {
+  await silenceOwnersSoFar();
+  return silenceOwnersSoFar;
 });
 
 afterEach(() => {
