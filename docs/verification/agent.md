@@ -612,15 +612,15 @@ The Owner gets "Sorry, I could not answer that. Please try again in a moment.", 
 
 Run `pnpm verify` at the repository root. Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). To run only this workspace, run `pnpm --filter @repo/agent verify`.
 
-The workspace `verify` script runs `pnpm verify:static` and then `pnpm test`. In GitHub CI the same checks run as parallel jobs, and the `Verify` job needs all of them: `Workspace` (lint, foundation, and the other workspaces), `Agent static` (`pnpm verify:static`), and `Agent tests 1/4` to `Agent tests 4/4` (`pnpm test --shard=<i>/4`, which together run every test file once). A change outside `apps/agent` runs no agent job (`--affected`). The workspace `verify` script runs these checks in this order:
+The workspace `verify` script runs `pnpm verify:static`, `pnpm verify:mcp-flow`, and then `pnpm test`. In GitHub CI the same checks run as parallel jobs, and the `Verify` job needs all of them: `Workspace` (lint, foundation, and the other workspaces), `Agent static` (`pnpm verify:static`), `Agent MCP flow` (`pnpm verify:mcp-flow`), and `Agent tests 1/4` to `Agent tests 4/4` (`pnpm test --shard=<i>/4`, which together run every test file once). A change outside `apps/agent` runs no agent job (`--affected`). The workspace `verify` script runs these checks in this order:
 
 | Command | What it proves |
 | --- | --- |
 | `pnpm typecheck` | `worker-configuration.d.ts` matches `wrangler.jsonc` (`wrangler types --check`). The Worker code, the tests, and the control CLI type-check. When the control CLI project fails, the output adds the import chain from the control file to each failing module. |
 | `pnpm control map --check` | The [Feature Map](agent-feature-map.md) matches the Edge route table in `src/edge/routes.ts`. |
-| `pnpm test` | The behavior tests pass (see below). |
-| `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). |
 | `pnpm control bundle` | The Worker builds with a dry run and is below the Workers size limit. It removes its work directory in the temp directory, also when a wrangler step fails. |
+| `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). It waits for real Schedule minutes and Outbox delays, so it takes about 4 minutes and has its own CI job. |
+| `pnpm test` | The behavior tests pass (see below). |
 
 After a change to a table schema, run `pnpm --filter @repo/agent migrations:generate` and commit the new migration files.
 
