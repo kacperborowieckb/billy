@@ -242,7 +242,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - **A value of the frozen version.** In a Stored Script run, a deciding value that the frozen version holds also counts for Grant cover. The rule for Job Turns, Trigger Turns, and Scheduled Task Turns is built ([Grants](#grants)).
 - **The Undoable rule in runs without Owner words** is built for Job Turns, Trigger Turns, and Scheduled Task Turns ([runs without Owner words](#runs-without-owner-words)). A Stored Script run gets it with its ticket.
 - **Receipts with no model call.** Code sends the Receipt with Undo buttons of a Stored Script run in one code message for the run. Quiet Hours hold only the message, not the change.
-- **Outbox.** A covered call of any run waits in the Outbox with the same `outboxDelayMillis`. Its line names the effect (`Adds in 20 s: …`, then `Added: …`). After the send, the line of an `Undoable` call keeps its Undo button.
+- **Outbox.** A covered call of a Stored Script run waits in the Outbox with the same `outboxDelayMillis`. The other runs already use it ([Outbox](#outbox)). Its line names the effect (`Adds in 20 s: …`, then `Added: …`). After the send, the line of an `Undoable` call keeps its Undo button.
 - **Revoke.** A Revoke does not pause or stop a Stored Script or a job.
 
 ## Deletes
