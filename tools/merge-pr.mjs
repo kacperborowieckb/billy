@@ -67,6 +67,19 @@ const takeMergeLock = () => {
   return () => rmSync(lock, { recursive: true });
 };
 
+const readGateDecision = (output) => {
+  try {
+    return JSON.parse(output.trim().split("\n").at(-1));
+  } catch {
+    return null;
+  }
+};
+
+const describeGateDecision = ({ step, reason, details }) =>
+  [step, reason, details && JSON.stringify(details)]
+    .filter(Boolean)
+    .join(" - ");
+
 const requireReadyToMerge = (pr, risk) => {
   const gate = spawnSync(
     "npx",
@@ -78,13 +91,23 @@ const requireReadyToMerge = (pr, risk) => {
     }
   );
   assert.ifError(gate.error);
-  assert.equal(gate.status, 0, `Not merged: the gate tool did not pass #${pr}`);
-  const decision = JSON.parse(gate.stdout.trim().split("\n").at(-1));
-  process.stdout.write(`Gate decision for #${pr}: ${decision.step}\n`);
+  const decision = readGateDecision(gate.stdout);
+  assert.ok(
+    decision,
+    `Not merged: the gate tool printed no decision for #${pr} and exited with ${gate.status}`
+  );
+  process.stdout.write(
+    `Gate decision for #${pr}: ${describeGateDecision(decision)}\n`
+  );
   assert.equal(
     decision.step,
     "ready-to-merge",
     `Not merged: the gate tool did not print ready-to-merge for #${pr}`
+  );
+  assert.equal(
+    gate.status,
+    0,
+    `Not merged: the gate tool exited with ${gate.status} for #${pr}`
   );
   return decision;
 };
@@ -154,42 +177,58 @@ const requireCodeRabbitSettled = (pr, commit) => {
   );
 };
 
-const {
-  positionals: [pr, ...extraArguments],
-  values: { risk },
-} = parseArgs({
-  allowPositionals: true,
-  options: { risk: { type: "string" } },
-});
-assert.ok(
-  /^\d+$/u.test(pr) && extraArguments.length === 0 && risks.includes(risk),
-  usage
-);
-
-requireGateFilesFromMain();
-const headCommit = readHeadCommit(pr);
-const {
-  command: [program, ...mergeArguments],
-} = requireReadyToMerge(pr, risk);
-if (risk !== "low") {
-  requireCodeRabbitSettled(pr, headCommit);
-}
-const releaseMergeLock = takeMergeLock();
-try {
-  requireHeadContainsMain(pr, headCommit);
-  execFileSync(
-    program,
-    [
-      ...mergeArguments.filter((argument) => argument !== "--delete-branch"),
-      "--delete-branch=false",
-      "--match-head-commit",
-      headCommit,
-    ],
-    { cwd: repository, stdio: "inherit" }
+const readArguments = () => {
+  const {
+    positionals: [pr, ...extraArguments],
+    values: { risk },
+  } = parseArgs({
+    allowPositionals: true,
+    options: { risk: { type: "string" } },
+  });
+  assert.ok(
+    /^\d+$/u.test(pr) && extraArguments.length === 0 && risks.includes(risk),
+    usage
   );
-} finally {
-  releaseMergeLock();
+  return { pr, risk };
+};
+
+const merge = () => {
+  const { pr, risk } = readArguments();
+  requireGateFilesFromMain();
+  const headCommit = readHeadCommit(pr);
+  const {
+    command: [program, ...mergeArguments],
+  } = requireReadyToMerge(pr, risk);
+  if (risk !== "low") {
+    requireCodeRabbitSettled(pr, headCommit);
+  }
+  const releaseMergeLock = takeMergeLock();
+  try {
+    requireHeadContainsMain(pr, headCommit);
+    execFileSync(
+      program,
+      [
+        ...mergeArguments.filter((argument) => argument !== "--delete-branch"),
+        "--delete-branch=false",
+        "--match-head-commit",
+        headCommit,
+      ],
+      { cwd: repository, stdio: "inherit" }
+    );
+  } finally {
+    releaseMergeLock();
+  }
+  process.stdout.write(
+    `Merge command finished for #${pr} at head ${headCommit}\n`
+  );
+};
+
+try {
+  merge();
+} catch (error) {
+  if (!(error instanceof assert.AssertionError)) {
+    throw error;
+  }
+  process.stderr.write(`${error.message}\n`);
+  process.exitCode = 1;
 }
-process.stdout.write(
-  `Merge command finished for #${pr} at head ${headCommit}\n`
-);

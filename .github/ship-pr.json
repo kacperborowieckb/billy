@@ -1,8 +1,8 @@
 {
   "reviewers": {
     "low": [],
-    "medium": ["coderabbit"],
-    "high": ["coderabbit"],
+    "medium": ["Verify"],
+    "high": ["Verify"],
     "notHuman": ["coderabbitai"]
   },
   "humanApprovalFor": ["high"],
