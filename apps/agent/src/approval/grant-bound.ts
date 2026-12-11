@@ -76,8 +76,14 @@ export type DeclaredBound =
       readonly itemField?: string;
     }
   | {
-      readonly kind: "numberRange" | "container";
+      readonly kind: "numberRange";
       readonly label: string;
+    }
+  | {
+      readonly kind: "container";
+      readonly label: string;
+      readonly idFields?: readonly string[];
+      readonly readParent?: true;
     }
   | {
       readonly kind: "timeWindow";
@@ -85,10 +91,23 @@ export type DeclaredBound =
       readonly timeZone?: string;
     };
 
+export type ContainerIdOf = (
+  argument: string,
+  value: unknown
+) => string | null | undefined;
+
 export interface BoundContext {
   readonly zone: Option.Option<DateTime.TimeZone>;
   readonly now: DateTime.Utc;
+  readonly containerIdOf?: ContainerIdOf;
 }
+
+const givenContainerIdOf: ContainerIdOf = (_argument, value) => {
+  if (value === undefined) {
+    return null;
+  }
+  return Predicate.isString(value) ? value : undefined;
+};
 
 type Arguments = Readonly<Record<string, unknown>>;
 
@@ -135,7 +154,7 @@ const isInsideExactValues = (
 export const isInsideBound = (
   bound: GrantBound,
   args: Arguments,
-  { zone, now }: BoundContext
+  { zone, now, containerIdOf = givenContainerIdOf }: BoundContext
 ): boolean => {
   const value = args[bound.argument];
   switch (bound._tag) {
@@ -150,7 +169,8 @@ export const isInsideBound = (
       );
     }
     case "Container": {
-      return (value ?? null) === bound.id;
+      const id = containerIdOf(bound.argument, value);
+      return id !== undefined && id === bound.id;
     }
     case "WeeklyTime": {
       return Option.exists(
@@ -237,14 +257,15 @@ const offeredBoundOf = (
         : Option.none();
     }
     case "container": {
-      return value === undefined || Predicate.isString(value)
-        ? Option.some({
+      const id = (context.containerIdOf ?? givenContainerIdOf)(argument, value);
+      return id === undefined
+        ? Option.none()
+        : Option.some({
             _tag: "Container",
             argument,
             label: declared.label,
-            id: value ?? null,
-          })
-        : Option.none();
+            id,
+          });
     }
     case "timeWindow": {
       const timeArguments = {

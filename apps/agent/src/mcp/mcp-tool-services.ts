@@ -34,7 +34,10 @@ import type {
 } from "./mcp-catalog.ts";
 import type { McpConnections } from "./mcp-connections.ts";
 import type { ContainerReads } from "./mcp-container-reads.ts";
+import { mcpEarlierStateKeyOf } from "./mcp-earlier-read.ts";
+import type { McpEarlierState } from "./mcp-earlier-read.ts";
 import type { McpHubPort, McpRevocation } from "./mcp-hub-contract.ts";
+import { isReversibleMcpCall } from "./mcp-inverse-call.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { mcpToolKindOf } from "./mcp-tool-kind.ts";
@@ -49,6 +52,7 @@ export interface McpToolServices {
   readonly readIds: ReadonlyMap<string, ReadonlySet<string>>;
   readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];
   readonly containerReads: ContainerReads;
+  readonly earlierStates: Map<string, McpEarlierState>;
   readonly hub: McpHubPort["Service"];
   readonly recordUndo: ChangeUndos["Service"]["record"];
   readonly queueSend: Outbox["Service"]["queue"];
@@ -131,7 +135,13 @@ export interface McpCallInput {
 export type CallServices = Pick<
   McpToolServices,
   "catalog" | "copies" | "states"
->;
+> &
+  Partial<Pick<McpToolServices, "earlierStates">>;
+
+export const mcpEarlierStateOfCall = (
+  services: Partial<Pick<McpToolServices, "earlierStates">>,
+  input: McpCallInput
+) => services.earlierStates?.get(mcpEarlierStateKeyOf(input));
 
 export const isBoundedMcpCall = (
   services: Pick<McpToolServices, "catalog" | "copies" | "readIds">,
@@ -258,6 +268,23 @@ export const usableMcpInverseOf = (
     : undefined;
 };
 
+export const reversibleMcpInverseOf = (
+  services: CallServices,
+  entry: McpCatalogEntry,
+  input: McpCallInput
+) => {
+  const inverse = usableMcpInverseOf(services, entry, input.tool);
+  return inverse !== undefined &&
+    isReversibleMcpCall(inverse, {
+      args: input.arguments ?? {},
+      target: mcpCatalogToolOf(entry, inverse.tool)?.pinnedDefinition
+        ?.inputSchema,
+      earlier: mcpEarlierStateOfCall(services, input),
+    })
+    ? inverse
+    : undefined;
+};
+
 const mcpClassOfWrite = (
   services: CallServices,
   input: McpCallInput,
@@ -276,7 +303,7 @@ const mcpClassOfWrite = (
     return marked;
   }
   return kind === "write" &&
-    usableMcpInverseOf(services, entry, input.tool) !== undefined
+    reversibleMcpInverseOf(services, entry, input) !== undefined
     ? "Undoable"
     : "Lasting";
 };

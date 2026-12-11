@@ -8,7 +8,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import type { TurnSession } from "../personal-agent/turn-session.ts";
 import { CallMcpToolInput } from "./call-mcp-tool-input.ts";
-import { mcpApprovalSummaryOf } from "./mcp-approval-summary.ts";
+import { mcpCallApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { approvedRunOutcomeOf } from "./mcp-approved-run-outcome.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
@@ -26,6 +26,10 @@ import {
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpDecidingValues } from "./mcp-deciding-values.ts";
+import {
+  readMcpEarlierStateAgain,
+  readMcpEarlierStateWhenMissing,
+} from "./mcp-earlier-state.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { queuedSendOutputOf } from "./mcp-queued-send.ts";
@@ -142,13 +146,6 @@ const readyCallOf = Effect.fnUntraced(function* readyCallOf(
   return { _tag: "Ready", entry, expectedFingerprint } as const;
 });
 
-const approvalSummaryOf = (services: McpToolServices, input: CallInput) => {
-  const entry = mcpEntryOf(services.catalog, input.connection);
-  return entry === undefined
-    ? `${input.connection}: ${input.tool}`
-    : mcpApprovalSummaryOf(entry, input.tool, input.arguments ?? {});
-};
-
 interface SentCall {
   readonly entry: McpCatalogEntry;
   readonly input: CallInput;
@@ -240,14 +237,20 @@ export const callMcpToolTool = (
       expectedFingerprintOf: ofChosenCall(services, undefined, (call) =>
         expectedMcpFingerprintOf(services, call)
       ),
-      chosenInputOf: (input) => chosenCallOrRefusal(services, input),
+      chosenInputOf: (input) =>
+        chosenCallOrRefusal(services, input).pipe(
+          Effect.tap((call) =>
+            readMcpEarlierStateAgain(services, eventId, call)
+          )
+        ),
       actionInputOf: (input) => actionCallOf(services, eventId, input),
       resolve: (input) => chosenCallOrRefusal(services, input),
       decidingValues: (input) =>
         chosenCallOrRefusal(services, input).pipe(
           Effect.map((call) => mcpDecidingValues(services, call))
         ),
-      approvalSummary: (call) => approvalSummaryOf(services, call),
+      approvalSummary: (call) =>
+        mcpCallApprovalSummaryOf(services.catalog, call),
       targetLabel: ({ connection }) =>
         mcpTargetLabelOf(services.catalog, connection),
       shortLineOf: (input) => mcpShortLineOfInput(services, input),
@@ -298,6 +301,7 @@ export const callMcpToolTool = (
               expectedFingerprint,
             });
           }
+          yield* readMcpEarlierStateWhenMissing(services, eventId, input);
           const answered = ownerApproval?.serverAnswer;
           const call = {
             catalogId: input.connection,

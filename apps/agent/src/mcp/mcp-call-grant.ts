@@ -7,16 +7,26 @@ import {
   isInsideBounds,
   offeredBoundsOf,
 } from "../approval/grant-bound.ts";
-import type { BoundContext, GrantBounds } from "../approval/grant-bound.ts";
+import type {
+  BoundContext,
+  ContainerIdOf,
+  GrantBounds,
+} from "../approval/grant-bound.ts";
 import { grantKindOf } from "../approval/grant.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import { mcpMarkedCallClassOf } from "./mcp-always-ask.ts";
 import { boundedMcpArgumentsOf } from "./mcp-bounded-arguments.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry, McpCatalogTool } from "./mcp-catalog.ts";
+import { mcpContainerIdOf } from "./mcp-earlier-read.ts";
+import type { McpEarlierState } from "./mcp-earlier-read.ts";
 import type { McpGrantBounds } from "./mcp-grant-bounds.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
-import { mcpCallClass, pinnedMcpCopyOf } from "./mcp-tool-services.ts";
+import {
+  mcpCallClass,
+  mcpEarlierStateOfCall,
+  pinnedMcpCopyOf,
+} from "./mcp-tool-services.ts";
 import type {
   CallServices,
   McpCallInput,
@@ -89,6 +99,47 @@ const boundedValueArgumentsOf = (
   });
   return new Set(Object.keys(kept).map((name) => `arguments.${name}`));
 };
+const idOfIdFields = (
+  idFields: readonly string[],
+  value: Readonly<Record<string, unknown>>
+) => {
+  const named = Object.keys(value).filter((key) => idFields.includes(key));
+  const [field, ...others] = named;
+  const id = field === undefined ? undefined : value[field];
+  const onlyItsType = Object.entries(value).every(
+    ([key, given]) => key === field || (key === "type" && given === field)
+  );
+  return others.length === 0 && onlyItsType && Predicate.isString(id)
+    ? mcpContainerIdOf(id)
+    : undefined;
+};
+
+const containerIdOfCall =
+  (
+    declared: McpGrantBounds,
+    earlier: McpEarlierState | undefined
+  ): ContainerIdOf =>
+  (argument, value) => {
+    const bound = declared[argument];
+    if (bound?.kind !== "container") {
+      return;
+    }
+    if (bound.readParent === true) {
+      return earlier?.parent;
+    }
+    if (value === undefined) {
+      return null;
+    }
+    if (bound.idFields === undefined) {
+      return Predicate.isString(value) ? value : undefined;
+    }
+    if (Predicate.isString(value)) {
+      return mcpContainerIdOf(value);
+    }
+    return Predicate.isObject(value)
+      ? idOfIdFields(bound.idFields, value as Readonly<Record<string, unknown>>)
+      : undefined;
+  };
 
 export const mcpCallGrantOf = (
   services: GrantServices,
@@ -116,7 +167,14 @@ export const mcpCallGrantOf = (
   const kind = grantKindOf(entry.catalogId, input.tool);
   const context = Effect.gen(
     function* boundContext(): Effect.fn.Return<BoundContext> {
-      return { zone: yield* services.ownerTimeZone, now: yield* DateTime.now };
+      return {
+        zone: yield* services.ownerTimeZone,
+        now: yield* DateTime.now,
+        containerIdOf: containerIdOfCall(
+          declared,
+          mcpEarlierStateOfCall(services, input)
+        ),
+      };
     }
   );
   return {

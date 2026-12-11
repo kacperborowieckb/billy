@@ -7,7 +7,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpCatalogProblems } from "../src/mcp/mcp-catalog.ts";
 import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
-import { mcpInverseArgumentsOf } from "../src/mcp/mcp-inverse.ts";
+import { mcpInverseArgumentsOf } from "../src/mcp/mcp-inverse-call.ts";
 import {
   serviceUndoRefusedMessage,
   serviceUndoUnavailableMessage,
