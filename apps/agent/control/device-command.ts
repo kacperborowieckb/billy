@@ -14,7 +14,11 @@ import {
   renderPairingCode,
 } from "./device-pairing.ts";
 import { showThroughDevice } from "./device-show.ts";
-import { localWorkerUrl, operatorToken } from "./operator.ts";
+import {
+  localWorkerUrl,
+  operatorTokenFor,
+  operatorTokenSource,
+} from "./operator.ts";
 
 const devicePair = Command.make(
   "pair",
@@ -36,7 +40,7 @@ const devicePair = Command.make(
       const target = yield* instanceUrlOf(
         Option.getOrElse(instanceUrl, () => url)
       );
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const pairingCode = yield* makePairingCode({
         workerUrl: url,
         token,
@@ -46,7 +50,7 @@ const devicePair = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Make a one-time pairing code for an Owner through the Worker's Operator route, and print it as a link and a QR code for the Billy app. The code is valid for 10 minutes. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Make a one-time pairing code for an Owner through the Worker's Operator route, and print it as a link and a QR code for the Billy app. The code is valid for 10 minutes. ${operatorTokenSource}`
   )
 );
 
@@ -64,13 +68,13 @@ const deviceList = Command.make(
   { owner: ownerFlag, url: urlFlag },
   ({ owner: ownerId, url }) =>
     Effect.gen(function* deviceListCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const list = yield* listDevices({ workerUrl: url, token, ownerId });
       yield* Console.log(renderDeviceList(list));
     })
 ).pipe(
   Command.withDescription(
-    "List the paired Devices of an Owner through the Worker's Operator route: the Device id, the device name, and the time of the pair. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `List the paired Devices of an Owner through the Worker's Operator route: the Device id, the device name, and the time of the pair. ${operatorTokenSource}`
   )
 );
 
@@ -85,7 +89,7 @@ const deviceRevoke = Command.make(
   },
   ({ owner: ownerId, device: deviceId, url }) =>
     Effect.gen(function* deviceRevokeCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const { revoked } = yield* revokeDevice(
         { workerUrl: url, token, ownerId },
         deviceId
@@ -96,7 +100,7 @@ const deviceRevoke = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Revoke one Device of an Owner through the Worker's Operator route. The Directory deletes the Device, and the Personal Agent closes its open socket. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Revoke one Device of an Owner through the Worker's Operator route. The Directory deletes the Device, and the Personal Agent closes its open socket. ${operatorTokenSource}`
   )
 );
 
@@ -164,7 +168,7 @@ const deviceChat = Command.make(
     ),
     url: Flag.String("url").pipe(
       Flag.withDescription(
-        "The Worker URL of a running Instance. With it, the command pairs a new Device for --owner on that Instance, with the Operator token from the environment or .dev.vars, and sends real texts. Without it, the command starts a local Worker with fakes."
+        "The Worker URL of a running Instance. With it, the command pairs a new Device for --owner on that Instance, with the Operator token as owner add reads it, and sends real texts. Without it, the command starts a local Worker with fakes."
       ),
       Flag.optional
     ),

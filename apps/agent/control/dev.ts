@@ -1,13 +1,20 @@
+import nodePath from "node:path";
+
 import { Console, Effect } from "effect";
 
+import { throwawaySecretsForDev, throwawaySecretsPath } from "./dev-secrets.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import { agentRoot, wranglerConfigPath } from "./workspace.ts";
 import { runWranglerAttached, runWranglerQuietly } from "./wrangler.ts";
 
 const localState = [".wrangler/state"];
 
 const renderSent = (message: FakeTelegramMessage) =>
   `Fake Telegram: sendMessage to chat ${message.chatId}, reply to message ${message.replyToMessageId ?? "none"}: "${message.text}"`;
+
+const renderThrowawaySecrets = (names: readonly string[]) =>
+  `No .dev.vars: this run uses throwaway values for ${names.join(", ")}. They are in ${nodePath.relative(agentRoot, throwawaySecretsPath(wranglerConfigPath))}, and the control commands read OPERATOR_TOKEN from there for a Worker on this machine.`;
 
 const allInterfaces = "0.0.0.0";
 
@@ -29,20 +36,30 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
   yield* Console.log(
     `Fake Telegram API: ${fakes.telegramApiUrl}\nFake AI Gateway: ${fakes.aiGatewayUrl}`
   );
+  const secrets = yield* Effect.sync(() =>
+    throwawaySecretsForDev(wranglerConfigPath)
+  );
+  const secretNames = Object.keys(secrets);
+  if (secretNames.length > 0) {
+    yield* Console.log(renderThrowawaySecrets(secretNames));
+  }
   yield* fakes.nextTelegramMessage.pipe(
     Effect.flatMap((message) => Console.log(renderSent(message))),
     Effect.forever,
     Effect.forkScoped
   );
-  yield* runWranglerAttached([
-    "dev",
-    "--local",
-    "--persist-to",
-    ...localState,
-    "--var",
-    `TELEGRAM_API_URL:${fakes.telegramApiUrl}`,
-    "--var",
-    `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
-    ...(lan ? ["--ip", allInterfaces] : []),
-  ]);
+  yield* runWranglerAttached(
+    [
+      "dev",
+      "--local",
+      "--persist-to",
+      ...localState,
+      "--var",
+      `TELEGRAM_API_URL:${fakes.telegramApiUrl}`,
+      "--var",
+      `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
+      ...(lan ? ["--ip", allInterfaces] : []),
+    ],
+    secrets
+  );
 }, Effect.scoped);
