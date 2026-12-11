@@ -1,8 +1,9 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import type { ServiceReadResult } from "../code-mode/script-runner.ts";
 import { statusOf } from "../mcp/mcp-call-result.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import { serviceReadResultOf } from "../mcp/mcp-script-read.ts";
 import { callRefusalOf, mcpCallKind } from "../mcp/mcp-tool-services.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
@@ -67,10 +68,6 @@ const unread = (
   status?: McpCallStatus
 ): ServiceReadOutcome => ({ _tag: "Unread", failureKind, status });
 
-const decodeJsonText = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Json)
-);
-
 export const isSignedInAsApproved = (
   { signIns }: Pick<McpToolServices, "signIns">,
   { connection, signInId }: ServiceRead
@@ -130,10 +127,6 @@ export const runTriggerRead = Effect.fnUntraced(function* runTriggerRead(
   return {
     _tag: "Read",
     status,
-    result: {
-      text: outcome.text,
-      data:
-        outcome.structured ?? Option.getOrNull(decodeJsonText(outcome.text)),
-    },
+    result: serviceReadResultOf(outcome.text, outcome.structured),
   } satisfies ServiceReadOutcome;
 });

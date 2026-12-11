@@ -3,6 +3,7 @@ import { Effect, Result } from "effect";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { OwnerApproval } from "../model-gateway/agent-tool.ts";
+import type { ScriptReadSink } from "../model-gateway/script-read.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import type { TurnSession } from "../personal-agent/turn-session.ts";
@@ -15,12 +16,12 @@ import { mcpCallGrantOf } from "./mcp-call-grant.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
 import { mcpReceiptReport } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
+import { reportedOutcome, requestReconnect } from "./mcp-call-reconnect.ts";
 import {
   definitionChangedNotice,
   outputOf,
   statusOf,
 } from "./mcp-call-result.ts";
-import type { FailedOutcome } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpDecidingValues } from "./mcp-deciding-values.ts";
@@ -30,6 +31,7 @@ import { queuedSendOutputOf } from "./mcp-queued-send.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
 import { mcpRecordKeysOf } from "./mcp-record-keys.ts";
 import { retriedWhenRepinned } from "./mcp-repinned-call.ts";
+import { scriptReadOfNotReady } from "./mcp-script-read.ts";
 import {
   askOwner,
   sideSessionQuestionNotice,
@@ -61,11 +63,6 @@ type CallInput = ChosenMcpCall<ModelCallInput>;
 export const approvedToolUnconfirmedReason =
   "Code cannot confirm that the tool is the same as at the Approval request, so the call was not made";
 
-const signInReasons: ReadonlySet<FailedOutcome["reason"]> = new Set([
-  "needs_sign_in",
-  "insufficient_scope",
-]);
-
 const refusal = (message: string) => Effect.fail(new ToolFailed({ message }));
 
 const changedToolRefusal = (ownerApproval: OwnerApproval | undefined) =>
@@ -77,12 +74,6 @@ const changedToolRefusal = (ownerApproval: OwnerApproval | undefined) =>
           reasonForOwner: approvedToolUnconfirmedReason,
         })
       );
-
-const requestReconnect = (
-  services: McpToolServices,
-  eventId: string,
-  catalogId: string
-) => services.requestConnect(eventId, catalogId).pipe(Effect.orDie);
 
 const notReadyOutputOf = (
   services: McpToolServices,
@@ -121,15 +112,22 @@ interface CallToPrepare {
   readonly eventId: string;
   readonly input: CallInput;
   readonly ownerApproval: OwnerApproval | undefined;
+  readonly scriptRead: ScriptReadSink | undefined;
 }
 
 const readyCallOf = Effect.fnUntraced(function* readyCallOf(
   services: McpToolServices,
-  { eventId, input, ownerApproval }: CallToPrepare
+  { eventId, input, ownerApproval, scriptRead }: CallToPrepare
 ) {
   const notReady = notReadyOutputOf(services, input);
   if (notReady !== undefined) {
-    yield* requestReconnect(services, eventId, input.connection);
+    if (scriptRead === undefined) {
+      yield* requestReconnect(services, eventId, input.connection);
+    } else {
+      scriptRead.keep(
+        scriptReadOfNotReady(services.states.get(input.connection))
+      );
+    }
     return { _tag: "NotReady", output: notReady } as const;
   }
   const entry = yield* checkCallable(services, input);
@@ -263,7 +261,13 @@ export const callMcpToolTool = (
       failureMessage: "The call failed. Tell the Owner that it failed.",
       work: (
         input: CallInput,
-        { ownerApproval, toolCallId, boundedRead, granted }: WorkCall
+        {
+          ownerApproval,
+          toolCallId,
+          boundedRead,
+          granted,
+          scriptRead,
+        }: WorkCall
       ) =>
         Effect.gen(function* callEffect(): Effect.fn.Return<
           McpCallOutput,
@@ -273,6 +277,7 @@ export const callMcpToolTool = (
             eventId,
             input,
             ownerApproval,
+            scriptRead,
           });
           if (ready._tag === "NotReady") {
             return ready.output;
@@ -326,9 +331,12 @@ export const callMcpToolTool = (
               answered,
               ownerApproval,
             });
-          if (outcome._tag === "Failed" && signInReasons.has(outcome.reason)) {
-            yield* requestReconnect(services, eventId, entry.catalogId);
-          }
+          yield* reportedOutcome(services, {
+            eventId,
+            catalogId: entry.catalogId,
+            outcome,
+            scriptRead,
+          });
           yield* journalMcpCall(services.journal, {
             _tag: "McpToolCalled",
             eventId,
@@ -351,7 +359,7 @@ export const callMcpToolTool = (
             return yield* refusal(unsupportedInputReason);
           }
           if (outcome._tag === "InputRequired") {
-            return session === "SideSession"
+            return session === "SideSession" || scriptRead !== undefined
               ? {
                   connection: entry.displayName,
                   tool: input.tool,

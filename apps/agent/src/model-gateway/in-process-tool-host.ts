@@ -84,8 +84,12 @@ const ownerAskedOf = (drafted: DraftOutcome): OwnerAsked =>
     ? { _tag: "Waits", output: waitingOutputOfDraft(drafted) }
     : askingRefused(drafted.reason);
 
-export const inProcessToolHost = ({ tools, turnGate }: TurnCalls): ToolHost => {
-  const runner = callRunnerOf({ tools, turnGate });
+export const inProcessToolHost = ({
+  tools,
+  turnGate,
+  deadlineAtMillis,
+}: TurnCalls): ToolHost => {
+  const runner = callRunnerOf({ tools, turnGate, deadlineAtMillis });
   const callReview = turnGate.callReview ?? alwaysAskReview;
   let callsOfStep: { result?: ToolResultOfTurn }[] = [];
 

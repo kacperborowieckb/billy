@@ -148,3 +148,42 @@ describe("a Script run by a stable id", () => {
     );
   });
 });
+
+describe("api.call of a Script", () => {
+  const reading = `async function run(api) {
+    const read = await api.call("call_mcp_tool", { connection: "notion", tool: "notion-search" });
+    return { values: read };
+  }`;
+
+  it("gives refused with no read target, as in a Trigger check", async () => {
+    const outcomes = await runInAgent([
+      { script: reading, snapshot: monday, limits },
+    ]);
+
+    expect(outcomes).toMatchObject([
+      outcomeWith({ status: "refused", reason: "not_in_turn" }),
+    ]);
+  });
+
+  it("gives the result of the read target, and stops a run that waits longer than its wall time", async () => {
+    const answered = {
+      call: () => Promise.resolve({ status: "needs_owner" as const }),
+    };
+    const waiting = { call: () => Effect.runPromise(Effect.never) };
+
+    const outcomes = await runInAgent([
+      { script: reading, snapshot: monday, limits, reads: answered },
+      {
+        script: reading,
+        snapshot: monday,
+        limits: { ...limits, wallMillis: 300 },
+        reads: waiting,
+      },
+    ]);
+
+    expect(outcomes).toMatchObject([
+      outcomeWith({ status: "needs_owner" }),
+      { _tag: "Failure", failure: { kind: "timed_out" } },
+    ]);
+  });
+});

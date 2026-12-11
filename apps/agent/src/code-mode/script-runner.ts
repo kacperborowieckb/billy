@@ -1,7 +1,9 @@
 import { Context, Effect, Layer, Schema } from "effect";
 
+import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import { NoDataSchema } from "./no-data.ts";
 import { failureKindOfMessage, ScriptFailed } from "./script-failure.ts";
+import { ScriptReadTarget } from "./script-read-target.ts";
 import type { SnapshotRows } from "./source-snapshot.ts";
 
 export const scriptCompatibilityDate = "2026-11-13";
@@ -42,11 +44,16 @@ export interface ScriptSnapshot {
   readonly readResult?: ServiceReadResult;
 }
 
+export interface ScriptReads {
+  readonly call: (tool: string, input: unknown) => Promise<ScriptReadResult>;
+}
+
 export interface ScriptRun {
   readonly script: string;
   readonly snapshot: ScriptSnapshot;
   readonly limits: ScriptLimits;
   readonly stableId?: string;
+  readonly reads?: ScriptReads;
 }
 
 export interface ScriptSandbox {
@@ -59,6 +66,7 @@ interface ScriptCallData {
   readonly today: string;
   readonly timeZone: string;
   readonly readResult?: ServiceReadResult | undefined;
+  readonly reads?: ScriptReadTarget | undefined;
 }
 
 interface ScriptEntrypoint {
@@ -69,11 +77,15 @@ export const scriptEntrypointModule = `import { WorkerEntrypoint } from "cloudfl
 import run from "./script.js";
 
 export default class ScriptEntrypoint extends WorkerEntrypoint {
-  async run({ sourceSnapshot, today, timeZone, readResult }) {
+  async run({ sourceSnapshot, today, timeZone, readResult, reads }) {
     const api = Object.freeze({
       today,
       timeZone,
       readResult,
+      call: (tool, input) =>
+        reads === undefined
+          ? Promise.resolve({ status: "refused", reason: "not_in_turn" })
+          : reads.call(tool, input),
       trackers: () => sourceSnapshot.trackers(),
       entries: (trackerId, range) => sourceSnapshot.entries(trackerId, range),
       dayStates: (trackerId, range) => sourceSnapshot.dayStates(trackerId, range),
@@ -126,6 +138,8 @@ const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
     today,
     timeZone,
     readResult,
+    reads:
+      run.reads === undefined ? undefined : new ScriptReadTarget(run.reads),
   });
 };
 

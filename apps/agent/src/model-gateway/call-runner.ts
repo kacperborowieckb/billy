@@ -14,6 +14,11 @@ import type {
   ApprovedCall,
   RunObservers,
 } from "./agent-tool.ts";
+import type {
+  ScriptReadRefusal,
+  ScriptReadSink,
+  ToolReadResult,
+} from "./script-read.ts";
 import {
   alwaysAskReview,
   settledDecisionOf,
@@ -38,15 +43,48 @@ export type CallOutcome =
     }
   | { readonly _tag: "Refused"; readonly reason: string };
 
+export interface ChosenCall {
+  readonly tool: AgentTool;
+  readonly input: unknown;
+}
+
+export type ReadCallOutcome =
+  | {
+      readonly _tag: "Ran";
+      readonly call: ChosenCall;
+      readonly decision: SettledGateDecision["_tag"];
+      readonly output: unknown;
+      readonly result: ToolReadResult | undefined;
+    }
+  | {
+      readonly _tag: "NeedsOwner";
+      readonly call: ChosenCall;
+      readonly decision: SettledGateDecision["_tag"];
+    }
+  | {
+      readonly _tag: "Refused";
+      readonly call: ChosenCall | undefined;
+      readonly decision: SettledGateDecision["_tag"] | undefined;
+      readonly reason: ScriptReadRefusal;
+    }
+  | {
+      readonly _tag: "Failed";
+      readonly call: ChosenCall;
+      readonly decision: SettledGateDecision["_tag"];
+    };
+
 export interface NestedCalls {
   readonly holds: (toolName: string) => boolean;
   readonly run: (call: TypedCall) => Effect.Effect<CallOutcome, ToolFailed>;
+  readonly runRead: (call: TypedCall) => Effect.Effect<ReadCallOutcome>;
   readonly readResult: (result: ToolResultOfTurn) => void;
+  readonly deadlineAtMillis: number | undefined;
 }
 
 export interface TurnCalls {
   readonly tools: AgentTools;
   readonly turnGate: TurnGate;
+  readonly deadlineAtMillis?: number | undefined;
 }
 
 export interface CallRunner {
@@ -55,6 +93,7 @@ export interface CallRunner {
   ) => Effect.Effect<Option.Option<SettledGateDecision>>;
   readonly runDecided: (call: TypedCall) => Effect.Effect<unknown, ToolFailed>;
   readonly run: (call: TypedCall) => Effect.Effect<CallOutcome, ToolFailed>;
+  readonly runRead: (call: TypedCall) => Effect.Effect<ReadCallOutcome>;
 }
 
 const runObserversOf = (
@@ -125,9 +164,28 @@ const outcomeBeforeRun = (
   return undefined;
 };
 
+const refusedRead = (
+  reason: ScriptReadRefusal,
+  call?: ChosenCall,
+  decision?: SettledGateDecision["_tag"]
+): ReadCallOutcome => ({ _tag: "Refused", call, decision, reason });
+
+const chosenReadOf = (tool: AgentTool, input: unknown) =>
+  tool.decodedInputOf(input).pipe(
+    Effect.mapError(() => "invalid_input" as const),
+    Effect.flatMap((decoded) =>
+      tool.chosenInputOf === undefined
+        ? Effect.succeed(decoded)
+        : tool
+            .chosenInputOf(decoded)
+            .pipe(Effect.mapError(() => "tool_refused" as const))
+    )
+  );
+
 export const callRunnerOf = ({
   tools,
   turnGate: gate,
+  deadlineAtMillis,
 }: TurnCalls): CallRunner => {
   const callReview = gate.callReview ?? alwaysAskReview;
   const turnGate = { ...gate, callReview };
@@ -146,7 +204,10 @@ export const callRunnerOf = ({
     );
   };
 
-  const runDecided = ({ modelStepKey, ...call }: TypedCall) => {
+  const runDecidedWith = (
+    { modelStepKey, ...call }: TypedCall,
+    scriptRead?: ScriptReadSink
+  ) => {
     const tool = toolNamed(tools, call.toolName);
     if (tool === undefined) {
       return Effect.fail(new ToolFailed({ message: toolNotInTurnReason }));
@@ -167,10 +228,17 @@ export const callRunnerOf = ({
     }
     return tool.runAllowed(
       decision,
-      { input: call.input, toolCallId: call.toolCallId, modelStepKey },
+      {
+        input: call.input,
+        toolCallId: call.toolCallId,
+        modelStepKey,
+        ...(scriptRead === undefined ? {} : { scriptRead }),
+      },
       runObserversOf(call.toolName, turnGate, nestedCalls)
     );
   };
+
+  const runDecided = (call: TypedCall) => runDecidedWith(call);
 
   const run = Effect.fnUntraced(function* run(call: TypedCall) {
     const tool = toolNamed(tools, call.toolName);
@@ -195,13 +263,71 @@ export const callRunnerOf = ({
     return { _tag: "Ran", output } satisfies CallOutcome;
   });
 
+  const runRead = Effect.fnUntraced(function* runRead(
+    call: TypedCall
+  ): Effect.fn.Return<ReadCallOutcome> {
+    const tool = toolNamed(tools, call.toolName);
+    if (tool === undefined) {
+      return refusedRead("not_in_turn");
+    }
+    const chosen = yield* chosenReadOf(tool, call.input).pipe(Effect.result);
+    if (chosen._tag === "Failure") {
+      return refusedRead(chosen.failure);
+    }
+    const input = chosen.success;
+    const chosenCall = { tool, input };
+    if (tool.callClassOf(input) !== "Read") {
+      return refusedRead("make_it_an_intent", chosenCall);
+    }
+    const decidedCall = { ...call, input };
+    const decision = yield* decisionOf(decidedCall);
+    if (Option.isNone(decision)) {
+      return refusedRead("not_in_turn", chosenCall);
+    }
+    const settled = decision.value;
+    if (settled._tag === "Deny") {
+      return refusedRead(settled.code, chosenCall, settled._tag);
+    }
+    if (settled._tag === "AskOwner") {
+      return { _tag: "NeedsOwner", call: chosenCall, decision: settled._tag };
+    }
+    let result: ToolReadResult | undefined;
+    const ran = yield* runDecidedWith(decidedCall, {
+      keep: (kept) => {
+        result = kept;
+      },
+    }).pipe(Effect.result);
+    if (ran._tag === "Failure") {
+      return ran.failure.unconfirmed === true
+        ? { _tag: "Failed", call: chosenCall, decision: settled._tag }
+        : refusedRead("tool_refused", chosenCall, settled._tag);
+    }
+    gate.trust.readToolResults([
+      {
+        toolCallId: call.toolCallId,
+        toolName: call.toolName,
+        input,
+        output: ran.success,
+      },
+    ]);
+    return {
+      _tag: "Ran",
+      call: chosenCall,
+      decision: settled._tag,
+      output: ran.success,
+      result,
+    };
+  });
+
   const nestedCalls: NestedCalls = {
     holds: (toolName) => toolNamed(tools, toolName) !== undefined,
     run,
+    runRead,
     readResult: (result) => gate.trust.readToolResults([result]),
+    deadlineAtMillis,
   };
 
-  return { decisionOf, runDecided, run };
+  return { decisionOf, runDecided, run, runRead };
 };
 
 export interface TappedCall {

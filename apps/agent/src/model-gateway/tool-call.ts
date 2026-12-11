@@ -5,6 +5,7 @@ import type {
 } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { NestedCalls } from "./call-runner.ts";
+import type { ScriptReadSink } from "./script-read.ts";
 
 export interface QuestionTurn {
   readonly turnEventId: string;
@@ -37,4 +38,5 @@ export interface ToolCall {
   readonly ownerApproval: OwnerApproval | undefined;
   readonly granted?: true;
   readonly nestedCalls?: NestedCalls;
+  readonly scriptRead?: ScriptReadSink;
 }

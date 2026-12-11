@@ -1,23 +1,24 @@
 # Code mode
 
-The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), and Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) and of [#886](https://github.com/kacperborowieckb/billy/issues/886) updates it.
+The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)), and Script reads of MCP services in an Owner message Turn ([#888](https://github.com/kacperborowieckb/billy/issues/888)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) and of [#886](https://github.com/kacperborowieckb/billy/issues/886) updates it.
 
 ## Parts
 
 - **Script runner** (`script-runner.ts`): the Effect service `ScriptRunner`. It runs a Script on Worker Loader (binding `SCRIPT_LOADER`) with `globalOutbound: null`, `limits: { cpuMs, subRequests }`, and the pinned compatibility date `2026-11-13`, and calls the Script entry over RPC once for each run. It has two paths:
   - **`load()`**: a run with no stable id starts a new Dynamic Worker. `run_script` uses this path.
   - **`get()`**: a run with a stable id uses the Dynamic Worker of that id, which Cloudflare can keep for a later run. The caller gives one id only to the same Script and limits. The Trigger check uses it ([Triggers](triggers.md#check)).
-- **Data of a run.** The read binding, `today`, and `timeZone` are the argument of the call on both paths. The Dynamic Worker has no `env`, because `get()` keeps the first one.
+- **Data of a run.** The read binding, `today`, `timeZone`, and in a Turn with a deadline the read RPC target are the argument of the call on both paths. The Dynamic Worker has no `env`, because `get()` keeps the first one.
 - **Read binding** (`source-snapshot.ts`): the `WorkerEntrypoint` `SourceSnapshot`, a top-level export of the Worker. Its `props` hold the frozen rows of one run. The Personal Agent makes it with `ctx.exports.SourceSnapshot({ props })`.
 - **Word search** (`word-search.ts`): `matchesWholeWords`, the `search` of Notes and File extracts.
 - **Snapshot read** (`script-sources.ts`): reads the frozen rows of the declared sources before the run, counts them, and hashes them.
 - **The tool** (`run-script-tool.ts`, fixed text in `script-api.ts`): `run_script`.
 - **Intents** (`script-intents.ts`): runs the Intents of a run through the Call Runner, in order.
+- **Script reads** (`script-reads.ts`, the RPC target in `script-read-target.ts`): gives each `api.call` of a run to the decide-only read of the Call Runner (`runRead`) and keeps its Trace record.
 
 ## The Script
 
 - A Script is plain JavaScript with no types, no import, and no export. It declares `async function run(api)` and returns `{ values }`, with `intents` or not. Code adds `export default run` and an entry module that builds a frozen `api` over the read binding of the call.
-- The `api` has `today` and `timeZone` (of the Owner, UTC when unknown), `trackers()`, `entries(trackerId, range?)`, `dayStates(trackerId, range?)`, `notes(filter?)`, `fileExtracts(filter?)`, and `journal(filter?)`. Each call is one binding RPC call, so `subRequests` bounds the read calls of a run. A Tracker or a source that the Script did not declare gives an error.
+- The `api` has `today` and `timeZone` (of the Owner, UTC when unknown), `trackers()`, `entries(trackerId, range?)`, `dayStates(trackerId, range?)`, `notes(filter?)`, `fileExtracts(filter?)`, `journal(filter?)`, and `call(tool, input)` ([Script reads](#script-reads)). Each call is one binding RPC call, so `subRequests` bounds the read calls of a run. A Tracker or a source that the Script did not declare gives an error.
 - **Outcome.** The runner decodes the result with Effect Schema as either `{ values: Json, intents?: { tool, input }[] }` or `{ noData: { kind, trackerIds } }`, with no other key, and checks that its JSON is at most `scriptResultMaxBytes`. A refusal has no Intents.
 - **Typed refusal.** `noData` says that the data for the question is not there. A refusal has no values. Its kinds are `no_tracker` (no Tracker holds what the question asks) and `before_first_entry` (the question asks about a period before the first entry of a Tracker). Its `trackerIds` must be declared sources, else the run is `invalid_outcome`, so a refusal never carries other text. The tool text tells the model to return `noData` each time it would say that it has no data, to tell the Owner with no number, and to run no other Script for that question.
 
@@ -25,7 +26,7 @@ The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.
 
 - A failed run gives `ScriptFailed` with one kind: `network_blocked`, `cpu_limit`, `subrequest_limit`, `timed_out`, `script_threw`, or `invalid_outcome`. It is not a Turn failure kind: the Turn goes on.
 - The runtime gives no error codes. `failureKindOfMessage` maps the message text: "not permitted to access the internet" (from `fetch()` and from `connect()` of `cloudflare:sockets`) is `network_blocked`, "exceeded CPU time limit" is `cpu_limit`, "Too many subrequests" is `subrequest_limit`, and any other thrown error is `script_threw`.
-- `timed_out` comes from a wall timeout of `scriptWallMillis`. It stops only a Script that waits. A CPU loop blocks the Personal Agent until `cpuMs` stops it, about `cpuMs` plus 2 s in production.
+- `timed_out` comes from a wall timeout: the Turn deadline for a run in a Turn with a deadline (the Owner message Turn), else `scriptWallMillis` (a Trigger check, and a Job Turn until [#890](https://github.com/kacperborowieckb/billy/issues/890)). It stops only a Script that waits. A CPU loop blocks the Personal Agent until `cpuMs` stops it, about `cpuMs` plus 2 s in production.
 - `invalid_outcome` is a result of the wrong shape or size, a result with both `values` and `noData`, a refusal that names a Tracker that the sources do not declare, or more than `maxIntentsPerRun` Intents. No Intent of an `invalid_outcome` run runs.
 - The model gets each failure as a tool error with the kind and what to change, so it can write the Script again. A failed `untrusted` run instead gives a normal result with `failed`, the same text inside the Untrusted Content marker, because a thrown message can hold row text and only a normal result makes the Turn `untrusted`.
 
@@ -37,7 +38,7 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 | --- | --- | --- |
 | `scriptCpuMillis` | 50 | CPU time of one run (`cpuMs`) |
 | `scriptReadCalls` | 50 | binding RPC calls of one run (`subRequests`) |
-| `scriptWallMillis` | 2000 | wall time of a Script that waits |
+| `scriptWallMillis` | 2000 | wall time of a Script that waits, in a run with no Turn deadline |
 | `scriptResultMaxBytes` | 32768 | the encoded outcome |
 | `scriptSnapshotMaxRows` | 10000 | rows of all snapshots of one run |
 | `maxScriptRunsPerTurn` | 4 | runs of one tool set (one reply) |
@@ -82,14 +83,19 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 
 ## Script reads
 
-Accepted in [decision 0112](../decisions/0112-composed-reads.md), not built. The tickets of [#886](https://github.com/kacperborowieckb/billy/issues/886) build it, and each one moves its rules from this section to the sections above.
+Decided in [decision 0112](../decisions/0112-composed-reads.md). This section holds what is built: reads of MCP services in an Owner message Turn ([#888](https://github.com/kacperborowieckb/billy/issues/888)).
 
-- **`api.call(tool, input)`.** A Script in an Owner message Turn or a Job Turn reads with `call_mcp_tool` (call class `Read` only), `search_web`, and `read_page`. Each other tool, and a `call_mcp_tool` call of another class, gives `refused` with the reason "make it an Intent", and nothing runs. The Trigger condition Script and Side Sessions get no `api.call`.
-- **One gate path.** The Personal Agent gives the Script one RPC target in the call argument. Each call goes through the Call Runner in a mode that decides and never asks: the live gate decision of the same model call, with no Pending Approval and no card.
-- **Outcome to the Script**, a value and never a thrown error: `{ status: "ok", text, data }`, `{ status: "needs_owner" }`, `{ status: "refused", reason }`, or `{ status: "failed", kind }`. In a Job Turn a call that would make a job card gives `needs_owner`, and a call that the Job Turn denies (a `read_page` with a URL that is not found after outside text) gives `refused`.
-- **Taint.** The first outside result sets `readOutsideText` for the run and the Turn at once. The destination that gave it is a Source Connection, except after a bounded read. A URL in a `search_web` or `read_page` result is a Found URL of the run. A run with an outside result is `untrusted`.
-- **Limits.** No new limit: `scriptReadCalls` counts each `api.call`, and Usage rows count against the Owner Cost Limit. A run in an Owner message Turn or a Job Turn waits until the Turn deadline, not `scriptWallMillis`. A Trigger check keeps `scriptWallMillis`.
-- **Records.** Usage and the Journal get the same rows as the model call. The Trace keeps the tool, destination, Bounded arguments, gate decision, status, size, and a hash of the result, and no result text. There is no new store.
+- **`api.call(tool, input)`.** In a Turn with a deadline, a Script reads a connected service with `api.call("call_mcp_tool", input)`, the same input as the model call. Only a call of class `Read` runs. Each other tool, and a `call_mcp_tool` call of another class, gives `refused` with the reason `make_it_an_intent`, and nothing runs.
+- **RPC target.** The Personal Agent gives the Script one RPC target for the run in the call argument (`ScriptReadTarget`). The Dynamic Worker keeps `globalOutbound: null` and no `env`. With no RPC target (a Trigger check, a Job Turn until #890), `api.call` gives `refused` with `not_in_turn`.
+- **One gate path, decide only.** Each read goes to `runRead` of the Call Runner of the Turn: the input decode, the chosen input, the same settled decision as the same model call (value source, Grant, review), the run, the Journal Entry, and the ids that code read. A decision that would ask the Owner gives `needs_owner` and makes no Pending Approval and no card. A Deny gives `refused` with its deny code. A Script read is not stored in the Conversation, and it makes no connect button and no server-question card.
+- **Outcome to the Script**, a value and never a thrown error:
+  - `{ status: "ok", text, data }`: the full result text, and the structured result or the parsed JSON of the text, else `null` (the shape of `api.readResult` of a Trigger).
+  - `{ status: "needs_owner" }`: the gate would ask the Owner, or the service asks the Owner a question.
+  - `{ status: "refused", reason }`: `make_it_an_intent`, `not_in_turn`, `invalid_input`, `tool_refused` (the tool refused the call, for example a changed tool definition), or a deny code.
+  - `{ status: "failed", kind }`: `timed_out`, `failed`, `not_connected`, `needs_sign_in`, `insufficient_scope`, `input_unsupported`, or `service_error`.
+- **Taint at once.** Code gives each read result to the Turn trust right after the read, so the next read of the same run is decided with `readOutsideText` and the Source Connections. A Connection that gave a result is a Source Connection, except after a bounded read. When the snapshot of the run is `untrusted`, code marks the Turn trust before the first read. A run with any outside result is `untrusted`: its values go inside the Untrusted Content marker, and its Intents are decided with that Turn trust. Ids of a read result count as ids that code read.
+- **Wall time.** A run in a Turn with a deadline waits until the Turn deadline, not `scriptWallMillis`. `scriptReadCalls` counts each `api.call`.
+- **Not built yet.** `search_web` and `read_page` through `api.call` with the Found URL rule ([#889](https://github.com/kacperborowieckb/billy/issues/889)); `api.call` in the Job Turn ([#890](https://github.com/kacperborowieckb/billy/issues/890)); Real Instance proof and smoke Eval Cases ([#891](https://github.com/kacperborowieckb/billy/issues/891)).
 
 ## Usage and the Owner Cost Limit
 
@@ -114,7 +120,8 @@ Code records the miss kinds of [0107](../decisions/0107-code-mode-and-read-only-
 ## Trace
 
 - The Trace of the Turn keeps, on the tool call of each run, `scriptRun`: the Script, the declared sources, the row ids (Trackers and entries), the row count, the snapshot hash, the outcome, the Script failure kind and message, the limits used, the Trust Level, the run time, and the Intents (call id, tool, input, outcome, reason, and Pending Approval id). It copies no rows. Retention follows `traceRetentionDays` with the Trace.
-- The Trace skeleton shows only the `run_script` call, its Script failure kind (`scriptFailure`), and its Intent outcomes (`intentOutcomes`), with no Script, input, or result.
+- For each Script read, `scriptRun.reads` keeps the call id, the tool, the destination (the catalog id), the stored input by the Stub rule of the tool (Bounded arguments only), the gate decision, the status, the reason code or failure kind, the size in bytes, and the SHA-256 of the result text. It keeps no result text and no free-text argument.
+- The Trace skeleton shows only the `run_script` call, its Script failure kind (`scriptFailure`), its Intent outcomes (`intentOutcomes`), and the tool names of its reads (`scriptReadTools`), with no Script, input, or result.
 - A reset during the Turn loses the `scriptRun` record of the runs before it; the stored tool call stays.
 
 ## Storage and Forget
@@ -129,7 +136,10 @@ Code records the miss kinds of [0107](../decisions/0107-code-mode-and-read-only-
 
 ## Known limits
 
-- The tool calls of the Trace are the calls of the model: an Intent is in the Trace only inside the `scriptRun` of its `run_script` call.
+- The tool calls of the Trace are the calls of the model: an Intent or a Script read is in the Trace only inside the `scriptRun` of its `run_script` call.
+- A Script read is not replayable: the hash shows only that a result changed.
+- A read that the Script starts and does not wait for can end after the run, and then its Trace record is not kept. Its Journal Entry and its taint of the Turn stay.
+- The Turn deadline is shared: a Script that waits for slow reads leaves less time for the rest of the Turn.
 - Taint is by snapshot, not by the rows that the Script returned: one forwarded Note makes each run over Notes `untrusted`.
 - `maxScriptRunsPerTurn` counts the runs of one tool set. A restart of the Turn keeps the count; an Approval answer builds a new tool set.
 

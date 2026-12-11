@@ -45,6 +45,7 @@ export type WorkCall = Pick<
   | "granted"
   | "nestedCalls"
   | "modelStepKey"
+  | "scriptRead"
 >;
 
 export interface RecordedToolServices {
@@ -291,6 +292,14 @@ export const recordedTool = <
         input,
         { toolCallId, modelStepKey, ...workCall }
       ) {
+        if (workCall.scriptRead !== undefined) {
+          return yield* recordedWorkOf(definition, input, {
+            ...workCall,
+            toolCallId,
+            modelStepKey,
+            keepTargetLabel: () => Effect.void,
+          });
+        }
         yield* progress.markModelStep(eventId, modelStepKey);
         const call = {
           eventId,
