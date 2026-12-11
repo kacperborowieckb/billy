@@ -48,6 +48,7 @@ export interface GatedCall {
   readonly isFoundUrl: (url: string) => boolean;
   readonly approvalMode: ApprovalMode;
   readonly ownerWords?: string | undefined;
+  readonly runWithoutOwnerWords?: boolean;
 }
 
 export type SettledGateDecision =
@@ -294,10 +295,19 @@ const writesOutside = (
   callClass !== "Blocked" &&
   tool.outsideDestinationsOf(input).length > 0;
 
-const unattendedOutsideWriteDecision = ({
-  approvalMode,
-}: GatedCall): SettledGateDecision =>
-  approvalMode === "Propose" ? askOwner : blocked;
+const unattendedOutsideWriteDecision = (
+  call: GatedCall,
+  callClass: CallClass
+): GateDecision => {
+  if (call.approvalMode !== "Propose") {
+    return blocked;
+  }
+  return call.runWithoutOwnerWords === true &&
+    callClass === "Undoable" &&
+    !sendsOutsideTextElsewhere(call)
+    ? writeCallDecision(call)
+    : askOwner;
+};
 
 const untrustedDataElsewhereDecision = (
   { tool, input, approvalMode }: GatedCall,
@@ -348,7 +358,7 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   }
   const callClass = call.tool.callClassOf(call.input);
   if (call.approvalMode !== "AskOwner" && writesOutside(call, callClass)) {
-    return unattendedOutsideWriteDecision(call);
+    return unattendedOutsideWriteDecision(call, callClass);
   }
   const readUrlDecision = readUrlDecisionOf(call, callClass);
   if (readUrlDecision !== undefined) {
@@ -361,7 +371,7 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
 };
 
 export const standingInstructionWithoutTapReason =
-  "Every change of this run waits for the Owner's tap, and a tap cannot give the words of a Standing Instruction, such as the prompt of a Scheduled Task or a follow-up. This call did not run and does not wait. Do not call it again. Say in your result what you would set up.";
+  "This run has no words of the Owner, and a tap cannot give the words of a Standing Instruction, such as the prompt of a Scheduled Task or a follow-up. This call did not run and does not wait. Do not call it again. Say in your result what you would set up.";
 
 const standingInstructionWithoutTap: SettledGateDecision = {
   _tag: "Deny",
@@ -369,7 +379,7 @@ const standingInstructionWithoutTap: SettledGateDecision = {
   code: "outside_instruction",
 };
 
-export const askedForEveryChange = (
+export const askedForEachLastingChange = (
   { tool, input }: Pick<GatedCall, "tool" | "input">,
   decision: GateDecision
 ): GateDecision => {
@@ -381,7 +391,8 @@ export const askedForEveryChange = (
     callClass === "Read" ||
     callClass === "Blocked" ||
     decision._tag === "Deny" ||
-    decision._tag === "AskOwner"
+    decision._tag === "AskOwner" ||
+    decision._tag === "RunUndoableChange"
   ) {
     return decision;
   }

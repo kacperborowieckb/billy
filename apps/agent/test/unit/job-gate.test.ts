@@ -84,14 +84,14 @@ const reviewWithLiveGrant: CallReview = {
   admitGrant: () => Effect.succeed(true),
 };
 
-const statusesOf = (everyChangeWaitsForTap: boolean) => {
+const statusesOf = (eachLastingChangeWaitsForTap: boolean) => {
   const host = inProcessToolHost({
     tools,
     turnGate: {
       trust: trustedRunWithOwnerWords,
       approvalMode: "AskOwner",
       callReview: reviewWithLiveGrant,
-      everyChangeWaitsForTap,
+      eachLastingChangeWaitsForTap,
     },
   });
   return Effect.runPromise(
@@ -112,8 +112,8 @@ const statusesOf = (everyChangeWaitsForTap: boolean) => {
   );
 };
 
-describe("the gate of a run in which every change waits for a tap", () => {
-  it("asks the Owner for each change that a live Grant and Owner words would let run, refuses a Standing Instruction, and keeps reads and blocked calls as they are", async () => {
+describe("the gate of a run in which each lasting change waits for a tap", () => {
+  it("runs an Undoable change, asks the Owner for a Lasting change that a live Grant and Owner words would let run, refuses a Standing Instruction, and keeps reads and blocked calls as they are", async () => {
     expect(await statusesOf(false)).toEqual({
       read_tool: "not-applicable",
       undoable_tool: "not-applicable",
@@ -123,7 +123,7 @@ describe("the gate of a run in which every change waits for a tap", () => {
     });
     expect(await statusesOf(true)).toEqual({
       read_tool: "not-applicable",
-      undoable_tool: "user-approval",
+      undoable_tool: "not-applicable",
       lasting_tool: "user-approval",
       instruction_tool: "denied",
       blocked_tool: "denied",

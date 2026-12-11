@@ -44,7 +44,6 @@ import {
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
-import { readCallsOnly } from "./read-calls-only.ts";
 import { saveJobFileTool, saveJobFileToolName } from "./save-job-file-tool.ts";
 
 export const keepWorkingToolName = "keep_working";
@@ -159,9 +158,7 @@ const outsideReadToolsOf = (
     [searchWebToolName]: searchWebTool(services, eventId),
     [readPageToolName]: readPageTool(services, eventId, "Deny"),
     [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),
-    [callMcpToolToolName]: readCallsOnly(
-      callMcpToolTool(mcpServices, eventId, "SideSession")
-    ),
+    [callMcpToolToolName]: callMcpToolTool(mcpServices, eventId, "SideSession"),
   };
 };
 

@@ -12,19 +12,31 @@ import {
   appChannelName,
   appConversationId,
 } from "../channels/app/mobile-channel.ts";
-import { jobStopOfferOf, keepGoingOfferOf } from "../channels/undo-offer.ts";
+import {
+  isSettledOffer,
+  jobStopOfferOf,
+  keepGoingOfferOf,
+  textWithUndoneLines,
+} from "../channels/undo-offer.ts";
+import type { ShownUndoOffer } from "../channels/undo-offer.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
 import { ownerChat } from "../personal-agent/owner-chat.ts";
 import { quietUntil } from "../personal-agent/remind-due-approvals.ts";
+import {
+  shownOfferOf,
+  showWhenSettled,
+} from "../personal-agent/settled-offers.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
+import { undoOffersOf } from "../receipt/undo-offers-of.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
 import { jobRetryMinutes } from "./job-alarm.ts";
+import { decodeJobReceipt } from "./job-receipt.ts";
 
 const retryInterval = { minutes: jobRetryMinutes } as const;
 
@@ -102,15 +114,20 @@ const draftsToSend = Effect.fnUntraced(function* draftsToSend(
 const approvalRequestOfRow = (approval: PendingApproval) =>
   approvalRequestOf(draftApprovalOf(approval));
 
-const keepGoingDeliveryOf = Effect.fnUntraced(function* keepGoingDeliveryOf(
+interface OffersMessage {
+  readonly messageId: string;
+  readonly text: string;
+  readonly offers: readonly ShownUndoOffer[];
+}
+
+const offersDeliveryOf = Effect.fnUntraced(function* offersDeliveryOf(
   { channel, conversationId }: OwnerChat,
-  { messageId, jobId, text }: JobMessageRow
+  { messageId, text, offers }: OffersMessage
 ) {
-  const offers = [keepGoingOfferOf(jobId), jobStopOfferOf(jobId)];
   const sent = yield* channel.send({
     conversationId,
     text,
-    undoOffers: offers,
+    ...(offers.length === 0 ? {} : { undoOffers: offers }),
   });
   if (sent._tag !== "Confirmed") {
     return sent;
@@ -121,15 +138,53 @@ const keepGoingDeliveryOf = Effect.fnUntraced(function* keepGoingDeliveryOf(
     recordSent:
       sent.undoMessages === undefined
         ? Effect.void
-        : undoMessages.record({
-            eventId: messageId,
-            conversationIdOf: (name) =>
-              name === appChannelName ? appConversationId : conversationId,
-            messages: sent.undoMessages,
-            text,
-            offers,
-          }),
+        : undoMessages
+            .record({
+              eventId: messageId,
+              conversationIdOf: (name) =>
+                name === appChannelName ? appConversationId : conversationId,
+              messages: sent.undoMessages,
+              text,
+              offers,
+            })
+            .pipe(
+              Effect.andThen(
+                Effect.forEach(
+                  offers.filter((offer) => !isSettledOffer(offer)),
+                  ({ receiptItemId }) => showWhenSettled(receiptItemId),
+                  { discard: true }
+                )
+              )
+            ),
   } as const;
+});
+
+const keepGoingDeliveryOf = (chat: OwnerChat, message: JobMessageRow) =>
+  offersDeliveryOf(chat, {
+    messageId: message.messageId,
+    text: message.text,
+    offers: [keepGoingOfferOf(message.jobId), jobStopOfferOf(message.jobId)],
+  });
+
+const receiptDeliveryOf = Effect.fnUntraced(function* receiptDeliveryOf(
+  chat: OwnerChat,
+  message: JobMessageRow
+) {
+  const jobReceipt = decodeJobReceipt(message.receipt);
+  const offers = Option.isNone(jobReceipt)
+    ? []
+    : yield* Effect.forEach(
+        yield* undoOffersOf(
+          jobReceipt.value.eventId,
+          Option.some(jobReceipt.value.receipt)
+        ),
+        shownOfferOf
+      );
+  return yield* offersDeliveryOf(chat, {
+    messageId: message.messageId,
+    text: textWithUndoneLines(message.text, offers),
+    offers,
+  });
 });
 
 const deliveryOf = Effect.fnUntraced(function* deliveryOf(
@@ -138,6 +193,9 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
 ) {
   if (message.kind === "keep_going") {
     return yield* keepGoingDeliveryOf(chat, message);
+  }
+  if (message.kind === "receipt") {
+    return yield* receiptDeliveryOf(chat, message);
   }
   const { channel, conversationId } = chat;
   const { text, approvalsEventId } = message;

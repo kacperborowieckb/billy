@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
@@ -24,17 +25,30 @@ const quotedGoalOf = ({ startContext }: Pick<BackgroundJob, "startContext">) =>
 const stepsText = (steps: number) =>
   steps === 1 ? "1 step" : `${steps} steps`;
 
-const changesText = (doneCalls: readonly JobCall[]) =>
-  doneCalls.length === 0
-    ? "I changed nothing."
-    : [
-        "I made only the changes that you approved:",
-        ...doneCalls.map(({ summary }) => `- ${summary}`),
-      ].join("\n");
+export const changesWithReceiptsText =
+  "The changes that I made with no tap are in my messages with Undo buttons.";
+
+const approvedChangesText = (doneCalls: readonly JobCall[]) =>
+  [
+    "I made these changes that you approved:",
+    ...doneCalls.map(({ summary }) => `- ${summary}`),
+  ].join("\n");
+
+const changesText = (
+  doneCalls: readonly JobCall[],
+  untappedChanges: number
+) => {
+  const parts = [
+    ...(untappedChanges > 0 ? [changesWithReceiptsText] : []),
+    ...(doneCalls.length > 0 ? [approvedChangesText(doneCalls)] : []),
+  ];
+  return parts.length === 0 ? "I changed nothing." : parts.join(" ");
+};
 
 export const failedJobText = (
   job: Pick<BackgroundJob, "startContext" | "stepsDone">,
-  calls: readonly JobCall[]
+  calls: readonly JobCall[],
+  untappedChanges: number
 ) => {
   const goal = quotedGoalOf(job);
   return [
@@ -42,7 +56,10 @@ export const failedJobText = (
       ? "I could not finish the work that you asked for."
       : `I could not finish the work that you asked for: "${goal}".`,
     `I did ${stepsText(job.stepsDone)} of it, but I did not get to the result, so I have no result to send.`,
-    changesText(calls.filter(({ outcome }) => outcome === "done")),
+    changesText(
+      calls.filter(({ outcome }) => outcome === "done"),
+      untappedChanges
+    ),
   ].join(" ");
 };
 
@@ -57,9 +74,12 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   const { stepsDone } = job.value;
   yield* dropDraftsOf(jobTurnEventIdOf(jobId, stepsDone + 1));
   const calls = yield* callsOfJob(jobId, stepsDone);
+  const untappedChanges = (yield* (yield* TurnProgress).outsideChangesFor(
+    jobId
+  )).length;
   return yield* jobs.recordFailed(jobId, (failed) => ({
     kind: "failure",
-    text: failedJobText(failed, calls),
+    text: failedJobText(failed, calls, untappedChanges),
   }));
 });
 

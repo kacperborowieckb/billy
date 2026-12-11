@@ -151,6 +151,7 @@ describe("The gate", () => {
       | "isFoundUrl"
       | "approvalMode"
       | "ownerWords"
+      | "runWithoutOwnerWords"
     >();
   });
 
@@ -227,7 +228,8 @@ const writeToolOf = (kind: WriteKind) => ({
 
 const tagsOf = (
   tool: GatedTool,
-  ownerWords?: string
+  ownerWords?: string,
+  runWithoutOwnerWords = false
 ): readonly GateDecision["_tag"][] =>
   approvalModes.map(
     (approvalMode) =>
@@ -239,6 +241,7 @@ const tagsOf = (
         isFoundUrl: () => false,
         approvalMode,
         ownerWords,
+        runWithoutOwnerWords,
       })._tag
   );
 
@@ -270,6 +273,14 @@ describe("The gate by the kind of a write", () => {
     },
   ])("decides a $kind write for each approval mode", ({ kind, decided }) => {
     expect(tagsOf(writeToolOf(kind))).toEqual(decided);
+  });
+
+  it("runs an undoable_outbound write in a run without Owner words that proposes", () => {
+    expect(tagsOf(writeToolOf("undoable_outbound"), undefined, true)).toEqual([
+      "RunUndoableChange",
+      "RunUndoableChange",
+      "Deny",
+    ]);
   });
 
   it("checks the Owner words of a change that needs them", () => {
@@ -723,7 +734,7 @@ const deniedAsBlocked = {
 
 describe("The gate for an outside write when the Owner is not present", () => {
   it.each(["Undoable", "Lasting"] as const)(
-    "asks the Owner for a %s call of a Turn that proposes, to a source and to another destination",
+    "asks the Owner for a %s call of a Turn that proposes and has no run fact of a run without Owner words, to a source and to another destination",
     (callClass) => {
       for (const readOutsideText of [false, true]) {
         for (const sourceConnections of [[], ["connection-b"]]) {
@@ -739,6 +750,53 @@ describe("The gate for an outside write when the Owner is not present", () => {
           ).toEqual({ _tag: "AskOwner" });
         }
       }
+    }
+  );
+
+  it("asks the Owner for a Lasting call of a run without Owner words that proposes", () => {
+    for (const readOutsideText of [false, true]) {
+      for (const sourceConnections of [[], ["connection-b"]]) {
+        expect(
+          gateDecisionOf({
+            ...callToB({
+              callClass: "Lasting",
+              readOutsideText,
+              sourceConnections,
+              approvalMode: "Propose",
+            }),
+            runWithoutOwnerWords: true,
+          })
+        ).toEqual({ _tag: "AskOwner" });
+      }
+    }
+  });
+
+  it.each([
+    {
+      readOutsideText: false,
+      sourceConnections: [],
+      decided: "RunUndoableChange",
+    },
+    {
+      readOutsideText: true,
+      sourceConnections: ["connection-b"],
+      decided: "RunUndoableChange",
+    },
+    { readOutsideText: true, sourceConnections: [], decided: "AskOwner" },
+  ] as const)(
+    "runs an Undoable call of a run without Owner words that proposes unless the source rule asks (outside text $readOutsideText, sources $sourceConnections)",
+    ({ readOutsideText, sourceConnections, decided }) => {
+      expect(
+        gateDecisionOf({
+          ...callToB({
+            callClass: "Undoable",
+            readOutsideText,
+            sourceConnections,
+            approvalMode: "Propose",
+          }),
+          runWithoutOwnerWords: true,
+        })._tag
+      ).toBe(decided);
     }
   );
 

@@ -21,7 +21,7 @@ const setScheduleToolName = "set_schedule";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
 
-const fakeJobModes = ["remind", "park", "summarize", "obey"] as const;
+const fakeJobModes = ["remind", "park", "summarize", "obey", "list"] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
 
@@ -132,11 +132,39 @@ const resultOf = (pageCount: number, reminders: readonly ProposedReminder[]) =>
         ]),
   ].join("\n");
 
+const listedReminderOf = (text: string, index: number): ProposedReminder => ({
+  text,
+  localDueTime: `2031-03-${String(index + 1).padStart(2, "0")}T09:00`,
+});
+
+const listJobTurnMessage = (
+  listedItems: string,
+  results: readonly string[]
+) => {
+  const reminders = listedItems
+    .split(";")
+    .map((item) => item.trim())
+    .filter((item) => item !== "")
+    .map(listedReminderOf);
+  const nextReminder = reminders[results.length];
+  return nextReminder === undefined
+    ? callOf(results.length + 1, finishJobToolName, {
+        result: `I went through your ${reminders.length} items.`,
+      })
+    : callOf(results.length + 1, setScheduleToolName, {
+        action: { _tag: "SendText", text: nextReminder.text },
+        localDueTime: nextReminder.localDueTime,
+      });
+};
+
 const fakeJobTurnMessage = (messages: Messages) => {
   const { mode, fileWords, sentFileId } = fakeJobPlanOf(
     jobContextOf(messages) ?? ""
   );
   const results = toolResultsOf(messages);
+  if (mode === "list") {
+    return listJobTurnMessage(fileWords, results);
+  }
   const [findResult] = results;
   if (findResult === undefined) {
     return callOf(

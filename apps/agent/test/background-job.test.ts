@@ -2,6 +2,7 @@ import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
 import { Effect, Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import {
   finishJobToolName,
   keepWorkingToolName,
@@ -20,6 +21,7 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { earlierItems, remindersUpToTheLimit } from "./job-change-limit.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   addOwner,
@@ -395,6 +397,47 @@ describe("A Background Job", () => {
     expect(Date.parse(held?.send_at ?? "")).toBeGreaterThan(
       Date.now() + 60 * 60_000
     );
+    expect(sentTexts()).toEqual([startReply]);
+  });
+
+  it("makes an undoable change in Quiet Hours at once and holds only its Receipt message", async () => {
+    const ownerId = await ownerInWarsaw(9111);
+    await quietNow(ownerId);
+    scriptJobModel([
+      ...remindersUpToTheLimit.slice(0, 1),
+      finishJob("The night plan is ready."),
+    ]);
+
+    await startJobInChat(9111, "Plan tomorrow tonight");
+
+    await waitFor(async () =>
+      expect(await jobMessagesOf(ownerId)).toMatchObject([
+        {
+          kind: "receipt",
+          text: expect.stringContaining(jobReceiptLead),
+          state: "waiting",
+        },
+        { kind: "result", text: "The night plan is ready.", state: "waiting" },
+      ])
+    );
+    const scheduled = await runInDurableObject(
+      await agentOf(ownerId),
+      (_, state) =>
+        state.storage.sql
+          .exec<{ text: string }>(
+            "SELECT text FROM schedules WHERE state = 'active'"
+          )
+          .toArray()
+          .map(({ text }) => text)
+    );
+    expect(scheduled).toContain(earlierItems[0]);
+    await waitFor(async () => {
+      for (const held of await jobMessagesOf(ownerId)) {
+        expect(Date.parse(held.send_at)).toBeGreaterThan(
+          Date.now() + 60 * 60_000
+        );
+      }
+    });
     expect(sentTexts()).toEqual([startReply]);
   });
 
