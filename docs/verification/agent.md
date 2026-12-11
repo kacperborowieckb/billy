@@ -2613,7 +2613,7 @@ The proof of [#891](https://github.com/kacperborowieckb/billy/issues/891) asks c
 1. `pnpm control owner add --url <Worker URL>`.
 2. Web: `device chat --message "Search the web for reviews of <a product>, read the top 3 review pages, and tell me the price and the score that each review gives."`. The answer comes with no card. `trace --last 1` shows the reads: either one `run_script` call (its reads are in the Trace record), or `search_web` and `read_page` calls of the model.
 3. Notion (needs the sign-in of the repository owner): `device chat --message "Which Notion pages have no summary?"`. Billy sends the Connect button; open its link and sign in to a test Notion workspace with a few pages, some with no summary. Send the question again. The answer names those pages with no card, and `trace --last 1` shows the reads.
-4. `device list`, then `device revoke` for each Device of the run, and `cost-limit --window day --limit 0`.
+4. `device list`, then `device revoke` for each Device of the run, and `cost-limit --window daily --limit 0` and `--window monthly --limit 0`.
 
 ## Auto-review set
 
