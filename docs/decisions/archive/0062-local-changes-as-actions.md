@@ -52,7 +52,7 @@ The Owner expects a button for each change that Billy can offer. One list and on
 
 ## Rollback
 
-No new stored format. A version of 0058 to 0061 can run a stored action of each local tool, because it takes the tools of a tap from the same tool set. It does not expire a Proposal when a Connection is removed. A tap of a stored disconnect then fails while the service is not connected. When the Owner connected the service again before the Proposal expired, the tap disconnects the new Connection.
+No new stored format. A version of 0058 to 0061 can run a stored action of each local tool, because it takes the tools of a tap from the same tool set. It does not expire a Proposal when a Connection is removed. A tap of a stored disconnect then fails while the service is not connected. When the Owner connected the service again before the Proposal expired, the tap disconnects the new Connection. An old offer of a new Note from a Turn with outside text runs without the mark of outside text.
 
 ## Revisit if
 

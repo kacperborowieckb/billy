@@ -34,7 +34,7 @@ One decision of the Owner, such as dropping four old Open Loops, needs one tap. 
 
 ## Rollback
 
-No new stored format. A version before this record can run a stored Proposal with several actions, but its message does not show the state of each action, and its reply Turn does not name the actions that did not run.
+No new stored format. A version before this record can run a stored Proposal with several actions, but its message does not show the state of each action, and its reply Turn does not name the actions that did not run. If one Choice holds two closes of one Open Loop with different reasons, that version also counts the second as done and goes on.
 
 ## Revisit if
 

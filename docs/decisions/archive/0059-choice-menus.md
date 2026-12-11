@@ -33,6 +33,10 @@ The Owner often has more than one good answer, for example "I did it" or "Drop i
 - **A cut or a number on a name that is too long or double**, as for a Server Question. Billy writes the name and can write it again, so code refuses the call.
 - **A table of letters that look the same.** It is never complete. The rule of one alphabet in a word needs no table. It does not find a whole word of another alphabet, or two Latin letters that look the same, for example a capital I and a small L. The code lines and the tap stay the protection.
 
+## Rollback
+
+No new stored format. A version of [0058](0058-choice-proposals.md) can answer a stored Proposal with several Choices, also a Choice with no action. When it edits the message, it writes no "Nothing runs" line under such a Choice. For an `untrusted` Proposal, its Conversation line says that the Owner selected a Choice and does not give the number.
+
 ## Revisit if
 
 - A real model run shows that Billy often gives names that code refuses.
