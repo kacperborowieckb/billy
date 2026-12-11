@@ -7,16 +7,17 @@ import { journalMcpCall } from "./mcp-call-journal.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
-import { mcpInverseArgumentsOf } from "./mcp-inverse.ts";
-import type { InvertedCall } from "./mcp-inverse.ts";
+import { mcpInverseArgumentsOf } from "./mcp-inverse-call.ts";
+import type { InvertedCall } from "./mcp-inverse-call.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import {
   callRefusalOf,
   mcpCallClass,
   pinnedMcpCopyOf,
+  mcpEarlierStateOfCall,
   reconnectInstruction,
-  usableMcpInverseOf,
+  reversibleMcpInverseOf,
 } from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
@@ -46,13 +47,14 @@ const serviceChangeOf = (
   services: McpToolServices,
   { entry, input, outcome }: ServiceWrite
 ): ServiceChange | undefined => {
-  const inverse = usableMcpInverseOf(services, entry, input.tool);
+  const inverse = reversibleMcpInverseOf(services, entry, input);
   if (outcome._tag !== "Result" || outcome.isError || inverse === undefined) {
     return;
   }
   const args = mcpInverseArgumentsOf(inverse, {
     args: (input.arguments ?? {}) as InvertedCall["args"],
     result: outcome,
+    earlier: mcpEarlierStateOfCall(services, input),
   });
   return args === undefined
     ? undefined

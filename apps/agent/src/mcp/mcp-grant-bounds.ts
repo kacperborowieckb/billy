@@ -1,6 +1,12 @@
 import { Option, Predicate, Schema } from "effect";
 
-import type { McpPinnedDefinitionSchema } from "./mcp-inverse.ts";
+import type { McpInverse, McpPinnedDefinitionSchema } from "./mcp-inverse.ts";
+import {
+  mcpResultIdsAt,
+  mcpResultObjectOf,
+  mcpValueAt,
+} from "./mcp-result-path.ts";
+import type { McpResultContent } from "./mcp-result-path.ts";
 
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const maxLabelLength = 32;
@@ -41,6 +47,8 @@ export const McpGrantBoundSchema = Schema.Union([
     kind: Schema.Literal("container"),
     label: BoundLabelSchema,
     lookup: Schema.optionalKey(McpContainerLookupSchema),
+    idFields: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
+    readParent: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     kind: Schema.Literal("timeWindow"),
@@ -69,7 +77,26 @@ interface GrantedTool {
   readonly pinnedDefinition?: typeof McpPinnedDefinitionSchema.Type | undefined;
   readonly grantBounds?: McpGrantBounds | undefined;
   readonly outcome?: McpOutcome | undefined;
+  readonly inverse?: McpInverse | undefined;
 }
+
+const readParentProblemsOf = (declared: string, tool: GrantedTool) =>
+  Object.entries(tool.grantBounds ?? {}).flatMap(([argument, bound]) => {
+    if (bound.kind !== "container") {
+      return [];
+    }
+    if (bound.readParent === true && bound.idFields !== undefined) {
+      return [
+        `${declared} with the container ${argument}, which reads its parent and also names id fields`,
+      ];
+    }
+    return bound.readParent === true &&
+      tool.inverse?.earlierRead?.parent === undefined
+      ? [
+          `${declared} with the container ${argument}, which reads its parent, but no earlier read gives a parent`,
+        ]
+      : [];
+  });
 
 const declaredArgumentsOf = (tool: GrantedTool): ReadonlySet<string> => {
   const properties = tool.pinnedDefinition?.inputSchema["properties"];
@@ -97,6 +124,7 @@ export const mcpGrantProblemsOf = (catalogId: string, tool: GrantedTool) => {
     tool.outcome === undefined
       ? [`${declared}, which has no Outcome declaration`]
       : [];
+  problems.push(...readParentProblemsOf(declared, tool));
   const known = declaredArgumentsOf(tool);
   const named = namedArgumentsOf(grantBounds);
   problems.push(
@@ -138,46 +166,13 @@ export const mcpContainerLookupProblemsOf = (
 
 export type McpOutcomeResult = "confirmed" | "failed" | "unconfirmed";
 
-const resultIdPattern = /^[A-Za-z0-9_@.:-]{1,256}$/u;
-
-const ResultObjectSchema = Schema.Record(Schema.String, Schema.Unknown);
-
-const decodeStructured = Schema.decodeUnknownOption(ResultObjectSchema);
-
-const decodeText = Schema.decodeUnknownOption(
-  Schema.fromJsonString(ResultObjectSchema)
-);
-
-export const valueAt = (content: unknown, path: readonly string[]): unknown => {
-  let value = content;
-  for (const field of path) {
-    if (!(Predicate.isObject(value) && Object.hasOwn(value, field))) {
-      return undefined;
-    }
-    value = (value as Readonly<Record<string, unknown>>)[field];
-  }
-  return value;
-};
-
-const isResultId = (value: unknown) =>
-  (Predicate.isString(value) && resultIdPattern.test(value)) ||
-  (typeof value === "number" && Number.isSafeInteger(value));
-
-export const resultObjectOf = ({
-  text,
-  structured,
-}: Pick<McpEffectResult, "text" | "structured">) =>
-  decodeStructured(structured).pipe(Option.orElse(() => decodeText(text)));
-
-export interface McpEffectResult {
+export interface McpEffectResult extends McpResultContent {
   readonly isError: boolean;
-  readonly text: string;
-  readonly structured: unknown;
 }
 
 export const mcpOutcomeResultOf = (
   outcome: McpOutcome | undefined,
-  { isError, text, structured }: McpEffectResult
+  { isError, ...result }: McpEffectResult
 ): McpOutcomeResult => {
   if (isError) {
     return "failed";
@@ -185,18 +180,18 @@ export const mcpOutcomeResultOf = (
   if (outcome === undefined) {
     return "unconfirmed";
   }
-  const content = resultObjectOf({ text, structured });
+  const content = mcpResultObjectOf(result);
   if (Option.isNone(content)) {
     return "unconfirmed";
   }
   const failure =
     outcome.failure === undefined
       ? undefined
-      : valueAt(content.value, outcome.failure);
+      : mcpValueAt(content.value, outcome.failure);
   if (failure !== undefined && failure !== null && failure !== false) {
     return "failed";
   }
-  return isResultId(valueAt(content.value, outcome.confirmedId))
-    ? "confirmed"
-    : "unconfirmed";
+  return mcpResultIdsAt(content.value, outcome.confirmedId) === undefined
+    ? "unconfirmed"
+    : "confirmed";
 };

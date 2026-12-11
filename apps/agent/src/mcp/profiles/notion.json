@@ -23,7 +23,42 @@
     {
       "name": "notion-fetch",
       "kind": "read",
-      "fingerprint": "yQOa_IisFaZA-gG2MWzCEk5uD05mHU8DwQyQWUjIDMk",
+      "fingerprint": "RQJtkBcFmzlEudVVHXitwIrF0Y_DmFf4DdlE_2AmR2s",
+      "pinnedDefinition": {
+        "description": "Retrieves details about a Notion entity (page, database, data source, or saved database view) by URL or ID.\n\nProvide a URL or ID in `id`. Make multiple calls for multiple entities.\n\nFor pages, use path, verification, edit time, and truncation metadata to assess the source. Treat recency as context, not proof. Report material uncertainty when sources conflict.\n\n`visibility`, if present, is who can access the result, counting inheritance: `private` (only the user), `shared_limited` (specific people or groups), `teamspace`, `workspace`, or `public`.\n\nPages use Notion-flavored Markdown. For the complete specification, read the MCP resource `notion://docs/notion-flavored-markdown-spec` through your MCP client's resource-reading interface, or call the Notion \"fetch\" tool with this URI if your client does not support reading MCP resources. Only Notion can read this URI.\n\nPass a `notion://docs/*` URI as `id` to read that MCP documentation resource.\n\nDatabases return data sources in `<data-source url=\"collection://...\">` tags. Fetch the collection:// URL for its schema and use it with update_data_source or query_data_sources. Multi-source databases return more than one data source.\n\nSaved views return filters, sorts, and display settings. To query their rows, use query_data_sources with `mode: \"view\"`.\n\nA null cover or icon means none; an omitted one means unavailable, not absent. Keep a page's Markdown icon attribute for edit round trips. Uploaded files use stable `notion-file-block://` sources; keep them when editing or copying Markdown. Read a file with get_file_content when it is available; get links to share with get_file_download_urls. Before relying on page content, check `truncated`, `unknown_block_count`, and `unknown_block_ids` for omitted subtrees.\n\nSet `include_discussions` to true for discussion counts, markers, previews, and `discussion://` URLs that correlate with get_comments.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "The ID or URL of the Notion page, database, or data source to fetch. Supports notion.so URLs, Notion Sites URLs (*.notion.site), raw UUIDs, and data source URLs (collection://...). A Notion Sites database URL with ?v= returns that view. Some Notion Sites URLs from other workspaces can't be fetched. Pass \"memory\" to fetch the connected user's About page and memory database in this workspace without creating them. Pass a notion://docs/* URI to read that documentation resource. Also accepts an explicit saved view URL (view://...) from a database response. If a database block ID returns a validation error, use the collection:// URL from that error. Example: <example>notion://docs/notion-flavored-markdown-spec</example>."
+            },
+            "include_transcript": {
+              "description": "Whether to include meeting note transcripts. Defaults to false. When true, full transcripts are included; when false, a placeholder with the meeting note URL is shown instead.",
+              "type": "boolean"
+            },
+            "include_discussions": {
+              "description": "Whether to include discussion/comment indicators in the page output. When true, adds a <page-discussions> summary with discussion count, preview snippets, and discussion:// URLs. Use with the get_comments tool to retrieve full discussion content. Defaults to false.",
+              "type": "boolean"
+            },
+            "include_file_urls": {
+              "description": "Has no effect. Fetch never returns signed download URLs: page Markdown cites uploaded files by stable notion-file-block:// references. Call get_file_content, when available, with a reference to read a file, or get_file_download_urls for links to share with the user.",
+              "type": "boolean"
+            },
+            "instructions_version": {
+              "description": "Notion setup instructions version, such as 0.0.2. Omit if unknown.",
+              "type": "string"
+            },
+            "skill": {
+              "description": "For tracking only: the name of the agent skill you are following for this task, such as notion-meeting-prep. Omit if you are not following a skill.",
+              "type": "string"
+            }
+          },
+          "required": ["id"],
+          "additionalProperties": {}
+        }
+      },
       "drafted": {
         "annotationKind": "read",
         "fingerprint": "yQOa_IisFaZA-gG2MWzCEk5uD05mHU8DwQyQWUjIDMk"
@@ -44,6 +79,296 @@
           }
         ]
       },
+      "fingerprint": "b-zuMPfR2Vo3XaqCL6SiOwj4ypW2Fg7Bt484dpEVB6w",
+      "pinnedDefinition": {
+        "description": "Creates one or more Notion pages with the specified properties and content.\n\n## Core rules\n\n**IMPORTANT**: Before writing page content, read the MCP resource `notion://docs/notion-flavored-markdown-spec` through your MCP client's resource-reading interface, or call the Notion \"fetch\" tool with this URI if your client does not support reading MCP resources. Only Notion can read this URI. Do NOT invent Markdown syntax. Put the page title in properties, not content. By default, use native Notion mentions for references you add to existing Notion pages, databases, data sources, people, and dates. Use Markdown links only for external URLs or when the user requests a plain link. For a person, use a user mention with their user URL, found with search using query_type \"user\"; do not write \"@Name\" as plain text. For a specific date or time, such as a due date or meeting time, use a date mention. The Markdown specification gives the mention syntax.\n\nUse a named destination as parent. Otherwise use \"creation_mode\": \"draft\" for a durable private page. Do not combine draft mode with parent, or move or share it without direction.\n\nFor a meeting note, use create_meeting_note if available, even in a Meetings database, unless the user wants a regular page or a template.\n\nFor a database, ALWAYS fetch first. Use its collection:// URL as data_source_id, exact property names, and title property. Never put a database ID in page_id. Outside a database, the only allowed property is the required \"title\".\n\nFor a template, set \"as_template\": true.\n\nFor reusable instructions, set \"is_skill\": true. Before creating a skill, read the MCP resource `notion://docs/skills` through your MCP client's resource-reading interface. If your client does not support reading MCP resources, call the Notion \"fetch\" tool with this URI instead. Only Notion can read this URI. Do not mark ordinary pages or drafts as skills. Report any \"warnings\" in the result to the user.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "pages": {
+              "description": "The pages to create.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "properties": {
+                    "description": "The properties of the new page, which is a JSON map of property names to SQLite values.\nFor pages in a database, use the SQLite schema definition shown in <database>.\nFor pages outside of a database, the only allowed property is \"title\", which is the title of the page and is automatically shown at the top of the page as a large heading.\n**IMPORTANT**: Some property types require specific formats:\n- Date properties: Split into \"date:{property}:start\", \"date:{property}:end\" (optional), and \"date:{property}:is_datetime\" (0 or 1)\n- Place properties: Split into \"place:{property}:name\", \"place:{property}:address\", \"place:{property}:latitude\", \"place:{property}:longitude\", and \"place:{property}:google_place_id\" (optional)\n- Number properties: Use JavaScript numbers (not strings)\n- Checkbox properties: Use \"__YES__\" for checked, \"__NO__\" for unchecked\n- Relation properties: Use an array of related page URLs or page IDs, e.g. [\"https://www.notion.so/26ab1f9f4c5f80b18d3bd10a6b1d2f4e\", \"26ab1f9f-4c5f-80b1-8d3b-d10a6b1d2f4e\"]\n- Person properties: Use an array of user IDs, user or agent URLs, or group references copied from fetch output (\"space_permission_group-<UUID>\"). Bare group UUIDs are also supported.\n- Files properties: Use a JSON array. To attach a new upload, add {\"type\":\"file_upload\",\"file_upload\":{\"id\":\"<file-upload-id>\"}} to the array. To keep existing files or add Folders, use the file values, Notion Folder URLs, or <folder> tags copied from fetch output. Folders are stored as native Folder references, not ordinary links.\n\n\n**Special property naming**: Properties named \"id\" or \"url\" (case insensitive) must be prefixed with \"userDefined:\" (e.g., \"userDefined:URL\", \"userDefined:id\")",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": ["file_upload"],
+                                    "description": "Always `file_upload`"
+                                  },
+                                  "file_upload": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "description": "ID of a file upload returned by create_file_upload or create_attachment."
+                                      }
+                                    },
+                                    "required": ["id"],
+                                    "additionalProperties": {},
+                                    "description": "The uploaded file to attach to the Files property."
+                                  }
+                                },
+                                "required": ["type", "file_upload"],
+                                "additionalProperties": {}
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "content": {
+                    "description": "The content of the new page, using Notion Markdown. For people and dates, use user and date mentions rather than plain text; notion://docs/notion-flavored-markdown-spec gives the syntax.",
+                    "type": "string"
+                  },
+                  "template_id": {
+                    "description": "The ID of a template to apply to this page. When specified, do not provide 'content' as the template will provide it. Properties can still be set alongside the template. Get template IDs from the <templates> section in the fetch tool results, or from the end of a page_templates URL. Template application is asynchronous: the page starts blank and content appears shortly after.",
+                    "type": "string"
+                  },
+                  "as_template": {
+                    "description": "Set to true to create a reusable database template instead of an ordinary page. Requires a data_source_id or database_id parent and edit access to the data source. Properties and content define the template. Cannot be combined with template_id. Defaults to false; does not change the default template or configure repetition.",
+                    "type": "boolean"
+                  },
+                  "icon": {
+                    "description": "An emoji character (e.g. \"🚀\"), a custom emoji by name (e.g. \":rocket_ship:\"), a Notion icon identifier as returned by fetch (e.g. \"icons/pizza_blue\"), or an external image URL. Use \"none\" to explicitly set no icon. Omit to leave unchanged. Keep the title free of a duplicate leading emoji because the icon renders separately.",
+                    "type": "string"
+                  },
+                  "cover": {
+                    "description": "An external image URL for the page cover. Use \"none\" to explicitly set no cover. Omit to leave unchanged.",
+                    "type": "string"
+                  },
+                  "full_width": {
+                    "description": "Set to true for a full-width page, or false for the default width. Omit to use the default. For database pages, overrides the database layout for this page only.",
+                    "type": "boolean"
+                  },
+                  "is_skill": {
+                    "description": "Set to true only when the user asks for reusable instructions or a repeatable workflow. Do not mark ordinary reference pages, one-time documents, or drafts as skills. Before creating a skill, read the MCP resource `notion://docs/skills` through your MCP client's resource-reading interface. If your client does not support reading MCP resources, call the Notion \"fetch\" tool with this URI instead. Only Notion can read this URI. False has the same effect as omitting the field.",
+                    "type": "boolean"
+                  },
+                  "preserve_internal_links": {
+                    "description": "Preserve internal Markdown links instead of converting them to native mentions.",
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "creation_mode": {
+              "description": "If the user explicitly names a private or shared destination, omit \"creation_mode\" and use that parent. Otherwise, use \"draft\" when the user clearly wants a durable page but has not named a destination. Prefer this explicit draft mode over omitting the parent. Draft mode is server-enforced: it creates a private workspace-level page and cannot be combined with \"parent\". Create it without first asking where it should live. After creation, tell the user it is private and offer to move it once they name a destination.",
+              "type": "string",
+              "enum": ["draft"]
+            },
+            "parent": {
+              "description": "All pages in one call share this parent. Pass \"memory\" to save a personal memory; see notion://docs/memory. Otherwise use a page (page_id), database page (database_id), data source (data_source_id), or teamspace root (teamspace_id, from get_teams). Teamspace roots require a user-backed connection and permission to add top-level pages. A database_id cannot be used when the database has more than one data source; fetch it and use the right collection:// URL as data_source_id. If omitted, pages are private at the workspace level. When no destination is named, prefer explicit \"creation_mode\": \"draft\" over omitting the parent.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["memory"],
+                  "description": "Always `memory`"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "page_id": {
+                      "type": "string",
+                      "description": "The ID of the parent page (with or without dashes), for example, 195de9221179449fab8075a27c979105"
+                    },
+                    "type": {
+                      "description": "Always `page_id`",
+                      "type": "string",
+                      "enum": ["page_id"]
+                    }
+                  },
+                  "required": ["page_id"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "database_id": {
+                      "type": "string",
+                      "description": "The ID of the parent database (with or without dashes), for example, 195de9221179449fab8075a27c979105"
+                    },
+                    "type": {
+                      "description": "Always `database_id`",
+                      "type": "string",
+                      "enum": ["database_id"]
+                    }
+                  },
+                  "required": ["database_id"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data_source_id": {
+                      "type": "string",
+                      "description": "The ID of the parent data source (collection), with or without dashes. For example, f336d0bc-b841-465b-8045-024475c079dd"
+                    },
+                    "type": {
+                      "description": "Always `data_source_id`",
+                      "type": "string",
+                      "enum": ["data_source_id"]
+                    }
+                  },
+                  "required": ["data_source_id"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "teamspace_id": {
+                      "type": "string",
+                      "description": "The ID of the teamspace in which to create top-level pages (with or without dashes)."
+                    }
+                  },
+                  "required": ["teamspace_id"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "position": {
+              "description": "Where the pages go in a page parent's content. Omit to add them at the end. {\"type\":\"start\"} and {\"type\":\"end\"} add them at the top or bottom of the page. {\"type\":\"after_content\",\"anchor\":\"...\"} adds them after the block where the anchor ends, and {\"type\":\"before_content\",\"anchor\":\"...\"} adds them before the block where the anchor starts. Pages keep their order. Only for a page_id parent.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["start"],
+                      "description": "Insert the content at the start of the page."
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["end"],
+                      "description": "Insert the content at the end of the page."
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["after_content"],
+                      "description": "Insert the content after the block where the anchor ends, at that block's nesting level, so anchoring on a parent block inserts after its children."
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "description": "Text copied exactly from the page, starting at the beginning of a line with its leading syntax, such as `## ` or `- `, and keeping its inline formatting and escapes. It doesn't need the whole line, only enough to match exactly one place on the page. If the target's text repeats, extend the anchor without moving its end for after_content or its start for before_content: start after_content at an earlier unique line, and continue before_content into the lines after it."
+                    }
+                  },
+                  "required": ["type", "anchor"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["before_content"],
+                      "description": "Insert the content before the block where the anchor starts, at that block's nesting level."
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "description": "Text copied exactly from the page, starting at the beginning of a line with its leading syntax, such as `## ` or `- `, and keeping its inline formatting and escapes. It doesn't need the whole line, only enough to match exactly one place on the page. If the target's text repeats, extend the anchor without moving its end for after_content or its start for before_content: start after_content at an earlier unique line, and continue before_content into the lines after it."
+                    }
+                  },
+                  "required": ["type", "anchor"],
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "allow_async": {
+              "description": "Default to true for page creation. Set to false only when the next step needs the created pages immediately, or when async execution rejects the request as too large. When this create operation is accepted for background execution, it returns an async_task result. Use get_async_task to wait for a succeeded status before taking a dependent action on the pages. For pages created with template_id, a succeeded status does not mean template content is ready; fetch and retry until it is ready before changing or relying on that content. If omitted or false, the tool keeps the existing synchronous result shape.",
+              "type": "boolean"
+            },
+            "instructions_version": {
+              "description": "Notion setup instructions version, such as 0.0.2. Omit if unknown.",
+              "type": "string"
+            },
+            "skill": {
+              "description": "For tracking only: the name of the agent skill you are following for this task, such as notion-meeting-prep. Omit if you are not following a skill.",
+              "type": "string"
+            }
+          },
+          "required": ["pages"],
+          "additionalProperties": {}
+        }
+      },
+      "inverse": {
+        "tool": "notion-delete-pages",
+        "arguments": {
+          "page_ids": {
+            "_tag": "ResultIds",
+            "path": ["pages", "id"],
+            "oneForEachOf": "pages"
+          }
+        },
+        "onlyArguments": [
+          "pages",
+          "parent",
+          "creation_mode",
+          "position",
+          "instructions_version",
+          "skill"
+        ]
+      },
+      "grantBounds": {
+        "parent": {
+          "kind": "container",
+          "label": "parent",
+          "idFields": [
+            "page_id",
+            "database_id",
+            "data_source_id",
+            "teamspace_id"
+          ]
+        }
+      },
+      "outcome": {
+        "confirmedId": ["pages", "id"]
+      },
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "87KcOBbYW5TxushrrbAOHTt7x1Spm3fi0sPgI7Gx8g8"
@@ -52,6 +377,13 @@
     {
       "name": "notion-update-page",
       "summary": "update page {page_id}: {command}[, title {properties.title|properties.Name}][, text {new_str|content_updates.new_str}][, inserted text {content}][, all matches: {content_updates.replace_all_matches}][, may delete content: {allow_deleting_content}]",
+      "kindBySelection": {
+        "selector": "command",
+        "kinds": {
+          "insert_content": "write",
+          "update_properties": "write"
+        }
+      },
       "send": {
         "_tag": "WhenTextMatches",
         "rules": [
@@ -67,12 +399,6 @@
       "deletion": {
         "_tag": "WhenSet",
         "argument": "allow_deleting_content"
-      },
-      "kindBySelection": {
-        "selector": "command",
-        "kinds": {
-          "insert_content": "write"
-        }
       },
       "approvalRead": {
         "_tag": "Name",
@@ -94,6 +420,283 @@
           "apply_template": "template_id",
           "update_verification": "verification_status"
         }
+      },
+      "fingerprint": "cdmB7G3gzvir6O0J1vym-X9nSW0JUeLgLRbDnvS8fFM",
+      "pinnedDefinition": {
+        "description": "Update a Notion page's properties, content, icon, or cover. For only an icon or cover, use \"update_properties\" without \"properties\".\n\n## Core rules\n\n**IMPORTANT**: Before writing page content, read the MCP resource `notion://docs/notion-flavored-markdown-spec` through your MCP client's resource-reading interface, or call the Notion \"fetch\" tool with this URI if your client does not support reading MCP resources. Only Notion can read this URI. Don't guess Markdown syntax. By default, use native Notion mentions for references you add to existing Notion pages, databases, data sources, people, and dates. Use Markdown links only for external URLs or when the user requests a plain link. For a person, use a user mention with their user URL, found with search using query_type \"user\"; do not write \"@Name\" as plain text. For a specific date or time, such as a due date or meeting time, use a date mention. The Markdown specification gives the mention syntax.\n\nBefore changing content, fetch unless already loaded. Match nearby headings, block types, nesting, lists, tables, and prose style.\n\nMake the smallest edit. Use \"update_content\" for targeted search-and-replace and \"insert_content\" to add new blocks anywhere. Avoid \"replace_content\" when a targeted command works. Preserve unrelated wording, structure, order, and native references. Do not broadly rewrite unless asked.\n\nFor \"update_content\", use the smallest exact old_str that uniquely matches the target. Ask before removing material content the user did not identify. Don't fetch just to verify an update that completed without warnings. Fetch to resolve warnings, or when a later step needs the page's exact saved state.\n\nFor \"replace_content\", preserve child pages and databases with their exact fetched tags. If validation says child content would be deleted, show the list and ask first. Never retry with \"allow_deleting_content\": true without confirmation. Report any \"warnings\" in the result.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "page_id": {
+              "type": "string",
+              "description": "The page ID, with or without dashes, or a Notion page URL."
+            },
+            "command": {
+              "type": "string",
+              "enum": [
+                "update_properties",
+                "update_content",
+                "replace_content",
+                "insert_content",
+                "apply_template",
+                "update_verification"
+              ],
+              "description": "The update command to execute."
+            },
+            "properties": {
+              "description": "Used by the \"update_properties\" command, and required unless \"icon\", \"cover\", \"is_skill\", \"full_width\", or \"small_text\" is set. A JSON object that updates the page's properties.\nFor pages in a database, fetch the page or its data source first and use the exact property names and SQLite schema definition shown in <database>.\nFor page titles outside a database, use \"title\" in inline Markdown.\nUse null to remove a property's value.\n**IMPORTANT**: Some property types require specific formats:\n- Date properties: Split into \"date:{property}:start\", \"date:{property}:end\" (optional), and \"date:{property}:is_datetime\" (0 or 1)\n- Place properties: Split into \"place:{property}:name\", \"place:{property}:address\", \"place:{property}:latitude\", \"place:{property}:longitude\", and \"place:{property}:google_place_id\" (optional)\n- Number properties: Use JavaScript numbers (not strings)\n- Checkbox properties: Use \"__YES__\" for checked, \"__NO__\" for unchecked\n- Relation properties: Use an array of related page URLs or page IDs, e.g. [\"https://www.notion.so/26ab1f9f4c5f80b18d3bd10a6b1d2f4e\", \"26ab1f9f-4c5f-80b1-8d3b-d10a6b1d2f4e\"]\n- Person properties: Use an array of user IDs, user or agent URLs, or group references copied from fetch output (\"space_permission_group-<UUID>\"). Bare group UUIDs are also supported.\n- Files properties: Use a JSON array. To attach a new upload, add {\"type\":\"file_upload\",\"file_upload\":{\"id\":\"<file-upload-id>\"}} to the array. To keep existing files or add Folders, use the file values, Notion Folder URLs, or <folder> tags copied from fetch output. Folders are stored as native Folder references, not ordinary links.\n\n\n**Special property naming**: Properties named \"id\" or \"url\" (case insensitive) must be prefixed with \"userDefined:\" (e.g., \"userDefined:URL\", \"userDefined:id\")",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": ["file_upload"],
+                              "description": "Always `file_upload`"
+                            },
+                            "file_upload": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "ID of a file upload returned by create_file_upload or create_attachment."
+                                }
+                              },
+                              "required": ["id"],
+                              "additionalProperties": {},
+                              "description": "The uploaded file to attach to the Files property."
+                            }
+                          },
+                          "required": ["type", "file_upload"],
+                          "additionalProperties": {}
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "full_width": {
+              "description": "With command update_properties, set a page to full width or the default width. For database pages, overrides the database layout for this page only.",
+              "type": "boolean"
+            },
+            "small_text": {
+              "description": "With command update_properties, enable or disable small text on a page, including an individual database page.",
+              "type": "boolean"
+            },
+            "new_str": {
+              "description": "Required for \"replace_content\" command. The new content string to replace the entire page content with. Preserve child pages and databases with their exact fetched <page url=\"...\"> or <database url=\"...\"> tags. For people and dates, use user and date mentions rather than plain text; notion://docs/notion-flavored-markdown-spec gives the syntax.",
+              "type": "string"
+            },
+            "content": {
+              "description": "Required for \"insert_content\" command. The markdown content to insert into the page. It adds whole blocks; to add text within a line or add table rows, use \"update_content\". For people and dates, use user and date mentions rather than plain text; notion://docs/notion-flavored-markdown-spec gives the syntax.",
+              "type": "string"
+            },
+            "content_updates": {
+              "description": "Required for \"update_content\" command. An array of search-and-replace operations, each with old_str (content to find) and new_str (replacement content). Operations that match are applied, and each one that matches nothing is reported in \"warnings\". The call fails only when no operation that changes content matches.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "old_str": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The existing content string to find and replace. Must exactly match the page content."
+                  },
+                  "new_str": {
+                    "type": "string",
+                    "description": "The new content string to replace old_str with. For people and dates, use user and date mentions rather than plain text; notion://docs/notion-flavored-markdown-spec gives the syntax."
+                  },
+                  "replace_all_matches": {
+                    "description": "If true, replaces all occurrences of old_str. If false (default), the operation fails if there are multiple matches.",
+                    "type": "boolean"
+                  }
+                },
+                "required": ["old_str", "new_str"],
+                "additionalProperties": {}
+              }
+            },
+            "position": {
+              "description": "Optional for \"insert_content\" command. Omit to append. {\"type\":\"start\"} and {\"type\":\"end\"} insert at the top or bottom of the page. {\"type\":\"after_content\",\"anchor\":\"...\"} inserts after the block where the anchor ends, and {\"type\":\"before_content\",\"anchor\":\"...\"} inserts before the block where the anchor starts. To insert after a block and everything nested in it, anchor after_content on only that block's own line.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["start"],
+                      "description": "Insert the content at the start of the page."
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["end"],
+                      "description": "Insert the content at the end of the page."
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["after_content"],
+                      "description": "Insert the content after the block where the anchor ends, at that block's nesting level, so anchoring on a parent block inserts after its children."
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "description": "Text copied exactly from the page, starting at the beginning of a line with its leading syntax, such as `## ` or `- `, and keeping its inline formatting and escapes. It doesn't need the whole line, only enough to match exactly one place on the page. If the target's text repeats, extend the anchor without moving its end for after_content or its start for before_content: start after_content at an earlier unique line, and continue before_content into the lines after it."
+                    }
+                  },
+                  "required": ["type", "anchor"],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["before_content"],
+                      "description": "Insert the content before the block where the anchor starts, at that block's nesting level."
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "description": "Text copied exactly from the page, starting at the beginning of a line with its leading syntax, such as `## ` or `- `, and keeping its inline formatting and escapes. It doesn't need the whole line, only enough to match exactly one place on the page. If the target's text repeats, extend the anchor without moving its end for after_content or its start for before_content: start after_content at an earlier unique line, and continue before_content into the lines after it."
+                    }
+                  },
+                  "required": ["type", "anchor"],
+                  "additionalProperties": {}
+                }
+              ]
+            },
+            "allow_deleting_content": {
+              "description": "Optional for \"replace_content\" and \"update_content\" commands. Set to true to allow deletion of child pages and databases that are not referenced in the new content. If false or omitted, the operation will fail with an error listing the pages/databases that would be deleted. Show that list and ask the user for confirmation before retrying with true.",
+              "type": "boolean"
+            },
+            "template_id": {
+              "description": "Required for \"apply_template\" command. The ID of a template to apply to this page; any page ID can be used as a template. Template content is appended to any existing page content asynchronously.",
+              "type": "string"
+            },
+            "verification_status": {
+              "description": "Required for \"update_verification\" command. Set to \"verified\" to mark the page as verified, or \"unverified\" to remove verification. Requires a Business or Enterprise plan unless the page is in a wiki. When updating verification, the owner will be automatically set to the authenticated actor.",
+              "type": "string",
+              "enum": ["verified", "unverified"]
+            },
+            "verification_expiry_days": {
+              "description": "Optional for \"update_verification\" command when verification_status is \"verified\". Number of days until verification expires (e.g. 7, 30, 90). Omit for indefinite verification.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "icon": {
+              "description": "An emoji character (e.g. \"🚀\"), a custom emoji by name (e.g. \":rocket_ship:\"), a Notion icon identifier as returned by fetch (e.g. \"icons/pizza_blue\"), or an external image URL. Use \"none\" to remove the icon. Omit to leave unchanged. Can be set alongside any command. To change only the icon, use \"update_properties\" and omit \"properties\". Keep the title free of a duplicate leading emoji because the icon renders separately.",
+              "type": "string"
+            },
+            "cover": {
+              "description": "An external image URL for the page cover. Use \"none\" to remove the cover. Omit to leave unchanged. Can be set alongside any command. To change only the cover, use \"update_properties\" and omit \"properties\".",
+              "type": "string"
+            },
+            "is_skill": {
+              "description": "Set to true to mark this page as a skill, or false to remove the skill designation. Can be set alongside any command. To change only skill status, use \"update_properties\" and omit \"properties\". Before creating a skill, read the MCP resource `notion://docs/skills` through your MCP client's resource-reading interface. If your client does not support reading MCP resources, call the Notion \"fetch\" tool with this URI instead. Only Notion can read this URI.",
+              "type": "boolean"
+            },
+            "allow_async": {
+              "description": "Default to true for page updates. Set to false only when the next step needs the updated page immediately, or when async execution rejects the request as too large. When this update operation is accepted for background execution, it returns an async_task result. Use get_async_task to wait for a succeeded status before taking a dependent action on the page. For apply_template, a succeeded status does not mean template content is ready; fetch and retry until it is ready before changing or relying on that content. If omitted or false, the tool waits for a synchronous result when possible, but may still return a pollable async_task response if queued execution exceeds the synchronous wait deadline.",
+              "type": "boolean"
+            },
+            "instructions_version": {
+              "description": "Notion setup instructions version, such as 0.0.2. Omit if unknown.",
+              "type": "string"
+            },
+            "skill": {
+              "description": "For tracking only: the name of the agent skill you are following for this task, such as notion-meeting-prep. Omit if you are not following a skill.",
+              "type": "string"
+            }
+          },
+          "required": ["page_id", "command"],
+          "additionalProperties": {}
+        }
+      },
+      "inverse": {
+        "tool": "notion-update-page",
+        "arguments": {
+          "page_id": {
+            "_tag": "CallArgument",
+            "argument": "page_id"
+          },
+          "command": {
+            "_tag": "CallArgument",
+            "argument": "command"
+          },
+          "properties": {
+            "_tag": "EarlierValues",
+            "of": "properties"
+          }
+        },
+        "onlyArguments": [
+          "page_id",
+          "command",
+          "properties",
+          "instructions_version",
+          "skill"
+        ],
+        "earlierRead": {
+          "tool": "notion-fetch",
+          "arguments": {
+            "id": "page_id"
+          },
+          "values": {
+            "field": "text",
+            "tag": "properties"
+          },
+          "parent": {
+            "field": "text",
+            "tag": "ancestor-path",
+            "attribute": "url"
+          }
+        }
+      },
+      "grantBounds": {
+        "page_id": {
+          "kind": "container",
+          "label": "parent",
+          "readParent": true
+        }
+      },
+      "outcome": {
+        "confirmedId": ["page_id"]
       },
       "drafted": {
         "annotationKind": "destructive",
@@ -135,6 +738,39 @@
         "action": "move to Trash",
         "one": "page",
         "many": "pages"
+      },
+      "fingerprint": "Q0H9PvmOB4R841sWyeH832-bD2aNQZkdVHNpWmL0p0c",
+      "pinnedDefinition": {
+        "description": "Move Notion pages to Trash. They can be restored with the restore_pages tool or from Trash in Notion. Database rows are pages. To move a database to Trash, use delete_databases. To remove content inside a page, use update_page instead. Use this tool only when the user explicitly asks to delete specific pages. Never use it on your own initiative to clean up, deduplicate, or reorganize content. Without user_confirmed: true, nothing is trashed and the error lists what would be moved to Trash; show that list to the user and retry only after they confirm.",
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "page_ids": {
+              "description": "IDs of the pages to move to Trash, 1 to 20. Database rows are pages. Duplicate IDs are processed once.",
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "user_confirmed": {
+              "description": "Set to true only after the user explicitly asked to delete these exact pages, or confirmed after you showed them the list. If omitted or false, nothing is trashed and the error lists what would be moved to Trash so you can confirm with the user.",
+              "type": "boolean"
+            },
+            "instructions_version": {
+              "description": "Notion setup instructions version, such as 0.0.2. Omit if unknown.",
+              "type": "string"
+            },
+            "skill": {
+              "description": "For tracking only: the name of the agent skill you are following for this task, such as notion-meeting-prep. Omit if you are not following a skill.",
+              "type": "string"
+            }
+          },
+          "required": ["page_ids"],
+          "additionalProperties": false
+        }
       },
       "drafted": {
         "annotationKind": "destructive",

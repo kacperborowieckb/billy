@@ -16,8 +16,8 @@ import { journalMcpCall } from "./mcp-call-journal.ts";
 import { statusOf } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
-import { resultObjectOf, valueAt } from "./mcp-grant-bounds.ts";
 import type { McpContainerLookup, McpGrantBounds } from "./mcp-grant-bounds.ts";
+import { mcpResultObjectOf, mcpValueAt } from "./mcp-result-path.ts";
 import {
   callRefusalOf,
   expectedMcpFingerprintOf,
@@ -106,7 +106,7 @@ export const containersNamed = (
   content: unknown,
   name: string
 ): Result.Result<readonly FoundContainer[], "unreadable" | "incomplete"> => {
-  const items = valueAt(content, lookup.items);
+  const items = mcpValueAt(content, lookup.items);
   if (!Array.isArray(items)) {
     return Result.fail("unreadable");
   }
@@ -182,7 +182,7 @@ const lookedUpContainer = Effect.fnUntraced(function* lookedUpContainer(
   });
   const content =
     outcome._tag === "Result" && !outcome.isError
-      ? resultObjectOf(outcome)
+      ? mcpResultObjectOf(outcome)
       : Option.none();
   const found = Option.isSome(content)
     ? containersNamed(lookup, content.value, container.name)

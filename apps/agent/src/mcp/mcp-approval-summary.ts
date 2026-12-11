@@ -1,8 +1,8 @@
 import { Option } from "effect";
 import type { DateTime } from "effect";
 
-import type { McpCatalogEntry } from "./mcp-catalog.ts";
-import { mcpCatalogToolOf } from "./mcp-catalog.ts";
+import type { McpCatalog, McpCatalogEntry } from "./mcp-catalog.ts";
+import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import {
   filledSummaryTemplate,
   isScalar,
@@ -75,3 +75,17 @@ export const mcpShownLineOf = (call: ShownLineCall) =>
   Option.getOrElse(mcpShortLineOf(call), () =>
     mcpApprovalSummaryOf(call.entry, call.toolName, call.args)
   );
+
+export const mcpCallApprovalSummaryOf = (
+  catalog: McpCatalog,
+  call: {
+    readonly connection: string;
+    readonly tool: string;
+    readonly arguments?: Readonly<Record<string, unknown>> | undefined;
+  }
+) => {
+  const entry = mcpEntryOf(catalog, call.connection);
+  return entry === undefined
+    ? `${call.connection}: ${call.tool}`
+    : mcpApprovalSummaryOf(entry, call.tool, call.arguments ?? {});
+};

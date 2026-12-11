@@ -808,13 +808,20 @@ describe("the Notion entry of the MCP Catalog", () => {
     );
   });
 
-  it("pins the reviewed definitions of exactly the reviewed reads", () => {
+  it("pins the reviewed definitions of the reviewed reads and of the page writes that have an inverse", () => {
     expect(
       notionCatalogEntry.tools
         .filter((tool) => tool.fingerprint !== undefined)
         .map((tool) => tool.name)
         .toSorted()
-    ).toEqual(readNotionTools.toSorted());
+    ).toEqual(
+      [
+        ...readNotionTools,
+        "notion-create-pages",
+        "notion-update-page",
+        "notion-delete-pages",
+      ].toSorted()
+    );
   });
 
   it("keeps a reviewed read that the server marks destructive, and asks for it after its definition changed", () => {
@@ -843,8 +850,9 @@ describe("the Notion entry of the MCP Catalog", () => {
     ).toBe("Notion: list recent pages");
   });
 
-  it("lets a page update run with no Approval only when it adds content and cannot delete any", () => {
+  it("lets a page update run with no Approval only when it adds content or changes properties, and cannot delete any", () => {
     expect(pageUpdateClassOf("insert_content")).toBe("write");
+    expect(pageUpdateClassOf("update_properties")).toBe("write");
     expect(
       pageUpdateClassOf("insert_content", { allow_deleting_content: false })
     ).toBe("write");
@@ -852,7 +860,6 @@ describe("the Notion entry of the MCP Catalog", () => {
       pageUpdateClassOf("insert_content", { allow_deleting_content: true })
     ).toBe("destructive");
     for (const command of [
-      "update_properties",
       "update_content",
       "replace_content",
       "apply_template",

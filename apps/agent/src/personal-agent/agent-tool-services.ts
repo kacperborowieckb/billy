@@ -89,6 +89,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
     signIns,
     copies,
     readIds,
+    earlierStates: new Map(),
     rememberReadIds: (catalogId: string, ids: readonly string[]) =>
       connections.rememberReadIds(catalogId, ids).pipe(
         Effect.tap(() =>
