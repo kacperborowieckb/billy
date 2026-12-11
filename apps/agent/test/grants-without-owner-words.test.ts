@@ -214,7 +214,7 @@ describe("a Grant in a Scheduled Task Turn", timeout, () => {
     const sentIndex = await runScheduledTask(ownerId);
 
     expect(queuedLineAt(sentIndex)).toMatch(
-      /^I planned your evening\.\n\nSends in 20 s: /u
+      /^I planned your evening\.\n\nAdds in 20 s: /u
     );
     expect(buttonsAt(sentIndex)).toContain("undo:o1");
     const [send, ...otherSends] = await outboxOf(ownerId);
@@ -276,7 +276,7 @@ describe("a Grant in a Trigger Turn", timeout, () => {
       return index;
     });
 
-    expect(queuedLineAt(triggerIndex)).toMatch(/\n\nSends in 20 s: /u);
+    expect(queuedLineAt(triggerIndex)).toMatch(/\n\nAdds in 20 s: /u);
     expect(buttonsAt(triggerIndex)).toContain("undo:o1");
     expect(await outboxOf(ownerId)).toHaveLength(1);
     await waitFor(async () =>
@@ -321,7 +321,7 @@ describe("a Grant in a Job Turn", timeout, () => {
       expect(index).toBeGreaterThan(0);
       return index;
     });
-    expect(queuedLineAt(receiptIndex)).toMatch(/\n\nSends in 20 s: /u);
+    expect(queuedLineAt(receiptIndex)).toMatch(/\n\nAdds in 20 s: /u);
     expect(buttonsAt(receiptIndex)).toContain("undo:o1");
     const [send, ...otherSends] = await outboxOf(ownerId);
     expect(otherSends).toEqual([]);

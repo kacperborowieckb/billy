@@ -9,24 +9,31 @@ import {
   sendIdOfOfferId,
 } from "../channels/undo-offer.ts";
 import type { UndoPressed } from "../event.ts";
-import { Journal } from "../journal/journal.ts";
+import { mcpShortLineOf } from "../mcp/mcp-approval-summary.ts";
 import { journalMcpCall } from "../mcp/mcp-call-journal.ts";
 import { reasonsOfCallsNotMade, statusOf } from "../mcp/mcp-call-result.ts";
-import { mcpCatalogToolOf, mcpEntryOf } from "../mcp/mcp-catalog.ts";
-import type { McpCatalog } from "../mcp/mcp-catalog.ts";
-import { McpConnections } from "../mcp/mcp-connections.ts";
+import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import { readMcpEarlierStateAgain } from "../mcp/mcp-earlier-state.ts";
 import { mcpOutcomeResultOf } from "../mcp/mcp-grant-bounds.ts";
 import type { McpOutcome, McpOutcomeResult } from "../mcp/mcp-grant-bounds.ts";
-import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import type { McpCallOutcome } from "../mcp/mcp-hub-contract.ts";
+import {
+  mcpOutcomeDeclarationOf,
+  mcpQueuedEffectOf,
+} from "../mcp/mcp-queued-effect.ts";
+import { keepServiceChangeUndo } from "../mcp/mcp-service-undo.ts";
+import { mcpCallClass } from "../mcp/mcp-tool-services.ts";
+import type {
+  McpCallInput,
+  McpToolServices,
+} from "../mcp/mcp-tool-services.ts";
+import { ChangeUndos } from "../receipt/change-undos.ts";
+import { doneLineOf } from "../receipt/queued-send-line.ts";
+import { agentToolServices } from "./agent-tool-services.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
+import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import { showSettled } from "./settled-offers.ts";
-
-type SendTimeouts = Pick<
-  BehaviorConfig,
-  "mcpConnectTimeoutMillis" | "mcpCallTimeoutMillis"
->;
 
 const sendResultOfOutcome: Readonly<Record<McpOutcomeResult, SendResult>> = {
   confirmed: "sent",
@@ -53,46 +60,101 @@ const settledStateOf = (
   }
 };
 
-const outcomeDeclarationOf = (catalog: McpCatalog, send: OutboxSend) => {
-  const entry = mcpEntryOf(catalog, send.catalogId);
-  return entry === undefined
-    ? undefined
-    : mcpCatalogToolOf(entry, send.tool)?.outcome;
-};
+interface ServiceSend {
+  readonly services: McpToolServices;
+  readonly send: OutboxSend;
+}
 
-const callService = Effect.fnUntraced(function* callService(
-  send: OutboxSend,
-  timeouts: SendTimeouts
+const inputOf = (send: OutboxSend): McpCallInput => ({
+  connection: send.catalogId,
+  tool: send.tool,
+  arguments: send.arguments,
+});
+
+const doneLineOfSend = Effect.fnUntraced(function* doneLineOfSend({
+  services,
+  send,
+}: ServiceSend) {
+  const entry = mcpEntryOf(services.catalog, send.catalogId);
+  const shortLine =
+    entry === undefined
+      ? Option.none<string>()
+      : mcpShortLineOf({
+          entry,
+          toolName: send.tool,
+          args: send.arguments,
+          ownerZone: yield* services.ownerTimeZone,
+        });
+  return doneLineOf(
+    mcpQueuedEffectOf(services.catalog, send),
+    Option.getOrElse(shortLine, () => send.target)
+  );
+});
+
+const keepUndoOfSend = Effect.fnUntraced(function* keepUndoOfSend(
+  { services, send }: ServiceSend,
+  outcome: McpCallOutcome
 ) {
-  const { catalog } = yield* McpConnections;
-  const hub = yield* McpHubPort;
-  const outcome = yield* hub.callTool({
+  const entry = mcpEntryOf(services.catalog, send.catalogId);
+  if (entry === undefined) {
+    return;
+  }
+  yield* keepServiceChangeUndo(services, {
+    entry,
+    input: inputOf(send),
+    outcome,
+    turnEventId: send.eventId,
+    ownerApproval: undefined,
+    toolCallId: send.toolCallId,
+  });
+  yield* (yield* ChangeUndos).list(send.eventId, {
+    callId: send.toolCallId,
+    ownerLine: yield* doneLineOfSend({ services, send }),
+  });
+});
+
+const callService = Effect.fnUntraced(function* callService({
+  services,
+  send,
+}: ServiceSend) {
+  yield* readMcpEarlierStateAgain(services, send.eventId, inputOf(send));
+  const outcome = yield* services.hub.callTool({
     catalogId: send.catalogId,
     tool: send.tool,
     arguments: send.arguments,
     expectedFingerprint: send.expectedFingerprint,
-    connectTimeoutMillis: timeouts.mcpConnectTimeoutMillis,
-    callTimeoutMillis: timeouts.mcpCallTimeoutMillis,
+    connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
+    callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
   });
-  yield* journalMcpCall(yield* Journal, {
+  yield* journalMcpCall(services.journal, {
     _tag: "McpToolCalled",
     eventId: send.eventId,
     catalogId: send.catalogId,
     tool: send.tool,
-    callClass: "Lasting",
+    callClass: mcpCallClass(services, inputOf(send)),
     status: statusOf(outcome),
   });
-  return settledStateOf(outcome, outcomeDeclarationOf(catalog, send));
+  const state = settledStateOf(
+    outcome,
+    mcpOutcomeDeclarationOf(services.catalog, send)
+  );
+  if (state === "sent") {
+    yield* keepUndoOfSend({ services, send }, outcome).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("The undo of an Outbox send was not kept", cause)
+      )
+    );
+  }
+  return state;
 });
 
 const sendClaimed = Effect.fnUntraced(function* sendClaimed(
-  send: OutboxSend,
-  timeouts: SendTimeouts
+  sending: ServiceSend
 ) {
-  if (!(yield* (yield* Grants).isLiveId(send.grantId))) {
+  if (!(yield* (yield* Grants).isLiveId(sending.send.grantId))) {
     return "failed" as const;
   }
-  return yield* callService(send, timeouts).pipe(
+  return yield* callService(sending).pipe(
     Effect.catchCause((cause) =>
       Effect.logError("The Outbox send ended with no result", cause).pipe(
         Effect.as("unconfirmed" as const)
@@ -142,14 +204,22 @@ const settleLostSends = Effect.fnUntraced(function* settleLostSends() {
   }
 });
 
-const sendDue = Effect.fnUntraced(function* sendDue(timeouts: SendTimeouts) {
+const sendDue = Effect.fnUntraced(function* sendDue(behavior: BehaviorConfig) {
   const outbox = yield* Outbox;
-  for (const sendId of yield* outbox.dueSendIds) {
+  const dueSendIds = yield* outbox.dueSendIds;
+  if (dueSendIds.length === 0) {
+    return;
+  }
+  const services = mcpToolServicesOf({
+    ...(yield* agentToolServices),
+    behavior,
+  });
+  for (const sendId of dueSendIds) {
     const claimed = yield* outbox.claim(sendId);
     if (Option.isNone(claimed)) {
       continue;
     }
-    const state = yield* sendClaimed(claimed.value, timeouts);
+    const state = yield* sendClaimed({ services, send: claimed.value });
     const settled = yield* outbox.settle(sendId, state);
     if (Option.isSome(settled)) {
       yield* showSettledSend(settled.value, state);
@@ -157,8 +227,8 @@ const sendDue = Effect.fnUntraced(function* sendDue(timeouts: SendTimeouts) {
   }
 });
 
-export const sendDueOutbox = (timeouts: SendTimeouts) =>
-  settleLostSends().pipe(Effect.andThen(sendDue(timeouts)));
+export const sendDueOutbox = (behavior: BehaviorConfig) =>
+  settleLostSends().pipe(Effect.andThen(sendDue(behavior)));
 
 export const cancelQueuedSendOfPress = ({
   receiptItemId,

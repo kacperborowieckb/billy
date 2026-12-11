@@ -147,7 +147,12 @@ const makeOutbox = Effect.gen(function* makeOutboxEffect() {
             new Map(
               rows.map((row) => [
                 row.toolCallId,
-                { sendId: row.sendId, sendsInSeconds: sendsInSecondsOf(row) },
+                {
+                  sendId: row.sendId,
+                  sendsInSeconds: sendsInSecondsOf(row),
+                  catalogId: row.catalogId,
+                  tool: row.tool,
+                },
               ])
             )
         ),

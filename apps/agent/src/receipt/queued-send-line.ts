@@ -1,14 +1,57 @@
 import type { OutboxSendState } from "../personal-agent/storage-values.ts";
 
-export const queuedLinePrefix = (seconds: number) => `Sends in ${seconds} s`;
+export const queuedEffects = ["send", "add", "change"] as const;
+
+export type QueuedEffect = (typeof queuedEffects)[number];
+
+interface EffectWords {
+  readonly waiting: string;
+  readonly done: string;
+}
+
+const effectWords: Readonly<Record<QueuedEffect, EffectWords>> = {
+  send: { waiting: "Sends", done: "Sent" },
+  add: { waiting: "Adds", done: "Added" },
+  change: { waiting: "Changes", done: "Changed" },
+};
+
+const waitingPrefixOf = (effect: QueuedEffect) =>
+  `${effectWords[effect].waiting} in `;
+
+export const queuedLinePrefix = (
+  seconds: number,
+  effect: QueuedEffect = "send"
+) => `${waitingPrefixOf(effect)}${seconds} s`;
+
+export const doneLineOf = (effect: QueuedEffect, rest: string) =>
+  `${effectWords[effect].done}: ${rest}`;
 
 export type SettledSendState = Exclude<OutboxSendState, "waiting" | "sending">;
 
-const settledPrefixes: Readonly<Record<SettledSendState, string>> = {
-  sent: "Sent",
-  cancelled: "Not sent",
-  failed: "Not sent, it failed",
-  unconfirmed: "Not confirmed",
+const effectOfLine = (line: string): QueuedEffect =>
+  queuedEffects.find((effect) => line.startsWith(waitingPrefixOf(effect))) ??
+  "send";
+
+const settledPrefixOf = (state: SettledSendState, effect: QueuedEffect) => {
+  const { done } = effectWords[effect];
+  const notDone = `Not ${done.toLowerCase()}`;
+  switch (state) {
+    case "sent": {
+      return done;
+    }
+    case "cancelled": {
+      return notDone;
+    }
+    case "failed": {
+      return `${notDone}, it failed`;
+    }
+    case "unconfirmed": {
+      return "Not confirmed";
+    }
+    default: {
+      return state satisfies never;
+    }
+  }
 };
 
 export const restOfLine = (line: string) => {
@@ -17,7 +60,7 @@ export const restOfLine = (line: string) => {
 };
 
 export const settledSendLineOf = (state: SettledSendState, line: string) =>
-  `${settledPrefixes[state]}: ${restOfLine(line)}`;
+  `${settledPrefixOf(state, effectOfLine(line))}: ${restOfLine(line)}`;
 
 export const isSettledSendState = (
   state: OutboxSendState

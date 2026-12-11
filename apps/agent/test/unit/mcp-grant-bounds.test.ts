@@ -45,7 +45,10 @@ describe("the Grant bounds of a Reviewed Profile", () => {
   it("load for the shipped calendar profile", () => {
     expect(mcpCatalogProblems([googleCalendar])).toEqual([]);
     expect(createEvent?.grantBounds).toBeDefined();
-    expect(createEvent?.outcome).toEqual({ confirmedId: ["id"] });
+    expect(createEvent?.outcome).toEqual({
+      confirmedId: ["id"],
+      effect: "add",
+    });
   });
 
   it("refuse an unknown bound kind", () => {

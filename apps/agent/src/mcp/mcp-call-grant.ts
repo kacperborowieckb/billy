@@ -54,14 +54,6 @@ export const neverGranted = (
 
 type Arguments = Readonly<Record<string, unknown>>;
 
-const containersOf = (declared: McpGrantBounds, args: Arguments) =>
-  Object.entries(declared).flatMap(([argument, bound]) => {
-    const container = args[argument];
-    return bound.kind === "container" && Predicate.isString(container)
-      ? [container]
-      : [];
-  });
-
 const hasContainerBound = (declared: McpGrantBounds) =>
   Object.values(declared).some(({ kind }) => kind === "container");
 
@@ -70,17 +62,24 @@ interface GrantedCall {
   readonly copy: FingerprintedMcpToolCopy;
   readonly declared: McpGrantBounds;
   readonly args: Arguments;
+  readonly containerIdOf: ContainerIdOf;
 }
 
-const isCheckedIdOf = (
-  services: GrantServices,
-  { entry, declared, args }: GrantedCall
-) => {
-  const connection = entry.catalogId;
-  if (!hasContainerBound(declared)) {
+const containersOf = ({ declared, args, containerIdOf }: GrantedCall) =>
+  Object.entries(declared).flatMap(([argument, bound]) => {
+    const container =
+      bound.kind === "container"
+        ? containerIdOf(argument, args[argument])
+        : undefined;
+    return Predicate.isString(container) ? [container] : [];
+  });
+
+const isCheckedIdOf = (services: GrantServices, call: GrantedCall) => {
+  const connection = call.entry.catalogId;
+  if (!hasContainerBound(call.declared)) {
     return (id: string) => services.readIds.get(connection)?.has(id) === true;
   }
-  const containers = containersOf(declared, args);
+  const containers = containersOf(call);
   return (id: string) =>
     containers.some((container) =>
       services.containerReads.isReadFrom(connection, container, id)
@@ -99,6 +98,24 @@ const boundedValueArgumentsOf = (
   });
   return new Set(Object.keys(kept).map((name) => `arguments.${name}`));
 };
+
+const idsNotReadFromContainerOf = (
+  services: GrantServices,
+  call: GrantedCall
+): ReadonlySet<string> => {
+  const isCheckedId = isCheckedIdOf(services, call);
+  return new Set(
+    Object.entries(call.declared).flatMap(([argument, bound]) => {
+      const id = call.args[argument];
+      return bound.kind === "container" &&
+        bound.readParent === true &&
+        !(Predicate.isString(id) && isCheckedId(id))
+        ? [`arguments.${argument}`]
+        : [];
+    })
+  );
+};
+
 const idOfIdFields = (
   idFields: readonly string[],
   value: Readonly<Record<string, unknown>>
@@ -165,15 +182,17 @@ export const mcpCallGrantOf = (
   }
   const declared = listed.grantBounds;
   const kind = grantKindOf(entry.catalogId, input.tool);
+  const containerIdOf = containerIdOfCall(
+    declared,
+    mcpEarlierStateOfCall(services, input)
+  );
+  const granted = { entry, copy, declared, args, containerIdOf };
   const context = Effect.gen(
     function* boundContext(): Effect.fn.Return<BoundContext> {
       return {
         zone: yield* services.ownerTimeZone,
         now: yield* DateTime.now,
-        containerIdOf: containerIdOfCall(
-          declared,
-          mcpEarlierStateOfCall(services, input)
-        ),
+        containerIdOf,
       };
     }
   );
@@ -182,12 +201,8 @@ export const mcpCallGrantOf = (
     boundArguments: new Set(
       [...boundArgumentsOf(declared)].map((name) => `arguments.${name}`)
     ),
-    boundedValueArguments: boundedValueArgumentsOf(services, {
-      entry,
-      copy,
-      declared,
-      args,
-    }),
+    boundedValueArguments: boundedValueArgumentsOf(services, granted),
+    idsNotReadFromContainer: idsNotReadFromContainerOf(services, granted),
     isCoveredBy: (bounds: GrantBounds) =>
       context.pipe(
         Effect.map(

@@ -22,6 +22,7 @@ import {
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import { runTappedCall } from "../model-gateway/call-runner.ts";
+import { ChangeUndos } from "../receipt/change-undos.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { everyChange, receiptOf } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
@@ -266,6 +267,36 @@ const pressQueuedSend = Effect.fnUntraced(function* pressQueuedSend(
   return notice;
 });
 
+const undoItemOfSentSend = Effect.fnUntraced(function* undoItemOfSentSend(
+  sendId: number
+) {
+  const send = yield* (yield* Outbox).find(sendId);
+  if (Option.isNone(send) || send.value.state !== "sent") {
+    return Option.none<string>();
+  }
+  const undo = yield* (yield* ChangeUndos).ofCall(
+    send.value.eventId,
+    send.value.toolCallId
+  );
+  return Option.map(undo, ({ itemId }) => itemId);
+});
+
+const pressSendOrItsUndo = Effect.fnUntraced(function* pressSendOrItsUndo(
+  settings: UndoPressSettings,
+  event: UndoPressedEvent,
+  sendId: number
+) {
+  const undoItem = yield* undoItemOfSentSend(sendId);
+  if (Option.isSome(undoItem)) {
+    yield* pressUndo(settings, { ...event, receiptItemId: undoItem.value });
+    return;
+  }
+  yield* answerPress(
+    event.pressId,
+    yield* pressQueuedSend(event.eventId, event.pressId, sendId)
+  );
+});
+
 const stoppedJobRow: ConversationRow = {
   kind: "receipt",
   message: {
@@ -395,10 +426,7 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   } else if (Option.isSome(jobId)) {
     yield* answerPress(pressId, yield* pressStopJob(eventId, jobId.value));
   } else if (Option.isSome(sendId)) {
-    yield* answerPress(
-      pressId,
-      yield* pressQueuedSend(eventId, pressId, sendId.value)
-    );
+    yield* pressSendOrItsUndo(settings, event, sendId.value);
   } else if (Option.isSome(grantId)) {
     yield* answerPress(pressId, yield* pressRevoke(eventId, grantId.value));
   } else {

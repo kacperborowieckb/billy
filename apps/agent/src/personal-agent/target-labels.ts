@@ -2,6 +2,8 @@ import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
 import { Outbox } from "../approval/outbox.ts";
+import { McpConnections } from "../mcp/mcp-connections.ts";
+import { mcpQueuedEffectOf } from "../mcp/mcp-queued-effect.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
@@ -42,11 +44,16 @@ export const targetLabelsOfSteps = Effect.fnUntraced(
         labels.set(toolCallId, { notRun: redact(notRun) });
       }
     }
+    const { catalog } = yield* McpConnections;
     for (const [
       callId,
-      { sendsInSeconds },
+      { sendsInSeconds, catalogId, tool },
     ] of yield* (yield* Outbox).queuedOfEvent(eventId)) {
-      labels.set(callId, { ...labels.get(callId), sendsInSeconds });
+      labels.set(callId, {
+        ...labels.get(callId),
+        sendsInSeconds,
+        queuedEffect: mcpQueuedEffectOf(catalog, { catalogId, tool }),
+      });
     }
     return labels;
   }

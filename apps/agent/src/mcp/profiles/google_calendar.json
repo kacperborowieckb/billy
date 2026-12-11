@@ -416,7 +416,8 @@
         }
       },
       "outcome": {
-        "confirmedId": ["id"]
+        "confirmedId": ["id"],
+        "effect": "add"
       },
       "drafted": {
         "annotationKind": "write",

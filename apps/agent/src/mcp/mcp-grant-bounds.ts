@@ -1,5 +1,6 @@
 import { Option, Predicate, Schema } from "effect";
 
+import { queuedEffects } from "../receipt/queued-send-line.ts";
 import type { McpInverse, McpPinnedDefinitionSchema } from "./mcp-inverse.ts";
 import {
   mcpResultIdsAt,
@@ -29,6 +30,7 @@ export const McpContainerLookupSchema = Schema.Struct({
   name: McpFieldNameSchema,
   parent: Schema.optionalKey(McpFieldNameSchema),
   nextPage: Schema.optionalKey(McpFieldNameSchema),
+  nameArgument: Schema.optionalKey(McpFieldNameSchema),
 });
 
 export type McpContainerLookup = typeof McpContainerLookupSchema.Type;
@@ -67,6 +69,7 @@ export type McpGrantBounds = typeof McpGrantBoundsSchema.Type;
 export const McpOutcomeSchema = Schema.Struct({
   confirmedId: Schema.NonEmptyArray(McpFieldNameSchema),
   failure: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
+  effect: Schema.optionalKey(Schema.Literals(queuedEffects)),
 });
 
 export type McpOutcome = typeof McpOutcomeSchema.Type;
