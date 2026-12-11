@@ -11,7 +11,6 @@ import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { triggerAlertText } from "../trigger/trigger-text.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
-import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { fail, recordFailure, send, sendFailureNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
@@ -22,6 +21,7 @@ import {
   recordCostLimitReached,
 } from "./owner-cost-limit-gate.ts";
 import { scheduledTaskTools } from "./scheduled-task-tools.ts";
+import { sideSessionToolsOf } from "./side-session-tools.ts";
 import { replied } from "./stored-turn.ts";
 import { triggerInstructions, triggerSection } from "./trigger-section.ts";
 import { sendFailureOf } from "./turn-failure.ts";
@@ -29,7 +29,7 @@ import { TurnProgress } from "./turn-progress.ts";
 import { triggerTraceOf } from "./turn-record.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { sideSession } from "./turn-session.ts";
-import type { TurnSession } from "./turn-session.ts";
+import type { SideSession } from "./turn-session.ts";
 
 const goalInputOf = ({ goal }: Pick<StoredTrigger, "goal">) => ({
   role: "user" as const,
@@ -56,7 +56,7 @@ interface TriggerRun {
   readonly event: TriggerFiredEvent;
   readonly trigger: StoredTrigger;
   readonly fire: StoredFire;
-  readonly session: TurnSession;
+  readonly session: SideSession;
 }
 
 const sendAlertWithoutModel = Effect.fnUntraced(
@@ -88,7 +88,6 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
   run: TriggerRun
 ) {
   const { ownerId, behavior, event, trigger, fire, session } = run;
-  const toolServices = yield* agentToolServices;
   const inbox = yield* Inbox;
   yield* recordScriptRunReads(fire.recordIds, event.eventId);
   yield* (yield* Files).recordTextReadsOfRecords(fire.recordIds, event.eventId);
@@ -101,7 +100,7 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
       event,
       inputs: [goalInputOf(trigger)],
       instructions: [triggerInstructions],
-      tools: scheduledTaskTools(event.eventId, { ...toolServices, behavior }),
+      tools: yield* session.toolsFor(event.eventId),
       trustLevel: fire.trustLevel,
       approvals: {
         _tag: "Propose",
@@ -175,6 +174,7 @@ export const handleFiredTrigger = Effect.fnUntraced(
       return;
     }
     const session = sideSession({
+      toolsFor: sideSessionToolsOf(behavior, scheduledTaskTools),
       marker: yield* progress.keepWriteBackMarker(
         event.eventId,
         yield* markerOf(behavior, fire.value.firedAt)

@@ -283,6 +283,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
   - a code marker with the kind (Brief, Follow-up, Scheduled Task, Reminder, Check-in, Coaching, or Schedule when code cannot find the Schedule) and the local due time, or the UTC time when the time zone is not known;
   - the text that the Owner got;
   - one line that code writes: the changing tool calls that succeeded (a repeated call that changed nothing is left out), the tools that the run read, the Approval line of each Proposal of the run that waits ([proposals.md](proposals.md)), the service calls that need an answer of the Owner ([mcp-connections.md](mcp-connections.md)), and the text of the Receipt of the run.
+- **Read or change.** A call of the run is a read when its call class is `Read` in the tool set of the Side Session. Each other call that succeeded is a change. The calls of `find_mcp_tools` and `call_mcp_tool` are neither: the line names the Connections that they read.
 - The Write-back holds no stored prompt, no tool result, no model note, and no `role: "user"` text. A run that sent nothing writes nothing.
 - Code keeps the marker of a fired Event in Turn progress when it first handles the Event. So recovery writes the same marker after a change of the Schedule or the time zone.
 - **Trust.** The Write-back of a run whose Run block, steps, or sent text hold Untrusted Content is `untrusted`. The Owner message Turn that is connected to a Proactive Message quotes the sent text inside the marker, unless the Write-back of that run is `owner`.

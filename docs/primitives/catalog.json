@@ -153,6 +153,7 @@
         "A resumed run sends the recorded run block again (decision 0034).",
         "Its Trust Level can drop to untrusted and never rises (decision 0072).",
         "A Side Session commits one Write-back (write-back, row kind write_back): one assistant message with the kind (Brief, Follow-up, Scheduled Task, or Reminder) and the local due time, the text that the Owner got, and a code-written line of the changing tool calls that succeeded (with no repeated call that changed nothing), the tools that it read, and the Approval line of each Proposal that waits for the Owner (decision 0054).",
+        "A call of the run is a read only when its call class is Read in the tool set of the Side Session, which side-session-tools builds from the Turn kind, so a new read tool needs no Write-back entry.",
         "Turn progress keeps the marker of a fired Event from its first handling (write_back_markers), so recovery writes the same marker.",
         "The Write-back stores no prompt, no tool result, and no user text, and a run that sent nothing writes nothing.",
         "When the run block, the input, the steps, or the sent text hold the Untrusted Content marker, the Write-back row has the Trust Level untrusted (column trust_level, decision 0038), and the connected Owner message Turn, which reads that column, quotes the sent text from the Delivery state inside the marker.",

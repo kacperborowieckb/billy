@@ -344,6 +344,34 @@ describe("The Write-back of a Side Session", { timeout: 30_000 }, () => {
     ]);
   });
 
+  it("names a read call as read in the Write-back of a failure notice, which has no Model Turn at hand", async () => {
+    const ownerId = await ownerInWarsaw(100_590);
+    const before = await lastSequenceOf(ownerId);
+    const task = await seedOwnerSchedule(ownerId, {
+      _tag: "RunPrompt",
+      prompt,
+    });
+    const providerDown = { error: "The model provider is down" };
+    scriptModel([
+      { callTool: listOpenLoopsToolName, input: {} },
+      providerDown,
+      providerDown,
+      providerDown,
+    ]);
+
+    await fireTheAlarm(ownerId);
+    await advanceWhile(waitForSends(2));
+    await waitForNoPendingEvent(ownerId);
+
+    const rows = await conversationRowsAfter(ownerId, before);
+    expect(rows.map(messageOf)).toEqual([
+      {
+        role: "assistant",
+        content: `[Scheduled Task, ${localTimeOf(task.nextDueAt, warsaw)}] Your Scheduled Task "${prompt}" did not run. I could not finish it this time.\n(read: ${listOpenLoopsToolName})`,
+      },
+    ]);
+  });
+
   it("names a repeated set_schedule call once, because the second call set nothing", async () => {
     const ownerId = await ownerInWarsaw(100_514);
     const followedId = await keepOpenLoop(ownerId, "Book the dentist");
