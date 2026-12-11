@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { scriptReadTargetOf } from "../src/code-mode/script-read-target.ts";
 import { ScriptRunner } from "../src/code-mode/script-runner.ts";
 import type { ScriptRun } from "../src/code-mode/script-runner.ts";
 import { sourceSnapshotBindingOf } from "../src/code-mode/source-snapshot.ts";
@@ -52,6 +53,7 @@ const runInAgent = (runs: readonly ScriptRun[]) => {
           ScriptRunner.layer(() => ({
             loader: env.SCRIPT_LOADER,
             sourceSnapshotOf: sourceSnapshotBindingOf(state.exports),
+            readTargetOf: scriptReadTargetOf,
           }))
         )
       )

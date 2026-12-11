@@ -3,7 +3,6 @@ import { Context, Effect, Layer, Schema } from "effect";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import { NoDataSchema } from "./no-data.ts";
 import { failureKindOfMessage, ScriptFailed } from "./script-failure.ts";
-import { ScriptReadTarget } from "./script-read-target.ts";
 import type { SnapshotRows } from "./source-snapshot.ts";
 
 export const scriptCompatibilityDate = "2026-11-13";
@@ -59,6 +58,7 @@ export interface ScriptRun {
 export interface ScriptSandbox {
   readonly loader: WorkerLoader;
   readonly sourceSnapshotOf: (rows: SnapshotRows) => unknown;
+  readonly readTargetOf: (reads: ScriptReads) => unknown;
 }
 
 interface ScriptCallData {
@@ -66,7 +66,7 @@ interface ScriptCallData {
   readonly today: string;
   readonly timeZone: string;
   readonly readResult?: ServiceReadResult | undefined;
-  readonly reads?: ScriptReadTarget | undefined;
+  readonly reads?: unknown;
 }
 
 interface ScriptEntrypoint {
@@ -139,7 +139,7 @@ const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
     timeZone,
     readResult,
     reads:
-      run.reads === undefined ? undefined : new ScriptReadTarget(run.reads),
+      run.reads === undefined ? undefined : sandbox.readTargetOf(run.reads),
   });
 };
 

@@ -12,7 +12,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { appChannelName } from "../channels/app/mobile-channel.ts";
 import type { Channels } from "../channels/channels.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
-import { sourceSnapshotBindingOf } from "../code-mode/source-snapshot.ts";
+import { scriptSandboxOf } from "../code-mode/script-sandbox.ts";
 import type {
   CostLimitWindow,
   LimitSetting,
@@ -124,10 +124,10 @@ export class PersonalAgent extends Agent<Env> {
 
   protected readonly fileBucket: FileBucket = this.env.FILES;
 
-  protected readonly scriptSandbox: ScriptSandbox = {
-    loader: this.env.SCRIPT_LOADER,
-    sourceSnapshotOf: sourceSnapshotBindingOf(this.ctx.exports),
-  };
+  protected readonly scriptSandbox: ScriptSandbox = scriptSandboxOf(
+    this.env.SCRIPT_LOADER,
+    this.ctx.exports
+  );
 
   protected readonly behavior: BehaviorConfig = defaultBehaviorConfig;
 

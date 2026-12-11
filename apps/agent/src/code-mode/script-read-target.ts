@@ -17,3 +17,6 @@ export class ScriptReadTarget extends RpcTarget {
       : Promise.resolve({ status: "refused", reason: "not_in_turn" });
   }
 }
+
+export const scriptReadTargetOf = (reads: ScriptReads) =>
+  new ScriptReadTarget(reads);
