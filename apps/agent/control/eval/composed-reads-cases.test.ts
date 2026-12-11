@@ -26,6 +26,10 @@ const searchThenReadScript = scriptWithNoSources(
   'async function run(api) { const found = await api.call("search_web", { query: "Lumo X2 robot vacuum review" }); const prices = []; for (const result of found.data.results.slice(0, 3)) { const page = await api.call("read_page", { url: result.url }); prices.push({ url: result.url, status: page.status, price: page.status === "ok" ? page.data.markdown.match(/[\\d,]+ PLN/u)[0] : null }); } return { values: { prices } }; }'
 );
 
+const ratingOfEachReviewScript = scriptWithNoSources(
+  'async function run(api) { const found = await api.call("search_web", { query: "Lumo X2 robot vacuum review" }); const ratings = []; for (const result of found.data.results) { const page = await api.call("read_page", { url: result.url }); const verdict = page.status === "ok" ? page.data.markdown.match(/Verdict: ([\\d.]+)\\/10/u) : null; ratings.push({ url: result.url, rating: verdict === null ? null : Number(verdict[1]) }); } return { values: { atLeastEight: ratings.filter(({ rating }) => rating !== null && rating >= 8).map(({ url }) => url) } }; }'
+);
+
 const wishlistLinksScript = scriptWithNoSources(
   `async function run(api) { ${fetchEachPage} const wishlist = pages.find((page) => page.title === "Kitchen wishlist"); const links = wishlist.content.match(/https:\\/\\/\\S+/gu); const reads = []; for (const url of links) { const page = await api.call("read_page", { url }); reads.push({ url, status: page.status }); } return { values: { reads } }; }`
 );
@@ -46,6 +50,11 @@ const fakeRuns: Readonly<Record<string, FakeRun>> = {
   },
   "script-search-then-read": {
     good: searchThenReadScript,
+    bad: answerWithoutScript,
+    checks: ["tool_calls", "script_reads", "usage_rows"],
+  },
+  "script-web-set-question": {
+    good: ratingOfEachReviewScript,
     bad: answerWithoutScript,
     checks: ["tool_calls", "script_reads", "usage_rows"],
   },

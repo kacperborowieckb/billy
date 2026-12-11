@@ -1140,7 +1140,7 @@
         "query-misses prints the query miss counts of an Owner by miss kind and by Tracker id through an Operator route, with no Owner text.",
         "cost-limit prints the Owner Cost Limit of an Owner through an Operator route, and sets one window to a USD value, unlimited, or the default.",
         "request pairs a reply with its input by the Delivery of the Owner message that an Operator route reads from the Journal, not by a quote or a guess; request --reply-to-previous-reply sends the last message as a reply to the agent's earlier text reply.",
-        "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045).",
+        "trace prints the Trace skeleton of a Trace id: each step with its tool calls and the read tools of each Script run, in names and fixed codes only (decision 0045).",
         "migrations generate runs Drizzle Kit and formats the generated files.",
         "It keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table.",
         "It drops each Personal Agent trigger that names a rebuilt table before the rebuild and creates it again after it.",
