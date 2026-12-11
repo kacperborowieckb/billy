@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { openProposalsRule } from "../src/personal-agent/open-proposals-rule.ts";
 import { decodeSetPreset } from "./fake-identity.ts";
 
 export const fakeOfferPrefix = "offer drop: ";
@@ -229,6 +230,12 @@ const fakeWithdrawal = (
     : toolCall("withdraw_proposal", { pendingApprovalId });
 };
 
+const waitsInOpenProposal = (words: string, instructionsAndContext: string) =>
+  instructionsAndContext.includes(openProposalsRule) &&
+  instructionsAndContext
+    .split("\n")
+    .some((line) => listedProposalId.test(line) && line.includes(words));
+
 export const fakeOfferMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -246,5 +253,8 @@ export const fakeOfferMessage = (
   if (ownerText.startsWith(fakeServiceOfferPrefix)) {
     return fakeServiceOffer(ownerText, toolResult);
   }
-  return fakeOpenLoopOffer(openLoopOfferOf(ownerText), toolResult);
+  const offer = openLoopOfferOf(ownerText);
+  return waitsInOpenProposal(offer.words, instructionsAndContext)
+    ? say(`My offer for ${offer.words} still waits for your tap.`)
+    : fakeOpenLoopOffer(offer, toolResult);
 };

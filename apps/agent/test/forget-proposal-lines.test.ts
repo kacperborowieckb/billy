@@ -14,11 +14,14 @@ import {
 } from "./forget-test-agent.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./routine-flow.ts";
-import { sentTexts } from "./trigger-flow.ts";
+import { seedDueScheduledTask } from "./scheduled-task-seed.ts";
+import { ringAlarm, sentTexts } from "./trigger-flow.ts";
 
 const noteText = "Project Falcon budget is 40k";
 const firstLine = "Pay the Falcon invoice";
 const secondLine = "Ring the Falcon accountant";
+
+const echoedReport = "One offer still waits about the invoice.";
 
 const proposalOf = (name: string) => ({
   callTool: makeProposalToolName,
@@ -128,6 +131,36 @@ describe("Forget of the lines of open Proposals", () => {
           "SELECT state FROM pending_approvals WHERE state IN ('draft', 'pending')"
         )
       ).toEqual([]);
+    }
+  );
+
+  it(
+    "empties the Write-back of a Scheduled Task that listed a cancelled Proposal",
+    { timeout: 30_000 },
+    async () => {
+      const ownerId = await ownerInWarsaw(3_004_338);
+      await keepNote(ownerId, noteText, "turn-capture");
+      const noteId = await noteIdOf(ownerId, noteText);
+      scriptModel([
+        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        proposalOf(firstLine),
+        { say: "I can set a reminder." },
+      ]);
+      await say(3_004_338, "what about the budget", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 1);
+      await seedDueScheduledTask(ownerId, "Review what waits");
+      scriptModel([{ say: echoedReport }]);
+      await ringAlarm(ownerId);
+      await vi.waitFor(() => expect(sentTexts()).toContain(echoedReport), {
+        timeout: 10_000,
+      });
+      expect(await storedTexts(ownerId)).toContain(echoedReport);
+
+      await forgetNote(3_004_338, ownerId, noteId);
+
+      const after = await storedTexts(ownerId);
+      expect(after).not.toContain(firstLine);
+      expect(after).not.toContain(echoedReport);
     }
   );
 });
