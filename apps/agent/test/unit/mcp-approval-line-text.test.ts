@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { editedApprovalBlockOf } from "../../src/channels/telegram/approval-keyboard.ts";
 import { shownMcpChangesIn } from "../../src/mcp/mcp-change-summary.ts";
 import { quotedServiceText } from "../../src/mcp/mcp-line-text.ts";
+import { undoApprovalSummaryOf } from "../../src/receipt/reversed-change.ts";
 
 const shownChanges = (result: unknown) =>
   Option.getOrUndefined(
@@ -30,6 +31,22 @@ describe("Text from a service in an Approval line", () => {
 
   it("shows nothing for text with no visible character", () => {
     expect(quotedServiceText("\u200B\u2800\u115F \n", 60)).toBeUndefined();
+  });
+});
+
+describe("The Approval line of an undone service change", () => {
+  it("shows dotted tool names as words, so a chat makes no link of them", () => {
+    expect(
+      undoApprovalSummaryOf({
+        _tag: "ReverseServiceChange",
+        catalogId: "test_server",
+        changedBy: "admin.pages.create",
+        tool: "admin.pages.delete",
+        arguments: {},
+      })
+    ).toBe(
+      "Undo: test server: admin pages delete, to reverse admin pages create"
+    );
   });
 });
 

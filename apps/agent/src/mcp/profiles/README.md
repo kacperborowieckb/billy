@@ -10,7 +10,7 @@ The file has `catalogId` (the file name), `displayName`, `description`, `serverU
 
 A stored sign-in is bound to the origin (scheme, host, and port) of `serverUrl`. A change of that origin makes each Owner of the entry sign in again (decision 0036).
 
-Each tool has a `name`. The draft writes these fields:
+Each tool has a `name`: 1 to 128 characters of `A-Z`, `a-z`, `0-9`, `_`, `-`, and `.`, which is the tool name rule of the [MCP specification 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#tool-names). The draft writes these fields:
 
 | Field | Meaning |
 | --- | --- |

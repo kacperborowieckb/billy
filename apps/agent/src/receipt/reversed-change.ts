@@ -70,7 +70,7 @@ const coachingKeyWords = {
   muted_coaching_signals: "the muted coaching kinds",
 } as const;
 
-const spokenName = (name: string) => name.replaceAll(/[_-]/gu, " ");
+const spokenName = (name: string) => name.replaceAll(/[._-]/gu, " ");
 
 const countedText = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;

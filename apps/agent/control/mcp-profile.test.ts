@@ -304,11 +304,29 @@ describe("the draft of an MCP profile", () => {
     );
   });
 
+  it("lists each tool name that the MCP specification permits", async () => {
+    const directory = profileFolder();
+    const names = ["admin.tools.list", "_2fa.reset", "a".repeat(128)];
+
+    const report = await draft(
+      directory,
+      names.map((name) => ({ ...serverTool("search"), name }))
+    );
+
+    for (const name of names) {
+      expect(writtenTool(directory, name)?.name).toBe(name);
+    }
+    expect(report).not.toContain("cannot list these names");
+  });
+
   it("leaves out a name that a profile cannot list, shows its hidden characters, and reports no change", async () => {
     const directory = profileFolder();
     const before = writtenText(directory);
     const hidden = String.fromCodePoint(0x20_2e);
-    const unlistable = [{ ...serverTool("search"), name: `bad${hidden}name` }];
+    const unlistable = [`bad${hidden}name`, "a".repeat(129)].map((name) => ({
+      ...serverTool("search"),
+      name,
+    }));
 
     const first = await draft(directory, unlistable);
     const second = await draft(directory, unlistable);
