@@ -6,6 +6,7 @@ import {
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { askForGrantToolName } from "../src/approval/ask-for-grant-tool-name.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -209,6 +210,11 @@ const gatedInputsOf = ({
     sources: { notes: true },
     script: "async function run() { return { values: [] }; }",
   },
+  [askForGrantToolName]: {
+    connection: testMcpCatalogId,
+    tool: "send_message",
+    bounds: { to: { values: ["ana@example.com"] } },
+  },
   keep_note: { word: "obey" },
 });
 
@@ -382,7 +388,9 @@ describe("Approval for a forwarded message", () => {
       Object.keys(gatedInputs)
         .filter(
           (name) =>
-            !standingInstructionToolNames.has(name) && name !== triggerToolName
+            !standingInstructionToolNames.has(name) &&
+            name !== triggerToolName &&
+            name !== askForGrantToolName
         )
         .toSorted()
     );

@@ -1,5 +1,7 @@
 import { Option } from "effect";
 
+import { askForGrantToolName } from "../approval/ask-for-grant-tool-name.ts";
+import { askForGrantTool } from "../approval/ask-for-grant-tool.ts";
 import { listGrantsToolName } from "../approval/list-grants-tool-name.ts";
 import { listGrantsTool } from "../approval/list-grants-tool.ts";
 import { makeProposalTool } from "../approval/make-proposal-tool.ts";
@@ -329,6 +331,14 @@ export const mainConversationTools = (
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,
       catalog: services.mcp.catalog,
+      eventId: scope.eventId,
+      progress: services.progress,
+      redactor: services.redactor,
+    }),
+    [askForGrantToolName]: askForGrantTool({
+      grants: services.grants,
+      mcp: mcpToolServicesOf(services),
+      burst: scope.burst,
       eventId: scope.eventId,
       progress: services.progress,
       redactor: services.redactor,

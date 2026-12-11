@@ -13,6 +13,20 @@ const BoundLabelSchema = Schema.String.pipe(
   Schema.check(Schema.isMinLength(1), Schema.isMaxLength(maxLabelLength))
 );
 
+const McpFieldPathSchema = Schema.NonEmptyArray(McpFieldNameSchema);
+
+export const McpContainerLookupSchema = Schema.Struct({
+  tool: Schema.String,
+  arguments: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
+  items: McpFieldPathSchema,
+  id: McpFieldNameSchema,
+  name: McpFieldNameSchema,
+  parent: Schema.optionalKey(McpFieldNameSchema),
+  nextPage: Schema.optionalKey(McpFieldNameSchema),
+});
+
+export type McpContainerLookup = typeof McpContainerLookupSchema.Type;
+
 export const McpGrantBoundSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("exactValues"),
@@ -20,8 +34,13 @@ export const McpGrantBoundSchema = Schema.Union([
     itemField: Schema.optionalKey(McpFieldNameSchema),
   }),
   Schema.Struct({
-    kind: Schema.Literals(["numberRange", "container"]),
+    kind: Schema.Literal("numberRange"),
     label: BoundLabelSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("container"),
+    label: BoundLabelSchema,
+    lookup: Schema.optionalKey(McpContainerLookupSchema),
   }),
   Schema.Struct({
     kind: Schema.Literal("timeWindow"),
@@ -94,6 +113,29 @@ export const mcpGrantProblemsOf = (catalogId: string, tool: GrantedTool) => {
   return problems;
 };
 
+interface LookupTool {
+  readonly name: string;
+  readonly kind?: string | undefined;
+  readonly fingerprint?: string | undefined;
+}
+
+export const mcpContainerLookupProblemsOf = (
+  catalogId: string,
+  tools: readonly LookupTool[],
+  tool: GrantedTool
+) =>
+  Object.entries(tool.grantBounds ?? {}).flatMap(([argument, bound]) => {
+    if (bound.kind !== "container" || bound.lookup === undefined) {
+      return [];
+    }
+    const read = tools.find(({ name }) => name === bound.lookup?.tool);
+    return read?.kind === "read" && read.fingerprint !== undefined
+      ? []
+      : [
+          `${catalogId} declares a container lookup for ${argument} of ${tool.name} with ${bound.lookup.tool}, which is not a pinned read tool`,
+        ];
+  });
+
 export type McpOutcomeResult = "confirmed" | "failed" | "unconfirmed";
 
 const resultIdPattern = /^[A-Za-z0-9_@.:-]{1,256}$/u;
@@ -106,7 +148,7 @@ const decodeText = Schema.decodeUnknownOption(
   Schema.fromJsonString(ResultObjectSchema)
 );
 
-const valueAt = (content: unknown, path: readonly string[]): unknown => {
+export const valueAt = (content: unknown, path: readonly string[]): unknown => {
   let value = content;
   for (const field of path) {
     if (!(Predicate.isObject(value) && Object.hasOwn(value, field))) {
@@ -120,6 +162,12 @@ const valueAt = (content: unknown, path: readonly string[]): unknown => {
 const isResultId = (value: unknown) =>
   (Predicate.isString(value) && resultIdPattern.test(value)) ||
   (typeof value === "number" && Number.isSafeInteger(value));
+
+export const resultObjectOf = ({
+  text,
+  structured,
+}: Pick<McpEffectResult, "text" | "structured">) =>
+  decodeStructured(structured).pipe(Option.orElse(() => decodeText(text)));
 
 export interface McpEffectResult {
   readonly isError: boolean;
@@ -137,9 +185,7 @@ export const mcpOutcomeResultOf = (
   if (outcome === undefined) {
     return "unconfirmed";
   }
-  const content = decodeStructured(structured).pipe(
-    Option.orElse(() => decodeText(text))
-  );
+  const content = resultObjectOf({ text, structured });
   if (Option.isNone(content)) {
     return "unconfirmed";
   }

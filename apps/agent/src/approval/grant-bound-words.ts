@@ -1,6 +1,5 @@
 import type { ExactValue, GrantBound } from "./grant-bound.ts";
-
-const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+import { weekdayNames } from "./weekday-words.ts";
 
 const clockText = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
@@ -21,9 +20,10 @@ const boundWords = (bound: GrantBound) => {
         : `${bound.label} ${bound.minimum} to ${bound.maximum}`;
     }
     case "Container": {
-      return bound.id === null
-        ? `default ${bound.label}`
-        : `${bound.label} ${bound.id}`;
+      if (bound.id === null) {
+        return `default ${bound.label}`;
+      }
+      return `${bound.label} ${bound.name ?? bound.id}`;
     }
     case "WeeklyTime": {
       const days = bound.days.map((day) => weekdayNames[day] ?? "").join(", ");

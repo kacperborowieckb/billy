@@ -164,7 +164,7 @@ const withFakeOwnerTaps = (tools: AgentTools): AgentTools =>
 
 const entriesWithFakeReadPins = [
   pinnedToFakeNotion(["notion-fetch", "notion-get-version-changes"]),
-  pinnedToFakeCalendar(["get_event", "list_events"]),
+  pinnedToFakeCalendar(["get_event", "list_events", "list_calendars"]),
 ];
 
 const operatorClientsOfFakes = () => fakeOperatorClients.secret;

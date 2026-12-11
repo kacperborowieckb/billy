@@ -102,7 +102,7 @@ const lowered = (words: string) => words.normalize("NFKC").toLowerCase();
 
 const wordsOf = (words: string) => new Set(lowered(words).match(wordPattern));
 
-const numbersOf = (words: string): readonly NumberInWords[] =>
+export const numbersInWords = (words: string): readonly NumberInWords[] =>
   [...lowered(words).matchAll(numberPattern)].map(({ groups }) => ({
     amount: Number(
       (groups?.["amount"] ?? "").replace("−", "-").replace(",", ".")
@@ -164,12 +164,12 @@ const amountMatches = (
 };
 
 const amountFound = (value: Amount, words: string) =>
-  numbersOf(words).some((found) => amountMatches(found, value));
+  numbersInWords(words).some((found) => amountMatches(found, value));
 
-const numberFound = (value: number, words: string) =>
-  numbersOf(words).some(({ amount }) => isExact(amount, value));
+export const numberFoundInWords = (value: number, words: string) =>
+  numbersInWords(words).some(({ amount }) => isExact(amount, value));
 
-const clockTimeFound = (value: string, words: string) => {
+export const clockTimeFoundInWords = (value: string, words: string) => {
   const [hour, minute] = value.split(":").map(Number);
   return clockTimesOf(words).some(
     (found) => found.hour === hour && found.minute === minute
@@ -202,13 +202,13 @@ const plainValueFound = (
     return amountFound(value, words);
   }
   if (typeof value === "number") {
-    return numberFound(value, words);
+    return numberFoundInWords(value, words);
   }
   if (typeof value === "boolean") {
     return anyWordIn(value ? doneWords : skipWords, words);
   }
   return field.type === "time"
-    ? clockTimeFound(value, words)
+    ? clockTimeFoundInWords(value, words)
     : textFoundInWords(value, words);
 };
 

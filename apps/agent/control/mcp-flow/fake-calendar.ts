@@ -14,6 +14,13 @@ export const fakeCalendarEventIds = {
   planning: "evt-planning",
 } as const;
 
+export const fakeCalendars = [
+  { id: fakeCalendarPrimaryId, summary: "Personal" },
+  { id: fakeCalendarTeamId, summary: "Team" },
+  { id: "family-1@group.calendar.example", summary: "Family" },
+  { id: "family-2@group.calendar.example", summary: "Family" },
+] as const;
+
 const events = [
   {
     id: fakeCalendarEventIds.dentist,
@@ -42,6 +49,9 @@ export const answerCalendarTool = (
     return textResult(
       JSON.stringify({ events: events.map(({ summary }) => ({ summary })) })
     );
+  }
+  if (name === "list_calendars") {
+    return textResult(JSON.stringify({ calendars: fakeCalendars }));
   }
   if (name === "create_event") {
     return textResult(

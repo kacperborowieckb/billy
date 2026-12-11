@@ -512,6 +512,12 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
     { input: { itemId: "u1" }, reversal: "cannot be undone" },
   ],
   triggers: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
+  ask_for_grant: [
+    {
+      input: { connection: "a", tool: "b", bounds: {} },
+      reversal: "cannot be undone",
+    },
+  ],
 };
 
 const readTools = [
