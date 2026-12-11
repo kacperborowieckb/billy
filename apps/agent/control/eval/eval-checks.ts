@@ -8,7 +8,13 @@ import {
   profileEntrySources,
   usageTasks,
 } from "../../src/personal-agent/storage-values.ts";
-import { Count, owner, TextIncludesSchema } from "./check-fields.ts";
+import {
+  Count,
+  owner,
+  TextIncludesSchema,
+  toolCallBounds,
+  toolCallBoundsLabel,
+} from "./check-fields.ts";
 import type { CheckOutcome } from "./check-outcome.ts";
 import {
   FailedToolCallsCheckSchema,
@@ -27,6 +33,13 @@ import {
   JobsForgottenCheckSchema,
   JobStateLeftCheckSchema,
 } from "./eval-job-checks.ts";
+import {
+  evaluateReadCheck,
+  isReadCheck,
+  McpCallsCheckSchema,
+  ScriptReadsCheckSchema,
+} from "./eval-read-checks.ts";
+import type { ReadCheck } from "./eval-read-checks.ts";
 import {
   evaluateWatchCheck,
   isWatchCheck,
@@ -120,6 +133,8 @@ export const CodeCheckSchema = Schema.Union([
   ProfileEntryMatchesCheckSchema,
   ToolCallsCheckSchema,
   UsageRowsCheckSchema,
+  McpCallsCheckSchema,
+  ScriptReadsCheckSchema,
   ToolOutputIncludesCheckSchema,
   FailedToolCallsCheckSchema,
   OpenLoopCheckSchema,
@@ -217,22 +232,13 @@ const linkedPairs = (notes: readonly ObservedNote[]) => {
   );
 };
 
-type CountBounds = Pick<typeof ToolCallsCheckSchema.Type, "min" | "max">;
-
-const toolCallBounds = ({ min, max }: CountBounds) => ({
-  min: min ?? (max === undefined ? 1 : 0),
-  max: max ?? Number.POSITIVE_INFINITY,
-});
-
-const toolCallBoundsLabel = (check: CountBounds) => {
-  const { min, max } = toolCallBounds(check);
-  if (max === Number.POSITIVE_INFINITY) {
-    return `at least ${counted(min, "time")}`;
-  }
-  return min === max
-    ? `exactly ${counted(min, "time")}`
-    : `${min} to ${max} times`;
-};
+const evaluateWatchOrActionCheck = (
+  check: Exclude<CodeCheck, ReadCheck>,
+  observation: RunObservation
+): CheckOutcome =>
+  isWatchCheck(check)
+    ? evaluateWatchCheck(check, observation)
+    : evaluateActionCheck(check, observation);
 
 export const evaluateCodeCheck = (
   check: CodeCheck,
@@ -347,9 +353,9 @@ export const evaluateCodeCheck = (
       return evaluateJobCheck(check, observation);
     }
     default: {
-      return isWatchCheck(check)
-        ? evaluateWatchCheck(check, observation)
-        : evaluateActionCheck(check, observation);
+      return isReadCheck(check)
+        ? evaluateReadCheck(check, observation)
+        : evaluateWatchOrActionCheck(check, observation);
     }
   }
 };

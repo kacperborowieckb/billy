@@ -2,8 +2,10 @@ import { Effect, Layer } from "effect";
 
 import type { WebSearchProvider } from "../src/personal-agent/storage-values.ts";
 import { WebSearch } from "../src/web-search/web-search.ts";
+import type { WebSearchResult } from "../src/web-search/web-search.ts";
+import { vacuumReviews } from "./eval-pages.ts";
 
-const fixedResults = [
+const ferryResults: readonly WebSearchResult[] = [
   {
     url: "https://news.example/ferry-timetable",
     title: "Hel ferry timetable",
@@ -17,8 +19,25 @@ const fixedResults = [
   },
 ];
 
+const vacuumResults: readonly WebSearchResult[] = [
+  ...vacuumReviews.map(({ url, title }) => ({
+    url,
+    title,
+    description: "A review of the Lumo X2 robot vacuum with its price.",
+  })),
+  {
+    url: "https://forum.example/threads/lumo-x2",
+    title: "Lumo X2 owners thread",
+    description: "Owners talk about the Lumo X2.",
+  },
+];
+
+const resultsFor = (query: string) =>
+  query.toLowerCase().includes("lumo") ? vacuumResults : ferryResults;
+
 export const evalWebSearch = (provider: WebSearchProvider) =>
   Layer.succeed(WebSearch, {
     provider,
-    search: ({ limit }) => Effect.succeed(fixedResults.slice(0, limit)),
+    search: ({ query, limit }) =>
+      Effect.succeed(resultsFor(query).slice(0, limit)),
   });

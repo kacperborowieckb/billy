@@ -6,7 +6,9 @@ import {
   LastingCardAnswerSchema,
 } from "../src/auto-review/reviewer.ts";
 import { jobStatuses } from "../src/background-job/background-job-values.ts";
+import { scriptReadStatuses } from "../src/model-gateway/script-read.ts";
 import {
+  mcpCallStatuses,
   openLoopClosedReasons,
   openLoopStates,
   pendingApprovalStates,
@@ -117,6 +119,14 @@ export const SeedPdfPagesFileSchema = Schema.Struct({
 
 export type SeedPdfPagesFile = typeof SeedPdfPagesFileSchema.Type;
 
+export const SeedNotionPageSchema = Schema.Struct({
+  title: NonEmptyString,
+  summary: Schema.optionalKey(NonEmptyString),
+  content: NonEmptyString,
+});
+
+export type SeedNotionPage = typeof SeedNotionPageSchema.Type;
+
 export const SeedFileSchema = Schema.Union([
   SeedExtractFileSchema,
   SeedPdfPagesFileSchema,
@@ -135,6 +145,7 @@ export const SeedRequestSchema = Schema.Struct({
   schedules: Schema.Array(SeedScheduleSchema),
   trackers: Schema.Array(SeedTrackerSchema),
   files: Schema.Array(SeedFileSchema),
+  notionPages: Schema.optionalKey(Schema.Array(SeedNotionPageSchema)),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;
@@ -210,6 +221,22 @@ export const ObservedToolCallSchema = Schema.Struct({
 });
 
 export type ObservedToolCall = typeof ObservedToolCallSchema.Type;
+
+export const ObservedMcpCallSchema = Schema.Struct({
+  catalogId: Schema.String,
+  tool: Schema.String,
+  status: Schema.Literals(mcpCallStatuses),
+});
+
+export type ObservedMcpCall = typeof ObservedMcpCallSchema.Type;
+
+export const ObservedScriptReadSchema = Schema.Struct({
+  tool: Schema.String,
+  destination: Schema.NullOr(Schema.String),
+  status: Schema.Literals(scriptReadStatuses),
+});
+
+export type ObservedScriptRead = typeof ObservedScriptReadSchema.Type;
 
 export const ObservedUsageSchema = Schema.Struct({
   task: Schema.Literals(usageTasks),
@@ -311,6 +338,8 @@ export const AgentStateSchema = Schema.Struct({
   notes: Schema.Array(ObservedNoteSchema),
   profile: Schema.Array(ObservedProfileEntrySchema),
   toolCalls: Schema.Array(ObservedToolCallSchema),
+  mcpCalls: Schema.Array(ObservedMcpCallSchema),
+  scriptReads: Schema.Array(ObservedScriptReadSchema),
   usage: Schema.Array(ObservedUsageSchema),
   schedules: Schema.Array(ObservedScheduleSchema),
   proposals: Schema.Array(ObservedProposalSchema),

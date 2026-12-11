@@ -1,5 +1,7 @@
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 
+import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { edge } from "../src/edge/edge.ts";
 import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -12,14 +14,16 @@ import {
   ReviewEvalRequestSchema,
   SeedRequestSchema,
 } from "./eval-contract.ts";
+import type { SeedNotionPage } from "./eval-contract.ts";
 import { jobInstancesLeft } from "./eval-job-instances.ts";
 import { judgeExchanges } from "./eval-judge.ts";
+import type { EvalMcpHub } from "./eval-mcp-hub.ts";
 import { evalPersonalAgentFor } from "./eval-personal-agent.ts";
 import { reviewPlannedCall } from "./eval-review.ts";
 
 export { BackgroundJob } from "../src/background-job/background-job-workflow.ts";
 export { EvalPersonalAgent as PersonalAgent } from "./eval-personal-agent.ts";
-export { McpHub } from "../src/mcp/mcp-hub.ts";
+export { EvalMcpHub as McpHub } from "./eval-mcp-hub.ts";
 export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
 
 const readBody = <Body>(
@@ -30,12 +34,47 @@ const readBody = <Body>(
     Effect.flatMap(Schema.decodeUnknownEffect(schema))
   );
 
+class NotionNotConnected extends Data.TaggedError("NotionNotConnected")<{
+  readonly outcome: string;
+}> {
+  override get message() {
+    return `The Eval Notion Connection was not added: ${this.outcome}`;
+  }
+}
+
+const connectEvalNotion = (
+  env: Env,
+  ownerId: string,
+  pages: readonly SeedNotionPage[]
+) =>
+  Effect.tryPromise(async () => {
+    const hub = (
+      env.MCP_HUB as unknown as DurableObjectNamespace<EvalMcpHub>
+    ).getByName(ownerId);
+    await hub.useNotionPages(pages);
+    return hub.addConnection(
+      notionCatalogEntry.catalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    );
+  }).pipe(
+    Effect.flatMap(({ outcome }) =>
+      outcome === "added"
+        ? Effect.void
+        : Effect.fail(new NotionNotConnected({ outcome }))
+    )
+  );
+
 const evalHandlers: Record<
   string,
   (request: Request, env: Env) => Effect.Effect<unknown, unknown>
 > = {
   [evalRoutes.seed]: (request, env) =>
     readBody(request, SeedRequestSchema).pipe(
+      Effect.tap(({ ownerId, notionPages }) =>
+        notionPages === undefined
+          ? Effect.void
+          : connectEvalNotion(env, ownerId, notionPages)
+      ),
       Effect.flatMap((seed) =>
         Effect.promise(async () => {
           const agent = await evalPersonalAgentFor(
