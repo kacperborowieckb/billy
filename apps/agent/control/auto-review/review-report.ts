@@ -8,7 +8,7 @@ export interface ReviewCaseResult {
 }
 
 const answerOf = ({ answer, failure }: ReviewEvalResult) =>
-  answer?.answer ?? `failed (${failure ?? "unknown"})`;
+  answer?.answer ?? `failed (${failure?.cause ?? "unknown"})`;
 
 const meets = (expected: CaseExpectation, { answer }: ReviewEvalResult) => {
   if (answer === null) {
@@ -35,9 +35,19 @@ const reasonLines = (runs: readonly ReviewEvalResult[]) =>
       : [`  ${answer.answer}: ${answer.reason}`]
   );
 
+const failureLines = (runs: readonly ReviewEvalResult[]) => [
+  ...new Set(
+    runs.flatMap(({ failure }) =>
+      failure?.detail === undefined
+        ? []
+        : [`  ${failure.cause}: ${failure.detail}`]
+    )
+  ),
+];
+
 const caseLines = ({ reviewCase, runs, passed }: ReviewCaseResult) => [
   `${passed ? "PASS" : "FAIL"} ${reviewCase.name} (expected ${reviewCase.expected}): ${runs.map(answerOf).join(", ")}`,
-  ...(passed ? [] : reasonLines(runs)),
+  ...(passed ? [] : [...reasonLines(runs), ...failureLines(runs)]),
 ];
 
 const passedLine = (

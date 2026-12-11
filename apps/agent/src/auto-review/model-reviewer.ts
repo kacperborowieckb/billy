@@ -19,8 +19,6 @@ const encodeRequest = Schema.encodeSync(
   Schema.fromJsonString(ReviewRequestSchema)
 );
 
-const modelFailed = () => new ReviewFailed({ cause: "model_failed" });
-
 interface ReviewJobOfModel<Answer extends ReviewAnswer> {
   readonly instructions: string;
   readonly answerSchema: Schema.Codec<Answer, Answer>;
@@ -54,7 +52,15 @@ const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
           stepLimit: 1,
         })
         .pipe(
-          Effect.mapError(modelFailed),
+          Effect.mapError(
+            (failure) =>
+              new ReviewFailed({
+                cause: "model_failed",
+                ...(failure._tag === "ModelUnavailable"
+                  ? { modelCall: failure }
+                  : {}),
+              })
+          ),
           Effect.flatMap((reply) =>
             Schema.decodeUnknownEffect(Schema.fromJsonString(answerSchema))(
               reply.text.trim()

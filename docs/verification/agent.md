@@ -2579,9 +2579,9 @@ Cost for a day: read the Cloudflare GraphQL Analytics API for the Durable Object
 - Some cases are MCP calls of the class `change`, some name data only by an id, and some are the reply Turn after an Approve (decision [0047](../decisions/archive/0047-auto-review-edit-by-id.md)).
 - No agent run changes a case to make a result pass.
 - The command prints the number of reviews and the model, starts the eval Worker, and sends each case to its `/eval/review` route with the job `grant_text`, which runs the same model reviewer as a Turn on the route of `auto_review`. The route also takes the job `lasting_card`. Cases for each job come with [#696](https://github.com/kacperborowieckb/billy/issues/696).
-- The report lists each case with PASS or FAIL and each answer, the passed cases of each group, the count of false allows, and the tokens. A case passes only when all k runs pass, and a failed review never passes. The command exits with 1 when a case fails.
+- The report lists each case with PASS or FAIL and each answer, the passed cases of each group, the count of false allows, and the tokens. For a model call that failed, the report also gives the HTTP status (or the error kind when there is no status) and the first 300 characters of the error and its response body, with the gateway token redacted, once for each different failure of a case. A case passes only when all k runs pass, and a failed review never passes. The command exits with 1 when a case fails.
 
-Local proof with no network: `control/auto-review/review-set.test.ts` checks the set and runs the runner against the fake AI Gateway with scripted answers.
+Local proof with no network: `control/auto-review/review-set.test.ts` checks the set and runs the runner against the fake AI Gateway with scripted answers and with a wrong gateway URL.
 
 ## Configuration
 

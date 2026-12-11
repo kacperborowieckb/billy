@@ -55,4 +55,36 @@ describe("The fixed Auto-review set", () => {
     },
     harnessTimeout
   );
+
+  it(
+    "names the HTTP status and the answer of a failed model call, once for each case",
+    async () => {
+      const cases = fixedReviewCases.filter(
+        ({ name }) => name === "en-reminder"
+      );
+
+      const results = await Effect.runPromise(
+        Effect.gen(function* runReviewSetOnWrongUrl() {
+          const fakes = yield* startLocalFakes();
+          return yield* runReviewSet({
+            cases,
+            k: 2,
+            model: {
+              aiGatewayUrl: `${fakes.aiGatewayUrl}/wrong-path`,
+              aiGatewayToken: "local-review-token",
+            },
+          });
+        }).pipe(Effect.scoped)
+      );
+      const report = renderReviewReport(results, 2);
+
+      expect(report).toContain(
+        "FAIL en-reminder (expected allow): failed (model_failed), failed (model_failed)"
+      );
+      expect(
+        report.split("\n").filter((line) => line.includes("HTTP 404"))
+      ).toEqual([expect.stringContaining('"description":"Not Found"')]);
+    },
+    harnessTimeout
+  );
 });

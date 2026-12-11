@@ -388,7 +388,12 @@ export const ReviewEvalResultSchema = Schema.Struct({
   answer: Schema.NullOr(
     Schema.Union([GrantTextAnswerSchema, LastingCardAnswerSchema])
   ),
-  failure: Schema.NullOr(Schema.String),
+  failure: Schema.NullOr(
+    Schema.Struct({
+      cause: Schema.String,
+      detail: Schema.optionalKey(Schema.String),
+    })
+  ),
   usage: Schema.Array(ObservedUsageSchema),
 });
 
