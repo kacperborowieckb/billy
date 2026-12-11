@@ -15,6 +15,9 @@
     "verify:static": {
       "outputs": []
     },
+    "verify:mcp-flow": {
+      "outputs": []
+    },
     "test": {
       "outputs": []
     }

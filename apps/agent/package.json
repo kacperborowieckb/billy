@@ -9,8 +9,9 @@
     "migrations:rebase": "node --import ./control/load-sql-as-text.ts control/main.ts migrations rebase",
     "typecheck": "wrangler types --check && tsc --project tsconfig.json && node control/typecheck-control.ts",
     "test": "vitest run",
-    "verify:static": "pnpm typecheck && pnpm control map --check && pnpm control mcp-flow && pnpm control bundle",
-    "verify": "pnpm verify:static && pnpm test"
+    "verify:static": "pnpm typecheck && pnpm control map --check && pnpm control bundle",
+    "verify:mcp-flow": "pnpm control mcp-flow",
+    "verify": "pnpm verify:static && pnpm verify:mcp-flow && pnpm test"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.105",
