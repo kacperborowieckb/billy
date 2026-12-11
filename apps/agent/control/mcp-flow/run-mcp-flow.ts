@@ -13,10 +13,7 @@ import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarOrigin } from "./fake-calendar.ts";
 import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
-import {
-  calendarGrantCoversTheNextEvent,
-  widerGrantFromOwnerWords,
-} from "./flow-calendar-grant.ts";
+import { calendarGrants } from "./flow-calendar-grant.ts";
 import {
   calendarAddIsUndone,
   calendarBatch,
@@ -139,14 +136,7 @@ const calendarChangesNameTheEvent = Effect.fnUntraced(
     yield* calendarAddIsUndone(run).pipe(
       expectReviews(run, "the calendar undo", [])
     );
-    yield* Console.log("\n== 15f. A calendar Grant with bounds");
-    yield* calendarGrantCoversTheNextEvent(run).pipe(
-      expectReviews(run, "the calendar Grant", [])
-    );
-    yield* Console.log("\n== 15g. A wider Grant from the Owner's words");
-    yield* widerGrantFromOwnerWords(run).pipe(
-      expectReviews(run, "the wider Grant", [])
-    );
+    yield* calendarGrants(run);
   }
 );
 

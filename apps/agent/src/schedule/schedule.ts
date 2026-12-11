@@ -121,6 +121,9 @@ const requestKeyActionOf = (action: ScheduleAction) => {
     case "Coach": {
       return { coach: true };
     }
+    case "RunStoredScript": {
+      return { storedScript: action.storedScriptId };
+    }
     default: {
       return action satisfies never;
     }

@@ -29,6 +29,7 @@ export const denyCodes = [
   "url_not_found",
   "owner_turn_only",
   "outside_instruction",
+  "outside_manifest",
 ] as const;
 
 export type DenyCode = (typeof denyCodes)[number];

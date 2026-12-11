@@ -92,10 +92,15 @@ const daysAheadFound = (daysAhead: number, words: string) =>
 interface ArgumentRequest {
   readonly argument: string;
   readonly requested: RequestedBound | undefined;
-  readonly words: string;
+  readonly words: string | undefined;
 }
 
-const exactValueFound = (value: ExactValue, words: string) =>
+const isMissingFrom = (
+  words: string | undefined,
+  foundIn: (ownerWords: string) => boolean
+) => words !== undefined && !foundIn(words);
+
+const exactValueFound = (value: ExactValue) => (words: string) =>
   typeof value === "number"
     ? numberFoundInWords(value, words)
     : textFoundInWords(String(value), words);
@@ -108,7 +113,9 @@ const exactBoundOf = (
     return wrongShape(argument, "{ values }");
   }
   const values = [...new Set(requested?.values)];
-  const missing = values.find((value) => !exactValueFound(value, words));
+  const missing = values.find((value) =>
+    isMissingFrom(words, exactValueFound(value))
+  );
   if (missing !== undefined) {
     return notInWords(`${declared.label} ${JSON.stringify(missing)}`);
   }
@@ -133,8 +140,8 @@ const numberBoundOf = (
   if (!("minimum" in requested) || requested.minimum > requested.maximum) {
     return wrongShape(argument, "{ minimum, maximum } with minimum ≤ maximum");
   }
-  const missing = [requested.minimum, requested.maximum].find(
-    (value) => !numberFoundInWords(value, words)
+  const missing = [requested.minimum, requested.maximum].find((value) =>
+    isMissingFrom(words, (ownerWords) => numberFoundInWords(value, ownerWords))
   );
   return missing === undefined
     ? bound({
@@ -157,12 +164,14 @@ const containerOf = (
   if (!("name" in requested)) {
     return wrongShape(argument, "{ name }");
   }
-  return textFoundInWords(requested.name, words)
-    ? Result.succeed({
+  return isMissingFrom(words, (ownerWords) =>
+    textFoundInWords(requested.name, ownerWords)
+  )
+    ? notInWords(`${label} ${JSON.stringify(requested.name)}`)
+    : Result.succeed({
         _tag: "ContainerName",
         container: { argument, label, name: requested.name },
-      })
-    : notInWords(`${label} ${JSON.stringify(requested.name)}`);
+      });
 };
 
 const timeBoundOf = (
@@ -177,13 +186,15 @@ const timeBoundOf = (
       : { zoneArgument: declared.timeZone }),
   };
   if (requested !== undefined && "daysAhead" in requested) {
-    return daysAheadFound(requested.daysAhead, words)
-      ? bound({
+    return isMissingFrom(words, (ownerWords) =>
+      daysAheadFound(requested.daysAhead, ownerWords)
+    )
+      ? notInWords(`${requested.daysAhead} days ahead`)
+      : bound({
           _tag: "TimeAhead",
           ...timeArguments,
           maxDays: requested.daysAhead,
-        })
-      : notInWords(`${requested.daysAhead} days ahead`);
+        });
   }
   if (requested === undefined || !("days" in requested)) {
     return wrongShape(argument, "{ days, from, to } or { daysAhead }");
@@ -193,15 +204,21 @@ const timeBoundOf = (
   if (fromMinute >= toMinute || toMinute > minutesInDay) {
     return wrongShape(argument, "from before to on the same day");
   }
-  const named = daysNamedInWords(words);
-  const missingDay = requested.days.find((day) => !named.has(dayNumberOf(day)));
+  const missingDay = requested.days.find((day) =>
+    isMissingFrom(words, (ownerWords) =>
+      daysNamedInWords(ownerWords).has(dayNumberOf(day))
+    )
+  );
   if (missingDay !== undefined) {
     return notInWords(`The day ${missingDay}`);
   }
-  const missingClock = [requested.from, requested.to].find(
-    (clock) =>
-      !clockTimeFoundInWords(clock, words) &&
-      !(clock === "24:00" && clockTimeFoundInWords("00:00", words))
+  const missingClock = [requested.from, requested.to].find((clock) =>
+    isMissingFrom(
+      words,
+      (ownerWords) =>
+        clockTimeFoundInWords(clock, ownerWords) ||
+        (clock === "24:00" && clockTimeFoundInWords("00:00", ownerWords))
+    )
   );
   if (missingClock !== undefined) {
     return notInWords(`The time ${missingClock}`);
@@ -240,23 +257,39 @@ const checkedBoundOf = (
   }
 };
 
-export const checkedBoundsOf = (
+const unknownArgumentsOf = (
   declared: Readonly<Record<string, DeclaredBound>>,
-  requested: RequestedBounds,
-  ownerWords: string
-): Result.Result<readonly CheckedBound[], string> => {
-  const unknown = Object.keys(requested).filter(
+  requested: RequestedBounds
+) =>
+  Object.keys(requested).filter(
     (argument) => !Object.hasOwn(declared, argument)
   );
+
+const checkedEachOf = (
+  declared: Readonly<Record<string, DeclaredBound>>,
+  arguments_: readonly string[],
+  request: Pick<ArgumentRequest, "words"> & {
+    readonly requested: RequestedBounds;
+  }
+): Result.Result<readonly CheckedBound[], string> => {
+  const unknown = unknownArgumentsOf(declared, request.requested);
   if (unknown.length > 0) {
     return Result.fail(
       `A Grant cannot bound ${unknown.join(", ")}. It can bound: ${Object.keys(declared).join(", ")}`
     );
   }
   const checked: CheckedBound[] = [];
-  for (const [argument, declaration] of Object.entries(declared)) {
+  for (const argument of arguments_) {
+    const declaration = declared[argument];
+    if (declaration === undefined) {
+      continue;
+    }
     const result = checkedBoundOf(
-      { argument, requested: requested[argument], words: ownerWords },
+      {
+        argument,
+        requested: request.requested[argument],
+        words: request.words,
+      },
       declaration
     );
     if (Result.isFailure(result)) {
@@ -266,3 +299,22 @@ export const checkedBoundsOf = (
   }
   return Result.succeed(checked);
 };
+
+export const checkedBoundsOf = (
+  declared: Readonly<Record<string, DeclaredBound>>,
+  requested: RequestedBounds,
+  ownerWords: string
+) =>
+  checkedEachOf(declared, Object.keys(declared), {
+    requested,
+    words: ownerWords,
+  });
+
+export const confiningBoundsOf = (
+  declared: Readonly<Record<string, DeclaredBound>>,
+  requested: RequestedBounds
+) =>
+  checkedEachOf(declared, Object.keys(requested), {
+    requested,
+    words: undefined,
+  });

@@ -824,7 +824,8 @@
         "A call that waits gets its card from the card maker of the Turn (askOwner of the Turn gate, ownerAskingOf), the same function that makes the card of a model call; with no card maker run refuses it.",
         "Each tool that it runs gets nestedCalls (run, runRead, readResult, deadlineAtMillis) for typed calls of the same Turn; Script Intents use run.",
         "runRead is the decide-only mode for Script reads (decision 0112): it decodes the input, applies the chosen input, refuses a call that is not Read (make_it_an_intent), settles the same decision as the model call, gives NeedsOwner with no card for AskOwner and Refused with the deny code for Deny, else runs the call with a ScriptReadSink (a failed read keeps its fixed failure kind), records nothing in the Conversation, and gives the result to the Turn trust at once.",
-        "A test caller shows that run gives the same outcome, tool effect, and observer reports as the same model call."
+        "A test caller shows that run gives the same outcome, tool effect, and observer reports as the same model call.",
+        "The Turn gate can hold a frozen version (FrozenVersion of approval/frozen-version.ts): the gate refuses a call that the frozen version does not hold with the deny code outside_manifest, before the Grant cover, and a deciding value that it holds counts for Grant cover in a run without Owner words. A Stored Script run uses it; a Trigger version can use the same seam."
       ],
       "roots": ["apps/agent/src/model-gateway/call-runner.ts"],
       "docs": [
@@ -1472,6 +1473,25 @@
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/code-mode.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md"
+      ]
+    },
+    {
+      "id": "stored-script",
+      "purpose": [
+        "A Stored Script is a frozen Script version that a Schedule with the Action RunStoredScript runs with no model call (decision 0113).",
+        "The stored_scripts tool (set_up, list, pause, resume, change, stop) freezes the Script, the Trigger frozen read (sources or one service read), the manifest (tools of Connections with bounds in the Grant bound shape), the rhythm, the label, and the stored goal; set_up, resume, and change are AlwaysAsk and code writes the card from the manifest; a Look card comes first when the source rule asks for the dry run read.",
+        "The dry run runs the Script once on the real data with one script_run Usage row and refuses an Intent outside the manifest; start_stored_script sets the Schedule and activates the version in one transaction and answers with one code line.",
+        "A run reads the frozen read, runs the Script by a stable id, checks each Intent against the manifest, and runs the Intents through a Call Runner with the gate of a run without Owner words and the manifest as its frozen version; covered calls wait in the Outbox, Undoable changes run up to the change limit, other changes wait on 7-day cards, and code sends one message with the Receipt and the cards, or one plain line for a failed run.",
+        "The StoredScripts store holds the Stored Script, its versions, and one row for each run (state, failure kind, and the record ids that it read); a Forget deletes the versions and runs that name a forgotten id and stops a Stored Script with no current version."
+      ],
+      "roots": ["apps/agent/src/stored-script"],
+      "docs": [
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/areas/code-mode.md",
+        "docs/areas/schedules-and-proactivity.md",
+        "docs/areas/approvals-and-trust.md",
+        "docs/decisions/0109-trigger.md",
+        "docs/areas/triggers.md"
       ]
     }
   ]

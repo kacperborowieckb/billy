@@ -14,6 +14,7 @@ import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { runStoredScriptOfSchedule } from "../stored-script/stored-script-run.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { coachingTools } from "./coaching-tools.ts";
@@ -303,6 +304,12 @@ export const handleFiredSchedule = Effect.fnUntraced(
           action,
           session,
         });
+      }
+      case "RunStoredScript": {
+        return yield* runStoredScriptOfSchedule(
+          { ownerId, behavior, event, session },
+          action
+        );
       }
       default: {
         return action satisfies never;

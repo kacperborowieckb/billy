@@ -8,6 +8,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
 import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { settleStoredScriptsAfterForget } from "../stored-script/stored-script-forget.ts";
 import {
   releaseCancelledFires,
   settleWatchesAfterForget,
@@ -285,6 +286,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, scope, extraInbox);
       const checkTraces = yield* settleWatchesAfterForget(scope);
+      yield* settleStoredScriptsAfterForget();
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
       const leftovers = yield* removeLeftovers(request.forgetId, scope);
       const traceUses = {

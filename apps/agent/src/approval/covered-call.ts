@@ -60,14 +60,16 @@ export const grantCoverOf = (
 
 export const codeCheckedCoverOf = (
   decidingArguments: Effect.Effect<DecidingArguments, unknown>,
-  { boundArguments, boundedValueArguments, idsNotReadFromContainer }: CallGrant
+  { boundArguments, boundedValueArguments, idsNotReadFromContainer }: CallGrant,
+  frozenArguments: ReadonlySet<string>
 ) =>
   decidingArguments.pipe(
     Effect.map((all): GrantCover =>
       all.every(
         ({ argument }) =>
           (boundArguments.has(argument) ||
-            boundedValueArguments.has(argument)) &&
+            boundedValueArguments.has(argument) ||
+            frozenArguments.has(argument)) &&
           !idsNotReadFromContainer.has(argument)
       )
         ? "Covered"

@@ -82,6 +82,7 @@ import { reactTool, reactToolName } from "./react-tool.ts";
 import { runScriptToolOf } from "./run-script-tool-of.ts";
 import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 import { staySilentTool, staySilentToolName } from "./stay-silent-tool.ts";
+import { storedScriptsToolOf } from "./stored-scripts-tool-of.ts";
 import { triggersToolOf } from "./triggers-tool-of.ts";
 
 interface ToolScope {
@@ -328,6 +329,7 @@ export const mainConversationTools = (
     ...forgetToolOf({ answeredBurst, ...scope }, services),
     ...runScriptToolOf(scope.eventId, services),
     ...triggersToolOf(scope, services),
+    ...storedScriptsToolOf(scope, services),
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,
       catalog: services.mcp.catalog,

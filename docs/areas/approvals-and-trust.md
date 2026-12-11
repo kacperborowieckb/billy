@@ -228,23 +228,23 @@ The Tool Host (`apps/agent/src/model-gateway/tool-host.ts`) is the seam between 
 
 ### Denial reasons
 
-Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, `url_not_found`, `owner_turn_only`, and `outside_instruction`.
+Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, `url_not_found`, `owner_turn_only`, `outside_instruction`, and `outside_manifest` (an Intent of a Stored Script run outside its manifest).
 
 In a run with Owner words, the reason of `change_limit` tells the model to offer the change with `make_proposal` when the fix is clear. A run without Owner words gets no `change_limit` refusal: the change gets a card or a Proposal ([runs without Owner words](#runs-without-owner-words)).
 
 ## Standing Permission over typed effects
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grants with bounds in a run with Owner words, the Outcome declaration, and the change limit rule are built ([Grants](#grants), [Outbox](#outbox), [The change limit](#the-change-limit)). The rules below are not built yet; the other tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build them. A **run without Owner words** is a Job Turn, a Trigger Turn, a Scheduled Task Turn, or a Stored Script run.
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grants with bounds in a run with Owner words, the Outcome declaration, and the change limit rule are built ([Grants](#grants), [Outbox](#outbox), [The change limit](#the-change-limit)). A **run without Owner words** is a Job Turn, a Trigger Turn, a Scheduled Task Turn, or a Stored Script run.
 
-- **Where a Grant comes from.** Only a tap. A call that makes or changes a Grant is `AlwaysAsk`.
+- **Stored Script runs** (built in [#913](https://github.com/kacperborowieckb/billy/issues/913), [Code mode](code-mode.md#stored-scripts)):
+  - **A frozen version in the Call Runner.** The gate of a run can hold a frozen version. The Call Runner refuses a call that the frozen version does not hold (`outside_manifest`), before the Grant cover, and a deciding value that the frozen version holds counts as a value that code can check for Grant cover. A Stored Script frozen version holds each argument of an Intent inside its manifest, because its approved Script computes it from the frozen read; the id rule of a container bound still applies. The Trigger version of [#914](https://github.com/kacperborowieckb/billy/issues/914) uses the same seam.
+  - **One rule for every caller.** A Stored Script run applies the Grant rule and the Undoable rule of a run without Owner words. A call that no Grant covers and that is not an `Undoable` change under the limit waits on a card that code sends, with the 7-day expiry of a job card.
+  - **Receipts with no model call.** Code sends the Receipt with Undo buttons of a Stored Script run in one code message for the run. Quiet Hours hold the whole run, not only the message (a known gap against 0113).
+  - **A Grant line** of a Stored Script setup is an `ask_for_grant` card in the same Batch, so code finds each bound value in the Owner words and the model never chooses a bound.
+  - **Outbox.** A covered call of a Stored Script run waits in the Outbox with the same `outboxDelayMillis`, with the same lines and Undo, as in the other runs ([Outbox](#outbox)).
+  - **Revoke.** A Revoke does not pause or stop a Stored Script: the next run asks with a card.
+- **Not built yet** (the other tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906)):
   - The button `Always for <bounds>` also on the cards of a run without Owner words.
-  - A Grant line of a Stored Script card follows the rule of the wider Grant from Owner words ([Grants](#grants)), so the model never chooses a bound.
-- **One rule for every caller.** The Call Runner applies the same Grant rule to Stored Script runs too. A call that no Grant covers follows its mode: a card, or a Proposal in a Side Session. In a Stored Script run, code sends the card.
-- **A value of the frozen version.** In a Stored Script run, a deciding value that the frozen version holds also counts for Grant cover. The rule for Job Turns, Trigger Turns, and Scheduled Task Turns is built ([Grants](#grants)).
-- **The Undoable rule in runs without Owner words** is built for Job Turns, Trigger Turns, and Scheduled Task Turns ([runs without Owner words](#runs-without-owner-words)). A Stored Script run gets it with its ticket.
-- **Receipts with no model call.** Code sends the Receipt with Undo buttons of a Stored Script run in one code message for the run. Quiet Hours hold only the message, not the change.
-- **Outbox.** A covered call of a Stored Script run waits in the Outbox with the same `outboxDelayMillis`, with the same lines and Undo. The other runs already use it ([Outbox](#outbox)).
-- **Revoke.** A Revoke does not pause or stop a Stored Script or a job.
 
 ## Deletes
 

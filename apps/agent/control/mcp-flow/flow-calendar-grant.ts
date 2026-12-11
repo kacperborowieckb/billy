@@ -5,10 +5,12 @@ import { fakeZonePrefix } from "../fake-time-zone.ts";
 import {
   fakeCalendarAllowMessage,
   fakeCalendarCreatePrefix,
+  fakeCalendarStoredScriptPrefix,
 } from "./fake-calendar-model.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
 import { approvalRequestOf, rejectedCreate } from "./flow-calendar.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
+import { expectReviews } from "./flow-reviews.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
 
@@ -170,3 +172,75 @@ export const widerGrantFromOwnerWords = Effect.fnUntraced(
     );
   }
 );
+
+export const storedScriptRunsUnderTheGrant = Effect.fnUntraced(
+  function* storedScriptRunsUnderTheGrant(run: FlowRun) {
+    const { owner } = run;
+    const createsBefore = (yield* createdWithTitle(run, grantedEventTitle))
+      .length;
+    yield* owner.say(`${fakeCalendarStoredScriptPrefix}${grantedEventTitle}`);
+    yield* owner.nextMessage("reply to the Stored Script request");
+    const card = yield* owner.nextMessage("Stored Script card");
+    yield* expectText(
+      "Stored Script card from the manifest",
+      card,
+      `Run a Stored Script every day at`
+    );
+    yield* expectText(
+      "Stored Script card tools",
+      card,
+      `Google Calendar create_event (title ${grantedEventTitle}, guests ana@example.com)`
+    );
+    yield* owner.press(card, "Start");
+    yield* owner.nextEdit("Start press of the Stored Script card");
+    yield* expectText(
+      "Stored Script start line",
+      yield* owner.nextMessage("code line after Start"),
+      `The Stored Script "Daily ${grantedEventTitle}" runs every day at`
+    );
+    const ran = yield* owner
+      .nextMessage("Stored Script run")
+      .pipe(Effect.retry({ times: scheduledTaskWaits - 1 }));
+    yield* expectText(
+      "Stored Script run message",
+      ran,
+      `"Daily ${grantedEventTitle}" ran.`
+    );
+    yield* expectText(
+      "covered create of a Stored Script run",
+      ran,
+      "Sends in 20 s: "
+    );
+    yield* expectText(
+      "covered create of a Stored Script run sent",
+      yield* owner.nextEdit("Outbox send of the Stored Script create"),
+      "Sent: "
+    );
+    yield* flowCheck(
+      "covered create of a Stored Script run sent once",
+      (yield* createdWithTitle(run, grantedEventTitle)).length ===
+        createsBefore + 1,
+      "the server did not get the Stored Script create once"
+    );
+    yield* Console.log(
+      "The Owner set up a Stored Script. Code ran it once on the real data, wrote the card from the manifest, and set a Schedule on the Start tap with one code line. At the due minute code ran the Script with no model call; the Grant covered its create, so it waited in the Outbox with Undo and the alarm sent it."
+    );
+  }
+);
+
+export const calendarGrants = Effect.fnUntraced(function* calendarGrants(
+  run: FlowRun
+) {
+  yield* Console.log("\n== 15f. A calendar Grant with bounds");
+  yield* calendarGrantCoversTheNextEvent(run).pipe(
+    expectReviews(run, "the calendar Grant", [])
+  );
+  yield* Console.log("\n== 15g. A wider Grant from the Owner's words");
+  yield* widerGrantFromOwnerWords(run).pipe(
+    expectReviews(run, "the wider Grant", [])
+  );
+  yield* Console.log("\n== 15h. A Stored Script run under the Grant");
+  yield* storedScriptRunsUnderTheGrant(run).pipe(
+    expectReviews(run, "the Stored Script", [])
+  );
+});

@@ -17,6 +17,8 @@ export type ChangeWords =
   | "new Routine"
   | "new watch"
   | "change to a watch"
+  | "new Stored Script"
+  | "change to a Stored Script"
   | "new permission"
   | "change to a Routine"
   | "Routine log"
