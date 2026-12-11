@@ -194,7 +194,7 @@ const undoneItemsOfCall = ({
 
 const prefixOfCase = (itemCase: OutcomeCase, label: TargetLabel) =>
   itemCase === "queued" && label.sendsInSeconds !== undefined
-    ? queuedLinePrefix(label.sendsInSeconds)
+    ? queuedLinePrefix(label.sendsInSeconds, label.queuedEffect)
     : labelOfCase[itemCase];
 
 const outcomeLineOf = (

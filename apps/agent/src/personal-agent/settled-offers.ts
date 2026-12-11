@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
+import type { OutboxSend } from "../approval/outbox.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { Channels } from "../channels/channels.ts";
 import {
@@ -15,7 +16,7 @@ import {
   triggerIdOfKeepWatchingOfferId,
   triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
-import type { UndoOffer } from "../channels/undo-offer.ts";
+import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
 import {
   ChangeUndos,
   sequenceOfReceiptItemId,
@@ -59,15 +60,37 @@ const shownFailureOffer = (
     )
   );
 
+const undoOfSentSend = (send: OutboxSend) =>
+  send.state === "sent"
+    ? ChangeUndos.pipe(
+        Effect.flatMap((undos) => undos.ofCall(send.eventId, send.toolCallId))
+      )
+    : Effect.succeedNone;
+
+const shownSendOfferOf = Effect.fnUntraced(function* shownSendOfferOf(
+  offer: UndoOffer,
+  sendId: number
+): Effect.fn.Return<ShownUndoOffer, never, Outbox | ChangeUndos> {
+  const send = yield* (yield* Outbox).find(sendId);
+  if (Option.isNone(send) || !isSettledSendState(send.value.state)) {
+    return offer;
+  }
+  const settled = { ...offer, sendSettledAs: send.value.state };
+  const undo = yield* undoOfSentSend(send.value);
+  if (Option.isNone(undo)) {
+    return settled;
+  }
+  return undo.value.undone
+    ? { ...settled, undone: true as const }
+    : { ...settled, undoAfterSend: true as const };
+});
+
 export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
   offer: UndoOffer
 ) {
   const sendId = sendIdOfOfferId(offer.receiptItemId);
   if (Option.isSome(sendId)) {
-    const send = yield* (yield* Outbox).find(sendId.value);
-    return Option.isSome(send) && isSettledSendState(send.value.state)
-      ? { ...offer, sendSettledAs: send.value.state }
-      : offer;
+    return yield* shownSendOfferOf(offer, sendId.value);
   }
   const jobId = jobIdOfOfferId(offer.receiptItemId);
   if (Option.isSome(jobId)) {

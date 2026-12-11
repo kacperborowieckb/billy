@@ -1,3 +1,4 @@
+import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
@@ -9,12 +10,14 @@ import { rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
+  fakeTelegramMessageIdAt,
   fakeUntappedTools,
   resetFakes,
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
 import {
+  agentOf,
   approvalsOf,
   mcpCallOf,
   ownerWithConnection,
@@ -94,6 +97,12 @@ const markDone = notionCallOf("notion-update-page", {
   page_id: pageId,
   command: "update_properties",
   properties: { Status: "Done", "date:Due:start": "2026-12-20" },
+});
+
+const markStatusDone = notionCallOf("notion-update-page", {
+  page_id: pageId,
+  command: "update_properties",
+  properties: { Status: "Done" },
 });
 
 const undoFirst = {
@@ -217,8 +226,70 @@ const grantBoundsOf = (ownerId: string) =>
     "SELECT target, bounds FROM grants WHERE revoked_at IS NULL"
   );
 
+const lastEditText = () => fakeTelegram.edits.at(-1)?.body.text ?? "";
+
+const lastEditButtons = () =>
+  JSON.stringify(fakeTelegram.edits.at(-1)?.body.reply_markup ?? {});
+
+const outboxOf = (ownerId: string) =>
+  rowsOf<{ send_id: number; state: string }>(
+    ownerId,
+    "SELECT send_id, state FROM outbox_sends ORDER BY send_id"
+  );
+
+const sendDueOutbox = async (ownerId: string) => {
+  await rowsOf(
+    ownerId,
+    "UPDATE outbox_sends SET send_at = '2000-01-01T00:00:00.000Z'"
+  );
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.fireDueSchedules()
+  );
+};
+
+interface CardChange {
+  readonly call: ReturnType<typeof notionCallOf>;
+  readonly done: string;
+}
+
+const alwaysFromCard = async (
+  userId: number,
+  ownerId: string,
+  { call, done }: CardChange
+) => {
+  scriptModel([call, { say: "It waits." }]);
+  await say(userId, "change my Notion", "waits for your Approval");
+  const [card] = await pendingOf(ownerId);
+  scriptModel([{ say: done }]);
+  await press(
+    userId,
+    `always:${(card as ApprovalRow).pending_approval_id}`,
+    Number((card as ApprovalRow).channel_message_id)
+  );
+  await vi.waitFor(() =>
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(done)
+  );
+};
+
+const queuedChange = async (
+  userId: number,
+  ownerId: string,
+  call: ReturnType<typeof notionCallOf>
+) => {
+  scriptReviewer([{ answer: "allow" }]);
+  scriptModel([call, { say: "It runs in 20 s." }]);
+  await say(userId, "change my Notion again", "It runs in 20 s.");
+  const messageIndex = fakeTelegram.sent.length - 1;
+  const [send] = await outboxOf(ownerId);
+  return {
+    sendId: send?.send_id ?? 0,
+    text: fakeTelegram.sent.at(-1)?.body.text ?? "",
+    messageId: fakeTelegramMessageIdAt(messageIndex),
+  };
+};
+
 describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
-  it("is offered and stored for the parent of the create, and a later create shows the confirmed line", async () => {
+  it("is offered and stored for the parent of the create", async () => {
     const ownerId = await ownerWithConnection(
       100_915,
       notionCatalogEntry.catalogId
@@ -261,11 +332,106 @@ describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
         ]),
       },
     ]);
-    scriptModel([flatIn(flatsSourceId, "Flat B"), { say: "Added Flat B." }]);
-    await say(100_915, "add Flat B to Flats", "Added Flat B.");
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-      "Done: change in Notion"
+  });
+});
+
+describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
+  it("waits 20 s, shows the confirmed line, and its Undo after the send moves the page to the trash", async () => {
+    const ownerId = await ownerWithConnection(
+      100_916,
+      notionCatalogEntry.catalogId
     );
+    await seedUntrustedHistory(ownerId);
+    await alwaysFromCard(100_916, ownerId, {
+      call: flatIn(`collection://${flatsSourceId}`, "Flat A"),
+      done: "Added Flat A.",
+    });
+
+    const queued = await queuedChange(
+      100_916,
+      ownerId,
+      flatIn(flatsSourceId, "Flat B")
+    );
+
+    expect(queued.text).toContain("Adds in 20 s: ");
+    expect(callsTo("notion-create-pages")).toHaveLength(1);
+    await sendDueOutbox(ownerId);
     expect(callsTo("notion-create-pages")).toHaveLength(2);
+    await vi.waitFor(() => expect(lastEditText()).toContain("Added: "));
+    expect(lastEditButtons()).toContain(`undo:o${queued.sendId}`);
+
+    await press(100_916, `undo:o${queued.sendId}`, queued.messageId);
+
+    await vi.waitFor(() =>
+      expect(callsTo("notion-delete-pages")).toEqual([
+        {
+          tool: "notion-delete-pages",
+          arguments: { page_ids: [pageId], user_confirmed: true },
+        },
+      ])
+    );
+    await vi.waitFor(() => expect(lastEditText()).toContain("Undone: "));
+    expect(lastEditButtons()).not.toContain(`undo:o${queued.sendId}`);
+  });
+
+  it("fails a waiting row with no call after a Revoke", async () => {
+    const ownerId = await ownerWithConnection(
+      100_917,
+      notionCatalogEntry.catalogId
+    );
+    await seedUntrustedHistory(ownerId);
+    await alwaysFromCard(100_917, ownerId, {
+      call: flatIn(`collection://${flatsSourceId}`, "Flat A"),
+      done: "Added Flat A.",
+    });
+    const queued = await queuedChange(
+      100_917,
+      ownerId,
+      flatIn(flatsSourceId, "Flat B")
+    );
+    expect(queued.text).toContain("Adds in 20 s: ");
+
+    await rowsOf(
+      ownerId,
+      "UPDATE grants SET revoked_at = '2026-12-11T00:00:00.000Z'"
+    );
+    await sendDueOutbox(ownerId);
+
+    expect(await outboxOf(ownerId)).toEqual([
+      { send_id: queued.sendId, state: "failed" },
+    ]);
+    expect(callsTo("notion-create-pages")).toHaveLength(1);
+  });
+
+  it("reads the old values right before the send of an update, and Undo writes them back", async () => {
+    const ownerId = await ownerWithConnection(
+      100_918,
+      notionCatalogEntry.catalogId
+    );
+    await seedUntrustedHistory(ownerId);
+    await alwaysFromCard(100_918, ownerId, {
+      call: markStatusDone,
+      done: "Marked it done.",
+    });
+    const fetchesBefore = callsTo("notion-fetch").length;
+
+    const queued = await queuedChange(100_918, ownerId, markStatusDone);
+
+    expect(queued.text).toContain("Changes in 20 s: ");
+    expect(callsTo("notion-update-page")).toHaveLength(1);
+    await sendDueOutbox(ownerId);
+    expect(callsTo("notion-fetch").length).toBeGreaterThan(fetchesBefore);
+    expect(callsTo("notion-update-page")).toHaveLength(2);
+    await vi.waitFor(() => expect(lastEditText()).toContain("Changed: "));
+
+    await press(100_918, `undo:o${queued.sendId}`, queued.messageId);
+
+    await vi.waitFor(() =>
+      expect(callsTo("notion-update-page").at(-1)?.arguments).toEqual({
+        page_id: pageId,
+        command: "update_properties",
+        properties: { Status: "Todo" },
+      })
+    );
   });
 });

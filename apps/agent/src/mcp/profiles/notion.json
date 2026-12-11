@@ -18,7 +18,8 @@
       "drafted": {
         "annotationKind": "read",
         "fingerprint": "aBUl4tpt9R2IdWZtKyiOvQu81t23b2LsOChI8wgcSus"
-      }
+      },
+      "containerArgument": "data_source_url"
     },
     {
       "name": "notion-fetch",
@@ -363,11 +364,19 @@
             "database_id",
             "data_source_id",
             "teamspace_id"
-          ]
+          ],
+          "lookup": {
+            "tool": "notion-search",
+            "nameArgument": "query",
+            "items": ["results"],
+            "id": "id",
+            "name": "title"
+          }
         }
       },
       "outcome": {
-        "confirmedId": ["pages", "id"]
+        "confirmedId": ["pages", "id"],
+        "effect": "add"
       },
       "drafted": {
         "annotationKind": "write",
@@ -696,7 +705,8 @@
         }
       },
       "outcome": {
-        "confirmedId": ["page_id"]
+        "confirmedId": ["page_id"],
+        "effect": "change"
       },
       "drafted": {
         "annotationKind": "destructive",

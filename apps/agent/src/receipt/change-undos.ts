@@ -192,6 +192,25 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       : Option.some(toRecorded(row));
   });
 
+  const ofCall = Effect.fnUntraced(function* ofCall(
+    eventId: string,
+    toolCallId: string
+  ) {
+    const [row] = yield* database
+      .select()
+      .from(receiptUndos)
+      .where(
+        and(
+          eq(receiptUndos.eventId, eventId),
+          eq(receiptUndos.toolCallId, toolCallId),
+          eq(receiptUndos.listed, true)
+        )
+      );
+    return row === undefined
+      ? Option.none<RecordedUndo>()
+      : Option.some(toRecorded(row));
+  }, Effect.orDie);
+
   const markUndone = Effect.fnUntraced(function* markUndone(sequence: number) {
     yield* database
       .update(receiptUndos)
@@ -217,6 +236,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
     undoableOfReplyTo,
     openItemsOfCalls,
     find,
+    ofCall,
     markUndone,
   };
 });

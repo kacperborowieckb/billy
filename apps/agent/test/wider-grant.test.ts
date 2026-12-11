@@ -194,7 +194,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
       "put Yoga in Personal on Tuesday 18:00",
       "Yoga is on."
     );
-    expect(allTexts()).toContain("Sends in 20 s: ");
+    expect(allTexts()).toContain("Adds in 20 s: ");
     expect(await pendingOf(ownerId)).toEqual([]);
     expect(await usesOfOnlyGrant(ownerId)).toBe(1);
 
@@ -208,7 +208,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
       "Wednesday done."
     );
     expect(await usesOfOnlyGrant(ownerId)).toBe(1);
-    expect(allTexts().split("Sends in 20 s: ")).toHaveLength(2);
+    expect(allTexts().split("Adds in 20 s: ")).toHaveLength(2);
   });
 
   it.each([

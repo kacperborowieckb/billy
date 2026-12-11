@@ -13,6 +13,7 @@ import type { TurnTrust } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
+import type { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { RunHostEffect } from "../model-gateway/ai-sdk-calls.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
@@ -369,6 +370,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const context = yield* Effect.context<
     | AgentStorage
     | BackgroundJobs
+    | McpConnections
     | Outbox
     | PendingApprovals
     | ProposalActionRuns

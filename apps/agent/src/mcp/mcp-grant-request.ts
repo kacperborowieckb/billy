@@ -16,6 +16,7 @@ import { journalMcpCall } from "./mcp-call-journal.ts";
 import { statusOf } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { mcpContainerIdOf } from "./mcp-earlier-read.ts";
 import type { McpContainerLookup, McpGrantBounds } from "./mcp-grant-bounds.ts";
 import { mcpResultObjectOf, mcpValueAt } from "./mcp-result-path.ts";
 import {
@@ -137,21 +138,27 @@ export const containersNamed = (
   );
 };
 
+const lookupArgumentsOf = (lookup: McpContainerLookup, name: string) =>
+  lookup.nameArgument === undefined
+    ? (lookup.arguments ?? {})
+    : { ...lookup.arguments, [lookup.nameArgument]: name };
+
 interface ContainerSearch {
   readonly eventId: string;
   readonly entry: McpCatalogEntry;
   readonly lookup: McpContainerLookup;
   readonly container: ContainerName;
+  readonly storedIdOf: (id: string) => string;
 }
 
 const lookedUpContainer = Effect.fnUntraced(function* lookedUpContainer(
   services: GrantRequestServices,
-  { eventId, entry, lookup, container }: ContainerSearch
+  { eventId, entry, lookup, container, storedIdOf }: ContainerSearch
 ) {
   const call = {
     connection: entry.catalogId,
     tool: lookup.tool,
-    arguments: lookup.arguments ?? {},
+    arguments: lookupArgumentsOf(lookup, container.name),
   };
   const refusal = callRefusalOf(services, call);
   const expectedFingerprint = expectedMcpFingerprintOf(services, call);
@@ -209,7 +216,7 @@ const lookedUpContainer = Effect.fnUntraced(function* lookedUpContainer(
     _tag: "Container",
     argument: container.argument,
     label: container.label,
-    id: only.id,
+    id: storedIdOf(only.id),
     name: only.name,
   } satisfies GrantBound;
 });
@@ -228,9 +235,9 @@ const boundOfChecked = (
     return Effect.succeed(checked.bound);
   }
   const declaration = declared[checked.container.argument];
-  const lookup =
-    declaration?.kind === "container" ? declaration.lookup : undefined;
-  return lookup === undefined
+  const container = declaration?.kind === "container" ? declaration : undefined;
+  const lookup = container?.lookup;
+  return container === undefined || lookup === undefined
     ? Effect.fail(
         refused(
           `Code cannot find a ${checked.container.label} of ${entry.displayName} by name`
@@ -241,6 +248,10 @@ const boundOfChecked = (
         entry,
         lookup,
         container: checked.container,
+        storedIdOf:
+          container.idFields === undefined && container.readParent !== true
+            ? (id) => id
+            : mcpContainerIdOf,
       });
 };
 

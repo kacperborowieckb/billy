@@ -6,9 +6,29 @@ import { valueSourceOf } from "./value-source.ts";
 
 export type GrantCover = "Covered" | "ModelTextToReview" | "NotCovered";
 
+const isWrittenValue = (value: unknown): boolean => {
+  if (Predicate.isString(value)) {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0 && value.every(isWrittenValue);
+  }
+  return (
+    Predicate.isObject(value) &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(
+      (item) =>
+        isWrittenValue(item) ||
+        Predicate.isNumber(item) ||
+        Predicate.isBoolean(item) ||
+        item === null
+    )
+  );
+};
+
 const isModelText = ({ deciding }: DecidingArgument) =>
   deciding._tag === "Text" ||
-  (deciding._tag === "Argument" && Predicate.isString(deciding.value));
+  (deciding._tag === "Argument" && isWrittenValue(deciding.value));
 
 const coverOfRest = (
   rest: DecidingArguments,
@@ -40,13 +60,15 @@ export const grantCoverOf = (
 
 export const codeCheckedCoverOf = (
   decidingArguments: Effect.Effect<DecidingArguments, unknown>,
-  { boundArguments, boundedValueArguments }: CallGrant
+  { boundArguments, boundedValueArguments, idsNotReadFromContainer }: CallGrant
 ) =>
   decidingArguments.pipe(
     Effect.map((all): GrantCover =>
       all.every(
         ({ argument }) =>
-          boundArguments.has(argument) || boundedValueArguments.has(argument)
+          (boundArguments.has(argument) ||
+            boundedValueArguments.has(argument)) &&
+          !idsNotReadFromContainer.has(argument)
       )
         ? "Covered"
         : "NotCovered"

@@ -42,7 +42,7 @@ const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
   yield* expectText(
     "covered create of a Scheduled Task Turn",
     taskMessage,
-    "Sends in 20 s: "
+    "Adds in 20 s: "
   );
   yield* flowCheck(
     "Undo button of the Scheduled Task Turn send",
@@ -52,7 +52,7 @@ const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
   yield* expectText(
     "covered create of a Scheduled Task Turn sent",
     yield* owner.nextEdit("Outbox send of the Scheduled Task Turn create"),
-    "Sent: "
+    "Added: "
   );
   yield* flowCheck(
     "covered create of a Scheduled Task Turn sent once",
@@ -89,16 +89,18 @@ export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
 
     yield* owner.say(`${fakeCalendarCreatePrefix}${grantedEventTitle}`);
     const queued = yield* owner.nextMessage("covered calendar create");
-    yield* expectText("covered calendar create", queued, "Sends in 20 s: ");
+    yield* expectText("covered calendar create", queued, "Adds in 20 s: ");
     yield* flowCheck(
       "covered calendar create waits",
       (yield* createdWithTitle(run, grantedEventTitle)).length === 1,
       "the server got the covered create before the Outbox delay"
     );
-    yield* expectText(
-      "covered calendar create sent",
-      yield* owner.nextEdit("Outbox send of the covered create"),
-      "Sent: "
+    const added = yield* owner.nextEdit("Outbox send of the covered create");
+    yield* expectText("covered calendar create sent", added, "Added: ");
+    yield* flowCheck(
+      "Undo button after the Outbox send of an Undoable create",
+      (added.buttons ?? []).some(({ text }) => text.includes("Undo")),
+      `the buttons are ${JSON.stringify(added.buttons ?? [])}`
     );
     yield* flowCheck(
       "covered calendar create sent once",

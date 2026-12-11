@@ -2,12 +2,14 @@ import type { Effect } from "effect";
 
 import { quoted, shortenedTo } from "../approval/approval-summary.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
+import type { QueuedEffect } from "./queued-send-line.ts";
 import { quotedInLine } from "./quoted-in-line.ts";
 
 export interface TargetLabel {
   readonly ran?: string;
   readonly notRun?: string;
   readonly sendsInSeconds?: number;
+  readonly queuedEffect?: QueuedEffect;
 }
 
 export type TargetLabelOf = (

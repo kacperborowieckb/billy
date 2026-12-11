@@ -1,7 +1,7 @@
 import type { ShownUndoButton } from "@repo/contracts/transcript";
 import { Option } from "effect";
 
-import { settledSendLineOf } from "../receipt/queued-send-line.ts";
+import { restOfLine, settledSendLineOf } from "../receipt/queued-send-line.ts";
 import type { SettledSendState } from "../receipt/queued-send-line.ts";
 
 export interface UndoOffer {
@@ -18,6 +18,7 @@ export interface ShownUndoOffer extends UndoOffer {
   readonly keepWatchingAnswered?: true;
   readonly watchFailureAnswered?: true;
   readonly sendSettledAs?: SettledSendState;
+  readonly undoAfterSend?: true;
 }
 
 const donePrefix = "Done: ";
@@ -161,6 +162,9 @@ export const undoneLineOf = (line: string) => `Undone: ${targetOf(line)}`;
 export const revokedLineOf = (line: string) => `Revoked: ${line}`;
 
 const settledLineOf = (offer: ShownUndoOffer, line: string) => {
+  if (offer.sendSettledAs !== undefined && offer.undone === true) {
+    return `Undone: ${restOfLine(line)}`;
+  }
   if (offer.sendSettledAs !== undefined) {
     return settledSendLineOf(offer.sendSettledAs, line);
   }
@@ -174,7 +178,10 @@ export const isSettledOffer = (offer: ShownUndoOffer) =>
   offer.watchStopped === true ||
   offer.keepWatchingAnswered === true ||
   offer.watchFailureAnswered === true ||
-  offer.sendSettledAs !== undefined;
+  (offer.sendSettledAs !== undefined && offer.undoAfterSend !== true);
+
+const showsSettledLine = (offer: ShownUndoOffer) =>
+  isSettledOffer(offer) || offer.sendSettledAs !== undefined;
 
 const shortened = (text: string) => {
   if (text.length <= buttonTargetLength) {
@@ -231,7 +238,7 @@ export const textWithUndoneLines = (
 ) => {
   const settled = new Map(
     offers.flatMap((offer) =>
-      isSettledOffer(offer)
+      showsSettledLine(offer)
         ? offer.lines.map((line) => [line, settledLineOf(offer, line)] as const)
         : []
     )
