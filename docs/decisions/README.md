@@ -51,3 +51,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0110: Web Search ships with the provider Exa](0110-web-search-ships-exa.md)
 - [0111: Billy reads a page through Browser Run, and only a found URL is read with no tap after outside text](0111-page-read-and-found-url.md)
 - [0112: A Script reads connected services and the web through the Call Runner, with the same live gate decision as the model](0112-composed-reads.md)
+- [0113: A Grant with bounds covers a typed effect in every run, and a Stored Script runs approved code with no model](0113-standing-permission-over-typed-effects.md)

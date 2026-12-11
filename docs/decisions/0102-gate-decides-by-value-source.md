@@ -6,6 +6,8 @@ Partly superseded: [0105](0105-auto-review-has-two-jobs.md) replaces decision 5:
 
 Partly superseded: [0106](0106-file-intake.md) supersedes in part decision 1: the gate also reads whether the run got `untrusted` File text. It is true in code only when #658 is built.
 
+Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): a Grant covers a call in every kind of run, and in a run without Owner words an `Undoable` change runs with no tap up to the change limit, as in a message run of the Owner.
+
 Date: 2026-12-08
 
 Issue [#690](https://github.com/kacperborowieckb/billy/issues/690), spec [#667](https://github.com/kacperborowieckb/billy/issues/667). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md). Terms follow [CONTEXT.md](../../CONTEXT.md).

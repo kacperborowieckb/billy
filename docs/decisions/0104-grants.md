@@ -6,6 +6,8 @@ Partly superseded: [0105](0105-auto-review-has-two-jobs.md) widens decision 3: a
 
 Partly superseded: [0106](0106-file-intake.md): a Grant covers no call of a run that got `untrusted` File text, when #658 is built.
 
+Partly superseded: [0113](0113-standing-permission-over-typed-effects.md) supersedes decisions 1, 3, and 4 in part and adds two sources to decision 2: a Grant is authority for one kind of `Undoable` or `Lasting` effect inside Grant bounds that the Reviewed Profile declares (`grantTarget` is one exact-value bound), it covers a call in every kind of run (in a run without Owner words only values that code can check count), and a call with a `deletion`, `payment`, or `permissionChange` mark has none. A covered call does not count toward the change limit.
+
 Date: 2026-12-08
 
 Issue [#692](https://github.com/kacperborowieckb/billy/issues/692), spec [#668](https://github.com/kacperborowieckb/billy/issues/668). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#grants). Terms follow [CONTEXT.md](../../CONTEXT.md).

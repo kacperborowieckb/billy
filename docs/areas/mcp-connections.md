@@ -53,6 +53,18 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - Code checks the mapping against the two pinned definitions when it loads the catalog. The catalog does not load when the mapping does not fit: an inverse tool that the profile does not list, a `read` or `blocked` inverse tool, an argument that a schema does not declare, a call argument with another type, with a value outside the list of the inverse, or without a limit of the inverse (for example `maxLength`, `pattern`, or `items`), a result field for an argument that is not a string or an integer with no limit, or a required argument of the inverse that the mapping does not always give.
 - The draft command never writes `inverse` or `pinnedDefinition`. When you move a pin of one of the two tools, copy the new definition from the draft output.
 
+### Grant bounds and Outcome declarations
+
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it. The Grant rules are in [Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects).
+
+- **Grant bounds.** For a tool that can have a Grant, the profile names the arguments that a Grant can bound and the bound kind of each: `exactValues`, `numberRange`, `timeWindow` (in the Owner's time zone), or `container`. The `McpCatalogEntry` Schema refuses an unknown bound kind. The catalog does not load when a bound names an argument that the pinned definition does not declare. A tool with bounds needs a pin. `grantTarget` becomes one `exactValues` bound.
+- **Outcome declaration.** The profile says how code reads the result of an effect: the path in the structured result that gives `confirmed` with an id, and the result shape that is a failure. A tool with no Outcome declaration gets no Grant.
+- **An inverse from a read before the write.** An inverse argument can come from a read that code makes before the write, for the old values of the changed properties. The profile names the read and maps its result. When the read fails, the call is `Lasting`.
+- **Proof tools:**
+  - Google Calendar `create_event` and `update_event`: the calendar as a container, a time window, exact-value attendees where present, and an exact-value title, with Outcome declarations. A write with guests matches `send` and stays `Lasting`.
+  - Notion `notion-create-pages` and `notion-update-page`: the parent as a container, with Outcome declarations. Create gets the inverse `notion-delete-pages` (the page goes to the trash, and the Owner can restore it there). Update gets an inverse that writes back the old values that code read before the write. Both become `Undoable`.
+  - Gmail send waits for [#318](https://github.com/kacperborowieckb/billy/issues/318).
+
 ### The draft command
 
 - `pnpm control mcp-fingerprints --owner <Owner Id> --connection <catalog id> --write-profile` drafts the file. It calls the Operator refresh route, which fetches the tool list again and answers with each definition of the stored copy and its fingerprint. It needs no token of the service.
