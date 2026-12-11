@@ -93,7 +93,7 @@ const pairStubbed = Effect.fnUntraced(function* pairStubbed(
       toolName,
       output:
         output !== undefined &&
-        isKeptInFull(output, limits.maxStoredToolResultCharacters)
+        isKeptInFull(call, output, limits.maxStoredToolResultCharacters)
           ? output
           : resultStubOf({ removed: "Result", call, output, source }),
     } satisfies ToolResultPart,

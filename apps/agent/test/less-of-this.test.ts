@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Journal } from "../src/journal/journal.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
@@ -368,6 +369,75 @@ describe("undoing a mute that was widened to the kind", () => {
     scriptModel([{ say: "Did you buy the gift?" }]);
     await makeDue(ownerId, followUpPrompt);
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3));
+  });
+});
+
+const storedResultsOf = async (ownerId: string, toolName: string) => {
+  const history = await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Conversation.pipe(Effect.flatMap((conversation) => conversation.history))
+    )
+  );
+  return history.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) =>
+          part.type === "tool-result" && part.toolName === toolName
+            ? [part.output]
+            : []
+        )
+      : []
+  );
+};
+
+describe("a kind mute in an exposed Turn", () => {
+  it("keeps only Stubs of its results in the stored form, and its undo needs no tap", async () => {
+    const ownerId = await ownerInWarsaw(100_080);
+    const note = await keepOpenLoop(ownerId, "Buy a gift for Ana", "gift");
+    scriptModel([
+      muteCall({ scope: "kind", openLoopIds: [note.noteId] }),
+      {
+        callTool: muteProactiveMessageToolName,
+        input: { action: "undo", scope: "kind", openLoopIds: [note.noteId] },
+      },
+      { say: "Back to normal" },
+    ]);
+
+    await telegramWebhook(
+      textUpdate({
+        fromUserId: 100_080,
+        text: "less of all gift things, then undo that",
+        forwardOrigin: {
+          type: "user",
+          sender_user: {
+            id: 5,
+            is_bot: false,
+            first_name: "Ana",
+            last_name: "Kowal",
+          },
+          date: 1_794_000_000,
+        },
+      })
+    );
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
+
+    expect(await mutesOf(ownerId)).toEqual({ openLoopIds: [], kinds: [] });
+    await vi.waitFor(async () =>
+      expect(
+        await storedResultsOf(ownerId, muteProactiveMessageToolName)
+      ).toHaveLength(2)
+    );
+    for (const output of await storedResultsOf(
+      ownerId,
+      muteProactiveMessageToolName
+    )) {
+      expect(output).toMatchObject({
+        type: "text",
+        value: expect.stringMatching(
+          /^\[Result removed from the history\. mute_proactive_message: done\./u
+        ),
+      });
+      expect(JSON.stringify(output)).not.toContain("gift");
+    }
   });
 });
 

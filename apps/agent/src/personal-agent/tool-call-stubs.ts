@@ -12,6 +12,7 @@ import {
 } from "../mcp/mcp-tool-names.ts";
 import { removedInputStub } from "../model-gateway/stored-input.ts";
 import { trustLevelOfContent } from "../notes/note.ts";
+import { muteProactiveMessageToolName } from "../proactive/proactive-tool-names.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import {
   fileIdsOf,
@@ -22,6 +23,10 @@ import {
 import type { ToolOutput } from "./tool-steps.ts";
 
 export { removedInputStub };
+
+const toolsWithStubbedResult: ReadonlySet<string> = new Set([
+  muteProactiveMessageToolName,
+]);
 
 export interface StubSource {
   readonly turnEventId: string;
@@ -160,9 +165,11 @@ const factsOf = ({ call, output }: StubbedCall) => {
 };
 
 export const isKeptInFull = (
+  { toolName }: Pick<ToolCallPart, "toolName">,
   output: ToolOutput | undefined,
   maxCharacters: number
 ) =>
+  !toolsWithStubbedResult.has(toolName) &&
   output !== undefined &&
   (output.type === "json" || output.type === "text") &&
   statusOf(output) === "done" &&
