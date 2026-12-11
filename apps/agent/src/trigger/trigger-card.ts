@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { CodeCard } from "../approval/approval-summary.ts";
 import { withVisibleCharacters } from "../approval/visible-characters.ts";
@@ -6,6 +6,7 @@ import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { pageDestinationOf } from "../page-read/page-read-names.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
+import type { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { ConditionServices } from "./condition-check.ts";
 import {
   isPageWatchRead,
@@ -26,12 +27,17 @@ import {
   serviceReadText,
   triggerCardOf,
 } from "./trigger-text.ts";
-import type { ShownWatch, WatchedService } from "./trigger-text.ts";
+import type {
+  ShownAction,
+  ShownWatch,
+  WatchedService,
+} from "./trigger-text.ts";
 import { lookForWatchToolName, startWatchToolName } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
 
 export interface WatchCardServices {
   readonly condition: ConditionServices;
+  readonly storedScripts: Pick<StoredScripts["Service"], "byVersion">;
   readonly mcp: {
     readonly catalog: McpCatalog;
     readonly signIns: ReadonlyMap<string, string>;
@@ -85,37 +91,67 @@ const trackerNamesOf = Effect.fnUntraced(function* trackerNamesOf(
   return (sources.trackerIds ?? []).map((id) => names.get(id) ?? id);
 });
 
-const shownWatchOf = Effect.fnUntraced(function* shownWatchOf(
+type ShownRead = Pick<ShownWatch, "readText" | "readLines">;
+
+const shownReadOf = Effect.fnUntraced(function* shownReadOf(
   services: WatchCardServices,
   trigger: StoredTrigger
 ) {
   const { read } = trigger;
   if (read !== undefined && isPageWatchRead(read)) {
     return {
-      trigger,
       readText: pageReadText(read),
       readLines: pageReadLines(read),
-    } satisfies ShownWatch;
+    } satisfies ShownRead;
   }
   if (read !== undefined) {
     const service = watchedServiceOf(services.mcp.catalog, read.connection);
     return {
-      trigger,
       readText: serviceReadText(read, service),
       readLines: serviceReadLines(read, service),
-    } satisfies ShownWatch;
+    } satisfies ShownRead;
   }
   const readText = recordsReadText(
     trigger,
     yield* trackerNamesOf(services, trigger)
   );
   return {
-    trigger,
     readText,
     readLines: [
       `Billy reads: ${readText}.`,
       "It checks each time one of these changes.",
     ],
+  } satisfies ShownRead;
+});
+
+const shownActionOf = Effect.fnUntraced(function* shownActionOf(
+  { storedScripts }: WatchCardServices,
+  { fireAction }: StoredTrigger
+) {
+  if (fireAction === undefined) {
+    return;
+  }
+  const script = yield* storedScripts.byVersion(
+    fireAction.storedScriptId,
+    fireAction.storedScriptVersion
+  );
+  return Option.isSome(script)
+    ? ({
+        script: script.value.script,
+        manifest: script.value.manifest,
+        dryRunIntents: script.value.dryRunIntents,
+      } satisfies ShownAction)
+    : undefined;
+});
+
+const shownWatchOf = Effect.fnUntraced(function* shownWatchOf(
+  services: WatchCardServices,
+  trigger: StoredTrigger
+) {
+  return {
+    trigger,
+    ...(yield* shownReadOf(services, trigger)),
+    action: yield* shownActionOf(services, trigger),
   } satisfies ShownWatch;
 });
 

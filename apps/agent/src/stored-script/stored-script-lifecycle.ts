@@ -4,7 +4,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import type { StoredScriptToolServices } from "./stored-script-drafts.ts";
-import type { StoredScript } from "./stored-scripts.ts";
+import type { ScheduledStoredScript, StoredScript } from "./stored-scripts.ts";
 
 export const noTimeZoneForStoredScriptMessage =
   "The Owner's time zone is not known, so a Stored Script cannot run at a local time. Ask the Owner for their time zone first. Nothing is set up.";
@@ -21,12 +21,14 @@ const namedZoneOf = Effect.fnUntraced(function* namedZoneOf({
 export const requireOwnerTimeZone = (services: StoredScriptToolServices) =>
   namedZoneOf(services).pipe(Effect.asVoid);
 
-const sameRhythm = (first: StoredScript, second: StoredScript) =>
-  JSON.stringify(first.rhythm) === JSON.stringify(second.rhythm);
+const sameRhythm = (
+  first: ScheduledStoredScript,
+  second: ScheduledStoredScript
+) => JSON.stringify(first.start.rhythm) === JSON.stringify(second.start.rhythm);
 
 interface StartedVersion {
-  readonly current: StoredScript;
-  readonly next: StoredScript;
+  readonly current: ScheduledStoredScript;
+  readonly next: ScheduledStoredScript;
   readonly trustLevel: TrustLevel;
   readonly eventId: string;
 }
@@ -39,8 +41,8 @@ const startFirstVersion = Effect.fnUntraced(function* startFirstVersion(
   const { schedule } = yield* services.schedules.set({
     action: { _tag: "RunStoredScript", storedScriptId: next.storedScriptId },
     setBy: "owner",
-    dueAt: nextOccurrence(next.rhythm, yield* DateTime.now, zone),
-    repeat: { rule: next.rhythm, timeZone: zone },
+    dueAt: nextOccurrence(next.start.rhythm, yield* DateTime.now, zone),
+    repeat: { rule: next.start.rhythm, timeZone: zone },
     sourceEventId: eventId,
   });
   return yield* services.storedScripts.activate(next.storedScriptId, {
@@ -63,8 +65,8 @@ const applyChange = Effect.fnUntraced(function* applyChange(
   const zone = yield* namedZoneOf(services);
   yield* services.schedules.change({
     scheduleId: current.scheduleId,
-    dueAt: nextOccurrence(next.rhythm, yield* DateTime.now, zone),
-    repeat: { rule: next.rhythm, timeZone: zone },
+    dueAt: nextOccurrence(next.start.rhythm, yield* DateTime.now, zone),
+    repeat: { rule: next.start.rhythm, timeZone: zone },
     eventId,
   });
   return true;

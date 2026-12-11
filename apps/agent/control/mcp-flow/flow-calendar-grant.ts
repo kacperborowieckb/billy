@@ -1,11 +1,13 @@
 import { Console, Effect } from "effect";
 
+import { fakeKeepPrefix } from "../fake-keep.ts";
 import { fakeScheduledTaskPrefix } from "../fake-schedule.ts";
 import { fakeZonePrefix } from "../fake-time-zone.ts";
 import {
   fakeCalendarAllowMessage,
   fakeCalendarCreatePrefix,
   fakeCalendarStoredScriptPrefix,
+  fakeCalendarWatchPrefix,
 } from "./fake-calendar-model.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
 import { approvalRequestOf, rejectedCreate } from "./flow-calendar.ts";
@@ -228,6 +230,55 @@ export const storedScriptRunsUnderTheGrant = Effect.fnUntraced(
   }
 );
 
+const actedEventTitle = "Pilates";
+
+export const watchFireRunsAStoredScript = Effect.fnUntraced(
+  function* watchFireRunsAStoredScript(run: FlowRun) {
+    const { owner } = run;
+    const label = `${actedEventTitle} notes`;
+    const createsBefore = (yield* createdWithTitle(run, actedEventTitle))
+      .length;
+    yield* owner.say(`${fakeCalendarWatchPrefix}${actedEventTitle}`);
+    yield* owner.nextMessage("reply to the watch request");
+    const card = yield* owner.nextMessage("watch card with a Stored Script");
+    yield* expectText(
+      "watch card from the manifest",
+      card,
+      `Watch "${label}": when a note about ${actedEventTitle} arrives, change Google Calendar create_event (title ${actedEventTitle})?`
+    );
+    yield* owner.press(card, "Start");
+    yield* owner.nextEdit("Start press of the watch card");
+    yield* owner.nextMessage("answer after the Start press");
+    yield* owner.say(`${fakeKeepPrefix}${actedEventTitle} class on Thursday`);
+    yield* owner.nextMessage("reply to the kept note");
+    const ran = yield* owner.nextMessage("Stored Script run of the fire");
+    yield* expectText("fire run message", ran, `"${label}" ran.`);
+    yield* expectText(
+      "uncovered change of an untrusted fire waits",
+      ran,
+      "Some changes wait for your tap."
+    );
+    yield* flowCheck(
+      "no Trigger Turn message",
+      !ran.text.includes("Heads up"),
+      `the fire message is ${ran.text}`
+    );
+    yield* expectText(
+      "card of the waiting change",
+      yield* owner.nextMessage("card of the fire run change"),
+      `"${actedEventTitle}"`
+    );
+    yield* flowCheck(
+      "no create before the tap",
+      (yield* createdWithTitle(run, actedEventTitle)).length === createsBefore,
+      "the server got a create with no tap"
+    );
+    yield* Console.log(
+      "The Owner set up a watch that acts. Code wrote one card with the manifest lines. A new note fired the watch, and code ran its Stored Script in place of a Trigger Turn, with no model call. The note came from outside, and no Grant covers the title, so the create waits on a card that code sent."
+    );
+  }
+);
+
 export const calendarGrants = Effect.fnUntraced(function* calendarGrants(
   run: FlowRun
 ) {
@@ -242,5 +293,9 @@ export const calendarGrants = Effect.fnUntraced(function* calendarGrants(
   yield* Console.log("\n== 15h. A Stored Script run under the Grant");
   yield* storedScriptRunsUnderTheGrant(run).pipe(
     expectReviews(run, "the Stored Script", [])
+  );
+  yield* Console.log("\n== 15i. A watch fire runs a Stored Script");
+  yield* watchFireRunsAStoredScript(run).pipe(
+    expectReviews(run, "the watch Stored Script", [])
   );
 });

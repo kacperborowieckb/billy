@@ -5,6 +5,7 @@ import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import { Files } from "../file/files.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { quietHoursEnd } from "../proactive/proactive-gate.ts";
+import { runStoredScriptOfFire } from "../stored-script/stored-script-start.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
@@ -182,6 +183,17 @@ export const handleFiredTrigger = Effect.fnUntraced(
       ),
       promptTrustLevel: fire.value.trustLevel,
     });
+    const { fireAction } = trigger.value;
+    if (fireAction !== undefined) {
+      return yield* runStoredScriptOfFire(
+        { ownerId, behavior, event, session },
+        {
+          trigger: trigger.value,
+          fire: fire.value,
+          storedScriptId: fireAction.storedScriptId,
+        }
+      );
+    }
     const run = {
       ownerId,
       behavior,

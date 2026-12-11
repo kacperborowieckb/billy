@@ -44,7 +44,8 @@ import {
   maxStoredScriptLabelCharacters,
   storedScriptToolName,
 } from "./stored-script-values.ts";
-import type { StoredScript } from "./stored-scripts.ts";
+import { isScheduled } from "./stored-scripts.ts";
+import type { ScheduledStoredScript } from "./stored-scripts.ts";
 
 const operations = [
   "set_up",
@@ -94,12 +95,12 @@ type Target =
   | { readonly op: "set_up"; readonly draft: StoredScriptDraft }
   | {
       readonly op: "change";
-      readonly current: StoredScript;
+      readonly current: ScheduledStoredScript;
       readonly draft: StoredScriptDraft;
     }
   | {
       readonly op: "resume" | "pause" | "stop";
-      readonly current: StoredScript;
+      readonly current: ScheduledStoredScript;
     };
 
 const cardedOperations: ReadonlySet<string> = new Set([
@@ -123,8 +124,8 @@ const storedScriptOf = Effect.fnUntraced(function* storedScriptOf(
 ) {
   const script =
     storedScriptId === undefined
-      ? Option.none<StoredScript>()
-      : yield* storedScripts.byId(storedScriptId);
+      ? Option.none<ScheduledStoredScript>()
+      : Option.filter(yield* storedScripts.byId(storedScriptId), isScheduled);
   return Option.isNone(script) || script.value.state === "proposed"
     ? yield* new ToolFailed({ message: unknownStoredScriptMessage })
     : script.value;
@@ -219,11 +220,11 @@ const cardOfTarget = Effect.fnUntraced(function* cardOfTarget(
   }
 });
 
-const listedOf = (script: StoredScript) => ({
+const listedOf = (script: ScheduledStoredScript) => ({
   storedScriptId: script.storedScriptId,
   label: script.label,
   state: script.state,
-  runs: recurrenceText(script.rhythm),
+  runs: recurrenceText(script.start.rhythm),
   changes: manifestWords(script.manifest),
 });
 
@@ -234,7 +235,7 @@ const listStoredScripts = Effect.fnUntraced(function* listStoredScripts(
   const listed = yield* storedScripts.listIn(
     includeStopped ? ["active", "paused", "stopped"] : ["active", "paused"]
   );
-  return { storedScripts: listed.map(listedOf) };
+  return { storedScripts: listed.filter(isScheduled).map(listedOf) };
 });
 
 const approvedTrustLevelOf = ({ ownerApproval }: WorkCall) =>

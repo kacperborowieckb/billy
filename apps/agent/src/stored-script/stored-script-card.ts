@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 
-import { countOf } from "../approval/approval-summary.ts";
 import type { CodeCard } from "../approval/approval-summary.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import type { Routines } from "../routine/routines.ts";
@@ -12,12 +11,17 @@ import {
   recordsReadText,
   serviceReadText,
 } from "../trigger/trigger-text.ts";
-import { manifestToolWords, manifestWords } from "./script-manifest.ts";
+import {
+  authorityLines,
+  changeCountText,
+  manifestLinesOf,
+} from "./manifest-lines.ts";
+import { manifestWords } from "./script-manifest.ts";
 import {
   lookForStoredScriptToolName,
   startStoredScriptToolName,
 } from "./stored-script-values.ts";
-import type { StoredScript } from "./stored-scripts.ts";
+import type { ScheduledStoredScript, StoredScript } from "./stored-scripts.ts";
 
 export interface StoredScriptCardServices {
   readonly catalog: McpCatalog;
@@ -25,13 +29,13 @@ export interface StoredScriptCardServices {
 }
 
 export type CardedStoredScript =
-  | { readonly kind: "set_up"; readonly next: StoredScript }
+  | { readonly kind: "set_up"; readonly next: ScheduledStoredScript }
   | {
       readonly kind: "change";
-      readonly current: StoredScript;
-      readonly next: StoredScript;
+      readonly current: ScheduledStoredScript;
+      readonly next: ScheduledStoredScript;
     }
-  | { readonly kind: "resume"; readonly current: StoredScript };
+  | { readonly kind: "resume"; readonly current: ScheduledStoredScript };
 
 interface ShownRead {
   readonly text: string;
@@ -71,24 +75,14 @@ const shownReadOf = Effect.fnUntraced(function* shownReadOf(
   return { text, lines: [`Billy reads: ${text}.`] } satisfies ShownRead;
 });
 
-const manifestLinesOf = ({ manifest }: Pick<StoredScript, "manifest">) => [
-  "It may ask for these changes, and only inside these limits:",
-  ...manifest.map((tool) => `- ${manifestToolWords(tool)}`),
-];
-
-const authorityLines = [
-  "Each change still asks you with a card, unless you allowed it without asking, or it can be undone; then you get a line with an Undo button.",
-  "Code runs the same Script each time, with no AI model, and refuses any other change.",
-];
-
 const questionOf = (
-  script: Pick<StoredScript, "rhythm" | "manifest">,
+  script: Pick<ScheduledStoredScript, "start" | "manifest">,
   read: ShownRead
 ) =>
-  `${recurrenceText(script.rhythm)}: read ${read.text}, then change ${manifestWords(script.manifest)}`;
+  `${recurrenceText(script.start.rhythm)}: read ${read.text}, then change ${manifestWords(script.manifest)}`;
 
 const dryRunLineOf = ({ dryRunIntents }: Pick<StoredScript, "dryRunIntents">) =>
-  `On your data now, it would ask for ${countOf(dryRunIntents, "change", "changes")}.`;
+  `On your data now, it would ask for ${changeCountText(dryRunIntents)}.`;
 
 const startedByCodeTool = (
   card: CodeCard,
@@ -121,13 +115,16 @@ const lookCardOf = (read: ShownRead, isChange: boolean): CodeCard => ({
   answerLabels: { approve: "Look", reject: "No" },
 });
 
-const setUpCardOf = (next: StoredScript, read: ShownRead): CodeCard => ({
+const setUpCardOf = (
+  next: ScheduledStoredScript,
+  read: ShownRead
+): CodeCard => ({
   line: `Run a Stored Script ${questionOf(next, read)}?`,
   details: [
     "Nothing runs before your tap.",
     ...read.lines,
-    ...manifestLinesOf(next),
-    `It runs ${recurrenceText(next.rhythm)}.`,
+    ...manifestLinesOf(next.manifest),
+    `It runs ${recurrenceText(next.start.rhythm)}.`,
     dryRunLineOf(next),
     ...authorityLines,
   ].join("\n"),
@@ -135,7 +132,10 @@ const setUpCardOf = (next: StoredScript, read: ShownRead): CodeCard => ({
 });
 
 const changeCardOf = (
-  { current, next }: { current: StoredScript; next: StoredScript },
+  {
+    current,
+    next,
+  }: { current: ScheduledStoredScript; next: ScheduledStoredScript },
   reads: { current: ShownRead; next: ShownRead }
 ): CodeCard => ({
   line: `Change a Stored Script to: ${questionOf(next, reads.next)}?`,
@@ -146,8 +146,8 @@ const changeCardOf = (
     "What changes:",
     ...changedLineOf(
       "Runs",
-      recurrenceText(current.rhythm),
-      recurrenceText(next.rhythm)
+      recurrenceText(current.start.rhythm),
+      recurrenceText(next.start.rhythm)
     ),
     ...changedLineOf("Reads", reads.current.text, reads.next.text),
     ...changedLineOf(
@@ -157,20 +157,23 @@ const changeCardOf = (
     ),
     ...(current.script === next.script ? [] : ["- The Script itself is new."]),
     ...reads.next.lines,
-    ...manifestLinesOf(next),
+    ...manifestLinesOf(next.manifest),
     dryRunLineOf(next),
     ...authorityLines,
   ].join("\n"),
   answerLabels: { approve: "Change", reject: "No" },
 });
 
-const resumeCardOf = (current: StoredScript, read: ShownRead): CodeCard => ({
+const resumeCardOf = (
+  current: ScheduledStoredScript,
+  read: ShownRead
+): CodeCard => ({
   line: `Resume the Stored Script ${questionOf(current, read)}?`,
   details: [
     "Nothing runs before your tap.",
     ...read.lines,
-    ...manifestLinesOf(current),
-    `It runs ${recurrenceText(current.rhythm)}.`,
+    ...manifestLinesOf(current.manifest),
+    `It runs ${recurrenceText(current.start.rhythm)}.`,
     ...authorityLines,
   ].join("\n"),
   answerLabels: { approve: "Resume", reject: "No" },
@@ -216,5 +219,5 @@ export const storedScriptCardOf = Effect.fnUntraced(
 );
 
 export const storedScriptSummaryOf = (
-  script: Pick<StoredScript, "label" | "rhythm">
-) => `Stored Script "${script.label}", ${recurrenceText(script.rhythm)}`;
+  script: Pick<ScheduledStoredScript, "label" | "start">
+) => `Stored Script "${script.label}", ${recurrenceText(script.start.rhythm)}`;

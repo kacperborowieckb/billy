@@ -26,6 +26,7 @@ export const storedScripts = sqliteTable(
     sourceEventId: text("source_event_id").notNull(),
     createdAt: text("created_at").notNull(),
     scheduleId: text("schedule_id"),
+    triggerId: text("trigger_id"),
     forgetCount: integer("forget_count").notNull().default(0),
   },
   (table) => [
@@ -52,7 +53,7 @@ export const storedScriptVersions = sqliteTable(
     sources: text("sources").notNull(),
     read: text("read"),
     manifest: text("manifest").notNull(),
-    rhythm: text("rhythm").notNull(),
+    rhythm: text("rhythm"),
     dryRunIntents: integer("dry_run_intents").notNull(),
     awaitsLook: integer("awaits_look", { mode: "boolean" })
       .notNull()

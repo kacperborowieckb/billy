@@ -15,6 +15,7 @@ import { leastTrusted } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { FireAction } from "../trigger/trigger-rows.ts";
 import {
   encodeRecordIds,
   storedScriptOf,
@@ -36,7 +37,12 @@ import type {
   StoredScriptState,
 } from "./stored-script-values.ts";
 
-export type { StoredScript } from "./stored-script-rows.ts";
+export type {
+  ScheduledStoredScript,
+  StoredScript,
+} from "./stored-script-rows.ts";
+
+export { isScheduled } from "./stored-script-rows.ts";
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
@@ -115,6 +121,10 @@ const makeStoredScripts = (ownerId: OwnerId) =>
               trustLevel: proposed.trustLevel,
               sourceEventId: proposed.sourceEventId,
               createdAt: now,
+              triggerId:
+                proposed.start._tag === "TriggerFire"
+                  ? proposed.start.triggerId
+                  : null,
             })
             .onConflictDoNothing();
           yield* database
@@ -166,7 +176,10 @@ const makeStoredScripts = (ownerId: OwnerId) =>
 
     const activate = (
       storedScriptId: string,
-      { trustLevel, scheduleId }: { trustLevel: TrustLevel; scheduleId: string }
+      {
+        trustLevel,
+        scheduleId,
+      }: { trustLevel: TrustLevel; scheduleId: string | null }
     ) =>
       database
         .update(storedScripts)
@@ -200,6 +213,23 @@ const makeStoredScripts = (ownerId: OwnerId) =>
         .returning({ id: storedScripts.storedScriptId });
       return changedRows(rows);
     });
+
+    const startForTrigger = (
+      { storedScriptId, storedScriptVersion }: FireAction,
+      { trustLevel }: { readonly trustLevel: TrustLevel }
+    ) =>
+      database
+        .update(storedScripts)
+        .set({ state: "active", version: storedScriptVersion, trustLevel })
+        .where(
+          and(
+            eq(storedScripts.storedScriptId, storedScriptId),
+            isNotNull(storedScripts.triggerId),
+            inArray(storedScripts.state, ["proposed", "active", "paused"])
+          )
+        )
+        .returning({ id: storedScripts.storedScriptId })
+        .pipe(Effect.map(changedRows));
 
     const moveState = (
       storedScriptId: string,
@@ -346,6 +376,7 @@ const makeStoredScripts = (ownerId: OwnerId) =>
       completeLook,
       activate,
       applyVersion,
+      startForTrigger,
       pause,
       resume,
       stop,

@@ -13,9 +13,9 @@ export const storedScriptTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "stored_scripts", {
     scope: ownerColumn("owner_id"),
     content: noOwnerContent(
-      "State, version, Trust Level, Schedule id, counters, and times"
+      "State, version, Trust Level, Schedule id, Trigger id, counters, and times"
     ),
-    forget: deleteRows("stored_script_id"),
+    forget: deleteRows("stored_script_id", "trigger_id"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "stored_script_versions", {

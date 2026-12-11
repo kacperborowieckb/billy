@@ -12,6 +12,11 @@ import { decodeTriggerSources } from "./trigger-sources.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
 import type { TriggerPauseReason, TriggerState } from "./trigger-values.ts";
 
+export interface FireAction {
+  readonly storedScriptId: string;
+  readonly storedScriptVersion: number;
+}
+
 export interface StoredTrigger {
   readonly triggerId: string;
   readonly state: TriggerState;
@@ -26,6 +31,7 @@ export interface StoredTrigger {
   readonly awaitsLook: boolean;
   readonly dryRunMatches: readonly TriggerMatch[];
   readonly endsAt: string;
+  readonly fireAction: FireAction | undefined;
   readonly createdAt: string;
   readonly watchedSince: string;
   readonly wakeSequence: number;
@@ -40,6 +46,7 @@ export interface StoredFire {
   readonly fireId: string;
   readonly triggerId: string;
   readonly version: number;
+  readonly fireKey: string;
   readonly matchValues: MatchValues;
   readonly trustLevel: TrustLevel;
   readonly readUntrustedFileText: boolean;
@@ -83,6 +90,13 @@ export const storedTriggerOf = ({
   awaitsLook: version.awaitsLook,
   dryRunMatches: decodeMatches(version.dryRunMatches),
   endsAt: version.endsAt,
+  fireAction:
+    version.storedScriptId === null || version.storedScriptVersion === null
+      ? undefined
+      : {
+          storedScriptId: version.storedScriptId,
+          storedScriptVersion: version.storedScriptVersion,
+        },
   createdAt: trigger.createdAt,
   watchedSince: trigger.watchedSince ?? trigger.createdAt,
   wakeSequence: trigger.wakeSequence,
@@ -99,6 +113,7 @@ export const storedFireOf = (
   fireId: row.fireId,
   triggerId: row.triggerId,
   version: row.version,
+  fireKey: row.fireKey,
   matchValues: decodeMatchValues(row.matchValues),
   trustLevel: row.trustLevel,
   readUntrustedFileText: row.readUntrustedFileText,

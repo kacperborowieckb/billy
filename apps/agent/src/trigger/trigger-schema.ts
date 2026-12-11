@@ -72,6 +72,8 @@ export const triggerVersions = sqliteTable(
     awaitsLook: integer("awaits_look", { mode: "boolean" })
       .notNull()
       .default(false),
+    storedScriptId: text("stored_script_id"),
+    storedScriptVersion: integer("stored_script_version"),
   },
   (table) => [primaryKey({ columns: [table.triggerId, table.version] })]
 );

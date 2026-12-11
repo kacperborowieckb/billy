@@ -13,6 +13,7 @@ export const triggerToolServicesOf = (services: OwnerMessageToolServices) => {
   const { routines, notes, files, journal, preferences, behavior } = services;
   return {
     triggers: services.triggers,
+    storedScripts: services.storedScripts,
     condition: {
       stores: { routines, notes, files, journal },
       runner: services.scriptRuns.runner,

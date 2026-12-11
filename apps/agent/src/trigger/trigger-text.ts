@@ -6,6 +6,13 @@ import { withVisibleCharacters } from "../approval/visible-characters.ts";
 import { invisibleCharacters, shownLineTextOf } from "../mcp/mcp-line-text.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
 import { localPeriodOf, periodText } from "../routine/routine-period.ts";
+import {
+  authorityLines,
+  changeCountText,
+  manifestLinesOf,
+} from "../stored-script/manifest-lines.ts";
+import { manifestWords } from "../stored-script/script-manifest.ts";
+import type { ScriptManifest } from "../stored-script/script-manifest.ts";
 import type { MatchValues, TriggerMatch } from "./trigger-matches.ts";
 import type { PageWatchRead, ServiceRead } from "./trigger-read.ts";
 import { pageWatchPollSeconds, triggerDays } from "./trigger-values.ts";
@@ -148,32 +155,84 @@ export const triggerSummaryOf = ({
 const onFireLine =
   "When it finds something new: you get one message. It changes nothing without your tap.";
 
-const watchQuestionOf = ({ label, whenLine }: StoredTrigger) =>
-  `Watch ${quoted(label)}: tell you when ${whenLine}?`;
+export interface ShownAction {
+  readonly script: string;
+  readonly manifest: ScriptManifest;
+  readonly dryRunIntents: number;
+}
 
 export interface ShownWatch {
   readonly trigger: StoredTrigger;
   readonly readText: string;
   readonly readLines: readonly string[];
+  readonly action: ShownAction | undefined;
 }
 
+const actionQuestionOf = ({ trigger, action }: ShownWatch) =>
+  action === undefined
+    ? `tell you when ${trigger.whenLine}`
+    : `when ${trigger.whenLine}, change ${manifestWords(action.manifest)}`;
+
+const watchQuestionOf = (shown: ShownWatch) =>
+  `Watch ${quoted(shown.trigger.label)}: ${actionQuestionOf(shown)}?`;
+
+const dryRunLinesOf = ({ trigger }: ShownWatch, action: ShownAction) =>
+  trigger.dryRunMatches.length === 0
+    ? []
+    : [
+        `On the first match now, it would ask for ${changeCountText(action.dryRunIntents)}.`,
+      ];
+
+const onFireLinesOf = (shown: ShownWatch) =>
+  shown.action === undefined
+    ? [onFireLine]
+    : [
+        "When it finds something new: code runs a Stored Script on it, with no AI model, and you get one message.",
+        ...manifestLinesOf(shown.action.manifest),
+        ...authorityLines,
+      ];
+
+const rightNowAndDryRunLinesOf = (shown: ShownWatch) => [
+  ...rightNowLinesOf(shown.trigger),
+  ...(shown.action === undefined ? [] : dryRunLinesOf(shown, shown.action)),
+];
+
 export const triggerCardOf = (
-  { trigger, readLines }: ShownWatch,
+  shown: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>
 ): CodeCard => ({
-  line: watchQuestionOf(trigger),
+  line: watchQuestionOf(shown),
   details: [
     "Nothing is watched before your tap.",
-    ...readLines,
-    `Until: ${endDayText(trigger, timeZone)}.`,
-    onFireLine,
-    ...rightNowLinesOf(trigger),
+    ...shown.readLines,
+    `Until: ${endDayText(shown.trigger, timeZone)}.`,
+    ...onFireLinesOf(shown),
+    ...rightNowAndDryRunLinesOf(shown),
   ].join("\n"),
   answerLabels: { approve: "Start", reject: "No" },
 });
 
 const changedLineOf = (name: string, before: string, after: string) =>
   before === after ? [] : [`- ${name}: was ${before}, now ${after}.`];
+
+const actionWordsOf = (action: ShownAction | undefined) =>
+  action === undefined ? "a message" : manifestWords(action.manifest);
+
+const actionChangeLinesOf = (
+  current: ShownAction | undefined,
+  next: ShownAction | undefined
+) => [
+  ...changedLineOf(
+    "On a match it changes",
+    actionWordsOf(current),
+    actionWordsOf(next)
+  ),
+  ...(next !== undefined &&
+  current !== undefined &&
+  current.script !== next.script
+    ? ["- The Stored Script itself is new."]
+    : []),
+];
 
 const changeLinesOf = (
   current: ShownWatch,
@@ -199,6 +258,7 @@ const changeLinesOf = (
   ...(current.trigger.script === next.trigger.script
     ? []
     : ["- The check itself is new."]),
+  ...actionChangeLinesOf(current.action, next.action),
 ];
 
 export const changeCardOf = (
@@ -206,7 +266,7 @@ export const changeCardOf = (
   next: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>
 ): CodeCard => ({
-  line: `Change the watch ${quoted(current.trigger.label)}: tell you when ${next.trigger.whenLine}?`,
+  line: `Change the watch ${quoted(current.trigger.label)}: ${actionQuestionOf(next)}?`,
   details: [
     current.trigger.state === "active"
       ? "The watch goes on as it is until your tap."
@@ -215,24 +275,24 @@ export const changeCardOf = (
     ...changeLinesOf(current, next, timeZone),
     ...next.readLines,
     `Until: ${endDayText(next.trigger, timeZone)}.`,
-    onFireLine,
-    ...rightNowLinesOf(next.trigger),
+    ...onFireLinesOf(next),
+    ...rightNowAndDryRunLinesOf(next),
   ].join("\n"),
   answerLabels: { approve: "Change", reject: "No" },
 });
 
 export const resumeCardOf = (
-  { trigger, readLines }: ShownWatch,
+  shown: ShownWatch,
   timeZone: Option.Option<DateTime.TimeZone>,
   {
     hasEnded,
     isNewSignIn,
   }: { readonly hasEnded: boolean; readonly isNewSignIn: boolean }
 ): CodeCard => ({
-  line: watchQuestionOf(trigger),
+  line: watchQuestionOf(shown),
   details: [
     "Nothing is checked before your tap.",
-    ...readLines,
+    ...shown.readLines,
     ...(isNewSignIn
       ? [
           "The service was connected again after your last OK. Billy reads the account that is connected now.",
@@ -240,8 +300,8 @@ export const resumeCardOf = (
       : []),
     hasEnded
       ? `Until: ${triggerDays} days from your tap.`
-      : `Until: ${endDayText(trigger, timeZone)}.`,
-    onFireLine,
+      : `Until: ${endDayText(shown.trigger, timeZone)}.`,
+    ...onFireLinesOf(shown),
     "What appeared while it did not run counts as new.",
   ].join("\n"),
   answerLabels: { approve: "Resume", reject: "No" },

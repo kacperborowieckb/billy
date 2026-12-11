@@ -1,7 +1,8 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import type { Intent } from "../code-mode/script-runner.ts";
 import type { FrozenSources } from "../code-mode/script-sources.ts";
 import { Files } from "../file/files.ts";
@@ -13,9 +14,11 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { fail } from "../personal-agent/delivery.ts";
-import { holdProactiveMessage } from "../personal-agent/fired-hold.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
-import type { ScheduleFiredEvent } from "../personal-agent/inbox.ts";
+import type {
+  ScheduleFiredEvent,
+  TriggerFiredEvent,
+} from "../personal-agent/inbox.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { replied } from "../personal-agent/stored-turn.ts";
 import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
@@ -23,17 +26,17 @@ import { deliverTurnOutcome } from "../personal-agent/turn-delivery.ts";
 import { sendFailureOf } from "../personal-agent/turn-failure.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { SideSession } from "../personal-agent/turn-session.ts";
-import { quietHoursEnd } from "../proactive/proactive-gate.ts";
 import { everyChange, receiptOf, undoableCallsOf } from "../receipt/receipt.ts";
-import type { RunStoredScript } from "../schedule/schedule-action.ts";
 import {
   recordIdsOf,
   runStoredScriptOver,
 } from "../trigger/condition-check.ts";
 import type { ConditionInput } from "../trigger/condition-check.ts";
+import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { conditionServicesOf } from "../trigger/trigger-checks.ts";
 import { runTriggerRead, serviceReadOf } from "../trigger/trigger-read.ts";
 import type { ServiceRead } from "../trigger/trigger-read.ts";
+import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
 import { firstIntentOutside } from "./script-manifest.ts";
 import type { ScriptManifest } from "./script-manifest.ts";
 import {
@@ -54,13 +57,38 @@ import type { TracedIntent } from "./stored-script-trace.ts";
 import { StoredScripts } from "./stored-scripts.ts";
 import type { StoredScript } from "./stored-scripts.ts";
 
-interface StoredScriptRun {
+type RunStart =
+  | { readonly _tag: "Schedule" }
+  | {
+      readonly _tag: "TriggerFire";
+      readonly trigger: StoredTrigger;
+      readonly fire: StoredFire;
+    };
+
+export interface StoredScriptRun {
   readonly ownerId: OwnerId;
   readonly behavior: BehaviorConfig;
-  readonly event: ScheduleFiredEvent;
+  readonly event: ScheduleFiredEvent | TriggerFiredEvent;
+  readonly start: RunStart;
   readonly session: SideSession;
   readonly script: StoredScript;
 }
+
+const turnKindOf = ({ start }: StoredScriptRun) =>
+  start._tag === "Schedule" ? "scheduled_task" : "trigger";
+
+const firedRecordIdsOf = ({ start }: StoredScriptRun) =>
+  start._tag === "TriggerFire" ? start.fire.recordIds : [];
+
+const sourceConnectionsOf = ({ start, script }: StoredScriptRun) => {
+  if (start._tag === "TriggerFire") {
+    return start.trigger.read === undefined
+      ? []
+      : [sourceConnectionOfRead(start.trigger.read)];
+  }
+  const read = serviceReadOf(script.read);
+  return read === undefined ? [] : [read.connection];
+};
 
 export const storedScriptIdPrefix = "stored-script";
 
@@ -77,11 +105,12 @@ interface DeliveredRun {
 }
 
 const deliver = Effect.fnUntraced(function* deliver({
-  run: { event, session, script },
+  run,
   text,
   drafts,
   trustLevel,
 }: DeliveredRun) {
+  const { event, session, script } = run;
   const progress = yield* TurnProgress;
   const delivery = yield* deliverTurnOutcome({
     event,
@@ -91,7 +120,7 @@ const deliver = Effect.fnUntraced(function* deliver({
     replyTo: event,
   });
   if (delivery._tag === "Failed") {
-    yield* fail(event, "scheduled_task", sendFailureOf(delivery));
+    yield* fail(event, turnKindOf(run), sendFailureOf(delivery));
     return;
   }
   yield* session.commit({
@@ -116,7 +145,10 @@ const endWith = Effect.fnUntraced(function* endWith(
   yield* scripts.endRun(run.event.eventId, {
     state: outcome.failure === undefined ? "done" : "failed",
     failureKind: outcome.failure ?? null,
-    recordIds: outcome.frozen === undefined ? [] : recordIdsOf(outcome.frozen),
+    recordIds: [
+      ...firedRecordIdsOf(run),
+      ...(outcome.frozen === undefined ? [] : recordIdsOf(outcome.frozen)),
+    ],
   });
   yield* recordRunTrace({
     script: run.script,
@@ -163,8 +195,19 @@ type InputOutcome =
 
 const conditionInputOf = Effect.fnUntraced(function* conditionInputOf(
   mcp: McpToolServices,
-  { script, event }: StoredScriptRun
+  { script, event, start }: StoredScriptRun
 ) {
+  if (start._tag === "TriggerFire") {
+    return {
+      _tag: "Input",
+      input: {
+        _tag: "Fire",
+        match: { key: start.fire.fireKey, values: start.fire.matchValues },
+        trustLevel: start.fire.trustLevel,
+        readUntrustedFileText: start.fire.readUntrustedFileText,
+      },
+    } satisfies InputOutcome;
+  }
   const read = serviceReadOf(script.read);
   if (read === undefined) {
     return {
@@ -207,7 +250,6 @@ const runChanges = Effect.fnUntraced(function* runChanges(
   const { run, frozen } = context;
   const { eventId } = run.event;
   const progress = yield* TurnProgress;
-  const read = serviceReadOf(run.script.read);
   const { ran, drafts, tools, trustLevel } = yield* runStoredIntents(
     context.runServices,
     {
@@ -215,7 +257,7 @@ const runChanges = Effect.fnUntraced(function* runChanges(
       eventId,
       frozen,
       manifest: context.manifest,
-      sourceConnections: read === undefined ? [] : [read.connection],
+      sourceConnections: sourceConnectionsOf(run),
     },
     intents
   );
@@ -278,6 +320,9 @@ const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   const { behavior, event, script } = run;
   const runServices = yield* runServicesOf(behavior);
   const { services, mcp } = runServices;
+  const firedRecordIds = firedRecordIdsOf(run);
+  yield* recordScriptRunReads(firedRecordIds, event.eventId);
+  yield* (yield* Files).recordTextReadsOfRecords(firedRecordIds, event.eventId);
   const input = yield* conditionInputOf(mcp, run);
   if (input._tag === "Unread") {
     return yield* failedRun(run, "read_failed", undefined);
@@ -346,44 +391,24 @@ const skipAtCostLimit = Effect.fnUntraced(function* skipAtCostLimit(
   });
 });
 
-export const runStoredScriptOfSchedule = Effect.fnUntraced(
-  function* runStoredScriptOfSchedule(
-    context: Omit<StoredScriptRun, "script">,
-    action: RunStoredScript
-  ) {
-    const { behavior, event } = context;
-    const inbox = yield* Inbox;
-    const scripts = yield* StoredScripts;
-    const script = yield* scripts.byId(action.storedScriptId);
-    if (Option.isNone(script) || script.value.state !== "active") {
-      yield* inbox.markDone([event]);
-      return;
-    }
-    const quietUntil = yield* quietHoursEnd(behavior);
-    if (Option.isSome(quietUntil)) {
-      yield* holdProactiveMessage({
-        event,
-        until: quietUntil.value,
-        reason: "quiet_hours",
-      });
-      return;
-    }
-    const run = { ...context, script: script.value };
-    const started = yield* scripts.startRun({
-      runEventId: event.eventId,
-      storedScriptId: script.value.storedScriptId,
-      version: script.value.version,
-      trustLevel: script.value.trustLevel,
-      recordIds: [],
-    });
-    if (!started) {
-      yield* inbox.markDone([event]);
-      return;
-    }
-    const reached = yield* reachedCostLimit(behavior);
-    if (reached !== undefined) {
-      return yield* skipAtCostLimit(run, reached.resetsAtText);
-    }
-    yield* runScript(run);
+export const startAndRun = Effect.fnUntraced(function* startAndRun(
+  run: StoredScriptRun
+) {
+  const { behavior, event, script } = run;
+  const started = yield* (yield* StoredScripts).startRun({
+    runEventId: event.eventId,
+    storedScriptId: script.storedScriptId,
+    version: script.version,
+    trustLevel: script.trustLevel,
+    recordIds: firedRecordIdsOf(run),
+  });
+  if (!started) {
+    yield* (yield* Inbox).markDone([event]);
+    return;
   }
-);
+  const reached = yield* reachedCostLimit(behavior);
+  if (reached !== undefined) {
+    return yield* skipAtCostLimit(run, reached.resetsAtText);
+  }
+  yield* runScript(run);
+});

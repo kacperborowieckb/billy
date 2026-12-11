@@ -13,7 +13,6 @@ export const storedScriptToolServicesOf = (
   services: OwnerMessageToolServices
 ) => ({
   ...triggerToolServicesOf(services),
-  storedScripts: services.storedScripts,
   schedules: services.schedules,
   namedTimeZone: ownerTimeZone(services.behavior).pipe(
     Effect.provideService(OwnerPreferences, services.preferences),
