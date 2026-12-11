@@ -62,6 +62,7 @@ interface TracedToolCall {
   readonly scriptRun?: {
     readonly failureKind: ScriptFailureKind | null;
     readonly intents?: readonly { readonly outcome: IntentOutcome }[];
+    readonly reads?: readonly { readonly tool: string }[];
   };
 }
 
@@ -208,6 +209,14 @@ const toolCallSkeletonOf =
         : {
             intentOutcomes: call.scriptRun.intents.map(
               ({ outcome }) => outcome
+            ),
+          }),
+      ...(call.scriptRun?.reads === undefined ||
+      call.scriptRun.reads.length === 0
+        ? {}
+        : {
+            scriptReadTools: call.scriptRun.reads.map(({ tool }) =>
+              context.offeredToolNames.has(tool) ? tool : "unknown"
             ),
           }),
       ...(call.failed ? failureFieldsOf(context, call) : {}),

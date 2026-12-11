@@ -1,5 +1,10 @@
 import { Schema } from "effect";
 
+import {
+  scriptReadFailureKinds,
+  scriptReadRefusals,
+  scriptReadStatuses,
+} from "../model-gateway/script-read.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 import { scriptFailureKinds } from "./script-failure.ts";
 
@@ -22,6 +27,22 @@ export const IntentTraceSchema = Schema.Struct({
 });
 
 export type IntentTrace = typeof IntentTraceSchema.Type;
+
+export const ScriptReadTraceSchema = Schema.Struct({
+  callId: Schema.String,
+  tool: Schema.String,
+  destination: Schema.NullOr(Schema.String),
+  storedInput: Schema.NullOr(Schema.String),
+  decision: Schema.NullOr(Schema.String),
+  status: Schema.Literals(scriptReadStatuses),
+  reason: Schema.NullOr(
+    Schema.Literals([...scriptReadRefusals, ...scriptReadFailureKinds])
+  ),
+  size: Schema.NullOr(Schema.Number),
+  resultHash: Schema.NullOr(Schema.String),
+});
+
+export type ScriptReadTrace = typeof ScriptReadTraceSchema.Type;
 
 export const ScriptRunTraceSchema = Schema.Struct({
   script: Schema.String,
@@ -58,6 +79,7 @@ export const ScriptRunTraceSchema = Schema.Struct({
   trustLevel: Schema.Literals(trustLevels),
   runMillis: Schema.Number,
   intents: Schema.optionalKey(Schema.Array(IntentTraceSchema)),
+  reads: Schema.optionalKey(Schema.Array(ScriptReadTraceSchema)),
 });
 
 export type ScriptRunTrace = typeof ScriptRunTraceSchema.Type;

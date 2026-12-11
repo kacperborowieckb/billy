@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { QueryMissCountsResponseSchema } from "../src/edge/operator-contract.ts";
 import { Files } from "../src/file/files.ts";
@@ -236,7 +237,11 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
       limits: {
         cpuMs: 50,
         subRequests: 50,
-        wallMillis: 2000,
+        wallMillis: expect.toSatisfy(
+          (millis: number) =>
+            millis > defaultBehaviorConfig.scriptWallMillis &&
+            millis <= defaultBehaviorConfig.turnTimeLimitMillis
+        ),
         resultMaxBytes: 32_768,
       },
       trustLevel: "owner",

@@ -52,6 +52,7 @@ import {
   ownerWordsOfDecision,
 } from "./input-owner-words.ts";
 import type { InputOwnerValuesNeeded } from "./input-owner-words.ts";
+import type { ScriptReadSink } from "./script-read.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import { targetReportOf } from "./target-report.ts";
@@ -81,6 +82,7 @@ export interface ModelCallRun {
   readonly input: unknown;
   readonly toolCallId: string;
   readonly modelStepKey: number;
+  readonly scriptRead?: ScriptReadSink;
 }
 
 export type InputValidation =

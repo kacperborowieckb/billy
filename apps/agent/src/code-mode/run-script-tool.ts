@@ -2,21 +2,20 @@ import { Clock, DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
-import { markUntrustedFileText } from "../file/file-text.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { NestedCalls } from "../model-gateway/call-runner.ts";
-import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { localPeriodOf } from "../routine/routine-period.ts";
 import type { NoData } from "./no-data.ts";
 import { runScriptDescription, runScriptToolName } from "./script-api.ts";
-import { ScriptFailed } from "./script-failure.ts";
-import type { ScriptFailureKind } from "./script-failure.ts";
+import { failureMessageOf, ScriptFailed } from "./script-failure.ts";
 import { runIntents } from "./script-intents.ts";
 import { refusalMissOf } from "./script-query-misses.ts";
 import type { ScriptAnswers } from "./script-query-misses.ts";
+import { scriptReadingOfRun, wallMillisOf } from "./script-reads.ts";
+import type { ScriptReading } from "./script-reads.ts";
 import type {
   IntentTrace,
   ScriptRunLog,
@@ -33,6 +32,8 @@ import type {
   SnapshotStores,
   SourceDays,
 } from "./script-sources.ts";
+import { forModelOf, markedForModel, taintOf } from "./script-taint.ts";
+import type { RunTaint } from "./script-taint.ts";
 
 export { runScriptToolName };
 
@@ -83,27 +84,13 @@ export interface RunScriptServices extends Omit<
 export const scriptNotRunMessage =
   "The Script could not run. Tell the Owner that you could not compute it now.";
 
-const failureAdvice: Readonly<Record<ScriptFailureKind, string>> = {
-  network_blocked:
-    "A Script has no network. Read only the api and run the Script again.",
-  cpu_limit:
-    "The Script used more CPU time than a Script may. Write a simpler Script and run it again.",
-  subrequest_limit:
-    "The Script made more read calls than a Script may. Read each Tracker once, compute in memory, and run it again.",
-  timed_out:
-    "The Script waited longer than a Script may. A Script must not wait; run it again without timers.",
-  script_threw: "Fix the Script and run it again.",
-  invalid_outcome:
-    "The run must return either { values, intents? } with JSON values and Intents { tool, input }, or { noData: { kind, trackerIds } } with declared Tracker ids. Fix the Script and run it again.",
-};
-
-const failureMessageOf = ({ kind, message }: ScriptFailed) =>
-  `The Script failed with ${kind}: ${message}. ${failureAdvice[kind]}`;
-
-const scriptLimitsOf = (limits: ScriptLimitsConfig): ScriptLimits => ({
+const scriptLimitsOf = (
+  limits: ScriptLimitsConfig,
+  wallMillis: number
+): ScriptLimits => ({
   cpuMs: limits.scriptCpuMillis,
   subRequests: limits.scriptReadCalls,
-  wallMillis: limits.scriptWallMillis,
+  wallMillis,
   resultMaxBytes: limits.scriptResultMaxBytes,
 });
 
@@ -140,11 +127,13 @@ interface RunResult {
   readonly failure: ScriptFailed | undefined;
   readonly limits: ScriptLimits;
   readonly runMillis: number;
+  readonly taint: RunTaint;
+  readonly reading: ScriptReading | undefined;
 }
 
 const runTraceOf = (
   { call: { script, sources }, frozen }: FrozenRun,
-  { outcome, failure, limits, runMillis }: RunResult,
+  { outcome, failure, limits, runMillis, taint, reading }: RunResult,
   intents: readonly IntentTrace[]
 ): ScriptRunTrace => ({
   script,
@@ -168,20 +157,11 @@ const runTraceOf = (
   failureKind: failure?.kind ?? null,
   failureMessage: failure?.message ?? null,
   limits,
-  trustLevel: frozen.trustLevel,
+  trustLevel: taint.trustLevel,
   runMillis,
   intents,
+  ...(reading === undefined ? {} : { reads: reading.traces() }),
 });
-
-const markedForModel = (text: string, frozen: FrozenSources) =>
-  frozen.readUntrustedFileText
-    ? markUntrustedFileText(text)
-    : markUntrustedContent(text);
-
-const forModelOf = <A>(value: A, frozen: FrozenSources) =>
-  frozen.trustLevel === "untrusted"
-    ? markedForModel(JSON.stringify(value), frozen)
-    : value;
 
 const undeclaredTrackerIdsOf = (
   outcome: ScriptOutcome,
@@ -218,7 +198,7 @@ const declaredOutcomeOf =
 
 const refusedRun = Effect.fnUntraced(function* refusedRun(
   services: RunScriptServices,
-  frozen: FrozenSources,
+  { frozen, taint }: { frozen: FrozenSources; taint: RunTaint },
   noData: NoData
 ) {
   yield* services.stores.routines.keepMiss(
@@ -226,7 +206,7 @@ const refusedRun = Effect.fnUntraced(function* refusedRun(
   );
   return {
     trackerIds: frozen.rowIds.trackers,
-    noData: forModelOf(noData, frozen),
+    noData: forModelOf(noData, taint),
     next: "There is no data for this question. Tell the Owner so, give no number, and run no other Script for this question.",
   };
 });
@@ -238,21 +218,21 @@ const intentsNext =
 
 const answeredRun = Effect.fnUntraced(function* answeredRun(
   services: RunScriptServices,
-  run: FrozenRun,
+  run: FrozenRun & { readonly taint: RunTaint },
   { values, intents = [] }: Extract<ScriptOutcome, { readonly values: unknown }>
 ) {
-  const { frozen, toolCallId } = run;
+  const { frozen, toolCallId, taint } = run;
   yield* services.stores.routines.keepMiss(
     services.answers.answeredWith(frozen.rowIds.trackers)
   );
   const answer = {
     trackerIds: frozen.rowIds.trackers,
-    values: forModelOf(values, frozen),
+    values: forModelOf(values, taint),
   };
   if (intents.length === 0) {
     return { output: { ...answer, next: valuesNext }, intents: [] };
   }
-  if (frozen.trustLevel === "untrusted") {
+  if (taint.trustLevel === "untrusted") {
     run.nestedCalls?.readResult({
       toolCallId,
       toolName: runScriptToolName,
@@ -274,7 +254,7 @@ const answeredRun = Effect.fnUntraced(function* answeredRun(
       ...answer,
       intents: forModelOf(
         ran.map(({ result }) => result),
-        frozen
+        taint
       ),
       next: intentsNext,
     },
@@ -305,9 +285,19 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
   run: FrozenRun
 ) {
   const { call, toolCallId, eventId, frozen, days } = run;
-  const limits = scriptLimitsOf(services.limits);
   yield* recordRunReads(services, run);
   yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
+  const reading = yield* scriptReadingOfRun({
+    scriptCallId: toolCallId,
+    modelStepKey: run.modelStepKey,
+    nestedCalls: run.nestedCalls,
+    input: call,
+    taint: frozen,
+  });
+  const limits = scriptLimitsOf(
+    services.limits,
+    yield* wallMillisOf(run.nestedCalls, services.limits.scriptWallMillis)
+  );
   const startedAt = yield* Clock.currentTimeMillis;
   const ran = yield* services.runner
     .run({
@@ -318,6 +308,7 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
         rows: frozen.rows,
       },
       limits,
+      ...(reading === undefined ? {} : { reads: reading.reads }),
     })
     .pipe(
       Effect.flatMap(
@@ -328,26 +319,31 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
   const runMillis = (yield* Clock.currentTimeMillis) - startedAt;
   const outcome = ran._tag === "Success" ? ran.success : undefined;
   const failure = ran._tag === "Failure" ? ran.failure : undefined;
+  const taint = taintOf(frozen, reading);
   const recordRun = (intents: readonly IntentTrace[]) =>
     services.runLog.record(
       toolCallId,
-      runTraceOf(run, { outcome, failure, limits, runMillis }, intents)
+      runTraceOf(
+        run,
+        { outcome, failure, limits, runMillis, taint, reading },
+        intents
+      )
     );
   if (ran._tag === "Failure") {
     recordRun([]);
-    if (frozen.trustLevel === "untrusted") {
+    if (taint.trustLevel === "untrusted") {
       return {
         trackerIds: frozen.rowIds.trackers,
-        failed: markedForModel(failureMessageOf(ran.failure), frozen),
+        failed: markedForModel(failureMessageOf(ran.failure), taint),
       };
     }
     return yield* new ToolFailed({ message: failureMessageOf(ran.failure) });
   }
   if ("noData" in ran.success) {
     recordRun([]);
-    return yield* refusedRun(services, frozen, ran.success.noData);
+    return yield* refusedRun(services, { frozen, taint }, ran.success.noData);
   }
-  const answered = yield* answeredRun(services, run, ran.success);
+  const answered = yield* answeredRun(services, { ...run, taint }, ran.success);
   recordRun(answered.intents);
   return answered.output;
 });

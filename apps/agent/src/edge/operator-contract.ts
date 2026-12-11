@@ -123,6 +123,7 @@ const TracedToolCallSkeletonSchema = Schema.Struct({
   notice: Schema.optionalKey(Schema.String),
   waitsForApproval: Schema.optionalKey(Schema.Boolean),
   scriptFailure: Schema.optionalKey(Schema.Literals(scriptFailureKinds)),
+  scriptReadTools: Schema.optionalKey(Schema.Array(Schema.String)),
   failure: Schema.optionalKey(Schema.String),
   invalidFields: Schema.optionalKey(
     Schema.Array(

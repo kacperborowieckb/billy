@@ -113,6 +113,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
           callReview,
           askOwner,
         },
+        deadlineAtMillis: request.deadlineAtMillis,
       })
     );
 

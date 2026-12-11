@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { scriptReadTargetOf } from "../src/code-mode/script-read-target.ts";
 import { ScriptRunner } from "../src/code-mode/script-runner.ts";
 import type { ScriptRun } from "../src/code-mode/script-runner.ts";
 import { sourceSnapshotBindingOf } from "../src/code-mode/source-snapshot.ts";
@@ -52,6 +53,7 @@ const runInAgent = (runs: readonly ScriptRun[]) => {
           ScriptRunner.layer(() => ({
             loader: env.SCRIPT_LOADER,
             sourceSnapshotOf: sourceSnapshotBindingOf(state.exports),
+            readTargetOf: scriptReadTargetOf,
           }))
         )
       )
@@ -146,5 +148,44 @@ describe("a Script run by a stable id", () => {
         failure: { kind: "network_blocked" },
       }))
     );
+  });
+});
+
+describe("api.call of a Script", () => {
+  const reading = `async function run(api) {
+    const read = await api.call("call_mcp_tool", { connection: "notion", tool: "notion-search" });
+    return { values: read };
+  }`;
+
+  it("gives refused with no read target, as in a Trigger check", async () => {
+    const outcomes = await runInAgent([
+      { script: reading, snapshot: monday, limits },
+    ]);
+
+    expect(outcomes).toMatchObject([
+      outcomeWith({ status: "refused", reason: "not_in_turn" }),
+    ]);
+  });
+
+  it("gives the result of the read target, and stops a run that waits longer than its wall time", async () => {
+    const answered = {
+      call: () => Promise.resolve({ status: "needs_owner" as const }),
+    };
+    const waiting = { call: () => Effect.runPromise(Effect.never) };
+
+    const outcomes = await runInAgent([
+      { script: reading, snapshot: monday, limits, reads: answered },
+      {
+        script: reading,
+        snapshot: monday,
+        limits: { ...limits, wallMillis: 300 },
+        reads: waiting,
+      },
+    ]);
+
+    expect(outcomes).toMatchObject([
+      outcomeWith({ status: "needs_owner" }),
+      { _tag: "Failure", failure: { kind: "timed_out" } },
+    ]);
   });
 });
