@@ -10,7 +10,6 @@ import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import { agentToolServices } from "./agent-tool-services.ts";
 import {
   fail,
   recordFailure,
@@ -32,13 +31,12 @@ import {
   scheduledTaskInstructions,
   scheduledTaskSection,
 } from "./scheduled-task-section.ts";
-import { scheduledTaskTools } from "./scheduled-task-tools.ts";
 import type { FailureKind } from "./storage-values.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { scheduledTaskTraceOf } from "./turn-record.ts";
-import type { TurnSession } from "./turn-session.ts";
+import type { SideSession, TurnSession } from "./turn-session.ts";
 
 export const scheduledTaskFailureText = Effect.fnUntraced(
   function* scheduledTaskFailureText(
@@ -109,7 +107,7 @@ interface ScheduledTaskRun {
   readonly event: ScheduleFiredEvent;
   readonly schedule: Schedule;
   readonly action: RunPrompt;
-  readonly session: TurnSession;
+  readonly session: SideSession;
 }
 
 export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
@@ -120,8 +118,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
   action,
   session,
 }: ScheduledTaskRun) {
-  const toolServices = yield* agentToolServices;
-  const { schedules } = toolServices;
+  const schedules = yield* Schedules;
   const inbox = yield* Inbox;
   const progress = yield* TurnProgress;
 
@@ -159,7 +156,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       event,
       inputs: [scheduledTaskInputMessage(action.prompt)],
       instructions: [scheduledTaskInstructions],
-      tools: scheduledTaskTools(event.eventId, { ...toolServices, behavior }),
+      tools: yield* session.toolsFor(event.eventId),
       trustLevel: trustLevelOfPrompts([schedule]),
       approvals: {
         _tag: "Propose",

@@ -1291,6 +1291,7 @@ What the tests prove now:
   - A Brief that calls the same `set_schedule` twice names the follow-up once.
   - A time zone change while a Scheduled Task runs keeps the marker that the fired Event got first.
   - A Brief whose model fails writes nothing, and the failure notice of a Scheduled Task is a Write-back.
+  - The failure notice of a run that read before it failed names the call as read, and so does the Write-back of a Coaching run (`test/coaching.test.ts`).
   - A reset after a confirmed send gives no second send and one Write-back, also after a second alarm.
   - The request of a Side Session has only the Owner Context Block and the Run block (with the last Owner and agent text lines, and the stored prompt after the end label), and no tool step of the main history.
   - Two Turns of a Scheduled Task and two Briefs send the same system message, tool definitions, and Owner Context Block bytes, and an Owner message Turn after a Scheduled Task starts with the bytes of the earlier Owner message Turn, its reply, and the Write-back.

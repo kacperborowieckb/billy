@@ -228,6 +228,23 @@ describe("a coaching suggestion", () => {
     expect(coolDown).toBe(28 * 86_400_000);
   });
 
+  it("names the routines tool as read in the Write-back, because the call only reads", async () => {
+    const ownerId = await ownerWithLowTarget(63_390);
+    scriptModel([
+      { callTool: routinesToolName, input: { op: "list" } },
+      { say: coachingWords },
+    ]);
+
+    await fireCoaching(ownerId);
+
+    const [writeBack] = await sqlIn<{ message: string }>(
+      ownerId,
+      "SELECT message FROM conversation_messages WHERE kind = 'write_back' ORDER BY sequence DESC LIMIT 1"
+    );
+    expect(writeBack?.message).toContain(`(read: ${routinesToolName};`);
+    expect(writeBack?.message).not.toContain("done in this run");
+  });
+
   it("applies the frozen change on the tap", async () => {
     const userId = 63_304;
     const ownerId = await ownerWithLowTarget(userId);

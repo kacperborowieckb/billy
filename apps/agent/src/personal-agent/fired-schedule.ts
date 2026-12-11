@@ -16,6 +16,7 @@ import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
+import { coachingTools } from "./coaching-tools.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { deliverCheckIn } from "./fired-check-in.ts";
@@ -39,6 +40,13 @@ import {
   reachedCostLimit,
   skipProactiveRunAtCostLimit,
 } from "./owner-cost-limit-gate.ts";
+import { proactiveTools } from "./proactive-tools.ts";
+import { scheduledTaskTools } from "./scheduled-task-tools.ts";
+import {
+  noSideSessionTools,
+  sideSessionToolsOf,
+} from "./side-session-tools.ts";
+import type { SideSessionToolSet } from "./side-session-tools.ts";
 import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
@@ -125,6 +133,20 @@ const turnKindOf = (schedule: Option.Option<Schedule>): FailedTurnKind => {
   return sendsProactiveMessage(schedule.value) ? "proactive" : "scheduled_task";
 };
 
+const toolSetOf = (schedule: Option.Option<Schedule>): SideSessionToolSet => {
+  if (Option.isNone(schedule)) {
+    return noSideSessionTools;
+  }
+  const { action, setBy } = schedule.value;
+  if (action._tag === "Coach") {
+    return coachingTools;
+  }
+  if (action._tag !== "RunPrompt") {
+    return noSideSessionTools;
+  }
+  return setBy === "agent" ? proactiveTools : scheduledTaskTools;
+};
+
 const failureNoticeTextOf =
   (schedule: Option.Option<Schedule>) => (kind: FailureKind | undefined) => {
     if (
@@ -179,6 +201,7 @@ export const handleFiredSchedule = Effect.fnUntraced(
 
     const progress = yield* TurnProgress;
     const session = sideSession({
+      toolsFor: sideSessionToolsOf(behavior, toolSetOf(schedule)),
       marker: yield* progress.keepWriteBackMarker(
         event.eventId,
         yield* writeBackMarkerOf(behavior, event, schedule)

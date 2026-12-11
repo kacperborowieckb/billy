@@ -2,10 +2,6 @@ import type { ModelMessage, ToolCallPart, ToolResultPart } from "ai";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import {
-  findFilesToolName,
-  readFileToolName,
-} from "../file/file-tool-names.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpCallOutputSchema } from "../mcp/mcp-call-output.ts";
 import { untrustedFoundConnectionsOf } from "../mcp/mcp-found-connections.ts";
@@ -13,21 +9,17 @@ import {
   callMcpToolToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
+import { toolNamed } from "../model-gateway/agent-tool.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
-import { listLinkedNotesToolName } from "../notes/list-linked-notes-tool.ts";
-import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
-import { searchNotesToolName } from "../notes/search-notes-tool.ts";
-import { readPageToolName } from "../page-read/page-read-names.ts";
 import { receiptTextForModel } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
-import { listSchedulesToolName } from "../schedule/list-schedules-tool.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import type { WriteBackKind } from "./storage-values.ts";
 import {
@@ -87,17 +79,6 @@ export const writeBackMarkerOf = Effect.fnUntraced(function* writeBackMarkerOf(
 
 const markerText = ({ kind, localTime }: WriteBackMarker) =>
   `[${kind}, ${localTime}]`;
-
-const readToolNames: ReadonlySet<string> = new Set([
-  searchNotesToolName,
-  findFilesToolName,
-  readFileToolName,
-  listLinkedNotesToolName,
-  listOpenLoopsToolName,
-  listSchedulesToolName,
-  searchWebToolName,
-  readPageToolName,
-]);
 
 const decodeMcpCallOutput = Schema.decodeUnknownOption(McpCallOutputSchema);
 
@@ -230,24 +211,28 @@ const callsThatNeedTheOwnerOf = (steps: readonly ModelMessage[]) => {
 const proposedTextOf = (approvalLine: string) =>
   `proposed, waits for the Owner's answer: ${approvalLine}`;
 
+const onlyReads = (tools: AgentTools, { toolName, input }: ToolCallPart) =>
+  toolNamed(tools, toolName)?.callClassOf(input) === "Read";
+
 const runLineOf = (
+  tools: AgentTools,
   steps: readonly ModelMessage[],
   proposedApprovalLines: readonly string[]
 ) => {
   const succeeded = succeededCallsOf(steps);
+  const ownToolCalls = succeeded.filter(
+    (succeededCall) => !isMcpTool(succeededCall)
+  );
   const needsTheOwner = [...new Set(callsThatNeedTheOwnerOf(steps))];
-  const changes = succeeded
+  const changes = ownToolCalls
     .filter(
-      (succeededCall) =>
-        !readToolNames.has(succeededCall.call.toolName) &&
-        !isMcpTool(succeededCall) &&
-        changedSomething(succeededCall.output)
+      ({ call, output }) => !onlyReads(tools, call) && changedSomething(output)
     )
     .map(({ call, output }) => changeTextOf(call.toolName, output));
   const sources = [
     ...new Set([
-      ...succeeded
-        .filter(({ call }) => readToolNames.has(call.toolName))
+      ...ownToolCalls
+        .filter(({ call }) => onlyReads(tools, call))
         .map(({ call }) => call.toolName),
       ...succeeded.flatMap(connectionsReadBy),
     ]),
@@ -269,6 +254,7 @@ export interface WriteBack {
   readonly marker: WriteBackMarker;
   readonly text: string;
   readonly steps: readonly ModelMessage[];
+  readonly tools: AgentTools;
   readonly proposedApprovalLines: readonly string[];
   readonly receipt: Option.Option<Receipt>;
 }
@@ -277,13 +263,14 @@ export const writeBackMessageOf = ({
   marker,
   text,
   steps,
+  tools,
   proposedApprovalLines,
   receipt,
 }: WriteBack): ModelMessage => ({
   role: "assistant",
   content: [
     `${markerText(marker)} ${text}`,
-    ...runLineOf(steps, proposedApprovalLines),
+    ...runLineOf(tools, steps, proposedApprovalLines),
     ...Option.toArray(receipt).map(receiptTextForModel),
   ].join("\n"),
 });

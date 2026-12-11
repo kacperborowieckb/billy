@@ -38,12 +38,11 @@ import {
   proactiveInstructions,
   proactiveSection,
 } from "./proactive-section.ts";
-import { proactiveTools } from "./proactive-tools.ts";
 import { costSpentTodayUsd } from "./scheduled-task-budget.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
-import type { TurnSession } from "./turn-session.ts";
+import type { SideSession } from "./turn-session.ts";
 
 const uniqueNotes = <Item extends { readonly noteId: string }>(
   items: readonly Item[]
@@ -224,7 +223,7 @@ interface ProactiveRun {
   readonly event: ScheduleFiredEvent;
   readonly action: RunPrompt;
   readonly schedule: Schedule;
-  readonly session: TurnSession;
+  readonly session: SideSession;
 }
 
 export const runProactiveMessage = Effect.fnUntraced(
@@ -263,7 +262,7 @@ export const runProactiveMessage = Effect.fnUntraced(
         event,
         inputs: [scheduledTaskInputMessage(mergedPromptOf(leadPrompt, merged))],
         instructions: [proactiveInstructions],
-        tools: proactiveTools(event.eventId, { ...toolServices, behavior }),
+        tools: yield* session.toolsFor(event.eventId),
         trustLevel: trustLevelOfPrompts([
           schedule,
           ...merged.map(({ schedule: other }) => other),

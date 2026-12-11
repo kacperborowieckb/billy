@@ -39,6 +39,7 @@ import {
 import type { OwnerIdentity } from "./owner-identity.ts";
 import { receiptRowOf } from "./receipt-row.ts";
 import { recentChatSection } from "./recent-chat-section.ts";
+import type { SideSessionTools } from "./side-session-tools.ts";
 import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
 import { ownerContextBlock, systemPrompt } from "./system-prompt.ts";
@@ -234,7 +235,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
 );
 
 interface SentRun {
-  readonly marker: WriteBackMarker;
+  readonly run: SideSessionRun;
   readonly eventId: string;
   readonly recordedAs?: string | undefined;
   readonly turnContext: string | undefined;
@@ -252,8 +253,14 @@ const waitingProposalsOf = Effect.fnUntraced(function* waitingProposalsOf(
   return drafted.filter(({ state }) => state === "pending");
 });
 
+interface SideSessionRun {
+  readonly toolsFor: SideSessionTools;
+  readonly marker: WriteBackMarker;
+  readonly promptTrustLevel: TrustLevel;
+}
+
 const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
-  marker,
+  run,
   eventId,
   recordedAs,
   turnContext,
@@ -274,9 +281,10 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
       {
         kind: "write_back",
         message: writeBackMessageOf({
-          marker,
+          marker: run.marker,
           text,
           steps,
+          tools: yield* run.toolsFor(eventId),
           proposedApprovalLines: proposals.map(approvalLineOf),
           receipt,
         }),
@@ -292,43 +300,38 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   });
 });
 
-interface SideSessionRun {
-  readonly marker: WriteBackMarker;
-  readonly promptTrustLevel: TrustLevel;
-}
-
 const writeBackOf = (
-  { marker, promptTrustLevel }: SideSessionRun,
+  run: SideSessionRun,
   { eventId, turnContext, inputs, steps, ending, trustLevel }: FinishedTurn
 ) =>
   ending._tag === "Replied"
     ? appendWriteBack({
-        marker,
+        run,
         eventId,
         turnContext,
         inputs,
         steps,
         text: ending.text,
-        trustLevel: leastTrusted([trustLevel, promptTrustLevel]),
+        trustLevel: leastTrusted([trustLevel, run.promptTrustLevel]),
       })
     : Effect.void;
 
 const failureNoticeWriteBackOf = Effect.fnUntraced(
   function* failureNoticeWriteBackOf(
-    { marker, promptTrustLevel }: SideSessionRun,
+    run: SideSessionRun,
     eventId: string,
     text: string
   ) {
     const progress = yield* TurnProgress;
     yield* appendWriteBack({
-      marker,
+      run,
       eventId,
       recordedAs: `${eventId}:failure-notice`,
       turnContext: (yield* progress.turnContextFor(eventId))?.text,
       inputs: [],
       steps: yield* progress.completedFor(eventId),
       text,
-      trustLevel: promptTrustLevel,
+      trustLevel: run.promptTrustLevel,
     });
   }
 );
@@ -378,7 +381,12 @@ export const mainConversation: TurnSession = {
   rememberFailureNotice: failureNoticeReceiptOf,
 };
 
-export const sideSession = (run: SideSessionRun): TurnSession => ({
+export interface SideSession extends TurnSession {
+  readonly toolsFor: SideSessionTools;
+}
+
+export const sideSession = (run: SideSessionRun): SideSession => ({
+  toolsFor: run.toolsFor,
   kind: "SideSession",
   request: sideSessionRequest,
   commit: (turn) => writeBackOf(run, turn),

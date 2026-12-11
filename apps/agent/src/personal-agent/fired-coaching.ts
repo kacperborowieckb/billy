@@ -18,15 +18,10 @@ import {
   coachingPromptOf,
 } from "../coaching/coaching-words.ts";
 import type { OwnerId } from "../owner-id.ts";
-import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { decideCoaching } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
-import { routinesToolName } from "../routine/routine-tool-names.ts";
-import { routinesTool } from "../routine/routines-tool.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
-import { ownerTimeZone } from "../time/owner-current-time.ts";
-import { agentToolServices } from "./agent-tool-services.ts";
 import { fail } from "./delivery.ts";
 import { scheduledTaskInputMessage } from "./event-message.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
@@ -43,14 +38,14 @@ import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
 import { costSpentTodayUsd } from "./scheduled-task-budget.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
-import type { TurnSession } from "./turn-session.ts";
+import type { SideSession } from "./turn-session.ts";
 
 interface CoachingRun {
   readonly ownerId: OwnerId;
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
   readonly schedule: Schedule;
-  readonly session: TurnSession;
+  readonly session: SideSession;
   readonly progress: TurnProgress["Service"];
 }
 
@@ -106,7 +101,6 @@ const writeCoachingMessage = Effect.fnUntraced(function* writeCoachingMessage(
   { ownerId, behavior, event, session }: CoachingRun,
   plan: CoachingPlan
 ) {
-  const services = yield* agentToolServices;
   const inbox = yield* Inbox;
   const schedules = yield* Schedules;
   const signals = yield* CoachingSignals;
@@ -124,25 +118,7 @@ const writeCoachingMessage = Effect.fnUntraced(function* writeCoachingMessage(
       event,
       inputs: [scheduledTaskInputMessage(coachingPromptOf(plan))],
       instructions: [coachingInstructions],
-      tools: {
-        [routinesToolName]: routinesTool(
-          {
-            routines: services.routines,
-            coaching: {
-              preferences: services.preferences,
-              signals: services.coachingSignals,
-            },
-            undos: services.undos,
-            progress: services.progress,
-            redactor: services.redactor,
-            ownerTimeZone: ownerTimeZone(behavior).pipe(
-              Effect.provideService(OwnerPreferences, services.preferences),
-              Effect.orDie
-            ),
-          },
-          event.eventId
-        ),
-      },
+      tools: yield* session.toolsFor(event.eventId),
       trustLevel: "owner",
       codeDrafts: coachingDrafts(behavior, event, coachingOfferOf(plan)),
       tracesSendFailure: true,
