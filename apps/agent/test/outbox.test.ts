@@ -1,6 +1,7 @@
 import { abortAllDurableObjects, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { textResult } from "../control/fake-mcp-options.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   alreadySentPressNotice,
@@ -123,7 +124,7 @@ describe("the Outbox of sends under a Grant", { timeout: 60_000 }, () => {
       Math.ceil(Date.parse(send?.send_at ?? "") / 1000)
     );
     expect(message?.text).toContain(`Sends in 20 s: `);
-    expect(message?.text).toContain(`, to ${anna}`);
+    expect(message?.text).toContain(`to "${anna}"`);
     expect(JSON.stringify(message?.reply_markup)).toContain(`undo:o${sendId}`);
 
     await makeDue(ownerId);
@@ -132,7 +133,7 @@ describe("the Outbox of sends under a Grant", { timeout: 60_000 }, () => {
 
     expect(sentTexts()).toEqual(["hi", "see you at eight"]);
     expect(await stateOf(ownerId)).toBe("sent");
-    await waitFor(() => expect(lastEditText()).toContain(`, to ${anna}`));
+    await waitFor(() => expect(lastEditText()).toContain(`to "${anna}"`));
     expect(lastEditText()).toMatch(/^Sent: |\nSent: /u);
     expect(
       JSON.stringify(fakeTelegram.edits.at(-1)?.body.reply_markup)
@@ -213,6 +214,38 @@ describe("the Outbox of sends under a Grant", { timeout: 60_000 }, () => {
     expect(await stateOf(ownerId)).toBe("unconfirmed");
     expect(fakeMcpServer.toolCallRequests).toBe(callsBefore + 1);
     await waitFor(() => expect(lastEditText()).toContain("Not confirmed: "));
+  });
+
+  it("gives unconfirmed when the result has no id at the path of the Outcome declaration", async () => {
+    const { ownerId } = await queuedSend(669_007);
+    fakeMcpServer.answerWith((tool) =>
+      tool === "send_message" ? textResult("Message accepted") : undefined
+    );
+    await makeDue(ownerId);
+    await fireAlarm(ownerId);
+    await fireAlarm(ownerId);
+
+    expect(sentTexts()).toEqual(["hi", "see you at eight"]);
+    expect(await stateOf(ownerId)).toBe("unconfirmed");
+    await waitFor(() => expect(lastEditText()).toContain("Not confirmed: "));
+    expect(lastEditText()).not.toMatch(/^Sent: |\nSent: /u);
+  });
+
+  it("gives failed when the result has the failure shape of the Outcome declaration", async () => {
+    const { ownerId } = await queuedSend(669_008);
+    fakeMcpServer.answerWith((tool) =>
+      tool === "send_message"
+        ? textResult(JSON.stringify({ id: "message-9", error: "rate limited" }))
+        : undefined
+    );
+    await makeDue(ownerId);
+    await fireAlarm(ownerId);
+    await fireAlarm(ownerId);
+
+    expect(await stateOf(ownerId)).toBe("failed");
+    await waitFor(() =>
+      expect(lastEditText()).toContain("Not sent, it failed: ")
+    );
   });
 
   it("sends once when a second alarm runs during the call", async () => {

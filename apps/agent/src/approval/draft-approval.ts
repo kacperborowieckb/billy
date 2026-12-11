@@ -221,7 +221,16 @@ const offeredGrantOf = Effect.fnUntraced(function* offeredGrantOf(
     return;
   }
   const grants = yield* Grants;
-  return (yield* grants.isLive(grant)) ? undefined : grant;
+  if (Option.isSome(yield* grants.covering(grant))) {
+    return;
+  }
+  const redactor = yield* Redactor;
+  return Option.getOrUndefined(
+    Option.filter(
+      yield* grant.offer,
+      ({ words }) => !holdsOperatorSecret(redactor, words)
+    )
+  );
 });
 
 export const draftCallApproval = Effect.fnUntraced(

@@ -25,13 +25,13 @@ const coverOfRest = (
 
 export const grantCoverOf = (
   decidingArguments: Effect.Effect<DecidingArguments, unknown>,
-  { argument }: CallGrant,
+  { boundArguments }: CallGrant,
   ownerWords: string
 ) =>
   decidingArguments.pipe(
     Effect.map((all) =>
       coverOfRest(
-        all.filter((deciding) => deciding.argument !== argument),
+        all.filter((deciding) => !boundArguments.has(deciding.argument)),
         ownerWords
       )
     ),

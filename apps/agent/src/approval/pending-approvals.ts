@@ -119,7 +119,7 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         pendingApprovalId,
         summary: request.summary,
         shortLine: request.shortLine,
-        alwaysFor: request.grant?.target,
+        alwaysFor: request.grant?.words,
         ownerSummary: request.ownerSummary,
         answerLabels: request.answerLabels,
         reviewerReason: request.reviewerReason,

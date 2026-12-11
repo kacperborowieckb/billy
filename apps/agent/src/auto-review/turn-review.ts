@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import { Grants } from "../approval/grants.ts";
+import type { CoveringGrant } from "../approval/grants.ts";
 import type {
   GrantTextVerdict,
   LastingCardVerdict,
@@ -179,35 +180,31 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     (call: ReviewedCall) =>
       reviewed(job, call).pipe(Effect.map(verdictOf), Effect.provide(context));
 
-  const isLiveGrant = (grant: CallGrant) =>
-    Effect.sync(() => holdsOperatorSecret(redactor, grant.target)).pipe(
-      Effect.flatMap((holdsSecret) =>
-        holdsSecret ? Effect.succeed(false) : grants.isLive(grant)
-      )
-    );
+  const coveringGrant = (call: ReviewedCall, grant: CallGrant) =>
+    holdsOperatorSecret(redactor, call.input)
+      ? Effect.succeedNone
+      : grants.covering(grant);
 
   const admitGrant = Effect.fnUntraced(function* admitGrant(
     toolCallId: string,
-    grant: CallGrant
+    { grantId, words }: CoveringGrant
   ) {
-    if (!(yield* isLiveGrant(grant))) {
-      return false;
-    }
-    if (yield* progress.keepGrantedCall(eventId, toolCallId, grant.target)) {
-      yield* grants.countUse(grant);
-      yield* unasked.admit(toolCallId);
+    if (yield* progress.keepGrantedCall(eventId, toolCallId, words)) {
+      yield* grants.countUse(grantId);
     }
     granted.add(toolCallId);
-    return true;
   });
 
   return {
     grantTextVerdictOf: verdictOfJob("grant_text", grantTextVerdictOf),
     lastingCardVerdictOf: verdictOfJob("lasting_card", lastingCardVerdictOf),
-    isLiveGrant,
+    coveringGrant,
     admitGrant,
     isGranted: (toolCallId) => granted.has(toolCallId),
     ...unasked.review,
+    outsideChanges: unasked.review.outsideChanges.pipe(
+      Effect.map((ids) => new Set([...ids, ...granted]))
+    ),
     stopsTurn,
     records: () => [...records],
     shownText: (replyText) => (stopsTurn() ? reviewStoppedNotice : replyText),

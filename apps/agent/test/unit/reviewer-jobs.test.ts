@@ -68,9 +68,10 @@ const grantFields = (grantText: DecidingArguments | undefined) =>
     ? {}
     : {
         grantOf: () => ({
-          kind: "test/send_message/send",
-          argument: "to",
-          target: anna,
+          kind: "test/send_message",
+          boundArguments: new Set(["to"]),
+          isCoveredBy: () => Effect.succeed(true),
+          offer: Effect.succeedNone,
         }),
         decidingValuesOf: () => sendTo(grantText),
       };
@@ -392,8 +393,11 @@ const reviewOf = (
       jobs.push("lasting_card");
       return { _tag: "Ask" } as const;
     }),
-  isLiveGrant: () => Effect.succeed(live !== false),
-  admitGrant: () => Effect.succeed(true),
+  coveringGrant: () =>
+    live === false
+      ? Effect.succeedNone
+      : Effect.succeedSome({ grantId: "grant-1", words: `to ${anna}` }),
+  admitGrant: () => Effect.void,
 });
 
 const turnGateOf = (turn: TurnShape, callReview: CallReview): TurnGate => ({

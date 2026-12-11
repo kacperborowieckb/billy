@@ -62,6 +62,7 @@ export const pendingApprovals = sqliteTable(
     callClass: text("call_class", { enum: callClasses }),
     grantKind: text("grant_kind"),
     grantTarget: text("grant_target"),
+    grantBounds: text("grant_bounds"),
     shortLine: text("short_line"),
     ownerSummary: text("owner_summary"),
     ownerDetails: text("owner_details"),

@@ -14,6 +14,7 @@ export const McpCallOutputSchema = Schema.Struct({
   notSent: Schema.optionalKey(Schema.Literal(true)),
   pendingApprovalId: Schema.optionalKey(Schema.String),
   boundedRead: Schema.optionalKey(Schema.Literal(true)),
+  unconfirmed: Schema.optionalKey(Schema.Literal(true)),
   resultCount: Schema.optionalKey(Schema.Int),
   omittedIds: Schema.optionalKey(Schema.Int),
   resultIds: Schema.optionalKey(
@@ -39,7 +40,7 @@ export const mcpChangeResultOf = (output: unknown): ChangeResult => {
   }
   switch (output.status) {
     case "done": {
-      return "ran";
+      return output.unconfirmed === true ? "unconfirmed" : "ran";
     }
     case "queued": {
       return "queued";

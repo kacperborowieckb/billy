@@ -205,6 +205,9 @@ export const createFakeMcpServer = ({
       case "big_dump": {
         return textResult("x".repeat(fakeMcpBigResultCharacters));
       }
+      case "send_message": {
+        return textResult(JSON.stringify({ id: `message-${calls.length}` }));
+      }
       case "slow_write": {
         await Effect.runPromise(Effect.sleep(state.slowMillis));
         return textResult("written late");

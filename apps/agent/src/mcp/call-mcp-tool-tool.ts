@@ -18,6 +18,7 @@ import { mcpReceiptReport } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { reportedOutcome, requestReconnect } from "./mcp-call-reconnect.ts";
 import {
+  checkedOutputOf,
   definitionChangedNotice,
   outputOf,
   statusOf,
@@ -382,12 +383,19 @@ export const callMcpToolTool = (
                   round: (answered?.question.round ?? 0) + 1,
                 });
           }
-          const output = outputOf({
-            entry,
-            tool: input.tool,
+          const output = checkedOutputOf({
+            output: outputOf({
+              entry,
+              tool: input.tool,
+              outcome,
+              limit: services.behavior.mcpResultMaxCharacters,
+              boundedRead,
+            }),
             outcome,
-            limit: services.behavior.mcpResultMaxCharacters,
-            boundedRead,
+            declaration: mcpCatalogToolOf(entry, input.tool)?.outcome,
+            untappedChange:
+              ownerApproval === undefined &&
+              mcpCallClass(services, input) === "Undoable",
           });
           yield* rememberResultIds(services, input, output);
           yield* keepServiceChangeUndo(services, {

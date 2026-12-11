@@ -13,7 +13,7 @@ import { outboxSends } from "./outbox-schema.ts";
 export interface SendToQueue {
   readonly eventId: string;
   readonly toolCallId: string;
-  readonly grant: Pick<CallGrant, "kind" | "target">;
+  readonly grant: CallGrant;
   readonly arguments: Readonly<Record<string, unknown>>;
   readonly expectedFingerprint: string;
   readonly delayMillis: number;
@@ -86,8 +86,8 @@ const makeOutbox = Effect.gen(function* makeOutboxEffect() {
     expectedFingerprint,
     delayMillis,
   }: SendToQueue) {
-    const grantId = yield* grants.liveIdOf(grant);
-    if (Option.isNone(grantId)) {
+    const covering = yield* grants.covering(grant);
+    if (Option.isNone(covering)) {
       return Option.none<QueuedSend>();
     }
     const now = yield* DateTime.now;
@@ -97,12 +97,12 @@ const makeOutbox = Effect.gen(function* makeOutboxEffect() {
       .values({
         eventId,
         toolCallId,
-        grantId: grantId.value,
+        grantId: covering.value.grantId,
         catalogId,
         tool,
         arguments: encodeArguments(args),
         expectedFingerprint,
-        target: grant.target,
+        target: covering.value.words,
         queuedAt: DateTime.formatIso(now),
         sendAt: DateTime.formatIso(
           DateTime.add(now, { milliseconds: delayMillis })

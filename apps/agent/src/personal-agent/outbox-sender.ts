@@ -12,6 +12,11 @@ import type { UndoPressed } from "../event.ts";
 import { Journal } from "../journal/journal.ts";
 import { journalMcpCall } from "../mcp/mcp-call-journal.ts";
 import { reasonsOfCallsNotMade, statusOf } from "../mcp/mcp-call-result.ts";
+import { mcpCatalogToolOf, mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import type { McpCatalog } from "../mcp/mcp-catalog.ts";
+import { McpConnections } from "../mcp/mcp-connections.ts";
+import { mcpOutcomeResultOf } from "../mcp/mcp-grant-bounds.ts";
+import type { McpOutcome, McpOutcomeResult } from "../mcp/mcp-grant-bounds.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import type { McpCallOutcome } from "../mcp/mcp-hub-contract.ts";
 import { Conversation } from "./conversation.ts";
@@ -23,10 +28,19 @@ type SendTimeouts = Pick<
   "mcpConnectTimeoutMillis" | "mcpCallTimeoutMillis"
 >;
 
-const settledStateOf = (outcome: McpCallOutcome): SendResult => {
+const sendResultOfOutcome: Readonly<Record<McpOutcomeResult, SendResult>> = {
+  confirmed: "sent",
+  failed: "failed",
+  unconfirmed: "unconfirmed",
+};
+
+const settledStateOf = (
+  outcome: McpCallOutcome,
+  declaration: McpOutcome | undefined
+): SendResult => {
   switch (outcome._tag) {
     case "Result": {
-      return outcome.isError ? "failed" : "sent";
+      return sendResultOfOutcome[mcpOutcomeResultOf(declaration, outcome)];
     }
     case "InputRequired": {
       return "failed";
@@ -39,10 +53,18 @@ const settledStateOf = (outcome: McpCallOutcome): SendResult => {
   }
 };
 
+const outcomeDeclarationOf = (catalog: McpCatalog, send: OutboxSend) => {
+  const entry = mcpEntryOf(catalog, send.catalogId);
+  return entry === undefined
+    ? undefined
+    : mcpCatalogToolOf(entry, send.tool)?.outcome;
+};
+
 const callService = Effect.fnUntraced(function* callService(
   send: OutboxSend,
   timeouts: SendTimeouts
 ) {
+  const { catalog } = yield* McpConnections;
   const hub = yield* McpHubPort;
   const outcome = yield* hub.callTool({
     catalogId: send.catalogId,
@@ -60,7 +82,7 @@ const callService = Effect.fnUntraced(function* callService(
     callClass: "Lasting",
     status: statusOf(outcome),
   });
-  return settledStateOf(outcome);
+  return settledStateOf(outcome, outcomeDeclarationOf(catalog, send));
 });
 
 const sendClaimed = Effect.fnUntraced(function* sendClaimed(
@@ -92,7 +114,7 @@ const settledRowOf = (
   kind: "receipt",
   message: {
     role: "assistant",
-    content: `(${settledSentences[state]} ${tool} (${catalogId}) to ${target}, which waited in the Outbox.)`,
+    content: `(${settledSentences[state]} ${tool} (${catalogId}) under the Grant for ${target}, which waited in the Outbox.)`,
   },
   trustLevel: "owner",
   sourceConnections: [],

@@ -1,6 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeMcpCardId, fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
@@ -121,6 +122,24 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
     expect(await undoneRows(ownerId)).toEqual([{ undone: 1 }]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
       "Undone: Service change reversed: change in Test server"
+    );
+  });
+
+  it("never says Done and offers no Undo for a change whose result has no id", async () => {
+    await ownerWithConnection(100_688);
+    fakeMcpServer.answerWith((tool) =>
+      tool === "add_card" ? textResult("Card added") : undefined
+    );
+    scriptModel([addCard, { say: "Added." }]);
+
+    await say(100_688, "add the card", "Added.");
+
+    expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("Done: ");
+    expect(
+      JSON.stringify(fakeTelegram.sent.at(-1)?.body.reply_markup ?? {})
+    ).not.toContain("undo:");
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      "code cannot say that this change is done"
     );
   });
 

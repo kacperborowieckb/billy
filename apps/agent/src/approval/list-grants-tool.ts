@@ -33,7 +33,7 @@ const listedGrantOf =
     return {
       grantId,
       target,
-      line: `Send to ${target} (${service}, ${tool}): ${usesText(uses)}`,
+      line: `${service} ${tool} for ${target}: ${usesText(uses)}`,
     };
   };
 

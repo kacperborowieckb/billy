@@ -68,6 +68,7 @@ export const CallApprovalSchema = Schema.Struct({
   callClass: Schema.NullOr(Schema.Literals(callClasses)),
   grantKind: Schema.NullOr(Schema.String),
   grantTarget: Schema.NullOr(Schema.String),
+  grantBounds: Schema.NullOr(Schema.String),
   serverQuestion: Schema.NullOr(Schema.fromJsonString(ServerQuestionSchema)),
   serverAnswer: Schema.NullOr(Schema.fromJsonString(ServerAnswerSchema)),
 });

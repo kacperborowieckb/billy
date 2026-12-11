@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
 import { grantTextReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
+import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import {
@@ -59,7 +61,7 @@ const pressAlways = (userId: number, approval: ApprovalRow) =>
 
 const ownerWithGrant = async (userId: number) => {
   const { ownerId, approval } = await askForCall(userId, sendTo(anna, "hi"));
-  expect(buttonsOfLastCard()).toContain(`Always for ${anna}`);
+  expect(buttonsOfLastCard()).toContain(`Always for address ${anna}`);
   scriptModel([{ say: "Sent." }]);
   await pressAlways(userId, approval);
   await vi.waitFor(() => expect(sentMessages()).toHaveLength(1), {
@@ -70,6 +72,12 @@ const ownerWithGrant = async (userId: number) => {
   );
   return ownerId;
 };
+
+const quietHoursOf = (ownerId: string) =>
+  rowsOf<{ key: string }>(
+    ownerId,
+    "SELECT key FROM owner_preferences WHERE key = 'quiet_hours'"
+  );
 
 const pendingCount = async (ownerId: string) => {
   const rows = await approvalsOf(ownerId);
@@ -133,7 +141,9 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
     await ask(693_001, "tell anna hi again", sendTo(anna, "hi again"));
 
     const listed = await askForList(693_001);
-    expect(listed.body?.text).toContain(`Send to ${anna}`);
+    expect(listed.body?.text).toContain(
+      `Test server send_message for address ${anna}`
+    );
     expect(listed.body?.text).toContain("used 1 time");
     const [grantId] = await grantIdsOf(ownerId);
     expect(JSON.stringify(listed.body?.reply_markup)).toContain(
@@ -190,7 +200,9 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
 describe("a Grant from an Always press", { timeout: 60_000 }, () => {
   it("sends once, stores one Grant, and queues the next send in Owner words with no card", async () => {
     const ownerId = await ownerWithGrant(692_001);
-    expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 0 }]);
+    expect(await grantsOf(ownerId)).toEqual([
+      { target: `address ${anna}`, uses: 0 },
+    ]);
 
     await ask(
       692_001,
@@ -200,9 +212,53 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
 
     expect(sentMessages()).toHaveLength(1);
     expect(await pendingCount(ownerId)).toBe(0);
-    expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 1 }]);
+    expect(await grantsOf(ownerId)).toEqual([
+      { target: `address ${anna}`, uses: 1 },
+    ]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`Sends in 20 s: `);
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`, to ${anna}`);
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(`to "${anna}"`);
+  });
+
+  it("does not count covered sends toward the change limit of the run", async () => {
+    const ownerId = await ownerWithGrant(692_101);
+    const covered = (callId: number) => ({
+      tool: callMcpToolToolName,
+      input: {
+        connection: testMcpCatalogId,
+        tool: "send_message",
+        arguments: { to: anna, text: `hi ${callId}` },
+      },
+    });
+    scriptModel([
+      {
+        callTools: [
+          covered(1),
+          covered(2),
+          covered(3),
+          { tool: quietHoursToolName, input: { start: "00:00", end: "06:30" } },
+        ],
+      },
+      { say: "Answered." },
+    ]);
+
+    await say(
+      692_101,
+      "tell anna hi 1, hi 2 and hi 3",
+      fakeTelegram.sent.length
+    );
+    await vi.waitFor(
+      () =>
+        expect(
+          fakeTelegram.sent.map(({ body }) => body.text).join("\n")
+        ).toContain("Answered."),
+      { timeout: 10_000 }
+    );
+
+    expect(await grantsOf(ownerId)).toEqual([
+      { target: `address ${anna}`, uses: 3 },
+    ]);
+    expect(await pendingCount(ownerId)).toBe(0);
+    expect(await quietHoursOf(ownerId)).toHaveLength(1);
   });
 
   it("queues a send whose text the model wrote when the review of the Grant text allows it", async () => {
@@ -217,7 +273,9 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
     );
 
     expect(await pendingCount(ownerId)).toBe(0);
-    expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 1 }]);
+    expect(await grantsOf(ownerId)).toEqual([
+      { target: `address ${anna}`, uses: 1 },
+    ]);
     expect(
       fakeReviewerModel.doGenerateCalls.map(({ prompt }) => prompt[0]?.content)
     ).toEqual([grantTextReviewerInstructions]);
@@ -239,7 +297,9 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
 
     expect(await pendingCount(ownerId)).toBe(1);
     expect(sentMessages()).toHaveLength(1);
-    expect(await grantsOf(ownerId)).toEqual([{ target: anna, uses: 0 }]);
+    expect(await grantsOf(ownerId)).toEqual([
+      { target: `address ${anna}`, uses: 0 },
+    ]);
     expect(
       fakeReviewerModel.doGenerateCalls.map(({ prompt }) => prompt[0]?.content)
     ).toEqual([grantTextReviewerInstructions]);
@@ -308,7 +368,7 @@ describe(
       const app = await deviceClient(ownerId);
       const { grants } = await app.grantsAfter({ _tag: "ReadGrants" });
       expect(grants).toMatchObject([
-        { target: anna, tool: "send_message", uses: 0 },
+        { target: `address ${anna}`, tool: "send_message", uses: 0 },
       ]);
       const grantId = grants[0]?.grantId ?? "";
       const revoke = { _tag: "RevokeGrant", grantId } as const;

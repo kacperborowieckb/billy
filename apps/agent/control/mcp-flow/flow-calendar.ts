@@ -30,7 +30,7 @@ import type { FlowRun } from "./flow-run.ts";
 const { planning } = fakeCalendarEventIds;
 const unknownEventId = "evt-unknown";
 
-const approvalRequestOf = Effect.fnUntraced(function* approvalRequestOf(
+export const approvalRequestOf = Effect.fnUntraced(function* approvalRequestOf(
   { owner }: FlowRun,
   say: string,
   line: string
@@ -56,7 +56,7 @@ const rejectedDelete = Effect.fnUntraced(function* rejectedDelete(
   yield* owner.reject(approval, "Reject of the calendar delete");
 });
 
-const rejectedCreate = Effect.fnUntraced(function* rejectedCreate(
+export const rejectedCreate = Effect.fnUntraced(function* rejectedCreate(
   run: FlowRun,
   title: string,
   line: string

@@ -138,7 +138,9 @@ export const pressMatchOf = (
   }
   const runsCalls = event.answer !== "reject";
   if (event.answer === "always") {
-    return approval.kind === "approval" && approval.grantTarget !== null
+    return approval.kind === "approval" &&
+      approval.grantTarget !== null &&
+      approval.grantBounds !== null
       ? matched(event, runsCalls)
       : otherKind;
   }

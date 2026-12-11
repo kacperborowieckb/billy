@@ -202,7 +202,7 @@ const deviceChat = Command.make(
     ),
     always: Flag.Boolean("always").pipe(
       Flag.withDescription(
-        'After the last text, press "Always for <target>" on the newest Approval message, in place of --approve.'
+        'After the last text, press "Always for <bounds>" on the newest Approval message, in place of --approve.'
       ),
       Flag.withDefault(false)
     ),

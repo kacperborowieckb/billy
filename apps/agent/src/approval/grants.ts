@@ -3,44 +3,56 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { decodeGrantBounds, encodeGrantBounds } from "./grant-bound.ts";
 import { calledToolOfGrantKind } from "./grant.ts";
-import type { CallGrant } from "./grant.ts";
+import type { CallGrant, GrantOffer } from "./grant.ts";
 import { grants } from "./grants-schema.ts";
 
 export interface NewGrant {
   readonly eventId: string;
   readonly pendingApprovalId: string;
-  readonly kind: string;
-  readonly target: string;
+  readonly offer: GrantOffer;
   readonly catalogId: string;
   readonly tool: string;
 }
 
-type GrantedKind = Pick<CallGrant, "kind" | "target">;
+interface RevokedGrant {
+  readonly target: string;
+}
 
-const liveRow = ({ kind, target }: GrantedKind) =>
-  and(
-    eq(grants.kind, kind),
-    eq(grants.target, target),
-    isNull(grants.revokedAt)
-  );
+export interface CoveringGrant {
+  readonly grantId: string;
+  readonly words: string;
+}
 
 const makeGrants = Effect.gen(function* makeGrantsEffect() {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
 
-  const liveIdOf = (granted: GrantedKind) =>
+  const liveOfKind = (kind: string) =>
     database
-      .select({ createdFrom: grants.createdFrom })
+      .select({
+        grantId: grants.createdFrom,
+        words: grants.target,
+        bounds: grants.bounds,
+      })
       .from(grants)
-      .where(liveRow(granted))
-      .pipe(
-        Effect.map(([row]) => Option.fromNullishOr(row?.createdFrom)),
-        Effect.orDie
-      );
+      .where(and(eq(grants.kind, kind), isNull(grants.revokedAt)))
+      .orderBy(asc(grants.createdAt), asc(grants.createdFrom))
+      .pipe(Effect.orDie);
 
-  const isLive = (granted: GrantedKind) =>
-    liveIdOf(granted).pipe(Effect.map(Option.isSome));
+  const covering = Effect.fnUntraced(function* covering(grant: CallGrant) {
+    for (const row of yield* liveOfKind(grant.kind)) {
+      const bounds = decodeGrantBounds(row.bounds);
+      if (Option.isSome(bounds) && (yield* grant.isCoveredBy(bounds.value))) {
+        return Option.some<CoveringGrant>({
+          grantId: row.grantId,
+          words: row.words,
+        });
+      }
+    }
+    return Option.none<CoveringGrant>();
+  });
 
   const isLiveId = (grantId: string) =>
     database
@@ -55,20 +67,25 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
   const store = Effect.fnUntraced(function* store({
     eventId,
     pendingApprovalId,
-    kind,
-    target,
+    offer,
     catalogId,
     tool,
   }: NewGrant) {
-    if (yield* isLive({ kind, target })) {
+    const bounds = encodeGrantBounds(offer.bounds);
+    const [stored] = yield* database
+      .insert(grants)
+      .values({
+        createdFrom: pendingApprovalId,
+        kind: offer.kind,
+        target: offer.words,
+        bounds,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+      })
+      .onConflictDoNothing()
+      .returning({ createdFrom: grants.createdFrom });
+    if (stored === undefined) {
       return;
     }
-    yield* database.insert(grants).values({
-      createdFrom: pendingApprovalId,
-      kind,
-      target,
-      createdAt: DateTime.formatIso(yield* DateTime.now),
-    });
     yield* journal.append({
       _tag: "GrantStored",
       eventId,
@@ -78,14 +95,14 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
     });
   }, Effect.orDie);
 
-  const countUse = Effect.fnUntraced(function* countUse(granted: GrantedKind) {
+  const countUse = Effect.fnUntraced(function* countUse(grantId: string) {
     yield* database
       .update(grants)
       .set({
         uses: sql`${grants.uses} + 1`,
         lastUsedAt: DateTime.formatIso(yield* DateTime.now),
       })
-      .where(liveRow(granted));
+      .where(and(eq(grants.createdFrom, grantId), isNull(grants.revokedAt)));
   }, Effect.orDie);
 
   const listLive = database
@@ -113,7 +130,7 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
             )
             .returning({ kind: grants.kind, target: grants.target });
           if (revoked === undefined) {
-            return Option.none<GrantedKind>();
+            return Option.none<RevokedGrant>();
           }
           yield* journal.append({
             _tag: "GrantRevoked",
@@ -121,12 +138,12 @@ const makeGrants = Effect.gen(function* makeGrantsEffect() {
             pendingApprovalId: grantId,
             ...calledToolOfGrantKind(revoked.kind),
           });
-          return Option.some<GrantedKind>(revoked);
+          return Option.some<RevokedGrant>({ target: revoked.target });
         })
       )
       .pipe(Effect.orDie);
 
-  return { isLive, liveIdOf, isLiveId, store, countUse, listLive, revoke };
+  return { covering, isLiveId, store, countUse, listLive, revoke };
 });
 
 export class Grants extends Context.Service<

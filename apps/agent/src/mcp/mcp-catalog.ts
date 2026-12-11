@@ -10,6 +10,11 @@ import {
   refusedParameterNamesOf,
 } from "./mcp-authorization-request.ts";
 import {
+  McpGrantBoundsSchema,
+  McpOutcomeSchema,
+  mcpGrantProblemsOf,
+} from "./mcp-grant-bounds.ts";
+import {
   McpInverseSchema,
   McpPinnedDefinitionSchema,
   mcpInverseProblemsOf,
@@ -97,7 +102,8 @@ const McpCatalogToolSchema = Schema.Struct({
   kind: Schema.optionalKey(Schema.Literals(mcpToolKinds)),
   kindBySelection: Schema.optionalKey(McpSelectedKindSchema),
   ...mcpAlwaysAskFields,
-  grantTarget: Schema.optionalKey(McpFieldNameSchema),
+  grantBounds: Schema.optionalKey(McpGrantBoundsSchema),
+  outcome: Schema.optionalKey(McpOutcomeSchema),
   confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
   modelNote: Schema.optionalKey(
@@ -356,16 +362,9 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       problems.push(
         ...summaryProblemsOf(catalogId, tool),
         ...approvalReadProblemsOf(decoded.success, tool),
-        ...mcpInverseProblemsOf(catalogId, tools, tool)
+        ...mcpInverseProblemsOf(catalogId, tools, tool),
+        ...mcpGrantProblemsOf(catalogId, tool)
       );
-      if (
-        tool.grantTarget !== undefined &&
-        (tool.fingerprint === undefined || tool.send === undefined)
-      ) {
-        problems.push(
-          `${catalogId} declares a grant target for ${tool.name}, which needs a pin and a send mark`
-        );
-      }
       if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
         problems.push(
           `${catalogId} declares id arguments for ${tool.name}, which has no pin`
