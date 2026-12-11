@@ -12,6 +12,7 @@ The driver stops with a conflict in these cases:
 
 - Both sides make different changes to one list, and one side removes, edits, or moves an item.
 - Both sides make different changes to one list, and a version of the list repeats an item.
+- Both sides add the same items to one list, at positions that do not agree.
 - Both sides make different changes to one field that is not a list of strings.
 - One side removes a primitive, and the other side changes it.
 
