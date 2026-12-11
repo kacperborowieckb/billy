@@ -7,6 +7,7 @@ import {
   mcpCatalogProblems,
 } from "../../src/mcp/mcp-catalog.ts";
 import type { McpCatalogTool } from "../../src/mcp/mcp-catalog.ts";
+import { runContainerReads } from "../../src/mcp/mcp-container-reads.ts";
 import {
   mcpEarlierStateKeyOf,
   mcpEarlierStateOf,
@@ -68,6 +69,7 @@ const servicesWith = (earlier?: readonly [McpCallInput, McpEarlierState]) =>
     states: new Map([[entry.catalogId, "ready"]]),
     copies: new Map([[entry.catalogId, entry.tools.map(copyOf)]]),
     readIds: new Map(),
+    containerReads: runContainerReads(),
     earlierStates: new Map(
       earlier === undefined
         ? []
@@ -176,8 +178,14 @@ const withCreate = (change: Record<string, unknown>) => ({
 describe("the shipped Notion profile", () => {
   it("loads with the page write inverses, bounds, and Outcome declarations", () => {
     expect(mcpCatalogProblems([notion])).toEqual([]);
-    expect(createPages.outcome).toEqual({ confirmedId: ["pages", "id"] });
-    expect(updatePage.outcome).toEqual({ confirmedId: ["page_id"] });
+    expect(createPages.outcome).toEqual({
+      confirmedId: ["pages", "id"],
+      effect: "add",
+    });
+    expect(updatePage.outcome).toEqual({
+      confirmedId: ["page_id"],
+      effect: "change",
+    });
   });
 });
 
