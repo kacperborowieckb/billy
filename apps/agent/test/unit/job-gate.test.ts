@@ -2,7 +2,10 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { noDecidingValues } from "../../src/approval/deciding-values.ts";
+import {
+  noDecidingValues,
+  textArgument,
+} from "../../src/approval/deciding-values.ts";
 import type { TurnTrust } from "../../src/approval/turn-trust.ts";
 import { agentTool } from "../../src/model-gateway/agent-tool.ts";
 import { inProcessToolHost } from "../../src/model-gateway/in-process-tool-host.ts";
@@ -19,6 +22,7 @@ const sendGrant = {
   of: () => ({
     kind: "test/send",
     boundArguments: new Set(["to"]),
+    boundedValueArguments: new Set<string>(),
     isCoveredBy: () => Effect.succeed(true),
     offer: Effect.succeedNone,
   }),
@@ -53,6 +57,14 @@ const tools = {
     callClass: "Lasting",
     grant: sendGrant,
   }),
+  lasting_text_tool: agentTool({
+    ...sendTool,
+    description: "A Lasting tool that sends text of the model",
+    callClass: "Lasting",
+    decidingValues: () =>
+      Effect.succeed(textArgument("arguments.text", "see you at eight")),
+    grant: sendGrant,
+  }),
   instruction_tool: agentTool({
     ...sendTool,
     description: "An Undoable tool that stores a Standing Instruction",
@@ -79,6 +91,12 @@ const trustedRunWithOwnerWords: TurnTrust = {
   readToolResults: () => {},
 };
 
+const jobTurnTrust: TurnTrust = {
+  ...trustedRunWithOwnerWords,
+  current: () => "untrusted",
+  ownerWords: () => Option.none(),
+};
+
 const reviewWithLiveGrant: CallReview = {
   ...alwaysAskReview,
   coveringGrant: () =>
@@ -86,14 +104,15 @@ const reviewWithLiveGrant: CallReview = {
   admitGrant: () => Effect.void,
 };
 
-const statusesOf = (eachLastingChangeWaitsForTap: boolean) => {
+const statusesOf = (callReview: CallReview) => {
   const host = inProcessToolHost({
     tools,
     turnGate: {
-      trust: trustedRunWithOwnerWords,
+      trust: jobTurnTrust,
       approvalMode: "AskOwner",
-      callReview: reviewWithLiveGrant,
-      eachLastingChangeWaitsForTap,
+      callReview,
+      runWithoutOwnerWords: true,
+      eachLastingChangeWaitsForTap: true,
     },
   });
   return Effect.runPromise(
@@ -114,19 +133,24 @@ const statusesOf = (eachLastingChangeWaitsForTap: boolean) => {
   );
 };
 
-describe("the gate of a run in which each lasting change waits for a tap", () => {
-  it("runs an Undoable change, asks the Owner for a Lasting change that a live Grant and Owner words would let run, refuses a Standing Instruction, and keeps reads and blocked calls as they are", async () => {
-    expect(await statusesOf(false)).toEqual({
-      read_tool: "not-applicable",
-      undoable_tool: "not-applicable",
-      lasting_tool: "not-applicable",
-      instruction_tool: "not-applicable",
-      blocked_tool: "denied",
-    });
-    expect(await statusesOf(true)).toEqual({
+describe("the gate of a Job Turn", () => {
+  it("runs an Undoable change, asks the Owner for a Lasting change with no Grant, refuses a Standing Instruction, and keeps reads and blocked calls as they are", async () => {
+    expect(await statusesOf(alwaysAskReview)).toEqual({
       read_tool: "not-applicable",
       undoable_tool: "not-applicable",
       lasting_tool: "user-approval",
+      lasting_text_tool: "user-approval",
+      instruction_tool: "denied",
+      blocked_tool: "denied",
+    });
+  });
+
+  it("runs a Lasting change that a live Grant covers in full, and asks for one with text of the model", async () => {
+    expect(await statusesOf(reviewWithLiveGrant)).toEqual({
+      read_tool: "not-applicable",
+      undoable_tool: "not-applicable",
+      lasting_tool: "not-applicable",
+      lasting_text_tool: "user-approval",
       instruction_tool: "denied",
       blocked_tool: "denied",
     });

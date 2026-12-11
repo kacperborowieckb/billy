@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect, Option, Predicate } from "effect";
 
 import { grantBoundsWords } from "../approval/grant-bound-words.ts";
 import {
@@ -11,8 +11,11 @@ import type { BoundContext, GrantBounds } from "../approval/grant-bound.ts";
 import { grantKindOf } from "../approval/grant.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import { mcpMarkedCallClassOf } from "./mcp-always-ask.ts";
+import { boundedMcpArgumentsOf } from "./mcp-bounded-arguments.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
-import type { McpCatalogTool } from "./mcp-catalog.ts";
+import type { McpCatalogEntry, McpCatalogTool } from "./mcp-catalog.ts";
+import type { McpGrantBounds } from "./mcp-grant-bounds.ts";
+import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { mcpCallClass, pinnedMcpCopyOf } from "./mcp-tool-services.ts";
 import type {
   CallServices,
@@ -20,7 +23,8 @@ import type {
   McpToolServices,
 } from "./mcp-tool-services.ts";
 
-type GrantServices = CallServices & Pick<McpToolServices, "ownerTimeZone">;
+type GrantServices = CallServices &
+  Pick<McpToolServices, "ownerTimeZone" | "readIds" | "containerReads">;
 
 const grantableClasses: ReadonlySet<string> = new Set(["Undoable", "Lasting"]);
 
@@ -38,6 +42,54 @@ export const neverGranted = (
     );
   });
 
+type Arguments = Readonly<Record<string, unknown>>;
+
+const containersOf = (declared: McpGrantBounds, args: Arguments) =>
+  Object.entries(declared).flatMap(([argument, bound]) => {
+    const container = args[argument];
+    return bound.kind === "container" && Predicate.isString(container)
+      ? [container]
+      : [];
+  });
+
+const hasContainerBound = (declared: McpGrantBounds) =>
+  Object.values(declared).some(({ kind }) => kind === "container");
+
+interface GrantedCall {
+  readonly entry: McpCatalogEntry;
+  readonly copy: FingerprintedMcpToolCopy;
+  readonly declared: McpGrantBounds;
+  readonly args: Arguments;
+}
+
+const isCheckedIdOf = (
+  services: GrantServices,
+  { entry, declared, args }: GrantedCall
+) => {
+  const connection = entry.catalogId;
+  if (!hasContainerBound(declared)) {
+    return (id: string) => services.readIds.get(connection)?.has(id) === true;
+  }
+  const containers = containersOf(declared, args);
+  return (id: string) =>
+    containers.some((container) =>
+      services.containerReads.isReadFrom(connection, container, id)
+    );
+};
+
+const boundedValueArgumentsOf = (
+  services: GrantServices,
+  call: GrantedCall
+): ReadonlySet<string> => {
+  const { kept } = boundedMcpArgumentsOf({
+    entry: call.entry,
+    copy: call.copy,
+    args: call.args,
+    isReadId: isCheckedIdOf(services, call),
+  });
+  return new Set(Object.keys(kept).map((name) => `arguments.${name}`));
+};
+
 export const mcpCallGrantOf = (
   services: GrantServices,
   input: McpCallInput
@@ -46,11 +98,15 @@ export const mcpCallGrantOf = (
   const listed =
     entry === undefined ? undefined : mcpCatalogToolOf(entry, input.tool);
   const args = input.arguments ?? {};
+  const copy =
+    entry === undefined
+      ? undefined
+      : pinnedMcpCopyOf(services, entry, input.tool);
   if (
     entry === undefined ||
     listed?.grantBounds === undefined ||
     listed.outcome === undefined ||
-    pinnedMcpCopyOf(services, entry, input.tool) === undefined ||
+    copy === undefined ||
     !grantableClasses.has(mcpCallClass(services, input)) ||
     neverGranted(listed, args)
   ) {
@@ -68,6 +124,12 @@ export const mcpCallGrantOf = (
     boundArguments: new Set(
       [...boundArgumentsOf(declared)].map((name) => `arguments.${name}`)
     ),
+    boundedValueArguments: boundedValueArgumentsOf(services, {
+      entry,
+      copy,
+      declared,
+      args,
+    }),
     isCoveredBy: (bounds: GrantBounds) =>
       context.pipe(
         Effect.map(

@@ -1,9 +1,7 @@
 import { Effect } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
-import type { CallGrant } from "../approval/grant.ts";
-import { Grants } from "../approval/grants.ts";
-import type { CoveringGrant } from "../approval/grants.ts";
+import { grantReviewOf } from "../approval/grant-review.ts";
 import type {
   GrantTextVerdict,
   LastingCardVerdict,
@@ -20,7 +18,6 @@ import type {
   ReviewFallback,
   ReviewJob,
 } from "../personal-agent/storage-values.ts";
-import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { ReviewRecord } from "./review-record.ts";
 import { reviewRequestOf } from "./review-request-of-turn.ts";
@@ -124,12 +121,9 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   behavior: BehaviorConfig
 ) {
   const journal = yield* Journal;
-  const redactor = yield* Redactor;
   const unasked = yield* unaskedChangesOf(eventId, behavior);
   const records: ReviewRecord[] = [];
-  const grants = yield* Grants;
-  const progress = yield* TurnProgress;
-  const granted = new Set((yield* progress.grantedCallsFor(eventId)).keys());
+  const grantReview = yield* grantReviewOf(eventId);
   const stopsTurn = () =>
     records.filter(({ answer }) => answer === "refuse").length >=
     behavior.autoReviewMaxRefusals;
@@ -180,30 +174,15 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     (call: ReviewedCall) =>
       reviewed(job, call).pipe(Effect.map(verdictOf), Effect.provide(context));
 
-  const coveringGrant = (call: ReviewedCall, grant: CallGrant) =>
-    holdsOperatorSecret(redactor, call.input)
-      ? Effect.succeedNone
-      : grants.covering(grant);
-
-  const admitGrant = Effect.fnUntraced(function* admitGrant(
-    toolCallId: string,
-    { grantId, words }: CoveringGrant
-  ) {
-    if (yield* progress.keepGrantedCall(eventId, toolCallId, words)) {
-      yield* grants.countUse(grantId);
-    }
-    granted.add(toolCallId);
-  });
-
   return {
     grantTextVerdictOf: verdictOfJob("grant_text", grantTextVerdictOf),
     lastingCardVerdictOf: verdictOfJob("lasting_card", lastingCardVerdictOf),
-    coveringGrant,
-    admitGrant,
-    isGranted: (toolCallId) => granted.has(toolCallId),
+    coveringGrant: grantReview.coveringGrant,
+    admitGrant: grantReview.admitGrant,
+    isGranted: grantReview.isGranted,
     ...unasked.review,
     outsideChanges: unasked.review.outsideChanges.pipe(
-      Effect.map((ids) => new Set([...ids, ...granted]))
+      Effect.map((ids) => new Set([...ids, ...grantReview.grantedCalls()]))
     ),
     stopsTurn,
     records: () => [...records],

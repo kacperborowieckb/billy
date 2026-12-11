@@ -33,6 +33,7 @@ import type {
   McpCatalogTool,
 } from "./mcp-catalog.ts";
 import type { McpConnections } from "./mcp-connections.ts";
+import type { ContainerReads } from "./mcp-container-reads.ts";
 import type { McpHubPort, McpRevocation } from "./mcp-hub-contract.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
@@ -47,6 +48,7 @@ export interface McpToolServices {
   readonly copies: ReadonlyMap<string, readonly FingerprintedMcpToolCopy[]>;
   readonly readIds: ReadonlyMap<string, ReadonlySet<string>>;
   readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];
+  readonly containerReads: ContainerReads;
   readonly hub: McpHubPort["Service"];
   readonly recordUndo: ChangeUndos["Service"]["record"];
   readonly queueSend: Outbox["Service"]["queue"];

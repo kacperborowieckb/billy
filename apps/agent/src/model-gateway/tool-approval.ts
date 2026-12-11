@@ -1,7 +1,8 @@
 import { Effect, Option } from "effect";
 
 import { changesWithoutTap } from "../approval/call-class.ts";
-import { grantCoverOf } from "../approval/covered-call.ts";
+import { codeCheckedCoverOf, grantCoverOf } from "../approval/covered-call.ts";
+import type { GrantCover } from "../approval/covered-call.ts";
 import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import type { OwnerAsking } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
@@ -139,7 +140,6 @@ export const toolInputGateOf =
   (input, toolCallId) => {
     if (
       toolCallId !== undefined &&
-      turnGate.eachLastingChangeWaitsForTap !== true &&
       turnGate.callReview?.isGranted(toolCallId) === true
     ) {
       return runGranted;
@@ -191,29 +191,36 @@ const admitted = (
     .admitGrant(call.toolCallId, covering)
     .pipe(Effect.as<GrantOutcome>({ _tag: "Admitted" }));
 
+const coverOf = (
+  { call, turnGate }: Pick<DecidedCall, "call" | "turnGate">,
+  grant: CallGrant,
+  decidingValuesOf: NonNullable<AgentTool["decidingValuesOf"]>
+): Effect.Effect<GrantCover> => {
+  const decidingValues = decidingValuesOf(call.input);
+  if (turnGate.runWithoutOwnerWords === true) {
+    return codeCheckedCoverOf(decidingValues, grant);
+  }
+  const ownerWords = Option.getOrUndefined(turnGate.trust.ownerWords());
+  return ownerWords === undefined || turnGate.approvalMode !== "AskOwner"
+    ? Effect.succeed("NotCovered")
+    : grantCoverOf(decidingValues, grant, ownerWords);
+};
+
 const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
   decided: DecidedCall
 ) {
   const { tool, call, turnGate, callReview } = decided;
   const grant = tool.grantOf(call.input);
-  const ownerWords = Option.getOrUndefined(turnGate.trust.ownerWords());
   const { decidingValuesOf } = tool;
   if (
     grant === undefined ||
-    ownerWords === undefined ||
     decidingValuesOf === undefined ||
-    turnGate.approvalMode !== "AskOwner" ||
-    turnGate.eachLastingChangeWaitsForTap === true ||
     turnGate.trust.gotUntrustedFileText() ||
     callReview.stopsTurn()
   ) {
     return notAdmitted;
   }
-  const cover = yield* grantCoverOf(
-    decidingValuesOf(call.input),
-    grant,
-    ownerWords
-  );
+  const cover = yield* coverOf(decided, grant, decidingValuesOf);
   if (cover === "NotCovered") {
     return notAdmitted;
   }

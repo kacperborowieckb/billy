@@ -33,7 +33,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **An ended job** (`done`, `failed`, `stopped`, or `forgotten`) gets a plain answer, and nothing changes.
 - **Storage.** Each steering message is a row of `background_job_steering` (job id, Event id of the Turn, text, time). The Event id keys the row, so a replayed call adds no second row.
 - **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap.
-- **Not consent.** A steering message gives no Owner words to the gate. Each call that is not `Read` or `Blocked` still waits for a tap, and no Grant covers it.
+- **Not consent.** A steering message gives no Owner words to the gate. Each call that is not `Read` or `Blocked` still waits for a tap, unless the Undoable rule or a Grant under the rule of a run without Owner words lets it run.
 - **At the end.** Code deletes the steering rows when the job ends, when the Owner stops it, and in the Forget step of the job.
 
 ## Job limits
@@ -79,7 +79,7 @@ Each ticket of #768 adds here the rules that it builds.
 ## Trust
 
 - **One Trust Level for the job.** The job row keeps the Trust Level, whether the job got `untrusted` File text, and its Source Connections. Code reads the results of each model step into them and never lowers them. So a job that read one `untrusted` Note stays `untrusted` in each later Job Turn.
-- **No Owner words.** A Job Turn has no Owner words, so no Grant covers its calls, and each change has the value source `Outside`.
+- **No Owner words.** A Job Turn has no Owner words, so each change has the value source `Outside`, and a Grant covers a call only when each value other than its bounds is a Bounded value that code checks ([Approvals and trust](approvals-and-trust.md#grants)). A covered call waits in the Outbox, and its `Sends in 20 s` line is in the `receipt` job message.
 
 ## Calls that wait for the Owner
 
@@ -108,9 +108,8 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Accepted changes: Grants
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it and move each rule to the sections above. Until then the rules above hold.
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grant cover in a Job Turn is built ([#909](https://github.com/kacperborowieckb/billy/issues/909), see "No Owner words" above).
 
-- **Grants.** A Grant covers a call of a Job Turn when each deciding value is one that code can check: inside a Grant bound, or a Bounded value. Model text gives a card, also with a live Grant ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)). A covered call waits in the Outbox.
 - **Stays.** A Background Job does not use Stored Scripts. A Revoke does not stop a job.
 
 ## Storage and Forget

@@ -146,6 +146,7 @@ const McpCatalogToolSchema = Schema.Struct({
     })
   ),
   idArguments: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
+  containerArgument: Schema.optionalKey(McpFieldNameSchema),
   timeArguments: Schema.optionalKey(
     Schema.Record(McpFieldNameSchema, Schema.Literals(timeFormats)).pipe(
       Schema.check(Schema.isMinProperties(1))
@@ -375,6 +376,14 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       if (tool.timeArguments !== undefined && tool.fingerprint === undefined) {
         problems.push(
           `${catalogId} declares time arguments for ${tool.name}, which has no pin`
+        );
+      }
+      if (
+        tool.containerArgument !== undefined &&
+        (tool.kind !== "read" || tool.fingerprint === undefined)
+      ) {
+        problems.push(
+          `${catalogId} declares a container argument for ${tool.name}, which is not a pinned read tool`
         );
       }
       if (tool.resultIds !== undefined && tool.kind !== "read") {

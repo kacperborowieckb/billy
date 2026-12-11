@@ -3,6 +3,7 @@ import { RpcTarget } from "cloudflare:workers";
 import { Clock, Effect, Option } from "effect";
 
 import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
+import { grantReviewOf } from "../approval/grant-review.ts";
 import type { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
@@ -353,6 +354,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         callReview: {
           ...alwaysAskReview,
           ...(yield* unaskedChangesOf(jobId, behavior)).review,
+          ...(yield* grantReviewOf(eventId)),
         },
         askOwner: onceForEachCall((call) =>
           askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie)
