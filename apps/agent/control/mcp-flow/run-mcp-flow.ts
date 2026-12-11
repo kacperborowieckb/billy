@@ -26,6 +26,7 @@ import { checkFlowJournal } from "./flow-journal.ts";
 import { readFlowObservation } from "./flow-observation.ts";
 import { flowOwner } from "./flow-owner.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
+import { expectReviews } from "./flow-reviews.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
 import { serverQuestionAsksTheOwner } from "./flow-server-question.ts";
@@ -49,6 +50,7 @@ const insertedText = "Piranesi";
 const replacementText = "Dune";
 const followUpText = "Emma";
 const commentText = "Booked";
+const replaceRequest = `notion replace ${replacementText}${fakeNotionFollowUpSeparator}${followUpText}`;
 
 const approvedArguments = {
   page_id: fakeNotionPageIds.readingList,
@@ -121,11 +123,17 @@ const calendarChangesNameTheEvent = Effect.fnUntraced(
       signInRunOf(run, buttonUrl),
       calendarCatalogEntry
     );
-    yield* calendarLinesNameTheEvent(run);
+    yield* calendarLinesNameTheEvent(run).pipe(
+      expectReviews(run, "the calendar lines", [])
+    );
     yield* Console.log("\n== 15b. Five calendar calls wait as one Batch");
-    yield* calendarBatch(run);
+    yield* calendarBatch(run).pipe(
+      expectReviews(run, "the calendar Batches", [])
+    );
     yield* Console.log("\n== 15e. Undo of an added calendar event");
-    yield* calendarAddIsUndone(run);
+    yield* calendarAddIsUndone(run).pipe(
+      expectReviews(run, "the calendar undo", [])
+    );
   }
 );
 
@@ -176,17 +184,19 @@ const writeAfterApproval = Effect.fnUntraced(function* writeAfterApproval(
   run: FlowRun
 ) {
   yield* Console.log("\n== 4. Create a page");
+  const create = `notion create ${createdTitle}`;
   yield* approveReviewedWrite(run, {
-    say: `notion create ${createdTitle}`,
+    say: create,
     tool: "notion-create-pages",
     done: `Created page ${createdTitle}.`,
-  });
+  }).pipe(expectReviews(run, "the page create", [create]));
   yield* Console.log("\n== 5. Add text to a page");
+  const insert = `notion insert ${insertedText}`;
   yield* approveReviewedWrite(run, {
-    say: `notion insert ${insertedText}`,
+    say: insert,
     tool: "notion-update-page",
     done: `Added ${insertedText}.`,
-  });
+  }).pipe(expectReviews(run, "the text insert", [insert]));
 });
 
 const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
@@ -195,8 +205,7 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   const { owner } = run;
   yield* Console.log("\n== 6. Propose to replace the page");
   const before = yield* callsOf(run, "notion-update-page");
-  const request = `notion replace ${replacementText}${fakeNotionFollowUpSeparator}${followUpText}`;
-  yield* owner.say(request);
+  yield* owner.say(replaceRequest);
   yield* owner.nextMessage("replace reply");
   const approval = yield* owner.nextMessage("Approval request");
   yield* expectText(
@@ -244,15 +253,7 @@ const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
   );
   const followUp = yield* owner.nextMessage("follow-up Approval request");
   yield* owner.reject(followUp, "Reject of the follow-up");
-  const review = run.reviews().at(-1);
-  yield* flowCheck(
-    "review in the reply Turn",
-    review?.currentTexts.includes(request) === true,
-    `the reviewer got ${JSON.stringify(review)}`
-  );
-  yield* Console.log(
-    `The reply Turn asked for the add of ${followUpText}, and the reviewer got "${request}" as a current Owner message.`
-  );
+  yield* Console.log(`The reply Turn asked for the add of ${followUpText}.`);
 });
 
 const commentAsks = Effect.fnUntraced(function* commentAsks(run: FlowRun) {
@@ -315,9 +316,7 @@ const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
 });
 
 export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
-  const fakes = yield* startLocalFakes({
-    reviewAnswers: [{ answer: "ask" }, { answer: "ask" }, { answer: "ask" }],
-  });
+  const fakes = yield* startLocalFakes();
   const secrets = temporarySecrets();
   const workerUrl = yield* startLocalWorker({
     main: flowWorkerMain,
@@ -377,17 +376,31 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     changeTool: (tool) => changeFlowTool({ ...operator, tool }),
   };
 
-  const buttonUrl = yield* connect(run);
-  yield* findAndRead(run);
+  const buttonUrl = yield* connect(run).pipe(
+    expectReviews(run, "the connect", [])
+  );
+  yield* findAndRead(run).pipe(expectReviews(run, "the find and read", []));
   yield* writeAfterApproval(run);
-  yield* proposeAndApprove(run);
-  yield* commentAsks(run);
-  yield* trashWithOneApproval(run);
-  yield* restoreShowsItsChanges(run);
-  yield* serverQuestionAsksTheOwner(run);
-  yield* changedToolsRunNothing(run);
-  yield* disconnectFlow(run);
-  yield* signInWithTheOtherMethods(run, buttonUrl);
+  yield* proposeAndApprove(run).pipe(
+    expectReviews(run, "the page replace", [replaceRequest])
+  );
+  yield* commentAsks(run).pipe(expectReviews(run, "the comment", []));
+  yield* trashWithOneApproval(run).pipe(
+    expectReviews(run, "the move to Trash", [])
+  );
+  yield* restoreShowsItsChanges(run).pipe(
+    expectReviews(run, "the restore", [])
+  );
+  yield* serverQuestionAsksTheOwner(run).pipe(
+    expectReviews(run, "the Server Question", [])
+  );
+  yield* changedToolsRunNothing(run).pipe(
+    expectReviews(run, "the changed tools", [])
+  );
+  yield* disconnectFlow(run).pipe(expectReviews(run, "the disconnect", []));
+  yield* signInWithTheOtherMethods(run, buttonUrl).pipe(
+    expectReviews(run, "the other sign-in methods", [])
+  );
   yield* calendarChangesNameTheEvent(run, buttonUrl);
 
   yield* Console.log("\n== 16. Journal");
