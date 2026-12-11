@@ -6,7 +6,7 @@ Date: 2026-12-11
 
 Issue [#907](https://github.com/kacperborowieckb/billy/issues/907), spec [#906](https://github.com/kacperborowieckb/billy/issues/906), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565) (phase 4, "More autonomy"). The repository owner grilled the spec on 2026-12-11. A rule that the spec does not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-This record has no code. Its rules are accepted but not true in code until the tickets of #906 are built. [Approvals and trust](../areas/approvals-and-trust.md#standing-permission-over-typed-effects), [Background Jobs](../areas/background-jobs.md), [Triggers](../areas/triggers.md), [Schedules and proactivity](../areas/schedules-and-proactivity.md), [MCP Connections](../areas/mcp-connections.md), and [Code mode](../areas/code-mode.md) say which rules are built.
+This record has no code. Its rules are accepted but not true in code until the tickets of #906 are built. [Approvals and trust](../areas/approvals-and-trust.md#standing-permission-over-typed-effects), [Background Jobs](../areas/background-jobs.md), [Triggers](../areas/triggers.md), [Schedules and proactivity](../areas/schedules-and-proactivity.md), [MCP Connections](../areas/mcp-connections.md), and [Code mode](../areas/code-mode.md) say which rules are built. [Receipts and undo](../areas/receipts-and-undo.md) and [Proposals](../areas/proposals.md) point to them.
 
 It follows these records:
 
@@ -53,7 +53,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 - **One Grant rule for every caller.** The Call Runner applies one Grant rule to the model's tool calls, Script Intents, Job Turns, Trigger Turns, Scheduled Task Turns, and Stored Script runs. No caller has its own exception ([0103](0103-no-tool-exceptions-in-the-gate.md)).
 - **A Grant is its kind and its bounds**, not the run that made it. The kind is the catalog id and the tool. One Revoke covers every run.
-- **In every approval mode.** A Grant covers a call in a run that asks the Owner, in a run that makes Proposals (a Side Session), and in a run that can do neither (a Stored Script run). A call that no Grant covers follows the path of its mode as today: a card, a Proposal, or a denial (chosen in this record).
+- **In every approval mode.** A Grant covers a call in a run that asks the Owner, in a run that makes Proposals (a Side Session), and in a run that can do neither (a Stored Script run). A call that no Grant covers follows the path of its mode as today: a card, or a Proposal in a Side Session. In a Stored Script run, code sends the card ([section 10](#10-stored-script)) (chosen in this record).
 - **Each bounded argument is inside its bound.** A Grant covers a call only when each argument that the Grant bounds has a value inside the bound.
 - **In a run with Owner words**, the rule of today stays for the other deciding values: each one is `OwnerWords`, or text that the model wrote and the Grant text job of Auto-review allows ([0105](0105-auto-review-has-two-jobs.md)).
 - **In a run without Owner words**, a Grant covers a call only when each deciding value is one that code can check:
@@ -81,9 +81,9 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 A Grant comes only from a tap of the Owner. No tool creates or widens a Grant with no tap. A call that makes or changes a Grant has the call class `AlwaysAsk`.
 
-- **The button `Always for <bounds>` on a card.** The bounds are the exact values of that call: the exact value of each `exactValues` and `container` argument, the exact number of each `numberRange` argument, and, for a `timeWindow` argument, the day of the week of the call and a time range from one hour before its start to one hour after its end (chosen in this record, so that a class at 18:00 to 20:00 gives `Tue 17:00-21:00`). The press approves the call and stores the Grant in one transaction, as today.
-- **A wider Grant that the Owner asks for in a message.** Code finds each bound value in the Owner words of the Turn and shows an `AlwaysAsk` card with the bounds in plain words. A bound value that code does not find in the Owner words makes no card, and the model gets the reason. The tap stores the Grant.
-- **A Grant line on the card of a Stored Script** ([section 10](#10-stored-script)). Its bounds are the manifest bounds of that tool, in plain words that code writes. The Owner chooses each line (chosen in this record, to match example 3 of #906: "up to 14 days ahead" is a manifest bound, not a value of the Owner words). A setup or change Turn that is `untrusted` gives a card with no Grant line (chosen in this record).
+- **The button `Always for <bounds>` on a card.** The bounds are the exact values of that call: the exact value of each `exactValues` and `container` argument, the exact number of each `numberRange` argument, and, for a `timeWindow` argument, the day of the week of the call and a time range from one hour before its start to one hour after its end (chosen in this record, so that a class at 18:00 to 20:00 gives `Tue 17:00-21:00`). The press approves the call and stores the Grant in one transaction, as today. The button shows on the cards of every kind of run, also of a run without Owner words (example 1 of #906). The button names each bound value in words that code writes, so the Owner sees the exact values that the Grant allows before the tap.
+- **A wider Grant that the Owner asks for in a message.** The model asks for it with the tool `ask_for_grant` of the class `AlwaysAsk` (the name is chosen in this record). Code finds each bound value in the Owner words of the Turn and shows an `AlwaysAsk` card with the bounds in plain words. A bound value that code does not find in the Owner words makes no card, and the model gets the reason. The tap stores the Grant.
+- **There is no other source.** A Grant line on the card of a Stored Script ([section 10](#10-stored-script)) is a wider Grant of the Owner words of the setup or change Turn: code shows it only when it finds each bound value in those words, and the model never chooses a bound (chosen in this record: a manifest bound that the model wrote is not a Grant bound).
 
 ### 5. Effects that can have a Grant
 
@@ -96,7 +96,6 @@ A Grant comes only from a tap of the Owner. No tool creates or widens a Grant wi
 - **The Reviewed Profile declares how code reads the result** of an effect: the path in the structured result that gives `confirmed` with an id, and the result shape that is a failure.
 - **A tool with no Outcome declaration gets no Grant**, and its card has no `Always` button. A result of its call outside an approved card path is `unconfirmed`, and Billy does not say that it is done.
 - **The Outbox gives `sent`** (or the confirmed line, for example `Added: Yoga, Tue 18:00, Personal.`) only from a result that matches the Outcome declaration. Other results give `failed` or `unconfirmed` as today.
-- **A covered `Undoable` call** gets its `done` Receipt item only from a result that matches the Outcome declaration. Else the item is `unconfirmed`, and the Undo button needs the id that the result did not give (chosen in this record).
 
 ### 7. The change limit
 
@@ -118,9 +117,8 @@ A Grant comes only from a tap of the Owner. No tool creates or widens a Grant wi
 
 ### 9. Outbox and Revoke
 
-- **A covered `Lasting` call** in a run without Owner words uses the same Outbox, the same `outboxDelayMillis`, and the same Receipt line. Code sends the line to the Primary Channel with no model call. There is no new delay value.
+- **Each covered call waits in the Outbox**, `Undoable` or `Lasting`, as a covered call does today ([0104](0104-grants.md)). In a run without Owner words it uses the same Outbox, the same `outboxDelayMillis`, and the same Receipt line. Code sends the line to the Primary Channel with no model call. There is no new delay value. After the send, the line of an `Undoable` call keeps its Undo button, which runs the inverse (chosen in this record).
 - **The line names the effect**, not only a send: `Adds in 20 s: Yoga, Tue 18:00, Personal. [Undo]`. Code writes it from the Short line of the call (chosen in this record).
-- **A covered `Undoable` call** runs at once with its Receipt item and Undo button. It does not use the Outbox (chosen in this record: its inverse is the time to undo).
 - **A Revoke works as today.** The next call that needed the Grant gets a card. A waiting Outbox row of that Grant fails with no call.
 - **A Revoke does not pause or stop a Stored Script or a job.**
 
@@ -134,7 +132,7 @@ A Grant comes only from a tap of the Owner. No tool creates or widens a Grant wi
 - **No model in a run.** A run reads its declared reads, computes, and gives its Intents to the Call Runner. A Trigger fire gives the values of the match as data. Code sends the Receipt lines. A failed run (a throw, a failed read, a refused Intent) gives one plain line with no model call, as a Trigger does. A model call happens only through a Trigger Turn.
 - **Confinement.** The Call Runner refuses an Intent of a tool that the manifest does not hold, and an Intent with a value outside a manifest bound. The manifest uses the bound kinds of [section 3](#3-grant-bounds).
 - **Authority.** The approval of the card gives no authority to change things with no tap. Only a Grant or the Undoable rule does. An Intent inside the manifest that neither covers waits for a tap on a card that code sends, with the expiry of a job card (7 days, chosen in this record).
-- **One card.** The card can hold the manifest line and the Grant lines that the manifest needs, and the Owner chooses each line ([0099](0099-choose-lines-of-a-batch.md)). Code writes the card text from the manifest, never from text of the model.
+- **One card.** The card can hold the manifest line and the Grant lines that the manifest needs, and the Owner chooses each line ([0099](0099-choose-lines-of-a-batch.md)). A Grant line follows the rule of a wider Grant ([section 4](#4-where-a-grant-comes-from)): code shows it only when it finds each bound value in the Owner words of the setup or change Turn. Code writes the card text from the manifest, never from text of the model.
 - **Setup**, as for a Trigger:
   - The model writes the Script in an Owner message Turn.
   - Code runs a dry run on the real data, with one `script_run` Usage row.
@@ -167,7 +165,7 @@ The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) buil
 
 - [0104](0104-grants.md): supersedes decisions 1, 3, and 4 in part.
   - Decision 1: a Grant is authority for one kind of `Undoable` or `Lasting` effect (catalog id and tool) inside its bounds, not only one `send` to one target. `grantTarget` becomes one `exactValues` bound.
-  - Decision 2 gets two more sources: the wider Grant from the Owner words, and the Grant line of a Stored Script card. Each still needs a tap.
+  - Decision 2 gets one more source: a wider Grant whose bound values code finds in the Owner words, on an `AlwaysAsk` card or as a Grant line of a Stored Script card. It still needs a tap.
   - Decision 3: a Grant covers a call in every kind of run. In a run without Owner words, only values that code can check count.
   - Decision 4: a call with a `deletion`, `payment`, or `permissionChange` mark has no Grant.
   - The consequence "a covered call counts as one change of the change limit" ([Approvals and trust](../areas/approvals-and-trust.md#grants)) is removed.
@@ -195,6 +193,7 @@ The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) buil
 - **Auto-review for Grant cover in a run without Owner words.** There are no Owner words to compare the text with.
 - **Grant cover only for `Lasting` effects.** An `Undoable` change with a Grant would still count toward the change limit and stop a Stored Script after 3 changes.
 - **A Stored Script card that gives authority by itself.** A card approves code that the Owner cannot read. A Grant line that the Owner chooses, in words that code writes, is a decision that the Owner can judge.
+- **Grant lines with the manifest bounds.** The model writes the manifest, so it would choose what a Grant covers in every run. The bound values must come from the Owner words.
 - **The model writes the Stored Script card.** Outside text could then shape what the Owner reads.
 - **Stored Scripts in Background Jobs.** A job already has a model and a goal. A frozen version gives nothing there.
 - **New limit numbers.** No data shows a need for them.
@@ -206,6 +205,7 @@ The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) buil
 - The source rule still comes first for an `Undoable` change with no Grant. A job that read the web and then writes to a Notion database that it did not read asks. A job that read the database first writes to it.
 - A tool with no Outcome declaration loses the `done` item of a change outside an approved card path. It shows `Not confirmed` until its profile gets a declaration.
 - A frozen read cannot move its time window ([0109](0109-trigger.md)). A Stored Script that works on "this week" reads a wider set and filters it in code.
+- Example 3 of #906 gets its Grant line only when the Owner says the bound in the setup message, for example "always allow moving dates in Tasks up to 14 days ahead". Else each move is an `Undoable` change, and the change limit stops the 4th move of a run.
 - A Grant made on a card of one run covers the same effect in every run, also in a watch that the Owner sets up later. The card text says that the Grant is for all of Billy's work.
 
 ## Verification

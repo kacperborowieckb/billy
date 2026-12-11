@@ -108,7 +108,7 @@ Each ticket of #768 adds here the rules that it builds.
 
 Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it and move each rule to the sections above. Until then the rules above hold.
 
-- **Grants.** A Grant covers a call of a Job Turn when each deciding value is one that code can check: inside a Grant bound, or a Bounded value. Model text gives a card, also with a live Grant ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)). A covered `Lasting` call waits in the Outbox.
+- **Grants.** A Grant covers a call of a Job Turn when each deciding value is one that code can check: inside a Grant bound, or a Bounded value. Model text gives a card, also with a live Grant ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)). A covered call waits in the Outbox.
 - **Undoable changes.** `everyChangeWaitsForTap` no longer applies to an `Undoable` change. It runs with no tap up to the change limit, and all Job Turns of a job are one run for the count. "Keep going" does not reset it. Other changes wait for a tap as above.
 - **MCP writes.** `call_mcp_tool` of a Job Turn gets each call class, not only `Read`.
 - **Receipt.** After each Job Turn that changed something, code sends one message with the Receipt and its Undo buttons to the Primary Channel, with no model call. Only Quiet Hours hold it.

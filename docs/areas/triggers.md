@@ -127,5 +127,5 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 
 - **Shared frozen-version model.** The Trigger version model, with its storage of the frozen read, is also the model of a Stored Script version ([Code mode](code-mode.md#stored-scripts)).
 - **A fire can start a Stored Script** in place of a Trigger Turn. The Trigger version names the Stored Script, one card sets up and changes both, and a fire runs the active version of the Stored Script with the values of the match as data and no model call.
-- **A Trigger Turn acts.** Its `Undoable` changes run with no tap up to the change limit, and a call that a Grant covers runs (a `Lasting` one through the Outbox), in place of a Proposal. Other changes stay Proposals. Code sends the Receipt with Undo buttons under the fire message ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+- **A Trigger Turn acts.** Its `Undoable` changes run with no tap up to the change limit, and a call that a Grant covers runs through the Outbox, in place of a Proposal. Other changes stay Proposals. Code sends the Receipt with Undo buttons under the fire message ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
 - **The card stays a Resource Grant.** It confines what the Trigger reads and does, and it gives no Standing Permission.
