@@ -1,6 +1,6 @@
 import type { ModelMessage } from "ai";
 import { RpcTarget } from "cloudflare:workers";
-import { Effect, Option } from "effect";
+import { Clock, Effect, Option } from "effect";
 
 import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
 import type { DraftOutcome, OwnerAsking } from "../approval/draft-approval.ts";
@@ -57,7 +57,7 @@ export interface JobTurnRequest {
   readonly system: string;
   readonly messages: readonly ModelMessage[];
   readonly stepLimit: number;
-  readonly timeLimitMillis: number;
+  readonly deadlineAtMillis: number;
 }
 
 export type JobTurnFailure =
@@ -286,6 +286,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     return { _tag: "JobLimitReached" } satisfies JobTurnOpening;
   }
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
+  const deadlineAtMillis =
+    (yield* Clock.currentTimeMillis) + behavior.jobTurnTimeLimitMillis;
   yield* (yield* PendingApprovals).dropDrafts(eventId);
   const messages = yield* jobTurnMessages(
     behavior,
@@ -351,6 +353,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
           askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie)
         ),
       },
+      deadlineAtMillis,
     }),
     keepTrust,
     isRunning: jobs.isRunning(jobId).pipe(Effect.orDie),
@@ -395,7 +398,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       system: jobTurnSystemText,
       messages,
       stepLimit: behavior.jobTurnMaxToolSteps,
-      timeLimitMillis: behavior.jobTurnTimeLimitMillis,
+      deadlineAtMillis,
     },
     toolHost: yield* toolHostTargetOf(host),
     turn: new JobTurnTarget(session, Effect.runPromiseWith(context)),

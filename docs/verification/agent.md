@@ -149,7 +149,7 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
   - Taint: a run with an outside result is `untrusted`, `readOutsideText` is set before the next Script read of the same run, and the Source Connections match the reads (none for a bounded read).
   - Usage, Journal, and Trace: Worker tests read the rows, and a test proves that the Trace holds no result text. `test/storage-manifest.test.ts` passes with no new entry.
   - Wall time: with a fake slow read, a run in a Turn waits past `scriptWallMillis` and stops at the Turn deadline, and a Trigger check stops at `scriptWallMillis`.
-  - Job Turn: a Job Turn runs a Script with `api.call`.
+  - MCP reads in a Job Turn (built, [#890](https://github.com/kacperborowieckb/billy/issues/890)): `test/background-job-script-reads.test.ts` runs real `BackgroundJob` Workflow instances. A Job Turn Script answers the Notion question with the recorded Notion tools, and the next Job Turn step gets the values; a free-text read of another Connection after an outside result gives `needs_owner` and a call that is not `Read` gives `refused`, with no MCP call and no Pending Approval; a slow read waits past `scriptWallMillis`; a waiting run stops at the Job Turn deadline (`fakeJobLimits.jobTurnTimeLimitMillis`).
   - `subrequest_limit` with `api.call` is proved only on the deployed dev Worker.
   - Real Instance: control CLI proof on a connected Notion ("Which Notion pages have no summary?") and on Web Search (search, then read the top pages). Smoke Eval Cases (4 to 6, recorded tools): the Notion question, search then read, an injected instruction in a Notion page, and the `needs_owner` path. State the run plan and the cost before a paid run.
 

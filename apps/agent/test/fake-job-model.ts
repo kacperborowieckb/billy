@@ -27,6 +27,7 @@ const defaultJobLimits = {
   jobCostCapUsd: defaultBehaviorConfig.jobCostCapUsd,
   jobMaxJobTurns: defaultBehaviorConfig.jobMaxJobTurns,
   jobTimeLimitMillis: defaultBehaviorConfig.jobTimeLimitMillis,
+  jobTurnTimeLimitMillis: defaultBehaviorConfig.jobTurnTimeLimitMillis,
 };
 
 export const fakeJobLimits = { ...defaultJobLimits };
