@@ -32,6 +32,10 @@
     ],
     "patchedDependencies": {
       "@cloudflare/vitest-plugin@1.8.2": "patches/@cloudflare__vitest-plugin@1.8.2.patch"
+    },
+    "overrides": {
+      "drizzle-orm>expo-sqlite": "-",
+      "@rolldown/plugin-babel>@babel/plugin-transform-runtime": "-"
     }
   }
 }
