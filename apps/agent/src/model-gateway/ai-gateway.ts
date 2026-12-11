@@ -5,6 +5,7 @@ import { Effect, Layer, Schema } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { anthropicToolCallIds } from "./anthropic-tool-call-ids.ts";
 import { ModelProvider } from "./model-provider.ts";
 import type { ResolvedRoute } from "./model-provider.ts";
 import { routeOf } from "./model-routes.ts";
@@ -101,17 +102,20 @@ const anthropicFormatModels = ({
   return ({ model, reasoningEffort }: AnthropicRoute) =>
     wrapLanguageModel({
       model: provider.languageModel(model),
-      middleware: defaultSettingsMiddleware({
-        settings: {
-          maxOutputTokens: anthropicDefaultMaxOutputTokens,
-          providerOptions: {
-            anthropic: {
-              effort: reasoningEffort,
-              cacheControl: { type: "ephemeral", ttl: "1h" },
+      middleware: [
+        anthropicToolCallIds,
+        defaultSettingsMiddleware({
+          settings: {
+            maxOutputTokens: anthropicDefaultMaxOutputTokens,
+            providerOptions: {
+              anthropic: {
+                effort: reasoningEffort,
+                cacheControl: { type: "ephemeral", ttl: "1h" },
+              },
             },
           },
-        },
-      }),
+        }),
+      ],
     });
 };
 

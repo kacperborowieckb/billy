@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { CallClass } from "../src/approval/call-class.ts";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { approvalUnavailableRefusal } from "../src/approval/draft-approval.ts";
+import { actionCallIdOf } from "../src/approval/proposal.ts";
 import { blockedCallReason } from "../src/approval/tool-gate.ts";
 import { fixedTurnTrust } from "../src/approval/turn-trust.ts";
 import { agentTool } from "../src/model-gateway/agent-tool.ts";
@@ -297,6 +298,87 @@ describe("Model Gateway transport", () => {
       output_config: { effort: "medium" },
     });
     expect(body).not.toHaveProperty("temperature");
+  });
+
+  it("gives Anthropic only tool call ids of letters, digits, _, and -, also for an approved call of a Batch", async () => {
+    const requests: Request[] = [];
+    const recordingFetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      return Promise.resolve(Response.json(anthropicMessage));
+    };
+    const provider = aiGatewayModelProvider(
+      {
+        url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
+        gatewayId: "assistant",
+        routes: {
+          ...env.MODEL_ROUTES,
+          primary: {
+            format: "anthropic",
+            model: "anthropic/claude-haiku-5.5",
+            reasoningEffort: "medium",
+            prices: fakePrices,
+          },
+        },
+        fetch: recordingFetch,
+      },
+      { token: "gateway-token", billing: "byok" },
+      OwnerIdSchema.make("owner-7")
+    );
+    const batchCallId = actionCallIdOf("DJgZEcQT5YXL", 0);
+    const input = { url: "https://shop.example/products/kettle-k200" };
+
+    await Effect.runPromise(
+      ModelProvider.pipe(
+        Effect.flatMap((models) =>
+          Effect.promise(() =>
+            generateText({
+              model: models.route("reply").model,
+              messages: [
+                { role: "user", content: "The Owner approved it." },
+                {
+                  role: "assistant",
+                  content: [
+                    {
+                      type: "tool-call",
+                      toolCallId: batchCallId,
+                      toolName: "read_page",
+                      input,
+                    },
+                  ],
+                },
+                {
+                  role: "tool",
+                  content: [
+                    {
+                      type: "tool-result",
+                      toolCallId: batchCallId,
+                      toolName: "read_page",
+                      output: { type: "text", value: "Price: 899 PLN" },
+                    },
+                  ],
+                },
+              ],
+            })
+          )
+        ),
+        Effect.provide(provider)
+      )
+    );
+
+    const body = await requests[0]?.json();
+    expect(body).toMatchObject({
+      messages: [
+        { role: "user" },
+        {
+          role: "assistant",
+          content: [{ type: "tool_use", id: "DJgZEcQT5YXL_0", input }],
+        },
+        {
+          role: "user",
+          content: [{ type: "tool_result", tool_use_id: "DJgZEcQT5YXL_0" }],
+        },
+      ],
+    });
   });
 
   it("gives each Model Task its configured route", () => {
