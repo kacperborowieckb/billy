@@ -4,6 +4,8 @@ import { isChoiceProposal } from "../src/approval/pending-approval.ts";
 import type { ChoiceProposal } from "../src/approval/pending-approval.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { Journal } from "../src/journal/journal.ts";
+import type { JournalEntry } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import type { UsageRecord } from "../src/model-gateway/usage-ledger.ts";
 import type { NoteSource } from "../src/notes/note.ts";
@@ -26,9 +28,11 @@ import type {
 } from "../src/tracing/turn-trace.ts";
 import type {
   AgentState,
+  ObservedMcpCall,
   ObservedNote,
   ObservedProposal,
   ObservedSchedule,
+  ObservedScriptRead,
   ObservedToolCall,
   ObservedUsage,
   SeedNote,
@@ -316,6 +320,21 @@ const observedToolCalls = (
     )
   );
 
+const observedScriptReads = (
+  traces: readonly StoredToolTurnTrace[]
+): ObservedScriptRead[] =>
+  traces.flatMap(({ trace }) =>
+    trace.steps.flatMap((step) =>
+      step.toolCalls.flatMap((call) =>
+        (call.scriptRun?.reads ?? []).map(({ tool, destination, status }) => ({
+          tool,
+          destination,
+          status,
+        }))
+      )
+    )
+  );
+
 const observedUsage = (record: UsageRecord): ObservedUsage => ({
   task: record.task,
   inputTokens: record.inputTokens,
@@ -323,6 +342,21 @@ const observedUsage = (record: UsageRecord): ObservedUsage => ({
   cachedInputTokens: record.cachedInputTokens,
   costUsd: record.costUsd,
 });
+
+const observedMcpCalls = (
+  entries: readonly JournalEntry[]
+): readonly ObservedMcpCall[] =>
+  entries.flatMap(({ record }) =>
+    record._tag === "McpToolCalled"
+      ? [
+          {
+            catalogId: record.catalogId,
+            tool: record.tool,
+            status: record.status,
+          },
+        ]
+      : []
+  );
 
 export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   const inbox = yield* Inbox;
@@ -336,6 +370,7 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   const timeZone = yield* ownerZone;
   const pendingEventCount = (yield* inbox.pending).length;
   const storedTraces = yield* traces.read;
+  const toolTurns = toolTurnTracesOf(storedTraces);
   const turns = modelTurnTracesOf(storedTraces);
   const watchEventIds = new Set(
     turns.flatMap(({ trace }) =>
@@ -365,7 +400,9 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
       source,
       text,
     })),
-    toolCalls: observedToolCalls(toolTurnTracesOf(storedTraces)),
+    toolCalls: observedToolCalls(toolTurns),
+    mcpCalls: observedMcpCalls(yield* (yield* Journal).read),
+    scriptReads: observedScriptReads(toolTurns),
     usage: (yield* usage.read).map(observedUsage),
     schedules: (yield* schedules.listActive).map((schedule) =>
       observedSchedule(schedule, now, timeZone)

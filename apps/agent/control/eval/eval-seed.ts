@@ -23,5 +23,8 @@ export const evalSeedOf = (
     schedules: caseSeed?.schedules ?? [],
     trackers: caseSeed?.trackers ?? [],
     files: caseSeed?.files ?? [],
+    ...(caseSeed?.notionPages === undefined
+      ? {}
+      : { notionPages: caseSeed.notionPages }),
   };
 };

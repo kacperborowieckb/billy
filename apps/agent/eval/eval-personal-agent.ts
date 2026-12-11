@@ -1,7 +1,10 @@
 import { Layer, Schema } from "effect";
 
+import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
+import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import {
   PersonalAgent,
@@ -37,8 +40,17 @@ const evalTurnServices = (env: Env, ownerId: OwnerId) =>
     evalPageReader
   );
 
+const evalNotionEntry = pinnedToFakeNotion(
+  notionCatalogEntry.tools.map(({ name }) => name)
+);
+
 export class EvalPersonalAgent extends PersonalAgent {
   protected override readonly behavior = evalBehaviorOf(this.env);
+
+  protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
+    (entry) =>
+      entry.catalogId === evalNotionEntry.catalogId ? evalNotionEntry : entry
+  );
 
   protected override readonly turnServices = evalTurnServices;
 
