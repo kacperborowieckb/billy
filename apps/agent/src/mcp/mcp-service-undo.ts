@@ -6,6 +6,7 @@ import type { UndoInverse } from "../receipt/undo-inverse.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { outcomeAfterDeclaredConfirmation } from "./mcp-confirmation-answer.ts";
 import { forgetMcpEarlierState } from "./mcp-earlier-state.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { mcpInverseArgumentsOf } from "./mcp-inverse-call.ts";
@@ -158,12 +159,12 @@ export const reverseServiceChange = Effect.fnUntraced(
       }
       return yield* refused(serviceUndoUnavailableMessage);
     }
-    const outcome = yield* services.hub.callTool({
+    const listed = mcpCatalogToolOf(entry, tool);
+    const call = {
       catalogId,
       tool,
       arguments: argumentsWithOwnerConfirmation({
-        confirmationArgument: mcpCatalogToolOf(entry, tool)
-          ?.confirmationArgument,
+        confirmationArgument: listed?.confirmationArgument,
         inputSchema: copy.inputSchema,
         args,
         approvedByOwner: true,
@@ -171,6 +172,11 @@ export const reverseServiceChange = Effect.fnUntraced(
       expectedFingerprint: mcpCallFingerprintOf(copy),
       connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
       callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
+    };
+    const outcome = yield* outcomeAfterDeclaredConfirmation(services, {
+      declared: listed?.confirmationAnswer,
+      call,
+      outcome: yield* services.hub.callTool(call),
     });
     const failed = failureOf(outcome);
     yield* journalMcpCall(services.journal, {

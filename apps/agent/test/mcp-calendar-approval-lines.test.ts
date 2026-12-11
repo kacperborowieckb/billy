@@ -116,6 +116,7 @@ beforeEach(() => {
   resetFakes();
   fakeMcpServer.useTools(fakeCalendarTools);
   fakeMcpServer.answerWith(answerCalendarTool);
+  fakeMcpServer.speakModernEra(true);
 });
 
 describe("The Approval line of a calendar change", { timeout: 40_000 }, () => {

@@ -1,5 +1,6 @@
 import { textResult } from "../fake-mcp-options.ts";
 import { createFakeMcpServer } from "../fake-mcp-server.ts";
+import type { FakeMcpCallParams } from "../fake-mcp-server.ts";
 import type { FakeRegisteredClient } from "../fake-oauth-client.ts";
 import { fakeCalendarTools } from "./fake-calendar-tools.ts";
 
@@ -41,10 +42,63 @@ export const fakeCalendarCreatedId = (summary: unknown) =>
     .toLowerCase()
     .replaceAll(/[^a-z0-9]/gu, "")}`;
 
+export const fakeCalendarDeleteQuestion = {
+  resultType: "input_required",
+  inputRequests: {
+    approval_choice: {
+      method: "elicitation/create",
+      params: {
+        mode: "form",
+        message: "Delete this event?",
+        requestedSchema: {
+          type: "object",
+          required: ["approval_choice"],
+          properties: {
+            approval_choice: {
+              type: "string",
+              title: "Allow Billy to use delete_event?",
+              enum: ["ALLOW_ONCE", "DENY_ONCE"],
+              enumNames: ["Allow once", "Don't allow"],
+            },
+          },
+        },
+      },
+    },
+  },
+  requestState: "calendar-delete-state",
+} as const;
+
+const fakeCalendarDenied = textResult(
+  "Action canceled. The user declined the confirmation request.",
+  true
+);
+
+const allowsOnce = (params: FakeMcpCallParams | undefined) =>
+  JSON.stringify(params?.inputResponses) ===
+    JSON.stringify({
+      approval_choice: {
+        action: "accept",
+        content: { approval_choice: "ALLOW_ONCE" },
+      },
+    }) && params?.requestState === fakeCalendarDeleteQuestion.requestState;
+
+const answerDelete = (params: FakeMcpCallParams | undefined) => {
+  if (params?.inputResponses === undefined) {
+    return fakeCalendarDeleteQuestion;
+  }
+  return allowsOnce(params)
+    ? textResult("ran delete_event")
+    : fakeCalendarDenied;
+};
+
 export const answerCalendarTool = (
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  params?: FakeMcpCallParams
 ) => {
+  if (name === "delete_event") {
+    return answerDelete(params);
+  }
   if (name === "list_events") {
     return textResult(
       JSON.stringify({ events: events.map(({ summary }) => ({ summary })) })
@@ -82,6 +136,7 @@ export const createFakeCalendar = (client: FakeRegisteredClient) => {
     tools: fakeCalendarTools,
     answerTool: answerCalendarTool,
   });
+  server.speakModernEra(true);
   server.oauth.requireToken(true);
   server.oauth.acceptOnlyClient(client);
   return server;

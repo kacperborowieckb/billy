@@ -82,6 +82,16 @@ const McpFieldNameSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(fieldNamePattern))
 );
 
+const McpConfirmationAnswerSchema = Schema.Struct({
+  field: McpFieldNameSchema,
+  value: Schema.Union([
+    Schema.Literal(true),
+    Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  ]),
+});
+
+export type McpConfirmationAnswer = typeof McpConfirmationAnswerSchema.Type;
+
 const McpToolNameSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(toolNamePattern))
 );
@@ -106,6 +116,7 @@ const McpCatalogToolSchema = Schema.Struct({
   grantBounds: Schema.optionalKey(McpGrantBoundsSchema),
   outcome: Schema.optionalKey(McpOutcomeSchema),
   confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
+  confirmationAnswer: Schema.optionalKey(McpConfirmationAnswerSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
   modelNote: Schema.optionalKey(
     Schema.String.pipe(

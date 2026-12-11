@@ -24,6 +24,7 @@ import {
   pressApprove,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -153,7 +154,8 @@ describe("the Sunday task move as a Stored Script", { timeout: 90_000 }, () => {
         OwnerPreferences.pipe(
           Effect.flatMap((preferences) =>
             preferences.setTimeZone("Europe/Warsaw", "setup")
-          )
+          ),
+          Effect.andThen(quietHoursLaterToday("Europe/Warsaw"))
         )
       )
     );
