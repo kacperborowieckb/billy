@@ -6,6 +6,8 @@ Use Node.js 24.15.0 or later and the pnpm version in `package.json`.
 
 Run `pnpm install --frozen-lockfile`. The prepare script installs the Lefthook hooks in a Git checkout. Each new worktree also needs this command before its first commit, because a worktree starts without `node_modules`. Before a commit, the hook runs `ultracite fix` on the staged files and stages its fixes, so lint and format problems show at the commit, not at the push.
 
+All worktrees of one clone share the hooks. A hook that cannot find Lefthook prints `Can't find lefthook in PATH` and stops the commit or the push. Then run `pnpm install --frozen-lockfile` in that worktree and try again.
+
 Run `pnpm verify` before you finish a change. The push hook runs the same command. When army's `army-heavy` command is installed, the hook runs it through `army-heavy`, so that parallel agent runs share the CPU and tests do not time out under load. Turborepo prints the output of failed tasks only, and it passes the agent variables to Vitest, so Vitest uses its short agent reporter. GitHub CI runs the same checks as parallel jobs, and its `Verify` job needs all of them. It checks lint and formatting across the repository. Run `pnpm fix` to apply automatic fixes, then verify again.
 
 The gate also checks the [primitives catalog](docs/primitives/README.md) and [verification targets](docs/verification/README.md). Then Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). Each workspace guide in `docs/verification` names its checks. Keep the local and CI verification commands the same.
