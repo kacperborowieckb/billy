@@ -504,6 +504,7 @@ describe("A watch over a web page", () => {
     "forgets the page URL, Fire keys, values, and check Traces of a watch",
     multiTurnTimeout,
     async () => {
+      startAtNextWarsawMorning();
       const ownerId = await ownerInWarsaw(4807);
       pagePrice(900);
       const watchId = await startPageWatch(4807, ownerId);
