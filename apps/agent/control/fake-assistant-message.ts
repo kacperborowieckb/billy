@@ -110,7 +110,7 @@ const fakeScheduledTaskTurnMessage = (
   }
   if (isFakeCalendarMessage(prompt)) {
     return toolResult === undefined
-      ? fakeCalendarMessage(prompt, toolResult)
+      ? fakeCalendarMessage(prompt, toolResult, systemText)
       : fakeScheduledTaskMessage(prompt);
   }
   return prompt.startsWith(fakeWebSearchPrefix)
@@ -271,7 +271,7 @@ export const fakeAssistantMessage = (
     return fakeNotionAnswerMessage(toolResult);
   }
   if (isFakeCalendarMessage(request)) {
-    return fakeCalendarMessage(request, toolResult);
+    return fakeCalendarMessage(request, toolResult, systemText);
   }
   if (isFakeConnectMessage(request)) {
     return fakeConnectMessage(request, toolResult);

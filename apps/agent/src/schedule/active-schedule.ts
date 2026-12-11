@@ -29,10 +29,24 @@ const coachScheduleFailure = new ToolFailed({
   reasonForOwner: "This is the coaching of the Routines",
 });
 
+export const storedScriptScheduleMessage =
+  "This Schedule runs a Stored Script, so the Schedule tools do not change or cancel it, and nothing changed. Use stored_scripts with change, pause, or stop.";
+
+const storedScriptScheduleFailure = new ToolFailed({
+  message: storedScriptScheduleMessage,
+  reasonForOwner: "This runs a Stored Script",
+});
+
 const codeScheduleFailures = {
   CheckIn: checkInScheduleFailure,
   Coach: coachScheduleFailure,
+  RunStoredScript: storedScriptScheduleFailure,
 } as const;
+
+const isCodeSchedule = (
+  tag: string
+): tag is keyof typeof codeScheduleFailures =>
+  Object.hasOwn(codeScheduleFailures, tag);
 
 export const activeScheduleOf = (
   schedules: Schedules["Service"],
@@ -46,7 +60,7 @@ export const activeScheduleOf = (
         return Effect.fail(noActiveScheduleFailure(scheduleId));
       }
       const { _tag } = stored.value.action;
-      return _tag === "CheckIn" || _tag === "Coach"
+      return isCodeSchedule(_tag)
         ? Effect.fail(codeScheduleFailures[_tag])
         : Effect.succeed(stored.value);
     })

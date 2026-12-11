@@ -46,6 +46,25 @@ const TriggerCheckTraceBodySchema = Schema.Struct({
   failureKind: Schema.NullOr(Schema.String),
 });
 
+const StoredScriptRunTraceBodySchema = Schema.Struct({
+  task: Schema.Literal("stored_script_run"),
+  storedScriptId: Schema.String,
+  version: Schema.Number,
+  script: Schema.String,
+  rowIds: Schema.Array(Schema.String),
+  read: Schema.optionalKey(Schema.String),
+  inputHash: Schema.NullOr(Schema.String),
+  intents: Schema.Array(
+    Schema.Struct({
+      callId: Schema.String,
+      tool: Schema.String,
+      outcome: Schema.String,
+      pendingApprovalId: Schema.NullOr(Schema.String),
+    })
+  ),
+  failureKind: Schema.NullOr(Schema.String),
+});
+
 const ProactiveTraceBodySchema = Schema.Struct({
   task: Schema.Literal("proactive"),
   scheduleId: Schema.String,
@@ -118,6 +137,7 @@ const TraceBodySchema = Schema.Union([
   JobTurnTraceBodySchema,
   TriggerTraceBodySchema,
   TriggerCheckTraceBodySchema,
+  StoredScriptRunTraceBodySchema,
 ]);
 
 const traceFields = {
@@ -143,6 +163,11 @@ export const TriggerTurnTraceSchema = Schema.Struct({
 export const TriggerCheckTraceSchema = Schema.Struct({
   ...traceFields,
   ...TriggerCheckTraceBodySchema.fields,
+});
+
+export const StoredScriptRunTraceSchema = Schema.Struct({
+  ...traceFields,
+  ...StoredScriptRunTraceBodySchema.fields,
 });
 
 export const ProactiveTurnTraceSchema = Schema.Struct({
@@ -186,6 +211,7 @@ export const TurnTraceSchema = Schema.Union([
   JobTurnTraceSchema,
   TriggerTurnTraceSchema,
   TriggerCheckTraceSchema,
+  StoredScriptRunTraceSchema,
 ]);
 
 export type ReplyTurnTrace = typeof ReplyTurnTraceSchema.Type;

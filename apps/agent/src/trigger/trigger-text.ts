@@ -51,7 +51,7 @@ const rightNowLinesOf = ({ dryRunMatches, read }: StoredTrigger) => {
 };
 
 export const recordsReadText = (
-  { sources }: StoredTrigger,
+  { sources }: Pick<StoredTrigger, "sources">,
   trackerNames: readonly string[]
 ) =>
   [

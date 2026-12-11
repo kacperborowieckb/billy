@@ -230,10 +230,10 @@ export const callRunnerOf = ({
     if (tool === undefined) {
       return Effect.fail(new ToolFailed({ message: toolNotInTurnReason }));
     }
-    const decision = toolInputGateOf(tool, turnGate)(
-      call.input,
-      call.toolCallId
-    );
+    const decision = toolInputGateOf(
+      { tool, toolName: call.toolName },
+      turnGate
+    )(call.input, call.toolCallId);
     if (decision._tag === "Deny") {
       return reportedDenial(turnGate, call, {
         tool,

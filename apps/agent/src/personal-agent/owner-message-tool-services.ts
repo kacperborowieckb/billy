@@ -18,6 +18,7 @@ import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { Profile } from "../profile/profile.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
+import type { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { StyleLearning } from "../style-writer/style-learning.ts";
 import type { Triggers } from "../trigger/triggers.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
@@ -46,6 +47,7 @@ export interface OwnerMessageToolServices
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
   readonly triggers: Triggers["Service"];
+  readonly storedScripts: StoredScripts["Service"];
   readonly mcp: Omit<
     McpToolServices,
     | "behavior"

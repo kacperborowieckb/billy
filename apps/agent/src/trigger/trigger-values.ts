@@ -1,3 +1,5 @@
+import { lookForStoredScriptToolName } from "../stored-script/stored-script-values.ts";
+
 export const triggerStates = [
   "proposed",
   "active",
@@ -63,6 +65,7 @@ export const watchCardToolNames: ReadonlySet<string> = new Set([
   triggerToolName,
   lookForWatchToolName,
   startWatchToolName,
+  lookForStoredScriptToolName,
 ]);
 
 export const matchedWatchMarker =

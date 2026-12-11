@@ -5,6 +5,7 @@ import { codeCheckedCoverOf, grantCoverOf } from "../approval/covered-call.ts";
 import type { GrantCover } from "../approval/covered-call.ts";
 import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import type { OwnerAsking } from "../approval/draft-approval.ts";
+import type { FrozenVersion } from "../approval/frozen-version.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import type { CoveringGrant } from "../approval/grants.ts";
 import {
@@ -43,6 +44,7 @@ export interface TurnGate {
   readonly askOwner?: OwnerAsking;
   readonly runWithoutOwnerWords?: true | undefined;
   readonly eachLastingChangeWaitsForTap?: boolean;
+  readonly frozenVersion?: FrozenVersion | undefined;
 }
 
 export interface UntappedCall extends UntappedRun {
@@ -135,9 +137,26 @@ const gateOf = (
     : decision;
 };
 
+const outsideFrozenVersionOf = (
+  { frozenVersion }: TurnGate,
+  call: { readonly toolName: string; readonly input: unknown }
+): Extract<SettledGateDecision, { readonly _tag: "Deny" }> | undefined => {
+  const reason = frozenVersion?.refusalOf(call);
+  return reason === undefined
+    ? undefined
+    : { _tag: "Deny", reason, code: "outside_manifest" };
+};
+
 export const toolInputGateOf =
-  (tool: AgentTool, turnGate: TurnGate): ToolInputGate =>
+  (
+    { tool, toolName }: { readonly tool: AgentTool; readonly toolName: string },
+    turnGate: TurnGate
+  ): ToolInputGate =>
   (input, toolCallId) => {
+    const outside = outsideFrozenVersionOf(turnGate, { toolName, input });
+    if (outside !== undefined) {
+      return outside;
+    }
     if (
       toolCallId !== undefined &&
       turnGate.callReview?.isGranted(toolCallId) === true
@@ -198,7 +217,11 @@ const coverOf = (
 ): Effect.Effect<GrantCover> => {
   const decidingValues = decidingValuesOf(call.input);
   if (turnGate.runWithoutOwnerWords === true) {
-    return codeCheckedCoverOf(decidingValues, grant);
+    return codeCheckedCoverOf(
+      decidingValues,
+      grant,
+      turnGate.frozenVersion?.heldArgumentsOf(call) ?? new Set<string>()
+    );
   }
   const ownerWords = Option.getOrUndefined(turnGate.trust.ownerWords());
   return ownerWords === undefined || turnGate.approvalMode !== "AskOwner"
@@ -310,6 +333,10 @@ export const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf(
   decided: DecidedCall
 ) {
   const { tool, call, turnGate } = decided;
+  const outside = outsideFrozenVersionOf(turnGate, call);
+  if (outside !== undefined) {
+    return outside;
+  }
   const observedSource = yield* observedValueSourceOf(
     {
       tool,

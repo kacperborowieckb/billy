@@ -51,7 +51,7 @@ export const noGrantMadeNote =
 const refused = (reason: string) =>
   new ToolFailed({ message: `${reason}. ${noGrantMadeNote}` });
 
-interface GrantableTool {
+export interface GrantableTool {
   readonly entry: McpCatalogEntry;
   readonly declared: McpGrantBounds;
 }
@@ -221,12 +221,12 @@ const lookedUpContainer = Effect.fnUntraced(function* lookedUpContainer(
   } satisfies GrantBound;
 });
 
-interface BoundRequest {
+export interface BoundRequest {
   readonly eventId: string;
   readonly grantable: GrantableTool;
 }
 
-const boundOfChecked = (
+export const boundOfChecked = (
   services: GrantRequestServices,
   { eventId, grantable: { entry, declared } }: BoundRequest,
   checked: CheckedBound

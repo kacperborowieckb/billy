@@ -44,6 +44,10 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   routines: [row("Read")],
   run_script: [row("Read", { sources: { trackerIds: ["a"] }, script: "b" })],
   triggers: [row("Read", { op: "list" }), row("AlwaysAsk", { op: "set_up" })],
+  stored_scripts: [
+    row("Read", { op: "list" }),
+    row("AlwaysAsk", { op: "set_up" }),
+  ],
   find_mcp_tools: [row("Read", { query: "a" })],
   call_mcp_tool: [row("Read", { connection: "a", tool: "b" })],
   connect_mcp_server: [row("AlwaysAsk", { connection: "a" })],
@@ -211,6 +215,7 @@ const localCallsThatAsked = [
   "disconnect_mcp_connection",
   "make_proposal",
   "read_page",
+  "stored_scripts set_up",
   "triggers set_up",
   "undo_receipt_item",
 ];

@@ -71,8 +71,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
   - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
 - A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome.
 - A call of a Scheduled Task Turn that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and its `Adds in 20 s` line is in the Receipt under the message ([Approvals and trust](approvals-and-trust.md#grants), [#909](https://github.com/kacperborowieckb/billy/issues/909)).
-- **Accepted, not built** ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906)):
-  - A new Action, `RunStoredScript`, next to `RunPrompt`, runs a Stored Script with no model call ([Code mode](code-mode.md#stored-scripts)). Its Receipt message and its failure line go to the Primary Channel, and only Quiet Hours hold them.
+- **Stored Script Schedules** ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), [#913](https://github.com/kacperborowieckb/billy/issues/913)): the Action `RunStoredScript`, next to `RunPrompt`, runs a Stored Script with no model call ([Code mode](code-mode.md#stored-scripts)). Only the `start_stored_script` tap sets one, `set_by` is `owner`, and the Schedule tools refuse to change or cancel it. Its Receipt message and its failure line go to the Primary Channel. Quiet Hours hold the whole run.
 
 ## Prompt Origin and start Trust Level
 

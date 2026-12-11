@@ -35,6 +35,7 @@ import {
   snoozeCheckInToolName,
 } from "../routine/routine-tool-names.ts";
 import { snoozeCheckInTool } from "../routine/snooze-check-in-tool.ts";
+import { storedScriptCardTools } from "../stored-script/stored-script-card-tools.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { watchCardTools } from "../trigger/watch-card-tools.ts";
@@ -43,6 +44,7 @@ import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
 import { originBurstOf } from "./origin-burst.ts";
 import { mainConversationTools } from "./owner-message-tools.ts";
+import { storedScriptToolServicesOf } from "./stored-scripts-tool-of.ts";
 import { triggerToolServicesOf } from "./triggers-tool-of.ts";
 
 export interface ApprovalAnswerSettings {
@@ -131,6 +133,17 @@ export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
     ...watchCardTools(
       {
         ...triggerToolServicesOf({
+          ...services,
+          behavior: settings.behavior,
+        }),
+        database: (yield* AgentStorage).database,
+        draftCard: (yield* PendingApprovals).draft,
+      },
+      approval.turnEventId
+    ),
+    ...storedScriptCardTools(
+      {
+        ...storedScriptToolServicesOf({
           ...services,
           behavior: settings.behavior,
         }),

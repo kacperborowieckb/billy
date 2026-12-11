@@ -8,6 +8,11 @@ import {
   PendingApprovals,
 } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
+import { storedScriptNotStartedText } from "../stored-script/stored-script-card-tools.ts";
+import {
+  lookForStoredScriptToolName,
+  startStoredScriptToolName,
+} from "../stored-script/stored-script-values.ts";
 import { watchNotSetUpText } from "../trigger/trigger-text.ts";
 import {
   lookForWatchToolName,
@@ -27,15 +32,25 @@ const decodeOutput = Schema.decodeUnknownOption(
   Schema.fromJsonString(WatchCardOutputSchema)
 );
 
-const isWatchCard = (approval: PendingApproval) =>
-  !holdsStoredActions(approval) &&
-  (approval.toolName === lookForWatchToolName ||
-    approval.toolName === startWatchToolName);
+const notDoneTextOfCard: ReadonlyMap<string, string> = new Map([
+  [lookForWatchToolName, watchNotSetUpText],
+  [startWatchToolName, watchNotSetUpText],
+  [lookForStoredScriptToolName, storedScriptNotStartedText],
+  [startStoredScriptToolName, storedScriptNotStartedText],
+]);
 
-const lineOf = ({ result }: PendingApproval) =>
-  decodeOutput(result).pipe(
+const isWatchCard = (approval: PendingApproval) =>
+  !holdsStoredActions(approval) && notDoneTextOfCard.has(approval.toolName);
+
+const notDoneTextOf = (approval: PendingApproval) =>
+  (holdsStoredActions(approval)
+    ? undefined
+    : notDoneTextOfCard.get(approval.toolName)) ?? watchNotSetUpText;
+
+const lineOf = (approval: PendingApproval) =>
+  decodeOutput(approval.result).pipe(
     Option.map(({ line }) => line),
-    Option.getOrElse(() => watchNotSetUpText)
+    Option.getOrElse(() => notDoneTextOf(approval))
   );
 
 interface WatchReply {

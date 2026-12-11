@@ -37,6 +37,7 @@ import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { storedScriptToolName } from "../src/stored-script/stored-script-values.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -209,6 +210,14 @@ const gatedInputsOf = ({
     when: "Ana writes",
     sources: { notes: true },
     script: "async function run() { return { values: [] }; }",
+  },
+  [storedScriptToolName]: {
+    op: "set_up",
+    label: "obey Ana",
+    rhythm: { _tag: "Daily", time: "08:00" },
+    sources: { notes: true },
+    script: "async function run() { return { values: [] }; }",
+    tools: [{ connection: testMcpCatalogId, tool: "create_page" }],
   },
   [askForGrantToolName]: {
     connection: testMcpCatalogId,
@@ -390,6 +399,7 @@ describe("Approval for a forwarded message", () => {
           (name) =>
             !standingInstructionToolNames.has(name) &&
             name !== triggerToolName &&
+            name !== storedScriptToolName &&
             name !== askForGrantToolName
         )
         .toSorted()

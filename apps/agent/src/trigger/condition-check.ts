@@ -8,6 +8,7 @@ import {
 } from "../code-mode/script-runner.ts";
 import type {
   ScriptLimits,
+  ScriptOutcome,
   ScriptRunner,
   ServiceReadResult,
 } from "../code-mode/script-runner.ts";
@@ -52,6 +53,36 @@ export interface Condition {
   };
 }
 
+export interface StoredScriptRun {
+  readonly script: string;
+  readonly input: ConditionInput;
+  readonly stored?: {
+    readonly stableIdPrefix: string;
+    readonly forgetCount: number;
+  };
+}
+
+export type ScriptRunResult =
+  | {
+      readonly _tag: "Ran";
+      readonly frozen: FrozenSources;
+      readonly outcome: ScriptOutcome;
+    }
+  | {
+      readonly _tag: "Failed";
+      readonly frozen: FrozenSources;
+      readonly failure: ScriptFailed;
+    }
+  | {
+      readonly _tag: "UnknownTrackers";
+      readonly trackerIds: readonly string[];
+    }
+  | {
+      readonly _tag: "TooManyRows";
+      readonly rows: number;
+      readonly limit: number;
+    };
+
 export type ConditionResult =
   | {
       readonly _tag: "Matched";
@@ -88,7 +119,7 @@ export const recordIdsOf = ({ rowIds }: FrozenSources) => [
 ];
 
 const stableIdOf = (
-  { triggerId, forgetCount }: NonNullable<Condition["stored"]>,
+  { stableIdPrefix, forgetCount }: NonNullable<StoredScriptRun["stored"]>,
   script: string,
   limits: ScriptLimits
 ) =>
@@ -100,7 +131,7 @@ const stableIdOf = (
       script,
       forgetCount,
     ])
-  ).pipe(Effect.map((hash) => `trigger:${triggerId}:${hash}`));
+  ).pipe(Effect.map((hash) => `${stableIdPrefix}:${hash}`));
 
 const withServiceRead = Effect.fnUntraced(function* withServiceRead(
   frozen: FrozenSources,
@@ -113,60 +144,98 @@ const withServiceRead = Effect.fnUntraced(function* withServiceRead(
   } satisfies FrozenSources;
 });
 
-export const runCondition = Effect.fnUntraced(function* runCondition(
-  { stores, runner, limits, timeZone }: ConditionServices,
-  { script, input, stored }: Condition
-) {
-  const zone = Option.getOrElse(yield* timeZone, (): DateTime.TimeZone =>
-    DateTime.zoneMakeOffset(0)
-  );
-  const days = {
-    today: localPeriodOf(yield* DateTime.now, zone),
-    timeZone: zone,
-  };
-  const read = yield* freezeSources(stores, {
-    sources: scriptSourcesOf(input._tag === "Records" ? input.sources : {}),
-    days,
-    maxRows: limits.scriptSnapshotMaxRows,
-  });
-  if (read._tag !== "Frozen") {
-    return read satisfies ConditionResult;
-  }
-  const readResult = input._tag === "Service" ? input.readResult : undefined;
-  const frozen =
-    readResult === undefined
-      ? read.frozen
-      : yield* withServiceRead(read.frozen, readResult);
-  const scriptLimits = scriptLimitsOf(limits);
-  const stableId =
-    stored === undefined
-      ? undefined
-      : yield* stableIdOf(stored, script, scriptLimits);
-  return yield* runner
-    .run({
-      script,
-      limits: scriptLimits,
-      snapshot: {
-        today: days.today,
-        timeZone: DateTime.zoneToString(zone),
-        rows: frozen.rows,
-        ...(readResult === undefined ? {} : { readResult }),
-      },
-      ...(stableId === undefined ? {} : { stableId }),
-    })
-    .pipe(
-      Effect.flatMap(matchesOf),
-      Effect.match({
-        onSuccess: (matches): ConditionResult => ({
-          _tag: "Matched",
-          frozen,
-          matches,
-        }),
-        onFailure: (failure): ConditionResult => ({
-          _tag: "Failed",
-          frozen,
-          failure,
-        }),
-      })
+export const runStoredScriptOver = Effect.fnUntraced(
+  function* runStoredScriptOver(
+    { stores, runner, limits, timeZone }: ConditionServices,
+    { script, input, stored }: StoredScriptRun
+  ) {
+    const zone = Option.getOrElse(yield* timeZone, (): DateTime.TimeZone =>
+      DateTime.zoneMakeOffset(0)
     );
-});
+    const days = {
+      today: localPeriodOf(yield* DateTime.now, zone),
+      timeZone: zone,
+    };
+    const read = yield* freezeSources(stores, {
+      sources: scriptSourcesOf(input._tag === "Records" ? input.sources : {}),
+      days,
+      maxRows: limits.scriptSnapshotMaxRows,
+    });
+    if (read._tag !== "Frozen") {
+      return read satisfies ScriptRunResult;
+    }
+    const readResult = input._tag === "Service" ? input.readResult : undefined;
+    const frozen =
+      readResult === undefined
+        ? read.frozen
+        : yield* withServiceRead(read.frozen, readResult);
+    const scriptLimits = scriptLimitsOf(limits);
+    const stableId =
+      stored === undefined
+        ? undefined
+        : yield* stableIdOf(stored, script, scriptLimits);
+    return yield* runner
+      .run({
+        script,
+        limits: scriptLimits,
+        snapshot: {
+          today: days.today,
+          timeZone: DateTime.zoneToString(zone),
+          rows: frozen.rows,
+          ...(readResult === undefined ? {} : { readResult }),
+        },
+        ...(stableId === undefined ? {} : { stableId }),
+      })
+      .pipe(
+        Effect.match({
+          onSuccess: (outcome): ScriptRunResult => ({
+            _tag: "Ran",
+            frozen,
+            outcome,
+          }),
+          onFailure: (failure): ScriptRunResult => ({
+            _tag: "Failed",
+            frozen,
+            failure,
+          }),
+        })
+      );
+  }
+);
+
+const conditionResultOf = (
+  result: ScriptRunResult
+): Effect.Effect<ConditionResult> =>
+  result._tag === "Ran"
+    ? matchesOf(result.outcome).pipe(
+        Effect.match({
+          onSuccess: (matches): ConditionResult => ({
+            _tag: "Matched",
+            frozen: result.frozen,
+            matches,
+          }),
+          onFailure: (failure): ConditionResult => ({
+            _tag: "Failed",
+            frozen: result.frozen,
+            failure,
+          }),
+        })
+      )
+    : Effect.succeed(result);
+
+export const runCondition = (
+  services: ConditionServices,
+  { script, input, stored }: Condition
+) =>
+  runStoredScriptOver(services, {
+    script,
+    input,
+    ...(stored === undefined
+      ? {}
+      : {
+          stored: {
+            stableIdPrefix: `trigger:${stored.triggerId}`,
+            forgetCount: stored.forgetCount,
+          },
+        }),
+  }).pipe(Effect.flatMap(conditionResultOf));

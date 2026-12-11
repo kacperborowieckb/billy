@@ -22,17 +22,24 @@ export const CoachSchema = Schema.Struct({
   _tag: Schema.Literal("Coach"),
 });
 
+export const RunStoredScriptSchema = Schema.Struct({
+  _tag: Schema.Literal("RunStoredScript"),
+  storedScriptId: Schema.String,
+});
+
 export const ScheduleActionSchema = Schema.Union([
   SendTextSchema,
   RunPromptSchema,
   CheckInSchema,
   CoachSchema,
+  RunStoredScriptSchema,
 ]);
 
 export type SendText = typeof SendTextSchema.Type;
 export type RunPrompt = typeof RunPromptSchema.Type;
 export type CheckIn = typeof CheckInSchema.Type;
 export type Coach = typeof CoachSchema.Type;
+export type RunStoredScript = typeof RunStoredScriptSchema.Type;
 export type ScheduleAction = typeof ScheduleActionSchema.Type;
 export type ScheduleActionTag = ScheduleAction["_tag"];
 
@@ -105,11 +112,31 @@ const CoachColumnsSchema = Schema.Struct({
   )
 );
 
+const RunStoredScriptColumnsSchema = Schema.Struct({
+  action: Schema.Literal("run_stored_script"),
+  text: Schema.String,
+}).pipe(
+  Schema.decodeTo(
+    RunStoredScriptSchema,
+    SchemaTransformation.transform({
+      decode: ({ text }) => ({
+        _tag: "RunStoredScript" as const,
+        storedScriptId: text,
+      }),
+      encode: ({ storedScriptId }) => ({
+        action: "run_stored_script" as const,
+        text: storedScriptId,
+      }),
+    })
+  )
+);
+
 const ScheduleActionColumnsSchema = Schema.Union([
   SendTextColumnsSchema,
   RunPromptColumnsSchema,
   CheckInColumnsSchema,
   CoachColumnsSchema,
+  RunStoredScriptColumnsSchema,
 ]);
 
 export const actionOfColumns = Schema.decodeUnknownSync(
@@ -123,6 +150,7 @@ const actionColumns = {
   RunPrompt: "run_prompt",
   CheckIn: "check_in",
   Coach: "coach",
+  RunStoredScript: "run_stored_script",
 } as const satisfies Record<ScheduleActionTag, string>;
 
 export const actionColumnOfTag = (tag: ScheduleActionTag) => actionColumns[tag];
@@ -140,6 +168,9 @@ export const textOfAction = (action: ScheduleAction) => {
     }
     case "Coach": {
       return "";
+    }
+    case "RunStoredScript": {
+      return action.storedScriptId;
     }
     default: {
       return action satisfies never;

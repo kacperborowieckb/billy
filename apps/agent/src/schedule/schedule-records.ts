@@ -14,7 +14,8 @@ const labelsOfAction = (action: ScheduleAction): readonly string[] => {
       return [titleLineOf(action.prompt)];
     }
     case "CheckIn":
-    case "Coach": {
+    case "Coach":
+    case "RunStoredScript": {
       return [];
     }
     default: {

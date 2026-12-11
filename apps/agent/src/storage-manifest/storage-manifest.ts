@@ -8,11 +8,13 @@ import {
 } from "./other-stores.ts";
 import { personalAgentTables } from "./personal-agent-tables.ts";
 import type { StorageEntry } from "./storage-entry.ts";
+import { storedScriptTables } from "./stored-script-tables.ts";
 import { triggerTables } from "./trigger-tables.ts";
 
 export const storageManifest: readonly StorageEntry[] = [
   ...personalAgentTables,
   ...triggerTables,
+  ...storedScriptTables,
   ...mcpHubTables,
   ...directoryTables,
   ...keyPrefixEntries,

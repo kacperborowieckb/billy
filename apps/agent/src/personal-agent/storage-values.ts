@@ -114,6 +114,8 @@ export const turnResults = [
   "trigger_failed",
   "trigger_check_fired",
   "trigger_check_failed",
+  "stored_script_ran",
+  "stored_script_failed",
 ] as const;
 
 export const outcomeKinds = ["reply", "reaction", "silent"] as const;
@@ -125,6 +127,7 @@ export const scheduleActions = [
   "run_prompt",
   "check_in",
   "coach",
+  "run_stored_script",
 ] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;

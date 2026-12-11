@@ -1,5 +1,9 @@
+import { Option } from "effect";
+
 import { askForGrantToolName } from "../../src/approval/ask-for-grant-tool-name.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
+import { storedScriptToolName } from "../../src/stored-script/stored-script-values.ts";
+import { nextLocalMinute } from "../fake-schedule.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
 
@@ -14,6 +18,8 @@ export const fakeCalendarAddPrefix = "calendar add ";
 export const fakeCalendarBatchMessage = "calendar create five events";
 
 export const fakeCalendarAllowPrefix = "always let Billy add Yoga to ";
+
+export const fakeCalendarStoredScriptPrefix = "calendar stored script ";
 
 const allowedWindowWords = " on Tuesdays from 17:00 to 21:00";
 
@@ -114,6 +120,7 @@ const commandOf = (ownerText: string) =>
 export const isFakeCalendarMessage = (ownerText: string) =>
   ownerText === fakeCalendarBatchMessage ||
   ownerText.startsWith(fakeCalendarAllowPrefix) ||
+  ownerText.startsWith(fakeCalendarStoredScriptPrefix) ||
   commandOf(ownerText) !== undefined;
 
 const batchMessage = {
@@ -133,12 +140,71 @@ const batchMessage = {
   })),
 };
 
+const storedScriptOf = (title: string) => `
+async function run() {
+  return {
+    values: [],
+    intents: [{
+      tool: "${callMcpToolToolName}",
+      input: {
+        connection: "${calendarCatalogEntry.catalogId}",
+        tool: "create_event",
+        arguments: ${JSON.stringify(newEventArguments(title))},
+      },
+    }],
+  };
+}`;
+
+const storedScriptMessage = (title: string, systemText: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: "calendar-stored-script",
+      type: "function",
+      function: {
+        name: storedScriptToolName,
+        arguments: JSON.stringify({
+          op: "set_up",
+          label: `Daily ${title}`,
+          rhythm: {
+            _tag: "Daily",
+            time: Option.getOrElse(nextLocalMinute(systemText), () => "").slice(
+              -5
+            ),
+          },
+          script: storedScriptOf(title),
+          tools: [
+            {
+              connection: calendarCatalogEntry.catalogId,
+              tool: "create_event",
+              bounds: {
+                summary: { values: [title] },
+                attendeeEmails: { values: ["ana@example.com"] },
+              },
+            },
+          ],
+        }),
+      },
+    },
+  ],
+});
+
 export const fakeCalendarMessage = (
   ownerText: string,
-  toolResult: string | undefined
+  toolResult: string | undefined,
+  systemText: string
 ) => {
   if (ownerText === fakeCalendarBatchMessage && toolResult === undefined) {
     return batchMessage;
+  }
+  if (ownerText.startsWith(fakeCalendarStoredScriptPrefix)) {
+    return toolResult === undefined
+      ? storedScriptMessage(
+          ownerText.slice(fakeCalendarStoredScriptPrefix.length),
+          systemText
+        )
+      : { role: "assistant", content: `Code answered: ${toolResult}` };
   }
   if (ownerText.startsWith(fakeCalendarAllowPrefix)) {
     return toolResult === undefined

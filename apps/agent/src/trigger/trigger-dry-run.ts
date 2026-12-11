@@ -82,7 +82,7 @@ const pageInputOf = Effect.fnUntraced(function* pageInputOf(
       } as const);
 });
 
-const conditionInputOf = Effect.fnUntraced(function* conditionInputOf(
+export const dryRunInputOf = Effect.fnUntraced(function* dryRunInputOf(
   services: DryRunServices,
   { eventId, sources, read }: DryRun
 ) {
@@ -113,7 +113,7 @@ export const dryRunOf = Effect.fnUntraced(function* dryRunOf(
   services: DryRunServices,
   dryRun: DryRun
 ) {
-  const input = yield* conditionInputOf(services, dryRun);
+  const input = yield* dryRunInputOf(services, dryRun);
   if (input._tag === "Unread") {
     return input satisfies DryRunResult;
   }

@@ -37,6 +37,7 @@ import { UndoMessages } from "../receipt/undo-messages.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
+import { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { Triggers } from "../trigger/triggers.ts";
@@ -123,6 +124,7 @@ export const personalAgentLayer = (
     files,
     inbox,
     Triggers.layer(ownerId).pipe(Layer.provide(inbox)),
+    StoredScripts.layer(ownerId),
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),
     Profile.layer(ownerId).pipe(Layer.provide(journal)),

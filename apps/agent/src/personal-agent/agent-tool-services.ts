@@ -33,6 +33,7 @@ import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { StoredScripts } from "../stored-script/stored-scripts.ts";
 import { styleLearning } from "../style-writer/style-learning.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { Triggers } from "../trigger/triggers.ts";
@@ -184,6 +185,7 @@ export const agentToolServices = Effect.gen(
       devicesButtons: yield* DevicesButtons,
       backgroundJobs: yield* BackgroundJobs,
       triggers: yield* Triggers,
+      storedScripts: yield* StoredScripts,
     };
   }
 );

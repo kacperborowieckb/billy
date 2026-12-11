@@ -53,7 +53,7 @@ Only the refusal limit names them, as `unconfirmed`.
 - `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
 
 - A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Adds in 20 s: <Short line of the call>` (the effect of the Outcome declaration: `Adds`, `Changes`, or `Sends`), with an Undo button that stops the send. Its line changes when the send settles, and the line of a call with a reviewed inverse keeps its Undo button after the send, which then runs the inverse ([Outbox](approvals-and-trust.md#outbox)).
-- Accepted, not built ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md)): in a Stored Script run, code sends the Receipt with its Undo buttons to the Primary Channel with no model call ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+- In a Stored Script run, code sends the Receipt with its Undo buttons to the Primary Channel with no model call ([Code mode](code-mode.md#stored-scripts), [#913](https://github.com/kacperborowieckb/billy/issues/913)).
 - A Trigger Turn and a Scheduled Task Turn send their Receipt under their message, as a message run does. A Job Turn that changed something gets one code message of the job with its Receipt and Undo buttons, held only by Quiet Hours ([Approvals and trust](approvals-and-trust.md#runs-without-owner-words), [Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)).
 
 ### `saved`: a change that Billy made by itself

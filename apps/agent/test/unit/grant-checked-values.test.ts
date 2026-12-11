@@ -92,7 +92,11 @@ const coverOf = (args: Readonly<Record<string, string>>) => {
     return "NoGrant";
   }
   return Effect.runSync(
-    codeCheckedCoverOf(Effect.succeed(mcpDecidingValues(services, call)), grant)
+    codeCheckedCoverOf(
+      Effect.succeed(mcpDecidingValues(services, call)),
+      grant,
+      new Set()
+    )
   );
 };
 
