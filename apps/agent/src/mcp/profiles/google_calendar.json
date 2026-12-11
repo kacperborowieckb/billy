@@ -381,6 +381,33 @@
           }
         }
       },
+      "grantBounds": {
+        "calendarId": {
+          "kind": "container",
+          "label": "calendar"
+        },
+        "startTime": {
+          "kind": "timeWindow",
+          "end": "endTime",
+          "timeZone": "timeZone"
+        },
+        "summary": {
+          "kind": "exactValues",
+          "label": "title"
+        },
+        "attendees": {
+          "kind": "exactValues",
+          "label": "guests",
+          "itemField": "email"
+        },
+        "attendeeEmails": {
+          "kind": "exactValues",
+          "label": "guests"
+        }
+      },
+      "outcome": {
+        "confirmedId": ["id"]
+      },
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "8FL5ZKx54FRY7Jv6lyJZYTxGrCMFhUS-6PhQA4k24PI"

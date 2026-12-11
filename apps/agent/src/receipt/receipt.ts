@@ -227,16 +227,7 @@ const outcomeItemsOfCall = ({
       ? tool.doneItemOf(output.value)
       : undefined;
   const line = named ?? outcomeLineOf(itemCase, change.words, label);
-  return [
-    {
-      case: itemCase,
-      ...meteredItemOf(call),
-      ...line,
-      ...(itemCase === "queued" && label.allowedAlwaysTo !== undefined
-        ? { ownerLine: `${line.ownerLine}, to ${label.allowedAlwaysTo}` }
-        : {}),
-    },
-  ];
+  return [{ case: itemCase, ...meteredItemOf(call), ...line }];
 };
 
 export type TargetLabels = ReadonlyMap<string, TargetLabel>;

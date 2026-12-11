@@ -111,6 +111,7 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
           board: { _tag: "CallArgument", argument: "board" },
         },
       },
+      outcome: { confirmedId: ["id"] },
     },
     {
       name: "remove_card",
@@ -129,8 +130,18 @@ export const testMcpCatalogEntry = (serverUrl: string): McpCatalogEntry => ({
       name: "send_message",
       fingerprint: "CmmaAMyqaaFSRmBvFAxPi6SqOBiHEdT2D1PKTLfqzgY",
       send: { _tag: "Always" },
-      grantTarget: "to",
+      pinnedDefinition: {
+        description: "Send a message to one address",
+        inputSchema: {
+          type: "object",
+          properties: { to: { type: "string" }, text: { type: "string" } },
+          required: ["to", "text"],
+        },
+      },
+      grantBounds: { to: { kind: "exactValues", label: "address" } },
+      outcome: { confirmedId: ["id"], failure: ["error"] },
       summary: "send {text} to {to}",
+      shortSummary: "send {text} to {to}",
     },
     {
       name: "wipe_workspace",

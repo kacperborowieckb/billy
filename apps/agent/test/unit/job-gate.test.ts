@@ -16,10 +16,11 @@ const isSendInput = (value: unknown): value is z.infer<typeof SendInput> =>
 
 const sendGrant = {
   isInput: isSendInput,
-  of: ({ to }: z.infer<typeof SendInput>) => ({
-    kind: "test:send",
-    argument: "to",
-    target: to,
+  of: () => ({
+    kind: "test/send",
+    boundArguments: new Set(["to"]),
+    isCoveredBy: () => Effect.succeed(true),
+    offer: Effect.succeedNone,
   }),
 };
 
@@ -80,8 +81,9 @@ const trustedRunWithOwnerWords: TurnTrust = {
 
 const reviewWithLiveGrant: CallReview = {
   ...alwaysAskReview,
-  isLiveGrant: () => Effect.succeed(true),
-  admitGrant: () => Effect.succeed(true),
+  coveringGrant: () =>
+    Effect.succeedSome({ grantId: "grant-1", words: "to anna" }),
+  admitGrant: () => Effect.void,
 };
 
 const statusesOf = (eachLastingChangeWaitsForTap: boolean) => {

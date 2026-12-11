@@ -4,6 +4,8 @@ import { truncatedNotice } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { mcpOutcomeResultOf } from "./mcp-grant-bounds.ts";
+import type { McpOutcome } from "./mcp-grant-bounds.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { resultIdsOutput } from "./mcp-result-ids.ts";
 import { reconnectInstruction } from "./mcp-tool-services.ts";
@@ -101,3 +103,26 @@ export const outputOf = (source: OutputSource): McpCallOutput => ({
   ...outcomeOutputOf(source),
   ...(source.boundedRead ? { boundedRead: true as const } : {}),
 });
+
+export const unconfirmedChangeNotice =
+  "The service gave no result that code can confirm, so code cannot say that this change is done. Tell the Owner that it is not confirmed. Never say that it is done.";
+
+export interface CheckedOutput {
+  readonly output: McpCallOutput;
+  readonly outcome: McpCallOutcome;
+  readonly declaration: McpOutcome | undefined;
+  readonly untappedChange: boolean;
+}
+
+export const checkedOutputOf = ({
+  output,
+  outcome,
+  declaration,
+  untappedChange,
+}: CheckedOutput): McpCallOutput =>
+  !untappedChange ||
+  output.status !== "done" ||
+  outcome._tag !== "Result" ||
+  mcpOutcomeResultOf(declaration, outcome) === "confirmed"
+    ? output
+    : { ...output, unconfirmed: true, notice: unconfirmedChangeNotice };

@@ -18,6 +18,7 @@ import { mcpReceiptReport } from "./mcp-call-output.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { reportedOutcome, requestReconnect } from "./mcp-call-reconnect.ts";
 import {
+  checkedOutputOf,
   definitionChangedNotice,
   outputOf,
   statusOf,
@@ -59,6 +60,8 @@ import { storedMcpCallInputOf } from "./stored-mcp-call-input.ts";
 type ModelCallInput = typeof CallMcpToolInput.Type;
 
 type CallInput = ChosenMcpCall<ModelCallInput>;
+
+const changingClasses: ReadonlySet<string> = new Set(["Undoable", "Lasting"]);
 
 export const approvedToolUnconfirmedReason =
   "Code cannot confirm that the tool is the same as at the Approval request, so the call was not made";
@@ -382,12 +385,19 @@ export const callMcpToolTool = (
                   round: (answered?.question.round ?? 0) + 1,
                 });
           }
-          const output = outputOf({
-            entry,
-            tool: input.tool,
+          const output = checkedOutputOf({
+            output: outputOf({
+              entry,
+              tool: input.tool,
+              outcome,
+              limit: services.behavior.mcpResultMaxCharacters,
+              boundedRead,
+            }),
             outcome,
-            limit: services.behavior.mcpResultMaxCharacters,
-            boundedRead,
+            declaration: mcpCatalogToolOf(entry, input.tool)?.outcome,
+            untappedChange:
+              ownerApproval === undefined &&
+              changingClasses.has(mcpCallClass(services, input)),
           });
           yield* rememberResultIds(services, input, output);
           yield* keepServiceChangeUndo(services, {

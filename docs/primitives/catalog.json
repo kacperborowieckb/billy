@@ -684,8 +684,8 @@
     {
       "id": "approval",
       "purpose": [
-        "A Grant (Standing Permission) lets one kind of send to one target run with no tap when the other values are in the Owner words. Only the button Always for <target> on a card makes one. list_grants shows them, and only Grants.revoke, from a button of the Owner, ends one. Grants.listLive and Grants.revoke serve the chat list and the app screen.",
-        "The Outbox holds a send that a Grant covers for 20 s with an Undo button, then the alarm sends it exactly once (sending first, the call outside the transaction, then the result).",
+        "A Grant (Standing Permission) lets one kind of typed effect (catalog id and tool) run with no tap inside its Grant bounds (exact values, number range, container, time window in the Owner's time zone) when the other values are in the Owner words. The Reviewed Profile declares the bounds and an Outcome declaration (mcp-grant-bounds.ts); approval/grant-bound.ts checks the bounds and writes their words. Only the button Always for <bounds> on a card makes one, with the exact values of that call. list_grants shows them, and only Grants.revoke, from a button of the Owner, ends one. Grants.listLive and Grants.revoke serve the chat list and the app screen.",
+        "The Outbox holds a call that a Grant covers, Undoable or Lasting, for 20 s with an Undo button, then the alarm sends it exactly once (sending first, the call outside the transaction, then the result). It gives sent only from a result that matches the Outcome declaration of the tool.",
         "The call class of a tool call (Read, Undoable, Lasting, AlwaysAsk, or Blocked), its Owner tap, and the gate (decision 0101).",
         "Every agent tool declares a call class, and an optional function from its input can only raise it; it can also declare an Owner tap (BeforeEveryRun, the default of AlwaysAsk, or InTheRun).",
         "callClassOf derives one call class for each call (Read, Undoable, Lasting, AlwaysAsk, or Blocked) from the declarations of its tool and, for a service write, from the Reviewed Profile; the Trace records it and the gate does not read it.",

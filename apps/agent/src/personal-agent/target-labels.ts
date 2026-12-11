@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { Outbox } from "../approval/outbox.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
@@ -24,8 +24,16 @@ export const targetLabelsOfSteps = Effect.fnUntraced(
     const calls = steps.flatMap((message) =>
       assistantPartsOf(message).filter(isToolCall)
     );
+    const granted = yield* progress.grantedCallsFor(eventId);
     for (const { toolCallId, toolName, input } of calls) {
-      const targetLabelOf = toolNamed(tools, toolName)?.targetLabelOf;
+      const tool = toolNamed(tools, toolName);
+      if (tool !== undefined && granted.has(toolCallId)) {
+        const shortLine = yield* tool.shortLineOf(input);
+        if (Option.isSome(shortLine)) {
+          labels.set(toolCallId, { ran: redact(shortLine.value) });
+        }
+      }
+      const targetLabelOf = tool?.targetLabelOf;
       if (targetLabelOf === undefined || labels.has(toolCallId)) {
         continue;
       }
@@ -33,12 +41,6 @@ export const targetLabelsOfSteps = Effect.fnUntraced(
       if (notRun !== undefined) {
         labels.set(toolCallId, { notRun: redact(notRun) });
       }
-    }
-    for (const [callId, target] of yield* progress.grantedCallsFor(eventId)) {
-      labels.set(callId, {
-        ...labels.get(callId),
-        allowedAlwaysTo: redact(target),
-      });
     }
     for (const [
       callId,

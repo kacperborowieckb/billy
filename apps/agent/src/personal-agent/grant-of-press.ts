@@ -1,5 +1,6 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
+import { decodeGrantBounds } from "../approval/grant-bound.ts";
 import { Grants } from "../approval/grants.ts";
 import { meteredCallOf } from "../approval/metered-call.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
@@ -11,8 +12,13 @@ export const storeGrantOf = Effect.fnUntraced(function* storeGrantOf(
   if (
     approval.kind !== "approval" ||
     approval.grantKind === null ||
-    approval.grantTarget === null
+    approval.grantTarget === null ||
+    approval.grantBounds === null
   ) {
+    return;
+  }
+  const bounds = decodeGrantBounds(approval.grantBounds);
+  if (Option.isNone(bounds)) {
     return;
   }
   const grants = yield* Grants;
@@ -24,8 +30,11 @@ export const storeGrantOf = Effect.fnUntraced(function* storeGrantOf(
   yield* grants.store({
     eventId,
     pendingApprovalId: approval.pendingApprovalId,
-    kind: approval.grantKind,
-    target: approval.grantTarget,
+    offer: {
+      kind: approval.grantKind,
+      bounds: bounds.value,
+      words: approval.grantTarget,
+    },
     catalogId: connection,
     tool,
   });

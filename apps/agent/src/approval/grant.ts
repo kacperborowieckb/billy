@@ -1,24 +1,26 @@
-export interface CallGrant {
+import type { Effect, Option } from "effect";
+
+import type { GrantBounds } from "./grant-bound.ts";
+
+export interface GrantOffer {
   readonly kind: string;
-  readonly argument: string;
-  readonly target: string;
+  readonly bounds: GrantBounds;
+  readonly words: string;
 }
 
-const maxGrantTargetLength = 64;
+export interface CallGrant {
+  readonly kind: string;
+  readonly boundArguments: ReadonlySet<string>;
+  readonly isCoveredBy: (bounds: GrantBounds) => Effect.Effect<boolean>;
+  readonly offer: Effect.Effect<Option.Option<GrantOffer>>;
+}
 
 export const grantKindOf = (catalogId: string, tool: string) =>
-  `${catalogId}/${tool}/send`;
+  `${catalogId}/${tool}`;
 
 export const calledToolOfGrantKind = (kind: string) => {
-  const [catalogId = "", ...rest] = kind.split("/");
-  return { catalogId, tool: rest.slice(0, -1).join("/") };
-};
-
-export const grantTargetOf = (value: unknown): string | undefined => {
-  const single = Array.isArray(value) && value.length === 1 ? value[0] : value;
-  return typeof single === "string" &&
-    single.trim() !== "" &&
-    single.length <= maxGrantTargetLength
-    ? single
-    : undefined;
+  const separator = kind.indexOf("/");
+  return separator === -1
+    ? { catalogId: kind, tool: "" }
+    : { catalogId: kind.slice(0, separator), tool: kind.slice(separator + 1) };
 };

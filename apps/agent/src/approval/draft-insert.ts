@@ -16,7 +16,8 @@ import { encodeAnswerLabels } from "./approval-summary.ts";
 import type { AnswerLabels } from "./approval-summary.ts";
 import type { CallClass } from "./call-class.ts";
 import { isCheckInCard } from "./check-in-card.ts";
-import type { CallGrant } from "./grant.ts";
+import { encodeGrantBounds } from "./grant-bound.ts";
+import type { GrantOffer } from "./grant.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
 import { encodeProposalOffer } from "./proposal.ts";
 import type { ProposalOffer } from "./proposal.ts";
@@ -49,7 +50,7 @@ export interface CallDraftRequest extends SharedDraftRequest {
   readonly targetFingerprint?: string | undefined;
   readonly serverQuestion?: ServerQuestion | undefined;
   readonly forgetPlan?: true | undefined;
-  readonly grant?: Pick<CallGrant, "kind" | "target"> | undefined;
+  readonly grant?: GrantOffer | undefined;
 }
 
 export interface ProposalDraftRequest extends SharedDraftRequest {
@@ -128,7 +129,11 @@ const kindColumnsOf = (request: DraftRequest) => {
     targetFingerprint: request.targetFingerprint ?? null,
     callClass: request.callClass,
     grantKind: request.grant?.kind ?? null,
-    grantTarget: request.grant?.target ?? null,
+    grantTarget: request.grant?.words ?? null,
+    grantBounds:
+      request.grant === undefined
+        ? null
+        : encodeGrantBounds(request.grant.bounds),
   } as const;
 };
 

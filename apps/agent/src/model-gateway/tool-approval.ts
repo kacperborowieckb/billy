@@ -5,6 +5,7 @@ import { grantCoverOf } from "../approval/covered-call.ts";
 import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import type { OwnerAsking } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
+import type { CoveringGrant } from "../approval/grants.ts";
 import {
   askedForEachLastingChange,
   decisionAfterReview,
@@ -75,11 +76,14 @@ export interface CallReview {
     source: ValueSource
   ) => Effect.Effect<Option.Option<string>>;
   readonly outsideChanges: Effect.Effect<ReadonlySet<string>>;
-  readonly isLiveGrant: (grant: CallGrant) => Effect.Effect<boolean>;
+  readonly coveringGrant: (
+    call: ReviewedCall,
+    grant: CallGrant
+  ) => Effect.Effect<Option.Option<CoveringGrant>>;
   readonly admitGrant: (
     toolCallId: string,
-    grant: CallGrant
-  ) => Effect.Effect<boolean>;
+    covering: CoveringGrant
+  ) => Effect.Effect<void>;
   readonly isGranted: (toolCallId: string) => boolean;
 }
 
@@ -90,8 +94,8 @@ export const alwaysAskReview: CallReview = {
   changeLimitReached: Effect.succeed(false),
   admitUndoableChange: () => Effect.succeedNone,
   outsideChanges: Effect.succeed(new Set<string>()),
-  isLiveGrant: () => Effect.succeed(false),
-  admitGrant: () => Effect.succeed(false),
+  coveringGrant: () => Effect.succeedNone,
+  admitGrant: () => Effect.void,
   isGranted: () => false,
 };
 
@@ -181,15 +185,11 @@ const notAdmitted: GrantOutcome = { _tag: "NotAdmitted" };
 
 const admitted = (
   { call, callReview }: DecidedCall,
-  grant: CallGrant
+  covering: CoveringGrant
 ): Effect.Effect<GrantOutcome> =>
   callReview
-    .admitGrant(call.toolCallId, grant)
-    .pipe(
-      Effect.map((isAdmitted) =>
-        isAdmitted ? { _tag: "Admitted" } : notAdmitted
-      )
-    );
+    .admitGrant(call.toolCallId, covering)
+    .pipe(Effect.as<GrantOutcome>({ _tag: "Admitted" }));
 
 const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
   decided: DecidedCall
@@ -214,15 +214,19 @@ const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
     grant,
     ownerWords
   );
-  if (cover === "NotCovered" || !(yield* callReview.isLiveGrant(grant))) {
+  if (cover === "NotCovered") {
+    return notAdmitted;
+  }
+  const covering = yield* callReview.coveringGrant(call, grant);
+  if (Option.isNone(covering)) {
     return notAdmitted;
   }
   if (cover === "Covered") {
-    return yield* admitted(decided, grant);
+    return yield* admitted(decided, covering.value);
   }
   const verdict = yield* callReview.grantTextVerdictOf(call);
   if (verdict._tag === "Allow") {
-    return yield* admitted(decided, grant);
+    return yield* admitted(decided, covering.value);
   }
   return verdict.reason === undefined
     ? notAdmitted
