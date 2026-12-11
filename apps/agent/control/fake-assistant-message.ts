@@ -108,6 +108,11 @@ const fakeScheduledTaskTurnMessage = (
   if (isFakeIdentityMessage(prompt)) {
     return fakeIdentityMessage(prompt, toolResult, systemText);
   }
+  if (isFakeCalendarMessage(prompt)) {
+    return toolResult === undefined
+      ? fakeCalendarMessage(prompt, toolResult)
+      : fakeScheduledTaskMessage(prompt);
+  }
   return prompt.startsWith(fakeWebSearchPrefix)
     ? fakeWebSearchMessage(prompt, toolResult)
     : fakeScheduledTaskMessage(prompt);
