@@ -830,7 +830,8 @@
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0112-composed-reads.md"
       ]
     },
     {
@@ -946,7 +947,8 @@
         "docs/areas/approvals-and-trust.md",
         "docs/areas/conversation-and-turns.md",
         "docs/areas/mcp-connections.md",
-        "docs/decisions/0110-web-search-ships-exa.md"
+        "docs/decisions/0110-web-search-ships-exa.md",
+        "docs/decisions/0112-composed-reads.md"
       ]
     },
     {
@@ -965,7 +967,8 @@
         "docs/areas/mcp-connections.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/conversation-and-turns.md",
-        "docs/decisions/0111-page-read-and-found-url.md"
+        "docs/decisions/0111-page-read-and-found-url.md",
+        "docs/decisions/0112-composed-reads.md"
       ]
     },
     {
@@ -1377,7 +1380,8 @@
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0112-composed-reads.md"
       ]
     },
     {

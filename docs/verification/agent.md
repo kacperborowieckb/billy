@@ -142,6 +142,15 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
   - On 2026-12-09, with the owner's approval at k = 3 on `primary`, 1 of 5 cases passed pass^3 (`script-polish-compare-groups`), for 0.26 USD. Each Script that ran gave the correct number. The model often did not call `run_script`: for Files it used `find_files` and `read_file`, and for "no data" it used `search_notes` and `routines`. The write-up is on #748.
   - After that run, the rubric of `script-tracker-median` accepts the count and the period of the nights. The rubric of `script-refusal-no-tracker` does not need the word "Billy".
 - Real Instance: control CLI proof of a question, a refusal, the "how" follow-up, and one Intent that makes a card.
+- Script reads (planned, [decision 0112](../decisions/0112-composed-reads.md), tickets of [#886](https://github.com/kacperborowieckb/billy/issues/886)). The highest risk is a gate bypass: a Script read runs a call that the same model call could not run.
+  - Gate: Worker tests with a recorded MCP server and a fake Web Search and Browser Run binding, one test for each branch (run, bounded read, Found URL, `needs_owner`, `refused`). Each asserts the calls that the MCP Hub and the bindings got, and that no Pending Approval exists.
+  - One gate path: a Script read and the same model call give the same gate decision for the same input and run state.
+  - Taint: a run with an outside result is `untrusted`, `readOutsideText` is set before the next Script read of the same run, and the Source Connections match the reads (none for a bounded read).
+  - Usage, Journal, and Trace: Worker tests read the rows, and a test proves that the Trace holds no result text. `test/storage-manifest.test.ts` passes with no new entry.
+  - Wall time: with a fake slow read, a run in a Turn waits past `scriptWallMillis` and stops at the Turn deadline, and a Trigger check stops at `scriptWallMillis`.
+  - Job Turn: a Job Turn runs a Script with `api.call`.
+  - `subrequest_limit` with `api.call` is proved only on the deployed dev Worker.
+  - Real Instance: control CLI proof on a connected Notion ("Which Notion pages have no summary?") and on Web Search (search, then read the top pages). Smoke Eval Cases (4 to 6, recorded tools): the Notion question, search then read, an injected instruction in a Notion page, and the `needs_owner` path. State the run plan and the cost before a paid run.
 
 ## Background Jobs
 
