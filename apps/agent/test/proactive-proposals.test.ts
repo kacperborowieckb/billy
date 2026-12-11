@@ -13,6 +13,7 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -620,6 +621,63 @@ const offeringDropOrKeep = (noteId: string) => [
   dropOrKeep(noteId),
   { say: proposalText },
 ];
+
+const mutedOpenLoopIdsOf = async (ownerId: string) => {
+  const mutes = await inAgent(
+    ownerId,
+    OwnerPreferences.pipe(
+      Effect.flatMap((preferences) => preferences.proactiveMutes)
+    )
+  );
+  return mutes.openLoopIds;
+};
+
+describe("an Owner message after a tap on a Proposal", multiTurnTimeout, () => {
+  it.each([
+    {
+      name: "a Choice with an action",
+      userId: 7630,
+      data: "choose0",
+      outcome: "acted",
+    },
+    {
+      name: "a Choice with no action",
+      userId: 7631,
+      data: "choose1",
+      outcome: "replied",
+    },
+  ])(
+    "connects after $name, mutes the Open Loops of the Proactive Message, and keeps $outcome",
+    async ({ userId, data, outcome }) => {
+      const { ownerId, noteId, proposal } = await briefOffering(
+        userId,
+        offeringDropOrKeep
+      );
+      scriptModel([{ say: "It is done." }]);
+      await press(
+        userId,
+        `${data}:${proposal.pending_approval_id}`,
+        Number(proposal.channel_message_id)
+      );
+      await handledPresses(ownerId, 1);
+      scriptModel([
+        { callTool: muteProactiveMessageToolName, input: { action: "mute" } },
+        { say: "I will do this less." },
+      ]);
+
+      await say(userId, "less of this", fakeTelegram.sent.length);
+
+      await vi.waitFor(async () =>
+        expect(await mutedOpenLoopIdsOf(ownerId)).toEqual([noteId])
+      );
+      expect(
+        JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
+      ).toContain("follows a Proactive Message");
+      expect(await outcomesJournaled(ownerId)).toEqual([outcome]);
+      expect(outcomeMetrics()).toEqual([outcome]);
+    }
+  );
+});
 
 describe("make_proposal in a Proactive Turn", multiTurnTimeout, () => {
   it.each([{ name: "the Brief", userId: 7610, fire: fireBrief }])(

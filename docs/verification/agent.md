@@ -1967,6 +1967,7 @@ Decision [0065](../decisions/archive/0065-side-sessions-offer-choices.md), issue
 - In a Brief that read an MCP result, a write is drafted as an `untrusted` Proposal with no review. The server gets only the read.
 - The Brief and a Follow-up offer two Choices with `make_proposal`: the message carries one button for each, the origin names the run and the Proactive Message, and nothing changes before a tap.
 - A tap on a Choice with an action records `acted`. A tap on a Choice with no action and a tap on Reject record `replied`.
+- After a tap on a Choice, with an action or with no action, the next Owner message connects to the Proactive Message. `mute_proactive_message` with no target mutes its Open Loops, and the Outcome of the tap stays.
 - A Brief offers a `call_mcp_tool` action: the server gets no call before the tap and one call after it, also after a second tap.
 - A Brief offers a Schedule for an Open Loop: after the tap it is a follow-up that the agent set, and with `ownerAskedForSchedule` it is a Schedule of the Owner. The line says follow-up only for the first one.
 - The Proposals of `make_proposal` and the MCP writes share one limit, in each order.

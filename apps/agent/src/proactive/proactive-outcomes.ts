@@ -69,7 +69,6 @@ export const makeProactiveOutcomes = (
       .limit(1);
     if (
       latest === undefined ||
-      latest.outcome !== null ||
       latest.connectedEventId !== null ||
       latest.windowEndsAt === null ||
       DateTime.isGreaterThan(now, DateTime.makeUnsafe(latest.windowEndsAt))
@@ -82,8 +81,7 @@ export const makeProactiveOutcomes = (
       .where(
         and(
           eq(proactiveMessages.eventId, latest.eventId),
-          isNull(proactiveMessages.connectedEventId),
-          isNull(proactiveMessages.outcome)
+          isNull(proactiveMessages.connectedEventId)
         )
       );
   });
