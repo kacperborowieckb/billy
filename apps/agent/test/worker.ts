@@ -238,6 +238,9 @@ export class PersonalAgent extends LivePersonalAgent {
     get jobTimeLimitMillis() {
       return fakeJobLimits.jobTimeLimitMillis;
     },
+    get jobTurnTimeLimitMillis() {
+      return fakeJobLimits.jobTurnTimeLimitMillis;
+    },
     get turnTimeLimitMillis() {
       return fakeModelLimits.turnTimeLimitMillis;
     },

@@ -140,7 +140,7 @@ const runModel = Effect.fnUntraced(function* runModel(
         ],
         toolHost: host,
         stepLimit: request.stepLimit - earlier.length,
-        deadlineAtMillis: startedAt + request.timeLimitMillis,
+        deadlineAtMillis: request.deadlineAtMillis,
       })
       .pipe(
         Effect.map((reply) => ({ _tag: "Replied", reply }) as const),
