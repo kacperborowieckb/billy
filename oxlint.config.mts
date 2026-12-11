@@ -13,6 +13,7 @@ export default defineConfig({
   ],
   rules: {
     "max-params": ["error", { max: 3 }],
+    "unicorn/prefer-set-has": "off",
   },
   overrides: [
     {
