@@ -91,6 +91,18 @@ const mcpPartOf = ({
     status === undefined ? "" : ` -> ${status}`,
   ].join("");
 
+const countedInFirstOrder = (names: readonly string[]) =>
+  [...Map.groupBy(names, (name) => name)].map(
+    ([name, { length }]) => `${name} x${length}`
+  );
+
+const renderScriptReads = (scriptReadTools: readonly string[] | undefined) =>
+  scriptReadTools === undefined
+    ? []
+    : [
+        `      script reads: ${countedInFirstOrder(scriptReadTools).join(", ")}`,
+      ];
+
 const renderToolCall = (call: ToolCallSkeleton) =>
   [
     `    ${call.name}${mcpPartOf(call)}${call.callClass === undefined ? "" : ` [class ${call.callClass}]`}${call.failed ? " FAILED" : ""}${call.waitsForApproval === true ? " WAITS FOR APPROVAL" : ""}`,
@@ -98,6 +110,7 @@ const renderToolCall = (call: ToolCallSkeleton) =>
       ({ argument, role, source }) =>
         `      value ${argument} (${role}): ${source}`
     ),
+    ...renderScriptReads(call.scriptReadTools),
     ...(call.notice === undefined ? [] : [`      notice: ${call.notice}`]),
     ...(call.failure === undefined ? [] : [`      failure: ${call.failure}`]),
     ...(call.invalidFields ?? []).map(
