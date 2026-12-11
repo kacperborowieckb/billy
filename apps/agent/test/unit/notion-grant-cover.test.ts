@@ -90,14 +90,11 @@ const grantCheckOf = (call: NotionCall, parentOfPage?: string) => {
   return {
     isCoveredBy: (bounds: GrantBounds) =>
       Effect.runSync(grant.isCoveredBy(bounds)),
-    cover: Effect.runSync(codeCheckedCoverOf(Effect.succeed(deciding), grant)),
+    cover: Effect.runSync(
+      codeCheckedCoverOf(Effect.succeed(deciding), grant, new Set())
+    ),
     coverWhenContentIsHeld: Effect.runSync(
-      codeCheckedCoverOf(
-        Effect.succeed(
-          deciding.filter(({ argument }) => !contentArguments.has(argument))
-        ),
-        grant
-      )
+      codeCheckedCoverOf(Effect.succeed(deciding), grant, contentArguments)
     ),
   };
 };

@@ -209,12 +209,12 @@ export const storedScriptRunsUnderTheGrant = Effect.fnUntraced(
     yield* expectText(
       "covered create of a Stored Script run",
       ran,
-      "Sends in 20 s: "
+      "Adds in 20 s: "
     );
     yield* expectText(
       "covered create of a Stored Script run sent",
       yield* owner.nextEdit("Outbox send of the Stored Script create"),
-      "Sent: "
+      "Added: "
     );
     yield* flowCheck(
       "covered create of a Stored Script run sent once",

@@ -3,7 +3,7 @@ import { Effect, Predicate, Result, Schema } from "effect";
 import type { FrozenVersion } from "../approval/frozen-version.ts";
 import { grantBoundsWords } from "../approval/grant-bound-words.ts";
 import { GrantBoundSchema, isInsideBounds } from "../approval/grant-bound.ts";
-import type { BoundContext, GrantBound } from "../approval/grant-bound.ts";
+import type { BoundContext } from "../approval/grant-bound.ts";
 import {
   confiningBoundsOf,
   RequestedBoundSchema,
@@ -169,14 +169,8 @@ const manifestToolOfCall = (
         isSameTool(tool, { connection: call.connection ?? "", tool: call.tool })
       );
 
-const heldArgumentsOfBounds = (bounds: readonly GrantBound[]) =>
-  new Set(
-    bounds.flatMap((bound) =>
-      bound._tag === "ExactValues" || bound._tag === "Container"
-        ? [`arguments.${bound.argument}`]
-        : []
-    )
-  );
+const argumentsOfCall = ({ args }: IntentCall) =>
+  new Set(Object.keys(args).map((name) => `arguments.${name}`));
 
 export const manifestFrozenVersion = (
   manifest: ScriptManifest,
@@ -197,10 +191,10 @@ export const manifestFrozenVersion = (
         ? outsideManifestReason(intentCallOf(toolName, input)?.tool ?? toolName)
         : undefined,
     heldArgumentsOf: ({ toolName, input }) => {
-      const tool = insideOf(toolName, input);
-      return tool === undefined
+      const call = intentCallOf(toolName, input);
+      return call === undefined || insideOf(toolName, input) === undefined
         ? new Set<string>()
-        : heldArgumentsOfBounds(tool.bounds);
+        : argumentsOfCall(call);
     },
   };
 };

@@ -413,7 +413,7 @@ describe("a Grant in a Stored Script run", timeout, () => {
 
     const covered = await runDueStoredScript(ownerId);
 
-    expect(covered).toMatch(/Sends in 20 s: /u);
+    expect(covered).toMatch(/Adds in 20 s: /u);
     const [send, ...otherSends] = await outboxOf(ownerId);
     expect(otherSends).toEqual([]);
     expect(JSON.parse(send?.arguments ?? "{}")).toMatchObject({

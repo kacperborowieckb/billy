@@ -29,6 +29,8 @@ export const runServicesOf = Effect.fnUntraced(function* runServicesOf(
   return { services, mcp: mcpToolServicesOf(services) };
 });
 
+export type RunServices = Effect.Success<ReturnType<typeof runServicesOf>>;
+
 export const boundContextOf = Effect.fnUntraced(function* boundContextOf(
   behavior: BehaviorConfig
 ) {
@@ -47,10 +49,10 @@ export interface StoredIntentRun {
 }
 
 export const runStoredIntents = Effect.fnUntraced(function* runStoredIntents(
+  { services, mcp }: RunServices,
   { behavior, eventId, frozen, manifest, sourceConnections }: StoredIntentRun,
   intents: readonly Intent[]
 ) {
-  const { services, mcp } = yield* runServicesOf(behavior);
   const tools = {
     [callMcpToolToolName]: callMcpToolTool(mcp, eventId, "SideSession"),
   };

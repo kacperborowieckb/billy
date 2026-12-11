@@ -26,8 +26,6 @@ import type { SideSession } from "../personal-agent/turn-session.ts";
 import { quietHoursEnd } from "../proactive/proactive-gate.ts";
 import { everyChange, receiptOf, undoableCallsOf } from "../receipt/receipt.ts";
 import type { RunStoredScript } from "../schedule/schedule-action.ts";
-import { Redactor } from "../tracing/redactor.ts";
-import { TurnTraces } from "../tracing/turn-trace.ts";
 import {
   recordIdsOf,
   runStoredScriptOver,
@@ -44,12 +42,15 @@ import {
   runServicesOf,
   runStoredIntents,
 } from "./stored-script-intents.ts";
+import type { RunServices } from "./stored-script-intents.ts";
 import {
   costLimitSkipText,
   ranText,
   runFailedText,
 } from "./stored-script-text.ts";
 import type { StoredScriptRunFailure } from "./stored-script-text.ts";
+import { recordRunTrace } from "./stored-script-trace.ts";
+import type { TracedIntent } from "./stored-script-trace.ts";
 import { StoredScripts } from "./stored-scripts.ts";
 import type { StoredScript } from "./stored-scripts.ts";
 
@@ -103,50 +104,12 @@ const deliver = Effect.fnUntraced(function* deliver({
   yield* (yield* Inbox).markDone([event]);
 });
 
-interface TracedRun {
-  readonly script: StoredScript;
-  readonly eventId: string;
-  readonly frozen: FrozenSources | undefined;
-  readonly intents: readonly {
-    readonly callId: string;
-    readonly tool: string;
-    readonly outcome: string;
-    readonly pendingApprovalId: string | null;
-  }[];
-  readonly failure: StoredScriptRunFailure | undefined;
-}
-
-const recordRunTrace = Effect.fnUntraced(function* recordRunTrace({
-  script,
-  eventId,
-  frozen,
-  intents,
-  failure,
-}: TracedRun) {
-  const redactor = yield* Redactor;
-  const read = serviceReadOf(script.read);
-  yield* (yield* TurnTraces).record({
-    eventId,
-    task: "stored_script_run",
-    result:
-      failure === undefined ? "stored_script_ran" : "stored_script_failed",
-    storedScriptId: script.storedScriptId,
-    version: script.version,
-    script: redactor.redact(script.script),
-    ...(read === undefined ? {} : { read: `${read.connection} ${read.tool}` }),
-    rowIds: frozen === undefined ? [] : recordIdsOf(frozen),
-    inputHash: frozen?.snapshotHash ?? null,
-    intents,
-    failureKind: failure ?? null,
-  });
-});
-
 const endWith = Effect.fnUntraced(function* endWith(
   run: StoredScriptRun,
   outcome: {
     readonly failure: StoredScriptRunFailure | undefined;
     readonly frozen: FrozenSources | undefined;
-    readonly intents?: TracedRun["intents"];
+    readonly intents?: readonly TracedIntent[];
   }
 ) {
   const scripts = yield* StoredScripts;
@@ -234,6 +197,7 @@ interface IntentRunContext {
   readonly run: StoredScriptRun;
   readonly frozen: FrozenSources;
   readonly manifest: ScriptManifest;
+  readonly runServices: RunServices;
 }
 
 const runChanges = Effect.fnUntraced(function* runChanges(
@@ -245,6 +209,7 @@ const runChanges = Effect.fnUntraced(function* runChanges(
   const progress = yield* TurnProgress;
   const read = serviceReadOf(run.script.read);
   const { ran, drafts, tools, trustLevel } = yield* runStoredIntents(
+    context.runServices,
     {
       behavior: run.behavior,
       eventId,
@@ -311,7 +276,8 @@ const recordReads = Effect.fnUntraced(function* recordReads(
 
 const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   const { behavior, event, script } = run;
-  const { services, mcp } = yield* runServicesOf(behavior);
+  const runServices = yield* runServicesOf(behavior);
+  const { services, mcp } = runServices;
   const input = yield* conditionInputOf(mcp, run);
   if (input._tag === "Unread") {
     return yield* failedRun(run, "read_failed", undefined);
@@ -350,7 +316,12 @@ const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   if (intents.length > behavior.maxIntentsPerRun) {
     return yield* failedRun(run, "too_many_intents", result.frozen);
   }
-  const context = { run, frozen: result.frozen, manifest: script.manifest };
+  const context = {
+    run,
+    frozen: result.frozen,
+    manifest: script.manifest,
+    runServices,
+  };
   const bounds = yield* boundContextOf(behavior);
   if (firstIntentOutside(script.manifest, bounds, intents) !== undefined) {
     return yield* failedRun(run, "outside_manifest", result.frozen);

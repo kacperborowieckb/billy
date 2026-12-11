@@ -92,7 +92,7 @@ describe("the frozen version of a Stored Script", () => {
     ).toBeDefined();
   });
 
-  it("holds the exact and container values, not the time range", () => {
+  it("holds each value of an Intent inside the manifest, which the approved Script computes, and none outside it", () => {
     expect(
       [
         ...frozen.heldArgumentsOf({
@@ -100,7 +100,12 @@ describe("the frozen version of a Stored Script", () => {
           input: intentOf(inside).input,
         }),
       ].toSorted()
-    ).toEqual(["arguments.calendarId", "arguments.summary"]);
+    ).toEqual([
+      "arguments.calendarId",
+      "arguments.endTime",
+      "arguments.startTime",
+      "arguments.summary",
+    ]);
     expect(
       frozen.heldArgumentsOf({
         toolName: "call_mcp_tool",
