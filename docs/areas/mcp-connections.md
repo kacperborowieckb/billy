@@ -303,7 +303,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ### Declared confirm questions
 
-- A Reviewed Profile can declare that a tool always asks a confirm question and that the Owner's Approve tap answers it: `confirmationAnswer` with one `field` and the accept `value` (`true`, or one enum value) (#930, owner decision 2026-12-11).
+- A Reviewed Profile can declare that a tool always asks a confirm question and that the Owner's Approve press answers it: `confirmationAnswer` with one `field` and the accept `value` (`true`, or one enum value) ([#930](https://github.com/kacperborowieckb/billy/issues/930)).
 - It applies to a call that the Owner approved and to the inverse call of an Undo. It does not apply to a call with no tap, to a Grant call, or to a call that answers a Server Question card.
 - When such a call gets `input_required` with a supported form whose field is the declared field and whose values hold the declared value, code calls `retryTool` once and sends `accept` with that value. No model call runs, no card is made, and the Journal gets the call once.
 - Each other shape keeps the rules above: an approved call makes a Server Question card, and an Undo changes nothing. A second `input_required` after the answer also keeps them. A denial of the service is an error result.

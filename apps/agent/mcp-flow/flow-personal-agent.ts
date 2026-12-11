@@ -5,6 +5,7 @@ import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import type { McpCatalog } from "../src/mcp/mcp-catalog.ts";
 import {
@@ -17,6 +18,8 @@ import {
   personalAgentFor,
 } from "../src/personal-agent/personal-agent.ts";
 
+const neverQuiet = { start: "00:00", end: "00:00" };
+
 const flowCatalog: McpCatalog = [
   pinnedToFakeNotion(notionCatalogEntry.tools.map(({ name }) => name)),
   pinnedToFakeCalendar(calendarCatalogEntry.tools.map(({ name }) => name)),
@@ -26,6 +29,10 @@ const flowCatalog: McpCatalog = [
 
 export class FlowPersonalAgent extends PersonalAgent {
   protected override readonly mcpCatalog = flowCatalog;
+  protected override readonly behavior = {
+    ...defaultBehaviorConfig,
+    quietHours: neverQuiet,
+  };
 
   journal(): Promise<string> {
     return this.runtime.runPromise(
