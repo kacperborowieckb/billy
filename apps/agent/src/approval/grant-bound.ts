@@ -39,6 +39,7 @@ export const GrantBoundSchema = Schema.TaggedUnion({
     argument: Schema.String,
     label: Schema.String,
     id: Schema.NullOr(Schema.String),
+    name: Schema.optionalKey(Schema.String),
   },
   WeeklyTime: {
     ...timeArgumentFields,

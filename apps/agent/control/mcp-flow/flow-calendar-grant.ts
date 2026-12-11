@@ -1,7 +1,10 @@
 import { Console, Effect } from "effect";
 
 import { fakeZonePrefix } from "../fake-time-zone.ts";
-import { fakeCalendarCreatePrefix } from "./fake-calendar-model.ts";
+import {
+  fakeCalendarAllowMessage,
+  fakeCalendarCreatePrefix,
+} from "./fake-calendar-model.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
 import { approvalRequestOf, rejectedCreate } from "./flow-calendar.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
@@ -70,6 +73,61 @@ export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
     yield* rejectedCreate(run, "Gym", `create "Gym" Thu 3 Dec 08:00-10:00`);
     yield* Console.log(
       "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited 20 s in the Outbox with no card, and Sent shows only after the calendar returned an event id. A call with another title got a card."
+    );
+  }
+);
+
+const allowLine =
+  "Allow without asking: Google Calendar create_event for calendar Personal, Tue 17:00-21:00, title Yoga, no guests";
+
+const storedGrantCount = (run: FlowRun) =>
+  run.observe.pipe(
+    Effect.map(
+      ({ journal }) =>
+        journal.filter(({ _tag }) => _tag === "GrantStored").length
+    )
+  );
+
+export const widerGrantFromOwnerWords = Effect.fnUntraced(
+  function* widerGrantFromOwnerWords(run: FlowRun) {
+    const { owner } = run;
+    const grantsBefore = yield* storedGrantCount(run);
+    yield* owner.say(fakeCalendarAllowMessage("Personal"));
+    yield* owner.nextMessage("reply to the wider Grant request");
+    const card = yield* owner.nextMessage("wider Grant card");
+    yield* expectText("wider Grant card", card, allowLine);
+    yield* flowCheck(
+      "lookup of the calendar name",
+      (yield* callsOf(run, "list_calendars")).length > 0,
+      "the server got no list_calendars call"
+    );
+    yield* flowCheck(
+      "no Grant before the tap",
+      (yield* storedGrantCount(run)) === grantsBefore,
+      "a Grant was stored before the tap"
+    );
+    yield* owner.press(card, "Allow");
+    yield* owner.nextEdit("Allow press of the wider Grant card");
+    yield* owner.nextMessage("answer after the Allow press");
+    yield* flowCheck(
+      "wider Grant stored",
+      (yield* storedGrantCount(run)) === grantsBefore + 1,
+      "the tap stored no Grant"
+    );
+
+    yield* owner.say(fakeCalendarAllowMessage("Family"));
+    yield* expectText(
+      "wider Grant with an ambiguous calendar",
+      yield* owner.nextMessage("reply to the ambiguous request"),
+      "more than one calendar named"
+    );
+    yield* flowCheck(
+      "no second Grant",
+      (yield* storedGrantCount(run)) === grantsBefore + 1,
+      "a Grant was stored with no card"
+    );
+    yield* Console.log(
+      "The Owner asked for a wider Grant in words. Code read the calendars to find Personal, showed a card with the bounds in plain words, and stored the Grant only on the tap. A name that two calendars have gave no card, and the model got the reason."
     );
   }
 );

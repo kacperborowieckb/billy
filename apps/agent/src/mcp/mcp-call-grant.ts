@@ -26,7 +26,7 @@ const grantableClasses: ReadonlySet<string> = new Set(["Undoable", "Lasting"]);
 
 const neverGrantedMarks = ["deletion", "payment", "permissionChange"] as const;
 
-const neverGranted = (
+export const neverGranted = (
   tool: McpCatalogTool,
   args: Readonly<Record<string, unknown>>
 ) =>

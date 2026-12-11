@@ -18,6 +18,7 @@ export interface AnsweredServerQuestion {
 }
 
 export interface OwnerApproval {
+  readonly pendingApprovalId?: string | undefined;
   readonly expectedFingerprint: string | undefined;
   readonly ownerSummary?: string | undefined;
   readonly questionTurn: QuestionTurn;

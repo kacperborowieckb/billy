@@ -249,6 +249,7 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
     tool,
     frozenInput,
     approved: {
+      pendingApprovalId: approval.pendingApprovalId,
       toolCallId: callId,
       expectedFingerprint,
       ownerSummary,

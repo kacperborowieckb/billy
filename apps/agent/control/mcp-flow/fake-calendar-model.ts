@@ -1,3 +1,4 @@
+import { askForGrantToolName } from "../../src/approval/ask-for-grant-tool-name.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
@@ -11,6 +12,40 @@ export const fakeCalendarCreatePrefix = "calendar create ";
 export const fakeCalendarAddPrefix = "calendar add ";
 
 export const fakeCalendarBatchMessage = "calendar create five events";
+
+export const fakeCalendarAllowPrefix = "always let Billy add Yoga to ";
+
+const allowedWindowWords = " on Tuesdays from 17:00 to 21:00";
+
+export const fakeCalendarAllowMessage = (calendarName: string) =>
+  `${fakeCalendarAllowPrefix}${calendarName}${allowedWindowWords}`;
+
+const askForGrantMessage = (ownerText: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: "calendar-ask-for-grant",
+      type: "function",
+      function: {
+        name: askForGrantToolName,
+        arguments: JSON.stringify({
+          connection: calendarCatalogEntry.catalogId,
+          tool: "create_event",
+          bounds: {
+            calendarId: {
+              name: ownerText
+                .slice(fakeCalendarAllowPrefix.length)
+                .replace(allowedWindowWords, ""),
+            },
+            startTime: { days: ["Tue"], from: "17:00", to: "21:00" },
+            summary: { values: ["Yoga"] },
+          },
+        }),
+      },
+    },
+  ],
+});
 
 export const fakeCalendarBatchEvents = [
   { summary: "Gym", startTime: "08:00", endTime: "10:00" },
@@ -77,7 +112,9 @@ const commandOf = (ownerText: string) =>
   commands.find(({ prefix }) => ownerText.startsWith(prefix));
 
 export const isFakeCalendarMessage = (ownerText: string) =>
-  ownerText === fakeCalendarBatchMessage || commandOf(ownerText) !== undefined;
+  ownerText === fakeCalendarBatchMessage ||
+  ownerText.startsWith(fakeCalendarAllowPrefix) ||
+  commandOf(ownerText) !== undefined;
 
 const batchMessage = {
   role: "assistant",
@@ -102,6 +139,11 @@ export const fakeCalendarMessage = (
 ) => {
   if (ownerText === fakeCalendarBatchMessage && toolResult === undefined) {
     return batchMessage;
+  }
+  if (ownerText.startsWith(fakeCalendarAllowPrefix)) {
+    return toolResult === undefined
+      ? askForGrantMessage(ownerText)
+      : { role: "assistant", content: `Code answered: ${toolResult}` };
   }
   const command = commandOf(ownerText);
   if (command === undefined || toolResult !== undefined) {

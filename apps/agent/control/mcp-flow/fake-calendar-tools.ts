@@ -44,6 +44,18 @@ export const fakeCalendarTools: readonly FakeMcpTool[] = [
     annotations: { readOnlyHint: true, destructiveHint: false },
   },
   {
+    name: "list_calendars",
+    description: "Returns the calendars on the user's calendar list.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageSize: { type: "integer", format: "int32" },
+        pageToken: text,
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  },
+  {
     name: "get_event",
     description: "Returns a single event on the given calendar.",
     inputSchema: eventSchema({}, []),

@@ -384,7 +384,17 @@
       "grantBounds": {
         "calendarId": {
           "kind": "container",
-          "label": "calendar"
+          "label": "calendar",
+          "lookup": {
+            "tool": "list_calendars",
+            "arguments": {
+              "pageSize": 250
+            },
+            "items": ["calendars"],
+            "id": "id",
+            "name": "summary",
+            "nextPage": "nextPageToken"
+          }
         },
         "startTime": {
           "kind": "timeWindow",
@@ -485,6 +495,7 @@
     },
     {
       "name": "list_calendars",
+      "kind": "read",
       "fingerprint": "wwVwPBJKklJPtN7YxQ8E2RfMEN68dftr0rA8MsoBPbY",
       "drafted": {
         "annotationKind": "read",

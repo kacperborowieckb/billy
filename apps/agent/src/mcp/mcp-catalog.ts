@@ -12,6 +12,7 @@ import {
 import {
   McpGrantBoundsSchema,
   McpOutcomeSchema,
+  mcpContainerLookupProblemsOf,
   mcpGrantProblemsOf,
 } from "./mcp-grant-bounds.ts";
 import {
@@ -363,7 +364,8 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
         ...summaryProblemsOf(catalogId, tool),
         ...approvalReadProblemsOf(decoded.success, tool),
         ...mcpInverseProblemsOf(catalogId, tools, tool),
-        ...mcpGrantProblemsOf(catalogId, tool)
+        ...mcpGrantProblemsOf(catalogId, tool),
+        ...mcpContainerLookupProblemsOf(catalogId, tools, tool)
       );
       if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
         problems.push(
