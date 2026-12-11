@@ -1138,6 +1138,7 @@
         "trace prints the Trace skeleton of a Trace id: each step with its tool calls, in names and fixed codes only (decision 0045).",
         "migrations generate runs Drizzle Kit and formats the generated files.",
         "It keeps the sqlite_sequence row counter of a rebuilt AUTOINCREMENT table.",
+        "It drops each Personal Agent trigger that names a rebuilt table before the rebuild and creates it again after it.",
         "migrations rebase puts the Personal Agent migrations of a branch after the ones of the base, after a git rebase (decision 0007).",
         "device pair makes a one-time pairing code for an Owner through the Operator route and prints the pairing link, the code, and a QR code of the link (decision 0092), and dev --lan listens on all network interfaces so that a phone can pair with the local Worker.",
         "device chat pairs a Device on a local Worker with fakes, or with --url and --owner on a running Instance, sends each text over the device socket as the app does (twice with one client message id with --send-twice), and prints Billy's answer and the newest page of the Display transcript.",
