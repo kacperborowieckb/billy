@@ -3,6 +3,7 @@ import { Option } from "effect";
 import { askForGrantToolName } from "../../src/approval/ask-for-grant-tool-name.ts";
 import { callMcpToolToolName } from "../../src/mcp/mcp-tool-names.ts";
 import { storedScriptToolName } from "../../src/stored-script/stored-script-values.ts";
+import { triggerToolName } from "../../src/trigger/trigger-values.ts";
 import { nextLocalMinute } from "../fake-schedule.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
@@ -20,6 +21,8 @@ export const fakeCalendarBatchMessage = "calendar create five events";
 export const fakeCalendarAllowPrefix = "always let Billy add Yoga to ";
 
 export const fakeCalendarStoredScriptPrefix = "calendar stored script ";
+
+export const fakeCalendarWatchPrefix = "calendar watch ";
 
 const allowedWindowWords = " on Tuesdays from 17:00 to 21:00";
 
@@ -121,6 +124,7 @@ export const isFakeCalendarMessage = (ownerText: string) =>
   ownerText === fakeCalendarBatchMessage ||
   ownerText.startsWith(fakeCalendarAllowPrefix) ||
   ownerText.startsWith(fakeCalendarStoredScriptPrefix) ||
+  ownerText.startsWith(fakeCalendarWatchPrefix) ||
   commandOf(ownerText) !== undefined;
 
 const batchMessage = {
@@ -190,6 +194,58 @@ const storedScriptMessage = (title: string, systemText: string) => ({
   ],
 });
 
+const actScriptOf = (title: string) => `
+async function run(api) {
+  if (!String(api.fire.values.note).includes(${JSON.stringify(title)})) {
+    throw new Error("the match does not name the event");
+  }
+  return {
+    values: [],
+    intents: [{
+      tool: "${callMcpToolToolName}",
+      input: {
+        connection: "${calendarCatalogEntry.catalogId}",
+        tool: "create_event",
+        arguments: ${JSON.stringify(newEventArguments(title))},
+      },
+    }],
+  };
+}`;
+
+const watchMessage = (title: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: "calendar-watch",
+      type: "function",
+      function: {
+        name: triggerToolName,
+        arguments: JSON.stringify({
+          op: "set_up",
+          label: `${title} notes`,
+          when: `a note about ${title} arrives`,
+          sources: { notes: true },
+          script: `async function run(api) { const notes = await api.notes({ search: ${JSON.stringify(title)} }); return { values: notes.map((note) => ({ key: note.id, values: { note: note.text } })) }; }`,
+          act: {
+            script: actScriptOf(title),
+            tools: [
+              {
+                connection: calendarCatalogEntry.catalogId,
+                tool: "create_event",
+                bounds: {
+                  summary: { values: [title] },
+                  attendeeEmails: { values: ["ana@example.com"] },
+                },
+              },
+            ],
+          },
+        }),
+      },
+    },
+  ],
+});
+
 export const fakeCalendarMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -204,6 +260,11 @@ export const fakeCalendarMessage = (
           ownerText.slice(fakeCalendarStoredScriptPrefix.length),
           systemText
         )
+      : { role: "assistant", content: `Code answered: ${toolResult}` };
+  }
+  if (ownerText.startsWith(fakeCalendarWatchPrefix)) {
+    return toolResult === undefined
+      ? watchMessage(ownerText.slice(fakeCalendarWatchPrefix.length))
       : { role: "assistant", content: `Code answered: ${toolResult}` };
   }
   if (ownerText.startsWith(fakeCalendarAllowPrefix)) {
