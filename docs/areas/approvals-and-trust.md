@@ -346,9 +346,10 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 
 ### Result
 
-- A result is kept in full when it is a `json` or `text` result, its status is done (also by the status in the output of an MCP call), it holds no Untrusted Content marker, and it is not above `maxStoredToolResultCharacters` (4,000).
+- A result is kept in full when its tool does not keep its results as Stubs, it is a `json` or `text` result, its status is done (also by the status in the output of an MCP call), it holds no Untrusted Content marker, and it is not above `maxStoredToolResultCharacters` (4,000).
 - Each other result is a Stub: a result with Untrusted Content, a large result, a failed call, a call with no result, and a call that waits for an Approval or an answer of the Owner. A failure text and an Approval text can repeat words that the model wrote from outside text.
 - The rule depends on the marker. A tool that returns outside text must mark it.
+- A tool whose result holds outside text but must not raise the Trust Level keeps its results as Stubs, with no marker. `mute_proactive_message` is the one such tool: its result holds Open Loop kind labels, and a marker would make the undo of a kind mute need a tap. `src/personal-agent/tool-call-stubs.ts` names these tools. The commit of a recovered Turn has no tool objects, so the stored form reads the names.
 - `list_schedules` marks the prompt of a Schedule with the Prompt Origin `model_text`.
 
 ## Pending Approvals
@@ -478,7 +479,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 - **Bounded values.** They still carry some bits. A model that obeys injected text can encode data, slowly, in numbers, times, ids, and call counts, and such values stay in the history.
 - A row that a version before [0093](../decisions/0093-bounded-read-adds-no-source.md) stored keeps the source of a bounded read. A run that sends that row treats the Connection as a source.
 - The Google Calendar server declares no date format. Its profile marks the start and end times of `list_events`, so a read of a time range is bounded. A read that sets `timeZone`, `orderBy`, or `fullText` is not. No Reviewed Profile lists `idArguments`. The rules trust the pinned input schema and the marks of the Operator.
-- **Stored form.** A result is safe only when its tool marks outside text. `mute_proactive_message` returns Open Loop kinds with no marker, and they are stored in full. The longer stored form makes Compaction run sooner. Its effect on the prefix cache is not measured.
+- **Stored form.** A result is safe only when its tool marks outside text or keeps its results as Stubs. A row that an earlier version stored keeps its full result until Compaction replaces it. The longer stored form makes Compaction run sooner. Its effect on the prefix cache is not measured.
 - **Trust.** After the first `untrusted` reply, the main Conversation stays `untrusted`. Assistant text that quotes a marker makes a Turn `untrusted`.
 - **Summaries.** A summary does not show every detail of the execution or repeat every check. A call that the tool refuses after an Approve shows "Approved, but it failed".
 - Only a scripted model checked the rules of undoable changes and of the stored form.

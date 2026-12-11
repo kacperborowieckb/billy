@@ -22,8 +22,9 @@ import type { Redactor } from "../tracing/redactor.ts";
 import type { ProactiveMessages } from "./proactive-messages.ts";
 import { normalizeKind } from "./proactive-mutes.ts";
 import type { ProactiveMutes } from "./proactive-mutes.ts";
+import { muteProactiveMessageToolName } from "./proactive-tool-names.ts";
 
-export const muteProactiveMessageToolName = "mute_proactive_message";
+export { muteProactiveMessageToolName };
 
 export const muteNotChangedMessage =
   "The mute was not changed. Tell the Owner that you could not change it.";
