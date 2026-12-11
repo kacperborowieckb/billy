@@ -13,8 +13,10 @@ import {
   decodeTurnEnv,
   liveModelGateway,
 } from "../src/personal-agent/turn-services.ts";
+import { secretScrubberOf } from "../src/tracing/redactor.ts";
 import type { ReviewEvalRequest, ReviewEvalResult } from "./eval-contract.ts";
 import { collectedUsageLedger, observedUsageOf } from "./eval-usage.ts";
+import { modelFailureDetail } from "./model-failure-detail.ts";
 
 export const reviewPlannedCall = Effect.fnUntraced(function* reviewPlannedCall(
   env: Env,
@@ -31,8 +33,21 @@ export const reviewPlannedCall = Effect.fnUntraced(function* reviewPlannedCall(
       )
     ),
     Effect.map((answer) => ({ answer, failure: null })),
-    Effect.catchTag("ReviewFailed", ({ cause }) =>
-      Effect.succeed({ answer: null, failure: cause })
+    Effect.catchTag("ReviewFailed", ({ cause, modelCall }) =>
+      Effect.succeed({
+        answer: null,
+        failure: {
+          cause,
+          ...(modelCall === undefined
+            ? {}
+            : {
+                detail: modelFailureDetail(
+                  modelCall,
+                  secretScrubberOf([config.AI_GATEWAY_TOKEN]).redact
+                ),
+              }),
+        },
+      })
     ),
     Effect.provide(
       modelReviewerLayer.pipe(

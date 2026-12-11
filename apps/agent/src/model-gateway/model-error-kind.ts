@@ -17,6 +17,11 @@ export interface ModelErrorKind {
   readonly httpStatus?: number | undefined;
 }
 
+export interface FailedModelCall {
+  readonly errorKind: ModelErrorKind;
+  readonly cause: unknown;
+}
+
 export const attemptTimedOut = "timeout";
 
 export const turnTimeLimitReached = "turn_time_limit";
