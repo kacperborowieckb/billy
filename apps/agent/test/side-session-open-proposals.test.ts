@@ -1,5 +1,6 @@
 import { runInDurableObject } from "cloudflare:test";
-import { DateTime, Effect } from "effect";
+import { DateTime } from "effect";
+import type { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
@@ -10,7 +11,7 @@ import { runBlockLabel } from "../src/personal-agent/context-labels.ts";
 import { openProposalsRule } from "../src/personal-agent/open-proposals-rule.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
-import { Schedules } from "../src/schedule/schedules.ts";
+import type { Schedules } from "../src/schedule/schedules.ts";
 import {
   contextBlockOf,
   fakeModel,
@@ -23,6 +24,8 @@ import { agentOf, say } from "./mcp-approval-flow.ts";
 import { choice, offerOf } from "./proposal-offers.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { ownerInWarsaw, sqlIn, timeZone } from "./routine-flow.ts";
+import { seedDueScheduledTask } from "./scheduled-task-seed.ts";
+import { capture, startWatch } from "./trigger-flow.ts";
 
 const noteText = "Send the tax form";
 
@@ -40,9 +43,7 @@ const proposalsOf = (ownerId: string) =>
     "SELECT pending_approval_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL"
   );
 
-const ownerWithOfferedClose = async (userId: number) => {
-  const ownerId = await ownerInWarsaw(userId);
-  await inAgent(ownerId, quietHoursAndBriefLaterToday(timeZone));
+const offerClose = async (userId: number, ownerId: string) => {
   scriptModel([
     {
       callTool: captureNoteToolName,
@@ -67,8 +68,23 @@ const ownerWithOfferedClose = async (userId: number) => {
     expect(rows).toHaveLength(1);
     return rows;
   });
-  return { ownerId, pendingApprovalId: proposal?.pending_approval_id ?? "" };
+  return proposal?.pending_approval_id ?? "";
 };
+
+const ownerWithOfferedClose = async (userId: number) => {
+  const ownerId = await ownerInWarsaw(userId);
+  await inAgent(ownerId, quietHoursAndBriefLaterToday(timeZone));
+  return { ownerId, pendingApprovalId: await offerClose(userId, ownerId) };
+};
+
+const lastRunBlock = () =>
+  contextBlockOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [], runBlockLabel);
+
+const proposalLine = (pendingApprovalId: string) =>
+  new RegExp(
+    `- ${pendingApprovalId} \\(your Proposal\\): [^\\n]*${noteText}`,
+    "u"
+  );
 
 const fireDueSchedules = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -85,18 +101,7 @@ const makeBriefDue = async (ownerId: string) => {
 };
 
 const makeScheduledTaskDue = (ownerId: string) =>
-  inAgent(
-    ownerId,
-    Effect.gen(function* seedEffect() {
-      const schedules = yield* Schedules;
-      yield* schedules.set({
-        action: { _tag: "RunPrompt", prompt: "Review my Open Loops" },
-        setBy: "owner",
-        dueAt: DateTime.subtract(yield* DateTime.now, { seconds: 5 }),
-        sourceEventId: "seed-scheduled-task",
-      });
-    })
-  );
+  seedDueScheduledTask(ownerId, "Review my Open Loops");
 
 const runBlockOfSideSession = async (ownerId: string) => {
   scriptModel([{ say: "The close of the tax form waits for your tap." }]);
@@ -106,10 +111,7 @@ const runBlockOfSideSession = async (ownerId: string) => {
     () => expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore),
     { timeout: 10_000 }
   );
-  return contextBlockOf(
-    fakeModel.doGenerateCalls.at(-1)?.prompt ?? [],
-    runBlockLabel
-  );
+  return lastRunBlock();
 };
 
 beforeEach(resetFakes);
@@ -132,18 +134,25 @@ describe("a Side Session with an open Proposal", { timeout: 30_000 }, () => {
       const runBlock = await runBlockOfSideSession(ownerId);
 
       expect(runBlock).toContain(openProposalsRule);
-      expect(runBlock).toMatch(
-        new RegExp(
-          `- ${pendingApprovalId} \\(your Proposal\\): [^\\n]*${noteText}`,
-          "u"
-        )
-      );
+      expect(runBlock).toMatch(proposalLine(pendingApprovalId));
       expect(await proposalsOf(ownerId)).toHaveLength(1);
       expect(
         fakeModel.doGenerateCalls.at(-1)?.tools?.map(({ name }) => name)
       ).toContain(makeProposalToolName);
     }
   );
+
+  it("gives a Trigger Turn the code line of the Proposal and the rule", async () => {
+    const ownerId = await ownerInWarsaw(300_436);
+    await capture(300_436, "invoice from Acme", []);
+    await startWatch(300_436, ownerId);
+    const pendingApprovalId = await offerClose(300_436, ownerId);
+
+    await capture(300_436, "invoice from Globex", ["Globex sent an invoice."]);
+
+    expect(lastRunBlock()).toContain(openProposalsRule);
+    expect(lastRunBlock()).toMatch(proposalLine(pendingApprovalId));
+  });
 
   it("gives no rule and no line when no Proposal waits", async () => {
     const ownerId = await ownerInWarsaw(300_435);
@@ -153,5 +162,6 @@ describe("a Side Session with an open Proposal", { timeout: 30_000 }, () => {
     const runBlock = await runBlockOfSideSession(ownerId);
 
     expect(runBlock).not.toContain(openProposalsRule);
+    expect(runBlock).not.toContain("(your Proposal");
   });
 });

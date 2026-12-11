@@ -167,6 +167,7 @@ A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap
 - The schema of `make_proposal` adds input tokens to each Side Session, which count against the daily token Budgets. A short form holds no field descriptions, so a Side Session does not see them for a tool that it does not have.
 - A Side Session lists only open Proposals. It does not see a Batch or a single Approval of an Owner message Turn, so it can offer a change that such a card still holds.
 - Only an instruction stops a Side Session from a second offer of the same change. Code does not compare a new draft with the open Proposals.
+- A run that resumes after a reset sends the recorded Run block, but it reads the file text mark from the Proposals that are open at the resume. When the Owner answered a listed file text Proposal in between, the run loses that mark.
 - No check of code or of a model compares the name of a Choice with its action. The name is model text. The tap and the code lines are the protection.
 - Owner Summary reads run one action after the other. A slow service holds the Turn for each action.
 - A tap compares only local records. A call to a Connection keeps its Call Fingerprint check, but a tap does not check the data of the service that its line names. A Profile entry, a preference, and a new record have no Target Fingerprint.
