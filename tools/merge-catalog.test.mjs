@@ -272,6 +272,39 @@ test("a rebase with items that both sides added merges with no conflict", (conte
   ]);
 });
 
+test("a rebase keeps an added item at the start of a list where its side put it", (context) => {
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [channel(["Sends messages."])],
+    feature: [channel(["Queues a send.", "Sends messages."])],
+    main: [channel(["Sends messages.", "Logs a send."])],
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(readCatalogText()).primitives, [
+    channel(["Queues a send.", "Sends messages.", "Logs a send."]),
+  ]);
+});
+
+test("a rebase with an item that both sides added at different positions marks that list", (context) => {
+  const feature = [channel(["Sends messages.", "Retries.", "Logs."])];
+  const main = [channel(["Sends messages.", "Logs.", "Retries."])];
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [channel(["Sends messages.", "Logs."])],
+    feature,
+    main,
+  });
+
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stderr,
+    /Catalog merge conflict: Both sides changed purpose of channel, and the sides added these items at different positions: "Retries."/u
+  );
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 1);
+  assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, main);
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+});
+
 test("a driver failure leaves both whole files between markers", (context) => {
   const folder = mkdtempSync(nodePath.join(tmpdir(), "merge-catalog-"));
   context.after(() => rmSync(folder, { force: true, recursive: true }));

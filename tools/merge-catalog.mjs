@@ -30,16 +30,6 @@ const mergeValue = ({ base, ours, theirs }, where) => {
   return conflict({ ours, theirs, reason: `Both sides changed ${where}` });
 };
 
-const insertAfterItsPredecessor = (merged, { item, theirs }) => {
-  const predecessors = theirs.slice(0, theirs.indexOf(item)).toReversed();
-  const anchor = predecessors.find((candidate) => merged.includes(candidate));
-  if (anchor === undefined) {
-    return [...merged, item];
-  }
-  const position = merged.indexOf(anchor) + 1;
-  return [...merged.slice(0, position), item, ...merged.slice(position)];
-};
-
 const quoted = (items) =>
   [...new Set(items)].map((item) => JSON.stringify(item)).join(", ");
 
@@ -49,6 +39,17 @@ const repeatedItems = (list) =>
 const movedItems = (side, base) => {
   const keptBaseItems = side.filter((item) => base.includes(item));
   return keptBaseItems.filter((item, index) => base[index] !== item);
+};
+
+const itemsAlsoIn = (side, otherSide) =>
+  side.filter((item) => otherSide.includes(item));
+
+const differentlyPlacedAdditions = ({ base, ours, theirs }) => {
+  const inOursOrder = itemsAlsoIn(ours, theirs);
+  const inTheirsOrder = itemsAlsoIn(theirs, ours);
+  return inOursOrder.filter(
+    (item, index) => inTheirsOrder[index] !== item && !base.includes(item)
+  );
 };
 
 const listConflictReason = ({ base, ours, theirs }) => {
@@ -66,6 +67,27 @@ const listConflictReason = ({ base, ours, theirs }) => {
   if (moved.length > 0) {
     return `one side moved these items: ${quoted(moved)}`;
   }
+  const placedApart = differentlyPlacedAdditions({ base, ours, theirs });
+  if (placedApart.length > 0) {
+    return `the sides added these items at different positions: ${quoted(placedApart)}`;
+  }
+};
+
+const gapsAround = (list, anchors) => {
+  const ends = [...anchors.map((anchor) => list.indexOf(anchor)), list.length];
+  return ends.map((end, index) =>
+    list.slice(index === 0 ? 0 : ends[index - 1] + 1, end)
+  );
+};
+
+const interleaveAdditions = ({ ours, theirs }) => {
+  const anchors = itemsAlsoIn(ours, theirs);
+  const oursGaps = gapsAround(ours, anchors);
+  return gapsAround(theirs, anchors).flatMap((theirsGap, index) => [
+    ...theirsGap,
+    ...oursGaps[index],
+    ...anchors.slice(index, index + 1),
+  ]);
 };
 
 const mergeList = (versions, where) => {
@@ -82,12 +104,7 @@ const mergeList = (versions, where) => {
       reason: `Both sides changed ${where}, and ${reason}`,
     });
   }
-  let merged = ours;
-  const addedByTheirs = theirs.filter((item) => !ours.includes(item));
-  for (const item of addedByTheirs) {
-    merged = insertAfterItsPredecessor(merged, { item, theirs });
-  }
-  return merged;
+  return interleaveAdditions(versions);
 };
 
 const isStringList = (value) =>
