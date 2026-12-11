@@ -47,6 +47,13 @@ const sqlModuleOf = (sql: string) => ({
   map: null,
 });
 
+const sqlAsText = {
+  name: "sql-as-text",
+  enforce: "pre" as const,
+  transform: (code: string, id: string) =>
+    id.endsWith(".sql") ? sqlModuleOf(code) : undefined,
+};
+
 const expectedLogMessages = [
   "MCP failure",
   "MCP tool definition changed",
@@ -120,14 +127,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [
-          {
-            name: "sql-as-text",
-            enforce: "pre",
-            transform: (code: string, id: string) =>
-              id.endsWith(".sql") ? sqlModuleOf(code) : undefined,
-          },
-        ],
+        plugins: [sqlAsText],
         test: {
           name: "unit",
           include: ["test/unit/**/*.test.ts"],
@@ -135,6 +135,7 @@ export default defineConfig({
         },
       },
       {
+        plugins: [sqlAsText],
         test: {
           name: "control",
           include: ["control/**/*.test.ts"],

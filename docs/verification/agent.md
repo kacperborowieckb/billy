@@ -631,7 +631,7 @@ Vitest runs three projects.
 - It also loads the whole Worker module graph, which uses about 2.5 seconds of CPU.
 - A `unit` test file uses almost no time.
 - The start cost of the `worker` files is most of the time of the `Verify` job.
-- `control`: tests in `control/` run in Node and check the control CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
+- `control`: tests in `control/` run in Node and check the control CLI. A `.sql` import loads as its text, as in the CLI. The Eval tests start the eval Worker in the wrangler test harness with the local fakes (see [Eval](#eval)).
 
 Which project a test belongs to:
 
@@ -2185,6 +2185,8 @@ The same test file proves the list and the Revoke: the list has each live Grant 
 ## Control CLI
 
 Run the commands from `apps/agent` with `pnpm control <command>`, or from the root with `pnpm --filter @repo/agent control <command>`.
+
+The CLI runs on plain Node. `control/load-sql-as-text.ts` loads a `.sql` import as its text, so a control file can import a `src` module that reaches a migration (`control/load-sql-as-text.test.ts`). `pnpm typecheck` still refuses a module that needs the Worker types.
 
 `request`, `mcp-flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. The local Worker binds `AI` to the fake Worker `control/fake-ai-worker.ts` in place of Workers AI, so these commands need no Cloudflare login. The eval Worker has a fake `WebSearch` service with fixed results (`eval/eval-web-search.ts`). `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
 
