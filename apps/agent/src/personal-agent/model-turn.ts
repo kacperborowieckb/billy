@@ -51,7 +51,7 @@ import {
 } from "./turn-failure.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import { recordTurnMetric } from "./turn-metric.ts";
-import { unpreparedTurn } from "./turn-preparation.ts";
+import { preparationOf } from "./turn-preparation-of.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { responseMessagesOf, stepMessagesOfReply } from "./turn-record.ts";
 import { recordSuperseded, restartCountForTurn } from "./turn-restart.ts";
@@ -75,8 +75,7 @@ export const runModelTurn = <Failure, Requirements>({
     const startedAt = yield* Clock.currentTimeMillis;
     const restartsDone = yield* restartCountForTurn(event.eventId);
     const stepsUsed = yield* progress.usedStepCount(eventId);
-    const preparation =
-      kind.prepare === undefined ? unpreparedTurn : yield* kind.prepare;
+    const preparation = yield* preparationOf(kind);
     yield* requestReconnectButtons(kind.task, eventId);
     const earlier = yield* progress.completedFor(eventId);
     const stepsLeft = behavior.maxToolSteps - stepsUsed;

@@ -1,11 +1,15 @@
+import { runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
+  agentOf,
   everyStoreText,
   keepNote,
   noteIdOf,
@@ -14,11 +18,28 @@ import {
 } from "./forget-test-agent.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./routine-flow.ts";
-import { sentTexts } from "./trigger-flow.ts";
+import { ringAlarm, sentTexts } from "./trigger-flow.ts";
 
 const noteText = "Project Falcon budget is 40k";
 const firstLine = "Pay the Falcon invoice";
 const secondLine = "Ring the Falcon accountant";
+
+const echoedReport = "One offer still waits about the invoice.";
+
+const seedDueScheduledTask = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Effect.gen(function* seedEffect() {
+        const schedules = yield* Schedules;
+        yield* schedules.set({
+          action: { _tag: "RunPrompt", prompt: "Review what waits" },
+          setBy: "owner",
+          dueAt: DateTime.subtract(yield* DateTime.now, { seconds: 5 }),
+          sourceEventId: "seed-scheduled-task",
+        });
+      })
+    )
+  );
 
 const proposalOf = (name: string) => ({
   callTool: makeProposalToolName,
@@ -128,6 +149,36 @@ describe("Forget of the lines of open Proposals", () => {
           "SELECT state FROM pending_approvals WHERE state IN ('draft', 'pending')"
         )
       ).toEqual([]);
+    }
+  );
+
+  it(
+    "empties the Write-back of a Scheduled Task that listed a cancelled Proposal",
+    { timeout: 30_000 },
+    async () => {
+      const ownerId = await ownerInWarsaw(3_004_338);
+      await keepNote(ownerId, noteText, "turn-capture");
+      const noteId = await noteIdOf(ownerId, noteText);
+      scriptModel([
+        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        proposalOf(firstLine),
+        { say: "I can set a reminder." },
+      ]);
+      await say(3_004_338, "what about the budget", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 1);
+      await seedDueScheduledTask(ownerId);
+      scriptModel([{ say: echoedReport }]);
+      await ringAlarm(ownerId);
+      await vi.waitFor(() => expect(sentTexts()).toContain(echoedReport), {
+        timeout: 10_000,
+      });
+      expect(await storedTexts(ownerId)).toContain(echoedReport);
+
+      await forgetNote(3_004_338, ownerId, noteId);
+
+      const after = await storedTexts(ownerId);
+      expect(after).not.toContain(firstLine);
+      expect(after).not.toContain(echoedReport);
     }
   );
 });

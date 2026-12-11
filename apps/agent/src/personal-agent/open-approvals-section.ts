@@ -12,6 +12,7 @@ import { withdrawProposalToolName } from "../approval/proposal-tool-names.ts";
 import { isWithdrawable } from "../approval/proposal-withdrawal.ts";
 import { batchIdentitiesOf } from "../approval/proposal.ts";
 import { markUntrustedContent } from "../notes/note.ts";
+import { openProposalsRule } from "./open-proposals-rule.ts";
 
 const proposalSourceLabel = "your Proposal";
 
@@ -42,26 +43,33 @@ const openApprovalLine = (approval: PendingApproval) => {
 
 export const proposalWithdrawalRule = `A line with "${proposalSourceLabel}" is a change that you offered, and a line with "${batchSourceLabel}" is a set of calls that you drafted. A text message never runs either one. For such a line, tell the Owner to tap only when their message is a bare yes that names no change. When the Owner asks in words for that change, for a part of it (such as "skip lunch"), or for a different change in its place, also in a message that starts with yes, that is a request of the Owner and not a second draft: do not tell them to tap, do what they asked with your own tools, and then call ${withdrawProposalToolName} with the id of the line, so that its buttons close. You cannot withdraw any other line.`;
 
+const sectionOf = (
+  listed: readonly PendingApproval[],
+  rules: readonly string[]
+) => ({
+  situation:
+    listed.length === 0
+      ? []
+      : [[...rules, ...listed.map(openApprovalLine)].join("\n")],
+  listsFileTextPendingApproval: listed.some(({ fromFileText }) => fromFileText),
+  listsUntrustedPendingApproval: listed.some(
+    ({ trustLevel }) => trustLevel === "untrusted"
+  ),
+});
+
 export const openApprovalsSection = Effect.gen(
   function* openApprovalsSectionEffect() {
     const open = yield* openApprovals;
-    return {
-      situation:
-        open.length === 0
-          ? []
-          : [
-              [
-                "These Approvals wait for the Owner. Each one has buttons in the chat. Do not draft the same change again. The Owner answers only with the buttons: a typed yes or no does not answer an Approval. When the Owner types yes, say that they must tap the button.",
-                ...(open.some(isWithdrawable) ? [proposalWithdrawalRule] : []),
-                ...open.map(openApprovalLine),
-              ].join("\n"),
-            ],
-      listsFileTextPendingApproval: open.some(
-        ({ fromFileText }) => fromFileText
-      ),
-      listsUntrustedPendingApproval: open.some(
-        ({ trustLevel }) => trustLevel === "untrusted"
-      ),
-    };
+    return sectionOf(open, [
+      "These Approvals wait for the Owner. Each one has buttons in the chat. Do not draft the same change again. The Owner answers only with the buttons: a typed yes or no does not answer an Approval. When the Owner types yes, say that they must tap the button.",
+      ...(open.some(isWithdrawable) ? [proposalWithdrawalRule] : []),
+    ]);
+  }
+);
+
+export const openProposalsSection = Effect.gen(
+  function* openProposalsSectionEffect() {
+    const open = yield* openApprovals;
+    return sectionOf(open.filter(isProposal), [openProposalsRule]);
   }
 );
