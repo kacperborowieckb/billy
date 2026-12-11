@@ -1,0 +1,27 @@
+import type { restorablePreferenceKeys, UndoInverse } from "./undo-inverse.ts";
+
+type UndoableChangeKind =
+  | Exclude<UndoInverse["_tag"], "RestorePreference">
+  | (typeof restorablePreferenceKeys)[number];
+
+export const undoableChangeWords = {
+  CancelSchedule: "a new Schedule",
+  RestoreScheduleEdit: "a changed Schedule",
+  RestoreSchedule: "a cancelled Reminder or Scheduled Task",
+  RemoveNote: "a new Note",
+  RestoreNote: "an edit of a Note",
+  ReopenOpenLoop: "a closed Open Loop",
+  DeleteRoutine: "a new Routine",
+  RestoreRoutine: "a changed, paused, held, or resumed Routine",
+  RestoreEntries: "a log, correction, delete, or confirm of a Routine entry",
+  RestoreCoaching: "a coaching change",
+  RestoreProfileEntry: "a Profile fact",
+  RestoreStyleRules: "a change of the Learned Style Rules",
+  RestoreTimeZone: "the time zone",
+  quiet_hours: "Quiet Hours",
+  proactive_message_budget: "the Budget",
+  identity_preset: "the Identity Preset",
+  muted_proactive_messages: "a mute or an unmute",
+  ReverseServiceChange:
+    "some writes in a connected service, such as a new calendar event",
+} as const satisfies Record<UndoableChangeKind, string>;

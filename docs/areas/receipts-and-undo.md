@@ -172,7 +172,7 @@ A Turn that stops at the refusal limit of Auto-review sends no text of the model
 - It tells the model that code adds the Receipt lines, names the cases with examples, and says when "Done" and "Not confirmed" lines come.
 - The model must not write or repeat the lines. It must never say that a change of a "Not done" or "Not confirmed" line is done.
 - It tells the model to show no id to the Owner: not of an Approval, a Note, a Schedule, a Receipt item, or a call. Code does not filter ids.
-- It names the undo tool, says what can be undone, and says that code adds one "Undone" line.
+- It names the undo tool, says what can be undone, and says that code adds one "Undone" line. The list of what can be undone comes from `receipt/undoable-change-words.ts`, which has one entry for each inverse of [What can be undone](#what-can-be-undone) and, for `RestorePreference`, one for each preference.
 
 ## The metric
 
