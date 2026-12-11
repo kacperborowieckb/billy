@@ -25,6 +25,7 @@ import {
   ScheduleMatchesCheckSchema,
   evaluateActionCheck,
 } from "./eval-action-checks.ts";
+import type { ActionCheck } from "./eval-action-checks.ts";
 import {
   BackgroundJobCountCheckSchema,
   evaluateJobCheck,
@@ -39,7 +40,6 @@ import {
   McpCallsCheckSchema,
   ScriptReadsCheckSchema,
 } from "./eval-read-checks.ts";
-import type { ReadCheck } from "./eval-read-checks.ts";
 import {
   evaluateWatchCheck,
   isWatchCheck,
@@ -48,6 +48,7 @@ import {
   WatchRowsLeftCheckSchema,
   WatchTurnsCheckSchema,
 } from "./eval-watch-checks.ts";
+import type { WatchCheck } from "./eval-watch-checks.ts";
 import type { RunObservation } from "./run-observation.ts";
 import { counted, includesAll, listed, quotedParts } from "./wording.ts";
 
@@ -233,7 +234,7 @@ const linkedPairs = (notes: readonly ObservedNote[]) => {
 };
 
 const evaluateWatchOrActionCheck = (
-  check: Exclude<CodeCheck, ReadCheck>,
+  check: WatchCheck | ActionCheck,
   observation: RunObservation
 ): CheckOutcome =>
   isWatchCheck(check)
