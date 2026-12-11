@@ -12,10 +12,14 @@ const wranglerBin = nodePath.join(
   "wrangler"
 );
 
-const wranglerCommand = (args: readonly string[], output: "inherit" | "pipe") =>
+const wranglerCommand = (
+  args: readonly string[],
+  output: "inherit" | "pipe",
+  env: Readonly<Record<string, string>> = {}
+) =>
   ChildProcess.make(wranglerBin, args, {
     cwd: agentRoot,
-    env: { WRANGLER_SEND_METRICS: "false" },
+    env: { ...env, WRANGLER_SEND_METRICS: "false" },
     extendEnv: true,
     stdin: output === "inherit" ? "inherit" : "ignore",
     stdout: output,
@@ -33,9 +37,14 @@ export class WranglerFailed extends Data.TaggedError("WranglerFailed")<{
 }
 
 export const runWranglerAttached = Effect.fnUntraced(
-  function* runWranglerAttached(args: readonly string[]) {
+  function* runWranglerAttached(
+    args: readonly string[],
+    env: Readonly<Record<string, string>>
+  ) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const exitCode = yield* spawner.exitCode(wranglerCommand(args, "inherit"));
+    const exitCode = yield* spawner.exitCode(
+      wranglerCommand(args, "inherit", env)
+    );
     if (exitCode !== 0) {
       return yield* new WranglerFailed({ args, exitCode, output: "" });
     }

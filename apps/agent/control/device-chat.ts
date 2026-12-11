@@ -29,7 +29,7 @@ import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import {
   addMcpConnection,
   addOwner,
-  operatorToken,
+  operatorTokenFor,
   renderAddedOwner,
 } from "./operator.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
@@ -179,7 +179,7 @@ export const instanceTarget = Effect.fnUntraced(function* instanceTarget(
   workerUrl: string,
   ownerId: string
 ) {
-  const token = yield* operatorToken;
+  const token = yield* operatorTokenFor(workerUrl);
   return {
     workerUrl,
     token,

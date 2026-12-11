@@ -18,6 +18,9 @@ const keepsTokenPrivate = ({ protocol, hostname }: URL) =>
   protocol === "https:" ||
   (protocol === "http:" && loopbackHosts.has(hostname));
 
+export const isOnThisMachine = (workerUrl: string) =>
+  URL.canParse(workerUrl) && loopbackHosts.has(new URL(workerUrl).hostname);
+
 const operatorFetch = Effect.fnUntraced(function* operatorFetch({
   url,
   token,

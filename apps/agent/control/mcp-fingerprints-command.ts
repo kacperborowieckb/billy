@@ -7,7 +7,11 @@ import {
 } from "./mcp-fingerprints.ts";
 import { mcpProfileDirectory } from "./mcp-profile-file.ts";
 import { writeMcpProfileDraft } from "./mcp-profile-write.ts";
-import { localWorkerUrl, operatorToken } from "./operator.ts";
+import {
+  localWorkerUrl,
+  operatorTokenFor,
+  operatorTokenSource,
+} from "./operator.ts";
 
 export const mcpFingerprints = Command.make(
   "mcp-fingerprints",
@@ -31,7 +35,7 @@ export const mcpFingerprints = Command.make(
   },
   ({ owner, connection, url, writeProfile }) =>
     Effect.gen(function* mcpFingerprintsCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const readDefinitions = readMcpToolDefinitions({
         workerUrl: url,
         token,
@@ -49,6 +53,6 @@ export const mcpFingerprints = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Fetch the tool list of a connected MCP server again through the Worker's Operator route. Print each tool definition with its fingerprint, or with --write-profile update the profile data file of the server. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Fetch the tool list of a connected MCP server again through the Worker's Operator route. Print each tool definition with its fingerprint, or with --write-profile update the profile data file of the server. ${operatorTokenSource}`
   )
 );

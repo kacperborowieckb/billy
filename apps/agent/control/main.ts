@@ -42,7 +42,8 @@ import { operatorMetricSourceOf } from "./operator-metric-query.ts";
 import {
   addOwner,
   localWorkerUrl,
-  operatorToken,
+  operatorTokenFor,
+  operatorTokenSource,
   renderAddedOwner,
 } from "./operator.ts";
 import { readQueryMisses, renderQueryMisses } from "./query-misses.ts";
@@ -113,7 +114,7 @@ const ownerAdd = Command.make(
   },
   ({ telegramUser, url }) =>
     Effect.gen(function* ownerAddCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const owner = yield* addOwner({
         workerUrl: url,
         token,
@@ -123,7 +124,7 @@ const ownerAdd = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Add the Owner, and their Telegram identity when --telegram-user is given, through the Worker's Operator route, which writes through the Directory. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Add the Owner, and their Telegram identity when --telegram-user is given, through the Worker's Operator route, which writes through the Directory. ${operatorTokenSource}`
   )
 );
 
@@ -149,7 +150,7 @@ const failures = Command.make(
   },
   ({ owner: ownerId, since, url }) =>
     Effect.gen(function* failuresCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const answer = yield* readFailures({
         workerUrl: url,
         token,
@@ -160,7 +161,7 @@ const failures = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Show why Turns of one Owner failed, newest first, through the Worker's Operator route: the failure kind, a reason that code wrote, the Event id, and the Trace ids. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Show why Turns of one Owner failed, newest first, through the Worker's Operator route: the failure kind, a reason that code wrote, the Event id, and the Trace ids. It shows no text of the Owner. ${operatorTokenSource}`
   )
 );
 
@@ -175,13 +176,13 @@ const queryMisses = Command.make(
   },
   ({ owner: ownerId, url }) =>
     Effect.gen(function* queryMissesCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const answer = yield* readQueryMisses({ workerUrl: url, token, ownerId });
       yield* Console.log(renderQueryMisses(answer));
     })
 ).pipe(
   Command.withDescription(
-    "Show the query misses of one Owner through the Worker's Operator route. It shows the count for each miss kind and for each Tracker id. Each count has the first and the last time recorded. It shows no text of the Owner. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Show the query misses of one Owner through the Worker's Operator route. It shows the count for each miss kind and for each Tracker id. Each count has the first and the last time recorded. It shows no text of the Owner. ${operatorTokenSource}`
   )
 );
 
@@ -206,7 +207,7 @@ const costLimit = Command.make(
   },
   ({ owner: ownerId, window, limit, url }) =>
     Effect.gen(function* costLimitCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       const instance = { workerUrl: url, token, ownerId };
       if (Option.isNone(window) !== Option.isNone(limit)) {
         return yield* Effect.fail(
@@ -225,7 +226,7 @@ const costLimit = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Show the Owner Cost Limit of one Owner (the daily and the monthly limit, its source, the cost spent, and the reset time), or set one window with --window and --limit, through the Worker's Operator route. Only the Operator can change a limit. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Show the Owner Cost Limit of one Owner (the daily and the monthly limit, its source, the cost spent, and the reset time), or set one window with --window and --limit, through the Worker's Operator route. Only the Operator can change a limit. ${operatorTokenSource}`
   )
 );
 
@@ -265,7 +266,7 @@ const trace = Command.make(
   },
   ({ owner: ownerId, trace: traceIds, last, since, url }) =>
     Effect.gen(function* traceCommand() {
-      const token = yield* operatorToken;
+      const token = yield* operatorTokenFor(url);
       yield* checkTraceSelection({
         traces: traceIds,
         since: Option.getOrUndefined(since),
@@ -294,7 +295,7 @@ const trace = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, or for the newest Traces of the Owner (--last, --since), it prints each step with its tool calls. A call shows its tool, connection, argument names, call class, status, and a fixed failure code. MCP calls also show the call class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. Reads OPERATOR_TOKEN from the environment or .dev.vars."
+    `Show what Turns of one Owner did, through the Worker's Operator route. For each Trace id, or for the newest Traces of the Owner (--last, --since), it prints each step with its tool calls. A call shows its tool, connection, argument names, call class, status, and a fixed failure code. MCP calls also show the call class from the Journal. It shows no text of the Owner, no value, no result, and no text of a service. ${operatorTokenSource}`
   )
 );
 

@@ -2,11 +2,13 @@ import { Data, Effect, Option, Schema } from "effect";
 
 import { AddOwnerResponseSchema } from "../src/edge/operator-contract.ts";
 import type { AddOwnerResponse } from "../src/edge/operator-contract.ts";
+import { throwawaySecret } from "./dev-secrets.ts";
 import { localValue } from "./local-values.ts";
 import { McpConnectionNotAdded } from "./mcp-connection-not-added.ts";
-import { operatorPost } from "./operator-request.ts";
+import { isOnThisMachine, operatorPost } from "./operator-request.ts";
 import type { OperatorUrlRefused } from "./operator-request.ts";
 import { OperatorTokenMissing } from "./operator-token-missing.ts";
+import { wranglerConfigPath } from "./workspace.ts";
 
 export const localWorkerUrl = "http://localhost:8787";
 
@@ -21,17 +23,27 @@ export class OwnerNotAdded extends Data.TaggedError("OwnerNotAdded")<{
 
 export type OwnerAddFailure = OwnerNotAdded | OperatorUrlRefused;
 
-export const operatorToken = Effect.suspend(() => {
-  const token = localValue("OPERATOR_TOKEN");
-  return Option.isSome(token)
-    ? Effect.succeed(token.value)
-    : Effect.fail(
-        new OperatorTokenMissing({
-          message:
-            "Set OPERATOR_TOKEN in the environment, or in .dev.vars for a local Worker.",
-        })
-      );
-});
+export const operatorTokenSource =
+  "Reads OPERATOR_TOKEN from the environment or .dev.vars, or else, for a Worker on this machine, the throwaway value that dev made.";
+
+export const operatorTokenFor = (workerUrl: string) =>
+  Effect.suspend(() => {
+    const token = localValue("OPERATOR_TOKEN").pipe(
+      Option.orElse(() =>
+        isOnThisMachine(workerUrl)
+          ? throwawaySecret(wranglerConfigPath, "OPERATOR_TOKEN")
+          : Option.none()
+      )
+    );
+    return Option.isSome(token)
+      ? Effect.succeed(token.value)
+      : Effect.fail(
+          new OperatorTokenMissing({
+            message:
+              "Set OPERATOR_TOKEN in the environment or in .dev.vars. For a local Worker, pnpm control dev makes one when there is no .dev.vars.",
+          })
+        );
+  });
 
 export const addOwner = Effect.fnUntraced(function* addOwner({
   workerUrl,
