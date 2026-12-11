@@ -1,7 +1,12 @@
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import {
+  abortAllDurableObjects,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeOAuthSecrets } from "../control/fake-oauth-server.ts";
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callMcpToolToolName,
@@ -10,6 +15,7 @@ import {
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
 import { removeMcpConnection } from "../src/mcp/receive-mcp-copy.ts";
+import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeUntappedTools,
@@ -719,6 +725,153 @@ describe("removing an Owner", () => {
       ).toBe("failed");
       expect(await hubKeysOf(ownerId)).toEqual([]);
       expect(await hubOf(ownerId).lastError(testMcpCatalogId)).toBeUndefined();
+    },
+    slowTest
+  );
+});
+
+const offerChoice = async (
+  telegramUserId: number,
+  actions: readonly { readonly tool: string; readonly input: unknown }[]
+) => {
+  scriptModel([
+    {
+      callTool: makeProposalToolName,
+      input: { choices: [{ name: "Do it", actions }] },
+    },
+    { say: "Here is my offer." },
+  ]);
+  await say(telegramUserId, "offer it", fakeTelegram.sent.length);
+};
+
+const openChoicesOf = (ownerId: string, count: number) =>
+  vi.waitFor(async () => {
+    const rows = await runInDurableObject(
+      await agentOf(ownerId),
+      (_instance, { storage }) =>
+        storage.sql
+          .exec<{ pending_approval_id: string; channel_message_id: string }>(
+            "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL ORDER BY position"
+          )
+          .toArray()
+    );
+    expect(rows).toHaveLength(count);
+    return rows;
+  });
+
+const tapChoice = (
+  telegramUserId: number,
+  choice: Awaited<ReturnType<typeof openChoicesOf>>[number] | undefined
+) =>
+  telegramWebhook(
+    pressUpdate({
+      fromUserId: telegramUserId,
+      data: `choose0:${choice?.pending_approval_id}`,
+      messageId: Number(choice?.channel_message_id),
+    })
+  );
+
+const actionRunStatesOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_instance, { storage }) =>
+    storage.sql
+      .exec<{ state: string }>(
+        "SELECT state FROM proposal_action_runs ORDER BY action_index"
+      )
+      .toArray()
+      .map((row) => row.state)
+  );
+
+const profileTextsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_instance, { storage }) =>
+    storage.sql.exec("SELECT text FROM profile_entries").toArray()
+  );
+
+const removalMarkersOf = (ownerId: string) =>
+  runInDurableObject(hubOf(ownerId), async (_instance, { storage }) => {
+    const markers = await storage.list({ prefix: "removing:" });
+    return [...markers.values()];
+  });
+
+describe("a Choice whose disconnect action a Restart cuts", () => {
+  it(
+    "is not confirmed, runs nothing twice or later, and a repeated disconnect makes the hub and the Proposals agree",
+    async () => {
+      const { ownerId, telegramUserId } = await connectedOwner();
+      await offerChoice(telegramUserId, [
+        {
+          tool: callMcpToolToolName,
+          input: {
+            connection: testMcpCatalogId,
+            tool: "create_page",
+            arguments: { title: "New" },
+          },
+        },
+      ]);
+      await openChoicesOf(ownerId, 1);
+      await offerChoice(telegramUserId, [
+        {
+          tool: disconnectMcpConnectionToolName,
+          input: { connection: testMcpCatalogId },
+        },
+        {
+          tool: updateProfileToolName,
+          input: { action: "add", kind: "fact", text: "Likes tea" },
+        },
+      ]);
+      const [serviceChoice, disconnectChoice] = await openChoicesOf(ownerId, 2);
+      const releaseRevocations = oauth.holdRevocations();
+      scriptModel([{ say: "The disconnect is not confirmed." }]);
+
+      await tapChoice(telegramUserId, disconnectChoice);
+      await vi.waitFor(() => expect(oauth.revocationRequests).toHaveLength(2));
+      expect(await actionRunStatesOf(ownerId)).toEqual(["started"]);
+
+      await abortAllDurableObjects();
+      releaseRevocations();
+      await advanceUntil(async () => {
+        await runDurableObjectAlarm(await agentOf(ownerId));
+        expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+          "The disconnect is not confirmed."
+        );
+      });
+      await tapChoice(telegramUserId, disconnectChoice);
+      await runDurableObjectAlarm(await agentOf(ownerId));
+
+      expect(await actionRunStatesOf(ownerId)).toEqual(["unconfirmed"]);
+      expect(await approvalStatesOf(ownerId)).toEqual([
+        "pending",
+        "unconfirmed",
+      ]);
+      expect(await profileTextsOf(ownerId)).toEqual([]);
+      expect(oauth.revocationRequests).toHaveLength(2);
+      expect(await removalsOf(ownerId)).toEqual([]);
+      expect(await removalMarkersOf(ownerId)).toEqual(["pending"]);
+      await expectNothingLeft(ownerId);
+
+      scriptModel([
+        {
+          callTool: disconnectMcpConnectionToolName,
+          input: { connection: testMcpCatalogId },
+        },
+        { say: "Disconnected." },
+      ]);
+      await say(telegramUserId, "disconnect again", fakeTelegram.sent.length);
+      await advanceUntil(async () => {
+        await runDurableObjectAlarm(await agentOf(ownerId));
+        expect(await approvalStatesOf(ownerId)).toEqual([
+          "expired",
+          "unconfirmed",
+        ]);
+      });
+      await tapChoice(telegramUserId, serviceChoice);
+
+      expect(await removalsOf(ownerId)).toEqual(["failed"]);
+      expect(await removalMarkersOf(ownerId)).toEqual([]);
+      await expectAgentForgot(ownerId);
+      await expectNothingLeft(ownerId);
+      expect(oauth.revocationRequests).toHaveLength(2);
+      expect(fakeMcpServer.toolCallRequests).toBe(0);
+      expect(await profileTextsOf(ownerId)).toEqual([]);
     },
     slowTest
   );
