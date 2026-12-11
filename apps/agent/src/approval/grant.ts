@@ -11,6 +11,7 @@ export interface GrantOffer {
 export interface CallGrant {
   readonly kind: string;
   readonly boundArguments: ReadonlySet<string>;
+  readonly boundedValueArguments: ReadonlySet<string>;
   readonly isCoveredBy: (bounds: GrantBounds) => Effect.Effect<boolean>;
   readonly offer: Effect.Effect<Option.Option<GrantOffer>>;
 }

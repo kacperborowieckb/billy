@@ -124,9 +124,9 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Accepted changes: Stored Scripts and Grants
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it and move each rule to the sections above.
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grants in a Trigger Turn are built ([#909](https://github.com/kacperborowieckb/billy/issues/909)). The other rules are not built; the tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build them and move each rule to the sections above.
 
 - **Shared frozen-version model.** The Trigger version model, with its storage of the frozen read, is also the model of a Stored Script version ([Code mode](code-mode.md#stored-scripts)).
 - **A fire can start a Stored Script** in place of a Trigger Turn. The Trigger version names the Stored Script, one card sets up and changes both, and a fire runs the active version of the Stored Script with the values of the match as data and no model call.
-- **Grants in a Trigger Turn.** A call that a Grant covers runs through the Outbox, in place of a Proposal ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+- **Grants in a Trigger Turn** (built). A call that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and its `Sends in 20 s` line is in the Receipt under the Trigger message ([Approvals and trust](approvals-and-trust.md#grants)). Text that the watched source wrote is model text, so a call with it stays a Proposal.
 - **The card stays a Resource Grant.** It confines what the Trigger reads and does, and it gives no Standing Permission.

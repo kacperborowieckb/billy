@@ -37,3 +37,19 @@ export const grantCoverOf = (
     ),
     Effect.orElseSucceed((): GrantCover => "NotCovered")
   );
+
+export const codeCheckedCoverOf = (
+  decidingArguments: Effect.Effect<DecidingArguments, unknown>,
+  { boundArguments, boundedValueArguments }: CallGrant
+) =>
+  decidingArguments.pipe(
+    Effect.map((all): GrantCover =>
+      all.every(
+        ({ argument }) =>
+          boundArguments.has(argument) || boundedValueArguments.has(argument)
+      )
+        ? "Covered"
+        : "NotCovered"
+    ),
+    Effect.orElseSucceed((): GrantCover => "NotCovered")
+  );

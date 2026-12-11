@@ -70,6 +70,7 @@ const grantFields = (grantText: DecidingArguments | undefined) =>
         grantOf: () => ({
           kind: "test/send_message",
           boundArguments: new Set(["to"]),
+          boundedValueArguments: new Set<string>(),
           isCoveredBy: () => Effect.succeed(true),
           offer: Effect.succeedNone,
         }),

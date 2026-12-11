@@ -1,5 +1,6 @@
 import { Console, Effect } from "effect";
 
+import { fakeScheduledTaskPrefix } from "../fake-schedule.ts";
 import { fakeZonePrefix } from "../fake-time-zone.ts";
 import {
   fakeCalendarAllowMessage,
@@ -22,6 +23,41 @@ const createdWithTitle = Effect.fnUntraced(function* createdWithTitle(
   const creates = yield* callsOf(run, "create_event");
   return creates.filter(
     ({ arguments: args }) => (args as { summary?: string }).summary === title
+  );
+});
+
+const scheduledTaskWaits = 3;
+
+const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
+  run: FlowRun
+) {
+  const { owner } = run;
+  yield* owner.say(
+    `${fakeScheduledTaskPrefix}${fakeCalendarCreatePrefix}${grantedEventTitle}`
+  );
+  yield* owner.nextMessage("Scheduled Task set");
+  const taskMessage = yield* owner
+    .nextMessage("Scheduled Task Turn with the covered create")
+    .pipe(Effect.retry({ times: scheduledTaskWaits - 1 }));
+  yield* expectText(
+    "covered create of a Scheduled Task Turn",
+    taskMessage,
+    "Sends in 20 s: "
+  );
+  yield* flowCheck(
+    "Undo button of the Scheduled Task Turn send",
+    (taskMessage.buttons ?? []).some(({ text }) => text.includes("Undo")),
+    `the buttons are ${JSON.stringify(taskMessage.buttons ?? [])}`
+  );
+  yield* expectText(
+    "covered create of a Scheduled Task Turn sent",
+    yield* owner.nextEdit("Outbox send of the Scheduled Task Turn create"),
+    "Sent: "
+  );
+  yield* flowCheck(
+    "covered create of a Scheduled Task Turn sent once",
+    (yield* createdWithTitle(run, grantedEventTitle)).length === 3,
+    "the server did not get the Scheduled Task Turn create once"
   );
 });
 
@@ -71,8 +107,9 @@ export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
     );
 
     yield* rejectedCreate(run, "Gym", `create "Gym" Thu 3 Dec 08:00-10:00`);
+    yield* coveredScheduledTask(run);
     yield* Console.log(
-      "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited 20 s in the Outbox with no card, and Sent shows only after the calendar returned an event id. A call with another title got a card."
+      "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited 20 s in the Outbox with no card, and Sent shows only after the calendar returned an event id. A call with another title got a card. A Scheduled Task Turn, a run without Owner words, made the same call: the Grant covered it, so it waited in the Outbox with no Proposal, and the alarm sent it."
     );
   }
 );

@@ -15,6 +15,7 @@ import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import { runContainerReads } from "../mcp/mcp-container-reads.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import type { McpRevocation } from "../mcp/mcp-hub-contract.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
@@ -98,6 +99,7 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
           })
         )
       ),
+    containerReads: runContainerReads(),
     hub: yield* McpHubPort,
     draftServerQuestion: drafting(yield* PendingApprovals),
     requestConnect: connections.requestConnect,
