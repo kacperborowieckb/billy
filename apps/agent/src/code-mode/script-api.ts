@@ -105,7 +105,7 @@ interface JournalFilter extends DayRange {
  * ok: text is the result text, and data is the structured result or the parsed JSON of text, else null.
  * needs_owner: the read waits for the Owner's tap, so it did not run.
  * refused: code did not run it; reason is a fixed code, "make_it_an_intent" for a tool or call that is not a read.
- * failed: the read failed; kind is a fixed code, for example "timed_out" or "service_error". */
+ * failed: the read failed; kind is a fixed code, for example "timed_out", "service_error", "blocked", or "empty". */
 type ReadResult =
   | { status: "ok"; text: string; data: Json | null }
   | { status: "needs_owner" }
@@ -128,7 +128,7 @@ interface Api {
   fileExtracts(filter?: TextFilter): Promise<FileExtract[]>;
   /** Journal Entries of the declared journal range, oldest first. */
   journal(filter?: JournalFilter): Promise<JournalEntry[]>;
-  /** Reads a connected service: call("call_mcp_tool", input) with the input of your own call_mcp_tool call. Code decides each read as your own call of the same tool and never asks the Owner. Only a read runs. */
+  /** Reads a connected service or the web: call("call_mcp_tool", input), call("search_web", input), or call("read_page", input), with the input of your own call of that tool. search_web data is { provider, results: [{ url, title, description }] }; read_page data is { url, markdown, truncated, characterCount }, where url is the final URL. Code decides each read as your own call of the same tool and never asks the Owner. Only a read runs. */
   call(tool: string, input: Json): Promise<ReadResult>;
 }
 
@@ -150,7 +150,7 @@ type Outcome = { values: Json; intents?: Intent[] } | { noData: NoData };`;
 export const runScriptDescription = `Runs a short JavaScript Script once over a frozen, read-only snapshot of the Owner's records and gives back its exact values. Use it for a question about the Owner's records that the routines query grammar cannot answer (a correlation, a percentile, a trend, a comparison of Trackers or of groups of days, a time of day), instead of routines op cannot_compute, and for a count or a sum over Notes, File extracts (for example spend from receipts), or the Journal. When the grammar answers the question, use routines op query.
 - sources: what the Script reads. trackerIds ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. notes: true, fileExtracts: true, and journal: { from?, to? } (a day range; keep it short). The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
 - script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values } or { noData }. It has no network other than api.call, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
-- To answer from many reads of a connected service (for example search, then fetch each page), call api.call("call_mcp_tool", input) in the Script and return only the values. When you do not know the shape of a result, make one call_mcp_tool call yourself first. On needs_owner, make that call yourself so that the Owner can tap, then run the Script again.
+- To answer from many reads of a connected service or the web (for example search, then fetch or read each page), call api.call with call_mcp_tool, search_web, or read_page in the Script and return only the values. When you do not know the shape of a call_mcp_tool result, make one call_mcp_tool call yourself first. On needs_owner, make that call yourself so that the Owner can tap, then run the Script again.
 - Return the numbers that answer the question with clear keys, and the counts that they rest on. Pair the days of two Trackers by their day meaning.
 - When the data for the question is not there, return { noData } with no values. Each time you would say that the Owner has no data for a question, run a Script that returns noData instead of saying it in words alone, then tell the Owner with no number and run no other Script for that question.
 - To make a change from what the Script computed (for example a reminder on each day that it found), return intents next to the values. Each Intent gets the same decision as your own call of that tool, and the result tells you for each one if it ran, waits for the Owner, or was refused. Never say that an Intent that waits or was refused is done.

@@ -8,7 +8,9 @@ import type {
 } from "../model-gateway/call-runner.ts";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
+import { readPageToolName } from "../page-read/page-read-names.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { runScriptToolName } from "./script-api.ts";
 import type { ScriptReadTrace } from "./script-run-trace.ts";
 import type { ScriptReads } from "./script-runner.ts";
@@ -17,6 +19,8 @@ import type { RunTaint } from "./script-taint.ts";
 
 export const scriptReadToolNames: ReadonlySet<string> = new Set([
   callMcpToolToolName,
+  searchWebToolName,
+  readPageToolName,
 ]);
 
 export const scriptReadCallIdOf = (scriptCallId: string, index: number) =>
@@ -55,7 +59,7 @@ const resultOfOutcome = (outcome: ReadCallOutcome): ScriptReadResult => {
       return { status: "refused", reason: outcome.reason };
     }
     case "Failed": {
-      return failedRead;
+      return { status: "failed", kind: outcome.kind };
     }
     default: {
       return outcome satisfies never;

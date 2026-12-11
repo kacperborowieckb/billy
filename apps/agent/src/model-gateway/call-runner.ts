@@ -15,6 +15,7 @@ import type {
   RunObservers,
 } from "./agent-tool.ts";
 import type {
+  ScriptReadFailureKind,
   ScriptReadRefusal,
   ScriptReadSink,
   ToolReadResult,
@@ -71,6 +72,7 @@ export type ReadCallOutcome =
       readonly _tag: "Failed";
       readonly call: ChosenCall;
       readonly decision: SettledGateDecision["_tag"];
+      readonly kind: ScriptReadFailureKind;
     };
 
 export interface NestedCalls {
@@ -181,6 +183,22 @@ const chosenReadOf = (tool: AgentTool, input: unknown) =>
             .pipe(Effect.mapError(() => "tool_refused" as const))
     )
   );
+
+const failedReadOf = (
+  failure: ToolFailed,
+  kept: ToolReadResult | undefined,
+  ran: {
+    readonly call: ChosenCall;
+    readonly decision: SettledGateDecision["_tag"];
+  }
+): ReadCallOutcome => {
+  if (kept?.status === "failed") {
+    return { _tag: "Failed", ...ran, kind: kept.kind };
+  }
+  return failure.unconfirmed === true
+    ? { _tag: "Failed", ...ran, kind: "failed" }
+    : refusedRead("tool_refused", ran.call, ran.decision);
+};
 
 export const callRunnerOf = ({
   tools,
@@ -298,9 +316,10 @@ export const callRunnerOf = ({
       },
     }).pipe(Effect.result);
     if (ran._tag === "Failure") {
-      return ran.failure.unconfirmed === true
-        ? { _tag: "Failed", call: chosenCall, decision: settled._tag }
-        : refusedRead("tool_refused", chosenCall, settled._tag);
+      return failedReadOf(ran.failure, result, {
+        call: chosenCall,
+        decision: settled._tag,
+      });
     }
     gate.trust.readToolResults([
       {

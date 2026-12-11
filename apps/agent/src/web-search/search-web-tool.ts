@@ -5,6 +5,8 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { JournalRecord } from "../journal/journal-record.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { readResultOfData } from "../model-gateway/script-read.ts";
+import type { ScriptReadSink } from "../model-gateway/script-read.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
@@ -85,6 +87,22 @@ export const searchWebOutputOf = (
 
 type SearchOutput = ReturnType<typeof searchWebOutputOf>;
 
+const keepScriptSearch = (
+  scriptRead: ScriptReadSink | undefined,
+  provider: WebSearch["Service"]["provider"],
+  results: readonly WebSearchResult[]
+) =>
+  scriptRead?.keep(
+    readResultOfData({
+      provider,
+      results: results.map(({ url, title, description }) => ({
+        url,
+        title,
+        description,
+      })),
+    })
+  );
+
 const journalSearch = (
   journal: Journal["Service"],
   search: Extract<JournalRecord, { readonly _tag: "WebSearched" }>
@@ -126,7 +144,10 @@ export const searchWebTool = (
         webSearchSummaryOf(webSearch.provider, query),
       hasExternalEffect: true as const,
       failureMessage: webSearchFailedMessage,
-      work: ({ query, limit = behavior.webSearchDefaultLimit }) => {
+      work: (
+        { query, limit = behavior.webSearchDefaultLimit },
+        { scriptRead }
+      ) => {
         const searched = {
           _tag: "WebSearched" as const,
           eventId,
@@ -157,8 +178,14 @@ export const searchWebTool = (
                 resultCount: Math.min(results.length, limit),
               })
             ),
+            Effect.map((results) => results.slice(0, limit)),
+            Effect.tap((results) =>
+              Effect.sync(() =>
+                keepScriptSearch(scriptRead, webSearch.provider, results)
+              )
+            ),
             Effect.map((results) =>
-              searchWebOutputOf(webSearch.provider, results.slice(0, limit))
+              searchWebOutputOf(webSearch.provider, results)
             ),
             Effect.catchTag("WebSearchFailed", ({ reason }) =>
               journalSearch(journal, {
@@ -167,6 +194,11 @@ export const searchWebTool = (
                 reason,
                 resultCount: 0,
               }).pipe(
+                Effect.andThen(
+                  Effect.sync(() =>
+                    scriptRead?.keep({ status: "failed", kind: reason })
+                  )
+                ),
                 Effect.andThen(
                   Effect.fail(
                     new ToolFailed({ message: webSearchFailedMessage })
