@@ -102,7 +102,7 @@ Decided in [decision 0112](../decisions/0112-composed-reads.md). This section ho
 
 ## Stored Scripts
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Built for a Schedule start in [#913](https://github.com/kacperborowieckb/billy/issues/913). The code is in `apps/agent/src/stored-script`. A Trigger fire as a start is not built; [#914](https://github.com/kacperborowieckb/billy/issues/914) builds it on the same frozen version.
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Built for a Schedule start in [#913](https://github.com/kacperborowieckb/billy/issues/913) and for a Trigger fire in [#914](https://github.com/kacperborowieckb/billy/issues/914). The code is in `apps/agent/src/stored-script`. The rules below are of a Schedule start; [A Trigger fire as a start](#a-trigger-fire-as-a-start) gives what differs.
 
 - **A Stored Script version freezes** the Script, its declared read, its manifest (the tools that it may call, each with the bounds that it may use), its rhythm, its label, and the stored goal in the Owner words. The declared read is the frozen read of a Trigger: the Owner's records (`sources`) or one `read` tool of a `ready` Connection with a poll rhythm, frozen with its Call Fingerprint and sign-in, or no read. A page read is not a Stored Script read.
 - **The tool.** `stored_scripts` has `set_up`, `list`, `pause`, `resume`, `change`, and `stop`, with the call classes of the `triggers` tool: `list`, `pause`, and `stop` are `Read`; `set_up`, `resume`, and `change` are `AlwaysAsk`. Code refuses each op but `list` when the Burst has no words that the Owner wrote, and a `set_up` when the Owner's time zone is not known.
@@ -119,6 +119,16 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - **The message.** Code sends one message for the run to the Primary Channel: `"<label>" ran.` with the Receipt lines and their Undo buttons, and the cards of the changes that wait (`Some changes wait for your tap.`). A failed read, a Script throw, too many Intents, an Intent outside the manifest, or a refused or failed Intent gives one plain line, `"<label>" did not run as approved: <reason>.`, with no model call. The message is a Write-back of the Side Session of the Schedule.
 - **Records.** Each run has one row in `stored_script_runs` (state, failure kind, and the ids of the records that it read), which also stops a second run of the same fire. The run writes a Trace with the task `stored_script_run` (`stored_script_ran` or `stored_script_failed`): the id, version, Script, the read tool, row ids, input hash, each Intent's tool, outcome, and Pending Approval id, and the failure kind. It holds no Intent input and no copy of outside text.
 - **Not in a Background Job.**
+
+### A Trigger fire as a start
+
+- **Setup.** The `triggers` tool takes `act {script, tools}` on `set_up` and `change`, in the manifest format above. Code makes a Stored Script with the id `<watchId>-script`, a start `TriggerFire` (no rhythm, the column `trigger_id`), no declared read, and the label and goal of the watch. The Trigger version names the Stored Script version (`stored_script_id`, `stored_script_version`). The `stored_scripts` tool does not list or control it; the `triggers` tool does.
+- **Dry run.** When the condition check of the setup finds a match, code also runs the act Script once on the first match, with one more `script_run` Usage row, and refuses a setup whose Intents leave the manifest. With no match now, the act Script does not run before the card. After a Look, the tap runs both before it drafts the card.
+- **One card.** The watch card holds both: `Watch "<label>": when <when>, change <tools with bounds>?`, with the manifest lines, the authority lines, and the number of changes on the first match. Code writes it from the manifest, never from the label or other model text.
+- **Versions.** Each change of a watch that has an act Script makes a new Trigger version and a new Stored Script version, also when only the condition changes. The tap applies both. A change can add an act Script to a watch with none; it cannot remove one.
+- **A run.** A fire whose Trigger version names a Stored Script runs it in place of a Trigger Turn, with no model call. `api.fire` is the match `{ key, values }`. The run has the trust of the fire: `untrusted` when the check read a service, a page, or an `untrusted` row, and no Grant cover when it read `untrusted` File text. The watched Connection, or `page:<host>`, is a Source Connection of the run. The fire's record ids are the reads of the run for Forget. Quiet Hours hold the fire, as for a Trigger Turn. The run uses the current version of the Stored Script and the label of the fired Trigger version.
+- **Failure.** A failed run sends one plain line and changes no stored Fire key, so the same match does not run again.
+- **Forget.** A Forget of the watch deletes its Stored Script, versions, and runs. A watch whose Stored Script version names a forgotten id joins the plan.
 
 ## Usage and the Owner Cost Limit
 

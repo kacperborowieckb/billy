@@ -120,6 +120,7 @@ import m0118 from "./20261210114126_trigger_wake_tracker_deleted/migration.sql";
 import m0119 from "./20261211151116_job_receipt_messages/migration.sql";
 import m0120 from "./20261211151645_grant_bounds/migration.sql";
 import m0121 from "./20261211171939_stored_scripts/migration.sql";
+import m0122 from "./20261211184642_trigger_stored_script/migration.sql";
 
 export default {
   migrations: {
@@ -245,5 +246,6 @@ export default {
     "20261211151116_job_receipt_messages": m0119,
     "20261211151645_grant_bounds": m0120,
     "20261211171939_stored_scripts": m0121,
+    "20261211184642_trigger_stored_script": m0122,
   },
 };

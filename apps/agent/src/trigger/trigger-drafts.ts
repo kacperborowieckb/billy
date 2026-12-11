@@ -8,6 +8,7 @@ import { encodeMatches } from "./trigger-matches.ts";
 import type { TriggerMatch } from "./trigger-matches.ts";
 import { encodeTriggerRead } from "./trigger-read.ts";
 import type { TriggerRead } from "./trigger-read.ts";
+import type { FireAction } from "./trigger-rows.ts";
 import {
   triggerFireKeys,
   triggerFires,
@@ -33,6 +34,7 @@ export interface ProposedTrigger {
   readonly awaitsLook: boolean;
   readonly dryRunMatches: readonly TriggerMatch[];
   readonly endsAt: string;
+  readonly fireAction: FireAction | undefined;
 }
 
 export type ProposedVersion = Pick<
@@ -47,6 +49,7 @@ export type ProposedVersion = Pick<
   | "awaitsLook"
   | "dryRunMatches"
   | "endsAt"
+  | "fireAction"
 > & { readonly proposalId: string };
 
 const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
@@ -136,6 +139,8 @@ export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
       endsAt: proposed.endsAt,
       createdAt,
       proposalId: proposed.proposalId ?? null,
+      storedScriptId: proposed.fireAction?.storedScriptId ?? null,
+      storedScriptVersion: proposed.fireAction?.storedScriptVersion ?? null,
     });
 
   const propose = (proposed: ProposedTrigger) =>

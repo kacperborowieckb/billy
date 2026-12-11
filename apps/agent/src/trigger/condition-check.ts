@@ -17,6 +17,8 @@ import type {
   FrozenSources,
   SnapshotStores,
 } from "../code-mode/script-sources.ts";
+import { leastTrusted } from "../notes/note.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import { localPeriodOf } from "../routine/routine-period.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { matchesOf } from "./trigger-matches.ts";
@@ -40,9 +42,17 @@ export interface ConditionServices {
   readonly timeZone: Effect.Effect<Option.Option<DateTime.TimeZone>>;
 }
 
+export interface FireInput {
+  readonly _tag: "Fire";
+  readonly match: TriggerMatch;
+  readonly trustLevel: TrustLevel;
+  readonly readUntrustedFileText: boolean;
+}
+
 export type ConditionInput =
   | { readonly _tag: "Records"; readonly sources: TriggerSources }
-  | { readonly _tag: "Service"; readonly readResult: ServiceReadResult };
+  | { readonly _tag: "Service"; readonly readResult: ServiceReadResult }
+  | FireInput;
 
 export interface Condition {
   readonly script: string;
@@ -144,6 +154,36 @@ const withServiceRead = Effect.fnUntraced(function* withServiceRead(
   } satisfies FrozenSources;
 });
 
+const withFire = Effect.fnUntraced(function* withFire(
+  frozen: FrozenSources,
+  { match, trustLevel, readUntrustedFileText }: FireInput
+) {
+  return {
+    ...frozen,
+    trustLevel: leastTrusted([frozen.trustLevel, trustLevel]),
+    readUntrustedFileText:
+      frozen.readUntrustedFileText || readUntrustedFileText,
+    snapshotHash: yield* sha256Hex(JSON.stringify(match)),
+  } satisfies FrozenSources;
+});
+
+const frozenWithInput = (frozen: FrozenSources, input: ConditionInput) => {
+  switch (input._tag) {
+    case "Records": {
+      return Effect.succeed(frozen);
+    }
+    case "Service": {
+      return withServiceRead(frozen, input.readResult);
+    }
+    case "Fire": {
+      return withFire(frozen, input);
+    }
+    default: {
+      return input satisfies never;
+    }
+  }
+};
+
 export const runStoredScriptOver = Effect.fnUntraced(
   function* runStoredScriptOver(
     { stores, runner, limits, timeZone }: ConditionServices,
@@ -165,10 +205,8 @@ export const runStoredScriptOver = Effect.fnUntraced(
       return read satisfies ScriptRunResult;
     }
     const readResult = input._tag === "Service" ? input.readResult : undefined;
-    const frozen =
-      readResult === undefined
-        ? read.frozen
-        : yield* withServiceRead(read.frozen, readResult);
+    const fire = input._tag === "Fire" ? input.match : undefined;
+    const frozen = yield* frozenWithInput(read.frozen, input);
     const scriptLimits = scriptLimitsOf(limits);
     const stableId =
       stored === undefined
@@ -183,6 +221,7 @@ export const runStoredScriptOver = Effect.fnUntraced(
           timeZone: DateTime.zoneToString(zone),
           rows: frozen.rows,
           ...(readResult === undefined ? {} : { readResult }),
+          ...(fire === undefined ? {} : { fire }),
         },
         ...(stableId === undefined ? {} : { stableId }),
       })

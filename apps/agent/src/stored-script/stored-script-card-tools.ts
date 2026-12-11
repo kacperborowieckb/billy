@@ -19,7 +19,8 @@ import {
   lookForStoredScriptToolName,
   startStoredScriptToolName,
 } from "./stored-script-values.ts";
-import type { StoredScript } from "./stored-scripts.ts";
+import { isScheduled } from "./stored-scripts.ts";
+import type { ScheduledStoredScript } from "./stored-scripts.ts";
 
 const StoredScriptCardInput = Schema.Struct({
   storedScriptId: Schema.String,
@@ -44,8 +45,8 @@ export interface StoredScriptCardToolServices extends StoredScriptToolServices {
 }
 
 interface CardedVersion {
-  readonly current: StoredScript;
-  readonly next: StoredScript;
+  readonly current: ScheduledStoredScript;
+  readonly next: ScheduledStoredScript;
   readonly isChange: boolean;
 }
 
@@ -53,8 +54,14 @@ const cardedVersionOf = Effect.fnUntraced(function* cardedVersionOf(
   { storedScripts }: StoredScriptCardToolServices,
   { storedScriptId, version, replaces }: StoredScriptCardCall
 ) {
-  const current = yield* storedScripts.byId(storedScriptId);
-  const next = yield* storedScripts.byVersion(storedScriptId, version);
+  const current = Option.filter(
+    yield* storedScripts.byId(storedScriptId),
+    isScheduled
+  );
+  const next = Option.filter(
+    yield* storedScripts.byVersion(storedScriptId, version),
+    isScheduled
+  );
   if (
     Option.isNone(current) ||
     Option.isNone(next) ||
@@ -171,7 +178,7 @@ const start = Effect.fnUntraced(function* start(
   );
   return started
     ? {
-        line: `The Stored Script "${next.label}" runs ${recurrenceText(next.rhythm)} now.`,
+        line: `The Stored Script "${next.label}" runs ${recurrenceText(next.start.rhythm)} now.`,
       }
     : { line: storedScriptNotStartedText };
 });

@@ -2,6 +2,7 @@ import type { JSONValue } from "ai";
 import { Effect, Option, Schema } from "effect";
 
 import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
+import { askForGrantToolName } from "../approval/ask-for-grant-tool-name.ts";
 import type { CallClass } from "../approval/call-class.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
@@ -13,6 +14,9 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
+import { startFireAction } from "../stored-script/fire-action.ts";
+import { ManifestInputSchema } from "../stored-script/script-manifest.ts";
+import { storedScriptToolName } from "../stored-script/stored-script-values.ts";
 import { ensurePageWatchRoom } from "./page-watch-limit.ts";
 import { watchCardOf, watchedServiceOf } from "./trigger-card.ts";
 import { isPageWatchRead, serviceReadOf } from "./trigger-read.ts";
@@ -27,21 +31,19 @@ import {
 } from "./trigger-values.ts";
 import type { StoredTrigger } from "./triggers.ts";
 import { watchDestinationsOf } from "./watch-destinations.ts";
-import {
-  controlNeedsOwnerWordsMessage,
-  ownWordsOrFail,
-  planChange,
-  planSetUp,
-  stoppedWatchMessage,
-  triggerNotSetUpMessage,
-  unknownWatchMessage,
-} from "./watch-drafts.ts";
+import { ownWordsOrFail, planChange, planSetUp } from "./watch-drafts.ts";
 import type {
   TriggerToolServices,
   WatchDraft,
   WatchTurn,
 } from "./watch-drafts.ts";
 import { labelForModel, listWatches, liveStateOf } from "./watch-listing.ts";
+import {
+  controlNeedsOwnerWordsMessage,
+  stoppedWatchMessage,
+  triggerNotSetUpMessage,
+  unknownWatchMessage,
+} from "./watch-messages.ts";
 
 export const notConnectedWatchMessage = (service: string) =>
   `${service} is not connected, so the watch stays paused. Code adds a button to connect it after your reply. Tell the Owner to tap it and then to ask again.`;
@@ -71,6 +73,11 @@ const ReadInputSchema = Schema.Struct({
 
 const PageInputSchema = Schema.Struct({ url: Schema.String });
 
+const ActInputSchema = Schema.Struct({
+  script: boundedText(maxScriptCharacters),
+  tools: ManifestInputSchema,
+});
+
 const TriggersInput = Schema.Struct({
   op: Schema.Literals(operations),
   watchId: Schema.optionalKey(Schema.String),
@@ -81,6 +88,7 @@ const TriggersInput = Schema.Struct({
   page: Schema.optionalKey(PageInputSchema),
   script: Schema.optionalKey(boundedText(maxScriptCharacters)),
   endDay: Schema.optionalKey(PeriodSchema),
+  act: Schema.optionalKey(ActInputSchema),
   includeStopped: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -285,19 +293,24 @@ const runTarget = Effect.fnUntraced(function* runTarget(
     }
     case "set_up": {
       const next = yield* recordWatchOf(target.draft);
-      yield* triggers.activate(next, yield* approvedTrustLevelOf(call));
+      const trustLevel = yield* approvedTrustLevelOf(call);
+      yield* triggers.activate(next, trustLevel);
+      yield* startFireAction(services, next.fireAction, trustLevel);
       return yield* watchingNow(services, next);
     }
     case "change": {
       const next = yield* recordWatchOf(target.draft);
+      const trustLevel = yield* approvedTrustLevelOf(call);
       const applied = yield* triggers.applyVersion(
         target.trigger.triggerId,
         next.version,
-        yield* approvedTrustLevelOf(call)
+        trustLevel
       );
-      return applied
-        ? yield* watchingNow(services, next)
-        : yield* new ToolFailed({ message: changedSinceCardMessage });
+      if (!applied) {
+        return yield* new ToolFailed({ message: changedSinceCardMessage });
+      }
+      yield* startFireAction(services, next.fireAction, trustLevel);
+      return yield* watchingNow(services, next);
     }
     case "resume": {
       yield* approvedTrustLevelOf(call);
@@ -372,10 +385,11 @@ export const triggersTool = (
 - read {connection, tool, arguments}: one tool of a connected service that only reads. Code sends exactly this call at each check until the watch ends, so the arguments must stay right for ${triggerDays} days: no time window that ends sooner. Call the same tool once with ${callMcpToolToolName} first to learn the shape of its result.
 - page {url}: one web page that code reads about every hour, with no model, until the watch ends. Give the URL exactly as the Owner wrote it or as a search_web or read_page result gave it. Read the page once with read_page first to learn its text. At most ${maxActivePageWatches} page watches run at once.
 - script: a condition Script. Code stores it and runs it with no model: after each change of the sources, or after each read. It declares async function run(api) and returns { values: matches }. For sources, api is the api of ${runScriptToolName}. For read, api.readResult is { text, data }: the text of the result, and the parsed JSON or null; throw an Error when the result does not have the shape you expect, so that a bad answer is never read as nothing. For page, api.readResult is { text, data: null }: text is the page as Markdown; throw an Error when you cannot find the value on the page (for example no price), so that a changed or blocked page never tells the Owner anything. Each match is { key, values }: values holds flat facts that name the thing (text, numbers, true or false). key identifies the thing so that it is told once: the id of the item, or a stable text such as "sleep-low" plus the week for a threshold. Return { values: [] } when nothing matches, and never return intents. What matches now sends no message, so return all that match, not only new ones.
+- act {script, tools}: only when the Owner asks the watch to change something each time it finds a match, for example "when my gym posts next week's classes, put Tuesday yoga in my Personal calendar". Then code runs this Stored Script on each new match in place of a Turn of yours, with no AI model. tools: each tool that the script may change, [{connection, tool, bounds?}], with bounds as in ${storedScriptToolName}. script declares async function run(api) and returns { values: [], intents: [...] }; api.fire is the match { key, values }. Each Intent is { tool: "${callMcpToolToolName}", input: { connection, tool, arguments } } with a connection and tool from tools. Code runs the script on the first match of now before the card and refuses an Intent outside tools. When the Owner's words also allow these changes without asking, call ${askForGrantToolName} in the same reply.
 - list {includeStopped?}: the watches of the Owner with watchId, state (active, paused, ended), and last day. Call it before pause, resume, change, or stop. includeStopped: true also gives the stopped ones, only to forget them.
 - pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
 - resume {watchId}: a paused or ended watch runs again. A watch that code paused shows pausedBecause. After a new connection of its service, resume it. When its check stopped working, use change with a new script, and give read again for a service.
-- change {watchId, label?, when?, sources?, read?, page?, script?, endDay?}: give only what changes. Change the script when the condition changes.
+- change {watchId, label?, when?, sources?, read?, page?, script?, endDay?, act?}: give only what changes. Change the script when the condition changes, and act when what it changes on a match changes.
 - set_up, resume, and change ask the Owner with a card. Nothing new runs before the tap.`,
       inputSchema: TriggersInput,
       callClass: "Read",

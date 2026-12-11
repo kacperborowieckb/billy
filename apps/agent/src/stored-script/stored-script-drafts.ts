@@ -22,8 +22,14 @@ import { encodeScriptManifest, frozenManifestOf } from "./script-manifest.ts";
 import type { ManifestToolInput, ScriptManifest } from "./script-manifest.ts";
 import { storedScriptDryRunOf } from "./stored-script-dry-run.ts";
 import type { StoredScriptDryRunServices } from "./stored-script-dry-run.ts";
+import type { ScheduleStart } from "./stored-script-rows.ts";
 import { storedScriptToolName } from "./stored-script-values.ts";
-import type { StoredScript, StoredScripts } from "./stored-scripts.ts";
+import { isScheduled } from "./stored-scripts.ts";
+import type {
+  ScheduledStoredScript,
+  StoredScript,
+  StoredScripts,
+} from "./stored-scripts.ts";
 
 export const storedScriptNeedsOwnerWordsMessage =
   "Code did not set up a Stored Script, because no message of this request has words that the Owner wrote. Tell the Owner that you set up repeated work only when they ask for it in their own words. Nothing is set up.";
@@ -71,10 +77,10 @@ export interface StoredScriptTurn {
 
 export interface StoredScriptDraft {
   readonly label: string;
-  readonly rhythm: RecurrenceRule;
+  readonly start: ScheduleStart;
   readonly drafted: (
     access: OwnerSummaryAccess | undefined
-  ) => Effect.Effect<StoredScript, ToolFailed>;
+  ) => Effect.Effect<ScheduledStoredScript, ToolFailed>;
 }
 
 const notSetUp = Effect.mapError((failure: unknown) =>
@@ -104,9 +110,9 @@ const draftIdOf = (
     ])
   ).pipe(Effect.map((hash) => hash.slice(0, 32)));
 
-const knownDraft = (script: StoredScript): StoredScriptDraft => ({
+const knownDraft = (script: ScheduledStoredScript): StoredScriptDraft => ({
   label: script.label,
-  rhythm: script.rhythm,
+  start: script.start,
   drafted: () => Effect.succeed(script),
 });
 
@@ -174,7 +180,7 @@ const requestedReadOf = (
     : frozenReadOf(services.mcp, eventId, read);
 
 const storedOrFailed = (stored: Option.Option<StoredScript>) =>
-  Option.match(stored, {
+  Option.match(Option.filter(stored, isScheduled), {
     onNone: () =>
       Effect.fail(new ToolFailed({ message: storedScriptNotSetUpMessage })),
     onSome: (script) => Effect.succeed(script),
@@ -197,7 +203,10 @@ export const planSetUp = Effect.fnUntraced(function* planSetUp(
     return yield* new ToolFailed({ message: incompleteStoredScriptMessage });
   }
   const storedScriptId = `script-${yield* draftIdOf(eventId, "", request)}`;
-  const known = yield* services.storedScripts.byId(storedScriptId);
+  const known = Option.filter(
+    yield* services.storedScripts.byId(storedScriptId),
+    isScheduled
+  );
   if (Option.isSome(known)) {
     return knownDraft(known.value);
   }
@@ -205,7 +214,7 @@ export const planSetUp = Effect.fnUntraced(function* planSetUp(
   const sources = read === undefined ? (request.sources ?? {}) : {};
   return {
     label: label.trim(),
-    rhythm,
+    start: { _tag: "Schedule", rhythm },
     drafted: Effect.fnUntraced(function* draftSetUp(access) {
       const manifest = yield* frozenManifestOf(services.mcp, eventId, tools);
       const tried = yield* tryScript(services, {
@@ -228,7 +237,7 @@ export const planSetUp = Effect.fnUntraced(function* planSetUp(
         sources,
         read,
         manifest,
-        rhythm,
+        start: { _tag: "Schedule", rhythm },
         dryRunIntents: tried.dryRunIntents,
         awaitsLook: tried.awaitsLook,
       });
@@ -247,7 +256,10 @@ interface ChangedRead {
 const changedReadOf = Effect.fnUntraced(function* changedReadOf(
   services: StoredScriptToolServices,
   eventId: string,
-  { current, request }: { current: StoredScript; request: StoredScriptRequest }
+  {
+    current,
+    request,
+  }: { current: ScheduledStoredScript; request: StoredScriptRequest }
 ) {
   if (!readsOneKind(request)) {
     return yield* new ToolFailed({
@@ -276,14 +288,20 @@ const changedReadOf = Effect.fnUntraced(function* changedReadOf(
 export const planChange = Effect.fnUntraced(function* planChange(
   services: StoredScriptToolServices,
   { burst, eventId }: StoredScriptTurn,
-  { current, request }: { current: StoredScript; request: StoredScriptRequest }
+  {
+    current,
+    request,
+  }: { current: ScheduledStoredScript; request: StoredScriptRequest }
 ) {
   const words = yield* ownWordsOrFail(
     burst,
     storedScriptControlNeedsOwnerWordsMessage
   );
   const proposalId = yield* draftIdOf(eventId, current.storedScriptId, request);
-  const known = yield* services.storedScripts.versionOfProposal(proposalId);
+  const known = Option.filter(
+    yield* services.storedScripts.versionOfProposal(proposalId),
+    isScheduled
+  );
   if (Option.isSome(known)) {
     return knownDraft(known.value);
   }
@@ -293,10 +311,10 @@ export const planChange = Effect.fnUntraced(function* planChange(
   });
   const label = request.label?.trim() ?? current.label;
   const script = request.script ?? current.script;
-  const rhythm = request.rhythm ?? current.rhythm;
+  const rhythm = request.rhythm ?? current.start.rhythm;
   return {
     label,
-    rhythm,
+    start: { _tag: "Schedule", rhythm },
     drafted: Effect.fnUntraced(function* draftChange(access) {
       const manifest =
         request.tools === undefined
@@ -305,7 +323,7 @@ export const planChange = Effect.fnUntraced(function* planChange(
       const differs =
         label !== current.label ||
         script !== current.script ||
-        JSON.stringify(rhythm) !== JSON.stringify(current.rhythm) ||
+        JSON.stringify(rhythm) !== JSON.stringify(current.start.rhythm) ||
         JSON.stringify(sources) !== JSON.stringify(current.sources) ||
         !isSameRead(read, current.read) ||
         encodeScriptManifest(manifest) !==
@@ -334,7 +352,7 @@ export const planChange = Effect.fnUntraced(function* planChange(
         sources,
         read,
         manifest,
-        rhythm,
+        start: { _tag: "Schedule", rhythm },
         dryRunIntents: tried.dryRunIntents,
         awaitsLook: tried.awaitsLook,
       });

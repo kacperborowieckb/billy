@@ -28,9 +28,23 @@ const encodeRhythm = Schema.encodeSync(RecurrenceRuleJsonSchema);
 
 const decodeRhythm = Schema.decodeUnknownSync(RecurrenceRuleJsonSchema);
 
+const startOf = (
+  rhythm: string | null,
+  triggerId: string | null
+): StoredScriptStart =>
+  triggerId === null
+    ? { _tag: "Schedule", rhythm: decodeRhythm(rhythm) }
+    : { _tag: "TriggerFire", triggerId };
+
 const RecordIdsJsonSchema = Schema.fromJsonString(Schema.Array(Schema.String));
 
 export const encodeRecordIds = Schema.encodeSync(RecordIdsJsonSchema);
+
+export type StoredScriptStart =
+  | { readonly _tag: "Schedule"; readonly rhythm: RecurrenceRule }
+  | { readonly _tag: "TriggerFire"; readonly triggerId: string };
+
+export type ScheduleStart = Extract<StoredScriptStart, { _tag: "Schedule" }>;
 
 export interface StoredScriptVersion {
   readonly label: string;
@@ -39,7 +53,7 @@ export interface StoredScriptVersion {
   readonly sources: TriggerSources;
   readonly read: TriggerRead | undefined;
   readonly manifest: ScriptManifest;
-  readonly rhythm: RecurrenceRule;
+  readonly start: StoredScriptStart;
   readonly dryRunIntents: number;
   readonly awaitsLook: boolean;
 }
@@ -60,6 +74,14 @@ export interface ProposedStoredScript extends StoredScriptVersion {
   readonly sourceEventId: string;
   readonly trustLevel: TrustLevel;
 }
+
+export interface ScheduledStoredScript extends StoredScript {
+  readonly start: ScheduleStart;
+}
+
+export const isScheduled = (
+  script: StoredScript
+): script is ScheduledStoredScript => script.start._tag === "Schedule";
 
 export interface ProposedStoredScriptVersion extends StoredScriptVersion {
   readonly storedScriptId: string;
@@ -100,7 +122,7 @@ export const storedScriptOf = ({
   read:
     versionRow.read === null ? undefined : decodeTriggerRead(versionRow.read),
   manifest: decodeScriptManifest(versionRow.manifest),
-  rhythm: decodeRhythm(versionRow.rhythm),
+  start: startOf(versionRow.rhythm, scriptRow.triggerId),
   dryRunIntents: versionRow.dryRunIntents,
   awaitsLook: versionRow.awaitsLook,
 });
@@ -112,7 +134,10 @@ export const versionColumnsOf = (version: StoredScriptVersion) => ({
   sources: encodeTriggerSources(version.sources),
   read: version.read === undefined ? null : encodeTriggerRead(version.read),
   manifest: encodeScriptManifest(version.manifest),
-  rhythm: encodeRhythm(version.rhythm),
+  rhythm:
+    version.start._tag === "Schedule"
+      ? encodeRhythm(version.start.rhythm)
+      : null,
   dryRunIntents: version.dryRunIntents,
   awaitsLook: version.awaitsLook,
 });

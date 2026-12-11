@@ -6,6 +6,12 @@ import type { AgentTool, OwnerApproval } from "../model-gateway/agent-tool.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
+import {
+  completeFireActionLook,
+  dropFireActionDraft,
+  lookedFireActionIntents,
+  startFireAction,
+} from "../stored-script/fire-action.ts";
 import { watchCardOf, watchedSourceNameOf } from "./trigger-card.ts";
 import type { CardedWatch } from "./trigger-card.ts";
 import { dryRunOf } from "./trigger-dry-run.ts";
@@ -78,7 +84,9 @@ const cardedVersionOf = Effect.fnUntraced(function* cardedVersionOf(
 interface FailedLook {
   readonly version: CardedVersion;
   readonly connection: string;
-  readonly result: Exclude<DryRunResult, { readonly _tag: "Matched" }>;
+  readonly result:
+    | Exclude<DryRunResult, { readonly _tag: "Matched" }>
+    | { readonly _tag: "ActFailed" };
   readonly answerEventId: string;
 }
 
@@ -90,6 +98,7 @@ const failedLook = Effect.fnUntraced(function* failedLook(
   yield* isChange
     ? services.triggers.dropVersion(next.triggerId, next.version)
     : services.triggers.discard(next.triggerId);
+  yield* dropFireActionDraft(services, next.fireAction, { isChange });
   const name =
     next.read === undefined
       ? connection
@@ -159,11 +168,28 @@ const look = Effect.fnUntraced(function* look(
       answerEventId,
     });
   }
+  const actDryRun = yield* lookedFireActionIntents(services, next.fireAction, {
+    eventId: answerEventId,
+    checked: {
+      matches: result.matches,
+      trustLevel: result.frozen.trustLevel,
+      readUntrustedFileText: result.frozen.readUntrustedFileText,
+    },
+  });
+  if (actDryRun?._tag === "Failed") {
+    return yield* failedLook(services, {
+      version,
+      connection: call.connection,
+      result: { _tag: "ActFailed" },
+      answerEventId,
+    });
+  }
   yield* services.database.transaction(() =>
     Effect.gen(function* cardEffect() {
       yield* services.triggers.completeLook(next, result.matches, {
         isFirstVersion: !isChange,
       });
+      yield* completeFireActionLook(services, next.fireAction, actDryRun);
       const looked = yield* cardedVersionOf(services, call);
       if (Option.isSome(looked)) {
         yield* draftStartCard(services, looked.value, ownerApproval);
@@ -195,6 +221,7 @@ const start = Effect.fnUntraced(function* start(
   ) {
     return { line: watchNotSetUpText };
   }
+  yield* startFireAction(services, next.fireAction, questionTurn.trustLevel);
   return {
     line: watchStartedText(
       next.label,

@@ -1478,7 +1478,8 @@
     {
       "id": "stored-script",
       "purpose": [
-        "A Stored Script is a frozen Script version that a Schedule with the Action RunStoredScript runs with no model call (decision 0113).",
+        "A Stored Script is a frozen Script version that a Schedule with the Action RunStoredScript or a Trigger fire runs with no model call (decision 0113).",
+        "A Trigger fire as a start: the triggers tool takes act {script, tools}; the Trigger version names the Stored Script version (start TriggerFire, id <watchId>-script), one watch card shows the manifest, each change makes a new version of both, and a fire runs the Stored Script in place of a Trigger Turn with the match as api.fire and the trust of the fire (fire-action.ts, stored-script-start.ts).",
         "The stored_scripts tool (set_up, list, pause, resume, change, stop) freezes the Script, the Trigger frozen read (sources or one service read), the manifest (tools of Connections with bounds in the Grant bound shape), the rhythm, the label, and the stored goal; set_up, resume, and change are AlwaysAsk and code writes the card from the manifest; a Look card comes first when the source rule asks for the dry run read.",
         "The dry run runs the Script once on the real data with one script_run Usage row and refuses an Intent outside the manifest; start_stored_script sets the Schedule and activates the version in one transaction and answers with one code line.",
         "A run reads the frozen read, runs the Script by a stable id, checks each Intent against the manifest, and runs the Intents through a Call Runner with the gate of a run without Owner words and the manifest as its frozen version; covered calls wait in the Outbox, Undoable changes run up to the change limit, other changes wait on 7-day cards, and code sends one message with the Receipt and the cards, or one plain line for a failed run.",

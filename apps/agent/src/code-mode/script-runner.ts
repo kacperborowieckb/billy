@@ -36,11 +36,17 @@ export interface ServiceReadResult {
   readonly data: unknown;
 }
 
+export interface FiredMatch {
+  readonly key: string;
+  readonly values: Readonly<Record<string, string | number | boolean | null>>;
+}
+
 export interface ScriptSnapshot {
   readonly today: string;
   readonly timeZone: string;
   readonly rows: SnapshotRows;
   readonly readResult?: ServiceReadResult;
+  readonly fire?: FiredMatch;
 }
 
 export interface ScriptReads {
@@ -66,6 +72,7 @@ interface ScriptCallData {
   readonly today: string;
   readonly timeZone: string;
   readonly readResult?: ServiceReadResult | undefined;
+  readonly fire?: FiredMatch | undefined;
   readonly reads?: unknown;
 }
 
@@ -77,11 +84,12 @@ export const scriptEntrypointModule = `import { WorkerEntrypoint } from "cloudfl
 import run from "./script.js";
 
 export default class ScriptEntrypoint extends WorkerEntrypoint {
-  async run({ sourceSnapshot, today, timeZone, readResult, reads }) {
+  async run({ sourceSnapshot, today, timeZone, readResult, fire, reads }) {
     const api = Object.freeze({
       today,
       timeZone,
       readResult,
+      fire,
       call: (tool, input) =>
         reads === undefined
           ? Promise.resolve({ status: "refused", reason: "not_in_turn" })
@@ -132,12 +140,13 @@ const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
     sandbox,
     run
   ).getEntrypoint() as unknown as ScriptEntrypoint;
-  const { rows, today, timeZone, readResult } = run.snapshot;
+  const { rows, today, timeZone, readResult, fire } = run.snapshot;
   return entrypoint.run({
     sourceSnapshot: sandbox.sourceSnapshotOf(rows),
     today,
     timeZone,
     readResult,
+    fire,
     reads:
       run.reads === undefined ? undefined : sandbox.readTargetOf(run.reads),
   });

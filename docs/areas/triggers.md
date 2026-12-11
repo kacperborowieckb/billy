@@ -83,6 +83,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 - **Trust.** A fire is `untrusted` when the check read a service, a page, or an `untrusted` row, or when the Trigger is `untrusted`. The Connection of a service read, or `page:<host>` of the frozen URL, is a Source Connection of the Trigger Turn, so a write in it becomes a Proposal. An `untrusted` File extract makes it a run that got `untrusted` File text.
 - **Delivery.** One message in the Primary Channel. Only Quiet Hours hold it. The send Budget, the cost Budget, Mutes, and Merge do not apply, and it records no Outcome. The message has [Stop]. A fire of a stopped watch sends nothing. A held fire of an earlier version uses the label and the goal of that version.
 - **Plain line.** At a reached Owner Cost Limit, and when the Trigger Turn fails, code sends `Heads up: you asked to hear when <when>, and it happened ("<label>").` At a reached limit there is no model call.
+- **A fire that starts a Stored Script** ([#914](https://github.com/kacperborowieckb/billy/issues/914)). A watch set up with `act {script, tools}` names a Stored Script in its Trigger version. A fire runs that Stored Script in place of a Trigger Turn, with the values of the match as data (`api.fire`) and no model call. One card sets up and changes both, and each change makes a new version of both. A failed run sends one plain line and changes no stored Fire key. The rules are in [Code mode](code-mode.md#a-trigger-fire-as-a-start).
 
 ## Trace
 
@@ -124,9 +125,8 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Accepted changes: Stored Scripts and Grants
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grants in a Trigger Turn are built ([#909](https://github.com/kacperborowieckb/billy/issues/909)). The other rules are not built; the tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build them and move each rule to the sections above.
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grants in a Trigger Turn are built ([#909](https://github.com/kacperborowieckb/billy/issues/909)), and a fire can start a Stored Script ([Fire](#fire), [#914](https://github.com/kacperborowieckb/billy/issues/914)). The other rules are not built; the tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build them and move each rule to the sections above.
 
 - **Shared frozen-version model** (built for Stored Scripts in [#913](https://github.com/kacperborowieckb/billy/issues/913)). A Stored Script version uses the frozen read of a Trigger version, its dry run, and its condition Script runner, and the gate of a run takes the frozen version as a seam of the Call Runner ([Code mode](code-mode.md#stored-scripts)).
-- **A fire can start a Stored Script** in place of a Trigger Turn. The Trigger version names the Stored Script, one card sets up and changes both, and a fire runs the active version of the Stored Script with the values of the match as data and no model call.
 - **Grants in a Trigger Turn** (built). A call that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and its `Adds in 20 s` line is in the Receipt under the Trigger message ([Approvals and trust](approvals-and-trust.md#grants)). Text that the watched source wrote is model text, so a call with it stays a Proposal.
 - **The card stays a Resource Grant.** It confines what the Trigger reads and does, and it gives no Standing Permission.
