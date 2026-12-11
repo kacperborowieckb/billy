@@ -2,7 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "f1f7b3a2-dac4-4807-b088-0703b8cbb9de",
-  "prevIds": ["6f9c1a26-b42e-4c45-b989-bfebdb4f7a06"],
+  "prevIds": ["d29fd685-6a3d-4e80-808a-8c0d443a770d"],
   "ddl": [
     {
       "name": "inbox_events",
@@ -2280,16 +2280,6 @@
     },
     {
       "table": "pending_approvals",
-      "name": "grant_bounds",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "pending_approvals",
       "name": "short_line",
       "type": "text",
       "notNull": false,
@@ -2465,16 +2455,6 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "grants",
-      "name": "bounds",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'[]'",
       "generated": null,
       "entityType": "columns"
     },
@@ -4169,6 +4149,16 @@
       "entityType": "columns"
     },
     {
+      "table": "background_job_messages",
+      "name": "receipt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "background_job_steering",
       "name": "job_id",
       "type": "text",
@@ -5237,24 +5227,6 @@
       ],
       "isUnique": false,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "grants",
-      "name": "grants_live_kind_bounds",
-      "columns": [
-        {
-          "value": "kind",
-          "isExpression": false
-        },
-        {
-          "value": "bounds",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"grants\".\"revoked_at\" IS NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -6452,7 +6424,7 @@
     {
       "table": "background_job_messages",
       "name": "background_job_messages_kind_check",
-      "value": "\"kind\" IN ('result', 'failure', 'cards', 'keep_going')",
+      "value": "\"kind\" IN ('result', 'failure', 'cards', 'keep_going', 'receipt')",
       "entityType": "checks"
     },
     {
@@ -6514,6 +6486,44 @@
       "name": "triggers_trust_level_check",
       "value": "\"trust_level\" IN ('owner', 'untrusted')",
       "entityType": "checks"
+    },
+    {
+      "table": "pending_approvals",
+      "name": "grant_bounds",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "grants",
+      "name": "bounds",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "grants",
+      "name": "grants_live_kind_bounds",
+      "columns": [
+        {
+          "value": "kind",
+          "isExpression": false
+        },
+        {
+          "value": "bounds",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "\"grants\".\"revoked_at\" IS NULL",
+      "origin": "manual",
+      "entityType": "indexes"
     }
   ],
   "renames": []
