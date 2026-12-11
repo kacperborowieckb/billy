@@ -21,7 +21,7 @@ export const request = Command.make(
     ),
     waitForLaterMessage: Flag.Boolean("wait-for-later-message").pipe(
       Flag.withDescription(
-        "When the last reply lacks the text, wait up to 100 seconds for a later message from the agent that contains it, for example a Reminder."
+        "When the last reply lacks the --contains text, wait up to 100 seconds for a later message from the agent that contains it, for example a Reminder. Without --contains, wait for the next later message, and fail when none comes."
       ),
       Flag.withDefault(false)
     ),
@@ -93,7 +93,7 @@ export const request = Command.make(
     ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
-        "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the answer, and print the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
+        "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the message edit and for the sends to stop, and print the edit, the sends or none, and the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
       ),
       Flag.withDefault(false)
     ),

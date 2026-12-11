@@ -21,8 +21,9 @@ export const waitUntilQuiet = Effect.fnUntraced(function* waitUntilQuiet({
       seen = count();
       changedAt = now;
     }
-    if (now - changedAt >= quietMillis || now - startedAt >= limitMillis) {
-      return;
+    const quiet = now - changedAt >= quietMillis;
+    if (quiet || now - startedAt >= limitMillis) {
+      return quiet;
     }
   }
 });
