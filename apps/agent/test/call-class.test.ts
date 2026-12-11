@@ -369,6 +369,33 @@ describe("The call class", () => {
     );
   });
 
+  it("asks the Owner for a marked service tool with a dotted name", () => {
+    const entry = mcpCatalogEntryOf({
+      catalogId: "dotted_server",
+      displayName: "Dotted server",
+      description: "A server with dotted tool names.",
+      serverUrl: "https://mcp.test.example/mcp",
+      tools: [{ name: "admin.tools.list", send: { _tag: "Always" } }],
+    });
+    const copy = {
+      ...copyOf({ name: "admin.tools.list" }),
+      annotations: { readOnlyHint: true },
+    };
+    const tool = callMcpToolTool(
+      {
+        ...reviewedServices,
+        catalog: [entry],
+        states: new Map([[entry.catalogId, "ready"]]),
+        copies: new Map([[entry.catalogId, [copy]]]),
+      },
+      "event-1"
+    );
+    const input = serviceInput(entry.catalogId, copy.name);
+
+    expect(tool.callClassOf(input)).toBe("Lasting");
+    expect(asksTheOwner(tool, input)).toBe(true);
+  });
+
   it("is Blocked for a blocked call", () => {
     expect(
       callClassified({

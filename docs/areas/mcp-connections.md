@@ -61,7 +61,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - The draft writes no `kind`.
 - The draft proposes a pin for a new `read` tool and for a tool that became `read`. It moves the pin of a `read` tool whose definition changed. It keeps the old pin of each other tool, which fails closed. It does not pin again a `read` tool whose pin the Operator removed.
 - The draft never removes a tool. A tool that the server no longer lists keeps its `drafted` record, marked `absent`. A test requires, for each tool, a `drafted` record that is not `absent`, or a `reasonToKeep`.
-- A second draft with no change writes nothing and says so. After a change, it prints only the changes and the changed definitions. Each draft prints the tool names that a profile cannot list.
+- A second draft with no change writes nothing and says so. After a change, it prints only the changes and the changed definitions. Each draft prints the tool names that a profile cannot list: a profile lists only a name that follows the [tool name rule](../../apps/agent/src/mcp/profiles/README.md#fields) of the MCP specification.
 
 ### The shipped profiles
 
