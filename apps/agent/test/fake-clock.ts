@@ -6,6 +6,11 @@ import {
 import { beforeEach, expect, vi } from "vitest";
 
 import {
+  builtObjectNames,
+  isSilencedPersonalAgent,
+  silencePersonalAgents,
+} from "./built-durable-objects.ts";
+import {
   installFakeTimers,
   millisToNextTimer,
   uninstallFakeTimers,
@@ -18,7 +23,6 @@ const realGraceMillis = 20;
 const realDeadlineMillis = 10_000;
 const sdkEarliestRearmMillis = 1;
 
-let ownersOfEarlierTests: ReadonlySet<string> = new Set();
 const ringingOwners = new Set<string>();
 
 const ownerIds = async () => {
@@ -27,6 +31,12 @@ const ownerIds = async () => {
   ).all<{ owner_id: string }>();
   return results.map((row) => row.owner_id);
 };
+
+const silenceOwnersSoFar = async () =>
+  silencePersonalAgents([
+    ...(await ownerIds()),
+    ...builtObjectNames().personalAgents,
+  ]);
 
 const isDurableObjectReset = (error: unknown) =>
   String(error).includes("abortAllDurableObjects");
@@ -78,7 +88,7 @@ const ringDueAlarms = async () => {
     owners
       .filter(
         (ownerId) =>
-          !(ownersOfEarlierTests.has(ownerId) || ringingOwners.has(ownerId))
+          !(isSilencedPersonalAgent(ownerId) || ringingOwners.has(ownerId))
       )
       .map(ringWhenDue)
   );
@@ -95,7 +105,7 @@ const ringDueAlarmsUntil = async (stop: AbortSignal): Promise<void> => {
 
 export const useFakeClock = () => {
   beforeEach(async () => {
-    ownersOfEarlierTests = new Set(await ownerIds());
+    await silenceOwnersSoFar();
     installFakeTimers();
     const stop = new AbortController();
     const ringing = ringDueAlarmsUntil(stop.signal);
@@ -103,6 +113,7 @@ export const useFakeClock = () => {
       stop.abort();
       try {
         await ringing;
+        await silenceOwnersSoFar();
       } finally {
         uninstallFakeTimers();
       }
