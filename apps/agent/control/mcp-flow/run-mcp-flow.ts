@@ -18,7 +18,7 @@ import {
   calendarBatch,
   calendarLinesNameTheEvent,
 } from "./flow-calendar.ts";
-import { changedToolsRunNothing } from "./flow-changed-tools.ts";
+import { changedToolsKeepTheirGate } from "./flow-changed-tools.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
@@ -394,7 +394,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* serverQuestionAsksTheOwner(run).pipe(
     expectReviews(run, "the Server Question", [])
   );
-  yield* changedToolsRunNothing(run).pipe(
+  yield* changedToolsKeepTheirGate(run).pipe(
     expectReviews(run, "the changed tools", [])
   );
   yield* disconnectFlow(run).pipe(expectReviews(run, "the disconnect", []));

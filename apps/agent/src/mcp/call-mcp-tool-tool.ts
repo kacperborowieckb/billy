@@ -330,6 +330,7 @@ export const callMcpToolTool = (
               firstOutcome,
               answered,
               ownerApproval,
+              boundedRead,
             });
           yield* reportedOutcome(services, {
             eventId,

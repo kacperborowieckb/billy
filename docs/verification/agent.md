@@ -1591,12 +1591,13 @@ Decision [0036](../decisions/archive/0036-mcp-connections.md), ticket #249.
 
 - Decision [0036](../decisions/archive/0036-mcp-connections.md), issue #265.
 - `test/mcp-pinned-definitions.test.ts` changes a tool of the fake MCP server after the copy was stored:
-  - a changed input schema, changed annotations only, and a removed tool each make no call.
+  - changed annotations only, a removed tool, a read with a new required argument that the call does not give, and a read whose server drops the read only mark each make no call.
+  - a `read` call whose input schema gained optional arguments (the Notion change of Trace 618), on a live connection and on the call that connects the hub, runs once in the same Turn, writes `McpToolDefinitionChanged`, and asks nothing (#901).
   - a changed description (on a live connection and on the call that connects the hub) makes no call when it is not a wording-only change. A wording-only change runs once after one re-pin (Issue #515 below).
 - After the refusal the Journal records the changed definition, and in the next Turn the call has the class of the new tool and waits for Approval.
 - `test/mcp-approval.test.ts` checks that a Pending Approval keeps the Call Fingerprint, that Approve runs nothing when the tool changed, with the old and with the new stored copy, and for a Pending Approval with no Call Fingerprint, and that a new request then runs after its own Approve.
 - `test/unit/mcp-server-connector.test.ts` checks a tool list that passes its deadline and a removal of the Connection during the tool list.
-- `pnpm control mcp-flow` shows a `read` call and an approved call of changed tools that do not reach the fake Notion server.
+- `pnpm control mcp-flow` shows a `read` call of a changed tool that reaches the fake Notion server once in the same Turn, and an approved call of a changed tool that does not reach it (#901).
 - Known limit: no real MCP server ran the check.
 
 ### MCP Connections: connect from the chat
@@ -1746,7 +1747,7 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
   - a search and an approved comment after the fake server changed those two tools (#265)
   - disconnect (revocation at the token endpoint)
   - the Journal
-- It fails when a step does not happen, when the create or the insert asks, when the replace runs before Approve, when a step uses other reviews than the ones that it names (the page create, the text insert, and the reply Turn of the page replace each use one review with the request of the Owner as current, and each other step uses none; the failure names the step), when the insert of the reply Turn has other arguments, when the comment reaches the server, when a line of the Trash or the restore differs, when code reads the changes with other arguments, when the server gets the restore, when the server gets a call of a changed tool, or when a fake token, code, or client secret is in the Journal or in the chat.
+- It fails when a step does not happen, when the create or the insert asks, when the replace runs before Approve, when a step uses other reviews than the ones that it names (the page create, the text insert, and the reply Turn of the page replace each use one review with the request of the Owner as current, and each other step uses none; the failure names the step), when the insert of the reply Turn has other arguments, when the comment reaches the server, when a line of the Trash or the restore differs, when code reads the changes with other arguments, when the server gets the restore, when the server gets an approved call of a changed tool or not exactly one read of a changed tool, or when a fake token, code, or client secret is in the Journal or in the chat.
 - It then connects with a pre-registered client and with an API key through the consent page (#291), and checks that neither value is in the Journal or in the chat.
 - It then connects the Google Calendar entry to a fake Calendar server, and shows a delete line with no event name while the Conversation holds no calendar text, one approved calendar read, a delete line that names the event, and a delete line of an unknown event (#395). It ends with an added calendar event, for which "undo that" sends `delete_event` with the id of the create result (#681).
 - It fails when a line differs, when code reads before the gate allows it or with other arguments, or when the server gets a delete.
@@ -2392,7 +2393,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 
 ### Control mcp-flow
 
-- Adds an Owner and runs connect, find, read, an approved create and insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read and an approved call of changed tools that make no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
+- Adds an Owner and runs connect, find, read, an approved create and insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read of a changed tool that runs in the same Turn and an approved call of a changed tool that makes no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
 - Before the Journal read, it also connects the test entry that needs a pre-registered client (with a fake `MCP_OAUTH_CLIENTS`) and the test entry that needs an API key, both against fake servers inside the Worker.
 - It then connects the Google Calendar entry to a fake Calendar server and shows the Approval lines of calendar deletes.
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.

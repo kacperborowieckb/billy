@@ -488,3 +488,88 @@ describe("a tool that changed only in its wording after the copy was stored", ()
     expect(fakeMcpServer.calls).toEqual([]);
   });
 });
+
+const searchSchemaWith = (
+  properties: Record<string, unknown>,
+  required: readonly string[] = ["query"]
+) => ({
+  type: "object",
+  properties: { query: { type: "string" }, ...properties },
+  required,
+});
+
+const notionLikeSearchChange = searchSchemaWith({
+  sort: { type: "string", enum: ["relevance", "last_edited", "created"] },
+  max_highlight_length: { type: "integer", minimum: 0, maximum: 500 },
+});
+
+describe("a read tool whose input schema changed after the copy was stored", () => {
+  it.each([
+    {
+      change: "new optional arguments, on a live connection",
+      userId: 901_001,
+      inputSchema: notionLikeSearchChange,
+      hubWakes: false,
+    },
+    {
+      change: "new optional arguments, on the call that connects the hub",
+      userId: 901_002,
+      inputSchema: notionLikeSearchChange,
+      hubWakes: true,
+    },
+  ])(
+    "runs in the same Turn when the call stays a read: $change",
+    async ({ userId, inputSchema, hubWakes }) => {
+      const ownerId = await ownerWithConnection(userId);
+      fakeMcpServer.useTools(toolsWith("search", { inputSchema }));
+      if (hubWakes) {
+        await abortAllDurableObjects();
+      }
+
+      await askToSearch(userId, "Found the pages.");
+
+      expect(fakeMcpServer.calls).toEqual([
+        { tool: "search", arguments: { query: "pages" } },
+      ]);
+      expect(toolOutputOf(callMcpToolToolName)).not.toContain(
+        definitionChangedNotice
+      );
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Found the pages.");
+      expect(await changedDefinitionsOf(ownerId)).toEqual([
+        { catalogId: testMcpCatalogId, tool: "search" },
+      ]);
+      expect(await pendingApprovalsOf(ownerId)).toEqual([]);
+    }
+  );
+
+  it.each([
+    {
+      change: "a new required argument that the call does not give",
+      userId: 901_003,
+      tools: searchChanged({
+        inputSchema: searchSchemaWith({ teamspace_id: { type: "string" } }, [
+          "query",
+          "teamspace_id",
+        ]),
+      }),
+    },
+    {
+      change: "a new schema and no read only mark",
+      userId: 901_004,
+      tools: searchChanged({
+        inputSchema: notionLikeSearchChange,
+        annotations: {},
+      }),
+    },
+  ])("does not run: $change", async ({ userId, tools }) => {
+    await ownerWithConnection(userId);
+    fakeMcpServer.useTools(tools());
+
+    await askToSearch(userId, "Not done.");
+
+    expect(toolOutputOf(callMcpToolToolName)).toContain(
+      definitionChangedNotice
+    );
+    expect(fakeMcpServer.calls).toEqual([]);
+  });
+});

@@ -40,7 +40,7 @@ const expectedLines = [
   "ApprovalPending",
   '"answer":"reject"',
   'McpToolDefinitionChanged {"catalogId":"notion","tool":"notion-search"}',
-  'McpToolCalled {"catalogId":"notion","tool":"notion-search","callClass":"Read","status":"failed"}',
+  'McpToolCalled {"catalogId":"notion","tool":"notion-search","callClass":"Read","status":"done"}',
   "ApprovalPending",
   '"answer":"approve"',
   'McpToolDefinitionChanged {"catalogId":"notion","tool":"notion-create-comment"}',
