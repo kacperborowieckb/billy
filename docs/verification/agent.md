@@ -2599,6 +2599,8 @@ Evidence to record in the PR: the output of steps 2 to 4, the count of Job Turns
 
 The same commands run for free against `pnpm control dev` (the fake model; see [Live check on a real Instance](#live-check-on-a-real-instance)) with `zone: <a time zone where it is day now>` in step 1 and the message `job: remind|board` in step 2, which makes the fake model start a job and the fake Job Turn read the PDF in two page ranges and propose the 5 Reminders. Step 3 then prints the result message and a `BillyApprovals` item with the 5 Reminders. Each `device chat` pairs a new Device, so step 5 revokes three.
 
+The message `job: list|<item>;<item>;...` makes the fake Job Turn set one Reminder for each item from the Owner's words, with no File read, and finish. It proves the Undoable rule of a Job Turn ([#911](https://github.com/kacperborowieckb/billy/issues/911)): with five items, `device chat` then prints one message "While I work on what you asked for, I made these changes:" with three `Done: Reminder` lines and three Undo buttons, the result, and a `BillyApprovals` item with the other two Reminders. A job that reads a File instead puts each Reminder on the card, because a change after `untrusted` File text waits for a tap.
+
 ## Trigger real Instance proof
 
 The proof of [#807](https://github.com/kacperborowieckb/billy/issues/807) runs watches with the real model on a deployed Instance. It costs money and needs a deploy, so it is a protected action. Use a new Owner with only the app. Run it between 08:00 and 22:00 in the time zone of step 1, because Quiet Hours hold a fire.
