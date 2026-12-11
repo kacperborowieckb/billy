@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { calendarCatalogEntry } from "../../control/mcp-flow/calendar-profile-entry.ts";
+import type { GrantBounds } from "../../src/approval/grant-bound.ts";
 import { mcpCallGrantOf } from "../../src/mcp/mcp-call-grant.ts";
 import {
   mcpCatalogEntryOf,
@@ -174,6 +175,11 @@ const servicesOf = (entry: McpCatalogEntry) =>
     ownerTimeZone: Effect.succeed(namedTimeZone("Europe/Warsaw")),
   }) as unknown as McpToolServices;
 
+const withoutTitle = ([first, ...rest]: GrantBounds): GrantBounds =>
+  first.argument === "summary"
+    ? [rest[0] ?? first, ...rest.slice(1)]
+    : [first, ...rest.filter(({ argument }) => argument !== "summary")];
+
 const yoga = {
   calendarId: "personal@example.com",
   summary: "Yoga",
@@ -285,6 +291,11 @@ describe("a calendar call that can have a Grant", () => {
       })
     ).toBe(false);
     expect(coveredBy({ ...yoga, summary: "Pay the invoice" })).toBe(false);
+    expect(
+      Effect.runSync(
+        grantOf(yoga)?.isCoveredBy(withoutTitle(bounds)) ?? Effect.succeed(true)
+      )
+    ).toBe(false);
     expect(coveredBy({ ...yoga, calendarId: "work@example.com" })).toBe(false);
     expect(
       coveredBy({ ...yoga, attendees: [{ email: "evil@example.com" }] })

@@ -144,7 +144,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 
 ### Outcome of a change with no tap
 
-- An `Undoable` or `Lasting` MCP call that runs outside an approved card path is `done` only when its result matches the Outcome declaration of the tool. With no declaration, or another result, the tool result has the field `unconfirmed` and tells the model never to say that it is done. The Receipt shows no `Done` line and no Undo button for it.
+- An `Undoable` MCP call that runs outside an approved card path is `done` only when its result matches the Outcome declaration of the tool. A `Lasting` call runs outside a card only through the Outbox, which applies the same rule. With no declaration, or another result, the tool result has the field `unconfirmed` and tells the model never to say that it is done. The Receipt shows no `Done` line and no Undo button for it.
 
 ### Changes that need the Owner words
 

@@ -356,6 +356,20 @@ describe("a call inside a weekly time window", () => {
     expect(
       isInsideBound(
         tuesdayEvenings,
+        at("2026-12-15T25:00:00", "2026-12-15T26:00:00"),
+        inWarsaw
+      )
+    ).toBe(false);
+    expect(
+      isInsideBound(
+        tuesdayEvenings,
+        at("2026-02-31T18:00:00", "2026-02-31T19:00:00"),
+        inWarsaw
+      )
+    ).toBe(false);
+    expect(
+      isInsideBound(
+        tuesdayEvenings,
         at("next Tuesday", "2026-12-15T19:00:00"),
         inWarsaw
       )

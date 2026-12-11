@@ -308,3 +308,31 @@ export const boundArgumentsOf = (
         : []),
     ])
   );
+
+const boundMatchesDeclaration = (
+  bound: GrantBound,
+  argument: string,
+  declared: DeclaredBound
+) => {
+  if (bound.argument !== argument) {
+    return false;
+  }
+  if (declared.kind !== "timeWindow") {
+    return true;
+  }
+  return (
+    (bound._tag === "WeeklyTime" || bound._tag === "TimeAhead") &&
+    bound.end === declared.end &&
+    bound.zoneArgument === declared.timeZone
+  );
+};
+
+export const boundsHoldEachDeclared = (
+  declared: Readonly<Record<string, DeclaredBound>>,
+  bounds: readonly GrantBound[]
+) =>
+  Object.entries(declared).every(([argument, declaration]) =>
+    bounds.some((bound) =>
+      boundMatchesDeclaration(bound, argument, declaration)
+    )
+  );

@@ -3,6 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import { grantBoundsWords } from "../approval/grant-bound-words.ts";
 import {
   boundArgumentsOf,
+  boundsHoldEachDeclared,
   isInsideBounds,
   offeredBoundsOf,
 } from "../approval/grant-bound.ts";
@@ -68,7 +69,13 @@ export const mcpCallGrantOf = (
       [...boundArgumentsOf(declared)].map((name) => `arguments.${name}`)
     ),
     isCoveredBy: (bounds: GrantBounds) =>
-      context.pipe(Effect.map((known) => isInsideBounds(bounds, args, known))),
+      context.pipe(
+        Effect.map(
+          (known) =>
+            boundsHoldEachDeclared(declared, bounds) &&
+            isInsideBounds(bounds, args, known)
+        )
+      ),
     offer: context.pipe(
       Effect.map((known) =>
         offeredBoundsOf(declared, args, known).pipe(

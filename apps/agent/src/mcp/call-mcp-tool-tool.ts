@@ -61,8 +61,6 @@ type ModelCallInput = typeof CallMcpToolInput.Type;
 
 type CallInput = ChosenMcpCall<ModelCallInput>;
 
-const changingClasses: ReadonlySet<string> = new Set(["Undoable", "Lasting"]);
-
 export const approvedToolUnconfirmedReason =
   "Code cannot confirm that the tool is the same as at the Approval request, so the call was not made";
 
@@ -397,7 +395,7 @@ export const callMcpToolTool = (
             declaration: mcpCatalogToolOf(entry, input.tool)?.outcome,
             untappedChange:
               ownerApproval === undefined &&
-              changingClasses.has(mcpCallClass(services, input)),
+              mcpCallClass(services, input) === "Undoable",
           });
           yield* rememberResultIds(services, input, output);
           yield* keepServiceChangeUndo(services, {
