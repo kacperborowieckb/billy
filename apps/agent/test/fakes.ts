@@ -315,7 +315,9 @@ const isModelStepPoint = (dataPoint: AnalyticsEngineDataPoint) =>
   dataPoint.blobs?.[0] === "model_step";
 
 const isFrictionPoint = (dataPoint: AnalyticsEngineDataPoint) =>
-  frictionKinds.some((kind) => dataPoint.blobs?.[0] === kind);
+  [...frictionKinds, "invalid_tool_input"].some(
+    (kind) => dataPoint.blobs?.[0] === kind
+  );
 
 export const fakeMetrics = {
   get dataPoints(): readonly AnalyticsEngineDataPoint[] {

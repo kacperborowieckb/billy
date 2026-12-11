@@ -18,7 +18,14 @@ import type {
 
 export const frictionCountsWeeks = 4;
 
-const countedKinds = [...frictionKinds, "receipt_item", "undo"] as const;
+const invalidToolInputKind = "invalid_tool_input";
+
+const countedKinds = [
+  ...frictionKinds,
+  "receipt_item",
+  "undo",
+  invalidToolInputKind,
+] as const;
 
 const daysBeforeThisWeek = (frictionCountsWeeks - 1) * 7;
 
@@ -26,7 +33,8 @@ export const frictionCountsQuery = (dataset: string) =>
   [
     "SELECT index1 AS owner_id,",
     "toStartOfWeek(timestamp) AS week,",
-    "blob1 AS kind, blob2 AS result, blob3 AS path,",
+    "blob1 AS kind, blob2 AS result,",
+    `if(blob1 = '${invalidToolInputKind}', blob4, blob3) AS path,`,
     "SUM(_sample_interval) AS points",
     `FROM ${dataset}`,
     `WHERE timestamp >= toStartOfWeek(NOW() - INTERVAL '${daysBeforeThisWeek}' DAY)`,

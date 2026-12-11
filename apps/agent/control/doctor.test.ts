@@ -357,6 +357,12 @@ describe("doctor Approval taps", () => {
         tapsRow(later, "owner-1", ["receipt_item", "undone", "", 1]),
         tapsRow(later, "owner-1", ["undo", "undone", "", 1]),
         tapsRow(later, "owner-1", ["denied_call", "denied", "blocked_tool", 3]),
+        tapsRow(later, "owner-1", [
+          "invalid_tool_input",
+          "refused",
+          "capture_note",
+          2,
+        ]),
         tapsRow(earlier, "owner-1", ["receipt_item", "not_done", "", 1]),
       ])
     );
@@ -364,13 +370,14 @@ describe("doctor Approval taps", () => {
     expect(isHealthy(diagnosis)).toBe(true);
     expect(report).toContain(
       [
-        "Approval taps, Receipt items, undos, and denied calls (Operator metric, per Owner and week from Monday 00:00 UTC, last 4 weeks)",
+        "Approval taps, Receipt items, undos, denied calls, and invalid tool inputs (Operator metric, per Owner and week from Monday 00:00 UTC, last 4 weeks)",
         "  week of 2026-11-30, Owner owner-1: 6 Approval taps, 83.3% approved",
         "    approval_answer: approved by button 5, expired by expiry 4, rejected by button 1",
         "    untapped_call: ran by call_class 40",
         "    denied_call: denied by blocked_tool 3",
         "    receipt_item: done 7, saved 2, undone 1",
         "    undo: undone 1",
+        "    invalid_tool_input: refused by capture_note 2",
         "  week of 2026-11-30, Owner owner-2: 0 Approval taps",
         "    untapped_call: ran by auto_review 3",
         "  week of 2026-11-23, Owner owner-1: 1 Approval taps, 100.0% approved",
@@ -383,7 +390,10 @@ describe("doctor Approval taps", () => {
     expect(query).toMatch(/ FORMAT JSON$/u);
     expect(query).toContain("toStartOfWeek(timestamp) AS week");
     expect(query).toContain(
-      "blob1 IN ('approval_answer', 'untapped_call', 'denied_call', 'receipt_item', 'undo')"
+      "blob1 IN ('approval_answer', 'untapped_call', 'denied_call', 'receipt_item', 'undo', 'invalid_tool_input')"
+    );
+    expect(query).toContain(
+      "if(blob1 = 'invalid_tool_input', blob4, blob3) AS path"
     );
     expect(query).toContain("INTERVAL '21' DAY");
     expect(report).not.toContain("value-of-cloudflare-api-token-5d1e");

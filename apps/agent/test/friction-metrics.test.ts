@@ -371,3 +371,40 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
     ]);
   });
 });
+
+describe("Operator metric of a tool call with an invalid input", () => {
+  it("counts the call with its tool name and no value", async () => {
+    const ownerId = await ownerInWarsaw(9930);
+    scriptModel([
+      {
+        callTool: captureNoteToolName,
+        input: { note: "PRIVATE-VALUE timed out" },
+        refusedInput: true,
+      },
+      { callTool: captureNoteToolName, input: { text: "PRIVATE-NOTE" } },
+      { say: "Kept" },
+    ]);
+
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9930, text: "PRIVATE-NOTE" })
+    );
+    await waitForSends(1);
+
+    const points = await waitForPoints("invalid_tool_input", 1);
+    expect(points).toEqual([
+      {
+        ownerId,
+        kind: "invalid_tool_input",
+        result: "refused",
+        path: "",
+        tool: captureNoteToolName,
+        eventId: expect.any(String),
+        connection: "",
+        callClass: "",
+      },
+    ]);
+    expect(JSON.stringify(fakeMetrics.frictionDataPoints)).not.toContain(
+      "PRIVATE"
+    );
+  });
+});

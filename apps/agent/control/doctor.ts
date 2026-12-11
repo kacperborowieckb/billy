@@ -206,7 +206,7 @@ const renderFrictionCounts = ({ frictionCounts }: Diagnosis) => {
     return [];
   }
   return [
-    `Approval taps, Receipt items, undos, and denied calls (Operator metric, per Owner and week from Monday 00:00 UTC, last ${frictionCountsWeeks} weeks)`,
+    `Approval taps, Receipt items, undos, denied calls, and invalid tool inputs (Operator metric, per Owner and week from Monday 00:00 UTC, last ${frictionCountsWeeks} weeks)`,
     ...(frictionCounts._tag === "NotConfigured"
       ? [metricNotReadLine]
       : frictionCountsLines(frictionCounts)),

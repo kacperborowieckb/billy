@@ -109,6 +109,13 @@ export interface UndoMetric extends Omit<FrictionFields, "callClass"> {
   readonly result: "undone";
 }
 
+export interface InvalidToolInputMetric extends Omit<
+  FrictionFields,
+  "callClass" | "connection"
+> {
+  readonly kind: "invalid_tool_input";
+}
+
 export interface StyleWriterRunMetric extends Omit<
   FrictionFields,
   "callClass"
@@ -173,6 +180,7 @@ export type OperatorMetric =
   | ReceiptItemMetric
   | UndoMetric
   | StyleWriterRunMetric
+  | InvalidToolInputMetric
   | {
       readonly kind: "refused";
       readonly ownerId: OwnerId | undefined;
@@ -245,6 +253,7 @@ type TurnLevelMetric = Exclude<
   | ReceiptItemMetric
   | UndoMetric
   | StyleWriterRunMetric
+  | InvalidToolInputMetric
 >;
 
 const outcomeAndFailureBlobs = (metric: TurnLevelMetric) => {
@@ -289,6 +298,15 @@ const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
   }
   if (isFrictionMetric(metric)) {
     return trustDataPointOf(metric);
+  }
+  if (metric.kind === "invalid_tool_input") {
+    return trustDataPointOf({
+      ...metric,
+      result: "refused",
+      path: "",
+      connection: "",
+      callClass: undefined,
+    });
   }
   return metric.kind === "receipt_item" ||
     metric.kind === "undo" ||

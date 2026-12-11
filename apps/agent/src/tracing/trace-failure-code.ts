@@ -28,6 +28,7 @@ import {
 } from "./change-failure-codes.ts";
 
 const failureCodes = [
+  ["invalid_tool_input", "Invalid input for tool"],
   ...gateFailureCodes,
   ["definition_changed", definitionChangedNotice],
   ["web_search_failed", webSearchFailedMessage],
@@ -64,7 +65,6 @@ const failureCodes = [
   ],
   ["too_many_matches", "More tools match"],
   ["unknown_arguments", "has no argument named"],
-  ["invalid_tool_input", "Invalid input for tool"],
   ["no_ready_connection", "No MCP Connection is ready"],
   ["no_connection_has_tool", noConnectionHasToolText],
   ["many_connections_have_tool", manyConnectionsHaveToolText],
