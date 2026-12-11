@@ -5,6 +5,7 @@ import type { FakeMcpTool } from "../control/fake-mcp-tools.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
@@ -17,8 +18,11 @@ import {
   approvalsOf,
   mcpCallOf,
   ownerWithConnection,
+  press,
 } from "./mcp-approval-flow.ts";
+import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const pageId = "3f20509d-d76d-81a9-8a48-ebb7c86a786e";
 const flatsSourceId = "f336d0bc-b841-465b-8045-024475c079dd";
@@ -193,5 +197,75 @@ describe("an undoable Notion page write", { timeout: 60_000 }, () => {
       expect(await approvalsOf(ownerId)).toHaveLength(1)
     );
     expect(callsTo("notion-update-page")).toEqual([]);
+  });
+});
+
+const flatIn = (sourceId: string, title: string) =>
+  notionCallOf("notion-create-pages", {
+    parent: { data_source_id: sourceId },
+    pages: [{ properties: { title } }],
+  });
+
+const pendingOf = async (ownerId: string) => {
+  const approvals = await approvalsOf(ownerId);
+  return approvals.filter(({ state }) => state === "pending");
+};
+
+const grantBoundsOf = (ownerId: string) =>
+  rowsOf<{ target: string; bounds: string }>(
+    ownerId,
+    "SELECT target, bounds FROM grants WHERE revoked_at IS NULL"
+  );
+
+describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
+  it("is offered and stored for the parent of the create, and a later create shows the confirmed line", async () => {
+    const ownerId = await ownerWithConnection(
+      100_915,
+      notionCatalogEntry.catalogId
+    );
+    await seedUntrustedHistory(ownerId);
+    scriptModel([
+      flatIn(`collection://${flatsSourceId}`, "Flat A"),
+      { say: "It waits." },
+    ]);
+    await say(100_915, "add Flat A to Flats", "waits for your Approval");
+    const [card] = await pendingOf(ownerId);
+    const cardButtons = JSON.stringify(
+      fakeTelegram.sent.findLast(({ body }) => body.reply_markup !== undefined)
+        ?.body.reply_markup
+    );
+    expect(cardButtons).toContain(
+      `Always for parent ${flatsSourceId.replaceAll("-", "")}`
+    );
+    scriptModel([{ say: "Added Flat A." }]);
+    await press(
+      100_915,
+      `always:${(card as ApprovalRow).pending_approval_id}`,
+      Number((card as ApprovalRow).channel_message_id)
+    );
+    await vi.waitFor(() =>
+      expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Added Flat A.")
+    );
+
+    const flatsId = flatsSourceId.replaceAll("-", "");
+    expect(await grantBoundsOf(ownerId)).toEqual([
+      {
+        target: `parent ${flatsId}`,
+        bounds: JSON.stringify([
+          {
+            _tag: "Container",
+            argument: "parent",
+            label: "parent",
+            id: flatsId,
+          },
+        ]),
+      },
+    ]);
+    scriptModel([flatIn(flatsSourceId, "Flat B"), { say: "Added Flat B." }]);
+    await say(100_915, "add Flat B to Flats", "Added Flat B.");
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+      "Done: change in Notion"
+    );
+    expect(callsTo("notion-create-pages")).toHaveLength(2);
   });
 });

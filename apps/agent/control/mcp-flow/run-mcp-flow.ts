@@ -24,6 +24,7 @@ import {
 } from "./flow-calendar.ts";
 import { changedToolsKeepTheirGate } from "./flow-changed-tools.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
+import { createRunsWithUndo } from "./flow-create-undoable.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
@@ -196,12 +197,9 @@ const writeAfterApproval = Effect.fnUntraced(function* writeAfterApproval(
   run: FlowRun
 ) {
   yield* Console.log("\n== 4. Create a page");
-  const create = `notion create ${createdTitle}`;
-  yield* approveReviewedWrite(run, {
-    say: create,
-    tool: "notion-create-pages",
-    done: `Created page ${createdTitle}.`,
-  }).pipe(expectReviews(run, "the page create", [create]));
+  yield* createRunsWithUndo(run, createdTitle).pipe(
+    expectReviews(run, "the page create", [])
+  );
   yield* Console.log("\n== 5. Add text to a page");
   const insert = `notion insert ${insertedText}`;
   yield* approveReviewedWrite(run, {

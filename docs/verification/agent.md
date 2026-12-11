@@ -2410,7 +2410,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 
 ### Control mcp-flow
 
-- Adds an Owner and runs connect, find, read, an approved create and insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read of a changed tool that runs in the same Turn and an approved call of a changed tool that makes no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
+- Adds an Owner and runs connect, find, read, a page create that runs with no tap (`Undoable`, with `Done` and an Undo button), an approved insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read of a changed tool that runs in the same Turn and an approved call of a changed tool that makes no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
 - Before the Journal read, it also connects the test entry that needs a pre-registered client (with a fake `MCP_OAUTH_CLIENTS`) and the test entry that needs an API key, both against fake servers inside the Worker.
 - It then connects the Google Calendar entry to a fake Calendar server and shows the Approval lines of calendar deletes.
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.
