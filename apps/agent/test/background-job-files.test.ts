@@ -3,6 +3,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import {
   finishJobToolName,
   keepWorkingToolName,
@@ -340,10 +341,11 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     ).toEqual([]);
   });
 
-  it("offers the full read tool set and set_schedule, runs an MCP read, and refuses an MCP write", async () => {
+  it("offers the full read tool set and set_schedule, runs an MCP read and an undoable MCP write, and makes a card for an MCP write that cannot be undone", async () => {
     const ownerId = await ownerWithConnection(9204);
     scriptJobModel([
       mcpCallOf(testMcpCatalogId, "search", { query: "lunch" }),
+      mcpCallOf(testMcpCatalogId, "add_card", { id: "lunch", board: "home" }),
       mcpCallOf(testMcpCatalogId, "create_page", { title: "Plan" }),
       finishJob("I found the lunch notes."),
     ]);
@@ -375,10 +377,16 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
         "set_schedule",
       ].toSorted()
     );
-    expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual(["search"]);
-    expect(await jobOf(ownerId)).toMatchObject({ status: "done" });
-    expect(await rowsOf(ownerId, "SELECT * FROM pending_approvals")).toEqual(
-      []
+    expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual([
+      "search",
+      "add_card",
+    ]);
+    expect(sentTexts()).toContainEqual(
+      expect.stringMatching(new RegExp(`^${jobReceiptLead}\n\nDone: `, "u"))
     );
+    expect(await jobOf(ownerId)).toMatchObject({ status: "done" });
+    expect(
+      await rowsOf(ownerId, "SELECT state FROM pending_approvals")
+    ).toEqual([{ state: "pending" }]);
   });
 });

@@ -206,7 +206,7 @@ The Tool Host (`apps/agent/src/model-gateway/tool-host.ts`) is the seam between 
 - **Guard for the caller.** The Personal Agent side does not trust the order of the caller (`remote-caller-guard.ts`). Before each gate status it reads the finished results into the Turn trust, also when the caller skipped the end of a step. It runs a call only once, and only after the gate status `not-applicable` for the same call id, tool, and input. So a call that waits for the Owner or that the gate did not decide does not run. It drafts a card for a call only after the gate status `user-approval` for the same call id, tool, and input, one draft for each such status, with the reviewer reason of the gate, not of the caller.
 - **Failures.** A tool failure crosses as data, so the model gets the same error text. On a broken connection, the run, the input decode, and the chosen input of a call give the model an error for that call. The gate status and the end of a step fail the model call. The declarations fail the request before a model call.
 - The Job Turn of a [Background Job](background-jobs.md) uses the RPC side. The chat Turns can be placed behind it (`ToolPlacement`), which the tests do to compare the two sides. A chat Turn drafts its cards in the Personal Agent and does not call `askOwner`.
-- **Every change waits.** A run whose Turn gate has `everyChangeWaitsForTap` (each Job Turn) asks the Owner for each call that is not `Read` or `Blocked` after the other gate rules, also an `Undoable` one and one in the Owner's words. It refuses a call that stores a Standing Instruction, because a tap gives no Owner words. No Grant is admitted, and a Lasting call skips Auto-review. The rule reads one fact of the run, not a tool name ([0108](../decisions/0108-background-job.md), section 5).
+- **Each lasting change waits.** A run whose Turn gate has `eachLastingChangeWaitsForTap` (each Job Turn) runs an `Undoable` change under the rule of [runs without Owner words](#runs-without-owner-words). It asks the Owner for each other call that is not `Read` or `Blocked` after the other gate rules. It refuses a call that stores a Standing Instruction, because a tap gives no Owner words. No Grant is admitted, and a Lasting call skips Auto-review. The rule reads one fact of the run, not a tool name ([0108](../decisions/0108-background-job.md) section 5, changed by [0113](../decisions/0113-standing-permission-over-typed-effects.md) section 8).
 
 ### The AI SDK and the gate
 
@@ -219,7 +219,7 @@ The Tool Host (`apps/agent/src/model-gateway/tool-host.ts`) is the seam between 
 
 Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, `url_not_found`, `owner_turn_only`, and `outside_instruction`.
 
-In every run, the reason of `change_limit` tells the model to offer the change with `make_proposal` when the fix is clear.
+In a run with Owner words, the reason of `change_limit` tells the model to offer the change with `make_proposal` when the fix is clear. A run without Owner words gets no `change_limit` refusal: the change gets a card or a Proposal ([runs without Owner words](#runs-without-owner-words)).
 
 ## Standing Permission over typed effects
 
@@ -235,9 +235,9 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - In a run with Owner words, each other deciding value is `OwnerWords`, or model text that the Grant text job of Auto-review allows, as today.
   - In a run without Owner words, each deciding value is inside a Grant bound, held by the frozen version, or a Bounded value. Any other value, also model text, gives a card or a Proposal. Auto-review does not run for it.
   - A run that got `untrusted` File text gets no Grant cover ([0106](../decisions/0106-file-intake.md)).
-- **The change limit.** A call that a Grant covers in full counts as one use of the Grant and not toward `maxUnaskedChangesPerRun`. All Job Turns of a job are one run for the count, and "Keep going" does not reset it.
-- **The Undoable rule in runs without Owner words.** An `Undoable` change with an `Outside` value runs with no tap up to the change limit. The refusals of the gate and the source rule come first. A call that stores a Standing Instruction stays refused. In a Trigger Turn or a Scheduled Task Turn, such a change runs in place of a Proposal.
-- **Receipts with no model call.** Code sends the Receipt with Undo buttons to the Primary Channel: under the message of a Trigger Turn or a Scheduled Task Turn, in one code message after each Job Turn that changed something, and in one code message for each Stored Script run. Quiet Hours hold only the message, not the change.
+- **The change limit.** A call that a Grant covers in full counts as one use of the Grant and not toward `maxUnaskedChangesPerRun`.
+- **The Undoable rule in runs without Owner words** is built for Job Turns, Trigger Turns, and Scheduled Task Turns ([runs without Owner words](#runs-without-owner-words)). A Stored Script run gets it with its ticket.
+- **Receipts with no model call.** Code sends the Receipt with Undo buttons of a Stored Script run in one code message for the run. Quiet Hours hold only the message, not the change.
 - **Outbox.** Each covered call, `Undoable` or `Lasting`, in any run waits in the Outbox with the same `outboxDelayMillis`. Its line names the effect from the Short line of the call (`Adds in 20 s: …`). It gives `sent` and the confirmed line (`Added: …`) only from a result that matches the Outcome declaration. After the send, the line of an `Undoable` call keeps its Undo button.
 - **Outcome.** A call of a tool with no Outcome declaration that runs outside an approved card path is `unconfirmed`, and Billy does not say that it is done.
 - **Revoke.** The next call that needed the Grant gets a card, and a waiting Outbox row of it fails with no call, as today. A Revoke does not pause or stop a Stored Script or a job.
@@ -257,6 +257,17 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - A call whose input holds an Operator secret does not run and makes no Pending Approval.
 - A cancel of an active Schedule runs with no tap. Its Receipt line is in [receipts-and-undo.md](receipts-and-undo.md).
 
+### Runs without Owner words
+
+A Job Turn, a Trigger Turn, and a Scheduled Task Turn have no Owner words ([0113](../decisions/0113-standing-permission-over-typed-effects.md) section 8, [#911](https://github.com/kacperborowieckb/billy/issues/911)). The run sets one fact of its Turn gate, `runWithoutOwnerWords`, and the gate reads only that fact, not a tool name. A Proactive Turn is a Side Session too, but it is not a run without Owner words in [0113](../decisions/0113-standing-permission-over-typed-effects.md): it does not set the fact, so its writes to a service stay Proposals.
+
+- **Each change is `Outside`**, also a call with no deciding values, because no value of the run can come from the Owner. So each `Undoable` change counts toward the change limit and gets its `done` Receipt item.
+- **An `Undoable` change runs with no tap** up to the change limit, as in a message run of the Owner. The refusals of the gate and the source rule come first. A call that stores a Standing Instruction stays refused.
+- **In a Trigger Turn or a Scheduled Task Turn**, an `Undoable` call to an outside destination (an MCP write with a reviewed inverse) runs in place of a Proposal when the source rule lets it. A `Lasting` call and a call that the source rule stops stay Proposals.
+- **In a Job Turn**, `call_mcp_tool` keeps the call class of each call. A call that is not `Undoable` waits for a tap as before.
+- **Past the change limit**, the next `Undoable` change gets a card in a Job Turn and a Proposal in a Side Session, not the `change_limit` refusal.
+- **Receipt.** A Trigger Turn and a Scheduled Task Turn send the Receipt with its Undo buttons under their message, as a message run does. After a Job Turn that changed something, code queues one job message of the kind `receipt` with the Receipt and its Undo buttons, with no model call ("While I work on what you asked for, I made these changes:"). It is a job message, so only Quiet Hours hold it, and the change runs at once.
+
 ## Limits of one run
 
 ### The change limit
@@ -266,6 +277,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - A follow-up does not count, and this limit does not stop it ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - Code counts each change that it admits, also one that then fails or changes nothing.
 - Code keeps the count in Turn progress (table `turn_unallowed_changes`). A row goes in for each change before it runs. A run after a reset or a Restart has the same count.
+- All Job Turns of a job are one run for the count. Code keeps it under the job id, so "Keep going" does not reset it, and deletes it with the job (the delete of the ended Workflow instance, or Forget).
 
 ### The refusal limit
 

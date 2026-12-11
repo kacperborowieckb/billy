@@ -106,6 +106,7 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
         _tag: "Propose",
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },
       },
+      runWithoutOwnerWords: true,
       prepare: Effect.succeed({
         situation: [triggerSection(trigger, fire)],
         situationSources:

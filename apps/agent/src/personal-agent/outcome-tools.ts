@@ -57,7 +57,11 @@ interface OutcomeGeneration {
   readonly request: Omit<ModelRequest, "eventId" | "toolHost">;
   readonly turnGate: Pick<
     TurnGate,
-    "trust" | "ranWithoutTap" | "deniedCall" | "valueSourceLog"
+    | "trust"
+    | "ranWithoutTap"
+    | "deniedCall"
+    | "valueSourceLog"
+    | "runWithoutOwnerWords"
   >;
   readonly callReview: CallReview;
   readonly tools: AgentTools;

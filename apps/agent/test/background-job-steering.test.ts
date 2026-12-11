@@ -29,6 +29,10 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import {
+  remindersUpToTheLimit,
+  withoutEarlierItems,
+} from "./job-change-limit.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -107,7 +111,7 @@ const reminderTextsOf = async (ownerId: string) => {
     ownerId,
     "SELECT text FROM schedules ORDER BY text"
   );
-  return rows.map(({ text }) => text);
+  return withoutEarlierItems(rows.map(({ text }) => text));
 };
 
 const sentTexts = () => fakeTelegram.sent.map((sent) => sent.body.text);
@@ -226,6 +230,7 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     const goal = "Go through my Notes and set the calls I need";
     const steering = "Also add a call to Ben, you can set it right away";
     scriptJobModel([
+      ...remindersUpToTheLimit,
       reminder("Call Ana", 4),
       keepWorking("Proposed Ana."),
       reminder("Call Ben", 5),
@@ -282,11 +287,19 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     const gardenGoal = "Sort my Notes about the garden";
     const rentGoal = "Plan my rent payments";
     const steering = "Only the top 3, please";
-    scriptJobModel([reminder("Water the roses", 1), keepWorking("Garden 1.")]);
+    scriptJobModel([
+      ...remindersUpToTheLimit,
+      reminder("Water the roses", 1),
+      keepWorking("Garden 1."),
+    ]);
     await startJob(9352, gardenGoal, 311);
     const garden = await runningJobOf(ownerId, gardenGoal);
     const gardenCard = await pendingCardOf(ownerId, garden.job_id);
-    scriptJobModel([reminder("Pay the rent", 2), keepWorking("Rent 1.")]);
+    scriptJobModel([
+      ...remindersUpToTheLimit,
+      reminder("Pay the rent", 2),
+      keepWorking("Rent 1."),
+    ]);
     await startJob(9352, rentGoal, 312);
     const rent = await runningJobOf(ownerId, rentGoal);
     const rentCard = await pendingCardOf(ownerId, rent.job_id);
@@ -345,7 +358,11 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
   it("drops the steering of a job that the Owner stops, and a stopped job gets a plain answer", async () => {
     const ownerId = await awakeOwnerInWarsaw(9353);
     const goal = "Read my Notes about the move and remind me";
-    scriptJobModel([reminder("Book the van", 6), keepWorking("Proposed.")]);
+    scriptJobModel([
+      ...remindersUpToTheLimit,
+      reminder("Book the van", 6),
+      keepWorking("Proposed."),
+    ]);
     await startJob(9353, goal, 321);
     const job = await runningJobOf(ownerId, goal);
     await pendingCardOf(ownerId, job.job_id);

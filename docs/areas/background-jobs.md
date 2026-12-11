@@ -64,8 +64,8 @@ Each ticket of #768 adds here the rules that it builds.
   - The change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it).
   - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result). A step that ends with no outcome tool fails and is retried.
 - **Not in the set** ([0108](../decisions/0108-background-job.md) section 3): a start of a job, a Forget, a connect or disconnect of a service, and the chat-only tools.
-- **MCP reads only.** In a Job Turn, `call_mcp_tool` gives each call that is not a `Read` the call class `Blocked` (`readCallsOnly`), so the gate refuses it before it runs. A service question gets the fixed Side Session reason, not a Server Question.
-- **A Script** runs as in the chat. An Intent of a tool that is not in the Job Turn tool set is refused, and an Intent of `set_schedule` waits for a tap as a model call does. A Script reads MCP services with `api.call` as in the chat ([Code mode](code-mode.md#script-reads)): a read that would make a job card gives `needs_owner`, and a read that the Job Turn denies gives `refused`. A run can wait until the Job Turn deadline (`jobTurnTimeLimitMillis`), which code sets when the Job Turn opens and which the model calls of the Job Turn also use.
+- **MCP calls keep their call class.** In a Job Turn, `call_mcp_tool` gives each call its own call class. An `Undoable` write runs under the Undoable rule, and other writes wait for a tap ([Calls that wait for the Owner](#calls-that-wait-for-the-owner)). A service question gets the fixed Side Session reason, not a Server Question.
+- **A Script** runs as in the chat. An Intent of a tool that is not in the Job Turn tool set is refused, and an Intent of `set_schedule` follows the same gate as a model call: it runs under the Undoable rule, or it waits for a tap past the change limit. A Script reads MCP services with `api.call` as in the chat ([Code mode](code-mode.md#script-reads)): a read that would make a job card gives `needs_owner`, and a read that the Job Turn denies gives `refused`. A run can wait until the Job Turn deadline (`jobTurnTimeLimitMillis`), which code sets when the Job Turn opens and which the model calls of the Job Turn also use.
 - **A PDF by page range.** `read_file_pages` reads at most 30 pages (`maxPdfPages`) of a PDF File, also of a PDF over the 30-page File limit. `find_files` gives the page count of each PDF. Code copies the pages into a new PDF, checks the Owner Cost Limit, and runs the File extractor. The Usage row is `file_extract` with the Event id of the Job Turn. The text of an `untrusted` File comes with the File text mark ([0106](../decisions/0106-file-intake.md) section 4), and each read writes a row of `file_text_reads`. A text over the output limit of the extractor is refused, and the model reads fewer pages. The read runs outside the transaction of the tool call, so its Usage row stays when the extraction fails or is refused, and the storage of the agent is not held while the extractor runs.
 - **A long PDF in the chat.** A PDF over the 30-page File limit has the extract state `too_large`. The Turn input line of such a PDF and the system prompt say that a job reads it by page range, and the notice under the reply says "I kept your PDF. It is too long to read in the chat, but I can read it as background work." ([#790](https://github.com/kacperborowieckb/billy/issues/790)).
 - **Job Files.** `save_job_file` keeps a long text (at most `jobFileMaxCharacters`, first value 200,000) as a File of the kind `text` with the origin `background_job` and the job id. Code names it ("Notes of a Background Job"); the model sets no field of a File. Its Trust Level is the Trust Level of the Job Turn at the call. The notepad keeps only its id, and a later Job Turn reads it with `read_file`. The Owner does not get this File.
@@ -79,11 +79,13 @@ Each ticket of #768 adds here the rules that it builds.
 ## Trust
 
 - **One Trust Level for the job.** The job row keeps the Trust Level, whether the job got `untrusted` File text, and its Source Connections. Code reads the results of each model step into them and never lowers them. So a job that read one `untrusted` Note stays `untrusted` in each later Job Turn.
-- **No Owner words.** A Job Turn has no Owner words, so no Grant covers its calls.
+- **No Owner words.** A Job Turn has no Owner words, so no Grant covers its calls, and each change has the value source `Outside`.
 
 ## Calls that wait for the Owner
 
-- **Every change waits.** The Turn gate of a Job Turn has `everyChangeWaitsForTap`, so each call that is not `Read` or `Blocked` waits for a tap and a call that stores a Standing Instruction is refused. [Approvals and trust](approvals-and-trust.md#the-tool-host) has the rule.
+- **Undoable changes run.** An `Undoable` change runs with no tap up to the change limit (`maxUnaskedChangesPerRun`, 3), as in a message run of the Owner ([0113](../decisions/0113-standing-permission-over-typed-effects.md) section 8). All Job Turns of a job are one run for the count, and "Keep going" does not reset it. The next `Undoable` change after the limit waits for a tap. [Approvals and trust](approvals-and-trust.md#runs-without-owner-words) has the rule.
+- **Each lasting change waits.** The Turn gate of a Job Turn has `eachLastingChangeWaitsForTap`, so each other call that is not `Read` or `Blocked` waits for a tap, and a call that stores a Standing Instruction is refused. [Approvals and trust](approvals-and-trust.md#the-tool-host) has the rule.
+- **The Receipt.** After a Job Turn that changed something with no tap, code queues one message with the Receipt and its Undo buttons (kind `receipt`), with no model call: "While I work on what you asked for, I made these changes:" and one line for each change. It goes out as the other job messages do, so only Quiet Hours hold it. The change does not wait for it. A Job Turn that failed and runs again also sends the Receipt of the changes that it made.
 - **The card ask.** The model step loop in the Workflow gets the call that waits from the AI SDK and asks the Tool Host (`askOwner`). The Personal Agent drafts its Pending Approval with the origin `BackgroundJobRun` (job id, step number), the Turn Event id `<job id>:<step number>`, and the expiry `jobCardExpiryMillis` (7 days). A Job Turn drafts each call id once. The model gets the usual "waits for the Owner" result and goes on.
 - **Batches of a Job Turn.** When the Job Turn ends, code joins its waiting calls into Batches as for any run (at most 10 calls and the text of one message each), with no "Always" offer. A job that got `untrusted` File text marks its drafts and the Batch `from_file_text`, as a chat Turn does.
 - **A job that has more work parks.** With `keep_working`, code saves the checkpoint and a `cards` message in one transaction ("Before I go on with the work that you asked for, these changes wait for your tap:"). The Workflow checks the cards of the step and parks with `waitForEvent` (timeout 1 hour). A tap that ends the run of the card, or its expiry, wakes the job (`wakeJobOf`). After a wake or a timeout, the Workflow checks again, so a lost wake costs at most one hour. A job that waits uses no compute and stays `running`.
@@ -97,22 +99,19 @@ Each ticket of #768 adds here the rules that it builds.
 
 - **One result message.** The result of `finish_job` waits in `background_job_messages` and is sent to the primary Channel. There are no progress messages. A message with the Batch of its Job Turn (`approvals_event_id`) is sent with its card, and the send opens the card.
 - **The result File.** In the same transaction, code keeps the full result as a job File (`Result of a Background Job: <goal>`) with the Trust Level of the job. The message row keeps its id.
-- **A failed job** sends one message: the goal, the number of steps that it did, and that it has no result. It names the approved changes that ran, or says that it changed nothing.
+- **A failed job** sends one message: the goal, the number of steps that it did, and that it has no result. It names the approved changes that ran, says that the changes with no tap are in the messages with Undo buttons, or says that it changed nothing.
 - **Only Quiet Hours hold a job message.** In Quiet Hours, code moves the send time to the end of the Quiet Hours. The gate does not check a Mute, a Brief, or a Budget.
 - **Write-back.** A sent message gets a `write_back` row in the Conversation, marked `[Background Job, <local time>]`, with the Trust Level of the job.
   - A result of an `owner` job: the text and one line with the id of the result File.
   - A result of an `untrusted` job: a Stub with the id of the result File and no text. So a later Turn reads the result only when it calls `read_file` on purpose, and that read brings the File text mark of an `untrusted` File.
 - **A failed send** tries again after 5 minutes.
 
-## Accepted changes: Grants and undoable changes
+## Accepted changes: Grants
 
 Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it and move each rule to the sections above. Until then the rules above hold.
 
 - **Grants.** A Grant covers a call of a Job Turn when each deciding value is one that code can check: inside a Grant bound, or a Bounded value. Model text gives a card, also with a live Grant ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)). A covered call waits in the Outbox.
-- **Undoable changes.** `everyChangeWaitsForTap` no longer applies to an `Undoable` change. It runs with no tap up to the change limit, and all Job Turns of a job are one run for the count. "Keep going" does not reset it. Other changes wait for a tap as above.
-- **MCP writes.** `call_mcp_tool` of a Job Turn gets each call class, not only `Read`.
-- **Receipt.** After each Job Turn that changed something, code sends one message with the Receipt and its Undo buttons to the Primary Channel, with no model call. Only Quiet Hours hold it.
-- **Stays.** A call that stores a Standing Instruction is refused. A Background Job does not use Stored Scripts. A Revoke does not stop a job.
+- **Stays.** A Background Job does not use Stored Scripts. A Revoke does not stop a job.
 
 ## Storage and Forget
 
@@ -120,7 +119,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm tries again until the delete succeeds.
 - **Job Files.** A File that a job made has the job id in `files.job_id`. It has no original in R2: its extract is its text.
 - **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it when Forget-me is built.
-- **Manifest.** `background_jobs`, `background_job_messages`, `background_job_steering`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
+- **Manifest.** `background_jobs`, `background_job_messages` (its `text` and `receipt` columns are Owner content), `background_job_steering`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
 

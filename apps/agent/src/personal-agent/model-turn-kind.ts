@@ -25,6 +25,7 @@ export interface ModelTurnKind<Failure, Requirements> {
   readonly trustLevel: TrustLevel;
   readonly ownerWords?: string | undefined;
   readonly approvals?: TurnApprovals;
+  readonly runWithoutOwnerWords?: true;
   readonly needsTextReply?: boolean;
   readonly traceOf: (model: ModelTraceInput) => ModelTurnTrace;
   readonly restartSection?: string;

@@ -1,51 +1,34 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { Files } from "../file/files.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { encodeConnections, jobOfRow } from "./background-job-row.ts";
+import type { BackgroundJob } from "./background-job-row.ts";
 import {
   backgroundJobMessages,
   backgroundJobs,
 } from "./background-job-schema.ts";
-import type {
-  JobMessageKind,
-  JobOrigin,
-  JobStatus,
-} from "./background-job-values.ts";
+import type { JobMessageKind, JobOrigin } from "./background-job-values.ts";
 import { instanceDeleteDueAt } from "./job-alarm.ts";
-import { jobAllowanceOf, jobAllowanceQueriesOf } from "./job-allowances.ts";
-import type { JobAllowance } from "./job-allowances.ts";
+import { jobAllowanceQueriesOf } from "./job-allowances.ts";
 import {
   resultFileNameOf,
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
-import { decodeStartContext, encodeStartContext } from "./job-start-context.ts";
+import { encodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import { jobSteeringStore } from "./job-steering.ts";
 import { raisedTrust } from "./job-trust.ts";
 import type { JobTrust } from "./job-trust.ts";
+import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
 import { JobWorkflows } from "./job-workflows.ts";
 import { runningJobQueriesOf } from "./running-jobs.ts";
 import { TooManyRunningJobs } from "./too-many-running-jobs.ts";
 
-const ConnectionsJson = Schema.fromJsonString(Schema.Array(Schema.String));
-const encodeConnections = Schema.encodeSync(ConnectionsJson);
-const decodeConnections = Schema.decodeUnknownSync(ConnectionsJson);
-
-export interface BackgroundJob {
-  readonly jobId: string;
-  readonly origin: JobOrigin;
-  readonly status: JobStatus;
-  readonly workflowInstanceId: string;
-  readonly startEventId: string;
-  readonly startContext: Option.Option<JobStartContext>;
-  readonly trust: JobTrust;
-  readonly notepad: string | null;
-  readonly stepsDone: number;
-  readonly allowance: JobAllowance;
-}
+export type { BackgroundJob };
 
 export interface JobStart {
   readonly maxRunningJobs: number;
@@ -70,27 +53,6 @@ export interface QueuedJobMessage extends JobMessage {
   readonly trustLevel: TrustLevel;
   readonly fileId?: string | null;
 }
-
-type JobRow = typeof backgroundJobs.$inferSelect;
-
-const jobOfRow = (row: JobRow): BackgroundJob => ({
-  jobId: row.jobId,
-  origin: row.origin,
-  status: row.status,
-  workflowInstanceId: row.workflowInstanceId,
-  startEventId: row.startEventId,
-  startContext: Option.fromNullishOr(row.startContext).pipe(
-    Option.map(decodeStartContext)
-  ),
-  trust: {
-    trustLevel: row.trustLevel,
-    sourceConnections: decodeConnections(row.sourceConnections),
-    gotUntrustedFileText: row.gotUntrustedFileText,
-  },
-  notepad: row.notepad,
-  stepsDone: row.stepsDone,
-  allowance: jobAllowanceOf(row),
-});
 
 const endedContent = { startContext: null, notepad: null } as const;
 
@@ -352,6 +314,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
               )
             );
           if (deleted) {
+            yield* deleteUnaskedChangesOf(database, jobId);
             yield* database
               .update(backgroundJobs)
               .set({ instanceDeletedAt: yield* nowIso })
@@ -388,6 +351,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
           .where(eq(backgroundJobMessages.jobId, jobId));
         yield* steering.deleteOfJob(jobId);
         yield* files.deleteOfJob(jobId);
+        yield* deleteUnaskedChangesOf(database, jobId);
         yield* database
           .delete(backgroundJobs)
           .where(eq(backgroundJobs.jobId, jobId));

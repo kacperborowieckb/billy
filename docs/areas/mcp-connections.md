@@ -194,7 +194,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 ### The destination rule
 
 - In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`.
-- A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)).
+- A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)), except an `Undoable` write of a Trigger Turn or a Scheduled Task Turn: when this rule stops it, it becomes a Proposal.
 - The rule comes after the Grant check and before the Lasting card job of Auto-review. The card job never sees such a call. The Grant text job can see it first, when a live Grant can cover it ([approvals-and-trust.md](approvals-and-trust.md#grants)).
 - A call to a source runs by its call class and its Owner tap. `read_page` is the exception: after outside text it runs with no tap only for a Found URL ([Page read](#page-read)).
 - A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later call with a text to it still follows this rule.
@@ -205,7 +205,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 - A Scheduled Task Turn, a Proactive Turn, and a Trigger Turn have `find_mcp_tools`, `call_mcp_tool`, `search_web`, and `read_page`.
 - A `read` call runs by the destination rule, also for a tool that no profile lists.
-- A call that is not `read` never runs without a tap. It becomes a Proposal or is denied ([proposals.md](proposals.md)).
+- In a Trigger Turn and a Scheduled Task Turn, an `Undoable` call runs with no tap up to the change limit when the source rule lets it ([approvals-and-trust.md](approvals-and-trust.md#runs-without-owner-words)). Each other call that is not `read`, and each write of a Proactive Turn, never runs without a tap. It becomes a Proposal or is denied ([proposals.md](proposals.md)).
 - A Connection that is not `ready` returns its state to the model as a tool failure. The Turn continues and sends its message.
 - At the start, the run stores a connect request for each Connection in `needs sign-in`, so its message has the Reconnect button also when the model reads nothing.
 - The Write-back of a run that read a Connection names the Connection in its `read:` line, with the display name from the catalog.

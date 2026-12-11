@@ -1,15 +1,13 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import { Grants } from "../approval/grants.ts";
-import { outsideChangesOf } from "../approval/outside-changes.ts";
-import { operatorSecretChangeReason } from "../approval/tool-gate.ts";
 import type {
   GrantTextVerdict,
   LastingCardVerdict,
 } from "../approval/tool-gate.ts";
-import type { ValueSource } from "../approval/value-source.ts";
+import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import type {
@@ -126,7 +124,7 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
 ) {
   const journal = yield* Journal;
   const redactor = yield* Redactor;
-  const outside = yield* outsideChangesOf(eventId);
+  const unasked = yield* unaskedChangesOf(eventId, behavior);
   const records: ReviewRecord[] = [];
   const grants = yield* Grants;
   const progress = yield* TurnProgress;
@@ -134,9 +132,6 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
   const stopsTurn = () =>
     records.filter(({ answer }) => answer === "refuse").length >=
     behavior.autoReviewMaxRefusals;
-  const changeLimitReached = Effect.sync(
-    () => outside.count() >= behavior.maxUnaskedChangesPerRun
-  );
 
   const recorded = Effect.fnUntraced(function* recorded(
     job: ReviewJob,
@@ -184,19 +179,6 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     (call: ReviewedCall) =>
       reviewed(job, call).pipe(Effect.map(verdictOf), Effect.provide(context));
 
-  const admitUndoableChange = Effect.fnUntraced(function* admitUndoableChange(
-    call: ReviewedCall,
-    source: ValueSource
-  ) {
-    if (holdsOperatorSecret(redactor, call.input)) {
-      return Option.some(operatorSecretChangeReason);
-    }
-    if (source === "Outside") {
-      yield* outside.admit(call.toolCallId);
-    }
-    return Option.none<string>();
-  });
-
   const isLiveGrant = (grant: CallGrant) =>
     Effect.sync(() => holdsOperatorSecret(redactor, grant.target)).pipe(
       Effect.flatMap((holdsSecret) =>
@@ -213,7 +195,7 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     }
     if (yield* progress.keepGrantedCall(eventId, toolCallId, grant.target)) {
       yield* grants.countUse(grant);
-      yield* outside.admit(toolCallId);
+      yield* unasked.admit(toolCallId);
     }
     granted.add(toolCallId);
     return true;
@@ -225,9 +207,7 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
     isLiveGrant,
     admitGrant,
     isGranted: (toolCallId) => granted.has(toolCallId),
-    changeLimitReached,
-    admitUndoableChange,
-    outsideChanges: Effect.sync(outside.ids),
+    ...unasked.review,
     stopsTurn,
     records: () => [...records],
     shownText: (replyText) => (stopsTurn() ? reviewStoppedNotice : replyText),

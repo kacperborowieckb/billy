@@ -3,12 +3,13 @@ import { RpcTarget } from "cloudflare:workers";
 import { Clock, Effect, Option } from "effect";
 
 import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
-import type { DraftOutcome, OwnerAsking } from "../approval/draft-approval.ts";
+import type { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
+import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -20,6 +21,7 @@ import type { ReasoningEffort } from "../model-gateway/model-provider.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
+import { alwaysAskReview } from "../model-gateway/tool-approval.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
 import type { ToolHostTarget } from "../model-gateway/tool-host-rpc.ts";
@@ -30,7 +32,10 @@ import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
-import { modelTraceOf } from "../personal-agent/turn-record.ts";
+import {
+  modelTraceOf,
+  responseMessagesOf,
+} from "../personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
 import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
 import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
@@ -40,7 +45,9 @@ import type { JobTurnTrace } from "../tracing/turn-trace.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
+import { onceForEachCall } from "./job-card-asking.ts";
 import { pausedAtJobLimit } from "./job-limits.ts";
+import { queueJobTurnReceipt } from "./job-receipt.ts";
 import type { JobTrust } from "./job-trust.ts";
 import {
   committedEnd,
@@ -221,28 +228,21 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
     run._tag === "Replied"
       ? endingOfReply(run.reply, turn.behavior)
       : { _tag: "Failed", reason: failedRunReason(run) };
+  const receiptWaits = yield* queueJobTurnReceipt({
+    jobId: turn.job.jobId,
+    eventId: turn.eventId,
+    tools: turn.tools,
+    steps: responseMessagesOf(modelOutcomeOf(run)),
+    trustLevel: turn.trust.current(),
+    behavior: turn.behavior,
+  });
+  if (receiptWaits) {
+    turn.onMessageWaits();
+  }
   const end = yield* committedEnd(turn, ending);
   yield* (yield* TurnProgress).forgetSettled([turn.eventId]);
   return end;
 });
-
-export const askedTwiceReason =
-  "This call already waits for the Owner in this step, so code made no second card for it.";
-
-const onceForEachCall = (asking: OwnerAsking): OwnerAsking => {
-  const askedCallIds = new Set<string>();
-  return (call) =>
-    Effect.suspend(() => {
-      if (askedCallIds.has(call.callId)) {
-        return Effect.succeed<DraftOutcome>({
-          _tag: "Refused",
-          reason: askedTwiceReason,
-        });
-      }
-      askedCallIds.add(call.callId);
-      return asking(call);
-    });
-};
 
 const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   trustLevel: trust.current(),
@@ -348,7 +348,12 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       turnGate: {
         trust,
         approvalMode: "AskOwner",
-        everyChangeWaitsForTap: true,
+        runWithoutOwnerWords: true,
+        eachLastingChangeWaitsForTap: true,
+        callReview: {
+          ...alwaysAskReview,
+          ...(yield* unaskedChangesOf(jobId, behavior)).review,
+        },
         askOwner: onceForEachCall((call) =>
           askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie)
         ),
@@ -362,6 +367,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const context = yield* Effect.context<
     | AgentStorage
     | BackgroundJobs
+    | Outbox
     | PendingApprovals
     | ProposalActionRuns
     | Redactor

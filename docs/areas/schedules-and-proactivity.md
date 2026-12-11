@@ -61,7 +61,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 ## Scheduled Tasks
 
 - A Scheduled Task Turn is a Side Session with the Model Task `scheduled_task`. Its Run block says that the Owner is not present and names the local time when the Owner set the Schedule. The stored prompt is its input, labelled as not a message of the Owner.
-- **Tools.** `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`. It has no tool that changes local data directly. A write becomes a Proposal ([proposals.md](proposals.md)). The step limit is `maxToolSteps` (8).
+- **Tools.** `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`. It has no tool that changes local data directly. An `Undoable` MCP write runs with no tap up to the change limit, in place of a Proposal, when the source rule lets it, and code sends the Receipt with Undo buttons under the message ([Approvals and trust](approvals-and-trust.md#runs-without-owner-words)). Another write, and an `Undoable` write past the change limit, becomes a Proposal ([proposals.md](proposals.md)). The step limit is `maxToolSteps` (8).
 - **Result.** One message to the Owner with no message to reply to. Only its Write-back enters the Conversation. Then the Schedule completes.
 - **Failure.** When the model fails or reaches the step limit, code appends `TurnFailed`, completes the Schedule, and sends one notice: `Your Scheduled Task "<prompt>" did not run. I could not finish it this time.` The prompt is redacted, on one line, and cut at 80 characters with `...`. For `model_timeout`, `turn_time_limit`, and `step_limit`, code adds the hint sentence of an Owner message failure ([conversation-and-turns.md](conversation-and-turns.md)).
 - **Reset.** A reset after `TurnFailed` and before the send makes code send the failure notice. A reset after `SendStarted` sends no second message.
@@ -71,7 +71,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
   - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
 - A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome.
 - **Accepted, not built** ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906)):
-  - A Scheduled Task Turn is a run without Owner words. Its `Undoable` changes run with no tap up to the change limit, and a call that a Grant covers runs through the Outbox, in place of a Proposal. Other changes stay Proposals. Code sends the Receipt with Undo buttons under its message ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+  - A call of a Scheduled Task Turn that a Grant covers runs through the Outbox, in place of a Proposal ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
   - A new Action, `RunStoredScript`, next to `RunPrompt`, runs a Stored Script with no model call ([Code mode](code-mode.md#stored-scripts)). Its Receipt message and its failure line go to the Primary Channel, and only Quiet Hours hold them.
 
 ## Prompt Origin and start Trust Level

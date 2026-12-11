@@ -6,7 +6,7 @@ import { tracedValueSourcesOf } from "../approval/deciding-values.ts";
 import type { OwnerAsking } from "../approval/draft-approval.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import {
-  askedForEveryChange,
+  askedForEachLastingChange,
   decisionAfterReview,
   fileTextTapDecision,
   gateDecisionOf,
@@ -39,7 +39,8 @@ export interface TurnGate {
   readonly deniedCall?: DeniedCallObserver;
   readonly valueSourceLog?: ValueSourceLog;
   readonly askOwner?: OwnerAsking;
-  readonly everyChangeWaitsForTap?: boolean;
+  readonly runWithoutOwnerWords?: true | undefined;
+  readonly eachLastingChangeWaitsForTap?: boolean;
 }
 
 export interface UntappedCall extends UntappedRun {
@@ -115,6 +116,7 @@ const runGateOf = (
         isFoundUrl: turnGate.trust.isFoundUrl,
         approvalMode: turnGate.approvalMode,
         ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),
+        runWithoutOwnerWords: turnGate.runWithoutOwnerWords === true,
       });
 
 const gateOf = (
@@ -123,8 +125,8 @@ const gateOf = (
   turnGate: TurnGate
 ): GateDecision => {
   const decision = runGateOf(tool, input, turnGate);
-  return turnGate.everyChangeWaitsForTap === true
-    ? askedForEveryChange({ tool, input }, decision)
+  return turnGate.eachLastingChangeWaitsForTap === true
+    ? askedForEachLastingChange({ tool, input }, decision)
     : decision;
 };
 
@@ -133,7 +135,7 @@ export const toolInputGateOf =
   (input, toolCallId) => {
     if (
       toolCallId !== undefined &&
-      turnGate.everyChangeWaitsForTap !== true &&
+      turnGate.eachLastingChangeWaitsForTap !== true &&
       turnGate.callReview?.isGranted(toolCallId) === true
     ) {
       return runGranted;
@@ -201,7 +203,7 @@ const grantOutcomeOf = Effect.fnUntraced(function* grantOutcomeOf(
     ownerWords === undefined ||
     decidingValuesOf === undefined ||
     turnGate.approvalMode !== "AskOwner" ||
-    turnGate.everyChangeWaitsForTap === true ||
+    turnGate.eachLastingChangeWaitsForTap === true ||
     turnGate.trust.gotUntrustedFileText() ||
     callReview.stopsTurn()
   ) {
@@ -235,6 +237,18 @@ const hasDecidingValue = (tool: AgentTool, input: unknown) =>
         Effect.orElseSucceed(() => true)
       );
 
+const changeLimitDecisionOf = ({
+  runWithoutOwnerWords,
+  approvalMode,
+}: TurnGate): SettledGateDecision =>
+  runWithoutOwnerWords === true && approvalMode !== "Unavailable"
+    ? { _tag: "AskOwner" }
+    : {
+        _tag: "Deny",
+        reason: unaskedChangeLimitReason,
+        code: "change_limit",
+      };
+
 const ungrantedDecisionOf = Effect.fnUntraced(function* ungrantedDecisionOf(
   { tool, call, turnGate, callReview }: DecidedCall,
   source: ValueSource
@@ -252,11 +266,7 @@ const ungrantedDecisionOf = Effect.fnUntraced(function* ungrantedDecisionOf(
     source === "Outside" &&
     (yield* callReview.changeLimitReached)
   ) {
-    return {
-      _tag: "Deny",
-      reason: unaskedChangeLimitReason,
-      code: "change_limit",
-    } as const;
+    return changeLimitDecisionOf(turnGate);
   }
   if (decision._tag === "CheckOwnerWords") {
     return yield* ownerWordsDecisionOf(tool, call.input, decision.ownerWords);
@@ -289,7 +299,7 @@ export const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf(
   decided: DecidedCall
 ) {
   const { tool, call, turnGate } = decided;
-  const source = yield* observedValueSourceOf(
+  const observedSource = yield* observedValueSourceOf(
     {
       tool,
       toolCallId: call.toolCallId,
@@ -298,6 +308,8 @@ export const settledDecisionOf = Effect.fnUntraced(function* settledDecisionOf(
     },
     turnGate.valueSourceLog
   );
+  const source: ValueSource =
+    turnGate.runWithoutOwnerWords === true ? "Outside" : observedSource;
   const grantOutcome = yield* grantOutcomeOf(decided);
   if (grantOutcome._tag === "Admitted") {
     return runGranted;

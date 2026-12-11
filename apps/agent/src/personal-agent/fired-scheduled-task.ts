@@ -162,6 +162,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
         _tag: "Propose",
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },
       },
+      runWithoutOwnerWords: true,
       prepare: scheduledTaskPreparation(behavior, event, schedule),
       traceOf: (model) => scheduledTaskTraceOf({ event, ...model }),
     },

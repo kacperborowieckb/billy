@@ -29,6 +29,10 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import {
+  remindersUpToTheLimit,
+  withoutEarlierItems,
+} from "./job-change-limit.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -75,7 +79,7 @@ const reminderTextsOf = async (ownerId: string) => {
     ownerId,
     "SELECT text FROM schedules"
   );
-  return rows.map(({ text }) => text);
+  return withoutEarlierItems(rows.map(({ text }) => text));
 };
 
 const sentTexts = () => fakeTelegram.sent.map((sent) => sent.body.text);
@@ -178,7 +182,11 @@ const jobWithStatus = (ownerId: string, jobId: string, status: string) =>
   });
 
 const startParkedJob = async (telegramUserId: number, ownerId: string) => {
-  scriptJobModel([reminder("Call the insurer"), keepWorking("Proposed.")]);
+  scriptJobModel([
+    ...remindersUpToTheLimit,
+    reminder("Call the insurer"),
+    keepWorking("Proposed."),
+  ]);
   await startJobInChat(telegramUserId, "Read my Notes and remind me");
   const card = await waitFor(async () => {
     const [open] = await approvalsOf(ownerId);
