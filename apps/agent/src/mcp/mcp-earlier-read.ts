@@ -2,8 +2,13 @@ import { Option, Predicate, Schema } from "effect";
 
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const tagNamePattern = /^[a-z][a-z0-9-]{0,31}$/u;
-const dashedOrPlainIdAtEnd =
-  /(?<id>[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})$/iu;
+const idPattern =
+  "(?<id>[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})";
+const wholeId = new RegExp(`^(?:[a-z][a-z0-9+.-]*://)?${idPattern}$`, "iu");
+const idAtPathEnd = new RegExp(
+  `^[a-z][a-z0-9+.-]*://(?:[^/?#]*/)*(?:[^/?#]*-)?${idPattern}$`,
+  "iu"
+);
 
 const McpFieldNameSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(fieldNamePattern))
@@ -71,9 +76,16 @@ const attributeIn = (block: string, attribute: string) => {
   return end === -1 ? undefined : block.slice(start + marker.length, end);
 };
 
+const canonicalIdOf = (id: string) => id.replaceAll("-", "").toLowerCase();
+
 export const mcpContainerIdOf = (value: string) => {
-  const id = dashedOrPlainIdAtEnd.exec(value)?.groups?.["id"];
-  return id === undefined ? value : id.replaceAll("-", "").toLowerCase();
+  const id = wholeId.exec(value)?.groups?.["id"];
+  return id === undefined ? value : canonicalIdOf(id);
+};
+
+const readParentIdOf = (value: string) => {
+  const id = idAtPathEnd.exec(value)?.groups?.["id"];
+  return id === undefined ? mcpContainerIdOf(value) : canonicalIdOf(id);
 };
 
 const fieldTextOf = (
@@ -101,7 +113,7 @@ const parentBefore = (
       : attributeIn(block.inner, parent.attribute);
   return found === undefined
     ? Option.none()
-    : Option.some(mcpContainerIdOf(found));
+    : Option.some(readParentIdOf(found));
 };
 
 export const mcpEarlierStateOf = (

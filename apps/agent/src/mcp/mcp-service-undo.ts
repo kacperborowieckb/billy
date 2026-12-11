@@ -6,6 +6,7 @@ import type { UndoInverse } from "../receipt/undo-inverse.ts";
 import { journalMcpCall } from "./mcp-call-journal.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { forgetMcpEarlierState } from "./mcp-earlier-state.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
 import { mcpInverseArgumentsOf } from "./mcp-inverse-call.ts";
 import type { InvertedCall } from "./mcp-inverse-call.ts";
@@ -72,20 +73,28 @@ export const keepServiceChangeUndo = (
   write: ServiceWrite
 ) => {
   const inverse = serviceChangeOf(services, write);
-  return inverse === undefined
-    ? Effect.void
-    : services
-        .recordUndo({
-          eventId:
-            write.ownerApproval?.questionTurn.turnEventId ?? write.turnEventId,
-          toolCallId: write.toolCallId,
-          inverse,
-        })
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logError("The undo of a service change was not kept", cause)
-          )
-        );
+  const kept =
+    inverse === undefined
+      ? Effect.void
+      : services
+          .recordUndo({
+            eventId:
+              write.ownerApproval?.questionTurn.turnEventId ??
+              write.turnEventId,
+            toolCallId: write.toolCallId,
+            inverse,
+          })
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logError(
+                "The undo of a service change was not kept",
+                cause
+              )
+            )
+          );
+  return kept.pipe(
+    Effect.ensuring(forgetMcpEarlierState(services, write.input))
+  );
 };
 
 const refused = (message: string) => new ToolFailed({ message });

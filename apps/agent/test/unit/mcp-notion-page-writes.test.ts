@@ -289,6 +289,17 @@ describe("a Grant for Notion page writes", () => {
       )
     ).toBe(false);
     expect(coveredBy(bounds, services, createIn(undefined))).toBe(false);
+    for (const disguised of [
+      `${tasksId}#${flatsId}`,
+      `https://www.notion.so/${tasksId}?p=${flatsId}`,
+      `https://www.notion.so/${tasksId}/${flatsId}`,
+      `Tasks-${flatsId}`,
+    ]) {
+      expect(
+        coveredBy(bounds, services, createIn({ page_id: disguised })),
+        disguised
+      ).toBe(false);
+    }
   });
 
   it("bounds a page update to the parent that code read for that page", () => {
@@ -334,6 +345,19 @@ describe("the earlier read of a Notion page", () => {
       },
       parent: tasksId.replaceAll("-", ""),
     });
+  });
+
+  it("reads the id at the end of a parent page URL", () => {
+    const pageParent = rowText(
+      '{"Status":"Todo"}',
+      `<ancestor-path>\n<parent-page url="https://app.notion.com/p/Rent-${flatsId.replaceAll("-", "")}"/>\n</ancestor-path>`
+    );
+
+    expect(
+      Option.getOrUndefined(
+        mcpEarlierStateOf(earlierRead, fetchEnvelope(pageParent))
+      )?.parent
+    ).toBe(flatsId.replaceAll("-", ""));
   });
 
   it("gives nothing when the parent is missing or stands after the properties", () => {

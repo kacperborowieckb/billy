@@ -27,8 +27,8 @@ import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpDecidingValues } from "./mcp-deciding-values.ts";
 import {
-  forgetMcpEarlierState,
-  keepMcpEarlierState,
+  readMcpEarlierStateAgain,
+  readMcpEarlierStateWhenMissing,
 } from "./mcp-earlier-state.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
@@ -239,7 +239,9 @@ export const callMcpToolTool = (
       ),
       chosenInputOf: (input) =>
         chosenCallOrRefusal(services, input).pipe(
-          Effect.tap((call) => keepMcpEarlierState(services, eventId, call))
+          Effect.tap((call) =>
+            readMcpEarlierStateAgain(services, eventId, call)
+          )
         ),
       actionInputOf: (input) => actionCallOf(services, eventId, input),
       resolve: (input) => chosenCallOrRefusal(services, input),
@@ -299,7 +301,7 @@ export const callMcpToolTool = (
               expectedFingerprint,
             });
           }
-          yield* keepMcpEarlierState(services, eventId, input);
+          yield* readMcpEarlierStateWhenMissing(services, eventId, input);
           const answered = ownerApproval?.serverAnswer;
           const call = {
             catalogId: input.connection,
@@ -408,7 +410,6 @@ export const callMcpToolTool = (
             ownerApproval,
             toolCallId,
           });
-          yield* forgetMcpEarlierState(services, input);
           return output;
         }),
     }

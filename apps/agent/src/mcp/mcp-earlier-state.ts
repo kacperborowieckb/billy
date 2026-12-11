@@ -30,17 +30,26 @@ const earlierReadOf = (services: McpToolServices, call: McpCallInput) => {
     : { read: inverse.earlierRead, readArguments };
 };
 
-export const keepMcpEarlierState = Effect.fnUntraced(
+interface EarlierStateRead {
+  readonly call: McpCallInput;
+  readonly reading: "again" | "whenMissing";
+}
+
+const keepMcpEarlierState = Effect.fnUntraced(
   function* keepMcpEarlierState(
     services: McpToolServices,
     eventId: string,
-    call: McpCallInput
+    { call, reading }: EarlierStateRead
   ) {
     const key = mcpEarlierStateKeyOf(call);
     const earlier = earlierReadOf(services, call);
-    if (earlier === undefined || services.earlierStates.has(key)) {
+    if (
+      earlier === undefined ||
+      (reading === "whenMissing" && services.earlierStates.has(key))
+    ) {
       return;
     }
+    services.earlierStates.delete(key);
     const now = yield* Clock.currentTimeMillis;
     const text = yield* readForOwner(
       {
@@ -65,6 +74,18 @@ export const keepMcpEarlierState = Effect.fnUntraced(
     Effect.logError("The earlier values of an MCP change were not read", cause)
   )
 );
+
+export const readMcpEarlierStateAgain = (
+  services: McpToolServices,
+  eventId: string,
+  call: McpCallInput
+) => keepMcpEarlierState(services, eventId, { call, reading: "again" });
+
+export const readMcpEarlierStateWhenMissing = (
+  services: McpToolServices,
+  eventId: string,
+  call: McpCallInput
+) => keepMcpEarlierState(services, eventId, { call, reading: "whenMissing" });
 
 export const forgetMcpEarlierState = (
   services: McpToolServices,
