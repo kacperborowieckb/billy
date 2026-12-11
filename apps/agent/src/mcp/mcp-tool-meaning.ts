@@ -98,7 +98,7 @@ const meaningOf = async ({ name, inputSchema }: McpToolCopy) => {
   return fingerprints[name];
 };
 
-const sameHints = (previous: McpToolCopy, live: McpToolCopy) =>
+export const sameMcpToolHints = (previous: McpToolCopy, live: McpToolCopy) =>
   previous.annotations.readOnlyHint === live.annotations.readOnlyHint &&
   previous.annotations.destructiveHint === live.annotations.destructiveHint;
 
@@ -107,5 +107,5 @@ export const keepsMcpToolMeaning = async (
   live: McpToolCopy
 ) =>
   previous.name === live.name &&
-  sameHints(previous, live) &&
+  sameMcpToolHints(previous, live) &&
   (await meaningOf(previous)) === (await meaningOf(live));

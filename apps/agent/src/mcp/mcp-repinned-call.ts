@@ -5,8 +5,14 @@ import {
   fingerprintedMcpCopiesOf,
   mcpCallFingerprintOf,
 } from "./mcp-tool-fingerprint.ts";
-import { keepsMcpToolMeaning } from "./mcp-tool-meaning.ts";
-import { mcpCallKind, mcpCopyOf } from "./mcp-tool-services.ts";
+import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
+import { keepsMcpToolMeaning, sameMcpToolHints } from "./mcp-tool-meaning.ts";
+import {
+  callRefusalOf,
+  isBoundedMcpCall,
+  mcpCallKind,
+  mcpCopyOf,
+} from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
 export interface RepinnableCall {
@@ -15,17 +21,57 @@ export interface RepinnableCall {
   readonly firstOutcome: McpCallOutcome;
   readonly answered: unknown;
   readonly ownerApproval: unknown;
+  readonly boundedRead: boolean;
 }
+
+const servicesWithLiveCopy = (
+  services: McpToolServices,
+  input: McpCallInput,
+  live: FingerprintedMcpToolCopy
+): McpToolServices => ({
+  ...services,
+  copies: new Map(services.copies).set(
+    input.connection,
+    (services.copies.get(input.connection) ?? []).map((copy) =>
+      copy.name === input.tool ? live : copy
+    )
+  ),
+});
+
+interface LiveRead {
+  readonly previous: FingerprintedMcpToolCopy;
+  readonly live: FingerprintedMcpToolCopy;
+  readonly services: McpToolServices;
+  readonly liveServices: McpToolServices;
+  readonly input: McpCallInput;
+  readonly boundedRead: boolean;
+}
+
+const staysTheSameRead = ({
+  previous,
+  live,
+  services,
+  liveServices,
+  input,
+  boundedRead,
+}: LiveRead) =>
+  sameMcpToolHints(previous, live) &&
+  mcpCallKind(services, input) === "read" &&
+  callRefusalOf(liveServices, input) === undefined &&
+  mcpCallKind(liveServices, input) === "read" &&
+  (!boundedRead || isBoundedMcpCall(liveServices, input));
 
 const repinnedFingerprintOf = Effect.fnUntraced(function* repinnedFingerprintOf(
   services: McpToolServices,
-  input: McpCallInput,
-  outcome: McpCallOutcome
+  { input, firstOutcome, boundedRead }: RepinnableCall
 ) {
-  if (outcome._tag !== "Failed" || outcome.reason !== "definition_changed") {
+  if (
+    firstOutcome._tag !== "Failed" ||
+    firstOutcome.reason !== "definition_changed"
+  ) {
     return;
   }
-  const { liveTool } = outcome;
+  const { liveTool } = firstOutcome;
   const previous = mcpCopyOf(services.copies, input.connection, input.tool);
   if (liveTool === undefined || previous === undefined) {
     return;
@@ -33,22 +79,27 @@ const repinnedFingerprintOf = Effect.fnUntraced(function* repinnedFingerprintOf(
   const [live] = yield* Effect.promise(() =>
     fingerprintedMcpCopiesOf([liveTool])
   );
-  if (
-    live === undefined ||
-    !(yield* Effect.promise(() => keepsMcpToolMeaning(previous, live)))
-  ) {
+  if (live === undefined) {
     return;
   }
-  const liveServices: McpToolServices = {
-    ...services,
-    copies: new Map(services.copies).set(
-      input.connection,
-      (services.copies.get(input.connection) ?? []).map((copy) =>
-        copy.name === input.tool ? live : copy
-      )
-    ),
-  };
-  return mcpCallKind(liveServices, input) === mcpCallKind(services, input)
+  const liveServices = servicesWithLiveCopy(services, input, live);
+  if (
+    staysTheSameRead({
+      previous,
+      live,
+      services,
+      liveServices,
+      input,
+      boundedRead,
+    })
+  ) {
+    return mcpCallFingerprintOf(live);
+  }
+  const keepsMeaning = yield* Effect.promise(() =>
+    keepsMcpToolMeaning(previous, live)
+  );
+  return keepsMeaning &&
+    mcpCallKind(liveServices, input) === mcpCallKind(services, input)
     ? mcpCallFingerprintOf(live)
     : undefined;
 });
@@ -56,11 +107,12 @@ const repinnedFingerprintOf = Effect.fnUntraced(function* repinnedFingerprintOf(
 export const retriedWhenRepinned = Effect.fnUntraced(
   function* retriedWhenRepinned(
     services: McpToolServices,
-    { input, call, firstOutcome, answered, ownerApproval }: RepinnableCall
+    repinnable: RepinnableCall
   ) {
+    const { call, firstOutcome, answered, ownerApproval } = repinnable;
     const repinned =
       answered === undefined && ownerApproval === undefined
-        ? yield* repinnedFingerprintOf(services, input, firstOutcome)
+        ? yield* repinnedFingerprintOf(services, repinnable)
         : undefined;
     return repinned === undefined
       ? { outcome: firstOutcome, expectedFingerprint: call.expectedFingerprint }

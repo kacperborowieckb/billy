@@ -4,8 +4,8 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
 
-export const changedToolsRunNothing = Effect.fnUntraced(
-  function* changedToolsRunNothing(run: FlowRun) {
+export const changedToolsKeepTheirGate = Effect.fnUntraced(
+  function* changedToolsKeepTheirGate(run: FlowRun) {
     const { owner, changeTool } = run;
     yield* Console.log("\n== 11. The server changes two tools");
     const searches = yield* callsOf(run, "notion-search");
@@ -14,12 +14,12 @@ export const changedToolsRunNothing = Effect.fnUntraced(
     yield* expectText(
       "read of a changed tool",
       yield* owner.nextMessage("read of a changed tool"),
-      "the call was not made"
+      "Read page Reading list"
     );
     const searchesAfter = yield* callsOf(run, "notion-search");
     yield* flowCheck(
       "read of a changed tool",
-      searchesAfter.length === searches.length,
+      searchesAfter.length === searches.length + 1,
       `the server got ${JSON.stringify(searchesAfter)}`
     );
     yield* owner.say("notion comment Late");
@@ -40,7 +40,7 @@ export const changedToolsRunNothing = Effect.fnUntraced(
       `the server got ${JSON.stringify(comments)}`
     );
     yield* Console.log(
-      "The fake Notion server got no search and no comment of a changed tool."
+      "The fake Notion server got one search and no comment of a changed tool."
     );
   }
 );
