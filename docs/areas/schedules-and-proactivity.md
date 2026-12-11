@@ -194,9 +194,10 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 ## Outcomes
 
 - Each Proactive Message records one Outcome: `acted`, `replied`, `muted`, or `ignored`. An Outcome is evidence for the agent, not a stop rule. Code keeps only the hard limits: Quiet Hours, the Budgets, and "less of this".
-- **Connection.** When an Owner message arrives, one transaction stores it in the Inbox and connects it to the last sent Proactive Message when that message has no Outcome, no connected message, and a response window that has not ended. The window is `proactiveResponseWindowMillis` (24 hours) from the sent instant and includes its exact end.
+- **Connection.** When an Owner message arrives, one transaction stores it in the Inbox and connects it to the last sent Proactive Message when that message has no connected message and a response window that has not ended. The window is `proactiveResponseWindowMillis` (24 hours) from the sent instant and includes its exact end.
 - Only the last sent Proactive Message can connect, so a second Proactive Message ends the connection to the first. Only the next Owner message connects. Code decides at receive time, so a late Turn or a Restart cannot change it.
 - **Connected Turn.** The Turn Context Block quotes the Proactive Message from the Delivery state (inside the Untrusted Content marker when it is `untrusted`) and lists its Open Loops. It says to treat the message as an answer when it fits, else as a normal message.
+- **After a tap.** An Outcome does not stop the connection. Within the window, only a tap on a Proposal records an Outcome before a message is connected ([proposals.md](proposals.md)). So after a tap, the next Owner message still connects, and `mute_proactive_message` can take the Open Loops of the message. Its Turn does not replace the Outcome of the tap.
 - **Rules of a connected Turn.** When the Turn loop is done with the Event, also after a recovery or a failed Turn, code reads the Journal Entries of the Event. In this order, the first rule wins:
   1. `acted`: an `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` entry for an Open Loop of the message.
   2. `muted`: a `ProactiveMuteChanged` entry with the change `muted`.

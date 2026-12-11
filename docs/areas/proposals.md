@@ -140,7 +140,7 @@ A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap
 - An Approve or a Choice with actions changes an earlier `replied` to `acted`, with a second `ProactiveMessageOutcome` Journal Entry and a second `outcome` metric. A reader takes the newest one. Each other Outcome stays.
 - A tap on an expired or answered Proposal records nothing new. A Proposal of the reply Turn or of an Owner-set Scheduled Task has no Proactive Message and records no Outcome.
 - A tap proves delivery. After an unconfirmed send, a tap records the Proactive Message as sent, at the time the send started. It then counts for the Budget.
-- A message with a recorded Outcome connects no later Owner message ([0019](../decisions/archive/0019-proactivity.md)). A message that was already connected keeps its connection, but its Turn does not replace the Outcome of the tap.
+- A tap does not stop the connection of the next Owner message ([schedules-and-proactivity.md](schedules-and-proactivity.md#outcomes)). The Turn of a connected message does not replace the Outcome of the tap, also when the message was connected before the tap.
 
 ## Expiry and disconnect
 
