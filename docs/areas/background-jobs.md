@@ -74,7 +74,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **Limits of one Job Turn.** `jobTurnMaxToolSteps` (20) and `jobTurnTimeLimitMillis` (5 minutes) in the Behavior Config.
 - **Usage.** Each model step writes a Usage row under the Model Task `background_job`, with the Event id `<job id>:<step number>`. The Owner Cost Limit counts it.
 - **Cost check.** Before each Job Turn, code checks the Owner Cost Limit. At a reached window, the Workflow sleeps until the reset and sends nothing. Then code checks the job limits ([Job limits](#job-limits)).
-- **Trace.** Each Job Turn writes a Trace with the task `job_turn`, the job id, and the step number, under the Event id `<job id>:<step number>`. The Trace keeps the full request, because the context is small.
+- **Trace.** Each Job Turn writes a Trace with the task `job_turn`, the job id, and the step number, under the Event id `<job id>:<step number>`. The Trace keeps the full request, because the context is small, and the names of the offered tools with their input field names for the [Trace skeleton](conversation-and-turns.md#trace-skeleton).
 
 ## Trust
 

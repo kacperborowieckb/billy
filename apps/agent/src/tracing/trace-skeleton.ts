@@ -216,10 +216,8 @@ const toolCallSkeletonOf =
 
 const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {
   if (
-    trace.task !== "reply" &&
-    trace.task !== "scheduled_task" &&
-    trace.task !== "proactive" &&
-    trace.task !== "trigger"
+    !("steps" in trace) ||
+    (trace.task === "job_turn" && trace.offeredTools === undefined)
   ) {
     return {};
   }

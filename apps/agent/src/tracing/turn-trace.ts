@@ -11,6 +11,7 @@ import {
   turnResults,
 } from "../personal-agent/storage-values.ts";
 import { modelTraceFields } from "./model-trace-fields.ts";
+import { OfferedToolsSchema } from "./offered-tools.ts";
 import { storeRequestParts } from "./trace-request-parts.ts";
 import type { RequestPart } from "./traced-request.ts";
 
@@ -102,6 +103,7 @@ const JobTurnTraceBodySchema = Schema.Struct({
   task: Schema.Literal("job_turn"),
   jobId: Schema.String,
   stepNumber: Schema.Number,
+  offeredTools: Schema.optionalKey(OfferedToolsSchema),
   ...modelTraceFields,
 });
 

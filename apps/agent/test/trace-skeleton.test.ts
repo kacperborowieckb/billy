@@ -365,6 +365,33 @@ describe("the names of a Trace skeleton", () => {
   });
 });
 
+describe("a Job Turn Trace with no offered tools", () => {
+  it("shows only its kind and result, as before the Trace kept them", () => {
+    const stored = storedTraceWithCalls([
+      { name: findMcpToolsToolName, input: {} },
+    ]);
+
+    const skeleton = traceSkeletonOf(
+      { ...stored, trace: { ...stored.trace, task: "job_turn" } } as never,
+      {
+        offeredToolNames: new Set(),
+        inputFieldsOf: () => new Set(),
+        connectionOf: () => {},
+        failureKind: undefined,
+        mcpCalls: [],
+      }
+    );
+
+    expect(skeleton).toEqual({
+      sequence: 7,
+      recordedAt: "2026-11-29T16:00:00.000Z",
+      eventId: "event",
+      task: "job_turn",
+      result: "model_failed",
+    });
+  });
+});
+
 describe("an input that does not decode", () => {
   it("names the field and the problem, never the value", () => {
     const output =
