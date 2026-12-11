@@ -1,12 +1,16 @@
 import { Data, Effect, Option, Schedule } from "effect";
 import type { Duration } from "effect";
 
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { pressTelegramButton } from "./telegram-update.ts";
+import { waitUntilQuiet } from "./wait-until-quiet.ts";
 
 const scheduledRequestTimeout = "100 seconds";
 const answerTimeout = "30 seconds";
+const quietAfterPressMillis = defaultBehaviorConfig.typingRepeatMillis + 1000;
+const workAfterPressLimitMillis = 60_000;
 const pollInterval = "100 millis";
 const pressUpdateId = 1_000_000;
 const allowingPressData = /^(?:approve|choose0):/u;
@@ -55,6 +59,16 @@ const textBeforeButtonsOf = (
   return before.findLast(({ buttons }) => (buttons ?? []).length === 0);
 };
 
+const sentAfterPressLines = (
+  label: string,
+  answers: readonly FakeTelegramMessage[]
+) =>
+  answers.length === 0
+    ? [`Telegram sendMessage after [${label}]: none`]
+    : answers.map(
+        ({ text }) => `Telegram sendMessage after [${label}]: "${text}"`
+      );
+
 const callsText = (calls: readonly string[]) =>
   calls.length === 0 ? "none" : calls.join(", ");
 
@@ -65,6 +79,7 @@ export interface ApproveRequest {
   readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly mcpCalls: () => readonly string[];
   readonly edits: () => readonly FakeTelegramEdit[];
+  readonly chatActions: () => readonly unknown[];
   readonly choiceLabel?: string | undefined;
 }
 
@@ -76,6 +91,7 @@ export const approveNewestRequest = Effect.fnUntraced(
     sentMessages,
     mcpCalls,
     edits,
+    chatActions,
     choiceLabel,
   }: ApproveRequest) {
     const buttonToPress = buttonToPressOf(choiceLabel);
@@ -87,6 +103,8 @@ export const approveNewestRequest = Effect.fnUntraced(
           (message) => buttonToPress(message) !== undefined
         ),
     });
+    const button = buttonToPress(request);
+    const label = button?.text ?? "";
     const sentBefore = sentMessages().length;
     const editsBefore = edits().length;
     const textBefore = textBeforeButtonsOf(sentMessages(), request);
@@ -95,9 +113,8 @@ export const approveNewestRequest = Effect.fnUntraced(
         ? []
         : [`Telegram message before the buttons: "${textBefore.text}"`]),
       `Telegram message with buttons: "${request.text}" ${(request.buttons ?? []).map(({ text }) => `[${text}]`).join(" ")}`,
-      `Fake MCP server tool calls before Approve: ${callsText(mcpCalls())}`,
+      `Fake MCP server tool calls before [${label}]: ${callsText(mcpCalls())}`,
     ];
-    const pressedData = buttonToPress(request)?.callback_data ?? "";
     yield* pressTelegramButton({
       workerUrl,
       webhookSecret,
@@ -105,29 +122,30 @@ export const approveNewestRequest = Effect.fnUntraced(
         updateId: pressUpdateId,
         userId: telegramUserId,
         messageId: request.messageId ?? 0,
-        data: pressedData,
+        data: button?.callback_data ?? "",
       },
     });
-    const pressesUndo = pressedData.startsWith("undo:");
-    const answer = pressesUndo
-      ? undefined
-      : yield* eventually({
-          step: "the answer after Approve",
-          timeout: answerTimeout,
-          read: () => sentMessages()[sentBefore],
-        });
     const edit = yield* eventually({
-      step: "the message edit after Approve",
+      step: `the message edit after [${label}]`,
       timeout: answerTimeout,
       read: () => edits()[editsBefore],
     });
+    const workEnded = yield* waitUntilQuiet({
+      count: () =>
+        sentMessages().length + edits().length + chatActions().length,
+      quietMillis: quietAfterPressMillis,
+      limitMillis: workAfterPressLimitMillis,
+    });
+    if (!workEnded) {
+      return yield* new ApprovalMissing({
+        step: `the end of the work after [${label}]`,
+      });
+    }
     return [
       ...lines,
-      `Telegram editMessageText after Approve: "${edit.text}"`,
-      ...(answer === undefined
-        ? []
-        : [`Telegram sendMessage after Approve: "${answer.text}"`]),
-      `Fake MCP server tool calls after Approve: ${callsText(mcpCalls())}`,
+      `Telegram editMessageText after [${label}]: "${edit.text}"`,
+      ...sentAfterPressLines(label, sentMessages().slice(sentBefore)),
+      `Fake MCP server tool calls after [${label}]: ${callsText(mcpCalls())}`,
     ];
   }
 );

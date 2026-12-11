@@ -62,6 +62,14 @@ const laterMcpCallLines = (
       ]
     : [];
 
+const laterReplyWhen = (
+  waited: boolean,
+  reply: Parameters<typeof waitForLaterReply>[0]
+) =>
+  waited
+    ? waitForLaterReply(reply)
+    : Effect.succeed({ replyParts: reply.replyParts, lines: [] });
+
 const linesWithoutText = Effect.fnUntraced(function* linesWithoutText({
   delivery,
   contains,
@@ -320,6 +328,7 @@ export const requestReply = ({
       sentMessages: fakes.sentTelegramMessages,
       mcpCalls: () => fakeMcp?.calls() ?? [],
       edits: fakes.edits,
+      chatActions: fakes.chatActions,
     });
     const closingLines = Effect.gen(function* closingLinesEffect() {
       return [
@@ -350,6 +359,17 @@ export const requestReply = ({
           : renderDataPoints(yield* metricSink.writtenPoints())),
       ];
     });
+    const later = yield* laterReplyWhen(waitForLaterMessage, {
+      nextMessage: fakes.nextTelegramMessage,
+      unprompted,
+      replyParts,
+      contains,
+    });
+    ({ replyParts } = later);
+    lines.push(
+      ...later.lines,
+      ...laterMcpCallLines(waitForLaterMessage, fakeMcp)
+    );
     if (contains === undefined) {
       lines.push(
         ...(yield* approvalLines),
@@ -361,20 +381,7 @@ export const requestReply = ({
       );
       return lines.join("\n");
     }
-    if (waitForLaterMessage) {
-      const later = yield* waitForLaterReply({
-        nextMessage: fakes.nextTelegramMessage,
-        unprompted,
-        replyParts,
-        contains,
-      });
-      ({ replyParts } = later);
-      lines.push(...later.lines);
-    }
-    lines.push(
-      ...laterMcpCallLines(waitForLaterMessage, fakeMcp),
-      ...fakes.modelCalls().map(aiGatewayCallLine)
-    );
+    lines.push(...fakes.modelCalls().map(aiGatewayCallLine));
     if (!replyPartsContain(replyParts, contains)) {
       return yield* new ReplyMissing({ contains, reply: replyParts.join("") });
     }
