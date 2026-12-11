@@ -3,6 +3,7 @@ import { Command, Flag } from "effect/cli";
 
 import { exitWithFailureWhen } from "../exit-code.ts";
 import { keepRowCounter } from "./keep-row-counter.ts";
+import { keepTriggers } from "./keep-triggers.ts";
 import {
   formatMigrations,
   migrationFolderNamesIn,
@@ -43,7 +44,13 @@ const generate = (customName: string | undefined) => {
     ]);
   }
   for (const folder of newFoldersAfter(before)) {
-    writeMigrationSql(folder, keepRowCounter(readMigrationSql(folder)));
+    writeMigrationSql(
+      folder,
+      keepTriggers(
+        keepRowCounter(readMigrationSql(folder)),
+        before.map(readMigrationSql)
+      )
+    );
   }
   writeMigrationsBundle();
   formatMigrations();
@@ -131,7 +138,7 @@ const generateCommand = Command.make(
   ({ custom }) => Effect.sync(() => generate(Option.getOrUndefined(custom)))
 ).pipe(
   Command.withDescription(
-    "Run Drizzle Kit for the Directory and the Personal Agent. Keep the row counter (sqlite_sequence) of a rebuilt table with AUTOINCREMENT. Format the generated files."
+    "Run Drizzle Kit for the Directory and the Personal Agent. Keep the row counter (sqlite_sequence) of a rebuilt table with AUTOINCREMENT. Drop each Personal Agent trigger that names a rebuilt table before the rebuild, and create it again after it. Format the generated files."
   )
 );
 
