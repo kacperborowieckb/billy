@@ -9,6 +9,7 @@ import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { Grants } from "../src/approval/grants.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { Files } from "../src/file/files.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import {
   secondTestMcpCatalogId,
@@ -25,6 +26,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { everyStoreText } from "./forget-test-agent.ts";
+import { keptPhoto } from "./kept-files.ts";
 import {
   agentOf,
   approvalsOf,
@@ -691,5 +693,64 @@ describe("Stored Script setup after outside text", timeout, () => {
       expect(await stateNameOf(ownerId)).toBe("active")
     );
     expect(fakeModel.doGenerateCalls.length).toBe(modelCalls);
+  });
+});
+
+const fileScript = `
+async function run(api) {
+  const extracts = await api.fileExtracts();
+  return {
+    values: [],
+    intents: extracts.map(() => ({
+      tool: "call_mcp_tool",
+      input: {
+        connection: "${calendar}",
+        tool: "create_event",
+        arguments: {
+          summary: "Yoga",
+          startTime: "2031-03-04T18:00:00",
+          endTime: "2031-03-04T19:00:00",
+          attendeeEmails: ["${ana}"],
+        },
+      },
+    })),
+  };
+}`;
+
+const keepUntrustedExtract = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Effect.gen(function* keepEffect() {
+        const files = yield* Files;
+        const { fileId } = yield* files.keep(keptPhoto);
+        yield* files.recordExtract(fileId, {
+          state: "done",
+          text: "Gym: add yoga with ana",
+        });
+      })
+    )
+  );
+
+describe("a Stored Script run that read untrusted File text", timeout, () => {
+  it("gets a card, also under a live Grant", async () => {
+    const ownerId = await ownerWithCalendar(9141);
+    await grantYogaWithAna(9141, ownerId);
+    await startStoredScript(
+      9141,
+      ownerId,
+      setUpInput({
+        label: "Yoga",
+        sources: { fileExtracts: true },
+        script: fileScript,
+        tools: yogaTools,
+      })
+    );
+    await keepUntrustedExtract(ownerId);
+
+    const asked = await runDueStoredScript(ownerId);
+
+    expect(asked).toContain('"Yoga" ran. Some changes wait for your tap.');
+    expect(await outboxOf(ownerId)).toEqual([]);
+    expect(createdSummaries()).toEqual([]);
   });
 });

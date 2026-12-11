@@ -63,7 +63,7 @@ export const runStoredIntents = Effect.fnUntraced(function* runStoredIntents(
       requestSourceConnections: sourceConnections,
       inputs: [],
       turnContext: "",
-      gotUntrustedFileText: false,
+      gotUntrustedFileText: frozen.readUntrustedFileText,
     },
     []
   );
