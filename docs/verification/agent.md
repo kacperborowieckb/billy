@@ -1707,7 +1707,7 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
   - "Connected Notion (account Acme Workspace)"
   - `find_mcp_tools`
   - a search and a fetch with no Approval (the flow Worker pins the definitions of the fake server)
-  - a page create and a text insert that wait for Approval after Auto-review (the flow scripts the reviewer answer `ask`)
+  - a page create and a text insert that wait for Approval after Auto-review (the fake reviewer answers `ask`)
   - a page replace that waits with the template line, and the page title that code read from the fake server in place of the page id, with `(name from Notion)`
   - Details (the file with the full arguments)
   - Approve (one call with the exact arguments, the answer message, and the card of a text insert of the reply Turn)
@@ -1717,7 +1717,7 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
   - a search and an approved comment after the fake server changed those two tools (#265)
   - disconnect (revocation at the token endpoint)
   - the Journal
-- It fails when a step does not happen, when the create or the insert asks, when the replace runs before Approve, when the review of the reply Turn does not get the request of the Owner as current, when the insert of the reply Turn has other arguments, when the comment reaches the server, when a line of the Trash or the restore differs, when code reads the changes with other arguments, when the server gets the restore, when the server gets a call of a changed tool, or when a fake token, code, or client secret is in the Journal or in the chat.
+- It fails when a step does not happen, when the create or the insert asks, when the replace runs before Approve, when a step uses other reviews than the ones that it names (the page create, the text insert, and the reply Turn of the page replace each use one review with the request of the Owner as current, and each other step uses none; the failure names the step), when the insert of the reply Turn has other arguments, when the comment reaches the server, when a line of the Trash or the restore differs, when code reads the changes with other arguments, when the server gets the restore, when the server gets a call of a changed tool, or when a fake token, code, or client secret is in the Journal or in the chat.
 - It then connects with a pre-registered client and with an API key through the consent page (#291), and checks that neither value is in the Journal or in the chat.
 - It then connects the Google Calendar entry to a fake Calendar server, and shows a delete line with no event name while the Conversation holds no calendar text, one approved calendar read, a delete line that names the event, and a delete line of an unknown event (#395). It ends with an added calendar event, for which "undo that" sends `delete_event` with the id of the create result (#681).
 - It fails when a line differs, when code reads before the gate allows it or with other arguments, or when the server gets a delete.
