@@ -28,6 +28,7 @@ import {
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, isFakeKeepMessage } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
+import { fakeMuteMessage, isFakeMuteMessage } from "./fake-mute.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
 import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
 import {
@@ -136,6 +137,7 @@ const isFakePreferenceMessage = (ownerText: string) =>
   isFakeIdentityMessage(ownerText) ||
   isFakeTimeZoneMessage(ownerText) ||
   isFakeOnboardingSkip(ownerText) ||
+  isFakeMuteMessage(ownerText) ||
   isFakeFactMessage(ownerText);
 
 const fakePreferenceMessage = (
@@ -148,6 +150,9 @@ const fakePreferenceMessage = (
   }
   if (isFakeOnboardingSkip(ownerText)) {
     return fakeOnboardingSkipMessage(ownerText, toolResult);
+  }
+  if (isFakeMuteMessage(ownerText)) {
+    return fakeMuteMessage(ownerText, toolResult);
   }
   return isFakeFactMessage(ownerText)
     ? fakeFactMessage(ownerText, toolResult, systemText)
