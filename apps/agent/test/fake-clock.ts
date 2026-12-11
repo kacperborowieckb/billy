@@ -5,11 +5,8 @@ import {
 } from "cloudflare:test";
 import { beforeEach, expect, vi } from "vitest";
 
-import {
-  builtObjectNames,
-  isSilencedPersonalAgent,
-  silencePersonalAgents,
-} from "./built-durable-objects.ts";
+import { isSilencedPersonalAgent } from "./built-durable-objects.ts";
+import { directoryOwnerIds, silenceOwnersSoFar } from "./earlier-owners.ts";
 import {
   installFakeTimers,
   millisToNextTimer,
@@ -24,19 +21,6 @@ const realDeadlineMillis = 10_000;
 const sdkEarliestRearmMillis = 1;
 
 const ringingOwners = new Set<string>();
-
-const ownerIds = async () => {
-  const { results } = await env.DIRECTORY.prepare(
-    "SELECT owner_id FROM owners"
-  ).all<{ owner_id: string }>();
-  return results.map((row) => row.owner_id);
-};
-
-const silenceOwnersSoFar = async () =>
-  silencePersonalAgents([
-    ...(await ownerIds()),
-    ...builtObjectNames().personalAgents,
-  ]);
 
 const isDurableObjectReset = (error: unknown) =>
   String(error).includes("abortAllDurableObjects");
@@ -83,7 +67,7 @@ const ringWhenDue = async (ownerId: string) => {
 };
 
 const ringDueAlarms = async () => {
-  const owners = await ownerIds();
+  const owners = await directoryOwnerIds();
   await Promise.all(
     owners
       .filter(
@@ -104,8 +88,7 @@ const ringDueAlarmsUntil = async (stop: AbortSignal): Promise<void> => {
 };
 
 export const useFakeClock = () => {
-  beforeEach(async () => {
-    await silenceOwnersSoFar();
+  beforeEach(() => {
     installFakeTimers();
     const stop = new AbortController();
     const ringing = ringDueAlarmsUntil(stop.signal);
