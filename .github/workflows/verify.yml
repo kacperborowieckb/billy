@@ -47,7 +47,8 @@ jobs:
   agent-static:
     name: Agent static
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Measured 0:47 on PR #932 (2026-12-11). Margin about 2:10.
+    timeout-minutes: 3
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
@@ -74,7 +75,9 @@ jobs:
   agent-mcp-flow:
     name: Agent MCP flow
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    # Measured 4:28 on PR #932 (2026-12-11). Steps 15f and 15h each wait up to 1:00
+    # for the next wall-clock minute, so a run can take about 6:30. Margin about 2:30.
+    timeout-minutes: 9
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
