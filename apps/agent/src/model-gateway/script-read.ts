@@ -1,6 +1,10 @@
+import {
+  pageReadFailureReasons,
+  webSearchFailureReasons,
+} from "../personal-agent/storage-values.ts";
 import { denyCodes } from "../tracing/friction-values.ts";
 
-export const scriptReadFailureKinds = [
+const mcpReadFailureKinds = [
   "timed_out",
   "failed",
   "not_connected",
@@ -10,7 +14,22 @@ export const scriptReadFailureKinds = [
   "service_error",
 ] as const;
 
-export type ScriptReadFailureKind = (typeof scriptReadFailureKinds)[number];
+const emptyPageKind = "empty" as const;
+
+export type ScriptReadFailureKind =
+  | (typeof mcpReadFailureKinds)[number]
+  | (typeof webSearchFailureReasons)[number]
+  | (typeof pageReadFailureReasons)[number]
+  | typeof emptyPageKind;
+
+export const scriptReadFailureKinds: readonly ScriptReadFailureKind[] = [
+  ...new Set<ScriptReadFailureKind>([
+    ...mcpReadFailureKinds,
+    ...webSearchFailureReasons,
+    ...pageReadFailureReasons,
+    emptyPageKind,
+  ]),
+];
 
 export const scriptReadRefusals = [
   "make_it_an_intent",
@@ -41,3 +60,9 @@ export type ScriptReadResult =
 export interface ScriptReadSink {
   readonly keep: (result: ToolReadResult) => void;
 }
+
+export const readResultOfData = (data: unknown): ToolReadResult => ({
+  status: "ok",
+  text: JSON.stringify(data),
+  data,
+});

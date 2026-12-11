@@ -4,12 +4,18 @@ import { resultSources } from "../approval/result-sources.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { readResultOfData } from "../model-gateway/script-read.ts";
+import type {
+  ScriptReadSink,
+  ToolReadResult,
+} from "../model-gateway/script-read.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { changingNothing } from "../receipt/tool-change.ts";
 import { pageDestinationOf, readPageToolName } from "./page-read-names.ts";
+import type { PageReadOutcome } from "./page-read-outcome.ts";
 import {
   browserCostUsdOf,
   browserMillisOf,
@@ -73,6 +79,39 @@ export interface ReadPageToolServices extends Omit<
 
 const pageReadFailed = new ToolFailed({ message: pageReadFailedMessage });
 
+const scriptPageReadOf = (
+  outcome: PageReadOutcome,
+  maxCharacters: number
+): ToolReadResult => {
+  switch (outcome._tag) {
+    case "Read": {
+      const { markdown, finalUrl } = outcome.page;
+      return readResultOfData({
+        url: finalUrl,
+        markdown: markdown.slice(0, maxCharacters),
+        truncated: markdown.length > maxCharacters,
+        characterCount: markdown.length,
+      });
+    }
+    case "Empty": {
+      return { status: "failed", kind: "empty" };
+    }
+    case "Failed": {
+      return { status: "failed", kind: outcome.reason };
+    }
+    default: {
+      return outcome satisfies never;
+    }
+  }
+};
+
+const keepScriptPageRead = (
+  scriptRead: ScriptReadSink | undefined,
+  outcome: PageReadOutcome,
+  maxCharacters: number
+) =>
+  Effect.sync(() => scriptRead?.keep(scriptPageReadOf(outcome, maxCharacters)));
+
 export type UrlNotFound = "AskOwner" | "Deny";
 
 export const readPageTool = (
@@ -105,7 +144,7 @@ export const readPageTool = (
       approvalSummary: ({ url }) => pageReadSummaryOf(url),
       hasExternalEffect: true as const,
       failureMessage: pageReadFailedMessage,
-      work: ({ url }) =>
+      work: ({ url }, { scriptRead }) =>
         readPageOutcome(pageReader, behavior, url).pipe(
           Effect.tap((outcome) =>
             browserMillisOf(outcome) === undefined
@@ -118,6 +157,13 @@ export const readPageTool = (
           ),
           Effect.tap((outcome) =>
             journalPageRead(journal, { eventId, url }, outcome)
+          ),
+          Effect.tap((outcome) =>
+            keepScriptPageRead(
+              scriptRead,
+              outcome,
+              behavior.pageReadMaxCharacters
+            )
           ),
           Effect.flatMap((outcome) =>
             outcome._tag === "Read"
