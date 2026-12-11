@@ -328,6 +328,7 @@ export const requestReply = ({
       sentMessages: fakes.sentTelegramMessages,
       mcpCalls: () => fakeMcp?.calls() ?? [],
       edits: fakes.edits,
+      documents: fakes.documents,
       chatActions: fakes.chatActions,
     });
     const closingLines = Effect.gen(function* closingLinesEffect() {

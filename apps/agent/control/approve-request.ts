@@ -2,8 +2,9 @@ import { Data, Effect, Option, Schedule } from "effect";
 import type { Duration } from "effect";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import { documentText, pressAnswerReader } from "./press-answer.ts";
+import type { PressAnswerSources } from "./press-answer.ts";
 import { pressTelegramButton } from "./telegram-update.ts";
 import { waitUntilQuiet } from "./wait-until-quiet.ts";
 
@@ -72,13 +73,12 @@ const sentAfterPressLines = (
 const callsText = (calls: readonly string[]) =>
   calls.length === 0 ? "none" : calls.join(", ");
 
-export interface ApproveRequest {
+export interface ApproveRequest extends PressAnswerSources {
   readonly workerUrl: URL;
   readonly webhookSecret: string;
   readonly telegramUserId: number;
   readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly mcpCalls: () => readonly string[];
-  readonly edits: () => readonly FakeTelegramEdit[];
   readonly chatActions: () => readonly unknown[];
   readonly choiceLabel?: string | undefined;
 }
@@ -91,6 +91,7 @@ export const approveNewestRequest = Effect.fnUntraced(
     sentMessages,
     mcpCalls,
     edits,
+    documents,
     chatActions,
     choiceLabel,
   }: ApproveRequest) {
@@ -106,7 +107,7 @@ export const approveNewestRequest = Effect.fnUntraced(
     const button = buttonToPress(request);
     const label = button?.text ?? "";
     const sentBefore = sentMessages().length;
-    const editsBefore = edits().length;
+    const readAnswer = pressAnswerReader({ edits, documents });
     const textBefore = textBeforeButtonsOf(sentMessages(), request);
     const lines = [
       ...(textBefore === undefined
@@ -125,14 +126,17 @@ export const approveNewestRequest = Effect.fnUntraced(
         data: button?.callback_data ?? "",
       },
     });
-    const edit = yield* eventually({
-      step: `the message edit after [${label}]`,
+    yield* eventually({
+      step: `the message edit or document after [${label}]`,
       timeout: answerTimeout,
-      read: () => edits()[editsBefore],
+      read: readAnswer,
     });
     const workEnded = yield* waitUntilQuiet({
       count: () =>
-        sentMessages().length + edits().length + chatActions().length,
+        sentMessages().length +
+        edits().length +
+        documents().length +
+        chatActions().length,
       quietMillis: quietAfterPressMillis,
       limitMillis: workAfterPressLimitMillis,
     });
@@ -141,9 +145,16 @@ export const approveNewestRequest = Effect.fnUntraced(
         step: `the end of the work after [${label}]`,
       });
     }
+    const answer = readAnswer();
+    const editedText =
+      answer?.edit === undefined ? "none" : `"${answer.edit.text}"`;
     return [
       ...lines,
-      `Telegram editMessageText after [${label}]: "${edit.text}"`,
+      `Telegram editMessageText after [${label}]: ${editedText}`,
+      ...(answer?.documents ?? []).map(
+        (document) =>
+          `Telegram sendDocument after [${label}]: ${documentText(document)}`
+      ),
       ...sentAfterPressLines(label, sentMessages().slice(sentBefore)),
       `Fake MCP server tool calls after [${label}]: ${callsText(mcpCalls())}`,
     ];
