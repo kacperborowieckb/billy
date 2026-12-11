@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
+import { jobTurnEventIdPrefixOf } from "../src/background-job/job-turn-event-id.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -19,14 +20,16 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import {
+  fakeBrowser,
   fakeMcpServer,
   fakeTelegram,
+  fakeWebSearchResults,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
 import { approvalsOf, ownerWithConnection } from "./mcp-approval-flow.ts";
 import { sqlIn } from "./routine-flow.ts";
-import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const readTimeout = { timeout: 60_000 };
 
@@ -184,5 +187,40 @@ describe("Script reads in a Job Turn", readTimeout, () => {
     );
     expect(wallMillis).toBeGreaterThan(defaultBehaviorConfig.scriptWallMillis);
     expect(wallMillis).toBeLessThanOrEqual(4000);
+  });
+
+  it("counts the Usage rows of a search_web and a read_page Script read in the cost of the job, and refuses a URL that is not found", async () => {
+    const ownerId = await addOwner(7905);
+    const [found] = fakeWebSearchResults;
+    const script = `async function run(api) {
+      const search = await api.call("search_web", { query: "ferry" });
+      const page = await api.call("read_page", { url: search.data.results[0].url });
+      const other = await api.call("read_page", { url: "https" + "://elsewhere.example/plan" });
+      return { values: [search.status, page.status, other] };
+    }`;
+
+    await runJobScript(7905, script);
+
+    expect(scriptResultText()).toContain(
+      String.raw`[\"ok\",\"ok\",{\"status\":\"refused\",\"reason\":\"url_not_found\"}]`
+    );
+    expect(fakeBrowser.reads).toStrictEqual([found?.url]);
+    const [job] = await sqlIn<{ job_id: string }>(
+      ownerId,
+      "SELECT job_id FROM background_jobs"
+    );
+    const usage = await sqlIn<{ task: string; event_id: string }>(
+      ownerId,
+      "SELECT task, event_id FROM model_usage WHERE task IN ('web_search', 'page_read') ORDER BY sequence"
+    );
+    expect(usage.map(({ task }) => task)).toStrictEqual([
+      "web_search",
+      "page_read",
+    ]);
+    expect(
+      usage.every(({ event_id }) =>
+        event_id.startsWith(jobTurnEventIdPrefixOf(job?.job_id ?? "none"))
+      )
+    ).toBe(true);
   });
 });
