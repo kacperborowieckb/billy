@@ -995,6 +995,7 @@
         "A data point has the Owner Id (or none), result, latency, tokens, cost, and cache hits, and no content.",
         "Two friction kinds measure Approval taps (friction-metrics in the personal-agent primitive): approval_answer for each answer to a Pending Approval (approved, rejected, or expired, by button or expiry) untapped_call for each call that finished with success and no tap, and denied_call for each call that the gate denied (path = a deny code of friction-values, one point for each call id).",
         "All three have one layout: kind, result, path, tool, Event id, Connection, and call class.",
+        "A Turn also writes one invalid_tool_input data point with that layout for each tool call whose input did not decode, with the tool name and no value.",
         "Code writes each point one time, after its change is stored, so readers sum _sample_interval.",
         "A new kind or path is one value of friction-values or of untappedPaths.",
         "The Redactor removes secret values from error text before it enters a Trace or the Journal.",

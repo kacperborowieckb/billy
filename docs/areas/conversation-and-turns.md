@@ -225,6 +225,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 - **Gateway response cache.** The AI Gateway response cache stays off. The Model Gateway sends `cf-aig-skip-cache: true` on each model call. The `MISS` status in the gateway logs is the response cache, not the prefix cache.
 - The route format and the cache lifetime of a Claude route are in [decision 0082](../decisions/0082-model-route-format.md).
 - **Metric.** One Operator metric data point for each model step: the Turn kind, the step number (1 is cross-Turn, 2 and later is in-Turn), the input tokens, the cached tokens, the minutes since the earlier call of that session, and the planned miss reason.
+- **Invalid tool inputs.** One Operator metric data point `invalid_tool_input` for each tool call of a Turn whose input did not decode, with the tool name and no value ([verification guide](../verification/agent.md#invalid-tool-inputs)).
 - **Guard.** A test in `pnpm verify` proves that two Turns in a row send a byte-identical prefix, for each Turn kind.
 - **Alert.** `pnpm control doctor` reads the metric over 24 hours and fails when the hit rate of calls with no planned miss is below a limit: 90% for step 2 and later, and 80% for step 1 inside 60 minutes.
 

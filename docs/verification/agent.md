@@ -49,7 +49,7 @@
    - Then it writes a `superseded` Operator metric, and leaves the Events pending.
    - The next Turn starts after the Quiet Gap with every message of the Burst, and the tool calls that already finished come back from Turn progress as completed steps, so no write tool runs again.
 7. After the model call, and before `ReplyPlanned` or `TurnFailed`, the Turn writes one Trace. So a Journal with `ReplyPlanned` or `TurnFailed` for an Event always has a Trace for it. A Turn that runs again after a crash or a restart writes a new Trace, and the earlier one stays.
-8. At the end of the Turn, and for each refused request at the Edge, the Worker writes one Analytics Engine data point. Each answer to a Pending Approval, each call that finished with no tap, and each call that the gate denied also writes one (see [Approval taps](#approval-taps) and [Denied calls](#denied-calls)).
+8. At the end of the Turn, and for each refused request at the Edge, the Worker writes one Analytics Engine data point. Each answer to a Pending Approval, each call that finished with no tap, and each call that the gate denied also writes one (see [Approval taps](#approval-taps) and [Denied calls](#denied-calls)). Each tool call with an input that did not decode also writes one (see [Invalid tool inputs](#invalid-tool-inputs)).
 9. The Schedules store keeps one Agents SDK alarm (callback `fireDueSchedules`) at the earliest due instant of its active Schedules, and arms it again after each change and after the due Events are stored and the Turn is queued (`describe("Schedules store alarm")` in `test/schedules.test.ts` checks set, change, cancel, a time zone change, and that the alarm stays until the hand-off is done).
    - When it runs, each due Schedule enters the Inbox as a `ScheduleFired` Event (one for each Schedule id and due instant), and a Turn is scheduled.
    - A `RunPrompt` Schedule is a Scheduled Task.
@@ -395,7 +395,7 @@ The Operator metrics go to the Analytics Engine dataset `assistant_operator_metr
 | Field | Value |
 | --- | --- |
 | `index1` | The Owner Id, or `none` when the request has no Owner |
-| `blob1` | `turn`, `reminder`, `scheduled_task_skipped`, `proactive_message`, `outcome`, or `refused` (`model_step`, `receipt_item`, `style_writer_run`, `approval_answer`, and `untapped_call` have their own fields, below) |
+| `blob1` | `turn`, `reminder`, `scheduled_task_skipped`, `proactive_message`, `outcome`, or `refused` (`model_step`, `receipt_item`, `style_writer_run`, `approval_answer`, `untapped_call`, and `invalid_tool_input` have their own fields, below) |
 | `blob2` | The result: `replied`, `reacted`, `silent`, `model_failed`, `send_failed`, or `superseded` (an answer that a restart dropped) for a Turn; `sent` for a Proactive Message; `acted`, `replied`, `muted`, or `ignored` for an Outcome; `bad_secret_token`, `unknown_sender`, or `owner_not_active` for a refused request |
 | `blob3` | The model id for a Turn, empty for a refused request |
 | `blob4` | `cost_known` or `cost_unknown` for a Turn, empty for a refused request |
@@ -422,7 +422,7 @@ The Personal Agent keeps one row for each session in `prefix_cache_sessions`: th
 
 - A reset can repeat a data point, and a repeat carries the same Event id.
 - For a skipped Scheduled Task, recovery also writes a missing data point, so a reset does not lose it.
-- For the event-level kinds (all kinds except `model_step`, `approval_answer`, `untapped_call`, `denied_call`, `receipt_item`, `undo`, and `style_writer_run`), readers must count distinct Event ids in `blob5`, never rows.
+- For the event-level kinds (all kinds except `model_step`, `approval_answer`, `untapped_call`, `denied_call`, `receipt_item`, `undo`, `invalid_tool_input`, and `style_writer_run`), readers must count distinct Event ids in `blob5`, never rows.
 - A Turn that restarts writes one `superseded` data point for each dropped answer, with the Event id of the Turn Event, and one data point for the final outcome with the same Event id, so count restarts with `double8` of the final data point.
 - A `model_step` data point is one model step, so a Turn with two steps writes two of them with the same Event id.
 - Readers sum `model_step` rows (weighted by `_sample_interval`) and group them by the step number in `double6`, as `doctor` does.
@@ -474,6 +474,21 @@ A denied call never ran, so code did not check its names. Model text could hold 
 
 The gate can ask for the status of one call more than once, so the recorder of the Turn writes one point for each call id. A reset that runs the Turn again can repeat a point with the same Event id. Readers sum `_sample_interval`. A refusal for a Proposal limit or for no way to ask has no point; the Receipt shows it as `not_done`. A denied call, a refused call, and a failed call all give a `not_done` item, so the `denied_call` count and the `not_done` count do not match.
 
+### Invalid tool inputs
+
+An `invalid_tool_input` data point is written for each tool call of a reply Turn, a Scheduled Task Turn, a Proactive Turn, or a Trigger Turn whose input did not decode, after the model steps of the Turn end ([#432](https://github.com/kacperborowieckb/billy/issues/432)). It is the same refusal that the [Trace skeleton](#traces-and-operator-metrics) names `invalid_tool_input`. It has the layout of the [Approval tap](#approval-taps) points:
+
+| Field | Value |
+| --- | --- |
+| `index1` | The Owner Id |
+| `blob1` | `invalid_tool_input` |
+| `blob2` | `refused` |
+| `blob3`, `blob6`, `blob7` | Empty |
+| `blob4` | The tool name, or `unknown` for a name that the Turn did not offer |
+| `blob5` | The Event id of the Turn |
+
+A point holds no input value and no field name. Code writes one point for each refused call, so readers sum `_sample_interval`. For a rate, divide by the sum of `double7` of the `turn` points. A Background Job has no point. `pnpm control doctor` shows the count by tool for each Owner and week (see [Approval taps](#approval-taps)).
+
 ### Style writer runs
 
 A `style_writer_run` data point is written for each call of the style writer, after its result is stored (decision [0076](../decisions/archive/0076-style-writer.md)). A signal that makes no call (a second signal for the same request, no own-words message, or the daily limit) writes none. It has the layout of the [Approval tap](#approval-taps) points:
@@ -516,7 +531,7 @@ Code writes a point one time, after the answer, the expiry, or the call is store
 - A withdrawn Proposal and a draft that code dropped have no answer.
 - A disconnect that closes a Pending Approval records an expiry.
 
-`pnpm control doctor` with the two Cloudflare values (see [Control CLI](#control-cli)) shows, for each Owner and week from Monday 00:00 UTC of the last 4 weeks, the number of taps (answers by `button`), the share of them that approved, and the count of each kind, result, and path. The kinds are `approval_answer`, `untapped_call`, `denied_call`, `receipt_item` (the count of each case), and `undo`. A kind with no path shows only its result. Analytics Engine samples at a high write rate, so the numbers are then estimates.
+`pnpm control doctor` with the two Cloudflare values (see [Control CLI](#control-cli)) shows, for each Owner and week from Monday 00:00 UTC of the last 4 weeks, the number of taps (answers by `button`), the share of them that approved, and the count of each kind, result, and path. The kinds are `approval_answer`, `untapped_call`, `denied_call`, `receipt_item` (the count of each case), `undo`, and `invalid_tool_input` (the count of each [tool](#invalid-tool-inputs)). A kind with no path shows only its result. Analytics Engine samples at a high write rate, so the numbers are then estimates.
 
 - The metric type allows only these fields, so message content cannot enter a data point.
 - The cost is computed from the tokens of each model step and the prices of the route (decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)).

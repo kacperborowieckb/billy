@@ -6,6 +6,7 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
+import { traceFailureCodeOf } from "../tracing/trace-failure-code.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import {
   minutesBetween,
@@ -92,6 +93,41 @@ export const recordSessionSteps = Effect.fnUntraced(
   )
 );
 
+interface TurnToolCalls {
+  readonly ownerId: OwnerId;
+  readonly eventId: string;
+  readonly tools: AgentTools;
+  readonly steps: readonly ModelStep[];
+}
+
+const recordInvalidToolInputs = Effect.fnUntraced(
+  function* recordInvalidToolInputs({
+    ownerId,
+    eventId,
+    tools,
+    steps,
+  }: TurnToolCalls) {
+    const metrics = yield* OperatorMetrics;
+    const refused = steps
+      .flatMap((step) => step.toolCalls)
+      .filter(
+        ({ failed, output }) =>
+          failed && traceFailureCodeOf(output) === "invalid_tool_input"
+      );
+    yield* Effect.forEach(
+      refused,
+      ({ name }) =>
+        metrics.record({
+          kind: "invalid_tool_input",
+          ownerId,
+          eventId,
+          tool: Object.hasOwn(tools, name) ? name : "unknown",
+        }),
+      { discard: true }
+    );
+  }
+);
+
 interface TurnSteps<Failure, Requirements> {
   readonly ownerId: OwnerId;
   readonly kind: ModelTurnKind<Failure, Requirements>;
@@ -120,7 +156,16 @@ export const recordModelSteps = <Failure, Requirements>({
     stepsBefore: stepsUsed,
     request: { system, tools: kind.tools, ownerContext },
     steps: stepsOf(outcome),
-  });
+  }).pipe(
+    Effect.andThen(
+      recordInvalidToolInputs({
+        ownerId,
+        eventId: kind.event.eventId,
+        tools: kind.tools,
+        steps: stepsOf(outcome),
+      })
+    )
+  );
 
 interface CompactionSteps {
   readonly ownerId: OwnerId;
