@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0109](0109-trigger.md): adds the origin `trigger` and its consent rule to section 4.
+Partly superseded: [0109](0109-trigger.md): adds the origin `trigger` and its consent rule to section 4. [0113](0113-standing-permission-over-typed-effects.md): section 5: a Grant covers a job call when each deciding value is one that code can check, and an `Undoable` change runs with no tap up to the change limit, with a Receipt that code sends. Section 3: `call_mcp_tool` of a Job Turn gets each call class.
 
 Date: 2026-12-09
 

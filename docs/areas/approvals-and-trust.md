@@ -117,7 +117,7 @@ A later run that only has the Stub in its history follows the normal rules.
 
 ## Grants
 
-A **Grant** is the Owner's permission for one kind of send to one target ([0104](../decisions/0104-grants.md)).
+A **Grant** is the Owner's permission for one kind of send to one target ([0104](../decisions/0104-grants.md)). [Decision 0113](../decisions/0113-standing-permission-over-typed-effects.md) widens it to typed effects with Grant bounds in every kind of run. Those rules are accepted, not built: they are in [Standing Permission over typed effects](#standing-permission-over-typed-effects), and each ticket of [#906](https://github.com/kacperborowieckb/billy/issues/906) moves its rules from there to this section.
 
 - A call can have a Grant when its tool is an MCP tool whose Reviewed Profile names a `grantTarget`, the live definition matches the pin, the call class is `Lasting`, the `send` mark matches, and no `deletion` mark matches. The kind is the catalog id, the tool, and `send`. The target is the one text of the `grantTarget` argument (a list counts only with one item), of at most 64 characters, compared exactly.
 - The card of such a call has the button `Always for <target>` when no live Grant has that kind and target. A Proposal of a Side Session and a Batch have no such button.
@@ -220,6 +220,27 @@ The Tool Host (`apps/agent/src/model-gateway/tool-host.ts`) is the seam between 
 Each denial gives the model a fixed reason of code. Each reason has a code for the Operator metric `denied_call`: `blocked_tool`, `review_stopped`, `change_limit`, `operator_secret`, `review_refused`, `review_asked_without_owner`, `other_connection`, `url_not_found`, `owner_turn_only`, and `outside_instruction`.
 
 In every run, the reason of `change_limit` tells the model to offer the change with `make_proposal` when the fix is clear.
+
+## Standing Permission over typed effects
+
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it. Until then the rules of [Grants](#grants), [Outbox](#outbox), and [The change limit](#the-change-limit) hold. A **run without Owner words** is a Job Turn, a Trigger Turn, a Scheduled Task Turn, or a Stored Script run.
+
+- **What can have a Grant.** An `Undoable` or `Lasting` call of a tool whose Reviewed Profile declares Grant bounds and an Outcome declaration ([MCP Connections](mcp-connections.md#grant-bounds-and-outcome-declarations)). A call with a `deletion`, `payment`, or `permissionChange` mark, and an `AlwaysAsk` call, never has one. A local tool of Billy has none. The kind of a Grant is the catalog id and the tool. `grantTarget` is one exact-value bound.
+- **Where a Grant comes from.** Only a tap. A call that makes or changes a Grant is `AlwaysAsk`.
+  - The button `Always for <bounds>` on a card of any run: the bounds are the exact values of that call, in words that code writes. A time window is the day of the week of the call, from one hour before its start to one hour after its end.
+  - A wider Grant that the Owner asks for in a message: the model calls `ask_for_grant` (`AlwaysAsk`), and code finds each bound value in the Owner words of the Turn, else it makes no card. A container name becomes an id by a read of the Owner's own Connection; the card names the service and the parent, and a name that more than one container has makes no card. A Grant line of a Stored Script card follows the same rule, so the model never chooses a bound.
+- **One rule for every caller.** The Call Runner applies the same Grant rule to the model's calls, Script Intents, Job Turns, Trigger Turns, Scheduled Task Turns, and Stored Script runs, in every approval mode. A call that no Grant covers follows its mode: a card, or a Proposal in a Side Session. In a Stored Script run, code sends the card.
+- **When a Grant covers a call.** Each bounded argument is inside its bound (a list only when each item is, an id in a container bound only when code read it from a read of that container in the same run). Then:
+  - A call outside a bound gets a card or a Proposal, also with a live Grant.
+  - In a run with Owner words, each other deciding value is `OwnerWords`, or model text that the Grant text job of Auto-review allows, as today.
+  - In a run without Owner words, each deciding value is inside a Grant bound, held by the frozen version, or a Bounded value. Any other value, also model text, gives a card or a Proposal. Auto-review does not run for it.
+  - A run that got `untrusted` File text gets no Grant cover ([0106](../decisions/0106-file-intake.md)).
+- **The change limit.** A call that a Grant covers in full counts as one use of the Grant and not toward `maxUnaskedChangesPerRun`. All Job Turns of a job are one run for the count, and "Keep going" does not reset it.
+- **The Undoable rule in runs without Owner words.** An `Undoable` change with an `Outside` value runs with no tap up to the change limit. The refusals of the gate and the source rule come first. A call that stores a Standing Instruction stays refused. In a Trigger Turn or a Scheduled Task Turn, such a change runs in place of a Proposal.
+- **Receipts with no model call.** Code sends the Receipt with Undo buttons to the Primary Channel: under the message of a Trigger Turn or a Scheduled Task Turn, in one code message after each Job Turn that changed something, and in one code message for each Stored Script run. Quiet Hours hold only the message, not the change.
+- **Outbox.** Each covered call, `Undoable` or `Lasting`, in any run waits in the Outbox with the same `outboxDelayMillis`. Its line names the effect from the Short line of the call (`Adds in 20 s: …`). It gives `sent` and the confirmed line (`Added: …`) only from a result that matches the Outcome declaration. After the send, the line of an `Undoable` call keeps its Undo button.
+- **Outcome.** A call of a tool with no Outcome declaration that runs outside an approved card path is `unconfirmed`, and Billy does not say that it is done.
+- **Revoke.** The next call that needed the Grant gets a card, and a waiting Outbox row of it fails with no call, as today. A Revoke does not pause or stop a Stored Script or a job.
 
 ## Deletes
 

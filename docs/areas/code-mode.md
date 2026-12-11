@@ -100,6 +100,19 @@ Decided in [decision 0112](../decisions/0112-composed-reads.md). This section ho
 - **Usage.** Each `search_web` and `read_page` read writes its `web_search` or `page_read` Usage row, as the model call does, so the Owner Cost Limit counts it. `run_script` checks the Owner Cost Limit before each run.
 - **Proof.** The smoke Eval Cases with a recorded Notion server and the steps of the real Instance proof are built ([#891](https://github.com/kacperborowieckb/billy/issues/891)). They do not pass yet: the `primary` route model makes each read itself and calls no `run_script` ([#897](https://github.com/kacperborowieckb/billy/issues/897)). The Notion step of the real Instance proof needs the sign-in of the repository owner.
 
+## Stored Scripts
+
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it.
+
+- **A Stored Script version freezes** the Script, its declared reads, its manifest (the tools that it may call, each with the bounds that it may use), its start (a Schedule with the Action `RunStoredScript`, or a Trigger fire), its label, and the stored goal in the Owner words. It shares the frozen-version model and the frozen read of a Trigger version ([Triggers](triggers.md)).
+- **No model in a run.** A run reads its declared reads, computes, and gives its Intents to the Call Runner. Code sends the Receipt lines in one message. A throw, a failed read, or a refused Intent gives one plain line with no model call.
+- **Confinement.** The Call Runner refuses an Intent of a tool that the manifest does not hold, and an Intent with a value outside a manifest bound.
+- **Authority.** The card gives none. Only a Grant or the Undoable rule lets an Intent change things with no tap ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)). Another Intent inside the manifest waits for a tap on a card that code sends, with the 7-day expiry of a job card.
+- **Setup.** The model writes the Script in an Owner message Turn. Code runs a dry run on the real data with one `script_run` Usage row, then sends one card whose text code writes from the manifest: the manifest line and the Grant lines that it needs, and the Owner chooses each line. A Look card comes first when the source rule asks for the dry run read. Setup is allowed after `untrusted` history. A Grant line shows only when code finds each of its bound values in the Owner words of the setup or change Turn ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+- **Controls.** The tool `stored_scripts` has `set_up`, `list`, `pause`, `resume`, `change`, and `stop`, with the call classes of the `triggers` tool. Each change is a new version with its own card. A Revoke of a Grant does not pause or stop a Stored Script.
+- **Records.** A stable Script id, a `script_run` Usage row for each run, the Owner Cost Limit, read records for Forget, and the Trace with no copy of outside text. Each new store gets its storage manifest entry, its Forget step, and a deletion test in the same PR.
+- **Not in a Background Job.**
+
 ## Usage and the Owner Cost Limit
 
 - Each run that loads writes one Usage row in `model_usage` with the task `script_run`, no model id, no tokens, and the cost `scriptRunCostUsd`. Code counts each run and does not subtract the runs that the account includes.

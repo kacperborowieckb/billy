@@ -528,7 +528,8 @@
         "docs/areas/routines.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -809,7 +810,8 @@
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/decisions/0108-background-job.md",
         "docs/decisions/0111-page-read-and-found-url.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -832,7 +834,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0112-composed-reads.md"
+        "docs/decisions/0112-composed-reads.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -931,7 +934,8 @@
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/mcp-connections.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md"
+        "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -1266,7 +1270,8 @@
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -1384,7 +1389,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0112-composed-reads.md"
+        "docs/decisions/0112-composed-reads.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -1439,7 +1445,8 @@
         "docs/areas/background-jobs.md",
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     },
     {
@@ -1461,7 +1468,8 @@
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
-        "docs/areas/code-mode.md"
+        "docs/areas/code-mode.md",
+        "docs/decisions/0113-standing-permission-over-typed-effects.md"
       ]
     }
   ]

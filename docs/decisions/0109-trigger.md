@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): the Trigger version model becomes the shared frozen-version model of Stored Scripts. A Trigger version can name a Stored Script in place of a Trigger Turn as its fire action, and the `Undoable` changes and the Grant-covered calls of a Trigger Turn run in place of Proposals.
+
 Date: 2026-12-10
 
 Issue [#800](https://github.com/kacperborowieckb/billy/issues/800), spec [#798](https://github.com/kacperborowieckb/billy/issues/798), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565) (phase 3). The repository owner grilled the spec on 2026-12-10. A rule that the spec does not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md).

@@ -2,7 +2,7 @@
 
 The accepted design is [decision 0109](../decisions/0109-trigger.md), spec [#798](https://github.com/kacperborowieckb/billy/issues/798). Terms follow [CONTEXT.md](../../CONTEXT.md): Trigger, Trigger version, Wake, Trigger read, Fire key, and Trigger Turn.
 
-This doc holds only the rules that are true in code. They come from a watch over records ([#802](https://github.com/kacperborowieckb/billy/issues/802)), the Owner controls and the end date ([#803](https://github.com/kacperborowieckb/billy/issues/803)), a watch over a connected service ([#804](https://github.com/kacperborowieckb/billy/issues/804)), failure in plain words ([#805](https://github.com/kacperborowieckb/billy/issues/805)), Forget and export ([#806](https://github.com/kacperborowieckb/billy/issues/806)), and a watch over a web page ([#829](https://github.com/kacperborowieckb/billy/issues/829), parent [#799](https://github.com/kacperborowieckb/billy/issues/799) Part C). The code is in `apps/agent/src/trigger`. Each later ticket of #798 updates it.
+This doc holds only the rules that are true in code. They come from a watch over records ([#802](https://github.com/kacperborowieckb/billy/issues/802)), the Owner controls and the end date ([#803](https://github.com/kacperborowieckb/billy/issues/803)), a watch over a connected service ([#804](https://github.com/kacperborowieckb/billy/issues/804)), failure in plain words ([#805](https://github.com/kacperborowieckb/billy/issues/805)), Forget and export ([#806](https://github.com/kacperborowieckb/billy/issues/806)), and a watch over a web page ([#829](https://github.com/kacperborowieckb/billy/issues/829), parent [#799](https://github.com/kacperborowieckb/billy/issues/799) Part C). The code is in `apps/agent/src/trigger`. Each later ticket of #798 updates it. The last section names the rules of [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md) that are accepted and not built.
 
 ## Setup
 
@@ -120,3 +120,12 @@ This doc holds only the rules that are true in code. They come from a watch over
 - The cap of page watches is checked when code makes the card. Two cards made before either tap can start an 11th page watch.
 - The Source Connection of a page fire is the host of the frozen URL, not of the final URL after a redirect.
 - A page watch reads the whole page each hour. A Script that matches text that is not the value (for example a price in an ad) can fire on it.
+
+## Accepted changes: Stored Scripts and Grants
+
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it and move each rule to the sections above.
+
+- **Shared frozen-version model.** The Trigger version model, with its storage of the frozen read, is also the model of a Stored Script version ([Code mode](code-mode.md#stored-scripts)).
+- **A fire can start a Stored Script** in place of a Trigger Turn. The Trigger version names the Stored Script, one card sets up and changes both, and a fire runs the active version of the Stored Script with the values of the match as data and no model call.
+- **A Trigger Turn acts.** Its `Undoable` changes run with no tap up to the change limit, and a call that a Grant covers runs through the Outbox, in place of a Proposal. Other changes stay Proposals. Code sends the Receipt with Undo buttons under the fire message ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+- **The card stays a Resource Grant.** It confines what the Trigger reads and does, and it gives no Standing Permission.

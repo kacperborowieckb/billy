@@ -104,6 +104,16 @@ Each ticket of #768 adds here the rules that it builds.
   - A result of an `untrusted` job: a Stub with the id of the result File and no text. So a later Turn reads the result only when it calls `read_file` on purpose, and that read brings the File text mark of an `untrusted` File.
 - **A failed send** tries again after 5 minutes.
 
+## Accepted changes: Grants and undoable changes
+
+Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), not built. The tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build it and move each rule to the sections above. Until then the rules above hold.
+
+- **Grants.** A Grant covers a call of a Job Turn when each deciding value is one that code can check: inside a Grant bound, or a Bounded value. Model text gives a card, also with a live Grant ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)). A covered call waits in the Outbox.
+- **Undoable changes.** `everyChangeWaitsForTap` no longer applies to an `Undoable` change. It runs with no tap up to the change limit, and all Job Turns of a job are one run for the count. "Keep going" does not reset it. Other changes wait for a tap as above.
+- **MCP writes.** `call_mcp_tool` of a Job Turn gets each call class, not only `Read`.
+- **Receipt.** After each Job Turn that changed something, code sends one message with the Receipt and its Undo buttons to the Primary Channel, with no model call. Only Quiet Hours hold it.
+- **Stays.** A call that stores a Standing Instruction is refused. A Background Job does not use Stored Scripts. A Revoke does not stop a job.
+
 ## Storage and Forget
 
 - **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, job time, the use at the last "Keep going", whether it asks to keep going, and times. When a job ends, code clears its start context and notepad.

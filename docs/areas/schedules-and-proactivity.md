@@ -70,6 +70,9 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
   - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent cost in USD, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
   - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
 - A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome.
+- **Accepted, not built** ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906)):
+  - A Scheduled Task Turn is a run without Owner words. Its `Undoable` changes run with no tap up to the change limit, and a call that a Grant covers runs through the Outbox, in place of a Proposal. Other changes stay Proposals. Code sends the Receipt with Undo buttons under its message ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
+  - A new Action, `RunStoredScript`, next to `RunPrompt`, runs a Stored Script with no model call ([Code mode](code-mode.md#stored-scripts)). Its Receipt message and its failure line go to the Primary Channel, and only Quiet Hours hold them.
 
 ## Prompt Origin and start Trust Level
 

@@ -53,6 +53,7 @@ Only the refusal limit names them, as `unconfirmed`.
 - `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
 
 - A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Sends in 20 s: <target of the line>, to <target>`, with an Undo button that stops the send. Its line changes when the send settles ([Outbox](approvals-and-trust.md#outbox)).
+- Accepted, not built ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md)): each covered call, `Undoable` or `Lasting`, gets this item in every kind of run, and the line names the effect from its Short line (`Adds in 20 s: …`). In a run without Owner words, code sends the Receipt with its Undo buttons to the Primary Channel with no model call ([Approvals and trust](approvals-and-trust.md#standing-permission-over-typed-effects)).
 
 ### `saved`: a change that Billy made by itself
 
