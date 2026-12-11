@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0112](0112-composed-reads.md): a Script can read a page through `api.call`. The Found URL rule decides it, as for the model.
+
 Date: 2026-12-10
 
 Issue [#828](https://github.com/kacperborowieckb/billy/issues/828), spec [#799](https://github.com/kacperborowieckb/billy/issues/799) (Part B). The repository owner grilled the spec on 2026-12-10 (Q2, Q5, Q9, Q10, Q11). A rule that the spec does not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md).

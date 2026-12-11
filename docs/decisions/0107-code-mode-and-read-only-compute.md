@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0108](0108-background-job.md): each step of a Background Job (a Helper) is one Job Turn, which can run Scripts. A step result is not limited to ids. [0109](0109-trigger.md): a condition Script of a Trigger is stored and run by a stable id, with its own Usage, Owner Cost Limit, and Trace rules.
+Partly superseded: [0108](0108-background-job.md): each step of a Background Job (a Helper) is one Job Turn, which can run Scripts. A step result is not limited to ids. [0109](0109-trigger.md): a condition Script of a Trigger is stored and run by a stable id, with its own Usage, Owner Cost Limit, and Trace rules. [0112](0112-composed-reads.md): principles 2, 5, and 10, sections 1, 4, and 8, and the rows of steps 2 and 5: each Script read gets the live gate decision of the same call of the model through the Call Runner, and a read that would ask the Owner gives the Script `needs_owner`. A run in an Owner message Turn or a Job Turn waits until the deadline of its Turn, not `scriptWallMillis`.
 
 Date: 2026-12-09
 

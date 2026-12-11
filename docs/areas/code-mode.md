@@ -1,6 +1,6 @@
 # Code mode
 
-The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), and Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) updates it.
+The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), and Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) and of [#886](https://github.com/kacperborowieckb/billy/issues/886) updates it.
 
 ## Parts
 
@@ -79,6 +79,17 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 - **Taint before the first Intent.** When the run is `untrusted`, code gives its marked result to the Turn trust before the first Intent, so the Intents are decided with `readOutsideText`, and after an `untrusted` File extract with the File text rules of [0106](../decisions/0106-file-intake.md) section 4. Nothing lowers the Trust Level.
 - **Each Intent is its own call.** Its call id is the `run_script` call id with `-intent-<n>`. A call that runs is recorded in the Turn progress by its own tool; a call that waits or is refused by the gate is recorded with the waiting text or its `execution-denied` reason, as the closed model call is. When the Turn keeps its steps, each Intent call goes right after the result of its `run_script` call (`intent-steps.ts`), so the Receipt rules, the Undo button, the Conversation, and recovery after a reset treat it as any call of the Turn.
 - **Card.** A call that waits gets its card from the card maker of the Turn (`askOwner` of the Turn gate), the same function that makes the card of a model call. The Approval tap runs it from the Pending Approval like any card.
+
+## Script reads
+
+Accepted in [decision 0112](../decisions/0112-composed-reads.md), not built. The tickets of [#886](https://github.com/kacperborowieckb/billy/issues/886) build it, and each one moves its rules from this section to the sections above.
+
+- **`api.call(tool, input)`.** A Script in an Owner message Turn or a Job Turn reads with `call_mcp_tool` (call class `Read` only), `search_web`, and `read_page`. Each other tool, and a `call_mcp_tool` call of another class, gives `refused` with the reason "make it an Intent", and nothing runs. The Trigger condition Script and Side Sessions get no `api.call`.
+- **One gate path.** The Personal Agent gives the Script one RPC target in the call argument. Each call goes through the Call Runner in a mode that decides and never asks: the live gate decision of the same model call, with no Pending Approval and no card.
+- **Outcome to the Script**, a value and never a thrown error: `{ status: "ok", text, data }`, `{ status: "needs_owner" }`, `{ status: "refused", reason }`, or `{ status: "failed", kind }`. In a Job Turn a call that would make a job card gives `needs_owner`, and a call that the Job Turn denies (a `read_page` with a URL that is not found after outside text) gives `refused`.
+- **Taint.** The first outside result sets `readOutsideText` for the run and the Turn at once. The destination that gave it is a Source Connection, except after a bounded read. A URL in a `search_web` or `read_page` result is a Found URL of the run. A run with an outside result is `untrusted`.
+- **Limits.** No new limit: `scriptReadCalls` counts each `api.call`, and Usage rows count against the Owner Cost Limit. A run in an Owner message Turn or a Job Turn waits until the Turn deadline, not `scriptWallMillis`. A Trigger check keeps `scriptWallMillis`.
+- **Records.** Usage and the Journal get the same rows as the model call. The Trace keeps the tool, destination, Bounded arguments, gate decision, status, size, and a hash of the result, and no result text. There is no new store.
 
 ## Usage and the Owner Cost Limit
 
