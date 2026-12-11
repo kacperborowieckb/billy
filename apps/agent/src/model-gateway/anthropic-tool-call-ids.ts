@@ -2,7 +2,7 @@ import type { LanguageModelMiddleware } from "ai";
 
 const notAnthropicToolCallIdCharacter = /[^\w-]/gu;
 
-export const anthropicToolCallIdOf = (toolCallId: string) =>
+const anthropicToolCallIdOf = (toolCallId: string) =>
   toolCallId.replaceAll(notAnthropicToolCallIdCharacter, "_");
 
 const withAnthropicToolCallId = <Part extends object>(part: Part): Part =>

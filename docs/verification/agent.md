@@ -752,6 +752,7 @@ What the tests prove now:
 - Rows of reply Turns are not counted.
 - An `anthropic` route, with a fake `fetch` (`test/model-gateway.test.ts`, decision [0082](../decisions/0082-model-route-format.md)): the request goes to `<AI Gateway URL>/messages` with `Authorization: Bearer` and no `x-api-key`, the AI Gateway headers, `cf-aig-no-wholesale: true` for `byok`, and a body with the model, `max_tokens` 16,000, `cache_control: {type: "ephemeral", ttl: "1h"}`, `output_config.effort`, and no `temperature`.
 - The reply gives the cache read tokens of the response.
+- Each tool call id that Anthropic gets has only letters, digits, `_`, and `-`: an approved call of a Batch (`<Batch id>.<index>`) goes as `<Batch id>_<index>` in the `tool_use` and its `tool_result` ([#897](https://github.com/kacperborowieckb/billy/issues/897)).
 - The route table refuses `none` on an `anthropic` route and a route with no `format`.
 - A compaction request through the Model Gateway and the AI Gateway provider, with a fake `fetch` (`test/model-gateway.test.ts`, decision [0067](../decisions/archive/0067-compaction-output-limit.md)).
 - The body holds `max_tokens` and `reasoning_effort: "high"`.
