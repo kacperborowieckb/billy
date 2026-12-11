@@ -445,6 +445,10 @@
         "targetArgument": "eventId",
         "one": "event"
       },
+      "confirmationAnswer": {
+        "field": "approval_choice",
+        "value": "ALLOW_ONCE"
+      },
       "fingerprint": "BlPXIVSw8sAEpi_faRmxQZ6YNsDlKwp8JrNveODgYaQ",
       "pinnedDefinition": {
         "description": "Deletes an event on the given calendar.",

@@ -44,7 +44,13 @@ const argumentOfCalls = (tool: string, name: string) =>
 
 const createdSummaries = () => argumentOfCalls("create_event", "summary");
 
-const deletedEventIds = () => argumentOfCalls("delete_event", "eventId");
+const deletedEventIds = () =>
+  fakeMcpServer.callParams
+    .filter(
+      ({ name, inputResponses }) =>
+        name === "delete_event" && inputResponses !== undefined
+    )
+    .map(({ arguments: args }) => args?.["eventId"]);
 
 const ownerWithCalendar = async (telegramUserId: number) => {
   const ownerId = await ownerInWarsaw(telegramUserId);
@@ -111,6 +117,7 @@ beforeEach(() => {
   resetFakes();
   fakeMcpServer.useTools(fakeCalendarTools);
   fakeMcpServer.answerWith(answerCalendarTool);
+  fakeMcpServer.speakModernEra(true);
 });
 
 describe(

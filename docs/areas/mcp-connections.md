@@ -41,7 +41,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - A Reviewed Profile is one JSON file, `apps/agent/src/mcp/profiles/<catalog id>.json`. The `McpCatalogEntry` Schema decodes it and refuses unknown keys. `reviewed-profiles.ts` imports each file. A test fails when the list and the folder differ.
 - A catalog id matches `^[a-z][a-z0-9_]{0,31}$`.
 - An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, the poll rhythm (`pollSeconds`, at least 60; with none, no Trigger watches the server), and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
-- For each tool, the Operator writes only the exceptions: `kind`, `kindBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
+- For each tool, the Operator writes only the exceptions: `kind`, `kindBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `confirmationAnswer`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
 - **Result ids.** A `read` tool can declare the shape of the ids in its result: a UUID, a lowercase hex string of a fixed length from 16 to 64, or a safe integer. No shape can hold words.
 - **Test entries.** The test-only entries exist only when the Worker variable `MCP_TEST_SERVER_URL` is not empty. The Operator route `POST /operator/mcp-connections` adds a Connection with no sign-in. The add runs in the queue of the entry and never replaces `needs sign-in`. The test setup and `pnpm control request --mcp` use it. `pnpm control mcp-flow` runs the real Edge, Personal Agent, and MCP Hub against a fake Notion server. The deployed Worker does not include the flow Worker.
 - **Removal of an entry.** Disconnect every Owner before you remove an entry. The disconnect tool refuses an unknown entry, so its sealed tokens stay and nothing is revoked. If the entry is already gone, put it back, then disconnect.
@@ -185,7 +185,8 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - Code sends it only when the Connection is `ready` and the inverse tool still equals its pin, with its Call Fingerprint.
 - The model gets only code text. It never gets the result or the error text of the inverse call, so the undo adds no Untrusted Content and no Source Connection.
 - The call names no destination for the gate: it sends only values of the first call, ids of its result, and old values that code read from the same Connection back to that Connection. The model never gets the old values.
-- An error of the service, a Server Question, a changed tool, and a Connection that is not `ready` change nothing, and the item stays. A Connection that needs a new sign-in also gets the Reconnect button. A timeout or a transport failure is not confirmed, and the item stays.
+- When the inverse tool declares a `confirmationAnswer`, code answers that confirm question once ([Declared confirm questions](#declared-confirm-questions)).
+- An error of the service, a Server Question that code does not answer, a changed tool, and a Connection that is not `ready` change nothing, and the item stays. A Connection that needs a new sign-in also gets the Reconnect button. A timeout or a transport failure is not confirmed, and the item stays.
 - Each sent inverse call writes one `McpToolCalled` Journal Entry.
 
 ## Source Connections
@@ -298,7 +299,15 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - **In a model Turn.** The model gets a code line, and the draft belongs to the Turn. After each model call, the new drafts get the current Trust Level of the Turn. A Restart, a failed model call, or a failed send deletes the draft.
 - **After an Approve or an answer.** No model call runs. The draft belongs to the reply Turn and keeps the Trust Level of the answered Pending Approval. Recovery keeps only the drafts whose tool call id is the id of the answered Pending Approval.
 - A call that both gates ask gets two taps: Billy's Approve, then the Server Question.
-- Code never answers a Server Question from an Approve press, Auto-review, a rule, or the model. Auto-review never reviews one.
+- Code never answers a Server Question from Auto-review, a rule, or the model, and from an Approve press only as [Declared confirm questions](#declared-confirm-questions) says. Auto-review never reviews one.
+
+### Declared confirm questions
+
+- A Reviewed Profile can declare that a tool always asks a confirm question and that the Owner's Approve tap answers it: `confirmationAnswer` with one `field` and the accept `value` (`true`, or one enum value) (#930, owner decision 2026-12-11).
+- It applies to a call that the Owner approved and to the inverse call of an Undo. It does not apply to a call with no tap, to a Grant call, or to a call that answers a Server Question card.
+- When such a call gets `input_required` with a supported form whose field is the declared field and whose values hold the declared value, code calls `retryTool` once and sends `accept` with that value. No model call runs, no card is made, and the Journal gets the call once.
+- Each other shape keeps the rules above: an approved call makes a Server Question card, and an Undo changes nothing. A second `input_required` after the answer also keeps them. A denial of the service is an error result.
+- Google Calendar `delete_event` declares `approval_choice` with `ALLOW_ONCE`. The shape comes from Google's guide [Handle user approvals with form elicitation](https://developers.google.com/workspace/guides/mcp-elicitation): the field `approval_choice` is a string enum, and a delete offers `ALLOW_ONCE` and `DENY_ONCE`. The production traces do not store the form.
 
 ### What the Owner and the model see
 

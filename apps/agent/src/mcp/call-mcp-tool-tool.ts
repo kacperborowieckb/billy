@@ -25,6 +25,7 @@ import {
 } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
+import { sentCallOutcomeOf } from "./mcp-confirmation-answer.ts";
 import { mcpDecidingValues } from "./mcp-deciding-values.ts";
 import {
   readMcpEarlierStateAgain,
@@ -42,7 +43,6 @@ import {
   sideSessionQuestionNotice,
   unsupportedInputReason,
 } from "./mcp-server-question-call.ts";
-import { inputResponseOf } from "./mcp-server-question.ts";
 import { keepServiceChangeUndo } from "./mcp-service-undo.ts";
 import { mcpShortLineOfInput } from "./mcp-short-line.ts";
 import { mcpTargetLabelOf } from "./mcp-target-label.ts";
@@ -318,16 +318,11 @@ export const callMcpToolTool = (
             connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
             callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
           };
-          const firstOutcome = yield* answered === undefined
-            ? services.hub.callTool(call)
-            : services.hub.retryTool({
-                ...call,
-                answer: {
-                  inputKey: answered.question.form.inputKey,
-                  requestState: answered.question.requestState,
-                  response: inputResponseOf(answered.question, answered.answer),
-                },
-              });
+          const firstOutcome = yield* sentCallOutcomeOf(services, {
+            entry,
+            call,
+            ownerApproval,
+          });
           const { outcome, expectedFingerprint: askedFingerprint } =
             yield* retriedWhenRepinned(services, {
               input,

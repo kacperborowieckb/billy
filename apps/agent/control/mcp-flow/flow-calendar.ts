@@ -163,21 +163,20 @@ export const calendarAddIsUndone = Effect.fnUntraced(
     );
     yield* owner.nextMessage("answer after the calendar undo");
     const deletes = yield* callsOf(run, "delete_event");
+    const deleted = {
+      eventId: fakeCalendarCreatedId(addedEventTitle),
+      calendarId: fakeCalendarTeamId,
+    };
     yield* flowCheck(
       "calendar undo call",
       isDeepStrictEqual(
         deletes.map((call) => call.arguments),
-        [
-          {
-            eventId: fakeCalendarCreatedId(addedEventTitle),
-            calendarId: fakeCalendarTeamId,
-          },
-        ]
+        [deleted, deleted]
       ),
       `the server got ${JSON.stringify(deletes)}`
     );
     yield* Console.log(
-      "The undo deleted the event with the id of the create result, on the calendar of the create."
+      "The undo deleted the event with the id of the create result, on the calendar of the create: one call got the confirm question, and the retry answered it with the declared value."
     );
   }
 );
