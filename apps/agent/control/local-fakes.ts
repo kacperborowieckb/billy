@@ -415,6 +415,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     nextEdit: buttons.nextEdit,
     edits: buttons.edits,
     nextDocument: buttons.nextDocument,
+    documents: buttons.documents,
     nextKeyboard: buttons.nextKeyboard,
     sentTelegramMessages: () => [...sentTelegramMessages],
     chatActions: chatActions.list,

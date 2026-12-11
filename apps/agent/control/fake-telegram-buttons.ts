@@ -72,6 +72,7 @@ export const fakeTelegramButtons = Effect.fnUntraced(
     const edits = yield* Queue.unbounded<FakeTelegramEdit>();
     const madeEdits: FakeTelegramEdit[] = [];
     const documents = yield* Queue.unbounded<FakeTelegramDocument>();
+    const sentDocuments: FakeTelegramDocument[] = [];
     const keyboards = yield* Queue.unbounded<FakeTelegramKeyboardEdit>();
 
     const answer = async (
@@ -80,7 +81,9 @@ export const fakeTelegramButtons = Effect.fnUntraced(
     ) => {
       const path = request.url ?? "";
       if (documentPath.test(path)) {
-        Queue.offerUnsafe(documents, await documentOf(request));
+        const sent = await documentOf(request);
+        sentDocuments.push(sent);
+        Queue.offerUnsafe(documents, sent);
       } else if (editPath.test(path)) {
         const edit = Schema.decodeUnknownSync(EditBodySchema)(
           await readBody(request)
@@ -112,6 +115,7 @@ export const fakeTelegramButtons = Effect.fnUntraced(
       nextEdit: Queue.take(edits),
       edits: () => [...madeEdits],
       nextDocument: Queue.take(documents),
+      documents: () => [...sentDocuments],
       nextKeyboard: Queue.take(keyboards),
     };
   }

@@ -3,9 +3,10 @@ import { Data, Effect, Schedule } from "effect";
 import { fileFieldsOf } from "./attached-file.ts";
 import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
-import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { MessageNotShown } from "./message-not-shown.ts";
+import { documentText, pressAnswerReader } from "./press-answer.ts";
+import type { PressAnswerSources } from "./press-answer.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "./telegram-update.ts";
 
 export const sampleTelegramUserId = 424_242;
@@ -34,9 +35,8 @@ export interface AfterPress {
     readonly OPERATOR_TOKEN: string;
   };
   readonly ownerId: string;
-  readonly fakes: {
+  readonly fakes: PressAnswerSources & {
     readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
-    readonly edits: () => readonly FakeTelegramEdit[];
     readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
   };
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
@@ -54,7 +54,7 @@ const pressShownButton = Effect.fnUntraced(function* pressShownButton(
     .sentTelegramMessages()
     .findLast(({ buttons = [] }) => buttons.some(({ text }) => text === label));
   const button = message?.buttons?.find(({ text }) => text === label);
-  const editsBefore = fakes.edits().length;
+  const readAnswer = pressAnswerReader(fakes);
   if (message === undefined || button === undefined) {
     return yield* new PressNotShown({ label });
   }
@@ -68,14 +68,22 @@ const pressShownButton = Effect.fnUntraced(function* pressShownButton(
       data: button.callback_data ?? "",
     },
   });
-  const edit = yield* Effect.sync(() => fakes.edits()[editsBefore]).pipe(
+  const answer = yield* Effect.sync(readAnswer).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(pollInterval),
       until: (found) => found !== undefined,
     }),
     Effect.timeout(replyTimeout)
   );
-  return [`Press of [${label}]`, `Telegram editMessageText: "${edit?.text}"`];
+  return [
+    `Press of [${label}]`,
+    ...(answer?.edit === undefined
+      ? []
+      : [`Telegram editMessageText: "${answer.edit.text}"`]),
+    ...(answer?.documents ?? []).map(
+      (document) => `Telegram sendDocument: ${documentText(document)}`
+    ),
+  ];
 });
 
 const mcpCallsLine = (fakeMcp: AfterPress["fakeMcp"]) =>
