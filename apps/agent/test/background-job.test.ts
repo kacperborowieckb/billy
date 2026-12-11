@@ -1,5 +1,5 @@
 import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,6 +8,7 @@ import {
 } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -20,7 +21,12 @@ import {
 } from "./fake-job-model.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import {
+  addOwner,
+  sendToEdge,
+  telegramWebhook,
+  textUpdate,
+} from "./telegram-requests.ts";
 
 interface JobRow extends Record<string, SqlStorageValue> {
   job_id: string;
@@ -274,6 +280,41 @@ describe("A Background Job", () => {
         stepNumber: 2,
       },
     ]);
+  });
+
+  it("shows the steps and offered tool names of a Job Turn in its Trace skeleton", async () => {
+    const ownerId = await addOwner(9199);
+    scriptJobModel([
+      { callTool: searchNotesToolName, input: { query: "private words" } },
+      { callTool: "a_private_tool_name", input: {} },
+      finishJob("Done."),
+    ]);
+
+    await startJobInChat(9199, "Look through my Notes");
+    await waitFor(() => expect(sentTexts()).toContain("Done."));
+
+    const { job_id: jobId } = await theOnlyJob(ownerId);
+    const response = await sendToEdge(
+      new Request(
+        `https://agent.test/operator/traces/newest?ownerId=${ownerId}&last=10`,
+        { headers: { Authorization: `Bearer ${env.OPERATOR_TOKEN}` } }
+      )
+    );
+    const { traces } = Schema.decodeUnknownSync(ListNewestTracesResponseSchema)(
+      await response.json()
+    );
+    const skeleton = traces.find(({ eventId }) => eventId === `${jobId}:1`);
+    expect(skeleton).toMatchObject({
+      task: "job_turn",
+      modelId: "fake-job-model",
+      replied: true,
+      steps: [
+        { toolCalls: [{ name: searchNotesToolName, failed: false }] },
+        { toolCalls: [{ name: "unknown", failed: true }] },
+        { toolCalls: [] },
+      ],
+    });
+    expect(JSON.stringify(skeleton)).not.toContain("private");
   });
 
   it("stays untrusted for its whole life after it reads an untrusted Note", async () => {

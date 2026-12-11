@@ -20,6 +20,7 @@ import type { ReasoningEffort } from "../model-gateway/model-provider.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
+import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
 import type { ToolHostTarget } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
@@ -31,6 +32,7 @@ import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { modelTraceOf } from "../personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
+import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
 import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
@@ -200,6 +202,9 @@ const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
     task: "job_turn",
     jobId: turn.job.jobId,
     stepNumber: turn.stepNumber,
+    offeredTools: offeredToolsOfDefinitions(
+      yield* toolDefinitionsOf(turn.tools)
+    ),
     result: outcome._tag === "Replied" ? "model_replied" : "model_failed",
   } satisfies JobTurnTrace;
 });

@@ -2557,7 +2557,7 @@ From `apps/agent`:
 1. `pnpm control owner add --url <Worker URL>`. Copy the Owner Id. Then `pnpm control device chat --url <Worker URL> --owner <Owner Id> --message "My time zone is Europe/Warsaw."`. A new Owner has no time zone, and a Reminder with a local due time fails without one, so the job could draft no card.
 2. `pnpm control device chat --url <Worker URL> --owner <Owner Id> --attach control/eval/fixtures/board-report-q4-2026.pdf --message "Tonight, read this board report. Send me a short summary, and add each action item as a Reminder at 9:00 on its due date."`. It uploads the PDF as the app does, with the text as its caption, and prints the start reply. Billy's answer must say that the result comes as a message, show no plan and no cost, and have the Stop button.
 3. Wait until the job ends, about 2 to 5 minutes. Then `pnpm control device chat --url <Worker URL> --owner <Owner Id> --message "Which background jobs are running?"`. It prints the newest page of the Display transcript: the one result message with the summary and the Batch card with the 5 Reminders, and the answer of `list_background_jobs` (no running job). This adds one chat Turn.
-4. `pnpm control trace --url <Worker URL> --owner <Owner Id> --last 10`. Each Job Turn shows as `Turn kind: job_turn` with its result, next to the reply Turns.
+4. `pnpm control trace --url <Worker URL> --owner <Owner Id> --last 10`. Each Job Turn shows as `Turn kind: job_turn` with its result, model, steps, and tool calls, next to the reply Turns.
 5. `pnpm control device list --url <Worker URL> --owner <Owner Id>`, then `pnpm control device revoke --url <Worker URL> --owner <Owner Id> --device <Device id>` for each Device of the run.
 
 A job has hidden limits from the Behavior Config: 0.5 USD of cost (`jobCostCapUsd`), 30 Job Turns, and 1 hour of Job Turn time. A job that reaches one sends "This is taking longer than I planned. Keep going?". The run plan expects this job to stay under the cost cap; when it asks, record it, and tap "Stop" unless the repository owner approved more spend.
@@ -2565,8 +2565,6 @@ A job has hidden limits from the Behavior Config: 0.5 USD of cost (`jobCostCapUs
 Evidence to record in the PR: the output of steps 2 to 4, the count of Job Turns, the 5 Reminders on the one card, that no Reminder exists before a tap (the card is not pressed), and the cost from the AI Gateway logs or the Usage of the Owner.
 
 The same commands run for free against `pnpm control dev` (the fake model; see [Live check on a real Instance](#live-check-on-a-real-instance)) with `zone: <a time zone where it is day now>` in step 1 and the message `job: remind|board` in step 2, which makes the fake model start a job and the fake Job Turn read the PDF in two page ranges and propose the 5 Reminders. Step 3 then prints the result message and a `BillyApprovals` item with the 5 Reminders. Each `device chat` pairs a new Device, so step 5 revokes three.
-
-Known limit: the Trace skeleton of a Job Turn shows its kind and result, but not its steps and tool calls, because a Job Turn Trace keeps a copy of its request with no stored tool definitions.
 
 ## Trigger real Instance proof
 

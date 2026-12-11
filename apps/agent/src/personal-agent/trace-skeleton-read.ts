@@ -9,6 +9,7 @@ import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { ToolDefinitionsJsonSchema } from "../model-gateway/tool-definitions.ts";
 import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
+import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
 import { traceSkeletonOf } from "../tracing/trace-skeleton.ts";
 import type {
   KnownMcpConnection,
@@ -27,14 +28,11 @@ const decodeToolDefinitions = Schema.decodeUnknownOption(
 const offeredToolsOf = Effect.fnUntraced(function* offeredToolsOf({
   trace,
 }: StoredTurnTrace) {
-  if (
-    (trace.task !== "reply" &&
-      trace.task !== "scheduled_task" &&
-      trace.task !== "proactive" &&
-      trace.task !== "trigger") ||
-    trace.request.kind !== "pointer"
-  ) {
-    return new Map<string, ReadonlySet<string>>();
+  if (trace.task === "job_turn") {
+    return trace.offeredTools ?? [];
+  }
+  if (!("request" in trace) || trace.request.kind !== "pointer") {
+    return [];
   }
   const { database } = yield* AgentStorage;
   const [part] = yield* database
@@ -47,31 +45,10 @@ const offeredToolsOf = Effect.fnUntraced(function* offeredToolsOf({
         eq(traceRequestParts.hash, trace.request.toolDefinitionsHash)
       )
     );
-  const definitions = Option.getOrElse(
-    decodeToolDefinitions(part?.content),
-    () => []
-  );
-  return new Map(
-    definitions.map(({ name, inputSchema }) => [
-      name,
-      propertyNamesOf(inputSchema),
-    ])
+  return offeredToolsOfDefinitions(
+    Option.getOrElse(decodeToolDefinitions(part?.content), () => [])
   );
 });
-
-const PropertiesSchema = Schema.Struct({
-  properties: Schema.Record(Schema.String, Schema.Unknown),
-});
-
-const decodeProperties = Schema.decodeUnknownOption(PropertiesSchema);
-
-const propertyNamesOf = (inputSchema: unknown): ReadonlySet<string> =>
-  new Set(
-    Option.match(decodeProperties(inputSchema), {
-      onNone: () => [],
-      onSome: ({ properties }) => Object.keys(properties),
-    })
-  );
 
 const inputPropertyNamesOf = (copy: FingerprintedMcpToolCopy | undefined) => {
   const properties = copy?.inputSchema["properties"];
@@ -146,7 +123,12 @@ const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
   copies: ReviewedCopies
 ) {
   const { catalog } = yield* McpConnections;
-  const offeredTools = yield* offeredToolsOf(stored);
+  const inputFieldNames = new Map(
+    (yield* offeredToolsOf(stored)).map((tool) => [
+      tool.name,
+      new Set(tool.inputFieldNames),
+    ])
+  );
   const connectionOf = (catalogId: string): KnownMcpConnection | undefined => {
     const entry = mcpEntryOf(catalog, catalogId);
     if (entry === undefined) {
@@ -164,8 +146,8 @@ const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
     };
   };
   return {
-    offeredToolNames: new Set(offeredTools.keys()),
-    inputFieldsOf: (tool) => offeredTools.get(tool) ?? new Set(),
+    offeredToolNames: new Set(inputFieldNames.keys()),
+    inputFieldsOf: (tool) => inputFieldNames.get(tool) ?? new Set(),
     connectionOf,
     ...(yield* journalFactsOf(stored.trace.eventId, connectionOf)),
   } satisfies TraceSkeletonContext;
