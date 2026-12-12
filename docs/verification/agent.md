@@ -615,6 +615,54 @@ No place below shows text of the Owner. Run the commands in `apps/agent`.
 
 The Owner gets "Sorry, I could not answer that. Please try again in a moment.", or for a Scheduled Task the message that names it. For `model_timeout`, `turn_time_limit`, and `step_limit`, one more sentence of code follows each of them. The log line and the metric are written before the Journal Entry, so a reset can repeat them and does not lose them.
 
+## Read alarm analytics
+
+The Cloudflare GraphQL Analytics API (`durableObjectsInvocationsAdaptiveGroups`, filter `type: "alarm"`) shows alarm invocations of the `PersonalAgent` namespace with status `success` and some with status `clientDisconnected`. Analytics counts `clientDisconnected` as an error. For an alarm, it is harmless ([#819](https://github.com/kacperborowieckb/billy/issues/819)). Do not read it as a failed alarm or a failed Turn.
+
+**Cause.** The runtime cancels an alarm invocation whose scheduled time is no longer the stored alarm of the object:
+
+1. A request runs on the Personal Agent: an alarm, an RPC, or an HTTP request.
+2. During it, code changes the job queue of the Agents SDK (`schedule` or `cancelSchedule`, for example `queueTurn` or the Schedules store rearm). The SDK then sets the alarm from the queue. A due job that still runs counts as ready, so the alarm moves to now plus 1 ms (`nextAlarmTime` in `agents/dist/lifecycle-*.js`, version 0.33.0). The runtime sends an earlier alarm to the alarm scheduler at once.
+3. The alarm scheduler starts an invocation for that time. It waits, because only one alarm handler runs at a time and the request holds the object.
+4. The request ends. The job is done, and the final rearm moves the alarm to the next real time, or deletes it.
+5. The waiting invocation starts. Its time is not the stored alarm, so the runtime asks the scheduler for the stored time and then ends the invocation with outcome `canceled` and no retry (`ActorSqlite::armAlarmHandler` returns `CancelAlarmHandler`, and `ServiceWorkerGlobalScope::runAlarm` returns `EventOutcome::CANCELED`, in workerd). No JavaScript runs. The alarm at the stored time runs as usual.
+
+**Evidence** (production, read-only, 2026-12-12, for 2026-12-05 to 2026-12-11): 431 `success` and 124 `clientDisconnected` alarm invocations. Each of the 124 used at most 155 µs of CPU time and at most 194 ms of wall time, so no handler code ran. Each started while a successful alarm, RPC, or HTTP request on the same object ran or within 3 seconds after its end (113 inside an alarm, 11 inside an RPC or HTTP request). The pattern exists since at least 2026-12-05, before Triggers. An example: a 5-minute alarm at 16:07:01 UTC on 2026-12-10 ran for 1.2 s, and a `clientDisconnected` invocation of 23 ms with 34 µs of CPU followed at 16:07:02.
+
+**Read it.** To find real alarm failures, look for other statuses (`scriptThrewException`, `exceededResources`, `internalError`), or a `clientDisconnected` invocation with more than a few milliseconds of CPU time. This query counts alarm invocations by day and status (a token with Account Analytics Read, for example `npx wrangler auth token`):
+
+```graphql
+{
+  viewer {
+    accounts(filter: { accountTag: "<account id>" }) {
+      durableObjectsInvocationsAdaptiveGroups(
+        limit: 200
+        orderBy: [date_ASC]
+        filter: {
+          scriptName: "assistant-agent"
+          type: "alarm"
+          datetime_geq: "<ISO time>"
+        }
+      ) {
+        dimensions {
+          date
+          status
+        }
+        sum {
+          requests
+          wallTime
+        }
+        quantiles {
+          cpuTimeP99
+        }
+      }
+    }
+  }
+}
+```
+
+`wallTime` is in microseconds, and `cpuTimeP99` is in microseconds.
+
 ## Verify a change
 
 Run `pnpm verify` at the repository root. Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). To run only this workspace, run `pnpm --filter @repo/agent verify`.
