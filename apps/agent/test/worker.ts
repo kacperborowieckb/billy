@@ -67,7 +67,6 @@ export { default } from "../src/index.ts";
 export { McpHub } from "./test-mcp-hub.ts";
 export { BackgroundJob } from "./test-background-job.ts";
 export { ToolHostRelay } from "./rpc-tool-placement.ts";
-export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
 
 export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
   Layer.mergeAll(

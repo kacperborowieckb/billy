@@ -8,6 +8,7 @@ import type { NestedCalls } from "../model-gateway/call-runner.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { localPeriodOf } from "../routine/routine-period.ts";
+import { HandedOutRecords } from "./handed-out-records.ts";
 import type { NoData } from "./no-data.ts";
 import { runScriptDescription, runScriptToolName } from "./script-api.ts";
 import { failureMessageOf, ScriptFailed } from "./script-failure.ts";
@@ -269,23 +270,14 @@ const recordIdsOf = ({ rowIds }: FrozenSources) => [
   ...rowIds.files,
 ];
 
-const recordRunReads = Effect.fnUntraced(function* recordRunReads(
-  services: RunScriptServices,
-  { frozen, eventId }: FrozenRun
-) {
-  const recordIds = recordIdsOf(frozen);
-  yield* services.recordRunReads(recordIds, eventId);
-  yield* services.stores.files
-    .recordTextReadsOfRecords(recordIds, eventId)
-    .pipe(Effect.orDie);
-});
-
 const runFrozen = Effect.fnUntraced(function* runFrozen(
   services: RunScriptServices,
   run: FrozenRun
 ) {
   const { call, toolCallId, eventId, frozen, days } = run;
-  yield* recordRunReads(services, run);
+  yield* services.stores.files
+    .recordTextReadsOfRecords(recordIdsOf(frozen), eventId)
+    .pipe(Effect.orDie);
   yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
   const reading = yield* scriptReadingOfRun({
     scriptCallId: toolCallId,
@@ -299,8 +291,10 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
     yield* wallMillisOf(run.nestedCalls, services.limits.scriptWallMillis)
   );
   const startedAt = yield* Clock.currentTimeMillis;
+  const handedOut = new HandedOutRecords();
   const ran = yield* services.runner
     .run({
+      handedOut,
       script: call.script,
       snapshot: {
         today: days.today,
@@ -313,6 +307,9 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
     .pipe(
       Effect.flatMap(
         declaredOutcomeOf(frozen, services.limits.maxIntentsPerRun)
+      ),
+      Effect.ensuring(
+        Effect.suspend(() => services.recordRunReads(handedOut.ids(), eventId))
       ),
       Effect.result
     );

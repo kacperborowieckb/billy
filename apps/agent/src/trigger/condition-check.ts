@@ -1,6 +1,7 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { HandedOutRecords } from "../code-mode/handed-out-records.ts";
 import type { ScriptFailed } from "../code-mode/script-failure.ts";
 import {
   scriptCompatibilityDate,
@@ -77,11 +78,13 @@ export type ScriptRunResult =
       readonly _tag: "Ran";
       readonly frozen: FrozenSources;
       readonly outcome: ScriptOutcome;
+      readonly handedOutRecordIds: readonly string[];
     }
   | {
       readonly _tag: "Failed";
       readonly frozen: FrozenSources;
       readonly failure: ScriptFailed;
+      readonly handedOutRecordIds: readonly string[];
     }
   | {
       readonly _tag: "UnknownTrackers";
@@ -212,8 +215,10 @@ export const runStoredScriptOver = Effect.fnUntraced(
       stored === undefined
         ? undefined
         : yield* stableIdOf(stored, script, scriptLimits);
+    const handedOut = new HandedOutRecords();
     return yield* runner
       .run({
+        handedOut,
         script,
         limits: scriptLimits,
         snapshot: {
@@ -231,11 +236,13 @@ export const runStoredScriptOver = Effect.fnUntraced(
             _tag: "Ran",
             frozen,
             outcome,
+            handedOutRecordIds: handedOut.ids(),
           }),
           onFailure: (failure): ScriptRunResult => ({
             _tag: "Failed",
             frozen,
             failure,
+            handedOutRecordIds: handedOut.ids(),
           }),
         })
       );

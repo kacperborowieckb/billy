@@ -125,8 +125,7 @@ export class PersonalAgent extends Agent<Env> {
   protected readonly fileBucket: FileBucket = this.env.FILES;
 
   protected readonly scriptSandbox: ScriptSandbox = scriptSandboxOf(
-    this.env.SCRIPT_LOADER,
-    this.ctx.exports
+    this.env.SCRIPT_LOADER
   );
 
   protected readonly behavior: BehaviorConfig = defaultBehaviorConfig;

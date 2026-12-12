@@ -31,7 +31,10 @@ import {
   recordIdsOf,
   runStoredScriptOver,
 } from "../trigger/condition-check.ts";
-import type { ConditionInput } from "../trigger/condition-check.ts";
+import type {
+  ConditionInput,
+  ScriptRunResult,
+} from "../trigger/condition-check.ts";
 import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { conditionServicesOf } from "../trigger/trigger-checks.ts";
 import { runTriggerRead, serviceReadOf } from "../trigger/trigger-read.ts";
@@ -308,12 +311,14 @@ const recordReads = Effect.fnUntraced(function* recordReads(
     recordIds: readonly string[],
     eventId: string
   ) => Effect.Effect<void>,
-  frozen: FrozenSources,
+  {
+    frozen,
+    handedOutRecordIds,
+  }: Extract<ScriptRunResult, { readonly _tag: "Ran" | "Failed" }>,
   eventId: string
 ) {
-  const recordIds = recordIdsOf(frozen);
-  yield* recordRunReads(recordIds, eventId);
-  yield* (yield* Files).recordTextReadsOfRecords(recordIds, eventId);
+  yield* recordRunReads(handedOutRecordIds, eventId);
+  yield* (yield* Files).recordTextReadsOfRecords(recordIdsOf(frozen), eventId);
 });
 
 const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
@@ -345,11 +350,7 @@ const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   if (result._tag === "UnknownTrackers" || result._tag === "TooManyRows") {
     return yield* failedRun(run, "read_failed", undefined);
   }
-  yield* recordReads(
-    services.scriptRuns.recordRunReads,
-    result.frozen,
-    event.eventId
-  );
+  yield* recordReads(services.scriptRuns.recordRunReads, result, event.eventId);
   if (result._tag === "Failed") {
     return yield* failedRun(run, "script_threw", result.frozen);
   }
