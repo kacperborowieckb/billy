@@ -48,7 +48,11 @@ import {
   fakeProposalPrefix,
 } from "./fake-proposal.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
-import { fakeRoutineMessage, isFakeRoutineMessage } from "./fake-routine.ts";
+import {
+  fakeRoutineMessage,
+  fakeRoutineOpPrefix,
+  isFakeRoutineMessage,
+} from "./fake-routine.ts";
 import {
   fakeCancelReminderMessage,
   fakeCancelReminderPrefix,
@@ -120,6 +124,9 @@ const fakeScheduledTaskTurnMessage = (
   }
   if (isFakeIdentityMessage(prompt)) {
     return fakeIdentityMessage(prompt, toolResult, systemText);
+  }
+  if (prompt.startsWith(fakeRoutineOpPrefix)) {
+    return fakeRoutineMessage(prompt, toolResult, systemText);
   }
   if (isFakeCalendarMessage(prompt)) {
     return toolResult === undefined

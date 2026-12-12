@@ -189,7 +189,7 @@ describe("a Scheduled Task whose result send fails", () => {
 });
 
 describe("the tools of a Scheduled Task Turn", () => {
-  it("gives the model exactly the note, schedule, and File read tools, search_web, the two MCP tools, and make_proposal", async () => {
+  it("gives the model exactly the note, schedule, Routine, and File read tools, search_web, the two MCP tools, and make_proposal", async () => {
     const ownerId = await ownerInWarsaw(100_450);
     await seedScheduledTask(ownerId);
 
@@ -207,6 +207,7 @@ describe("the tools of a Scheduled Task Turn", () => {
       "make_proposal",
       "read_file",
       "read_page",
+      "routines",
       "search_notes",
       "search_web",
     ]);

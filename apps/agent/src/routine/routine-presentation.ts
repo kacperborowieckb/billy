@@ -1,7 +1,7 @@
 import { markUntrustedContent } from "../notes/note.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import { dayMeaningOf } from "./day-meaning.ts";
-import { checkInConditionsText } from "./routine-change.ts";
+import { checkInConditionsText, weeklyTargetText } from "./routine-change.ts";
 import type { StoredRoutine, StoredTracker } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf, fieldUnitOf } from "./tracker-fields.ts";
@@ -40,6 +40,14 @@ const dayMeaningForModelOf = (
     ? markUntrustedContent(dayMeaningOf(tracker))
     : dayMeaningOf(tracker);
 
+const weeklyTargetForModelOf = ({
+  target,
+  trustLevel,
+}: Pick<StoredRoutine, "target" | "trustLevel">) =>
+  trustLevel === "untrusted" && target?.field !== undefined
+    ? markUntrustedContent(weeklyTargetText(target))
+    : weeklyTargetText(target);
+
 export const listedRoutineOf = (routine: StoredRoutine) => ({
   routineId: routine.routineId,
   name: routineLabelOf(routine),
@@ -49,6 +57,7 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
   checkInTime: routine.checkIn.time,
   checkIn: checkInRhythmText(routine.checkIn.rhythm, routine.checkIn.time),
   checkInConditions: checkInConditionsText(routine.checkIn),
+  weeklyTarget: weeklyTargetForModelOf(routine),
   trackers: routine.trackers.map((tracker) => ({
     trackerId: tracker.trackerId,
     fields: fieldsForModelOf(routine, tracker.fields.map(fieldDescriptionOf)),
