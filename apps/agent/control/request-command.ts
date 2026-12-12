@@ -141,7 +141,7 @@ export const request = Command.make(
     ),
     remoteBrowser: Flag.Boolean("remote-browser").pipe(
       Flag.withDescription(
-        "Start the BROWSER binding of the Worker as a remote binding on the Cloudflare account of wrangler login, so read_page reads the real page through Browser Run. Each read costs browser time on that account. Use it with a message that starts with 'read page: '."
+        "Start the BROWSER binding of the Worker as a remote binding on the Cloudflare account of wrangler login, so read_page reads the real page through Browser Run. Each read costs browser time on that account, so it needs the approval of the repository owner. Use it with a message that starts with 'read page: '."
       ),
       Flag.withDefault(false)
     ),
