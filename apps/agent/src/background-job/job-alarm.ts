@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
-import { DateTime, Duration, Effect, Option } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { earliestOf } from "../schedule/outcome-alarm-queries.ts";
@@ -12,33 +12,26 @@ export const jobRetryMinutes = 5;
 
 type Database = AgentStorage["Service"]["database"];
 
-const retryMillis = Duration.toMillis(Duration.minutes(jobRetryMinutes));
-
 export const instanceDeleteDueAt = (
   endedAt: DateTime.Utc,
   delayMillis: number
 ) => DateTime.add(endedAt, { milliseconds: delayMillis });
 
-const nextDeleteAttempt = (
-  endedAt: DateTime.Utc,
-  delayMillis: number,
-  now: DateTime.Utc
-) => {
-  const firstAt = instanceDeleteDueAt(endedAt, delayMillis);
-  const late = DateTime.toEpochMillis(now) - DateTime.toEpochMillis(firstAt);
-  if (late < 0) {
-    return firstAt;
-  }
-  const attempts = Math.floor(late / retryMillis) + 1;
-  return DateTime.add(firstAt, { milliseconds: attempts * retryMillis });
-};
+const notBefore = (
+  dueAt: DateTime.Utc,
+  retryNotBefore: Option.Option<DateTime.Utc>
+) =>
+  Option.match(retryNotBefore, {
+    onNone: () => dueAt,
+    onSome: (retryAt) => DateTime.max(dueAt, retryAt),
+  });
 
 export const backgroundJobAlarmAt = Effect.fnUntraced(
   function* backgroundJobAlarmAt(
     database: Database,
-    deleteDelayMillis: number
+    deleteDelayMillis: number,
+    retryNotBefore: Option.Option<DateTime.Utc>
   ) {
-    const now = yield* DateTime.now;
     const waiting = yield* database
       .select({ sendAt: backgroundJobMessages.sendAt })
       .from(backgroundJobMessages)
@@ -64,7 +57,10 @@ export const backgroundJobAlarmAt = Effect.fnUntraced(
         Option.fromNullishOr(endedAt).pipe(
           Option.flatMap((ended) => DateTime.make(ended)),
           Option.map((ended) =>
-            nextDeleteAttempt(ended, deleteDelayMillis, now)
+            notBefore(
+              instanceDeleteDueAt(ended, deleteDelayMillis),
+              retryNotBefore
+            )
           )
         )
       ),

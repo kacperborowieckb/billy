@@ -5,6 +5,7 @@ import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { InstanceDeleteRetry } from "../background-job/instance-delete-retry.ts";
 import { JobWorkflows } from "../background-job/job-workflows.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
@@ -85,12 +86,13 @@ export const personalAgentLayer = (
   }: AgentSettings
 ) => {
   const journal = Journal.layer(ownerId);
+  const instanceDeleteRetry = InstanceDeleteRetry.layer;
   const pendingApprovals = PendingApprovals.layer.pipe(Layer.provide(journal));
   const schedules = Schedules.layer(ownerId, clock, {
     burstWait,
     traceRetention,
     endedJobDeleteDelayMillis,
-  }).pipe(Layer.provide(journal));
+  }).pipe(Layer.provide(Layer.merge(journal, instanceDeleteRetry)));
   const forgetPlans = ForgetPlans.layer.pipe(
     Layer.provide(Layer.merge(journal, pendingApprovals))
   );
@@ -104,7 +106,13 @@ export const personalAgentLayer = (
   const fileObjects = FileObjects.layer(ownerId, fileBucket);
   const files = Files.layer(ownerId).pipe(Layer.provide(fileObjects));
   const backgroundJobs = BackgroundJobs.layer(ownerId).pipe(
-    Layer.provide(Layer.merge(JobWorkflows.layer(jobWorkflows), files))
+    Layer.provide(
+      Layer.mergeAll(
+        JobWorkflows.layer(jobWorkflows),
+        files,
+        instanceDeleteRetry
+      )
+    )
   );
   const forgetSteppedLayer = ForgetSteps.layer(forgetSteps).pipe(
     Layer.provide(Layer.merge(fileObjects, backgroundJobs))

@@ -6,6 +6,7 @@ import {
 import { DateTime, Effect, Exit, Layer } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InstanceDeleteRetry } from "../src/background-job/instance-delete-retry.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -450,7 +451,7 @@ describe("Schedules store alarm", () => {
       const journal = Journal.layer(OwnerIdSchema.make(ownerId));
       const services = Layer.mergeAll(
         Schedules.layer(OwnerIdSchema.make(ownerId), refusingClock).pipe(
-          Layer.provide(journal)
+          Layer.provide(Layer.merge(journal, InstanceDeleteRetry.layer))
         ),
         journal
       ).pipe(Layer.provideMerge(AgentStorage.layer(state.storage)));
@@ -485,7 +486,7 @@ describe("Schedules store alarm", () => {
         const journal = Journal.layer(OwnerIdSchema.make(ownerId));
         const services = Layer.mergeAll(
           Schedules.layer(OwnerIdSchema.make(ownerId), refusingClock).pipe(
-            Layer.provide(journal)
+            Layer.provide(Layer.merge(journal, InstanceDeleteRetry.layer))
           ),
           journal
         ).pipe(Layer.provideMerge(AgentStorage.layer(state.storage)));
