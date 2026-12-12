@@ -1,4 +1,4 @@
-import { Console, Data, Effect, Option } from "effect";
+import { Console, Data, DateTime, Effect, Option } from "effect";
 
 import { startLocalFakes } from "../local-fakes.ts";
 import { localValue } from "../local-values.ts";
@@ -64,7 +64,7 @@ export const runEvalCommand = Effect.fnUntraced(function* runEvalCommand({
   readonly k: number;
   readonly names: readonly string[];
 }) {
-  const startedAt = new Date();
+  const startedAt = yield* DateTime.now;
   const cases = yield* loadEvalCases({ names });
   const model = yield* realModelAccess;
   yield* Console.log(renderEvalPlan(cases, k));

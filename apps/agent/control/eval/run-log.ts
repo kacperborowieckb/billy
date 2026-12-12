@@ -1,16 +1,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
-import { agentRoot } from "../workspace.ts";
+import { repositoryRoot } from "../workspace.ts";
 import { runPassed } from "./run-eval.ts";
 import type { CaseResult } from "./run-eval.ts";
 
 export const runLogDirectory = nodePath.join(
-  agentRoot,
-  "..",
-  "..",
+  repositoryRoot,
   ".scratch",
   "eval"
 );
@@ -31,23 +29,29 @@ export const renderRunLog = (results: readonly CaseResult[]) =>
     .map((line) => `${line}\n`)
     .join("");
 
-const runLogFileName = (startedAt: Date) =>
-  `${startedAt.toISOString().replaceAll(":", "-")}.jsonl`;
+const runLogFileName = (startedAt: DateTime.Utc) =>
+  `${DateTime.formatIso(startedAt).replaceAll(":", "-")}.jsonl`;
+
+const reasonOf = (cause: unknown) =>
+  cause instanceof Error ? cause.message : String(cause);
 
 export const writeRunLog = (
   results: readonly CaseResult[],
-  startedAt: Date,
+  startedAt: DateTime.Utc,
   directory = runLogDirectory
 ) =>
-  Effect.try(() => {
-    mkdirSync(directory, { recursive: true });
-    const path = nodePath.join(directory, runLogFileName(startedAt));
-    writeFileSync(path, renderRunLog(results));
-    return path;
+  Effect.try({
+    try: () => {
+      mkdirSync(directory, { recursive: true });
+      const path = nodePath.join(directory, runLogFileName(startedAt));
+      writeFileSync(path, renderRunLog(results));
+      return path;
+    },
+    catch: reasonOf,
   }).pipe(
     Effect.match({
       onSuccess: (path) =>
         `Run log (replies and tool calls of each run): ${path}`,
-      onFailure: (failure) => `Run log not written: ${String(failure.cause)}`,
+      onFailure: (reason) => `Run log not written: ${reason}`,
     })
   );
