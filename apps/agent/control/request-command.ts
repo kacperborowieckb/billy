@@ -139,6 +139,12 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    remoteBrowser: Flag.Boolean("remote-browser").pipe(
+      Flag.withDescription(
+        "Start the BROWSER binding of the Worker as a remote binding on the Cloudflare account of wrangler login, so read_page reads the real page through Browser Run. Each read costs browser time on that account. Use it with a message that starts with 'read page: '."
+      ),
+      Flag.withDefault(false)
+    ),
     expireApprovals: Flag.Boolean("expire-approvals").pipe(
       Flag.withDescription(
         "Start the Worker with an Approval expiry of 2 seconds, so an Approval expires before the next message. Use it with --mcp and a message that starts with 'mcp-archive: ', then 'brief soon', to see the Brief name the expired Approval."
@@ -162,6 +168,7 @@ export const request = Command.make(
     pairPhone,
     pairPhonePage,
     expireApprovals,
+    remoteBrowser,
     costLimit,
     historyTokens,
     summaryTokens,
@@ -184,6 +191,7 @@ export const request = Command.make(
       pairPhone,
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
       expireApprovals,
+      remoteBrowser,
       costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,
       forward: Option.getOrUndefined(forward),

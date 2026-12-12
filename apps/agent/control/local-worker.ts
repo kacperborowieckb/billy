@@ -29,6 +29,7 @@ export interface LocalWorkerOptions {
   readonly main?: string;
   readonly operatorMetricSinkUrl?: string;
   readonly transcriptionUrl?: string;
+  readonly remoteBrowser?: boolean;
   readonly vars: Readonly<Record<string, string | ModelRouteTable>>;
   readonly secrets: LocalWorkerSecrets;
 }
@@ -36,10 +37,19 @@ export interface LocalWorkerOptions {
 const fakeAiWorkerName = "fake-ai";
 const fakeMetricsWorkerName = "fake-metrics";
 
+const remoteBrowserConfigOf = (
+  remoteBrowser: boolean,
+  browser: { readonly binding: string } | undefined
+) =>
+  remoteBrowser && browser !== undefined
+    ? { browser: { ...browser, remote: true } }
+    : {};
+
 const workerInputsOf = ({
   main,
   operatorMetricSinkUrl,
   transcriptionUrl,
+  remoteBrowser = false,
   vars,
   secrets,
 }: LocalWorkerOptions) => {
@@ -84,6 +94,7 @@ const workerInputsOf = ({
     {
       config: {
         ...localConfig,
+        ...remoteBrowserConfigOf(remoteBrowser, localConfig.browser),
         services: [...fakeAiServices, ...fakeMetricsServices],
         ...(main === undefined ? {} : { main }),
       },
