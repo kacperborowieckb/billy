@@ -95,7 +95,13 @@ const storedTexts = async (ownerId: string) => {
   return rows.join("\n");
 };
 
-describe("Forget of the lines of open Proposals", () => {
+const answerProposal = (ownerId: string, line: string) =>
+  rowsOf(
+    ownerId,
+    `UPDATE pending_approvals SET state = 'rejected' WHERE state = 'pending' AND instr(proposal, '${line}') > 0`
+  );
+
+describe("Forget of the lines of Proposals", () => {
   beforeEach(resetFakes);
 
   it(
@@ -161,6 +167,61 @@ describe("Forget of the lines of open Proposals", () => {
       const after = await storedTexts(ownerId);
       expect(after).not.toContain(firstLine);
       expect(after).not.toContain(echoedReport);
+    }
+  );
+
+  it(
+    "keeps no line of an answered Proposal in the later Turns that listed it",
+    { timeout: 30_000 },
+    async () => {
+      const ownerId = await ownerInWarsaw(300_847);
+      await keepNote(ownerId, noteText, "turn-capture");
+      const noteId = await noteIdOf(ownerId, noteText);
+      scriptModel([
+        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        proposalOf(firstLine),
+        { say: "I can set a reminder." },
+      ]);
+      await say(300_847, "what about the budget", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 1);
+      scriptModel([{ say: "Sleep well." }]);
+      await say(300_847, "good night", fakeTelegram.sent.length);
+      await answerProposal(ownerId, firstLine);
+      expect(await turnContextsListing(ownerId, firstLine)).not.toEqual([]);
+
+      await forgetNote(300_847, ownerId, noteId);
+
+      expect(await storedTexts(ownerId)).not.toContain(firstLine);
+    }
+  );
+
+  it(
+    "follows an answered Proposal one step and keeps the Turns two steps away",
+    { timeout: 30_000 },
+    async () => {
+      const ownerId = await ownerInWarsaw(300_848);
+      await keepNote(ownerId, noteText, "turn-capture");
+      const noteId = await noteIdOf(ownerId, noteText);
+      scriptModel([
+        { callTool: searchNotesToolName, input: { query: "Falcon" } },
+        proposalOf(firstLine),
+        { say: "I can set a reminder." },
+      ]);
+      await say(300_848, "what about the budget", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 1);
+      scriptModel([proposalOf(secondLine), { say: "Or this one." }]);
+      await say(300_848, "how is the weather", fakeTelegram.sent.length);
+      await waitForPendingProposals(ownerId, 2);
+      await answerProposal(ownerId, firstLine);
+      scriptModel([{ say: "Sleep well." }]);
+      await say(300_848, "good night", fakeTelegram.sent.length);
+      await answerProposal(ownerId, secondLine);
+      expect(await turnContextsListing(ownerId, secondLine)).not.toEqual([]);
+
+      await forgetNote(300_848, ownerId, noteId);
+
+      expect(await storedTexts(ownerId)).not.toContain(firstLine);
+      expect(await turnContextsListing(ownerId, secondLine)).not.toEqual([]);
     }
   );
 });

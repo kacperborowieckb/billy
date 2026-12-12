@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { pendingApprovalStates } from "../personal-agent/storage-values.ts";
+import type { PendingApprovalState } from "../personal-agent/storage-values.ts";
 import {
   proposalIdsOfWatches,
   triggerIdsNaming,
@@ -128,26 +130,39 @@ const schedulesOf = Effect.fnUntraced(function* schedulesOf(
   };
 });
 
-interface OpenRows {
+interface RowsInStates {
   readonly table: "pending_approvals" | "inbox_events";
   readonly idColumn: "pending_approval_id" | "event_id";
-  readonly openStates: readonly string[];
+  readonly states: readonly string[];
 }
 
-const openApprovals: OpenRows = {
+const openApprovalStates: readonly PendingApprovalState[] = [
+  "draft",
+  "pending",
+];
+
+const openApprovals: RowsInStates = {
   table: "pending_approvals",
   idColumn: "pending_approval_id",
-  openStates: ["draft", "pending"],
+  states: openApprovalStates,
 };
 
-const openEvents: OpenRows = {
+const finishedApprovals: RowsInStates = {
+  table: "pending_approvals",
+  idColumn: "pending_approval_id",
+  states: pendingApprovalStates.filter(
+    (state) => !openApprovalStates.includes(state)
+  ),
+};
+
+const openEvents: RowsInStates = {
   table: "inbox_events",
   idColumn: "event_id",
-  openStates: ["pending"],
+  states: ["pending"],
 };
 
-const openRowIdsOf = Effect.fnUntraced(function* openRowIdsOf(
-  { table, idColumn, openStates }: OpenRows,
+const rowIdsInStates = Effect.fnUntraced(function* rowIdsInStates(
+  { table, idColumn, states }: RowsInStates,
   rows: readonly ScannedRow[]
 ) {
   const { database } = yield* AgentStorage;
@@ -158,7 +173,7 @@ const openRowIdsOf = Effect.fnUntraced(function* openRowIdsOf(
     return [];
   }
   const found = yield* database.all<{ id: string }>(
-    sql`SELECT ${sql.raw(idColumn)} AS id FROM ${sql.raw(table)} WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)})) AND state IN (SELECT value FROM json_each(${idList(openStates)}))`
+    sql`SELECT ${sql.raw(idColumn)} AS id FROM ${sql.raw(table)} WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)})) AND state IN (SELECT value FROM json_each(${idList(states)}))`
   );
   return idsOf(found, "id");
 });
@@ -223,8 +238,8 @@ const copiesWithOpenItemsOf = Effect.fnUntraced(
         ...(yield* scanForTurns({ ids: turnEventIds, previewEventIds })),
       ];
       const unsearchedIds = [
-        ...(yield* openRowIdsOf(openApprovals, rows)),
-        ...(yield* openRowIdsOf(openEvents, rows)),
+        ...(yield* rowIdsInStates(openApprovals, rows)),
+        ...(yield* rowIdsInStates(openEvents, rows)),
       ].filter((id) => !searchedIds.has(id));
       if (unsearchedIds.length === 0) {
         return { turnEventIds, rows };
@@ -239,6 +254,36 @@ const copiesWithOpenItemsOf = Effect.fnUntraced(
         copies.push(copy);
       }
     }
+  }
+);
+
+const turnsNamingFinishedApprovalsOf = Effect.fnUntraced(
+  function* turnsNamingFinishedApprovalsOf(
+    rows: readonly ScannedRow[],
+    previewEventIds: readonly string[]
+  ) {
+    const namingRows = yield* scanForIds({
+      ids: yield* rowIdsInStates(finishedApprovals, rows),
+      previewEventIds,
+    });
+    return turnsOf([], namingRows);
+  }
+);
+
+const copiesWithOneStepOfFinishedApprovalsOf = Effect.fnUntraced(
+  function* copiesWithOneStepOfFinishedApprovalsOf(seed: CopySeed) {
+    const plan = yield* copiesWithOpenItemsOf(seed);
+    const namingTurns = yield* turnsNamingFinishedApprovalsOf(
+      plan.rows,
+      seed.previewEventIds
+    );
+    if (namingTurns.every((eventId) => plan.turnEventIds.includes(eventId))) {
+      return plan;
+    }
+    return yield* copiesWithOpenItemsOf({
+      ...seed,
+      sourceTurns: [...seed.sourceTurns, ...namingTurns],
+    });
   }
 );
 
@@ -325,7 +370,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: yield* profileTextsOf(profileEntryIds),
     previewEventIds,
   });
-  const { turnEventIds, rows } = yield* copiesWithOpenItemsOf({
+  const { turnEventIds, rows } = yield* copiesWithOneStepOfFinishedApprovalsOf({
     sourceTurns: yield* sourceTurnsOf({
       noteIds,
       profileEntryIds,
@@ -354,9 +399,9 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     trackerEntryIds,
     scheduleIds,
     cancelledScheduleIds,
-    pendingApprovalIds: yield* openRowIdsOf(openApprovals, rows),
+    pendingApprovalIds: yield* rowIdsInStates(openApprovals, rows),
     pendingEventIds: sorted([
-      ...(yield* openRowIdsOf(openEvents, rows)),
+      ...(yield* rowIdsInStates(openEvents, rows)),
       ...waitingFireEventIds,
     ]),
     turnEventIds,
