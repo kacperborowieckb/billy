@@ -67,7 +67,7 @@ const takeMergeLock = () => {
   return () => rmSync(lock, { recursive: true });
 };
 
-const readGateDecision = (output) => {
+const parseGateDecision = (output) => {
   try {
     return JSON.parse(output.trim().split("\n").at(-1));
   } catch {
@@ -91,7 +91,7 @@ const requireReadyToMerge = (pr, risk) => {
     }
   );
   assert.ifError(gate.error);
-  const decision = readGateDecision(gate.stdout);
+  const decision = parseGateDecision(gate.stdout);
   assert.ok(
     decision,
     `Not merged: the gate tool printed no decision for #${pr} and exited with ${gate.status}`
