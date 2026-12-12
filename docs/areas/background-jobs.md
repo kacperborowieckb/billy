@@ -106,9 +106,9 @@ Each ticket of #768 adds here the rules that it builds.
   - A result of an `untrusted` job: a Stub with the id of the result File and no text. So a later Turn reads the result only when it calls `read_file` on purpose, and that read brings the File text mark of an `untrusted` File.
 - **A failed send** tries again after 5 minutes.
 
-## Accepted changes: Grants
+## Grants
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grant cover in a Job Turn is built ([#909](https://github.com/kacperborowieckb/billy/issues/909), see "No Owner words" above).
+Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). The rules of Grant cover in a Job Turn are in "No Owner words" above.
 
 - **Stays.** A Background Job does not use Stored Scripts. A Revoke does not stop a job.
 

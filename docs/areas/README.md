@@ -4,6 +4,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 
 - A change of behavior updates its area doc in the same PR.
 - Each rule has one place. A rule that a live record also states links to that record.
+- The built status of a rule is in the same place as the rule. [CONTEXT.md](../../CONTEXT.md) and the other area docs link to that place and do not repeat the status. So a PR that builds a rule changes its status in one place.
 - An area doc holds no history. Its short Why section names the main reasons and links to the records. The full reasons stay in the records and in the PRs.
 
 | Area | Doc |
