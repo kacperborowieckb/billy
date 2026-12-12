@@ -12,7 +12,7 @@ import {
   rowsOf,
   tapApprove,
 } from "./forget-test-agent.ts";
-import { say } from "./mcp-approval-flow.ts";
+import { press, say } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./routine-flow.ts";
 import { seedDueScheduledTask } from "./scheduled-task-seed.ts";
 import { ringAlarm, sentTexts } from "./trigger-flow.ts";
@@ -93,6 +93,22 @@ const turnContextsListing = (ownerId: string, line: string) =>
 const storedTexts = async (ownerId: string) => {
   const rows = await everyStoreText(ownerId);
   return rows.join("\n");
+};
+
+const tapNo = async (userId: number, ownerId: string) => {
+  const [proposal] = await rowsOf<{
+    pending_approval_id: string;
+    channel_message_id: string;
+  }>(
+    ownerId,
+    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL"
+  );
+  await press(
+    userId,
+    `choose1:${proposal?.pending_approval_id ?? ""}`,
+    Number(proposal?.channel_message_id)
+  );
+  await waitForPendingProposals(ownerId, 0);
 };
 
 const answerProposal = (ownerId: string, line: string) =>
@@ -186,7 +202,7 @@ describe("Forget of the lines of Proposals", () => {
       await waitForPendingProposals(ownerId, 1);
       scriptModel([{ say: "Sleep well." }]);
       await say(300_847, "good night", fakeTelegram.sent.length);
-      await answerProposal(ownerId, firstLine);
+      await tapNo(300_847, ownerId);
       expect(await turnContextsListing(ownerId, firstLine)).not.toEqual([]);
 
       await forgetNote(300_847, ownerId, noteId);
