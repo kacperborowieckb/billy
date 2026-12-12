@@ -617,19 +617,28 @@ The Owner gets "Sorry, I could not answer that. Please try again in a moment.", 
 
 ## Read alarm analytics
 
-The Cloudflare GraphQL Analytics API (`durableObjectsInvocationsAdaptiveGroups`, filter `type: "alarm"`) shows alarm invocations of the `PersonalAgent` namespace with status `success` and some with status `clientDisconnected`. Analytics counts `clientDisconnected` as an error. For an alarm, it is harmless ([#819](https://github.com/kacperborowieckb/billy/issues/819)). Do not read it as a failed alarm or a failed Turn.
+The Cloudflare GraphQL Analytics API (`durableObjectsInvocationsAdaptiveGroups`, filter `type: "alarm"`) shows alarm invocations of the `PersonalAgent` namespace. Most have status `success`. Some have status `clientDisconnected`, and analytics counts them as errors. For an alarm, this status is harmless ([#819](https://github.com/kacperborowieckb/billy/issues/819)). It is not a failed alarm and not a failed Turn.
 
-**Cause.** The runtime cancels an alarm invocation whose scheduled time is no longer the stored alarm of the object:
+**Cause.** The runtime cancels an alarm invocation when its scheduled time is no longer the stored alarm of the Personal Agent:
 
 1. A request runs on the Personal Agent: an alarm, an RPC, or an HTTP request.
-2. During it, code changes the job queue of the Agents SDK (`schedule` or `cancelSchedule`, for example `queueTurn` or the Schedules store rearm). The SDK then sets the alarm from the queue. A due job that still runs counts as ready, so the alarm moves to now plus 1 ms (`nextAlarmTime` in `agents/dist/lifecycle-*.js`, version 0.33.0). The runtime sends an earlier alarm to the alarm scheduler at once.
-3. The alarm scheduler starts an invocation for that time. It waits, because only one alarm handler runs at a time and the request holds the object.
-4. The request ends. The job is done, and the final rearm moves the alarm to the next real time, or deletes it.
-5. The waiting invocation starts. Its time is not the stored alarm, so the runtime asks the scheduler for the stored time and then ends the invocation with outcome `canceled` and no retry (`ActorSqlite::armAlarmHandler` returns `CancelAlarmHandler`, and `ServiceWorkerGlobalScope::runAlarm` returns `EventOutcome::CANCELED`, in workerd). No JavaScript runs. The alarm at the stored time runs as usual.
+2. During the request, code changes the job queue of the Agents SDK with `schedule` or `cancelSchedule`. Examples are `queueTurn` and the rearm of the Schedules store.
+3. The SDK then sets the alarm from the queue. A one-time job is not single-flight, so it counts as ready while it runs. Thus the alarm moves to now plus 1 ms (`nextAlarmTime` in `agents/dist/lifecycle-*.js`, version 0.33.0).
+4. The runtime sends an earlier alarm to the alarm scheduler at once. The scheduler starts an invocation for that time.
+5. The invocation waits, because only one alarm handler runs at a time and the request holds the Personal Agent.
+6. The request ends. The job is done, so the final rearm moves the alarm to the next real time or deletes it.
+7. The waiting invocation starts. Its time is not the stored alarm. The runtime asks the scheduler for the stored time. Then it ends the invocation with outcome `canceled` and no retry. In workerd, `ActorSqlite::armAlarmHandler` returns `CancelAlarmHandler`, and `ServiceWorkerGlobalScope::runAlarm` returns `EventOutcome::CANCELED`.
+8. No JavaScript runs. The alarm at the stored time runs as usual.
 
-**Evidence** (production, read-only, 2026-12-12, for 2026-12-05 to 2026-12-11): 431 `success` and 124 `clientDisconnected` alarm invocations. Each of the 124 used at most 155 µs of CPU time and at most 194 ms of wall time, so no handler code ran. Each started while a successful alarm, RPC, or HTTP request on the same object ran or within 3 seconds after its end (113 inside an alarm, 11 inside an RPC or HTTP request). The pattern exists since at least 2026-12-05, before Triggers. An example: a 5-minute alarm at 16:07:01 UTC on 2026-12-10 ran for 1.2 s, and a `clientDisconnected` invocation of 23 ms with 34 µs of CPU followed at 16:07:02.
+**Evidence.** These are production reads (read-only, 2026-12-12) for 2026-12-05 to 2026-12-11:
 
-**Read it.** To find real alarm failures, look for other statuses (`scriptThrewException`, `exceededResources`, `internalError`), or a `clientDisconnected` invocation with more than a few milliseconds of CPU time. This query counts alarm invocations by day and status (a token with Account Analytics Read, for example `npx wrangler auth token`):
+- 431 alarm invocations had status `success`, and 124 had status `clientDisconnected`.
+- Each of the 124 used at most 155 µs of CPU time and at most 194 ms of wall time. So no handler code ran.
+- Each of the 124 started while a successful request ran on the same Personal Agent, or less than 3 seconds after its end. For 113, that request was an alarm. For 11, it was an RPC or an HTTP request.
+- The first one in this period was on 2026-12-05, before Triggers.
+- An example from 2026-12-10: an alarm started at 16:07:01 UTC and ran for 1.2 s. At 16:07:02, a `clientDisconnected` invocation followed. It ran for 23 ms and used 34 µs of CPU time.
+
+**Read it.** A real alarm failure has another status: `scriptThrewException`, `exceededResources`, or `internalError`. A `clientDisconnected` invocation with more than a few milliseconds of CPU time also needs a check. This query counts alarm invocations by day and status. It needs a token with Account Analytics Read, for example from `npx wrangler auth token`. It only reads, so it needs no approval.
 
 ```graphql
 {
@@ -661,7 +670,7 @@ The Cloudflare GraphQL Analytics API (`durableObjectsInvocationsAdaptiveGroups`,
 }
 ```
 
-`wallTime` is in microseconds, and `cpuTimeP99` is in microseconds.
+`wallTime` and `cpuTimeP99` are in microseconds.
 
 ## Verify a change
 
