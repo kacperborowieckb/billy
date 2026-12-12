@@ -63,6 +63,13 @@ export const isFakeRoutineMessage = (ownerText: string) =>
 const decodedJsonObject = (text: string | undefined): Record<string, unknown> =>
   text === undefined || text === "" ? {} : JSON.parse(text);
 
+const routinesReadOps = new Set([
+  "list",
+  "describe",
+  "entries",
+  "cannot_compute",
+]);
+
 const routineOpCallOf = (
   op: string,
   listed: Record<string, string>,
@@ -70,7 +77,7 @@ const routineOpCallOf = (
 ) => {
   const routineId = listed["id"] ?? "";
   const version = Number(listed["version"]);
-  if (op === "entries" || op === "cannot_compute") {
+  if (routinesReadOps.has(op)) {
     return toolCall("routines", { op, routineId, ...values });
   }
   if (op === "query") {
