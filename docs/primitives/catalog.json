@@ -1178,6 +1178,7 @@
       "purpose": [
         "The Eval runner.",
         "pnpm control eval runs each Eval Case k times against the real model through AI Gateway and reports pass^k, the failed checks, and the tokens of the agent and the judge.",
+        "It writes a run log (.scratch/eval/<start time>.jsonl) with the exchanges, tool calls, Script reads, and MCP calls of each Owner in each run, so a failed run can be read without a second paid run.",
         "Each run uses a new Owner in the real Worker under the wrangler test harness, with temporary storage and a fake Telegram API.",
         "The eval Worker entry (apps/agent/eval) is the real Edge and Personal Agent plus seed, observation, judge, and review routes behind the Operator token; the deployed Worker does not include it.",
         "The eval Worker gives the Personal Agent a fake WebSearch with fixed results by topic and a fake page reader, so no Eval sends a real search or page read.",

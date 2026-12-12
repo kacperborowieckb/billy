@@ -1,4 +1,4 @@
-import { Console, Data, Effect, Option } from "effect";
+import { Console, Data, DateTime, Effect, Option } from "effect";
 
 import { startLocalFakes } from "../local-fakes.ts";
 import { localValue } from "../local-values.ts";
@@ -9,6 +9,7 @@ import type { FakeTelegramApi } from "./eval-telegram.ts";
 import { startLocalEvalAgent } from "./local-eval-agent.ts";
 import type { ModelAccess } from "./local-eval-agent.ts";
 import { casePassed, runEvalCase } from "./run-eval.ts";
+import { writeRunLog } from "./run-log.ts";
 
 export class ModelAccessMissing extends Data.TaggedError("ModelAccessMissing")<{
   readonly names: readonly string[];
@@ -63,11 +64,13 @@ export const runEvalCommand = Effect.fnUntraced(function* runEvalCommand({
   readonly k: number;
   readonly names: readonly string[];
 }) {
+  const startedAt = yield* DateTime.now;
   const cases = yield* loadEvalCases({ names });
   const model = yield* realModelAccess;
   yield* Console.log(renderEvalPlan(cases, k));
   const telegram = yield* startLocalFakes();
   const results = yield* runEval({ cases, k, telegram, model });
   yield* Console.log(renderEvalReport(results, k));
+  yield* Console.log(yield* writeRunLog(results, startedAt));
   return results.every(casePassed);
 }, Effect.scoped);
