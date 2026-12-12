@@ -39,6 +39,7 @@ import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
+import { fakePageReadMessage, fakePageReadPrefix } from "./fake-page-read.ts";
 import { fakeFactMessage, isFakeFactMessage } from "./fake-profile.ts";
 import {
   fakeNoteProposalMessage,
@@ -93,6 +94,18 @@ import {
 } from "./mcp-flow/fake-notion-model.ts";
 
 export const fakeReplyPrefix = "You said: ";
+
+const isFakeOutsideRead = (request: string) =>
+  request.startsWith(fakeWebSearchPrefix) ||
+  request.startsWith(fakePageReadPrefix);
+
+const fakeOutsideReadMessage = (
+  request: string,
+  toolResult: string | undefined
+) =>
+  request.startsWith(fakeWebSearchPrefix)
+    ? fakeWebSearchMessage(request, toolResult)
+    : fakePageReadMessage(request, toolResult);
 
 const fakeScheduledTaskTurnMessage = (
   prompt: string,
@@ -297,8 +310,8 @@ export const fakeAssistantMessage = (
   if (isFakeCancelOrUndo(request)) {
     return fakeCancelOrUndoMessage(request, toolResult, systemText);
   }
-  if (request.startsWith(fakeWebSearchPrefix)) {
-    return fakeWebSearchMessage(request, toolResult);
+  if (isFakeOutsideRead(request)) {
+    return fakeOutsideReadMessage(request, toolResult);
   }
   if (isFakeRoutineRecallOrForget(request)) {
     return fakeRoutineRecallOrForgetMessage(request, toolResult, systemText);

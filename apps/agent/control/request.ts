@@ -124,6 +124,7 @@ export const requestReply = ({
   pairPhone = false,
   pairPhonePage,
   expireApprovals,
+  remoteBrowser = false,
   costLimit,
   failures = false,
   traces = false,
@@ -148,6 +149,7 @@ export const requestReply = ({
   readonly pairPhone?: boolean;
   readonly pairPhonePage?: string | undefined;
   readonly expireApprovals?: boolean;
+  readonly remoteBrowser?: boolean;
   readonly costLimit?: string | undefined;
   readonly failures?: boolean;
   readonly traces?: boolean;
@@ -182,9 +184,10 @@ export const requestReply = ({
       },
       secrets,
       transcriptionUrl: fakes.transcriptionUrl,
+      remoteBrowser,
     });
     const lines: string[] = [
-      `Local Worker: ${url.origin} (temporary storage, fake Telegram, fake model)`,
+      `Local Worker: ${url.origin} (temporary storage, fake Telegram, fake model${remoteBrowser ? ", remote Browser Run" : ""})`,
     ];
 
     const owner = yield* addOwner({
