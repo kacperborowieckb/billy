@@ -2,10 +2,14 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { HandedOutRecords } from "../src/code-mode/handed-out-records.ts";
 import { scriptReadTargetOf } from "../src/code-mode/script-read-target.ts";
 import { ScriptRunner } from "../src/code-mode/script-runner.ts";
 import type { ScriptRun } from "../src/code-mode/script-runner.ts";
-import { sourceSnapshotOf } from "../src/code-mode/source-snapshot.ts";
+import {
+  SourceSnapshot,
+  sourceSnapshotOf,
+} from "../src/code-mode/source-snapshot.ts";
 
 const limits = {
   cpuMs: 50,
@@ -39,7 +43,7 @@ const snapshotOf = (today: string, timeZone: string, noteText: string) => ({
 const monday = snapshotOf("2026-12-07", "Europe/Warsaw", "first");
 const tuesday = snapshotOf("2026-12-08", "America/New_York", "second");
 
-const runInAgent = (runs: readonly ScriptRun[]) => {
+const runInAgent = (runs: readonly Omit<ScriptRun, "handedOut">[]) => {
   const agent = env.PERSONAL_AGENT.get(
     env.PERSONAL_AGENT.idFromName(crypto.randomUUID())
   );
@@ -47,7 +51,11 @@ const runInAgent = (runs: readonly ScriptRun[]) => {
     Effect.runPromise(
       ScriptRunner.pipe(
         Effect.flatMap((runner) =>
-          Effect.forEach(runs, (run) => Effect.result(runner.run(run)))
+          Effect.forEach(runs, (run) =>
+            Effect.result(
+              runner.run({ ...run, handedOut: new HandedOutRecords() })
+            )
+          )
         ),
         Effect.provide(
           ScriptRunner.layer(() => ({
@@ -187,5 +195,33 @@ describe("api.call of a Script", () => {
       outcomeWith({ status: "needs_owner" }),
       { _tag: "Failure", failure: { kind: "timed_out" } },
     ]);
+  });
+});
+
+describe("the read binding", () => {
+  it("records a Tracker when it gives the Script its entries or day states", () => {
+    const handedOut = new HandedOutRecords();
+    const binding = new SourceSnapshot(
+      {
+        ...monday.rows,
+        notes: null,
+        trackers: [
+          {
+            id: "tracker-sleep",
+            name: "Sleep",
+            version: 1,
+            fields: [],
+            startedOn: null,
+            dayMeaning: "",
+            trustLevel: "owner",
+          },
+        ],
+      },
+      handedOut
+    );
+
+    binding.dayStates("tracker-sleep");
+
+    expect(handedOut.ids()).toStrictEqual(["tracker-sleep"]);
   });
 });

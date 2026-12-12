@@ -270,20 +270,14 @@ const recordIdsOf = ({ rowIds }: FrozenSources) => [
   ...rowIds.files,
 ];
 
-const recordFileTextReads = (
-  services: RunScriptServices,
-  { frozen, eventId }: FrozenRun
-) =>
-  services.stores.files
-    .recordTextReadsOfRecords(recordIdsOf(frozen), eventId)
-    .pipe(Effect.orDie);
-
 const runFrozen = Effect.fnUntraced(function* runFrozen(
   services: RunScriptServices,
   run: FrozenRun
 ) {
   const { call, toolCallId, eventId, frozen, days } = run;
-  yield* recordFileTextReads(services, run);
+  yield* services.stores.files
+    .recordTextReadsOfRecords(recordIdsOf(frozen), eventId)
+    .pipe(Effect.orDie);
   yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
   const reading = yield* scriptReadingOfRun({
     scriptCallId: toolCallId,
@@ -314,10 +308,12 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
       Effect.flatMap(
         declaredOutcomeOf(frozen, services.limits.maxIntentsPerRun)
       ),
+      Effect.ensuring(
+        Effect.suspend(() => services.recordRunReads(handedOut.ids(), eventId))
+      ),
       Effect.result
     );
   const runMillis = (yield* Clock.currentTimeMillis) - startedAt;
-  yield* services.recordRunReads(handedOut.ids(), eventId);
   const outcome = ran._tag === "Success" ? ran.success : undefined;
   const failure = ran._tag === "Failure" ? ran.failure : undefined;
   const taint = taintOf(frozen, reading);

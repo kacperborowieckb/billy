@@ -115,12 +115,13 @@ export class SourceSnapshot extends RpcTarget {
     this.#handedOut = handedOut;
   }
 
-  #declaredTracker(trackerId: string) {
+  #handedOutTracker(trackerId: string) {
     if (!this.#rows.trackers.some(({ id }) => id === trackerId)) {
       throw new Error(
         `Tracker ${trackerId} is not in the declared sources of this Script.`
       );
     }
+    this.#handedOut.addId(trackerId);
   }
 
   trackers(): readonly SnapshotTracker[] {
@@ -128,7 +129,7 @@ export class SourceSnapshot extends RpcTarget {
   }
 
   entries(trackerId: string, range?: DayRange): readonly SnapshotEntry[] {
-    this.#declaredTracker(trackerId);
+    this.#handedOutTracker(trackerId);
     return this.#handedOut.add(
       this.#rows.entries.filter(
         (entry) => entry.trackerId === trackerId && isInRange(entry.day, range)
@@ -137,7 +138,7 @@ export class SourceSnapshot extends RpcTarget {
   }
 
   dayStates(trackerId: string, range?: DayRange): readonly SnapshotDayState[] {
-    this.#declaredTracker(trackerId);
+    this.#handedOutTracker(trackerId);
     return this.#rows.dayStates.filter(
       (state) => state.trackerId === trackerId && isInRange(state.day, range)
     );

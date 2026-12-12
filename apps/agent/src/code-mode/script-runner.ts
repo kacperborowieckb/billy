@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
-import { HandedOutRecords } from "./handed-out-records.ts";
+import type { HandedOutRecords } from "./handed-out-records.ts";
 import { NoDataSchema } from "./no-data.ts";
 import { failureKindOfMessage, ScriptFailed } from "./script-failure.ts";
 import type { SnapshotRows } from "./source-snapshot.ts";
@@ -60,7 +60,7 @@ export interface ScriptRun {
   readonly limits: ScriptLimits;
   readonly stableId?: string;
   readonly reads?: ScriptReads;
-  readonly handedOut?: HandedOutRecords;
+  readonly handedOut: HandedOutRecords;
 }
 
 export interface ScriptSandbox {
@@ -147,10 +147,7 @@ const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
   ).getEntrypoint() as unknown as ScriptEntrypoint;
   const { rows, today, timeZone, readResult, fire } = run.snapshot;
   return entrypoint.run({
-    sourceSnapshot: sandbox.sourceSnapshotOf(
-      rows,
-      run.handedOut ?? new HandedOutRecords()
-    ),
+    sourceSnapshot: sandbox.sourceSnapshotOf(rows, run.handedOut),
     today,
     timeZone,
     readResult,
