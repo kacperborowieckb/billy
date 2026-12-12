@@ -168,6 +168,10 @@ const applicationTables: readonly StorageEntry[] = [
     forget: deleteRows("event_id", "text", "file_id"),
     export: exportRows,
   }),
+  bookkeeping(
+    "display_transcript_revision",
+    "The id of the last Forget that deleted Display transcript items, so a Device clears its cached items"
+  ),
   personalAgentTable("owner_channel_conversations", {
     scope: perOwnerObject,
     content: noOwnerContent("The channel, the chat id, and message ids"),

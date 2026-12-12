@@ -2,6 +2,7 @@ import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import {
   transcriptPageSize,
   TranscriptCursorSchema,
+  TranscriptRevisionSchema,
 } from "@repo/contracts/transcript";
 import type {
   PageRead,
@@ -15,7 +16,10 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { OwnerMessage } from "../event.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { displayTranscriptItems } from "./display-transcript-schema.ts";
+import {
+  displayTranscriptItems,
+  displayTranscriptRevision,
+} from "./display-transcript-schema.ts";
 import {
   approvalsText,
   items,
@@ -78,6 +82,37 @@ export const inTranscriptTurn =
     effect.pipe(
       Effect.provideService(TranscriptTurnEvent, Option.some(eventId))
     );
+
+const revisionSlot = 0;
+
+const raiseTranscriptRevision = (
+  database: AgentStorage["Service"]["database"],
+  revision: string
+) =>
+  Effect.flatMap(DateTime.now, (now) =>
+    database
+      .insert(displayTranscriptRevision)
+      .values({
+        slot: revisionSlot,
+        revision,
+        raisedAt: DateTime.formatIso(now),
+      })
+      .onConflictDoUpdate({
+        target: displayTranscriptRevision.slot,
+        set: { revision, raisedAt: DateTime.formatIso(now) },
+      })
+  );
+
+export const raiseRevisionWhenItemsDeleted = (
+  database: AgentStorage["Service"]["database"],
+  revision: string,
+  deletions: readonly { readonly store: string; readonly rows: number }[]
+) =>
+  deletions.some(
+    ({ store, rows }) => store === "display_transcript_items" && rows > 0
+  )
+    ? raiseTranscriptRevision(database, revision)
+    : Effect.void;
 
 export interface TranscriptPage {
   readonly items: readonly TranscriptItem[];
@@ -357,8 +392,22 @@ const makeDisplayTranscript = Effect.gen(
         )
       );
 
+    const revision = database
+      .select({ revision: displayTranscriptRevision.revision })
+      .from(displayTranscriptRevision)
+      .where(eq(displayTranscriptRevision.slot, revisionSlot))
+      .pipe(
+        Effect.map((rows) =>
+          Option.map(
+            Option.fromUndefinedOr(rows.at(0)),
+            ({ revision: raised }) => TranscriptRevisionSchema.make(raised)
+          )
+        )
+      );
+
     return {
       newestCursor,
+      revision,
       appendOwnerText,
       appendBillyText,
       appendBillyReaction,

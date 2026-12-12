@@ -50,7 +50,7 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
     yield* cancelQueuedSendOfPress(event);
   }
   if (storedOwnerMessage) {
-    yield* transcriptChanged(sockets);
+    yield* transcriptChanged({ transcript, sockets });
   }
   return storedOwnerMessage;
 });

@@ -57,3 +57,15 @@ export const displayTranscriptItems = sqliteTable(
     ),
   ]
 );
+
+export const displayTranscriptRevision = sqliteTable(
+  "display_transcript_revision",
+  {
+    slot: integer("slot").primaryKey(),
+    revision: text("revision").notNull(),
+    raisedAt: text("raised_at").notNull(),
+  },
+  (table) => [
+    check("display_transcript_revision_one_row", sql`${table.slot} = 0`),
+  ]
+);

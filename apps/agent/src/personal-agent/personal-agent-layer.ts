@@ -111,7 +111,14 @@ export const personalAgentLayer = (
   );
   const forgetExecutor = ForgetExecutor.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(journal, schedules, forgetPlans, forgetSteppedLayer)
+      Layer.mergeAll(
+        journal,
+        schedules,
+        forgetPlans,
+        forgetSteppedLayer,
+        DisplayTranscript.layer,
+        DeviceSockets.layer(notifyDevices)
+      )
     )
   );
   return Layer.mergeAll(

@@ -43,7 +43,7 @@ const storedThenSynced = (
   channelMessageIdOf: (item: TranscriptItem) => string
 ) =>
   append.pipe(
-    Effect.tap(() => transcriptChanged(sinks.sockets)),
+    Effect.tap(() => transcriptChanged(sinks)),
     Effect.map((item): Delivery => ({
       _tag: "Confirmed",
       channelMessageId: channelMessageIdOf(item),
@@ -89,7 +89,7 @@ const storedApprovalMessage = (
       message.approvals.map(requestedApprovalOf)
     )
     .pipe(
-      Effect.tap(() => transcriptChanged(sinks.sockets)),
+      Effect.tap(() => transcriptChanged(sinks)),
       Effect.map(({ textItem, approvalsItem }): ApprovalDelivery => ({
         _tag: "Confirmed",
         channelMessageId: approvalsItem.itemId,
@@ -118,7 +118,7 @@ const confirmedEdit = <E>(
       Option.match({
         onNone: () => Effect.succeed<Delivery>(notEdited),
         onSome: () =>
-          transcriptChanged(sinks.sockets).pipe(
+          transcriptChanged(sinks).pipe(
             Effect.as<Delivery>({ _tag: "Confirmed", channelMessageId })
           ),
       })

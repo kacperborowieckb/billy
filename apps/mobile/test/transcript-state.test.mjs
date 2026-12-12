@@ -6,6 +6,10 @@ import { clientMessageIdOf } from "@repo/contracts/transcript";
 import { separatorText } from "../src/chat/separator-text.ts";
 import { idleSync, syncDone, syncWanted } from "../src/chat/sync-gate.ts";
 import {
+  isPageOfReplacedTranscript,
+  withTranscriptRevision,
+} from "../src/chat/transcript-revision.ts";
+import {
   answersTyping,
   chatEntriesOf,
   emptyTranscript,
@@ -253,6 +257,86 @@ test("the Telegram start line shows unless the Personal Agent says the Owner has
       emptyTranscript,
       connected({ earlierMessagesInTelegram: false })
     ).earlierMessagesInTelegram,
+    false
+  );
+});
+
+test("a new transcript revision drops the shown items, so the next sync reads the newest page again", () => {
+  const shown = withPendingMessage(
+    withPage(
+      emptyTranscript,
+      page(
+        { _tag: "ReadNewest" },
+        [billyText(3, "forget preview"), billyText(4, "done")],
+        true
+      )
+    ),
+    { clientMessageId: "c1", text: "still waiting" }
+  );
+
+  const replaced = withConnectionOpened(
+    shown,
+    connected({ transcriptRevision: "forget-1" })
+  );
+
+  assert.deepEqual(replaced.items, []);
+  assert.equal(replaced.hasOlder, undefined);
+  assert.equal(replaced.transcriptRevision, "forget-1");
+  assert.deepEqual(replaced.pending, shown.pending);
+  assert.deepEqual(syncRead(replaced), { _tag: "ReadNewest" });
+  assert.equal(
+    withConnectionOpened(
+      replaced,
+      connected({ transcriptRevision: "forget-1" })
+    ).transcriptRevision,
+    "forget-1"
+  );
+  const reread = withPage(
+    replaced,
+    page({ _tag: "ReadNewest" }, [billyText(4, "done")], false)
+  );
+  assert.deepEqual(
+    withTranscriptRevision(reread, "forget-1").items,
+    reread.items
+  );
+  assert.equal(withTranscriptRevision(reread, "forget-2").items.length, 0);
+});
+
+test("a Personal Agent without a transcript revision keeps the shown items", () => {
+  const shown = withPage(
+    emptyTranscript,
+    page({ _tag: "ReadNewest" }, [billyText(3, "c")], true)
+  );
+
+  assert.deepEqual(withConnectionOpened(shown, connected()).items, shown.items);
+  assert.deepEqual(withTranscriptRevision(shown, undefined).items, shown.items);
+});
+
+test("a page read before the transcript was replaced is not shown", () => {
+  const replaced = withTranscriptRevision(
+    withPage(
+      emptyTranscript,
+      page({ _tag: "ReadNewest" }, [billyText(3, "c")], true)
+    ),
+    "forget-1"
+  );
+  const staleAfter = page(
+    { _tag: "ReadAfter", cursor: 3 },
+    [billyText(4, "d")],
+    false
+  );
+  const staleBefore = page(
+    { _tag: "ReadBefore", cursor: 3 },
+    [billyText(2, "b")],
+    false
+  );
+  const newest = page({ _tag: "ReadNewest" }, [billyText(4, "d")], false);
+
+  assert.equal(isPageOfReplacedTranscript(replaced, staleAfter), true);
+  assert.equal(isPageOfReplacedTranscript(replaced, staleBefore), true);
+  assert.equal(isPageOfReplacedTranscript(replaced, newest), false);
+  assert.equal(
+    isPageOfReplacedTranscript(withPage(replaced, newest), staleAfter),
     false
   );
 });

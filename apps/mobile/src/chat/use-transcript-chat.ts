@@ -20,6 +20,7 @@ import {
 } from "./approval-state";
 import type { ApprovalPresses, NewPress, PressAction } from "./approval-state";
 import { removeStoredFiles } from "./attachment-store";
+import { startCursorOf, transcriptOfCache } from "./cached-transcript";
 import type { ReplyTarget } from "./messages";
 import { droppedStoredNames } from "./pending-messages";
 import type { PhoneCache } from "./phone-cache";
@@ -32,6 +33,11 @@ import {
 import { idleSync, syncDone, syncWanted } from "./sync-gate";
 import type { SyncGate } from "./sync-gate";
 import {
+  isPageOfReplacedTranscript,
+  replacedRevisionOf,
+  withTranscriptRevision,
+} from "./transcript-revision";
+import {
   emptyTranscript,
   followUpRead,
   isSyncRead,
@@ -41,8 +47,6 @@ import {
   samePending,
   sendTextFrameOf,
   syncRead,
-  transcriptOfCache,
-  startCursorOf,
   unsentTexts,
   withConnectionOpened,
   withOlderRead,
@@ -114,6 +118,10 @@ export const useTranscriptChat = (
   }, [cache, readMarker.start]);
 
   const keepInCache = (before: TranscriptState, after: TranscriptState) => {
+    const replacedRevision = replacedRevisionOf(before, after);
+    if (replacedRevision !== undefined) {
+      cache?.replaceTranscript(replacedRevision);
+    }
     if (!samePending(before.pending, after.pending)) {
       cache?.keepOutbox(after.pending);
     }
@@ -195,12 +203,7 @@ export const useTranscriptChat = (
     }
   };
 
-  const continueSync = (page: PageFrame) => {
-    const next = followUpRead(page);
-    if (next !== undefined) {
-      sendSyncRead(next);
-      return;
-    }
+  const endSync = () => {
     const { gate, sendsAgain } = syncDone(syncGate.current);
     syncGate.current = gate;
     if (sendsAgain) {
@@ -212,7 +215,22 @@ export const useTranscriptChat = (
     );
   };
 
+  const continueSync = (page: PageFrame) => {
+    const next = followUpRead(page);
+    if (next === undefined) {
+      endSync();
+      return;
+    }
+    sendSyncRead(next);
+  };
+
   const takePage = (page: PageFrame) => {
+    if (isPageOfReplacedTranscript(current.current, page)) {
+      if (isSyncRead(page.read)) {
+        endSync();
+      }
+      return;
+    }
     const billyWrote = newBillyTexts(current.current, page).at(-1);
     cache?.keepItems(page.items);
     update((transcript) => withPage(transcript, page));
@@ -237,6 +255,9 @@ export const useTranscriptChat = (
         break;
       }
       case "TranscriptChanged": {
+        update((transcript) =>
+          withTranscriptRevision(transcript, frame.transcriptRevision)
+        );
         requestSync();
         screenData.view.readProgress();
         break;

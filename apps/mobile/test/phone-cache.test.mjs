@@ -5,6 +5,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { clientMessageIdOf } from "@repo/contracts/transcript";
 
+import { transcriptOfCache } from "../src/chat/cached-transcript.ts";
 import {
   cacheWindowMillis,
   clearPhoneCache,
@@ -13,7 +14,6 @@ import {
 import {
   olderRead,
   syncRead,
-  transcriptOfCache,
   unsentTexts,
   withPage,
   withPendingMessage,
@@ -277,6 +277,39 @@ test("an app-only Owner sees no Telegram line at the start also offline after a 
 
   assert.equal(transcript.hasOlder, false);
   assert.equal(transcript.earlierMessagesInTelegram, false);
+});
+
+test("a new transcript revision replaces the cached items and keeps the outbox and the read cursor", async () => {
+  const open = phone();
+  const cache = await open("device-1");
+  const clientMessageId = clientMessageIdOf(
+    now.getTime(),
+    new Uint8Array(10).fill(9)
+  );
+  cache.keepItems([billyText(1, daysAgo(2)), billyText(2, daysAgo(1))]);
+  cache.keepTranscriptStart(1);
+  cache.keepReadCursor(2);
+  cache.keepOutbox(
+    withPendingMessage(transcriptOfCache(cache.opened.transcript), {
+      clientMessageId,
+      text: "sent offline",
+    }).pending
+  );
+  cache.replaceTranscript("forget-1");
+  cache.keepItems([billyText(2, daysAgo(1))]);
+  await writesDone();
+
+  const reopened = await open("device-1");
+  const transcript = transcriptOfCache(reopened.opened.transcript);
+
+  assert.deepEqual(transcript.items, [billyText(2, daysAgo(1))]);
+  assert.equal(transcript.hasOlder, true);
+  assert.equal(transcript.transcriptRevision, "forget-1");
+  assert.equal(reopened.opened.readCursor, 2);
+  assert.deepEqual(
+    transcript.pending.map(({ clientMessageId: id }) => id),
+    [clientMessageId]
+  );
 });
 
 test("a cache of another Device is cleared", async () => {

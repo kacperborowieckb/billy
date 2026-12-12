@@ -50,7 +50,7 @@ const storedThenSynced = (
   record: Effect.Effect<unknown, unknown>
 ) =>
   record.pipe(
-    Effect.andThen(transcriptChanged(sinks.sockets)),
+    Effect.andThen(transcriptChanged(sinks)),
     Effect.catchCause((cause) =>
       Effect.logError(
         "A confirmed send was not stored in the Display transcript",
@@ -81,7 +81,7 @@ export const recordedInTranscript =
               : {}),
           })
           .pipe(
-            Effect.tap(() => transcriptChanged(sinks.sockets)),
+            Effect.tap(() => transcriptChanged(sinks)),
             Effect.map(({ itemId }) => withAppCopy(delivery, itemId)),
             Effect.catchCause((cause) =>
               Effect.logError(
@@ -130,7 +130,7 @@ export const recordedInTranscript =
           ? transcript
               .appendBillyApprovals(adapter.name, { text: "" }, approvals)
               .pipe(
-                Effect.tap(() => transcriptChanged(sinks.sockets)),
+                Effect.tap(() => transcriptChanged(sinks)),
                 Effect.map(({ approvalsItem }): ApprovalDelivery => ({
                   ...delivery,
                   copy: {
