@@ -123,10 +123,10 @@ This doc holds only the rules that are true in code. They come from a watch over
 - The Source Connection of a page fire is the host of the frozen URL, not of the final URL after a redirect.
 - A page watch reads the whole page each hour. A Script that matches text that is not the value (for example a price in an ad) can fire on it.
 
-## Accepted changes: Stored Scripts and Grants
+## Stored Scripts and Grants
 
-Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md). Grants in a Trigger Turn are built ([#909](https://github.com/kacperborowieckb/billy/issues/909)), and a fire can start a Stored Script ([Fire](#fire), [#914](https://github.com/kacperborowieckb/billy/issues/914)). The other rules are not built; the tickets of [#906](https://github.com/kacperborowieckb/billy/issues/906) build them and move each rule to the sections above.
+Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effects.md) and built in [#909](https://github.com/kacperborowieckb/billy/issues/909), [#913](https://github.com/kacperborowieckb/billy/issues/913), and [#914](https://github.com/kacperborowieckb/billy/issues/914). A fire that starts a Stored Script is in [Fire](#fire).
 
-- **Shared frozen-version model** (built for Stored Scripts in [#913](https://github.com/kacperborowieckb/billy/issues/913)). A Stored Script version uses the frozen read of a Trigger version, its dry run, and its condition Script runner, and the gate of a run takes the frozen version as a seam of the Call Runner ([Code mode](code-mode.md#stored-scripts)).
-- **Grants in a Trigger Turn** (built). A call that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and its `Adds in 20 s` line is in the Receipt under the Trigger message ([Approvals and trust](approvals-and-trust.md#grants)). Text that the watched source wrote is model text, so a call with it stays a Proposal.
+- **Shared frozen-version model.** A Stored Script version uses the frozen read of a Trigger version, its dry run, and its condition Script runner, and the gate of a run takes the frozen version as a seam of the Call Runner ([Code mode](code-mode.md#stored-scripts)).
+- **Grants in a Trigger Turn.** A call that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and its `Adds in 20 s` line is in the Receipt under the Trigger message ([Approvals and trust](approvals-and-trust.md#grants)). Text that the watched source wrote is model text, so a call with it stays a Proposal.
 - **The card stays a Resource Grant.** It confines what the Trigger reads and does, and it gives no Standing Permission.
