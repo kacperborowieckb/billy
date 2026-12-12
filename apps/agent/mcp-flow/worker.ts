@@ -13,7 +13,6 @@ import type { FlowMcpHub } from "./flow-mcp-hub.ts";
 import { flowPersonalAgentFor } from "./flow-personal-agent.ts";
 
 export { BackgroundJob } from "../src/background-job/background-job-workflow.ts";
-export { SourceSnapshot } from "../src/code-mode/source-snapshot.ts";
 export { FlowMcpHub as McpHub } from "./flow-mcp-hub.ts";
 export { FlowPersonalAgent as PersonalAgent } from "./flow-personal-agent.ts";
 

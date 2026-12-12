@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { scriptReadTargetOf } from "../src/code-mode/script-read-target.ts";
 import { ScriptRunner } from "../src/code-mode/script-runner.ts";
 import type { ScriptRun } from "../src/code-mode/script-runner.ts";
-import { sourceSnapshotBindingOf } from "../src/code-mode/source-snapshot.ts";
+import { sourceSnapshotOf } from "../src/code-mode/source-snapshot.ts";
 
 const limits = {
   cpuMs: 50,
@@ -43,7 +43,7 @@ const runInAgent = (runs: readonly ScriptRun[]) => {
   const agent = env.PERSONAL_AGENT.get(
     env.PERSONAL_AGENT.idFromName(crypto.randomUUID())
   );
-  return runInDurableObject(agent, (_instance, state) =>
+  return runInDurableObject(agent, () =>
     Effect.runPromise(
       ScriptRunner.pipe(
         Effect.flatMap((runner) =>
@@ -52,7 +52,7 @@ const runInAgent = (runs: readonly ScriptRun[]) => {
         Effect.provide(
           ScriptRunner.layer(() => ({
             loader: env.SCRIPT_LOADER,
-            sourceSnapshotOf: sourceSnapshotBindingOf(state.exports),
+            sourceSnapshotOf,
             readTargetOf: scriptReadTargetOf,
           }))
         )

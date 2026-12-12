@@ -1,10 +1,11 @@
-import { WorkerEntrypoint } from "cloudflare:workers";
+import { RpcTarget } from "cloudflare:workers";
 
 import type { FileKind } from "../file/file.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { DayStateName } from "../routine/routine-days.ts";
 import type { RecordState } from "../routine/routine-values.ts";
 import type { TrackerField } from "../routine/tracker-fields.ts";
+import type { HandedOutRecords } from "./handed-out-records.ts";
 import { matchesWholeWords } from "./word-search.ts";
 
 export interface SnapshotTracker {
@@ -104,9 +105,18 @@ const declared = <Row>(rows: readonly Row[] | null, source: string) => {
   return rows;
 };
 
-export class SourceSnapshot extends WorkerEntrypoint<Env, SnapshotRows> {
-  private declaredTracker(trackerId: string) {
-    if (!this.ctx.props.trackers.some(({ id }) => id === trackerId)) {
+export class SourceSnapshot extends RpcTarget {
+  readonly #rows: SnapshotRows;
+  readonly #handedOut: HandedOutRecords;
+
+  constructor(rows: SnapshotRows, handedOut: HandedOutRecords) {
+    super();
+    this.#rows = rows;
+    this.#handedOut = handedOut;
+  }
+
+  #declaredTracker(trackerId: string) {
+    if (!this.#rows.trackers.some(({ id }) => id === trackerId)) {
       throw new Error(
         `Tracker ${trackerId} is not in the declared sources of this Script.`
       );
@@ -114,37 +124,43 @@ export class SourceSnapshot extends WorkerEntrypoint<Env, SnapshotRows> {
   }
 
   trackers(): readonly SnapshotTracker[] {
-    return this.ctx.props.trackers;
+    return this.#handedOut.add(this.#rows.trackers);
   }
 
   entries(trackerId: string, range?: DayRange): readonly SnapshotEntry[] {
-    this.declaredTracker(trackerId);
-    return this.ctx.props.entries.filter(
-      (entry) => entry.trackerId === trackerId && isInRange(entry.day, range)
+    this.#declaredTracker(trackerId);
+    return this.#handedOut.add(
+      this.#rows.entries.filter(
+        (entry) => entry.trackerId === trackerId && isInRange(entry.day, range)
+      )
     );
   }
 
   dayStates(trackerId: string, range?: DayRange): readonly SnapshotDayState[] {
-    this.declaredTracker(trackerId);
-    return this.ctx.props.dayStates.filter(
+    this.#declaredTracker(trackerId);
+    return this.#rows.dayStates.filter(
       (state) => state.trackerId === trackerId && isInRange(state.day, range)
     );
   }
 
   notes(filter?: TextFilter): readonly SnapshotNote[] {
-    return declared(this.ctx.props.notes, "notes").filter((note) =>
-      matchesTextFilter(note, filter)
+    return this.#handedOut.add(
+      declared(this.#rows.notes, "notes").filter((note) =>
+        matchesTextFilter(note, filter)
+      )
     );
   }
 
   fileExtracts(filter?: TextFilter): readonly SnapshotFileExtract[] {
-    return declared(this.ctx.props.fileExtracts, "fileExtracts").filter(
-      (extract) => matchesTextFilter(extract, filter)
+    return this.#handedOut.add(
+      declared(this.#rows.fileExtracts, "fileExtracts").filter((extract) =>
+        matchesTextFilter(extract, filter)
+      )
     );
   }
 
   journal(filter?: JournalFilter): readonly SnapshotJournalEntry[] {
-    return declared(this.ctx.props.journal, "journal").filter(
+    return declared(this.#rows.journal, "journal").filter(
       (entry) =>
         isInRange(entry.day, filter) &&
         (filter?.kinds === undefined || filter.kinds.includes(entry.kind))
@@ -152,14 +168,7 @@ export class SourceSnapshot extends WorkerEntrypoint<Env, SnapshotRows> {
   }
 }
 
-interface SourceSnapshotLoopback {
-  readonly SourceSnapshot: (options: {
-    readonly props: SnapshotRows;
-  }) => Fetcher;
-}
-
-export const sourceSnapshotBindingOf =
-  (exports: Cloudflare.Exports) => (rows: SnapshotRows) =>
-    (exports as unknown as SourceSnapshotLoopback).SourceSnapshot({
-      props: rows,
-    });
+export const sourceSnapshotOf = (
+  rows: SnapshotRows,
+  handedOut: HandedOutRecords
+) => new SourceSnapshot(rows, handedOut);

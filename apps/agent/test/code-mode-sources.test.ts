@@ -320,7 +320,7 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
   });
 
   it("is forgotten with the Note also in the Intents of the Turn that read it", async () => {
-    const userId = 7457;
+    const userId = 7458;
     const ownerId = await ownerInWarsaw(userId);
     await captureTwoNotes(userId);
     const flossId = await noteIdOf(ownerId, "Buy Dental floss");
@@ -349,6 +349,27 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
     const stored = await storedTextOf(ownerId);
     expect(stored).not.toContain(flossId);
     expect(stored).not.toContain("Buy Dental floss");
+  });
+
+  it("records the Notes that a failed run got, and no other Note", async () => {
+    const userId = 7457;
+    const ownerId = await ownerInWarsaw(userId);
+    await captureTwoNotes(userId);
+    await ask(userId, "when is the dentist?", [
+      runScriptCall(
+        { notes: true },
+        `async function run(api) { const [note] = await api.notes({ search: "dentist" }); throw new Error(note.text); }`
+      ),
+      { say: "I could not compute it." },
+    ]);
+    const readIds = await sqlIn<{ record_id: string }>(
+      ownerId,
+      "SELECT record_id FROM script_run_reads"
+    );
+
+    expect(readIds).toStrictEqual([
+      { record_id: await noteIdOf(ownerId, "Dentist on Tuesday") },
+    ]);
   });
 
   it("is forgotten with the Note: the Turn that read it keeps no copy", async () => {
@@ -383,6 +404,13 @@ describe("a Script over Notes and the Journal", multiTurnTimeout, () => {
         flossId
       )
     ).toStrictEqual([{ event_id: run?.event_id }]);
+    expect(
+      await sqlIn(
+        ownerId,
+        "SELECT * FROM script_run_reads WHERE record_id = ?",
+        await noteIdOf(ownerId, "Dentist on Tuesday")
+      )
+    ).toStrictEqual([]);
 
     await ask(userId, "forget the floss note", [
       {
