@@ -17,7 +17,6 @@ import { Schedules } from "../schedule/schedules.ts";
 import { runStoredScriptOfSchedule } from "../stored-script/stored-script-start.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
-import { coachingTools } from "./coaching-tools.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
 import { deliverCheckIn } from "./fired-check-in.ts";
@@ -42,6 +41,7 @@ import {
   skipProactiveRunAtCostLimit,
 } from "./owner-cost-limit-gate.ts";
 import { proactiveTools } from "./proactive-tools.ts";
+import { readRoutineTools } from "./read-routine-tools.ts";
 import { scheduledTaskTools } from "./scheduled-task-tools.ts";
 import {
   noSideSessionTools,
@@ -140,7 +140,7 @@ const toolSetOf = (schedule: Option.Option<Schedule>): SideSessionToolSet => {
   }
   const { action, setBy } = schedule.value;
   if (action._tag === "Coach") {
-    return coachingTools;
+    return readRoutineTools;
   }
   if (action._tag !== "RunPrompt") {
     return noSideSessionTools;

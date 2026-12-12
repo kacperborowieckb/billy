@@ -22,6 +22,7 @@ import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 import { sideSessionProposalTool } from "./owner-message-tools.ts";
+import { readRoutineTools } from "./read-routine-tools.ts";
 import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 import { sideSessionMcpTools } from "./side-session-mcp-tools.ts";
 
@@ -52,6 +53,7 @@ export const scheduledTaskTools = (
     [listLinkedNotesToolName]: listLinkedNotesTool(noteServices, eventId),
     [listOpenLoopsToolName]: listOpenLoopsTool(noteServices, eventId),
     [listSchedulesToolName]: listSchedulesTool(scheduleServices, eventId),
+    ...readRoutineTools(eventId, services),
     [searchWebToolName]: searchWebTool(services, eventId),
     [readPageToolName]: readPageTool(services, eventId),
     ...sideSessionMcpTools(eventId, services),

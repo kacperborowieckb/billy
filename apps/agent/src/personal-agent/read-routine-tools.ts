@@ -3,7 +3,7 @@ import { routinesTool } from "../routine/routines-tool.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 
-export const coachingTools = (
+export const readRoutineTools = (
   eventId: string,
   services: OwnerMessageToolServices
 ) => ({
