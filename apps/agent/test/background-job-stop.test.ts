@@ -16,6 +16,7 @@ import {
   stoppedJobPressNotice,
 } from "../src/personal-agent/undo-press.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import {
   holdJobModel,
@@ -203,6 +204,20 @@ const startParkedJob = async (telegramUserId: number, ownerId: string) => {
   return { card, job: await jobWithStatus(ownerId, job.job_id, "running") };
 };
 
+const armAgainAfterTheDeleteTime = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (instance, state) => {
+    const oneMinuteAgo = DateTime.formatIso(
+      DateTime.subtract(DateTime.nowUnsafe(), { minutes: 1 })
+    );
+    state.storage.sql.exec(
+      "UPDATE background_jobs SET ended_at = ?",
+      oneMinuteAgo
+    );
+    return instance.runtime.runPromise(
+      Schedules.pipe(Effect.flatMap((schedules) => schedules.rearm))
+    );
+  });
+
 const lastChatPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
 
@@ -315,6 +330,21 @@ describe(
       await scheduler.wait(500);
       expect(await reminderTextsOf(ownerId)).toEqual([]);
       expect(sentTexts()).not.toContain("The Reminder is set.");
+    });
+
+    it("deletes the instance of a stopped job when the alarm is armed again after its delete time", async () => {
+      const ownerId = await awakeOwner(9307);
+      const { job } = await startParkedJob(9307, ownerId);
+
+      await pressStop(9307, job.job_id, 0);
+      await jobWithStatus(ownerId, job.job_id, "stopped");
+      await armAgainAfterTheDeleteTime(ownerId);
+
+      await waitFor(async () => {
+        const [stopped] = await jobsOf(ownerId);
+        expect(stopped?.instance_deleted_at).not.toBeNull();
+      });
+      expect(await instanceExists(job.workflow_instance_id)).toBe(false);
     });
 
     it("lists the running and parked jobs of the Owner, and only theirs", async () => {

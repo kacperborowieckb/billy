@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Grants } from "../src/approval/grants.ts";
 import { Outbox } from "../src/approval/outbox.ts";
+import { InstanceDeleteRetry } from "../src/background-job/instance-delete-retry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { DeviceSockets } from "../src/display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
@@ -420,7 +421,7 @@ const withStore = async <A, E>(
     const ownerId = OwnerIdSchema.make(agentName);
     const journal = Journal.layer(ownerId);
     const schedules = Schedules.layer(ownerId, alarmClock).pipe(
-      Layer.provide(journal)
+      Layer.provide(Layer.merge(journal, InstanceDeleteRetry.layer))
     );
     const grants = Grants.layer.pipe(Layer.provide(journal));
     const services = Layer.mergeAll(

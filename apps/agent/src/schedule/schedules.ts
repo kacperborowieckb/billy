@@ -1,6 +1,7 @@
 import { DateTime, Effect, Layer, Option, Context } from "effect";
 
 import { outboxAlarmAt } from "../approval/outbox-alarm.ts";
+import { InstanceDeleteRetry } from "../background-job/instance-delete-retry.ts";
 import { backgroundJobAlarmAt } from "../background-job/job-alarm.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { forgetStepsAlarmAt } from "../forget/forget-steps.ts";
@@ -81,6 +82,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
 ) {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
+  const deleteRetry = yield* InstanceDeleteRetry;
   const queries = yield* makeScheduleQueries(ownerId);
   const { requireRoomForScheduledTask } = queries;
   const writeSchedule = yield* makeWriteSchedule(ownerId, queries);
@@ -94,8 +96,14 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     Effect.suspend(() => forgetStepsAlarmAt(database)),
     Effect.suspend(() => outboxAlarmAt(database)),
     Effect.suspend(() => triggerAlarmAt(database)),
-    Effect.suspend(() =>
-      backgroundJobAlarmAt(database, endedJobDeleteDelayMillis())
+    deleteRetry.retryNotBefore.pipe(
+      Effect.flatMap((retryNotBefore) =>
+        backgroundJobAlarmAt(
+          database,
+          endedJobDeleteDelayMillis(),
+          retryNotBefore
+        )
+      )
     ),
   ]).pipe(
     Effect.map(earliestOf),

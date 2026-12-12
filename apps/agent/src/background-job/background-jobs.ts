@@ -12,6 +12,7 @@ import {
   backgroundJobs,
 } from "./background-job-schema.ts";
 import type { JobMessageKind, JobOrigin } from "./background-job-values.ts";
+import { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { instanceDeleteDueAt } from "./job-alarm.ts";
 import { jobAllowanceQueriesOf } from "./job-allowances.ts";
 import {
@@ -68,6 +69,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
     const { database } = yield* AgentStorage;
     const workflows = yield* JobWorkflows;
     const files = yield* Files;
+    const deleteRetry = yield* InstanceDeleteRetry;
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
     const steering = jobSteeringStore(database);
 
@@ -298,6 +300,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
             )
           )
         );
+        let failed = false;
         for (const { jobId, workflowInstanceId } of due) {
           const deleted = yield* workflows
             .deleteInstance(workflowInstanceId)
@@ -319,7 +322,14 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
               .update(backgroundJobs)
               .set({ instanceDeletedAt: yield* nowIso })
               .where(eq(backgroundJobs.jobId, jobId));
+          } else {
+            failed = true;
           }
+        }
+        if (failed) {
+          yield* deleteRetry.recordFailedDelete;
+        } else if (due.length > 0) {
+          yield* deleteRetry.recordDeleted;
         }
       }
     );
