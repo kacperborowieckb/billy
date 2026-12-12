@@ -72,17 +72,37 @@ const earlierMessagesInTelegram = OwnerChannelConversation.use(
   )
 );
 
+const transcriptRevision = DisplayTranscript.use(
+  (transcript) => transcript.revision
+).pipe(
+  Effect.map(
+    Option.match({
+      onNone: () => ({}),
+      onSome: (revision) => ({ transcriptRevision: revision }),
+    })
+  ),
+  Effect.catchCause((cause) =>
+    Effect.logError(
+      "The transcript revision was not read, so the app keeps its cached items",
+      cause
+    ).pipe(Effect.as({}))
+  )
+);
+
 export const openDeviceSocket = (connection: Connection, request: Request) =>
   Option.match(deviceIdOfRequest(request), {
     onNone: () =>
       Effect.sync(() => connection.close(policyViolation, "No Device")),
     onSome: (deviceId) =>
-      Effect.map(earlierMessagesInTelegram, (earlier) =>
-        sendFrame(connection, {
-          _tag: "Connected",
-          deviceId,
-          earlierMessagesInTelegram: earlier,
-        })
+      Effect.map(
+        Effect.all([earlierMessagesInTelegram, transcriptRevision]),
+        ([earlier, revision]) =>
+          sendFrame(connection, {
+            _tag: "Connected",
+            deviceId,
+            earlierMessagesInTelegram: earlier,
+            ...revision,
+          })
       ),
   });
 

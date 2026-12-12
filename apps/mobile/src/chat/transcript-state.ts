@@ -7,6 +7,7 @@ import type {
   SendTextFrame,
   TranscriptCursor,
   TranscriptItem,
+  TranscriptRevision,
 } from "@repo/contracts/transcript";
 
 import type {
@@ -24,6 +25,7 @@ import {
   editedTextsOf,
   withTextEdit,
 } from "./transcript-edits.ts";
+import { withTranscriptRevision } from "./transcript-revision.ts";
 
 export const withoutPending = (
   state: TranscriptState,
@@ -41,6 +43,7 @@ export interface TranscriptState {
   readonly hasOlder: boolean | undefined;
   readonly readingOlder: boolean;
   readonly earlierMessagesInTelegram: boolean;
+  readonly transcriptRevision?: TranscriptRevision;
 }
 
 export const emptyTranscript: TranscriptState = {
@@ -50,33 +53,6 @@ export const emptyTranscript: TranscriptState = {
   readingOlder: false,
   earlierMessagesInTelegram: true,
 };
-
-export interface CachedTranscript {
-  readonly items: readonly TranscriptItem[];
-  readonly pending: readonly PendingMessage[];
-  readonly reachedStart: boolean;
-  readonly earlierMessagesInTelegram: boolean;
-}
-
-const olderStateOf = ({ items, reachedStart }: CachedTranscript) => {
-  if (reachedStart) {
-    return false;
-  }
-  return items.length > 0 ? true : undefined;
-};
-
-export const transcriptOfCache = (
-  cache: CachedTranscript
-): TranscriptState => ({
-  items: cache.items,
-  pending: cache.pending,
-  hasOlder: olderStateOf(cache),
-  readingOlder: false,
-  earlierMessagesInTelegram: cache.earlierMessagesInTelegram,
-});
-
-export const startCursorOf = (state: TranscriptState) =>
-  state.hasOlder === false ? state.items[0]?.cursor : undefined;
 
 const separatorGapMillis = 30 * 60 * 1000;
 
@@ -180,13 +156,17 @@ export const withOlderRead = (state: TranscriptState): TranscriptState => ({
 export const withConnectionOpened = (
   state: TranscriptState,
   connected: ConnectedFrame
-): TranscriptState => ({
-  ...state,
-  readingOlder: false,
-  earlierMessagesInTelegram:
-    connected.earlierMessagesInTelegram ??
-    emptyTranscript.earlierMessagesInTelegram,
-});
+): TranscriptState =>
+  withTranscriptRevision(
+    {
+      ...state,
+      readingOlder: false,
+      earlierMessagesInTelegram:
+        connected.earlierMessagesInTelegram ??
+        emptyTranscript.earlierMessagesInTelegram,
+    },
+    connected.transcriptRevision
+  );
 
 export const newestItem = (state: TranscriptState) => state.items.at(-1);
 

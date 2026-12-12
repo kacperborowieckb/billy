@@ -1,9 +1,11 @@
 import type { PressApprovalFrame } from "@repo/contracts/approval";
 import type { ServerFrame } from "@repo/contracts/device-socket";
+import { TranscriptCursorSchema } from "@repo/contracts/transcript";
 import type {
   PageFrame,
   ShownApproval,
   ShownUndoButton,
+  TranscriptChangedFrame,
   TranscriptItem,
 } from "@repo/contracts/transcript";
 import { Effect } from "effect";
@@ -85,28 +87,72 @@ export const newestApprovalsItem = Effect.fnUntraced(
   }
 );
 
-export const editOf = Effect.fnUntraced(
-  function* editOf(socket: DeviceSocket, edited: ApprovalsItem) {
+export type ApprovalsOutcome =
+  | { readonly _tag: "Edited"; readonly edit: TranscriptItem }
+  | { readonly _tag: "Removed" };
+
+const isTranscriptChanged = (
+  frame: ServerFrame
+): frame is TranscriptChangedFrame => frame._tag === "TranscriptChanged";
+
+type RevisionFrame = Extract<
+  ServerFrame,
+  { _tag: "Connected" | "TranscriptChanged" }
+>;
+
+const newestRevisionOf = (socket: DeviceSocket) =>
+  socket.frames.findLast(
+    (frame): frame is RevisionFrame =>
+      (frame._tag === "Connected" || frame._tag === "TranscriptChanged") &&
+      frame.transcriptRevision !== undefined
+  )?.transcriptRevision;
+
+const isStillStored = Effect.fnUntraced(function* isStillStored(
+  socket: DeviceSocket,
+  item: TranscriptItem
+) {
+  const after = socket.frames.length;
+  socket.send({
+    _tag: "ReadBefore",
+    cursor: TranscriptCursorSchema.make(item.cursor + 1),
+  });
+  const page = yield* socket.frameAfter(after, "Page", isPage);
+  return page.items.at(-1)?.itemId === item.itemId;
+});
+
+const statusEditIn = (page: PageFrame, edited: ApprovalsItem) =>
+  page.items.find(
+    (item) =>
+      item._tag === "ApprovalsEdited" &&
+      item.editsItemId === edited.itemId &&
+      item.approvals.some(({ status }) => status !== undefined)
+  );
+
+export const outcomeOf = Effect.fnUntraced(
+  function* outcomeOf(socket: DeviceSocket, edited: ApprovalsItem) {
     let readFrom: TranscriptItem = edited;
+    let knownRevision = newestRevisionOf(socket);
     for (;;) {
       const changes = socket.frames.length;
       const page: PageFrame = yield* readAfter(socket, readFrom);
-      const edit = page.items.find(
-        (item) =>
-          item._tag === "ApprovalsEdited" &&
-          item.editsItemId === edited.itemId &&
-          item.approvals.some(({ status }) => status !== undefined)
-      );
+      const edit = statusEditIn(page, edited);
       if (edit !== undefined) {
-        return edit;
+        return { _tag: "Edited", edit } satisfies ApprovalsOutcome;
       }
       readFrom = page.items.at(-1) ?? readFrom;
       if (!page.hasMore) {
         yield* socket.frameAfter(
           changes,
           "TranscriptChanged",
-          (frame): frame is ServerFrame => frame._tag === "TranscriptChanged"
+          isTranscriptChanged
         );
+        const revision = newestRevisionOf(socket);
+        if (revision !== undefined && revision !== knownRevision) {
+          knownRevision = revision;
+          if (!(yield* isStillStored(socket, edited))) {
+            return { _tag: "Removed" } satisfies ApprovalsOutcome;
+          }
+        }
       }
     }
   },
@@ -116,6 +162,24 @@ export const editOf = Effect.fnUntraced(
       Effect.fail(new FrameMissing({ wanted: "ApprovalsEdited item" })),
   })
 );
+
+export const editOf = Effect.fnUntraced(function* editOf(
+  socket: DeviceSocket,
+  edited: ApprovalsItem
+) {
+  const outcome = yield* outcomeOf(socket, edited);
+  if (outcome._tag === "Removed") {
+    return yield* new FrameMissing({
+      wanted: "ApprovalsEdited item, but a Forget removed the card",
+    });
+  }
+  return outcome.edit;
+});
+
+const outcomeLine = (outcome: ApprovalsOutcome, item: ApprovalsItem) =>
+  outcome._tag === "Edited"
+    ? `App Approval edit:${itemLine(outcome.edit).slice(1)}`
+    : `App Approval card removed: a Forget deleted item ${item.cursor} and raised the transcript revision`;
 
 export const pressNewestApproval = Effect.fnUntraced(
   function* pressNewestApproval(
@@ -150,8 +214,7 @@ export const pressNewestApproval = Effect.fnUntraced(
         `App PressApproval ${pressId} ${press.answer}${press.choice === undefined ? "" : ` ${press.choice}`} (send ${send} of ${sends}) -> PressStored`
       );
     }
-    const edit = yield* editOf(socket, item);
-    lines.push(`App Approval edit:${itemLine(edit).slice(1)}`);
+    lines.push(outcomeLine(yield* outcomeOf(socket, item), item));
     return lines;
   }
 );

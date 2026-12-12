@@ -27,6 +27,7 @@ import {
   pairingLinkOf,
   pairingTargetOfLink,
 } from "../src/pairing.ts";
+import { TranscriptRevisionSchema } from "../src/transcript.ts";
 
 const code = PairingCodeSchema.make("0123456789abcdefghjk");
 const instanceUrl = InstanceUrlSchema.make("https://billy.example.com");
@@ -200,6 +201,40 @@ test("socket frames go to text and back", () => {
   );
   assert.equal(Option.isNone(clientFrameOfText("{}")), true);
   assert.equal(Option.isNone(serverFrameOfText("not json")), true);
+});
+
+test("an app from before the transcript revision still reads the frames that carry it", () => {
+  const transcriptRevision = TranscriptRevisionSchema.make("forget-1");
+  const appBeforeRevision = Schema.decodeUnknownOption(
+    Schema.fromJsonString(
+      Schema.Union([
+        Schema.TaggedStruct("Connected", {
+          deviceId: DeviceIdSchema,
+          earlierMessagesInTelegram: Schema.optionalKey(Schema.Boolean),
+        }),
+        Schema.TaggedStruct("TranscriptChanged", {}),
+      ])
+    )
+  );
+
+  assert.deepEqual(
+    appBeforeRevision(
+      serverFrameText({ _tag: "Connected", deviceId, transcriptRevision })
+    ),
+    Option.some({ _tag: "Connected", deviceId })
+  );
+  assert.deepEqual(
+    appBeforeRevision(
+      serverFrameText({ _tag: "TranscriptChanged", transcriptRevision })
+    ),
+    Option.some({ _tag: "TranscriptChanged" })
+  );
+  assert.deepEqual(
+    serverFrameOfText(
+      serverFrameText({ _tag: "TranscriptChanged", transcriptRevision })
+    ),
+    Option.some({ _tag: "TranscriptChanged", transcriptRevision })
+  );
 });
 
 test("the DeviceRevoked frame goes to text and back", () => {

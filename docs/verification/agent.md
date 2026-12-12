@@ -332,6 +332,12 @@ A watch over records and over a connected service is built ([Triggers](../areas/
   - Recovery from a seeded state that a reset leaves (the Approval message is stored, and the Journal has `SendStarted` with no `ReplySent`) opens the Pending Approval with the item id and makes no model call.
   - The adapter stores a Batch and a Server Question with all their fields and edits only the Approvals of the edited item; an edit of an item that is not an Approval message fails.
 - Control CLI proof: `pnpm control device chat --message "todo: buy milk" --message "offer drop: milk" --approve --send-twice` pairs a Device with a local Worker, presses the first Choice of the newest Approval message twice with one press id, and prints the `PressStored` answers, the edit with its status, and the newest page.
+- A Forget preview card in the app: the Forget deletes the card with the Turns of its plan, so no edit comes. `pnpm control device chat --message "zone: Europe/Warsaw" --message 'routine: Read|{"checkInTime":"21:00"}' --message "forget routine: Read" --approve` prints `App Approval card removed: a Forget deleted item <cursor> and raised the transcript revision`. The harness reads that from a `TranscriptChanged` frame with a new `transcriptRevision` and a read that no longer finds the card ([#642](https://github.com/kacperborowieckb/billy/issues/642)).
+- The transcript revision ([#877](https://github.com/kacperborowieckb/billy/issues/877)):
+  - `test/forget-executor.test.ts`: a Forget that deletes Display transcript items sends `TranscriptChanged` with the id of the Forget as `transcriptRevision` to an open socket, the newest page no longer has the deleted item, and a Device that pairs later gets the same revision in `Connected`.
+  - `packages/contracts/test/contracts.test.ts`: an app decoder from before the revision reads `Connected` and `TranscriptChanged` frames that carry it.
+  - `apps/mobile/test/transcript-state.test.mjs`: a new revision drops the shown items and keeps the outbox, so the next sync reads the newest page; the same or a missing revision keeps the items; a `ReadAfter` or `ReadBefore` page of the dropped items is not shown.
+  - `apps/mobile/test/phone-cache.test.mjs`: a new revision deletes the cached items and the start cursor, keeps the outbox and the read cursor, and the revision comes back after a restart.
 
 ### Live check on a real Instance
 

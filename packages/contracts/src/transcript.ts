@@ -259,10 +259,19 @@ export const TextStoredFrameSchema = Schema.TaggedStruct("TextStored", {
   clientMessageId: ClientMessageIdSchema,
 });
 
+export const TranscriptRevisionSchema = Schema.String.pipe(
+  Schema.check(Schema.isMinLength(1)),
+  Schema.brand("TranscriptRevision")
+);
+
+export type TranscriptRevision = typeof TranscriptRevisionSchema.Type;
+
 export const TranscriptChangedFrameSchema = Schema.TaggedStruct(
   "TranscriptChanged",
-  {}
+  { transcriptRevision: Schema.optionalKey(TranscriptRevisionSchema) }
 );
+
+export type TranscriptChangedFrame = typeof TranscriptChangedFrameSchema.Type;
 
 export const TypingFrameSchema = Schema.TaggedStruct("Typing", {
   afterCursor: Schema.optionalKey(TranscriptCursorSchema),

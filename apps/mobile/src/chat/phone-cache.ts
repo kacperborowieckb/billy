@@ -3,17 +3,18 @@ import { RoutineProgressSchema } from "@repo/contracts/routine-progress";
 import type { RoutineProgress } from "@repo/contracts/routine-progress";
 import {
   ClientMessageIdSchema,
-  TranscriptCursorSchema,
   TranscriptItemSchema,
 } from "@repo/contracts/transcript";
 import type {
   TranscriptCursor,
   TranscriptItem,
+  TranscriptRevision,
 } from "@repo/contracts/transcript";
 import { Option, Schema } from "effect";
 
+import { cursorOfFact, revisionOfFact } from "./cache-facts.ts";
+import type { CachedTranscript } from "./cached-transcript";
 import type { PendingMessage } from "./pending-messages";
-import type { CachedTranscript } from "./transcript-state";
 
 export const cacheWindowMillis = 90 * 24 * 60 * 60 * 1000;
 
@@ -63,7 +64,8 @@ type FactName =
   | "deviceId"
   | "startCursor"
   | "readCursor"
-  | "earlierMessagesInTelegram";
+  | "earlierMessagesInTelegram"
+  | "transcriptRevision";
 
 interface ItemRow {
   readonly item: string;
@@ -155,13 +157,6 @@ const pendingOfRow = (row: OutboxRow): Option.Option<PendingMessage> =>
     })
   ).pipe(Option.filter(({ text, file }) => text !== "" || file !== undefined));
 
-const cursorOfFact = (value: string | undefined) =>
-  value === undefined
-    ? undefined
-    : Option.getOrUndefined(
-        Schema.decodeUnknownOption(TranscriptCursorSchema)(Number(value))
-      );
-
 export interface OpenedCache {
   readonly transcript: CachedTranscript;
   readonly readCursor: TranscriptCursor | undefined;
@@ -174,6 +169,7 @@ export interface PhoneCache {
   readonly keepOutbox: (pending: readonly PendingMessage[]) => void;
   readonly keepTranscriptStart: (cursor: TranscriptCursor) => void;
   readonly keepEarlierMessagesInTelegram: (shown: boolean) => void;
+  readonly replaceTranscript: (revision: TranscriptRevision) => void;
   readonly keepReadCursor: (cursor: TranscriptCursor) => void;
   readonly keepProgress: (routines: readonly RoutineProgress[]) => void;
 }
@@ -252,6 +248,7 @@ const readOpenedCache = async (
         oldest.cursor === cursorOfFact(facts.get("startCursor")),
       earlierMessagesInTelegram:
         facts.get("earlierMessagesInTelegram") !== "false",
+      ...revisionOfFact(facts.get("transcriptRevision")),
     },
     readCursor: cursorOfFact(facts.get("readCursor")),
     progress: routineRows.flatMap((row) => Option.toArray(routineOfRow(row))),
@@ -355,6 +352,13 @@ const cacheOf = (
       write((transaction) =>
         writeFact(transaction, "earlierMessagesInTelegram", String(shown))
       ),
+    replaceTranscript: (revision) =>
+      write(async (transaction) => {
+        await transaction.execAsync(
+          "DELETE FROM transcript_items; DELETE FROM cache_facts WHERE name = 'startCursor';"
+        );
+        await writeFact(transaction, "transcriptRevision", revision);
+      }),
     keepReadCursor: (cursor) =>
       write((transaction) =>
         writeFact(transaction, "readCursor", String(cursor))
@@ -383,6 +387,7 @@ const memoryOnlyCache: PhoneCache = {
   keepOutbox: keepNothing,
   keepTranscriptStart: keepNothing,
   keepEarlierMessagesInTelegram: keepNothing,
+  replaceTranscript: keepNothing,
   keepReadCursor: keepNothing,
   keepProgress: keepNothing,
 };

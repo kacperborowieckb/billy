@@ -7,6 +7,8 @@ import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { deviceClient } from "./device-client.ts";
+import { newCode, openSocket, pair } from "./device-requests.ts";
 import {
   fakeForgetSteps,
   fakeModel,
@@ -148,6 +150,43 @@ describe("the Forget executor", () => {
         "SELECT * FROM journal_entries WHERE kind = 'Forgotten'"
       )
     ).toHaveLength(1);
+  }, 20_000);
+
+  it("raises the transcript revision when it deletes Display transcript items, tells each open socket, and gives it to a Device that connects later", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_017);
+    const approval = await previewAndGetApproval(300_017, ownerId, falcon);
+    const app = await deviceClient(ownerId);
+    const before = await app.read({ _tag: "ReadNewest" });
+    expect(before.items.map(({ itemId }) => itemId)).toContain(
+      "item-falcon-id"
+    );
+
+    await tapApprove(300_017, approval);
+    await waitForReplies(3);
+
+    const [forgotten] = await rowsOf<{ forget_id: string }>(
+      ownerId,
+      "SELECT json_extract(record, '$.forgetId') AS forget_id FROM journal_entries WHERE kind = 'Forgotten'"
+    );
+    const transcriptRevision = forgotten?.forget_id;
+    expect(transcriptRevision).toBeDefined();
+    await vi.waitFor(() => {
+      expect(app.frames).toContainEqual({
+        _tag: "TranscriptChanged",
+        transcriptRevision,
+      });
+    });
+    const after = await app.read({ _tag: "ReadNewest" });
+    expect(after.items.map(({ itemId }) => itemId)).not.toContain(
+      "item-falcon-id"
+    );
+    const offline = await openSocket(await pair(await newCode(ownerId)));
+    expect(await offline.connected).toMatchObject({
+      _tag: "Connected",
+      transcriptRevision,
+    });
+    app.socket.close();
+    offline.socket.close();
   }, 20_000);
 
   it("leaves no store with a forgotten id or its text, writes the Tombstone, and answers with a reply that names what stays", async () => {

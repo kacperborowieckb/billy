@@ -2,6 +2,11 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
+import { raiseRevisionWhenItemsDeleted } from "../display-transcript/display-transcript.ts";
+import {
+  transcriptChanged,
+  transcriptSinks,
+} from "../display-transcript/transcript-sinks.ts";
 import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -79,6 +84,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
   const schedules = yield* Schedules;
   const forgetPlansService = yield* ForgetPlans;
   const forgetSteps = yield* ForgetSteps;
+  const sinks = yield* transcriptSinks;
 
   const planRowOf = Effect.fnUntraced(function* planRowOf(forgetId: string) {
     const [row] = yield* database
@@ -285,6 +291,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* cancelOpenWork(scope);
       const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, scope, extraInbox);
+      yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
@@ -392,7 +399,10 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       .pipe(
         Effect.tap((result) =>
           result.status === "forgotten"
-            ? schedules.rearmWithoutFailing
+            ? Effect.andThen(
+                schedules.rearmWithoutFailing,
+                transcriptChanged(sinks)
+              )
             : Effect.void
         )
       );
