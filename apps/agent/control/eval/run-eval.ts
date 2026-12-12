@@ -8,6 +8,8 @@ import type { CheckOutcome, EvalCheck } from "./eval-checks.ts";
 import type { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import type { EvalRun, OwnerRun } from "./local-eval-agent.ts";
 import { ownerLabelOf } from "./owner-label.ts";
+import { ownerRecordOf } from "./run-record.ts";
+import type { RunRecord } from "./run-record.ts";
 import type { TurnUnfinished } from "./turn-unfinished.ts";
 
 export interface EvalAgent {
@@ -27,6 +29,7 @@ export interface RunResult {
   readonly run: number;
   readonly outcomes: readonly CheckOutcome[];
   readonly usage: readonly ObservedUsage[];
+  readonly record: RunRecord | null;
 }
 
 export interface CaseResult {
@@ -91,6 +94,10 @@ const runOnce = (
             ...evalRun.B.observation.usage,
             ...checked.flatMap((result) => result.usage),
           ],
+          record: {
+            A: ownerRecordOf(evalRun.A.exchanges, evalRun.A.observation),
+            B: ownerRecordOf(evalRun.B.exchanges, evalRun.B.observation),
+          },
         }))
       )
     ),
@@ -105,6 +112,7 @@ const runOnce = (
           },
         ],
         usage: unfinished.usage,
+        record: unfinished.record ?? null,
       })
     )
   );

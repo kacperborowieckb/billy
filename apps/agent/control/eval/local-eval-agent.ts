@@ -25,6 +25,7 @@ import type { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import { ownerLabelOf, ownerLabels } from "./owner-label.ts";
 import type { OwnerLabel } from "./owner-label.ts";
 import type { RunObservation } from "./run-observation.ts";
+import { ownerRecordOf } from "./run-record.ts";
 import { TurnUnfinished } from "./turn-unfinished.ts";
 
 export const evalWorkerMain = "eval/worker.ts";
@@ -310,6 +311,10 @@ export const startLocalEvalAgent = Effect.fnUntraced(
                       ownerText: unfinished.ownerText,
                       timeoutMillis: unfinished.timeoutMillis,
                       usage: [...ownerA.usage, ...ownerB.usage],
+                      record: {
+                        A: ownerRecordOf(exchanges.A, ownerA),
+                        B: ownerRecordOf(exchanges.B, ownerB),
+                      },
                     })
                   )
                 )

@@ -328,7 +328,7 @@ const evalCommand = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    "Run the Eval Cases k times each against the real model through AI Gateway, with a fake Telegram API and temporary local storage, and report pass^k, failed checks, and tokens. It costs money: run it only with the repository owner's approval. Reads AI_GATEWAY_URL and AI_GATEWAY_TOKEN from the environment or .dev.vars."
+    "Run the Eval Cases k times each against the real model through AI Gateway, with a fake Telegram API and temporary local storage, and report pass^k, failed checks, and tokens. It writes the replies and tool calls of each run to .scratch/eval/<start time>.jsonl. It costs money: run it only with the repository owner's approval. Reads AI_GATEWAY_URL and AI_GATEWAY_TOKEN from the environment or .dev.vars."
   )
 );
 
