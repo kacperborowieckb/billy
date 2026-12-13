@@ -1,12 +1,14 @@
 import { Schema } from "effect";
 
 import {
+  FollowUpHabitSchema,
   NightReviewRunSchema,
   NonEmptyString,
   PromptRunSchema,
   SeedNoteSchema,
   SeedProfileEntrySchema,
   SeedFileSchema,
+  SeedLabelledFollowUpSchema,
   SeedNotionPageSchema,
   SeedProactiveMessageSchema,
   SeedScheduleSchema,
@@ -84,6 +86,10 @@ export const EvalCaseSchema = Schema.Struct({
       proactiveMessages: Schema.optionalKey(
         Schema.Array(SeedProactiveMessageSchema)
       ),
+      labelledFollowUps: Schema.optionalKey(
+        Schema.Array(SeedLabelledFollowUpSchema)
+      ),
+      followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
           Schema.check(Schema.isMinLength(1))

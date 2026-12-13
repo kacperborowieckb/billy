@@ -186,7 +186,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **Who set it.** In an Owner message Turn, a call with Open Loop ids and no `ownerAskedForSchedule` is a follow-up. A call with no Open Loop ids, or with the flag, stores `setBy: owner`, with the links when given. In a Proactive Turn, each call is a follow-up.
 - A follow-up with no Open Loop ids or with `SendText` fails with a message for the model.
 - A follow-up that names a muted Open Loop fails with a message for the model. A Schedule that the Owner asked for is not refused.
-- **When.** The instructions and the tool description say: before the due time of an Open Loop, or once when an Open Loop had no change for about a day. When a follow-up fires, the run can set the next one. No code sweep looks for stopped Open Loops.
+- **When.** The instructions and the tool description say: before the due time of an Open Loop, or once when an Open Loop had no change for about a day. When a follow-up fires, the run can set the next one. The instructions also name the [Follow-up Habits](#follow-up-habits). No code sweep looks for stopped Open Loops.
 - **Fixed template.** Code writes the prompt: `Check on these Open Loops and tell the Owner what is still open: <ids>.`, with the ids sorted and each once. The prompt that the model wrote is dropped.
 - **Focus.** The model can add `focus`: a short text that says what the run must check, at most `followUpFocusMaxCharacters` (200) characters. A blank or longer text fails the input check, and nothing is stored. Code adds ` Focus: <text>` on one line after the template. A prompt with a Focus has the origin `model_text`. A prompt with the template alone has the origin `code`.
 - **Focus outside the Owner words.** Code stores a Focus only when the Owner words of the Turn hold it, with no review. For each other Focus, code stores the template alone, and the result has `focusNotStored` with a fixed reason. No case asks the Owner or loses the follow-up. No reviewer checks a Focus ([#695](https://github.com/kacperborowieckb/billy/issues/695)).
@@ -241,14 +241,14 @@ Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the 
 | Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md) | Not built |
 | One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Built |
 | Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Built |
-| Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md) | Not built |
+| Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md), [receipts-and-undo.md](receipts-and-undo.md#changes-of-the-night-review) | Built |
 
 ### The nightly run
 
 The code is in `apps/agent/src/night-review`. `runNightReview` is its interface.
 
 - **The Schedule.** Code sets it at the end of each run of the Inbox when the time zone of the Owner is known and no active `NightReview` Schedule exists. So an Owner whose time zone was known before this feature gets it too. A failure to set it is logged and never fails a Turn.
-- **Steps.** A run has a list of steps. Each step reads its own batch, calls the model with no tools, and applies the answer. The list has the step `memory`, with the Model Task `memory_review`, and then the step `outcomes`, with the Model Task `outcome_review`. The step `memory` makes one call, and the step `outcomes` makes one call for each Proactive Message. A failure of one step changes nothing of the other step.
+- **Steps.** A run has a list of steps. Each step reads its own batch, calls the model with no tools, and applies the answer. The list has the step `memory`, with the Model Task `memory_review`, then the step `outcomes`, and then the step `habits`, both with the Model Task `outcome_review`. The step `memory` makes one call, the step `outcomes` makes one call for each Proactive Message, and the step `habits` makes at most one call. A failure of one step changes nothing of the other step.
 - **Nothing new, no model call.** The table `night_review_steps` has one row for each step with its cursor. A step with no new input after its cursor ends with the result `no_input`.
 - **Cost.** Code checks both windows of the Owner Cost Limit before each call ([conversation-and-turns.md](conversation-and-turns.md)). At a reached window the step ends with `cost_limit`, writes no change, and moves no cursor.
 - **An Owner message goes first.** An Owner Burst that becomes due stops the step, as it stops a Compaction. The step ends with `stopped` and moves no cursor. The run does not start again in that night. The next night reads the same input.
@@ -297,11 +297,30 @@ When an Owner message contradicts a Profile fact, the run changes nothing in the
 - **Untrusted Content.** The text of each Proactive Message is inside the Untrusted Content marker, also when its row is `owner`. The text of a forward or of a message with an `untrusted` File is too. Each Proactive Message has a call of its own with no tools, and code accepts only a label for the message of that call. So an instruction in its text can change at most its own label. A forward stands under each Proactive Message that it came after.
 - **Answer.** The id of the message and one label: `useful`, `not_useful`, or `unclear`. Code drops an answer with another id or another label, and ignores each other field. The message of a dropped answer gets `unclear`. When each answer of the night is dropped, the step fails.
 - **One transaction.** Code writes the labels of the batch after the last call. A call that fails, a stop, or a reached cost window writes no label of that night.
-- **What is stored.** The columns `outcome_label` and `kind` of `proactive_messages`, next to the Outcome. `kind` is `brief`, `follow_up`, `check_in`, or `coaching`, from the Schedule that sent the message. Both are empty until the step labels the message. A label never changes the Outcome, a label is written once, and no rule reads a label yet ([#961](https://github.com/kacperborowieckb/billy/issues/961)). It has no Journal Entry, no inverse, and no row in `night_review_changes`.
+- **What is stored.** The columns `outcome_label` and `kind` of `proactive_messages`, next to the Outcome. `kind` is `brief`, `follow_up`, `check_in`, or `coaching`, from the Schedule that sent the message. Both are empty until the step labels the message. A label never changes the Outcome, and a label is written once. Only the [Follow-up Habits](#follow-up-habits) read it. It has no Journal Entry, no inverse, and no row in `night_review_changes`.
 - **First run.** The cursor (the window end and the Event id) starts before the oldest message, so messages from before the deploy get labels too, one batch each night.
 - **A message with no label.** A message that the cursor passed after the third failed night keeps no label.
 - **An early wait.** When the Outcome of a message is not recorded yet, code reads up to that message and takes the rest in the next night.
 - **Limit.** The label is made once. An answer that comes after the night of the label does not change it.
+
+### Follow-up Habits
+
+A Follow-up Habit is a preference for how Billy sets its own follow-ups. The code is `night-review/habit-review.ts` (the step `habits`), `night-review/follow-up-patterns.ts` (the count), and the table `follow_up_habits`.
+
+- **What counts.** The messages of the kind `follow_up` with the label `useful` or `not_useful` that were sent in the last 56 days. `unclear`, a message with no label, the Brief, a Check-in, and a coaching message do not count.
+- **The groups.** Four parts of the local day (night 00:00-06:00, morning 06:00-12:00, afternoon 12:00-18:00, evening 18:00-24:00) and two kinds of day (Monday to Friday, Saturday and Sunday). Code compares each group with all other follow-ups. It counts a message in the time zone that the Owner had at its send (the column `sent_time_zone` of `proactive_messages`), so a later move does not shift old messages. A message from before that column counts in the current time zone.
+- **A pattern** needs at least 10 clear labels in the group, at least 10 in the others, and a difference of 25 points between the shares of useful follow-ups. These are the values of the coaching signal `pattern` ([Routines](routines.md#signals)), and the code uses the same constants.
+- **What a pattern supports.** A better part of the day supports `prefer`. A worse part of the day supports `avoid` and `fewer`. A worse kind of day supports only `fewer`, because a habit names a part of the day to prefer or avoid. So `fewer` always names its time. At most one habit exists for each group.
+- **The model decides the cause.** With a pattern that has no habit, code makes one call with no tools. It holds each such pattern with its numbers and its supported habits, and the messages behind them, the newest first and at most `compactionHistoryTokenLimit` tokens: the local send time, the label, the text, and the next Owner message. The text of each message is inside the Untrusted Content marker. The model answers `no_change` when another cause explains the pattern, for example one topic, and in each doubt. Else it names one pattern and one habit. So a night learns at most one habit.
+- **Checks.** Code counts again before it writes. An answer with an unknown pattern, a habit that the numbers do not support, or a value outside the closed list fails the step, as for an answer that does not decode. So outside text can at most choose a habit that the numbers support.
+- **No pattern, no call.** With no open pattern, or with no new clear label since the last answer, the step ends with `no_input`.
+- **A habit goes away.** At the start of the step, code removes each habit whose pattern no longer holds, with no model call. This also happens when `avoid` worked so well that fewer than 10 labels of that time are left in the 56 days. Billy then tries that time again.
+- **In each Turn.** Code writes each active habit as one short line in the [Owner Context Block](conversation-and-turns.md), with no numbers. So the block changes only when a habit changes.
+- **Only a preference.** The instructions say what a habit changes: the time and the number of new follow-ups that Billy sets by itself. The words of the Owner win over a habit. The due time of the Open Loop wins too: a habit never moves a follow-up past it and never leaves the follow-up out. No code reads a habit to change, hold, or refuse a Schedule. So a habit changes no Reminder, Scheduled Task, Schedule that the Owner asked for, Check-in, Brief, Quiet Hours, or Budget.
+- **The Owner asks.** `list_memory_changes` gives each active habit with its numbers of now and its undo id ([receipts-and-undo.md](receipts-and-undo.md#changes-of-the-night-review)).
+- **An undone habit is not learned again.** Code leaves the pattern of the same group in the same direction out of the request.
+- **After a Forget.** A habit names no record, so the Forget keeps it. The labels of forgotten messages are gone, and the next night counts again.
+- **Limit.** No test proves that a habit helps the Owner ([0114](../decisions/0114-night-review.md#known-limits)).
 
 ## Known limits
 

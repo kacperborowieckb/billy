@@ -6,6 +6,7 @@ export type FakeModelPurpose =
   | "style-writer"
   | "memory-review"
   | "outcome-review"
+  | "habit-review"
   | "judge";
 
 export interface FakeModelMessage {

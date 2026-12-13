@@ -93,6 +93,7 @@ describe("the Night Review migration", () => {
 
     expect(result).toEqual({
       cursor: [
+        { step: "habits", cursor: '{"windowEndsAt":"","eventId":""}' },
         { step: "memory", cursor: '{"messages":41}' },
         { step: "outcomes", cursor: '{"windowEndsAt":"","eventId":""}' },
       ],

@@ -27,6 +27,16 @@ export const nightReviewTables: readonly StorageEntry[] = [
     forget: deleteRows("note_ids", "message_event_id"),
     export: exportRows,
   }),
+  tableEntry("personal-agent", "follow_up_habits", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A habit id, a habit and a part of the week from closed lists, and a time"
+    ),
+    forget: keepBecause(
+      "A habit names no record. After a Forget of its follow-ups, the next Night Review counts again and removes a habit whose pattern is gone"
+    ),
+    export: exportRows,
+  }),
   tableEntry("personal-agent", "profile_questions", {
     scope: perOwnerObject,
     content: noOwnerContent(

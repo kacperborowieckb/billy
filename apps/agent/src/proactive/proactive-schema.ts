@@ -17,6 +17,7 @@ export const proactiveMessages = sqliteTable(
     outcome: text("outcome", { enum: proactiveOutcomes }),
     plannedAt: text("planned_at").notNull(),
     sentAt: text("sent_at"),
+    sentTimeZone: text("sent_time_zone"),
     windowEndsAt: text("window_ends_at"),
     connectedEventId: text("connected_event_id").unique(),
     outcomeLabel: text("outcome_label", { enum: outcomeLabels }),

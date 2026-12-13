@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { isPinnedStoredTool } from "../mcp/mcp-stored-pin.ts";
+import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import { Notes } from "../notes/notes.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
@@ -48,6 +49,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     preferences: yield* OwnerPreferences,
     profile: yield* Profile,
     routines: yield* Routines,
+    followUpHabits: yield* FollowUpHabits,
   };
   const validOf = (recorded: readonly RecordedUndo[]) =>
     Effect.all(

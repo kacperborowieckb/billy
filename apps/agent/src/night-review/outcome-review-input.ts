@@ -2,10 +2,6 @@ import { DateTime, Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
-import { markUntrustedContent } from "../notes/note.ts";
-import { deliveryStateOf } from "../personal-agent/delivery.ts";
-import { trustLevelOfEvent } from "../personal-agent/event-trust.ts";
-import { Inbox } from "../personal-agent/inbox.ts";
 import type { ProactiveMessageKind } from "../personal-agent/storage-values.ts";
 import type {
   UnlabelledMessage,
@@ -17,11 +13,8 @@ import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
-import { Redactor } from "../tracing/redactor.ts";
-import type {
-  NextOwnerMessage,
-  ReviewedProactiveMessage,
-} from "./outcome-review-request.ts";
+import type { ReviewedProactiveMessage } from "./outcome-review-request.ts";
+import { nextOwnerMessagesOf, sentTextOf } from "./sent-message-texts.ts";
 
 interface InputLimits {
   readonly range: WindowEndRange;
@@ -55,36 +48,6 @@ const kindOf = Effect.fnUntraced(function* kindOf(
     : proactiveMessageKindOf(schedule.value, briefId);
 });
 
-const sentTextOf = Effect.fnUntraced(function* sentTextOf(eventId: string) {
-  const { redact } = yield* Redactor;
-  const delivery = yield* deliveryStateOf(eventId);
-  return delivery._tag === "Sent" && delivery.text !== undefined
-    ? { text: markUntrustedContent(redact(delivery.text)) }
-    : {};
-});
-
-const nextOwnerMessagesOf = Effect.fnUntraced(function* nextOwnerMessagesOf(
-  { sentAt }: UnlabelledMessage,
-  { timeZone, nextOwnerMessageLimit }: InputLimits
-) {
-  const inbox = yield* Inbox;
-  const { redact } = yield* Redactor;
-  const events = yield* inbox.ownerMessagesReceivedAfter(
-    sentAt,
-    nextOwnerMessageLimit
-  );
-  return events.map((event): NextOwnerMessage => {
-    const text = redact(event.text);
-    return {
-      sentAt: localTimeOf(DateTime.makeUnsafe(event.sentAt), timeZone),
-      text:
-        trustLevelOfEvent(event) === "owner"
-          ? text
-          : markUntrustedContent(text),
-    };
-  });
-});
-
 export const outcomeInputOf = Effect.fnUntraced(function* outcomeInputOf(
   limits: InputLimits
 ) {
@@ -104,7 +67,11 @@ export const outcomeInputOf = Effect.fnUntraced(function* outcomeInputOf(
       sentAt: localTimeOf(DateTime.makeUnsafe(sentAt), limits.timeZone),
       outcome,
       ...(yield* sentTextOf(eventId)),
-      nextOwnerMessages: yield* nextOwnerMessagesOf(message, limits),
+      nextOwnerMessages: yield* nextOwnerMessagesOf({
+        sentAt,
+        timeZone: limits.timeZone,
+        limit: limits.nextOwnerMessageLimit,
+      }),
     };
     tokens += estimatedTokensOf(JSON.stringify(reviewed));
     if (tokens > limits.tokenLimit && messages.length > 0) {

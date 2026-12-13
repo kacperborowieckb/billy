@@ -642,7 +642,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), and outcome_review (its Outcome Label step).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), and outcome_review (its Outcome Label step and its Follow-up Habit step).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -1522,8 +1522,9 @@
         "The memory step reads only owner content, saves facts that the Owner said and Billy missed, asks about a Profile fact that the Owner contradicted, and replaces a Note when another Note holds everything that is still true in it.",
         "nextNoteComparisons gives the memory step the new and changed Notes in bounded batches, each with its similar Notes.",
         "The outcomes step (Model Task outcome_review) gives each sent Proactive Message one Outcome Label (useful, not_useful, or unclear) after its response window ended. Each message has a call of its own, so its text can change at most its own label, and makeProactiveLabels stores the label and the kind of the message next to the Outcome.",
+        "The habits step (Model Task outcome_review, one call of its own) learns a Follow-up Habit: followUpPatternsOf counts the clear labels of the last 56 days by part of the local day and by weekday or weekend, the model only says if the time is the cause and picks a supported value of a closed list, and code checks it again. FollowUpHabits holds the active habits; ownerContextOf writes them into the Owner Context Block, and a habit whose pattern is gone is removed with no model call.",
         "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no onboarding question asks it once, and it goes away with its fact.",
-        "list_memory_changes is the Read tool of the main Conversation that lists the changes of every kind, newest first and in pages, with the date, the change, the reason, the undo item id, and the undo state; a new kind of change needs only its words in memory-change-words.ts. undo_receipt_item undoes a change by that id.",
+        "list_memory_changes is the Read tool of the main Conversation that lists the changes of every kind, newest first and in pages, with the date, the change, the reason, the undo item id, and the undo state, and the active Follow-up Habits with their numbers; a new kind of change needs only its words in memory-change-words.ts. undo_receipt_item undoes a change by that id.",
         "NightReviewStore.undoneChanges gives the undone changes of a kind, so that the check of the kind does not make one again.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
         "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text."
@@ -1533,7 +1534,8 @@
         "apps/agent/control/fake-memory-review.ts",
         "apps/agent/control/fake-memory-changes.ts",
         "apps/agent/control/night-step.ts",
-        "apps/agent/control/fake-outcome-review.ts"
+        "apps/agent/control/fake-outcome-review.ts",
+        "apps/agent/control/fake-habit-review.ts"
       ],
       "docs": [
         "docs/decisions/0114-night-review.md",

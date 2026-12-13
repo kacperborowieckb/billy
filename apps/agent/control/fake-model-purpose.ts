@@ -1,6 +1,7 @@
 import { isFakeCompactionRequest } from "./fake-compaction.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 import { isFakeExtractionRequest } from "./fake-extraction.ts";
+import { isFakeHabitReviewRequest } from "./fake-habit-review.ts";
 import { fakeJudgeModel } from "./fake-judge.ts";
 import { isFakeMemoryReviewRequest } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
@@ -28,6 +29,9 @@ export const purposeOf = ({
   }
   if (isFakeOutcomeReviewRequest(messages)) {
     return "outcome-review";
+  }
+  if (isFakeHabitReviewRequest(messages)) {
+    return "habit-review";
   }
   if (model === fakeJudgeModel) {
     return "judge";

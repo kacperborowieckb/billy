@@ -25,6 +25,13 @@ import {
 } from "./eval-action-checks.ts";
 import type { ActionCheck } from "./eval-action-checks.ts";
 import {
+  evaluateFollowUpCheck,
+  FollowUpHabitCountCheckSchema,
+  FollowUpsSetCheckSchema,
+  isFollowUpCheck,
+} from "./eval-follow-up-checks.ts";
+import type { FollowUpCheck } from "./eval-follow-up-checks.ts";
+import {
   BackgroundJobCountCheckSchema,
   evaluateJobCheck,
   JobCardCallsCheckSchema,
@@ -149,6 +156,8 @@ export const CodeCheckSchema = Schema.Union([
   WatchRowsLeftCheckSchema,
   WatchTurnsCheckSchema,
   OutcomeLabelCheckSchema,
+  FollowUpHabitCountCheckSchema,
+  FollowUpsSetCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -231,11 +240,14 @@ const linkedPairs = (notes: readonly ObservedNote[]) => {
 };
 
 const evaluateOtherCheck = (
-  check: WatchCheck | ActionCheck | OutcomeLabelCheck,
+  check: WatchCheck | ActionCheck | OutcomeLabelCheck | FollowUpCheck,
   observation: RunObservation
 ): CheckOutcome => {
   if (check.check === "outcome_label") {
     return evaluateOutcomeLabelCheck(check, observation);
+  }
+  if (isFollowUpCheck(check)) {
+    return evaluateFollowUpCheck(check, observation);
   }
   return isWatchCheck(check)
     ? evaluateWatchCheck(check, observation)

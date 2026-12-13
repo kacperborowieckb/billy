@@ -26,6 +26,7 @@ import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import type { OperatorClients } from "../mcp/mcp-operator-clients.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
+import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import { NightReviewStore } from "../night-review/night-review-store.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
 import { Notes } from "../notes/notes.ts";
@@ -132,6 +133,7 @@ export const personalAgentLayer = (
     )
   );
   const profile = Layer.provide(Profile.layer(ownerId), journal);
+  const preferences = OwnerPreferences.layer.pipe(Layer.provide(journal));
   return Layer.mergeAll(
     schedules,
     backgroundJobs,
@@ -146,8 +148,8 @@ export const personalAgentLayer = (
     journal,
     Notes.layer(ownerId).pipe(Layer.provide(journal)),
     profile,
-    OwnerPreferences.layer.pipe(Layer.provide(journal)),
-    ProactiveMessages.layer.pipe(Layer.provide(journal)),
+    preferences,
+    ProactiveMessages.layer.pipe(Layer.provide([journal, preferences])),
     pendingApprovals,
     grants,
     outbox,
@@ -164,6 +166,7 @@ export const personalAgentLayer = (
     ChangeUndos.layer,
     UndoMessages.layer,
     NightReviewStore.layer.pipe(Layer.provide(ChangeUndos.layer)),
+    FollowUpHabits.layer,
     ProfileQuestions.layer.pipe(Layer.provide([journal, profile])),
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),

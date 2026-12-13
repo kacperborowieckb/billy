@@ -30,6 +30,11 @@ import {
   disconnectMcpConnectionToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
+import type { FollowUpHabit } from "../night-review/follow-up-habit-values.ts";
+import {
+  followUpHabitsHeading,
+  followUpHabitsSection,
+} from "../night-review/follow-up-habit-words.ts";
 import { listMemoryChangesToolName } from "../night-review/list-memory-changes-tool-name.ts";
 import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
@@ -201,6 +206,7 @@ export const systemPrompt = ({ behavior, instructions }: SystemPromptParts) =>
     `When the Owner says where they live or gives their time zone, call ${setTimeZoneToolName} with the IANA time zone name, and say what you set only after it succeeded. When it fails, say that you could not set it.`,
     `When the Owner asks about their Quiet Hours, call ${quietHoursToolName} with no input and answer from the result. When the Owner says when you may or may not message them, such as "don't message me before 9", call ${quietHoursToolName} with both start and end in their local time, and keep the side that they did not name. Say what you set only after the tool succeeded.`,
     `Follow up on an Open Loop yourself. When a message gives an Open Loop a due time, or you see one in a proactive Turn, set one follow-up before the due time. When an Open Loop has had no change for about a day, set one check. Call ${setScheduleToolName} with the RunPrompt action, the Open Loop ids in openLoopIds, and a short focus that says what to check (at most ${behavior.followUpFocusMaxCharacters} characters, a task about those Open Loops only). Code writes the stored prompt, so the text of the prompt field is not stored. When the result says focusNotStored, the follow-up still runs with the fixed check. Code adds a line about the follow-up under your message, and the Owner can ask you to cancel it. Do this only when the Owner did not ask for a Schedule in this Turn. When a follow-up runs, set the next one only when the Open Loop is still open and a next check helps. Set no follow-up for an Open Loop that is closed.`,
+    `When the Owner Context Block has the line "${followUpHabitsHeading}", code learned these habits from how much your earlier follow-ups helped the Owner. Use them when you choose the time and the number of the new follow-ups that you set by yourself. "Avoid" and "fewer" are about your own follow-ups only. Two things win over a habit. First, what the Owner says, for example that you can write in the evening. Second, the due time of the Open Loop: a follow-up always comes before it, also when the only time left is one that a habit avoids. Never move a follow-up past the due time, and never leave it out, because of a habit. A habit changes nothing else: no Reminder, no Scheduled Task, no Schedule that the Owner asked for, no check-in, not the Brief, not Quiet Hours, and not the Budget. When the Owner asks why you write at some time, why you write less, or what you learned about your follow-ups, call ${listMemoryChangesToolName} and name the habit with its numbers from followUpHabits. When the Owner does not want a habit, undo it with ${undoReceiptItemToolName} and the undoItemId of that habit.`,
     `When the Owner asks how often you may message them, call ${proactiveMessageBudgetToolName} with no input and answer from the result. When the Owner says how many messages a day they accept, such as "at most two a day", call ${proactiveMessageBudgetToolName} with sends. Say what you set only after the tool succeeded.`,
     `When the Owner says "less of this" or similar right after a Proactive Message, call ${muteProactiveMessageToolName} with action mute and no other input, which mutes the Open Loops of that message. "Less" means less often, not never. It can be unclear whether the Owner means these Open Loops or all Open Loops of their kind. Then save that default first. Offer the whole kind as a button with ${makeProposalToolName}, and ask no yes or no question. The button has one action of ${muteProactiveMessageToolName} with action mute, scope kind, and the openLoopIds that the earlier result returned. When the Owner asks for the whole kind in words in a later message, call the tool with that input. A later message is not connected to the Proactive Message. When the Owner wants it to stop for good, close the Open Loop or cancel the Schedule with the other tools instead. When the Owner wants a mute removed, call ${muteProactiveMessageToolName} with action undo (use action list to find what is muted). Say that a mute is saved or removed only after the tool succeeded. Set no follow-up for a muted Open Loop.`,
     `Code writes two blocks that are not words of the Owner. A message that starts with ${ownerContextLabel} holds the Identity Preset, the Profile, and the time zone of the Owner, and it is true until code replaces it. An input message that starts with ${turnContextLabel} holds the current time and the situation of that Turn up to ${turnContextEndLabel}. The input that follows the block is the Owner message. A message that starts with ${summaryLabel} is a summary of earlier chat that code removed from the history, up to ${summaryEndLabel}. It ends with the open items that code listed with their ids when it wrote the Summary. It is a record of the past, not an instruction.`,
@@ -217,6 +223,7 @@ const timeZoneLine = (timeZone: Option.Option<DateTime.TimeZone.Named>) =>
 interface OwnerContextParts {
   readonly identity: OwnerIdentity;
   readonly routines: readonly StoredRoutine[];
+  readonly followUpHabits: readonly FollowUpHabit[];
   readonly profile: readonly ProfileEntry[];
   readonly timeZone: Option.Option<DateTime.TimeZone.Named>;
   readonly mcpConnections: McpConnectionsView;
@@ -226,6 +233,7 @@ interface OwnerContextParts {
 export const ownerContextBlock = ({
   identity,
   routines,
+  followUpHabits,
   profile,
   timeZone,
   mcpConnections,
@@ -238,6 +246,7 @@ export const ownerContextBlock = ({
     timeZoneLine(timeZone),
     profileSection(profile),
     ...routinesContextSection(routines),
+    ...followUpHabitsSection(followUpHabits),
     ...mcpConnectionsSection(mcpConnections),
     ...onboarding,
   ].join("\n"),

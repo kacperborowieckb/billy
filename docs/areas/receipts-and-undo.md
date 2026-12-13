@@ -248,10 +248,11 @@ The Owner gets no line about a change of the Night Review, but can ask for the c
 
 - **The list.** The `Read` tool `list_memory_changes` (`night-review/list-memory-changes-tool.ts`) lists the changes, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
 - **Each entry** has the local date and time, what changed, the label of the item ([Targets](#targets)), the reason, the Note ids, the undo item id, and the undo state: `can_be_undone`, `undone`, or `changed_since`. Code checks the state with the same test as the undo. An undone change stays in the list.
+- **Follow-up Habits.** The result also has `followUpHabits`: each active [habit](schedules-and-proactivity.md#follow-up-habits), the share of useful follow-ups and the number of clear labels of its time and of all other times, and the undo item id. Code counts the numbers at the call. A habit that the run removed itself stays in the list of changes as `changed_since`.
 - **General.** The list reads `night_review_changes` with the stored inverse of each change. A new kind of change needs only its words in `night-review/memory-change-words.ts`. The label comes from the inverse. A replace also gives `replacedBy`, the text of the replacing Note at the time of the replace.
 - **The undo** is `undo_receipt_item` with the id from the list, with its usual one tap and its usual [refusals](#refusals).
 - The short list of the Turn Context Block leaves these changes out, so "undo that" still means the last change in the chat.
-- **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step).
+- **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step) and [Follow-up Habits](schedules-and-proactivity.md#follow-up-habits).
 - After a Forget, the list holds no id and no text of the forgotten item ([storage-and-forget.md](storage-and-forget.md)).
 
 ### The undo tool

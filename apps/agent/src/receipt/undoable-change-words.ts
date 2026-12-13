@@ -11,6 +11,7 @@ export const undoableChangeWords = {
   RemoveNote: "a new Note",
   RestoreNote: "an edit of a Note",
   RestoreReplacedNote: "a replaced Note",
+  RemoveFollowUpHabit: "a Follow-up Habit",
   ReopenOpenLoop: "a closed Open Loop",
   DeleteRoutine: "a new Routine",
   RestoreRoutine: "a changed, paused, held, or resumed Routine",

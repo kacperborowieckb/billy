@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
+import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
@@ -249,6 +250,13 @@ export const reversedChangeWordsOf = (
         tool: "night_review",
         change: "A Note was replaced by another Note",
         undo: "bring the replaced Note back",
+      };
+    }
+    case "RemoveFollowUpHabit": {
+      return {
+        tool: "night_review",
+        change: `A Follow-up Habit was learned: ${followUpHabitText(inverse)}`,
+        undo: `remove the Follow-up Habit "${followUpHabitText(inverse)}"`,
       };
     }
     case "RestoreEntries": {

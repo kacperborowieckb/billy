@@ -106,6 +106,7 @@ const ownerContextWith = (preset: IdentityPreset, offerDue: boolean) =>
     ownerContextBlock({
       identity: { preset, offerDue },
       routines: [],
+      followUpHabits: [],
       profile: [],
       timeZone: Option.none(),
       mcpConnections: { catalog: [], isSetUp: () => false, states: [] },
