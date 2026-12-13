@@ -8,6 +8,7 @@ import {
   SeedProfileEntrySchema,
   SeedFileSchema,
   SeedNotionPageSchema,
+  SeedProactiveMessageSchema,
   SeedScheduleSchema,
   SeedTrackerSchema,
 } from "../../eval/eval-contract.ts";
@@ -80,6 +81,9 @@ export const EvalCaseSchema = Schema.Struct({
       schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),
       trackers: Schema.optionalKey(Schema.Array(SeedTrackerSchema)),
       files: Schema.optionalKey(Schema.Array(SeedFileSchema)),
+      proactiveMessages: Schema.optionalKey(
+        Schema.Array(SeedProactiveMessageSchema)
+      ),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
           Schema.check(Schema.isMinLength(1))

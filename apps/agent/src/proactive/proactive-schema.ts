@@ -2,7 +2,11 @@ import { sql } from "drizzle-orm";
 import { check, index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
-import { proactiveOutcomes } from "../personal-agent/storage-values.ts";
+import {
+  outcomeLabels,
+  proactiveMessageKinds,
+  proactiveOutcomes,
+} from "../personal-agent/storage-values.ts";
 
 export const proactiveMessages = sqliteTable(
   "proactive_messages",
@@ -15,6 +19,8 @@ export const proactiveMessages = sqliteTable(
     sentAt: text("sent_at"),
     windowEndsAt: text("window_ends_at"),
     connectedEventId: text("connected_event_id").unique(),
+    outcomeLabel: text("outcome_label", { enum: outcomeLabels }),
+    kind: text("kind", { enum: proactiveMessageKinds }),
   },
   (table) => [
     check(
@@ -24,6 +30,14 @@ export const proactiveMessages = sqliteTable(
     check(
       "proactive_messages_outcome_sent_check",
       sql`${table.outcome} IS NULL OR (${table.sentMessageId} IS NOT NULL AND ${table.windowEndsAt} IS NOT NULL)`
+    ),
+    check(
+      "proactive_messages_outcome_label_check",
+      sql`${table.outcomeLabel} IS NULL OR ${valueIn(table.outcomeLabel, outcomeLabels)}`
+    ),
+    check(
+      "proactive_messages_kind_check",
+      sql`${table.kind} IS NULL OR ${valueIn(table.kind, proactiveMessageKinds)}`
     ),
     index("proactive_messages_sent_at").on(table.sentAt),
   ]

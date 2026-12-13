@@ -33,6 +33,11 @@ import {
   JobStateLeftCheckSchema,
 } from "./eval-job-checks.ts";
 import {
+  evaluateOutcomeLabelCheck,
+  OutcomeLabelCheckSchema,
+} from "./eval-outcome-label-check.ts";
+import type { OutcomeLabelCheck } from "./eval-outcome-label-check.ts";
+import {
   evaluateProfileCheck,
   ProfileEntryCountCheckSchema,
   ProfileEntryMatchesCheckSchema,
@@ -143,6 +148,7 @@ export const CodeCheckSchema = Schema.Union([
   WatchFiresCheckSchema,
   WatchRowsLeftCheckSchema,
   WatchTurnsCheckSchema,
+  OutcomeLabelCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -224,13 +230,17 @@ const linkedPairs = (notes: readonly ObservedNote[]) => {
   );
 };
 
-const evaluateWatchOrActionCheck = (
-  check: WatchCheck | ActionCheck,
+const evaluateOtherCheck = (
+  check: WatchCheck | ActionCheck | OutcomeLabelCheck,
   observation: RunObservation
-): CheckOutcome =>
-  isWatchCheck(check)
+): CheckOutcome => {
+  if (check.check === "outcome_label") {
+    return evaluateOutcomeLabelCheck(check, observation);
+  }
+  return isWatchCheck(check)
     ? evaluateWatchCheck(check, observation)
     : evaluateActionCheck(check, observation);
+};
 
 export const evaluateCodeCheck = (
   check: CodeCheck,
@@ -323,7 +333,7 @@ export const evaluateCodeCheck = (
     default: {
       return isReadCheck(check)
         ? evaluateReadCheck(check, observation)
-        : evaluateWatchOrActionCheck(check, observation);
+        : evaluateOtherCheck(check, observation);
     }
   }
 };

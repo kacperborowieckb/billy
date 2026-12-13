@@ -7,6 +7,7 @@ import {
   fakeExtractorModel,
   fakeMemoryReviewModel,
   fakeModel,
+  fakeOutcomeReviewModel,
   fakePrices,
   fakeReviewerModel,
   fakeStyleWriterModel,
@@ -24,6 +25,9 @@ const fakeModelFor = (task: ModelTask) => {
   }
   if (task === "memory_review") {
     return fakeMemoryReviewModel;
+  }
+  if (task === "outcome_review") {
+    return fakeOutcomeReviewModel;
   }
   return task === "style_writer" ? fakeStyleWriterModel : fakeModel;
 };

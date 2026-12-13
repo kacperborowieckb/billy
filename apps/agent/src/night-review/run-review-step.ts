@@ -10,6 +10,7 @@ import { unlessBurstBecomesDue } from "../personal-agent/owner-goes-first.ts";
 import { NightReviewStore } from "./night-review-store.ts";
 import type { NightReviewStepName } from "./night-review-values.ts";
 import type { NightReviewRun, ReviewBatch, ReviewStep } from "./review-step.ts";
+import { StepEndedEarly } from "./step-ended-early.ts";
 import { changeCountOf, outcomeWithoutChanges } from "./step-outcome.ts";
 import type { StepOutcome } from "./step-outcome.ts";
 
@@ -20,8 +21,16 @@ class AnswerCutOff extends Data.TaggedError("AnswerCutOff")<
 const answerOf = Effect.fnUntraced(function* answerOf(
   { behavior, event }: NightReviewRun,
   task: ModelTask,
-  { system, request }: Pick<ReviewBatch<never, never>, "system" | "request">
+  { system, request }: { readonly system: string; readonly request: string }
 ) {
+  const inbox = yield* Inbox;
+  const burstIsDue = inbox.burstIsDue(burstWaitOf(behavior));
+  if ((yield* reachedCostLimit(behavior)) !== undefined) {
+    return yield* new StepEndedEarly({ result: "cost_limit" });
+  }
+  if (yield* burstIsDue) {
+    return yield* new StepEndedEarly({ result: "stopped" });
+  }
   const gateway = yield* ModelGateway;
   const startedAt = yield* Clock.currentTimeMillis;
   const reply = yield* unlessBurstBecomesDue(
@@ -39,7 +48,10 @@ const answerOf = Effect.fnUntraced(function* answerOf(
   if (Option.isSome(reply) && reply.value.reachedOutputLimit) {
     return yield* new AnswerCutOff();
   }
-  return Option.map(reply, ({ text }) => text);
+  if (Option.isNone(reply) || (yield* burstIsDue)) {
+    return yield* new StepEndedEarly({ result: "stopped" });
+  }
+  return reply.value.text;
 });
 
 const reviewBatch = Effect.fnUntraced(function* reviewBatch<E, R>(
@@ -48,30 +60,21 @@ const reviewBatch = Effect.fnUntraced(function* reviewBatch<E, R>(
   batch: ReviewBatch<E, R>
 ) {
   const { database } = yield* AgentStorage;
-  const inbox = yield* Inbox;
   const store = yield* NightReviewStore;
   const runEventId = run.event.eventId;
-  const endWithoutWrite = (result: "cost_limit" | "stopped") => {
-    const outcome = outcomeWithoutChanges(result, batch.inputs);
-    return store
-      .recordOutcome({ step: step.name, runEventId, outcome })
-      .pipe(Effect.as(outcome));
-  };
-  const burstIsDue = inbox.burstIsDue(burstWaitOf(run.behavior));
-
-  if ((yield* reachedCostLimit(run.behavior)) !== undefined) {
-    return yield* endWithoutWrite("cost_limit");
-  }
-  if (yield* burstIsDue) {
-    return yield* endWithoutWrite("stopped");
-  }
-  const answer = yield* answerOf(run, step.task, batch);
-  if (Option.isNone(answer) || (yield* burstIsDue)) {
-    return yield* endWithoutWrite("stopped");
+  const answers = yield* Effect.forEach(batch.requests, (request) =>
+    answerOf(run, step.task, { system: batch.system, request })
+  ).pipe(
+    Effect.catchTag("StepEndedEarly", ({ result }) => Effect.succeed(result))
+  );
+  if (typeof answers === "string") {
+    const outcome = outcomeWithoutChanges(answers, batch.inputs);
+    yield* store.recordOutcome({ step: step.name, runEventId, outcome });
+    return outcome;
   }
   return yield* database.transaction(() =>
     Effect.gen(function* applyAnswerEffect() {
-      const applied = yield* batch.apply(answer.value);
+      const applied = yield* batch.apply(answers);
       const counted = { ...applied, inputs: batch.inputs };
       const outcome: StepOutcome = {
         ...counted,

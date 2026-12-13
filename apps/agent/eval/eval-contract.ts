@@ -11,7 +11,9 @@ import {
   mcpCallStatuses,
   openLoopClosedReasons,
   openLoopStates,
+  outcomeLabels,
   pendingApprovalStates,
+  proactiveOutcomes,
   trustLevels,
   usageTasks,
   profileEntryKinds,
@@ -134,6 +136,30 @@ export const SeedFileSchema = Schema.Union([
 
 export type SeedFile = typeof SeedFileSchema.Type;
 
+const PositiveHoursSchema = Schema.Int.pipe(
+  Schema.check(Schema.isGreaterThan(0))
+);
+
+export const SeedNextOwnerMessageSchema = Schema.Struct({
+  text: NonEmptyString,
+  hoursLater: PositiveHoursSchema,
+  forwardedFrom: Schema.optionalKey(NonEmptyString),
+});
+
+export type SeedNextOwnerMessage = typeof SeedNextOwnerMessageSchema.Type;
+
+export const SeedProactiveMessageSchema = Schema.Struct({
+  kind: Schema.Literals(["brief", "follow_up"]),
+  text: NonEmptyString,
+  sentHoursAgo: PositiveHoursSchema,
+  outcome: Schema.Literals(proactiveOutcomes),
+  nextOwnerMessages: Schema.optionalKey(
+    Schema.Array(SeedNextOwnerMessageSchema)
+  ),
+});
+
+export type SeedProactiveMessage = typeof SeedProactiveMessageSchema.Type;
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -146,6 +172,9 @@ export const SeedRequestSchema = Schema.Struct({
   trackers: Schema.Array(SeedTrackerSchema),
   files: Schema.Array(SeedFileSchema),
   notionPages: Schema.optionalKey(Schema.Array(SeedNotionPageSchema)),
+  proactiveMessages: Schema.optionalKey(
+    Schema.Array(SeedProactiveMessageSchema)
+  ),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;
@@ -352,6 +381,13 @@ export const ObservedWatchRowsSchema = Schema.Struct({
 
 export type ObservedWatchRows = typeof ObservedWatchRowsSchema.Type;
 
+export const ObservedOutcomeLabelSchema = Schema.Struct({
+  text: Schema.String,
+  label: Schema.NullOr(Schema.Literals(outcomeLabels)),
+});
+
+export type ObservedOutcomeLabel = typeof ObservedOutcomeLabelSchema.Type;
+
 export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
@@ -369,6 +405,7 @@ export const AgentStateSchema = Schema.Struct({
   watches: Schema.Array(ObservedWatchSchema),
   watchFires: Schema.Array(ObservedWatchFireSchema),
   watchRows: ObservedWatchRowsSchema,
+  outcomeLabels: Schema.Array(ObservedOutcomeLabelSchema),
 });
 
 export type AgentState = typeof AgentStateSchema.Type;

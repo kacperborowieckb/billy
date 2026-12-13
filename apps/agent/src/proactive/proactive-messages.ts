@@ -4,6 +4,7 @@ import { Context, DateTime, Effect, Layer } from "effect";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import { makeProactiveLabels } from "./proactive-labels.ts";
 import {
   decodeOpenLoopIds,
   encodeOpenLoopIds,
@@ -144,6 +145,7 @@ const makeProactiveMessages = Effect.gen(
       recordSent,
       forEvent,
       ...makeProactiveOutcomes(database, journal),
+      ...makeProactiveLabels(database),
     };
   }
 );

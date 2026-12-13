@@ -6,8 +6,8 @@ import { inboxEvents } from "../personal-agent/storage-schema.ts";
 import type { MemoryCursor } from "./memory-cursor.ts";
 import { nightReviewStepStates } from "./night-review-schema.ts";
 
-export const passMessagesReceivedBeforeForget = Effect.fnUntraced(
-  function* passMessagesReceivedBeforeForget() {
+export const settleNightReviewAfterForget = Effect.fnUntraced(
+  function* settleNightReviewAfterForget() {
     const { database } = yield* AgentStorage;
     const [newest] = yield* database
       .select({ sequence: max(inboxEvents.sequence) })
@@ -15,7 +15,10 @@ export const passMessagesReceivedBeforeForget = Effect.fnUntraced(
     const cursor: MemoryCursor = { messages: newest?.sequence ?? 0 };
     yield* database
       .update(nightReviewStepStates)
-      .set({ cursor, failedNights: 0, failedInputEnd: null })
+      .set({ failedNights: 0, failedInputEnd: null });
+    yield* database
+      .update(nightReviewStepStates)
+      .set({ cursor })
       .where(eq(nightReviewStepStates.step, "memory"));
   }
 );

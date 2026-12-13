@@ -131,6 +131,7 @@ export interface NightReviewMetric {
   readonly eventId: string;
   readonly result: NightReviewResult;
   readonly changes: number;
+  readonly labels: number;
   readonly dropped: number;
   readonly inputs: number;
 }
@@ -239,7 +240,7 @@ const nightReviewDataPointOf = (
 ): AnalyticsEngineDataPoint => ({
   indexes: [metric.ownerId],
   blobs: [metric.kind, metric.result, "", "", metric.eventId],
-  doubles: [metric.changes, metric.dropped, metric.inputs],
+  doubles: [metric.changes, metric.dropped, metric.inputs, metric.labels],
 });
 
 const isFrictionMetric = (metric: OperatorMetric): metric is FrictionMetric =>

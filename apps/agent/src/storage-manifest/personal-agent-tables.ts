@@ -303,7 +303,7 @@ const applicationTables: readonly StorageEntry[] = [
   personalAgentTable("proactive_messages", {
     scope: perOwnerObject,
     content: noOwnerContent(
-      "Event ids, Note ids, an outcome code, and times that code writes"
+      "Event ids, Note ids, an outcome code, a label and a kind from closed lists, and times that code writes"
     ),
     forget: deleteRows("open_loop_ids", "event_id", "connected_event_id"),
     export: exportRows,

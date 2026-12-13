@@ -240,7 +240,7 @@ Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the 
 | Replace duplicate and outdated Notes | [#957](https://github.com/kacperborowieckb/billy/issues/957) | This doc | Not built |
 | Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md) | Not built |
 | One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Built |
-| Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Not built |
+| Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Built |
 | Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md) | Not built |
 
 ### The nightly run
@@ -248,12 +248,13 @@ Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the 
 The code is in `apps/agent/src/night-review`. `runNightReview` is its interface.
 
 - **The Schedule.** Code sets it at the end of each run of the Inbox when the time zone of the Owner is known and no active `NightReview` Schedule exists. So an Owner whose time zone was known before this feature gets it too. A failure to set it is logged and never fails a Turn.
-- **Steps.** A run has a list of steps. Each step reads its own batch, makes one model call with no tools, and applies the answer. Now the list has one step, `memory`, with the Model Task `memory_review`.
+- **Steps.** A run has a list of steps. Each step reads its own batch, calls the model with no tools, and applies the answer. The list has the step `memory`, with the Model Task `memory_review`, and then the step `outcomes`, with the Model Task `outcome_review`. The step `memory` makes one call, and the step `outcomes` makes one call for each Proactive Message. A failure of one step changes nothing of the other step.
 - **Nothing new, no model call.** The table `night_review_steps` has one row for each step with its cursor. A step with no new input after its cursor ends with the result `no_input`.
-- **Cost.** Code checks both windows of the Owner Cost Limit before the call ([conversation-and-turns.md](conversation-and-turns.md)). At a reached window the step ends with `cost_limit`, writes no change, and moves no cursor.
+- **Cost.** Code checks both windows of the Owner Cost Limit before each call ([conversation-and-turns.md](conversation-and-turns.md)). At a reached window the step ends with `cost_limit`, writes no change, and moves no cursor.
 - **An Owner message goes first.** An Owner Burst that becomes due stops the step, as it stops a Compaction. The step ends with `stopped` and moves no cursor. The run does not start again in that night. The next night reads the same input.
 - **Failure.** A failed or late call, an answer that the output limit cut off, and an answer that does not decode write no change and move no cursor. Code counts the failed nights of the step and keeps the end of the failed input, so the next night reads the same range. After the third failed night (`maxFailedNights`), the cursor passes that range. `stopped` and `cost_limit` do not count. A failure while code reads the input also does not count, because no model read that input.
 - **One transaction for each step.** The changes, their inverses, their Journal Entries, the row of the step with the new cursor, and the Event id of the run are one transaction. A run after a reset finds its Event id in the row and does not make the step again.
+- **After a Forget.** Code also clears the failed nights and the end of the failed input of each step, because the Forget can delete that input.
 - **Records.** Each model call writes Usage with the task of the step. Each run writes one Trace (`night_review_ran` or `night_review_failed`) and one Operator metric `night_review`, with counts and no text. The run sends no message and no notice.
 
 ### The memory step
@@ -276,6 +277,18 @@ When an Owner message contradicts a Profile fact, the run changes nothing in the
 - **Gone.** Before each use, code looks for the fact. When it was changed or removed, code deletes the question, and the Brief has no line for it.
 - **The answer.** It is a normal Owner message Turn. When the message connects to that Brief, the Turn Context Block names the id of the fact, so the model can change it with `update_profile`. The Standing Instruction rule does not change.
 - **After a Forget.** A Forget of the fact, or of the Turn of the message behind the question, deletes the question. The Brief that asked, the Turn that follows it, and the Turn of the message hold or link the id, so a Forget of the fact takes them too.
+
+### The Outcome Label step
+
+- **Input.** Each sent Proactive Message whose response window ended, that has an Outcome and no label, in the order of the window end. For each one: its kind, its local send time, its Outcome, its text, and the next `sideSessionRecentChatMessages` (6) Owner messages after the send, also after the window end, so that a late answer counts. Code gives short ids (`p1`) to the Proactive Messages. One batch holds at most `compactionHistoryTokenLimit` tokens, as in the memory step.
+- **Untrusted Content.** The text of each Proactive Message is inside the Untrusted Content marker, also when its row is `owner`. The text of a forward or of a message with an `untrusted` File is too. Each Proactive Message has a call of its own with no tools, and code accepts only a label for the message of that call. So an instruction in its text can change at most its own label. A forward stands under each Proactive Message that it came after.
+- **Answer.** The id of the message and one label: `useful`, `not_useful`, or `unclear`. Code drops an answer with another id or another label, and ignores each other field. The message of a dropped answer gets `unclear`. When each answer of the night is dropped, the step fails.
+- **One transaction.** Code writes the labels of the batch after the last call. A call that fails, a stop, or a reached cost window writes no label of that night.
+- **What is stored.** The columns `outcome_label` and `kind` of `proactive_messages`, next to the Outcome. `kind` is `brief`, `follow_up`, `check_in`, or `coaching`, from the Schedule that sent the message. Both are empty until the step labels the message. A label never changes the Outcome, a label is written once, and no rule reads a label yet ([#961](https://github.com/kacperborowieckb/billy/issues/961)). It has no Journal Entry, no inverse, and no row in `night_review_changes`.
+- **First run.** The cursor (the window end and the Event id) starts before the oldest message, so messages from before the deploy get labels too, one batch each night.
+- **A message with no label.** A message that the cursor passed after the third failed night keeps no label.
+- **An early wait.** When the Outcome of a message is not recorded yet, code reads up to that message and takes the rest in the next night.
+- **Limit.** The label is made once. An answer that comes after the night of the label does not change it.
 
 ## Known limits
 

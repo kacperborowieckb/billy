@@ -43,7 +43,7 @@ It follows these records:
 
 ### 2. The run
 
-- **One module with a small interface**: "run the review of this night". It hides the reads, the two model calls, the checks, and the writes. The Turn loop only routes the fired Schedule to it, as for the coaching scan.
+- **One module with a small interface**: "run the review of this night". It hides the reads, the model calls of the two steps, the checks, and the writes. The Turn loop only routes the fired Schedule to it, as for the coaching scan.
 - **The Schedule.** A new Schedule Action starts the run, daily at 03:00 in the Owner's time zone, with `setBy: owner`. The Schedule tools refuse to change or cancel it, as for `Coach`. Code creates it once when the time zone is known, also for an Owner whose time zone was known before this feature (chosen in #952). The Action has the name `NightReview` (chosen in this record).
 - **Nothing new, no model call.** Code keeps a cursor for the reviewed Owner messages and one for the reviewed Notes. With no new input for a step, code skips that step.
 - **First run.** The message cursor starts at the deploy, so Billy does not save facts from old chat. The Note cursor starts at the oldest Note, and each run takes a bounded batch, so the backlog is cleaned over some nights (chosen in #952).
@@ -100,6 +100,7 @@ It follows these records:
 
 - The recorded Outcome is too rough to count alone. The next message within the window counts as the answer also when it is about something else. Silence is `ignored` also for a message that needs no answer. `replied` covers "thanks" and "stop asking me this". So a model judges first, and code counts after.
 - It is a separate call, because Proactive Messages often hold Untrusted Content. Such text is inside the Untrusted Content marker. The answer holds only message ids and values of closed lists, so outside text cannot reach memory. The worst effect is a wrong label.
+- Each Proactive Message has a call of its own, so an instruction in its text can change at most its own label ([#960](https://github.com/kacperborowieckb/billy/issues/960)). All labels of one night are still one transaction.
 - **Input.** Each sent Proactive Message whose response window ended and that has no label, its recorded Outcome and send time, and the next Owner messages.
 - **Output.** One label for each message. `unclear` is the answer for an unrelated reply, for silence after a message that needs no answer, and for each doubt.
 - The label is stored next to the Outcome. It never changes the Outcome, and no other rule that reads the Outcome changes.

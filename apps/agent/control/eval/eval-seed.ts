@@ -3,6 +3,15 @@ import { defaultIdentityPreset } from "../../src/preferences/identity-preset.ts"
 import type { EvalCase } from "./eval-case.ts";
 import type { OwnerLabel } from "./owner-label.ts";
 
+const recordsOf = (caseSeed: EvalCase["seed"]) => ({
+  notes: caseSeed?.notes ?? [],
+  profile: caseSeed?.profile ?? [],
+  schedules: caseSeed?.schedules ?? [],
+  trackers: caseSeed?.trackers ?? [],
+  files: caseSeed?.files ?? [],
+  proactiveMessages: caseSeed?.proactiveMessages ?? [],
+});
+
 export const evalSeedOf = (
   { seed, identityNotPicked }: EvalCase,
   label: OwnerLabel
@@ -18,11 +27,7 @@ export const evalSeedOf = (
     ...(caseSeed?.quietHoursAwayFromNow === undefined
       ? {}
       : { quietHoursAwayFromNow: caseSeed.quietHoursAwayFromNow }),
-    notes: caseSeed?.notes ?? [],
-    profile: caseSeed?.profile ?? [],
-    schedules: caseSeed?.schedules ?? [],
-    trackers: caseSeed?.trackers ?? [],
-    files: caseSeed?.files ?? [],
+    ...recordsOf(caseSeed),
     ...(caseSeed?.notionPages === undefined
       ? {}
       : { notionPages: caseSeed.notionPages }),

@@ -11,6 +11,7 @@ import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import { MemoryReviewRequestSchema } from "../src/night-review/memory-review-request.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
+import { OutcomeReviewRequestSchema } from "../src/night-review/outcome-review-request.ts";
 import { bindingPageReader } from "../src/page-read/binding-page-reader.ts";
 import {
   ownerContextLabel,
@@ -871,6 +872,74 @@ export const fakeMemoryReviewModel = new MockLanguageModelV4({
   },
 });
 
+export type ScriptedOutcomeReview =
+  | {
+      readonly message: string;
+      readonly label: string;
+      readonly [extra: string]: string;
+    }
+  | { readonly text: string }
+  | { readonly error: string };
+
+const outcomeReviewScript: ScriptedOutcomeReview[] = [];
+
+const outcomeReviewHold = { released: Promise.resolve() as Promise<undefined> };
+
+export const scriptOutcomeReview = (
+  reviews: readonly ScriptedOutcomeReview[]
+) => {
+  outcomeReviewScript.splice(0, outcomeReviewScript.length, ...reviews);
+};
+
+export const holdOutcomeReview = () => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  outcomeReviewHold.released = promise;
+  onTestFinished(() => resolve(undefined));
+  return () => resolve(undefined);
+};
+
+const decodeOutcomeReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(OutcomeReviewRequestSchema)
+);
+
+export const outcomeReviewRequestsOf = () =>
+  fakeOutcomeReviewModel.doGenerateCalls.map(({ prompt }) =>
+    decodeOutcomeReviewRequest(lastUserTextOf(prompt))
+  );
+
+const outcomeReviewTextOf = (
+  review: ScriptedOutcomeReview | undefined,
+  prompt: ModelPrompt
+) => {
+  if (review === undefined) {
+    const { proactiveMessage } = decodeOutcomeReviewRequest(
+      lastUserTextOf(prompt)
+    );
+    return JSON.stringify({ message: proactiveMessage.id, label: "unclear" });
+  }
+  return "text" in review ? review.text : JSON.stringify(review);
+};
+
+export const fakeOutcomeReviewModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-outcome-review-model",
+  doGenerate: async (options) => {
+    await outcomeReviewHold.released;
+    const scripted = outcomeReviewScript.shift();
+    if (scripted !== undefined && "error" in scripted) {
+      throw new Error(scripted.error);
+    }
+    return {
+      content: [
+        { type: "text", text: outcomeReviewTextOf(scripted, options.prompt) },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: usageOf({}),
+      warnings: [],
+    };
+  },
+});
+
 const defaultStyleWriterLimits = { timeoutMillis: 45_000 };
 
 export const fakeStyleWriterLimits = { ...defaultStyleWriterLimits };
@@ -1050,6 +1119,9 @@ export const resetFakes = () => {
   memoryReviewScript.length = 0;
   memoryReviewHold.released = Promise.resolve(undefined);
   fakeMemoryReviewModel.doGenerateCalls.length = 0;
+  outcomeReviewScript.length = 0;
+  outcomeReviewHold.released = Promise.resolve(undefined);
+  fakeOutcomeReviewModel.doGenerateCalls.length = 0;
   styleWriterScript.length = 0;
   fakeStyleWriterModel.doGenerateCalls.length = 0;
   Object.assign(fakeStyleWriterLimits, defaultStyleWriterLimits);

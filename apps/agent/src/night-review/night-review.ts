@@ -8,6 +8,7 @@ import { TurnTraces } from "../tracing/turn-trace.ts";
 import { memoryReview } from "./memory-review.ts";
 import { nightReviewResults } from "./night-review-values.ts";
 import type { NightReviewStepName } from "./night-review-values.ts";
+import { outcomeReview } from "./outcome-review.ts";
 import type { NightReviewRun } from "./review-step.ts";
 import { runReviewStep } from "./run-review-step.ts";
 import { changeCountOf } from "./step-outcome.ts";
@@ -26,6 +27,15 @@ const totalOf = (
   steps: readonly FinishedReviewStep[],
   countOf: (step: FinishedReviewStep) => number
 ) => steps.reduce((total, step) => total + countOf(step), 0);
+
+const changesOfStep = (
+  steps: readonly FinishedReviewStep[],
+  name: NightReviewStepName
+) =>
+  totalOf(
+    steps.filter(({ step }) => step === name),
+    changeCountOf
+  );
 
 const settleRun = Effect.fnUntraced(function* settleRun(
   { event }: NightReviewRun,
@@ -63,6 +73,7 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
   const metrics = yield* OperatorMetrics;
   const steps: readonly FinishedReviewStep[] = [
     { step: "memory", ...(yield* runReviewStep(run, memoryReview)) },
+    { step: "outcomes", ...(yield* runReviewStep(run, outcomeReview)) },
   ];
   yield* settleRun(run, steps);
   yield* metrics.record({
@@ -70,7 +81,8 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
     ownerId: run.ownerId,
     eventId: run.event.eventId,
     result: resultOfRun(steps),
-    changes: totalOf(steps, changeCountOf),
+    changes: changesOfStep(steps, "memory"),
+    labels: changesOfStep(steps, "outcomes"),
     dropped: totalOf(steps, ({ dropped }) => dropped),
     inputs: totalOf(steps, ({ inputs }) => inputs),
   });

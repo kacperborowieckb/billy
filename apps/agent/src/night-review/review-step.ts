@@ -1,4 +1,4 @@
-import type { Effect, Option, Schema } from "effect";
+import type { Array as Arr, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ModelTask } from "../model-gateway/model-provider.ts";
@@ -24,9 +24,9 @@ export interface ReviewBatch<E, R> {
   readonly end: Schema.Json;
   readonly inputs: number;
   readonly system: string;
-  readonly request: string;
+  readonly requests: Arr.NonEmptyReadonlyArray<string>;
   readonly apply: (
-    answer: string
+    answers: Arr.NonEmptyReadonlyArray<string>
   ) => Effect.Effect<Pick<StepOutcome, "changes" | "dropped">, E, R>;
 }
 
