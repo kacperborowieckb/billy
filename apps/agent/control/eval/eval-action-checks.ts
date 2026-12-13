@@ -210,10 +210,13 @@ export const evaluateActionCheck = (
       };
     }
     case "schedule_count": {
+      const askedFor = schedules.filter(
+        ({ action }) => action !== "NightReview"
+      );
       return {
         label: `schedule_count: ${counted(check.equals, "active Schedule")}`,
-        passed: schedules.length === check.equals,
-        detail: listed("Schedule", schedules.map(scheduleText)),
+        passed: askedFor.length === check.equals,
+        detail: listed("Schedule", askedFor.map(scheduleText)),
       };
     }
     case "schedule_matches": {

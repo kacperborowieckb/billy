@@ -2657,7 +2657,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - An Owner message and a tap also wait until no watch has a check that waits.
 - A PDF event has `pdf` (`name` and `pages`). The Owner sends that PDF in the chat with no text, and the real File intake reads it.
 - A background run has `run` (`scheduled_task` for a Schedule of the Owner, `follow_up` for a Schedule of the agent on the open Open Loops) and a `prompt`.
-- A Night Review has `run: "night_review"` and no `prompt`. It runs the Night Review of the Owner at once.
+- A Night Review has `run: "night_review"` and no `prompt`. It runs the Night Review of the Owner at once. The check `schedule_count` leaves out the daily `NightReview` Schedule that code sets for each Owner.
 - A follow-up first moves the Quiet Hours 12 hours away, so that it is sent.
 - Each event has an optional `owner` (`A` or `B`, default `A`).
 - Owner B is a second Owner with its own Personal Agent storage, for isolation cases.

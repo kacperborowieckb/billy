@@ -28,6 +28,10 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import {
+  distantNightReviewId,
+  ownerWithDistantNightReview,
+} from "./distant-night-review.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeTool,
@@ -833,7 +837,7 @@ describe("Compaction", () => {
   });
 
   it("lists the open items from storage after the Summary: the ids come from code, and closed, cancelled, and answered items are not listed", async () => {
-    const ownerId = await ownerInWarsaw(8818);
+    const ownerId = await ownerWithDistantNightReview(8818);
     const openApprovalId = crypto.randomUUID();
     const expiredApprovalId = crypto.randomUUID();
     const answeredApprovalId = crypto.randomUUID();
@@ -903,6 +907,7 @@ describe("Compaction", () => {
       `- ${seeded.undatedNoteId}: no due time`,
       "Active Schedules (the earliest due first):",
       `- ${seeded.activeScheduleId}: Reminder, set by owner, next due Friday 2099-11-27, 09:00`,
+      `- ${distantNightReviewId}: Night Review, set by owner, next due Tuesday 2199-01-01, 03:00`,
       "Pending Approvals that wait for the Owner:",
       `- ${openApprovalId}: send_text, expires Friday 2099-11-27, 11:00`,
       summaryEndLabel,
@@ -916,6 +921,7 @@ describe("Compaction", () => {
         seeded.dueNoteId,
         seeded.undatedNoteId,
         seeded.activeScheduleId,
+        distantNightReviewId,
         openApprovalId,
       ])
     );

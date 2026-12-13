@@ -25,7 +25,7 @@ import {
 } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { setDistantNightReview } from "./distant-night-review.ts";
+import { ownerWithDistantNightReview } from "./distant-night-review.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
@@ -112,12 +112,6 @@ const ownerInWarsaw = async (telegramUserId: number) => {
       )
     )
   );
-  return ownerId;
-};
-
-const ownerWithDistantNightReview = async (telegramUserId: number) => {
-  const ownerId = await ownerInWarsaw(telegramUserId);
-  await setDistantNightReview(ownerId);
   return ownerId;
 };
 

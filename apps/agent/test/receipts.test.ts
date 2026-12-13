@@ -22,6 +22,7 @@ import {
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { ownerWithDistantNightReview } from "./distant-night-review.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   failModel,
@@ -36,7 +37,7 @@ import {
   systemTextOf,
   fakeTool,
 } from "./fakes.ts";
-import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
+import { seedNoteAndReminder } from "./owner-with-data.ts";
 import { doneLines, notDoneLines, withReceipt } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -180,7 +181,7 @@ beforeEach(() => {
 describe("the Receipt of a run", { timeout: 40_000 }, () => {
   it("has one line for a change from outside text, a denied, and a failed change, and none for a change that waits for a tap", async () => {
     const userId = 8401;
-    const ownerId = await ownerInWarsaw(userId);
+    const ownerId = await ownerWithDistantNightReview(userId);
     const { noteId } = await seedNoteAndReminder(ownerId);
     scriptModel([
       {
@@ -273,7 +274,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
   it("shows at most the item limit and then the count of the others, and a later Turn reads its row", async () => {
     const userId = 8402;
-    const ownerId = await ownerInWarsaw(userId);
+    const ownerId = await ownerWithDistantNightReview(userId);
     const limit = defaultBehaviorConfig.maxReceiptItems;
     scriptModel([
       { callTools: Array.from({ length: limit + 2 }, () => closeUnknown) },
@@ -316,7 +317,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
   ])(
     "refuses $tool with a reason and delivers the lines as the message",
     async ({ userId, tool, input, refusal }) => {
-      const ownerId = await ownerInWarsaw(userId);
+      const ownerId = await ownerWithDistantNightReview(userId);
       scriptModel([
         { callTools: [closeUnknown] },
         { callTool: tool, input },
@@ -335,7 +336,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
   it("sends the lines with the failure notice when the model call fails, and stores them", async () => {
     const userId = 8405;
-    const ownerId = await ownerInWarsaw(userId);
+    const ownerId = await ownerWithDistantNightReview(userId);
     scriptModel([{ callTools: [closeUnknown] }]);
     const release = holdModel(1);
     await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
@@ -356,7 +357,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
   it("sends the same lines once after a reset before the send", async () => {
     const userId = 8406;
-    const ownerId = await ownerInWarsaw(userId);
+    const ownerId = await ownerWithDistantNightReview(userId);
     scriptModel([{ callTools: [closeUnknown] }]);
     holdModel(1);
     await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
@@ -379,7 +380,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
   it("stores the same lines after a reset that follows the send, and sends nothing again", async () => {
     const userId = 8407;
-    const ownerId = await ownerInWarsaw(userId);
+    const ownerId = await ownerWithDistantNightReview(userId);
     scriptModel([{ callTools: [closeUnknown] }, { say: "It stays open." }]);
     const release = fakeTelegram.holdSends();
     await telegramWebhook(textUpdate({ fromUserId: userId, text: "close it" }));
@@ -479,7 +480,7 @@ const startRunToTheRefusalLimit = async (
 describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
   it("names each change that ran and each change that did not, under the fixed line and with the Approval buttons", async () => {
     const userId = 8408;
-    const ownerId = await ownerInWarsaw(userId);
+    const ownerId = await ownerWithDistantNightReview(userId);
     const { noteId } = await seedNoteAndReminder(ownerId);
     await env.MCP_HUB.getByName(ownerId).addConnection(
       testMcpCatalogId,

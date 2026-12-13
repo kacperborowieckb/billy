@@ -9,7 +9,7 @@ import { expiredStatus } from "../src/approval/approval-status.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
-import { setDistantNightReview } from "./distant-night-review.ts";
+import { ownerWithDistantNightReview } from "./distant-night-review.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeLastingTools,
@@ -21,7 +21,6 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import type { ScriptedToolCall } from "./fakes.ts";
-import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 import {
@@ -149,8 +148,7 @@ const askForApprovals = async (
   calls: readonly ScriptedToolCall[],
   rows = calls.length
 ) => {
-  const ownerId = await ownerInWarsaw(userId);
-  await setDistantNightReview(ownerId);
+  const ownerId = await ownerWithDistantNightReview(userId);
   scriptModel([{ callTools: calls }, { say: "This waits for your Approval." }]);
   await askInOwnWords(userId, ownerId);
   await waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
