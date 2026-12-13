@@ -2,7 +2,7 @@
 
 The current rules for how Billy takes in Owner messages, runs a Turn, delivers one outcome, and keeps the Conversation that later Turns read. Terms follow [CONTEXT.md](../../CONTEXT.md). What an `untrusted` Turn can do is in [approvals-and-trust.md](approvals-and-trust.md). Schedules, the Brief, and Proactive Messages are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
 
-[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc for the [Night Review](schedules-and-proactivity.md#night-review), which names the built parts.
+[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part.
 
 ## Channels
 

@@ -229,7 +229,7 @@ The outcome tools `stay_silent` and `react`, their refusals, and the silence tra
 
 ## Night Review
 
-Accepted in [decision 0114](../decisions/0114-night-review.md), not built yet. The record holds the rules. Each ticket of [#952](https://github.com/kacperborowieckb/billy/issues/952) moves the rules of its part to the doc in the table and changes the status here.
+Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the rules until a part is built. Each ticket of [#952](https://github.com/kacperborowieckb/billy/issues/952) moves the rules of its part to the doc in the table and changes the status here.
 
 | Part | Ticket | Doc of its rules | Status |
 | --- | --- | --- | --- |

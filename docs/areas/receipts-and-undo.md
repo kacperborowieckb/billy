@@ -2,7 +2,7 @@
 
 The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
-[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc for the [Night Review](schedules-and-proactivity.md#night-review), which names the built parts.
+[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part.
 
 ## Terms
 

@@ -17,7 +17,7 @@ It follows these records:
 
 - [0084](0084-model-call-cost-and-cost-budgets.md) and [0090](0090-owner-cost-limit.md): Usage, the Budgets, and the Owner Cost Limit.
 - [0089](0089-forget-contract-and-storage-manifest.md): the storage manifest and Forget.
-- [0094](0094-routines-trackers-and-coaching.md): the coaching scan and its sample values.
+- [0094](0094-routines-trackers-and-coaching.md): the coaching scan. Its sample values are in [Routines](../areas/routines.md#signals).
 - [0098](0098-undo-button-on-receipt-lines.md): the Undo button of a Receipt line.
 - [0101](0101-one-call-class.md), [0102](0102-gate-decides-by-value-source.md), [0103](0103-no-tool-exceptions-in-the-gate.md), and [0113](0113-standing-permission-over-typed-effects.md): the call class, the value source, the gate, and runs without Owner words.
 - [0076](archive/0076-style-writer.md): the style writer, whose rules are in [Identity and voice](../areas/identity-and-voice.md#the-style-writer).
@@ -117,7 +117,7 @@ It follows these records:
 ### 9. Forget
 
 - A Forget of a Note also takes the Notes that it replaced, and the preview names them. A Forget of a Replaced Note does not take the Note that replaced it.
-- The Notes that those Notes replaced go too, and each one counts toward the cap of 50 Notes of a Forget Plan (both chosen in this record: a chain left in part would keep an older text of the forgotten fact, and the cap bounds the transaction).
+- The Notes that those Notes replaced go too, and each one counts toward the cap of 50 Notes of a Forget Plan (both chosen in this record: a chain left in part would keep an older text of the forgotten fact, and the cap bounds the transaction). A plan that picks one Note and nothing else has no such cap, as for one File, because the Owner cannot pick a narrower scope (chosen in this record).
 - Each new store has an entry in the storage manifest: the review changes, the cursors, the labels, the habits, and the open Profile question. A label or a change that names a forgotten id is deleted.
 - The run reads each Owner message once, so a forgotten fact is not saved again from old chat.
 
@@ -125,7 +125,7 @@ It follows these records:
 
 - Each change writes its existing Journal Entry kind where one exists, and a new one for a replace.
 - Each run writes one Trace and one Operator metric with counts and no text.
-- The area docs for schedules and proactivity, conversation and Turns, Receipts and undo, and storage and Forget get the rules in the same PR as the code.
+- The area docs for schedules and proactivity, conversation and Turns, Receipts and undo, storage and Forget, and code mode get the rules in the same PR as the code. So do the terms of [CONTEXT.md](../../CONTEXT.md) that a rule changes, such as Owner Context Block, Brief, and Receipt.
 
 ### 11. Order of the tickets
 
@@ -150,12 +150,14 @@ The Call Runner decides typed calls of a tool set. Its question is: may this cal
 | All changes of one answer, or none | One failed check drops one change | The changes do not depend on each other. Style rules share one cap |
 | A `saved` line for each learned rule | A line only for a closed Open Loop | The owner wants no line for small repairs. The list and the undo stay |
 
+0076 also refused a run outside a tool call, because it needs a second store for the result and a second path for the Receipt and for recovery. The Night Review accepts this cost. It has no tool call that could hold the result, its changes must stay in a list for days, and the one transaction of a step with its cursor is the recovery.
+
 **The check against the records of the gate:**
 
 - **[0101](0101-one-call-class.md).** A call class belongs to a tool call, and the review makes none. Each change would be `Undoable` as a call: `capture_note` and `close_open_loop` are, and a replace has an inverse. The review has no change of the class `Lasting` or `AlwaysAsk`. A change that code cannot undo can never join its list.
 - **[0102](0102-gate-decides-by-value-source.md).** A Schedule gives no Owner words, so each value of the review would be `Outside`. The gate runs an `Undoable` change with an `Outside` value with no tap, up to the change limit, and refuses a Standing Instruction. The review stays inside both rules:
   - It writes no Standing Instruction. A saved fact is a Note, which is data. A habit line is text of code from a closed list, as the fixed template of a follow-up is. An `ask` names only a Profile fact.
-  - It uses the same number, `maxUnaskedChangesPerRun`. It counts for each kind and not for the run, so one night can make more changes than one Turn. The limit exists to stop outside text that asks for many changes, and no outside text is in this call.
+  - It uses the same number, `maxUnaskedChangesPerRun`. It counts for each kind and not for the run, so one night can make more changes than one Turn. The limit exists to stop outside text that asks for many changes, and no record with the Trust Level `untrusted` is in this call (the two paths that stay are in [Known limits](#known-limits)).
   - Decision 1 says that no gate rule reads the Trust Level. This stays true. The review reads the stored Trust Level of records to choose its input, and decision 7 keeps the Trust Level for stored records.
 - **[0103](0103-no-tool-exceptions-in-the-gate.md).** As a caller of the Call Runner, the review would need exceptions: a limit for each kind, no Receipt line, and a check of the named message. Each one is a gate branch for one caller, which 0103 forbids. Outside the Call Runner, the gate gets no new rule. The undo of a review change is a normal `undo_receipt_item` call, so it goes through the Call Runner.
 - **[0113](0113-standing-permission-over-typed-effects.md).** Its runs without Owner words are the Job Turn, the Trigger Turn, the Scheduled Task Turn, and the Stored Script run. They reach services and can read outside text. The review reaches no service, so it uses no Grant and no Outbox, and the rule that code sends a Receipt for those runs does not cover it. Its principle holds: an effect is only as autonomous as code can check it. Code checks the ids, the named message, and the state. Code cannot check that the message really says it. So the review gets only changes that stay inside the Personal Agent and that the Owner can undo.
@@ -173,8 +175,9 @@ This is not a general way past the Call Runner. A new run may apply changes in t
 These rules of the area docs change when the code lands:
 
 - [Receipts and undo](../areas/receipts-and-undo.md): "A Receipt is a function of the recorded calls of the run." The Brief also gets one code line about changes of an earlier Night Review. An inverse can belong to a review change and not only to a tool call. Such an item can be undone by its id, and the Turn Context Block does not list it.
-- [Schedules and proactivity](../areas/schedules-and-proactivity.md): the closed union of Actions gets one more, which the Schedule tools refuse as they refuse `CheckIn` and `Coach`. The instructions for follow-ups also name the habits.
+- [Schedules and proactivity](../areas/schedules-and-proactivity.md): the closed union of Actions gets one more, which the Schedule tools refuse as they refuse `CheckIn` and `Coach`. The instructions for follow-ups also name the habits. A Brief with no onboarding question can end with the one Profile question.
 - [Conversation and Turns](../areas/conversation-and-turns.md): the Owner Context Block also holds the active habits. A change of a habit is a planned miss with the reason `owner_context_changed`.
+- [Storage and Forget](../areas/storage-and-forget.md): the expansion and the preview of a Forget Plan include the Replaced Notes of a picked Note.
 - [Code mode](../areas/code-mode.md): the source `notes` gives every Note that is not a Replaced Note.
 
 These rules stay:
@@ -209,7 +212,7 @@ These rules stay:
 - A Note that the chat model wrote in an `untrusted` Turn can be `owner` ([Approvals and trust](../areas/approvals-and-trust.md#undoable-changes)). The review trusts it as each other reader does.
 - The main Conversation stays `untrusted` after its first `untrusted` reply. So the reply before "yes, done" is often not in the input, and the Open Loop then stays open.
 - A later edit of the replacing Note can remove what it held of the Replaced Note. The old text is still stored, but Recall does not find it.
-- With no active Brief, the message cursor still moves. A "done" that the Owner said in that time is not read again.
+- With no active Brief, the message cursor still moves (chosen in this record, because the other changes of the step are written). A "done" that the Owner said in that time is not read again.
 - No test proves that habits help the Owner. After some weeks of use, the owner decides from the labels if the rule stays. With at most 3 Proactive Messages a day by default, the first habit needs some weeks.
 - The judgment of tricky messages can be wrong at first. The owner accepts this.
 

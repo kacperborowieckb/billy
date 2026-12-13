@@ -2,7 +2,7 @@
 
 The current rules for the storage manifest, which lists every store of the Personal Agent, the MCP Hub, and the Directory. The design of Forget is in [decision 0089](../decisions/0089-forget-contract-and-storage-manifest.md). The manifest, the guard stores, the Forget Plan, the executor, the Tombstone, and the reply are the parts of it. Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/storage-manifest`.
 
-[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc for the [Night Review](schedules-and-proactivity.md#night-review), which names the built parts.
+[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part.
 
 ## The manifest
 

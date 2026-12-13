@@ -198,7 +198,7 @@ Code says where one deciding value of a call came from: `OwnerWords` or `Outside
 
 ### The Call Runner
 
-The Call Runner (`apps/agent/src/model-gateway/call-runner.ts`, [0107](../decisions/0107-code-mode-and-read-only-compute.md)) is the one module that runs a gated call. No other code path runs one.
+The Call Runner (`apps/agent/src/model-gateway/call-runner.ts`, [0107](../decisions/0107-code-mode-and-read-only-compute.md)) is the one module that runs a gated call. No other code path runs one. The [Night Review](schedules-and-proactivity.md#night-review) makes no tool call, so code applies its changes outside the Call Runner. [Decision 0114](../decisions/0114-night-review.md#why-code-may-apply-the-changes-outside-the-call-runner) gives the conditions for that.
 
 - **Model calls.** The in-process Tool Host of a Turn makes one Call Runner from the tool set, the Turn gate, and the review of the Turn. The `toolApproval` option of the AI SDK asks the [Tool Host](#the-tool-host) for the gate status, which comes from the settled decision (`decisionOf`), and the `execute` of each tool asks the Tool Host to run the call, which the Call Runner runs (`runDecided`). The AI SDK keeps only the adapters (`ai-sdk-calls.ts`).
 - **Tapped calls.** The call after an Approval tap and the undo after an Undo tap run through `runTappedCall`. The call is not decided again: it runs on the approved path, with all its checks (frozen input, blocked class, fingerprint).
