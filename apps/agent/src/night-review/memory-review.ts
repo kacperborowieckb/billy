@@ -1,6 +1,5 @@
 import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
 
-import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { NotePosition } from "../notes/notes.ts";
 import { askFact } from "./ask-fact.ts";
 import type { MadeChange, MemoryInReview } from "./memory-change-check.ts";
@@ -99,28 +98,10 @@ const applyMemoryAnswer = Effect.fnUntraced(function* applyMemoryAnswer(
 
 const beforeEveryNote: NotePosition = { checkedAt: "", noteId: "" };
 
-interface ReviewedSpan {
-  readonly start: MemoryCursor;
-  readonly end: MemoryCursor;
-}
-
-const cursorWithNotesOf = (
-  { end }: ReviewedSpan,
-  { notes }: MemoryCursor
-): MemoryCursor => ({
-  messages: end.messages,
-  ...(notes === undefined ? {} : { notes }),
-});
-
-const cursorAfterReplaces = (
-  span: ReviewedSpan,
-  replaces: number,
-  { maxUnaskedChangesPerRun }: BehaviorConfig
-) =>
-  cursorWithNotesOf(
-    span,
-    replaces < maxUnaskedChangesPerRun ? span.end : span.start
-  );
+const cursorOf = (
+  messages: number,
+  notes: MemoryCursor["notes"]
+): MemoryCursor => ({ messages, ...(notes === undefined ? {} : { notes }) });
 
 const nextMemoryBatch = Effect.fnUntraced(function* nextMemoryBatch(
   run: NightReviewRun,
@@ -150,14 +131,18 @@ const nextMemoryBatch = Effect.fnUntraced(function* nextMemoryBatch(
     requests: Arr.of(encodeRequest(input.request)),
     apply: ([answer]: Arr.NonEmptyReadonlyArray<string>) =>
       applyMemoryAnswer(run, input.memory, answer).pipe(
-        Effect.map((applied) => ({
-          ...applied,
-          cursor: cursorAfterReplaces(
-            { start, end },
-            applied.changes["replace"] ?? 0,
-            run.behavior
-          ),
-        }))
+        Effect.map((applied) => {
+          const mayHoldMoreDuplicates =
+            (applied.changes["replace"] ?? 0) >=
+            run.behavior.maxUnaskedChangesPerRun;
+          return {
+            ...applied,
+            cursor: cursorOf(
+              end.messages,
+              mayHoldMoreDuplicates ? start.notes : end.notes
+            ),
+          };
+        })
       ),
   });
 });
