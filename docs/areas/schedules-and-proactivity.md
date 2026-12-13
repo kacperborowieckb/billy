@@ -227,6 +227,21 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 
 The outcome tools `stay_silent` and `react`, their refusals, and the silence transaction are in [conversation-and-turns.md](conversation-and-turns.md).
 
+## Night Review
+
+Accepted in [decision 0114](../decisions/0114-night-review.md), not built yet. The record holds the rules. Each ticket of [#952](https://github.com/kacperborowieckb/billy/issues/952) moves the rules of its part to the doc in the table and changes the status here.
+
+| Part | Ticket | Doc of its rules | Status |
+| --- | --- | --- | --- |
+| Replaced Notes, with undo and Forget | [#954](https://github.com/kacperborowieckb/billy/issues/954) | [conversation-and-turns.md](conversation-and-turns.md), [code-mode.md](code-mode.md), [receipts-and-undo.md](receipts-and-undo.md), [storage-and-forget.md](storage-and-forget.md) | Not built |
+| The nightly run and saved facts | [#955](https://github.com/kacperborowieckb/billy/issues/955) | This doc | Not built |
+| The list of changes and its undo | [#956](https://github.com/kacperborowieckb/billy/issues/956) | [receipts-and-undo.md](receipts-and-undo.md) | Not built |
+| Replace duplicate and outdated Notes | [#957](https://github.com/kacperborowieckb/billy/issues/957) | This doc | Not built |
+| Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md) | Not built |
+| One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Not built |
+| Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Not built |
+| Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md) | Not built |
+
 ## Known limits
 
 - A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.

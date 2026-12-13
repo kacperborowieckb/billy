@@ -330,7 +330,8 @@
         "docs/areas/approvals-and-trust.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -374,7 +375,8 @@
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -421,7 +423,8 @@
         "docs/areas/proposals.md",
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -529,7 +532,8 @@
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -621,7 +625,8 @@
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -678,7 +683,8 @@
         "docs/decisions/0085-turn-time-limit.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -936,7 +942,8 @@
         "docs/areas/mcp-connections.md",
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {
@@ -1394,7 +1401,8 @@
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
         "docs/decisions/0112-composed-reads.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0114-night-review.md"
       ]
     },
     {

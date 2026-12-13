@@ -6,6 +6,8 @@ Date: 2026-12-02
 
 This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034](archive/0034-architecture-review-changes.md). All their rules stay in force: all model calls go through AI Gateway, `MODEL_ROUTES` is the one model configuration, and the billing mode is part of the Model Credentials.
 
+[0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value.
+
 ## Decision
 
 - **A route has a format.** Each route of `MODEL_ROUTES` names its `format`: `openai` or `anthropic`. There is no default format, as there is no default route.

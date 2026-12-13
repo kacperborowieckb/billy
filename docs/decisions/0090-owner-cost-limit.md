@@ -10,6 +10,8 @@ This record answers [#561](https://github.com/kacperborowieckb/billy/issues/561)
 
 [0106](0106-file-intake.md) adds a check before each file extraction.
 
+[0114](0114-night-review.md) adds a check before each call of the Night Review.
+
 ## Decision
 
 - **Two windows.** The Owner Cost Limit has a daily window (the local day) and a monthly window (the local calendar month). Both use the time zone rule of the Budgets.

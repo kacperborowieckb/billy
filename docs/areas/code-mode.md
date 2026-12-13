@@ -2,6 +2,8 @@
 
 The design is [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md). The code is in `apps/agent/src/code-mode`. This doc holds the rules that the first slice builds: a Script over Tracker snapshots, end to end (issue [#743](https://github.com/kacperborowieckb/billy/issues/743)), Notes, File extracts, and Journal Entries as sources, with taint ([#745](https://github.com/kacperborowieckb/billy/issues/745)), Intents through the Call Runner ([#746](https://github.com/kacperborowieckb/billy/issues/746)), Script reads of MCP services in an Owner message Turn ([#888](https://github.com/kacperborowieckb/billy/issues/888)), and Script reads of the web ([#889](https://github.com/kacperborowieckb/billy/issues/889)). Each later ticket of [#192](https://github.com/kacperborowieckb/billy/issues/192) and of [#886](https://github.com/kacperborowieckb/billy/issues/886) updates it.
 
+[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc for the [Night Review](schedules-and-proactivity.md#night-review), which names the built parts.
+
 ## Parts
 
 - **Script runner** (`script-runner.ts`): the Effect service `ScriptRunner`. It runs a Script on Worker Loader (binding `SCRIPT_LOADER`) with `globalOutbound: null`, `limits: { cpuMs, subRequests }`, and the pinned compatibility date `2026-11-13`, and calls the Script entry over RPC once for each run. It has two paths:
