@@ -11,6 +11,7 @@ export const undoPutBackWords = [
   "Open Loop opened again",
   "Note put back",
   "Note removed",
+  "Follow-up Habit removed",
   "Log removed",
   "Entry put back",
   "Correction removed",
@@ -70,6 +71,9 @@ export const putBackWordsOf = ({
     }
     case "RestoreReplacedNote": {
       return "Note put back";
+    }
+    case "RemoveFollowUpHabit": {
+      return "Follow-up Habit removed";
     }
     case "RestoreEntries": {
       return putBackWordsOfEntryChange[entryChangeKindOf(inverse.changes)];

@@ -18,4 +18,9 @@ export const memoryChangeWords = {
     change: "An Open Loop was closed",
     reason: "The Owner said in a message that it is done or dropped",
   },
+  habit: {
+    change: "A Follow-up Habit was learned",
+    reason:
+      "The labels of your follow-ups showed a clear difference at that time. The numbers of an active habit are in followUpHabits",
+  },
 } as const satisfies Record<NightReviewChangeKind, MemoryChangeWords>;

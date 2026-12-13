@@ -9,6 +9,10 @@ import type { Schema } from "effect";
 
 import { valueIn } from "../check-values.ts";
 import {
+  followUpGroups,
+  followUpHabitKinds,
+} from "./follow-up-habit-values.ts";
+import {
   nightReviewChangeKinds,
   nightReviewSteps,
 } from "./night-review-values.ts";
@@ -59,6 +63,23 @@ export const nightReviewChanges = sqliteTable(
     check(
       "night_review_changes_kind_check",
       valueIn(table.kind, nightReviewChangeKinds)
+    ),
+  ]
+);
+
+export const followUpHabits = sqliteTable(
+  "follow_up_habits",
+  {
+    group: text("follow_up_group", { enum: followUpGroups }).primaryKey(),
+    habitId: text("habit_id").notNull().unique(),
+    habit: text("habit", { enum: followUpHabitKinds }).notNull(),
+    learnedAt: text("learned_at").notNull(),
+  },
+  (table) => [
+    check("follow_up_habits_group_check", valueIn(table.group, followUpGroups)),
+    check(
+      "follow_up_habits_habit_check",
+      valueIn(table.habit, followUpHabitKinds)
     ),
   ]
 );

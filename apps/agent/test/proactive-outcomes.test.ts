@@ -19,7 +19,7 @@ import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-co
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { receiveEvent } from "../src/personal-agent/receive-event.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
-import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -425,7 +425,12 @@ const withStore = async <A, E>(
     );
     const grants = Grants.layer.pipe(Layer.provide(journal));
     const services = Layer.mergeAll(
-      ProactiveMessages.layer.pipe(Layer.provide(journal)),
+      ProactiveMessages.layer.pipe(
+        Layer.provide([
+          journal,
+          OwnerPreferences.layer.pipe(Layer.provide(journal)),
+        ])
+      ),
       schedules,
       Outbox.layer.pipe(
         Layer.provide(Layer.mergeAll(journal, grants, schedules))

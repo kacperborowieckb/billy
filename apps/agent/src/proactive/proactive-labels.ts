@@ -1,4 +1,15 @@
-import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 import { Array as Arr, DateTime, Effect } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -30,6 +41,12 @@ interface LabelledMessage {
   readonly eventId: string;
   readonly label: OutcomeLabel;
   readonly kind: ProactiveMessageKind | undefined;
+}
+
+export interface LabelledFollowUp extends WindowEnd {
+  readonly sentAt: string;
+  readonly sentTimeZone: string | null;
+  readonly useful: boolean;
 }
 
 const positionOf = sql`(${proactiveMessages.windowEndsAt}, ${proactiveMessages.eventId})`;
@@ -89,5 +106,37 @@ export const makeProactiveLabels = (
       )
       .pipe(Effect.asVoid);
 
-  return { unlabelledWithEndedWindow, recordLabel };
+  const followUpsWithClearLabel = (sentSince: DateTime.Utc) =>
+    database
+      .select({
+        eventId: proactiveMessages.eventId,
+        sentAt: proactiveMessages.sentAt,
+        sentTimeZone: proactiveMessages.sentTimeZone,
+        windowEndsAt: proactiveMessages.windowEndsAt,
+        label: proactiveMessages.outcomeLabel,
+      })
+      .from(proactiveMessages)
+      .where(
+        and(
+          eq(proactiveMessages.kind, "follow_up"),
+          inArray(proactiveMessages.outcomeLabel, ["useful", "not_useful"]),
+          gte(proactiveMessages.sentAt, DateTime.formatIso(sentSince))
+        )
+      )
+      .orderBy(
+        desc(proactiveMessages.windowEndsAt),
+        desc(proactiveMessages.eventId)
+      )
+      .pipe(
+        Effect.map((rows) =>
+          rows.flatMap(
+            ({ label, sentAt, windowEndsAt, ...row }): LabelledFollowUp[] =>
+              sentAt === null || windowEndsAt === null
+                ? []
+                : [{ ...row, sentAt, windowEndsAt, useful: label === "useful" }]
+          )
+        )
+      );
+
+  return { unlabelledWithEndedWindow, recordLabel, followUpsWithClearLabel };
 };

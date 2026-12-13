@@ -2,6 +2,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { mcpTargetLabelOf } from "../mcp/mcp-target-label.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
+import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
 import { routineIdsOfEntryChanges } from "../routine/entry-state.ts";
 import { actionOfColumns } from "../schedule/schedule-action.ts";
@@ -153,6 +154,9 @@ const labelOfInverse = (
     }
     case "RestoreReplacedNote": {
       return Effect.succeed(targetTitle(inverse.text));
+    }
+    case "RemoveFollowUpHabit": {
+      return Effect.succeed(targetTitle(followUpHabitText(inverse)));
     }
     case "RestoreEntries": {
       return routineLabelsOfIds(

@@ -122,6 +122,7 @@ const callToolsOf = (
     outbox,
     files,
     nightReview: _nightReview,
+    followUpHabits,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -220,6 +221,7 @@ const callToolsOf = (
         profile,
         profileLimits: profileLimitsOf(behavior),
         routines,
+        followUpHabits,
         journal,
         ownerTimeZone: scheduleServices.ownerTimeZone,
         defaultQuietHours: behavior.quietHours,

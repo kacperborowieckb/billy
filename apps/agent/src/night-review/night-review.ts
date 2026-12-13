@@ -5,6 +5,7 @@ import { Inbox } from "../personal-agent/inbox.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
+import { habitReview } from "./habit-review.ts";
 import { memoryReview } from "./memory-review.ts";
 import { nightReviewResults } from "./night-review-values.ts";
 import type { NightReviewStepName } from "./night-review-values.ts";
@@ -74,6 +75,7 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
   const steps: readonly FinishedReviewStep[] = [
     { step: "memory", ...(yield* runReviewStep(run, memoryReview)) },
     { step: "outcomes", ...(yield* runReviewStep(run, outcomeReview)) },
+    { step: "habits", ...(yield* runReviewStep(run, habitReview)) },
   ];
   yield* settleRun(run, steps);
   yield* metrics.record({
@@ -81,7 +83,7 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
     ownerId: run.ownerId,
     eventId: run.event.eventId,
     result: resultOfRun(steps),
-    changes: changesOfStep(steps, "memory"),
+    changes: changesOfStep(steps, "memory") + changesOfStep(steps, "habits"),
     labels: changesOfStep(steps, "outcomes"),
     dropped: totalOf(steps, ({ dropped }) => dropped),
     inputs: totalOf(steps, ({ inputs }) => inputs),

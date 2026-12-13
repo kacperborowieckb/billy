@@ -22,6 +22,7 @@ import {
   toolResultOf,
 } from "./fake-completion.ts";
 import { fakeExtractionMessage } from "./fake-extraction.ts";
+import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
 import { readBody, sendJson } from "./fake-http.ts";
 import { fakeJudgeMessage } from "./fake-judge.ts";
 import type { FakeJudgeVerdict } from "./fake-judge.ts";
@@ -211,6 +212,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     }
     if (purpose === "outcome-review") {
       return fakeOutcomeReviewMessage(messages);
+    }
+    if (purpose === "habit-review") {
+      return fakeHabitReviewMessage(messages);
     }
     if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");

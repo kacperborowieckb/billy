@@ -1,9 +1,10 @@
 import { and, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer } from "effect";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { makeProactiveLabels } from "./proactive-labels.ts";
 import {
   decodeOpenLoopIds,
@@ -19,6 +20,7 @@ const makeProactiveMessages = Effect.gen(
   function* makeProactiveMessagesEffect() {
     const { database } = yield* AgentStorage;
     const journal = yield* Journal;
+    const preferences = yield* OwnerPreferences;
 
     const forEvent = Effect.fnUntraced(function* forEvent(eventId: string) {
       const [row] = yield* database
@@ -96,6 +98,7 @@ const makeProactiveMessages = Effect.gen(
         .set({
           sentMessageId,
           sentAt: DateTime.formatIso(sentAt),
+          sentTimeZone: Option.getOrNull(yield* preferences.timeZone),
           windowEndsAt: DateTime.formatIso(
             DateTime.add(sentAt, { milliseconds: responseWindowMillis })
           ),

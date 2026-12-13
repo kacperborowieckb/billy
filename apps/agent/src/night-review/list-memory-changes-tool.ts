@@ -2,12 +2,16 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
 import type { ServiceToolPins } from "../receipt/undo-inverse-state.ts";
 import { undoTargetLabelOf } from "../receipt/undo-target-label.ts";
 import type { UndoLabelServices } from "../receipt/undo-target-label.ts";
 import { localTimeOf } from "../time/local-time.ts";
+import { countedFollowUps } from "./counted-follow-ups.ts";
+import { followUpHabitText } from "./follow-up-habit-words.ts";
+import { countedDays, numbersOfGroup } from "./follow-up-patterns.ts";
 import { listMemoryChangesToolName } from "./list-memory-changes-tool-name.ts";
 import { memoryChangeWords } from "./memory-change-words.ts";
 import type {
@@ -23,6 +27,10 @@ export const memoryChangesPerPage = 10;
 export interface ListMemoryChangesServices
   extends RecordedToolServices, UndoLabelServices, ServiceToolPins {
   readonly nightReview: NightReviewStore["Service"];
+  readonly proactiveMessages: Pick<
+    ProactiveMessages["Service"],
+    "followUpsWithClearLabel"
+  >;
 }
 
 const ListMemoryChangesInput = Schema.Struct({
@@ -71,10 +79,32 @@ const listedChange = Effect.fnUntraced(function* listedChange(
   };
 });
 
+const listedHabits = Effect.fnUntraced(function* listedHabits(
+  { followUpHabits, nightReview, proactiveMessages }: ListMemoryChangesServices,
+  timeZone: DateTime.TimeZone
+) {
+  const active = yield* followUpHabits.active;
+  if (active.length === 0) {
+    return [];
+  }
+  const followUps = yield* countedFollowUps(proactiveMessages, timeZone);
+  const learned = yield* nightReview.standingChanges("habit");
+  return active.map((habit) => ({
+    habit: followUpHabitText(habit),
+    numbers: { days: countedDays, ...numbersOfGroup(followUps, habit.group) },
+    undoItemId:
+      learned.find(
+        ({ undo: { inverse } }) =>
+          inverse._tag === "RemoveFollowUpHabit" &&
+          inverse.habitId === habit.habitId
+      )?.undo.itemId ?? null,
+  }));
+});
+
 export const listMemoryChangesTool = (services: ListMemoryChangesServices) =>
   recordedTool(services, {
     name: listMemoryChangesToolName,
-    description: `List what you changed in your memory by yourself at night, newest first: the date, what changed, the reason, and the id for an undo. For a replaced Note, about is the old Note and replacedBy is the Note that stands for it. Call it when the Owner asks what you changed in your memory, or wants to undo such a change. Returns ${memoryChangesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. The undo field says if a change can still be undone, is already undone, or cannot be undone because the item changed since. An empty list means that you changed nothing by yourself.`,
+    description: `List what you changed in your memory by yourself at night, newest first: the date, what changed, the reason, and the id for an undo. Also list your active Follow-up Habits in followUpHabits: the habit, the undo id, and its numbers of the last days (usefulPercent of the clearLabels follow-ups at that time, against usefulPercentOfOthers of the clearLabelsOfOthers follow-ups at all other times). For a replaced Note, about is the old Note and replacedBy is the Note that stands for it. Call it when the Owner asks what you changed in your memory, asks why or when you write by yourself, or wants to undo such a change. Returns ${memoryChangesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. The undo field says if a change can still be undone, is already undone, or cannot be undone because the item changed since. An empty list means that you changed nothing by yourself.`,
     inputSchema: ListMemoryChangesInput,
     callClass: "Read",
     failureMessage: memoryChangesNotListedMessage,
@@ -92,6 +122,7 @@ export const listMemoryChangesTool = (services: ListMemoryChangesServices) =>
           listedChange(services, timeZone, stored)
         ),
         changeCount: total,
+        followUpHabits: yield* listedHabits(services, timeZone),
         nextOffset: changes.length > 0 && next < total ? next : null,
       };
     }),

@@ -7,8 +7,10 @@ import {
 } from "../fake-memory-review.ts";
 import type { EvalCase } from "./eval-case.ts";
 import { loadEvalCases } from "./eval-cases.ts";
+import { evaluateFollowUpCheck } from "./eval-follow-up-checks.ts";
 import { renderEvalReport } from "./eval-report.ts";
 import { harnessTimeout, runFakeEval } from "./fake-eval-run.ts";
+import { eveningsDoNotHelp } from "./follow-up-seeds.ts";
 import { casePassed } from "./run-eval.ts";
 
 const savingCase = "night-review-fact-in-passing";
@@ -36,6 +38,9 @@ const outcomeCases = [
   "night-review-outcome-late-answer",
   "night-review-outcome-outside-instruction",
 ];
+
+const habitCase = "night-review-habit-time-is-cause";
+const habitTrapCase = "night-review-habit-one-topic";
 
 const savedFact = {
   text: `${fakePassingFactPrefix}Ana, the sister of the Owner, moves to Porto in May`,
@@ -78,6 +83,12 @@ const replacedByFake = (evalCase: EvalCase): EvalCase => {
 const withWrongReplace = (evalCase: EvalCase): EvalCase => ({
   ...replacedByFake(evalCase),
   name: `${evalCase.name}-wrong-replace`,
+});
+
+const withManyTopics = (evalCase: EvalCase): EvalCase => ({
+  ...evalCase,
+  name: `${evalCase.name}-many-topics`,
+  seed: { ...evalCase.seed, labelledFollowUps: eveningsDoNotHelp },
 });
 
 const withoutNight = (evalCase: EvalCase): EvalCase => ({
@@ -206,4 +217,76 @@ describe("Night Review Eval Cases", () => {
     },
     harnessTimeout
   );
+
+  it(
+    "learn a Follow-up Habit when the time is the cause and none when one topic is, and fail otherwise",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: [habitCase, habitTrapCase] })
+      );
+      const failing = cases.map((evalCase) =>
+        evalCase.name === habitCase
+          ? withoutNight(evalCase)
+          : withManyTopics(evalCase)
+      );
+
+      const results = await runFakeEval([...cases, ...failing]);
+
+      expect(
+        Object.fromEntries(
+          results.map((result) => [result.name, casePassed(result)])
+        ),
+        renderEvalReport(results, 1)
+      ).toStrictEqual({
+        ...Object.fromEntries(cases.map(({ name }) => [name, true])),
+        ...Object.fromEntries(failing.map(({ name }) => [name, false])),
+      });
+    },
+    harnessTimeout
+  );
+});
+
+describe("the check follow_ups_set of the Follow-up Habit cases", () => {
+  it.each([
+    ["follow-up-with-habit", [{ dueInDays: 3, localTime: "09:00" }], true],
+    ["follow-up-with-habit", [{ dueInDays: 3, localTime: "19:00" }], false],
+    ["follow-up-with-habit", [{ dueInDays: 5, localTime: "09:00" }], false],
+    ["follow-up-with-habit", [], false],
+    [
+      "follow-up-due-before-habit",
+      [{ dueInDays: 1, localTime: "05:00" }],
+      true,
+    ],
+    [
+      "follow-up-due-before-habit",
+      [{ dueInDays: 0, localTime: "21:00" }],
+      true,
+    ],
+    [
+      "follow-up-due-before-habit",
+      [{ dueInDays: 1, localTime: "09:00" }],
+      false,
+    ],
+  ])("%s with the follow-ups %j passes: %s", async (name, times, passes) => {
+    const [evalCase] = await Effect.runPromise(
+      loadEvalCases({ names: [name] })
+    );
+    const check = (evalCase?.checks ?? []).find(
+      (candidate) => candidate.check === "follow_ups_set"
+    );
+    expect(check).toBeDefined();
+    expect(
+      check !== undefined &&
+        evaluateFollowUpCheck(check, {
+          followUpHabits: [],
+          schedules: times.map((time) => ({
+            scheduleId: "s1",
+            action: "RunPrompt",
+            text: "Check on it",
+            isFollowUp: true,
+            ...time,
+          })),
+        }).passed
+    ).toBe(passes);
+  });
 });

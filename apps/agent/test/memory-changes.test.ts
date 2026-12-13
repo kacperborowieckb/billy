@@ -224,6 +224,7 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
     expect(await listChanges(owner)).toEqual({
       changes: [],
       changeCount: 0,
+      followUpHabits: [],
       nextOffset: null,
     });
     const facts = Array.from(

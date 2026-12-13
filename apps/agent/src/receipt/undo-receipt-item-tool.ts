@@ -202,6 +202,9 @@ const runLocalInverse = (
     case "RestoreReplacedNote": {
       return services.notes.restoreReplacedIfUnchanged(inverse, eventId);
     }
+    case "RemoveFollowUpHabit": {
+      return services.followUpHabits.remove(inverse.habitId);
+    }
     case "RestoreEntries": {
       return services.routines.restoreEntriesIfUnchanged(inverse.changes);
     }

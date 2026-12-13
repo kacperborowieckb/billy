@@ -10,6 +10,7 @@ import {
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import {
   leastTrusted,
   trustLevelOfContent,
@@ -107,6 +108,7 @@ export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   return ownerContextBlock({
     identity,
     routines: yield* (yield* Routines).list,
+    followUpHabits: yield* (yield* FollowUpHabits).active,
     profile: yield* profile.read,
     timeZone: yield* ownerTimeZone(behavior),
     mcpConnections: {

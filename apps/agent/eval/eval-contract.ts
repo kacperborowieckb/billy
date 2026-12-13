@@ -8,6 +8,10 @@ import {
 import { jobStatuses } from "../src/background-job/background-job-values.ts";
 import { scriptReadStatuses } from "../src/model-gateway/script-read.ts";
 import {
+  followUpGroups,
+  followUpHabitKinds,
+} from "../src/night-review/follow-up-habit-values.ts";
+import {
   mcpCallStatuses,
   openLoopClosedReasons,
   openLoopStates,
@@ -161,6 +165,21 @@ export const SeedProactiveMessageSchema = Schema.Struct({
 
 export type SeedProactiveMessage = typeof SeedProactiveMessageSchema.Type;
 
+export const SeedLabelledFollowUpSchema = Schema.Struct({
+  text: NonEmptyString,
+  daysAgo: DaysAgoSchema,
+  localTime: LocalClockTimeSchema,
+  useful: Schema.Boolean,
+  ownerAnswer: Schema.optionalKey(NonEmptyString),
+});
+
+export type SeedLabelledFollowUp = typeof SeedLabelledFollowUpSchema.Type;
+
+export const FollowUpHabitSchema = Schema.Struct({
+  habit: Schema.Literals(followUpHabitKinds),
+  group: Schema.Literals(followUpGroups),
+});
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -176,6 +195,10 @@ export const SeedRequestSchema = Schema.Struct({
   proactiveMessages: Schema.optionalKey(
     Schema.Array(SeedProactiveMessageSchema)
   ),
+  labelledFollowUps: Schema.optionalKey(
+    Schema.Array(SeedLabelledFollowUpSchema)
+  ),
+  followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;
@@ -301,6 +324,7 @@ export const ObservedScheduleSchema = Schema.Struct({
     "RunStoredScript",
   ]),
   text: Schema.String,
+  isFollowUp: Schema.Boolean,
   repeat: Schema.optionalKey(RecurrenceRuleSchema),
   localTime: Schema.String,
   dueInDays: Schema.Int,
@@ -407,6 +431,7 @@ export const AgentStateSchema = Schema.Struct({
   watchFires: Schema.Array(ObservedWatchFireSchema),
   watchRows: ObservedWatchRowsSchema,
   outcomeLabels: Schema.Array(ObservedOutcomeLabelSchema),
+  followUpHabits: Schema.Array(FollowUpHabitSchema),
 });
 
 export type AgentState = typeof AgentStateSchema.Type;

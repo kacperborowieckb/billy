@@ -1,6 +1,10 @@
 import { Schema } from "effect";
 
 import {
+  followUpGroups,
+  followUpHabitKinds,
+} from "../night-review/follow-up-habit-values.ts";
+import {
   NoteCaptureSchema,
   NoteEditSchema,
   NoteReplacementSchema,
@@ -87,6 +91,11 @@ export const UndoInverseSchema = Schema.Union([
   Schema.TaggedStruct("RestoreNote", NoteEditSchema.fields),
   Schema.TaggedStruct("RemoveNote", NoteCaptureSchema.fields),
   Schema.TaggedStruct("RestoreReplacedNote", NoteReplacementSchema.fields),
+  Schema.TaggedStruct("RemoveFollowUpHabit", {
+    habitId: Schema.String,
+    habit: Schema.Literals(followUpHabitKinds),
+    group: Schema.Literals(followUpGroups),
+  }),
   Schema.TaggedStruct("RestoreEntries", {
     changes: Schema.Array(EntryChangeSchema),
   }),

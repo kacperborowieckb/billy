@@ -10,6 +10,8 @@ const recordsOf = (caseSeed: EvalCase["seed"]) => ({
   trackers: caseSeed?.trackers ?? [],
   files: caseSeed?.files ?? [],
   proactiveMessages: caseSeed?.proactiveMessages ?? [],
+  labelledFollowUps: caseSeed?.labelledFollowUps ?? [],
+  followUpHabits: caseSeed?.followUpHabits ?? [],
 });
 
 export const evalSeedOf = (

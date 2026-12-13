@@ -1,4 +1,5 @@
-import { and, count, desc, eq, isNotNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 import type { Schema } from "effect";
 
@@ -177,19 +178,24 @@ const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
     return { changes: rows.map(toStoredChange), total: counted?.total ?? 0 };
   });
 
-  const undoneChanges = (kind: NightReviewChangeKind) =>
+  const changesOfKind = (kind: NightReviewChangeKind, undoState: SQL) =>
     database
       .select()
       .from(nightReviewChanges)
       .innerJoin(receiptUndos, changeWithUndo)
-      .where(
-        and(eq(nightReviewChanges.kind, kind), isNotNull(receiptUndos.undoneAt))
-      )
+      .where(and(eq(nightReviewChanges.kind, kind), undoState))
       .pipe(Effect.map((rows) => rows.map(toStoredChange)));
+
+  const undoneChanges = (kind: NightReviewChangeKind) =>
+    changesOfKind(kind, isNotNull(receiptUndos.undoneAt));
+
+  const standingChanges = (kind: NightReviewChangeKind) =>
+    changesOfKind(kind, isNull(receiptUndos.undoneAt));
 
   return {
     changesPage,
     undoneChanges,
+    standingChanges,
     stateOf,
     moveCursor,
     recordOutcome,

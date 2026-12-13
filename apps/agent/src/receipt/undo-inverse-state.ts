@@ -1,5 +1,6 @@
 import { Effect, DateTime } from "effect";
 
+import type { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import type { Notes } from "../notes/notes.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile } from "../profile/profile.ts";
@@ -13,6 +14,7 @@ export interface InverseServices {
   readonly preferences: OwnerPreferences["Service"];
   readonly profile: Profile["Service"];
   readonly routines: Routines["Service"];
+  readonly followUpHabits: FollowUpHabits["Service"];
 }
 
 const openLoopFieldsOf = ({
@@ -56,6 +58,7 @@ export const isInverseStillValid = (
     preferences,
     profile,
     routines,
+    followUpHabits,
     isPinnedServiceTool,
   }: InverseServices & ServiceToolPins,
   inverse: UndoInverse
@@ -90,6 +93,9 @@ export const isInverseStillValid = (
     }
     case "RestoreReplacedNote": {
       return notes.isUnchangedSinceReplace(inverse);
+    }
+    case "RemoveFollowUpHabit": {
+      return followUpHabits.isActive(inverse.habitId);
     }
     case "RestoreEntries": {
       return routines.areEntriesUnchanged(inverse.changes);

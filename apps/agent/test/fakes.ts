@@ -9,6 +9,8 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { FileBucket } from "../src/file/file-objects.ts";
 import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
+import { habitReviewMarker } from "../src/night-review/habit-review-marker.ts";
+import { HabitReviewRequestSchema } from "../src/night-review/habit-review-request.ts";
 import { MemoryReviewRequestSchema } from "../src/night-review/memory-review-request.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
 import { OutcomeReviewRequestSchema } from "../src/night-review/outcome-review-request.ts";
@@ -902,15 +904,33 @@ const decodeOutcomeReviewRequest = Schema.decodeUnknownSync(
   Schema.fromJsonString(OutcomeReviewRequestSchema)
 );
 
-export const outcomeReviewRequestsOf = () =>
-  fakeOutcomeReviewModel.doGenerateCalls.map(({ prompt }) =>
-    decodeOutcomeReviewRequest(lastUserTextOf(prompt))
+const decodeHabitReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(HabitReviewRequestSchema)
+);
+
+const isHabitReview = (prompt: ModelPrompt) =>
+  prompt.some(
+    ({ role, content }) =>
+      role === "system" && String(content).startsWith(habitReviewMarker)
   );
+
+export const outcomeReviewRequestsOf = () =>
+  fakeOutcomeReviewModel.doGenerateCalls
+    .filter(({ prompt }) => !isHabitReview(prompt))
+    .map(({ prompt }) => decodeOutcomeReviewRequest(lastUserTextOf(prompt)));
+
+export const habitReviewRequestsOf = () =>
+  fakeOutcomeReviewModel.doGenerateCalls
+    .filter(({ prompt }) => isHabitReview(prompt))
+    .map(({ prompt }) => decodeHabitReviewRequest(lastUserTextOf(prompt)));
 
 const outcomeReviewTextOf = (
   review: ScriptedOutcomeReview | undefined,
   prompt: ModelPrompt
 ) => {
+  if (review === undefined && isHabitReview(prompt)) {
+    return JSON.stringify({ habit: "no_change" });
+  }
   if (review === undefined) {
     const { proactiveMessage } = decodeOutcomeReviewRequest(
       lastUserTextOf(prompt)

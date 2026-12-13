@@ -20,6 +20,17 @@ const MemoryChangesSchema = Schema.fromJsonString(
         undo: Schema.String,
       })
     ),
+    followUpHabits: Schema.Array(
+      Schema.Struct({
+        habit: Schema.String,
+        numbers: Schema.Struct({
+          usefulPercent: Schema.NullOr(Schema.Int),
+          clearLabels: Schema.Int,
+          usefulPercentOfOthers: Schema.NullOr(Schema.Int),
+          clearLabelsOfOthers: Schema.Int,
+        }),
+      })
+    ),
   })
 );
 
@@ -43,7 +54,13 @@ const listCall = {
 
 type MemoryChanges = typeof MemoryChangesSchema.Type;
 
-const listedText = ({ changes }: MemoryChanges) =>
+const habitText = ({
+  habit,
+  numbers,
+}: MemoryChanges["followUpHabits"][number]) =>
+  `${habit}: ${numbers.usefulPercent}% of ${numbers.clearLabels} useful, others ${numbers.usefulPercentOfOthers}% of ${numbers.clearLabelsOfOthers}.`;
+
+const changesText = ({ changes }: MemoryChanges) =>
   changes.length === 0
     ? "I changed nothing."
     : changes
@@ -52,6 +69,9 @@ const listedText = ({ changes }: MemoryChanges) =>
             `${changedAt}: ${change}: ${[about, replacedBy].filter(Boolean).join(" -> ")}. ${reason} (${undo}).`
         )
         .join("\n");
+
+const listedText = (listed: MemoryChanges) =>
+  [changesText(listed), ...listed.followUpHabits.map(habitText)].join("\n");
 
 export const fakeMemoryChangesMessage = (
   ownerText: string,

@@ -6,21 +6,24 @@ import { Journal } from "../src/journal/journal.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { inboxEvents } from "../src/personal-agent/storage-schema.ts";
+import type { OutcomeLabel } from "../src/personal-agent/storage-values.ts";
 import { proactiveMessages } from "../src/proactive/proactive-schema.ts";
 import { briefScheduleIdOf, ensureBrief } from "../src/schedule/brief.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
 import type {
   ObservedOutcomeLabel,
+  SeedLabelledFollowUp,
   SeedNextOwnerMessage,
   SeedProactiveMessage,
 } from "./eval-contract.ts";
-import { ownerZone } from "./owner-clock.ts";
+import { localDueTimeAfterDays, ownerZone } from "./owner-clock.ts";
 
 const seededBriefTime = "08:00";
 
 const seededScheduleId = Effect.fnUntraced(function* seededScheduleId({
   kind,
-}: SeedProactiveMessage) {
+}: Pick<SeedProactiveMessage, "kind">) {
   const sourceEventId = crypto.randomUUID();
   const schedules = yield* Schedules;
   const journal = yield* Journal;
@@ -78,15 +81,21 @@ const seedNextOwnerMessage = Effect.fnUntraced(function* seedNextOwnerMessage(
   yield* receivedAt(eventId, sentAt);
 });
 
-const seedProactiveMessage = Effect.fnUntraced(function* seedProactiveMessage(
-  message: SeedProactiveMessage
+interface SentSeed extends Pick<
+  SeedProactiveMessage,
+  "kind" | "text" | "outcome" | "nextOwnerMessages"
+> {
+  readonly sentAt: DateTime.Utc;
+  readonly label?: OutcomeLabel;
+}
+
+const seedSentMessage = Effect.fnUntraced(function* seedSentMessage(
+  message: SentSeed
 ) {
+  const { sentAt, label } = message;
   const { database } = yield* AgentStorage;
   const inbox = yield* Inbox;
   const journal = yield* Journal;
-  const sentAt = DateTime.subtract(yield* DateTime.now, {
-    hours: message.sentHoursAgo,
-  });
   const scheduleId = yield* seededScheduleId(message);
   const eventId = Option.getOrThrow(
     yield* inbox.storeEvent({
@@ -110,6 +119,7 @@ const seedProactiveMessage = Effect.fnUntraced(function* seedProactiveMessage(
     outcome: message.outcome,
     plannedAt: DateTime.formatIso(sentAt),
     sentAt: DateTime.formatIso(sentAt),
+    ...(label === undefined ? {} : { outcomeLabel: label, kind: message.kind }),
     windowEndsAt: DateTime.formatIso(
       DateTime.add(sentAt, {
         milliseconds: defaultBehaviorConfig.proactiveResponseWindowMillis,
@@ -124,15 +134,58 @@ const seedProactiveMessage = Effect.fnUntraced(function* seedProactiveMessage(
   );
 });
 
+const seedProactiveMessage = Effect.fnUntraced(function* seedProactiveMessage({
+  sentHoursAgo,
+  ...message
+}: SeedProactiveMessage) {
+  const now = yield* DateTime.now;
+  yield* seedSentMessage({
+    ...message,
+    sentAt: DateTime.subtract(now, { hours: sentHoursAgo }),
+  });
+});
+
+const seedLabelledFollowUp = Effect.fnUntraced(function* seedLabelledFollowUp({
+  text,
+  daysAgo,
+  localTime,
+  useful,
+  ownerAnswer,
+}: SeedLabelledFollowUp) {
+  const timeZone = yield* ownerZone;
+  const localSendTime = localDueTimeAfterDays(yield* DateTime.now, timeZone, {
+    days: -daysAgo,
+    time: localTime,
+  });
+  yield* seedSentMessage({
+    kind: "follow_up",
+    text,
+    outcome: ownerAnswer === undefined ? "ignored" : "replied",
+    sentAt: Option.getOrThrow(instantOfLocalDueTime(localSendTime, timeZone)),
+    label: useful ? "useful" : "not_useful",
+    ...(ownerAnswer === undefined
+      ? {}
+      : { nextOwnerMessages: [{ text: ownerAnswer, hoursLater: 1 }] }),
+  });
+});
+
+const inOneTransaction = <E, R>(seeding: Effect.Effect<void, E, R>) =>
+  AgentStorage.pipe(
+    Effect.flatMap(({ database }) => database.transaction(() => seeding))
+  );
+
 export const seedProactiveMessages = (
   messages: readonly SeedProactiveMessage[]
 ) =>
-  AgentStorage.pipe(
-    Effect.flatMap(({ database }) =>
-      database.transaction(() =>
-        Effect.forEach(messages, seedProactiveMessage, { discard: true })
-      )
-    )
+  inOneTransaction(
+    Effect.forEach(messages, seedProactiveMessage, { discard: true })
+  );
+
+export const seedLabelledFollowUps = (
+  followUps: readonly SeedLabelledFollowUp[]
+) =>
+  inOneTransaction(
+    Effect.forEach(followUps, seedLabelledFollowUp, { discard: true })
   );
 
 export const observeOutcomeLabels = Effect.gen(

@@ -9,6 +9,7 @@ import { Journal } from "../src/journal/journal.ts";
 import type { JournalEntry } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import type { UsageRecord } from "../src/model-gateway/usage-ledger.ts";
+import { FollowUpHabits } from "../src/night-review/follow-up-habits.ts";
 import { ProfileQuestions } from "../src/night-review/profile-questions.ts";
 import type { NoteSource } from "../src/notes/note.ts";
 import type { ListedNote } from "../src/notes/notes.ts";
@@ -54,6 +55,7 @@ import {
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
 import {
   observeOutcomeLabels,
+  seedLabelledFollowUps,
   seedProactiveMessages,
 } from "./seed-proactive-messages.ts";
 import { seedFiles, seedTrackers } from "./seed-records.ts";
@@ -198,6 +200,11 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   const seededTrackerEntryCount = yield* seedTrackers(request.trackers);
   yield* seedFiles(request.files);
   yield* seedProactiveMessages(request.proactiveMessages ?? []);
+  yield* seedLabelledFollowUps(request.labelledFollowUps ?? []);
+  const followUpHabits = yield* FollowUpHabits;
+  yield* Effect.forEach(request.followUpHabits ?? [], followUpHabits.learn, {
+    discard: true,
+  });
   return {
     seededNoteCount: request.notes.length,
     seededProfileEntryCount: request.profile.length,
@@ -244,13 +251,14 @@ const observedNote = (
 });
 
 const observedSchedule = (
-  { scheduleId, action, repeat, nextDueAt }: Schedule,
+  { scheduleId, action, repeat, nextDueAt, setBy, openLoopIds }: Schedule,
   now: DateTime.Utc,
   timeZone: DateTime.TimeZone
 ): ObservedSchedule => ({
   scheduleId,
   action: action._tag,
   text: textOfAction(action),
+  isFollowUp: setBy === "agent" && openLoopIds.length > 0,
   ...(repeat === undefined ? {} : { repeat: repeat.rule }),
   localTime: localClockTimeOf(nextDueAt, timeZone),
   dueInDays: localDaysBetween(now, nextDueAt, timeZone),
@@ -446,5 +454,8 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     ...(yield* observeBackgroundJobs),
     ...(yield* observeWatches(storedTraces)),
     outcomeLabels: yield* observeOutcomeLabels,
+    followUpHabits: (yield* (yield* FollowUpHabits).active).map(
+      ({ habit, group }) => ({ habit, group })
+    ),
   } satisfies AgentState;
 });
