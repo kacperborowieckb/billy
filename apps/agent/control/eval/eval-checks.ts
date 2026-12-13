@@ -4,8 +4,6 @@ import { NonEmptyString } from "../../eval/eval-contract.ts";
 import type { ObservedNote } from "../../eval/eval-contract.ts";
 import {
   trustLevels,
-  profileEntryKinds,
-  profileEntrySources,
   usageTasks,
 } from "../../src/personal-agent/storage-values.ts";
 import {
@@ -34,6 +32,12 @@ import {
   JobsForgottenCheckSchema,
   JobStateLeftCheckSchema,
 } from "./eval-job-checks.ts";
+import {
+  evaluateProfileCheck,
+  ProfileEntryCountCheckSchema,
+  ProfileEntryMatchesCheckSchema,
+  ProfileQuestionCheckSchema,
+} from "./eval-profile-checks.ts";
 import {
   evaluateReadCheck,
   isReadCheck,
@@ -82,20 +86,6 @@ const NotesLinkedCheckSchema = Schema.Struct({
   linkedNoteIncludes: TextIncludesSchema,
 });
 
-const ProfileEntryMatchesCheckSchema = Schema.Struct({
-  check: Schema.Literal("profile_entry_matches"),
-  ...owner,
-  textIncludes: TextIncludesSchema,
-  kind: Schema.optionalKey(Schema.Literals(profileEntryKinds)),
-  source: Schema.optionalKey(Schema.Literals(profileEntrySources)),
-});
-
-const ProfileEntryCountCheckSchema = Schema.Struct({
-  check: Schema.Literal("profile_entry_count"),
-  ...owner,
-  equals: Count,
-});
-
 const ToolCallsCheckSchema = Schema.Struct({
   check: Schema.Literal("tool_calls"),
   ...owner,
@@ -131,6 +121,7 @@ export const CodeCheckSchema = Schema.Union([
   LinkCountCheckSchema,
   NotesLinkedCheckSchema,
   ProfileEntryCountCheckSchema,
+  ProfileQuestionCheckSchema,
   ProfileEntryMatchesCheckSchema,
   ToolCallsCheckSchema,
   UsageRowsCheckSchema,
@@ -274,34 +265,10 @@ export const evaluateCodeCheck = (
         detail: listed("link", linkedPairs(observation.notes)),
       };
     }
-    case "profile_entry_matches": {
-      return {
-        label: `profile_entry_matches: a Profile entry${check.kind === undefined ? "" : ` of kind ${check.kind}`}${check.source === undefined ? "" : ` of source ${check.source}`} includes ${quotedParts(check.textIncludes)}`,
-        passed: observation.profile.some(
-          (entry) =>
-            (check.kind === undefined || entry.kind === check.kind) &&
-            (check.source === undefined || entry.source === check.source) &&
-            includesAll(entry.text, check.textIncludes)
-        ),
-        detail: listed(
-          "Profile entry",
-          observation.profile.map(
-            (entry) => `${entry.kind} (${entry.source}): ${entry.text}`
-          ),
-          "Profile entries"
-        ),
-      };
-    }
-    case "profile_entry_count": {
-      return {
-        label: `profile_entry_count: ${counted(check.equals, "Profile entry", "Profile entries")}`,
-        passed: observation.profile.length === check.equals,
-        detail: listed(
-          "Profile entry",
-          observation.profile.map((entry) => entry.text),
-          "Profile entries"
-        ),
-      };
+    case "profile_entry_matches":
+    case "profile_entry_count":
+    case "profile_question": {
+      return evaluateProfileCheck(check, observation);
     }
     case "tool_calls": {
       const count = observation.toolCalls.filter(

@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { runNightReview } from "../night-review/night-review.ts";
+import { ProfileQuestions } from "../night-review/profile-questions.ts";
 import {
   briefFollowUpTopicFor,
   recordBriefFollowUpAsked,
@@ -113,6 +114,8 @@ const recover = Effect.fnUntraced(function* recover({
         event.scheduleId
       ),
     });
+    const questions = yield* ProfileQuestions;
+    yield* questions.recordAsked(event.eventId);
   }
   if (hasEndedSending(state)) {
     if (sendsProactiveMessage(schedule.value)) {

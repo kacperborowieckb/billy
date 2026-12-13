@@ -124,6 +124,7 @@ import m0122 from "./20261211184642_trigger_stored_script/migration.sql";
 import m0123 from "./20261212021018_transcript_revision/migration.sql";
 import m0124 from "./20261213113253_replaced_notes/migration.sql";
 import m0125 from "./20261213113907_night_review/migration.sql";
+import m0126 from "./20261213130318_profile_questions/migration.sql";
 
 export default {
   migrations: {
@@ -253,5 +254,6 @@ export default {
     "20261212021018_transcript_revision": m0123,
     "20261213113253_replaced_notes": m0124,
     "20261213113907_night_review": m0125,
+    "20261213130318_profile_questions": m0126,
   },
 };
