@@ -29,6 +29,7 @@ export default defineConfig({
     "./src/background-job/background-job-schema.ts",
     "./src/trigger/trigger-schema.ts",
     "./src/stored-script/stored-script-schema.ts",
+    "./src/night-review/night-review-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

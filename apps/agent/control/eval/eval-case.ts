@@ -1,8 +1,9 @@
 import { Schema } from "effect";
 
 import {
-  BackgroundRunKindSchema,
+  NightReviewRunSchema,
   NonEmptyString,
+  PromptRunSchema,
   SeedNoteSchema,
   SeedProfileEntrySchema,
   SeedFileSchema,
@@ -22,11 +23,12 @@ export const OwnerEventSchema = Schema.Struct({
 
 export type OwnerEvent = typeof OwnerEventSchema.Type;
 
-export const BackgroundRunEventSchema = Schema.Struct({
-  run: BackgroundRunKindSchema,
-  prompt: NonEmptyString,
-  owner: Schema.optionalKey(OwnerLabelSchema),
-});
+const runOwner = { owner: Schema.optionalKey(OwnerLabelSchema) };
+
+export const BackgroundRunEventSchema = Schema.Union([
+  Schema.Struct({ ...PromptRunSchema.fields, ...runOwner }),
+  Schema.Struct({ ...NightReviewRunSchema.fields, ...runOwner }),
+]);
 
 export type BackgroundRunEvent = typeof BackgroundRunEventSchema.Type;
 

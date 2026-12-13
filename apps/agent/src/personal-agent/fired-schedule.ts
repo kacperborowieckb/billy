@@ -1,6 +1,7 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { runNightReview } from "../night-review/night-review.ts";
 import {
   briefFollowUpTopicFor,
   recordBriefFollowUpAsked,
@@ -190,131 +191,162 @@ const resumeUnsentFor = ({ ownerId, event, schedule, session }: UnsentRun) =>
     return "settled" as const;
   });
 
+interface FiredSchedule {
+  readonly ownerId: OwnerId;
+  readonly behavior: BehaviorConfig;
+  readonly event: ScheduleFiredEvent;
+}
+
+const handleFiredNightReview = Effect.fnUntraced(
+  function* handleFiredNightReview(fired: FiredSchedule, schedule: Schedule) {
+    const inbox = yield* Inbox;
+    if (!isStillDue(schedule, fired.event)) {
+      yield* inbox.markDone([fired.event]);
+      return;
+    }
+    yield* runNightReview({ ...fired, schedule });
+  }
+);
+
+const isNightReview = ({ action }: Schedule) => action._tag === "NightReview";
+
+const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
+  { ownerId, behavior, event }: FiredSchedule,
+  schedule: Option.Option<Schedule>
+) {
+  const inbox = yield* Inbox;
+  const progress = yield* TurnProgress;
+  const session = sideSession({
+    toolsFor: sideSessionToolsOf(behavior, toolSetOf(schedule)),
+    marker: yield* progress.keepWriteBackMarker(
+      event.eventId,
+      yield* writeBackMarkerOf(behavior, event, schedule)
+    ),
+    promptTrustLevel: trustLevelOfPrompts(Option.toArray(schedule)),
+  });
+
+  yield* recover({ ownerId, behavior, event, schedule });
+  const outcome = yield* settleFromJournal(event, {
+    turnKind: turnKindOf(schedule),
+    resumeUnsent: resumeUnsentFor({ ownerId, event, schedule, session }),
+    failureNoticeText: failureNoticeTextOf(schedule),
+    session,
+    trustLevel: "owner",
+  });
+  if (outcome === "settled") {
+    return;
+  }
+  if (Option.isNone(schedule) || !isStillDue(schedule.value, event)) {
+    yield* inbox.markDone([event]);
+    return;
+  }
+  const { action } = schedule.value;
+  if (action._tag === "CheckIn") {
+    const decision = yield* decideCheckIn(behavior);
+    if (decision._tag === "FoldIntoBrief") {
+      return yield* foldProactiveMessage({ ownerId, event, ...decision });
+    }
+    if (decision._tag === "Hold") {
+      return yield* holdProactiveMessage({ event, ...decision });
+    }
+    return yield* deliverCheckIn({
+      ownerId,
+      behavior,
+      event,
+      action,
+      schedule: schedule.value,
+      session,
+    });
+  }
+  if (action._tag === "Coach") {
+    return yield* runCoaching({
+      ownerId,
+      behavior,
+      event,
+      schedule: schedule.value,
+      session,
+      progress,
+    });
+  }
+  if (schedule.value.setBy === "agent") {
+    const decision = yield* decideProactiveMessage(behavior, schedule.value);
+    if (decision._tag === "FoldIntoBrief") {
+      return yield* foldProactiveMessage({ ownerId, event, ...decision });
+    }
+    if (decision._tag === "Hold") {
+      return yield* holdProactiveMessage({ event, ...decision });
+    }
+    if (
+      schedule.value.action._tag === "RunPrompt" &&
+      (yield* (yield* TurnProgress).usedStepCount(event.eventId)) === 0
+    ) {
+      const reached = yield* reachedCostLimit(behavior);
+      if (reached !== undefined) {
+        return yield* skipProactiveRunAtCostLimit({
+          ownerId,
+          event,
+          status: reached,
+        });
+      }
+    }
+  }
+  switch (action._tag) {
+    case "SendText": {
+      return yield* deliverReminder({
+        ownerId,
+        behavior,
+        event,
+        action,
+        session,
+      });
+    }
+    case "RunPrompt": {
+      if (schedule.value.setBy === "agent") {
+        return yield* runProactiveMessage({
+          ownerId,
+          behavior,
+          event,
+          action,
+          schedule: schedule.value,
+          session,
+        });
+      }
+      return yield* runScheduledTask({
+        ownerId,
+        behavior,
+        event,
+        schedule: schedule.value,
+        action,
+        session,
+      });
+    }
+    case "RunStoredScript": {
+      return yield* runStoredScriptOfSchedule(
+        { ownerId, behavior, event, session },
+        action
+      );
+    }
+    case "NightReview": {
+      return;
+    }
+    default: {
+      return action satisfies never;
+    }
+  }
+});
+
 export const handleFiredSchedule = Effect.fnUntraced(
   function* handleFiredSchedule(
     ownerId: OwnerId,
     behavior: BehaviorConfig,
     event: ScheduleFiredEvent
   ) {
-    const inbox = yield* Inbox;
     const schedules = yield* Schedules;
     const schedule = yield* schedules.byId(event.scheduleId);
-
-    const progress = yield* TurnProgress;
-    const session = sideSession({
-      toolsFor: sideSessionToolsOf(behavior, toolSetOf(schedule)),
-      marker: yield* progress.keepWriteBackMarker(
-        event.eventId,
-        yield* writeBackMarkerOf(behavior, event, schedule)
-      ),
-      promptTrustLevel: trustLevelOfPrompts(Option.toArray(schedule)),
-    });
-
-    yield* recover({ ownerId, behavior, event, schedule });
-    const outcome = yield* settleFromJournal(event, {
-      turnKind: turnKindOf(schedule),
-      resumeUnsent: resumeUnsentFor({ ownerId, event, schedule, session }),
-      failureNoticeText: failureNoticeTextOf(schedule),
-      session,
-      trustLevel: "owner",
-    });
-    if (outcome === "settled") {
-      return;
-    }
-    if (Option.isNone(schedule) || !isStillDue(schedule.value, event)) {
-      yield* inbox.markDone([event]);
-      return;
-    }
-    const { action } = schedule.value;
-    if (action._tag === "CheckIn") {
-      const decision = yield* decideCheckIn(behavior);
-      if (decision._tag === "FoldIntoBrief") {
-        return yield* foldProactiveMessage({ ownerId, event, ...decision });
-      }
-      if (decision._tag === "Hold") {
-        return yield* holdProactiveMessage({ event, ...decision });
-      }
-      return yield* deliverCheckIn({
-        ownerId,
-        behavior,
-        event,
-        action,
-        schedule: schedule.value,
-        session,
-      });
-    }
-    if (action._tag === "Coach") {
-      return yield* runCoaching({
-        ownerId,
-        behavior,
-        event,
-        schedule: schedule.value,
-        session,
-        progress,
-      });
-    }
-    if (schedule.value.setBy === "agent") {
-      const decision = yield* decideProactiveMessage(behavior, schedule.value);
-      if (decision._tag === "FoldIntoBrief") {
-        return yield* foldProactiveMessage({ ownerId, event, ...decision });
-      }
-      if (decision._tag === "Hold") {
-        return yield* holdProactiveMessage({ event, ...decision });
-      }
-      if (
-        schedule.value.action._tag === "RunPrompt" &&
-        (yield* (yield* TurnProgress).usedStepCount(event.eventId)) === 0
-      ) {
-        const reached = yield* reachedCostLimit(behavior);
-        if (reached !== undefined) {
-          return yield* skipProactiveRunAtCostLimit({
-            ownerId,
-            event,
-            status: reached,
-          });
-        }
-      }
-    }
-    switch (action._tag) {
-      case "SendText": {
-        return yield* deliverReminder({
-          ownerId,
-          behavior,
-          event,
-          action,
-          session,
-        });
-      }
-      case "RunPrompt": {
-        if (schedule.value.setBy === "agent") {
-          return yield* runProactiveMessage({
-            ownerId,
-            behavior,
-            event,
-            action,
-            schedule: schedule.value,
-            session,
-          });
-        }
-        return yield* runScheduledTask({
-          ownerId,
-          behavior,
-          event,
-          schedule: schedule.value,
-          action,
-          session,
-        });
-      }
-      case "RunStoredScript": {
-        return yield* runStoredScriptOfSchedule(
-          { ownerId, behavior, event, session },
-          action
-        );
-      }
-      default: {
-        return action satisfies never;
-      }
-    }
+    const fired = { ownerId, behavior, event };
+    yield* Option.exists(schedule, isNightReview)
+      ? handleFiredNightReview(fired, Option.getOrThrow(schedule))
+      : handleFiredMessage(fired, schedule);
   },
   inPrimaryChannel
 );

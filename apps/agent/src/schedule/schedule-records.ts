@@ -15,6 +15,7 @@ const labelsOfAction = (action: ScheduleAction): readonly string[] => {
     }
     case "CheckIn":
     case "Coach":
+    case "NightReview":
     case "RunStoredScript": {
       return [];
     }

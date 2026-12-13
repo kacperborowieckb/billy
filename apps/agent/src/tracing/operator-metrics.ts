@@ -3,6 +3,7 @@ import { Context, Effect, Layer } from "effect";
 import type { CallClass } from "../approval/call-class.ts";
 import type { UntappedPath } from "../approval/tool-gate.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
+import type { NightReviewResult } from "../night-review/night-review-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { proactiveOutcomes } from "../personal-agent/storage-values.ts";
 import type {
@@ -124,6 +125,16 @@ export interface StyleWriterRunMetric extends Omit<
   readonly result: "saved" | "no_change" | StyleNotSavedCause;
 }
 
+export interface NightReviewMetric {
+  readonly kind: "night_review";
+  readonly ownerId: OwnerId;
+  readonly eventId: string;
+  readonly result: NightReviewResult;
+  readonly changes: number;
+  readonly dropped: number;
+  readonly inputs: number;
+}
+
 export type OperatorMetric =
   | ModelStepMetric
   | FrictionMetric
@@ -180,6 +191,7 @@ export type OperatorMetric =
   | ReceiptItemMetric
   | UndoMetric
   | StyleWriterRunMetric
+  | NightReviewMetric
   | InvalidToolInputMetric
   | {
       readonly kind: "refused";
@@ -222,6 +234,14 @@ const modelStepDataPointOf = (
   ],
 });
 
+const nightReviewDataPointOf = (
+  metric: NightReviewMetric
+): AnalyticsEngineDataPoint => ({
+  indexes: [metric.ownerId],
+  blobs: [metric.kind, metric.result, "", "", metric.eventId],
+  doubles: [metric.changes, metric.dropped, metric.inputs],
+});
+
 const isFrictionMetric = (metric: OperatorMetric): metric is FrictionMetric =>
   frictionKinds.some((kind) => kind === metric.kind);
 
@@ -253,6 +273,7 @@ type TurnLevelMetric = Exclude<
   | ReceiptItemMetric
   | UndoMetric
   | StyleWriterRunMetric
+  | NightReviewMetric
   | InvalidToolInputMetric
 >;
 
@@ -295,6 +316,9 @@ const turnLevelDataPointOf = (
 const dataPointOf = (metric: OperatorMetric): AnalyticsEngineDataPoint => {
   if (metric.kind === "model_step") {
     return modelStepDataPointOf(metric);
+  }
+  if (metric.kind === "night_review") {
+    return nightReviewDataPointOf(metric);
   }
   if (isFrictionMetric(metric)) {
     return trustDataPointOf(metric);

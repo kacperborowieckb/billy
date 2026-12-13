@@ -1,0 +1,32 @@
+import { isFakeCompactionRequest } from "./fake-compaction.ts";
+import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+import { isFakeExtractionRequest } from "./fake-extraction.ts";
+import { fakeJudgeModel } from "./fake-judge.ts";
+import { isFakeMemoryReviewRequest } from "./fake-memory-review.ts";
+import type { FakeModelPurpose } from "./fake-model-call.ts";
+import { isFakeReviewRequest } from "./fake-reviewer.ts";
+import { isFakeStyleWriterRequest } from "./fake-style-writer.ts";
+
+type Completion = typeof ChatCompletionBodySchema.Type;
+
+export const purposeOf = ({
+  model,
+  messages,
+}: Completion): FakeModelPurpose => {
+  if (isFakeExtractionRequest(messages)) {
+    return "extraction";
+  }
+  if (isFakeReviewRequest(messages)) {
+    return "review";
+  }
+  if (isFakeStyleWriterRequest(messages)) {
+    return "style-writer";
+  }
+  if (isFakeMemoryReviewRequest(messages)) {
+    return "memory-review";
+  }
+  if (model === fakeJudgeModel) {
+    return "judge";
+  }
+  return isFakeCompactionRequest(messages) ? "compaction" : "turn";
+};

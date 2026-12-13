@@ -1,0 +1,20 @@
+export const nightReviewSteps = ["memory"] as const;
+
+export type NightReviewStepName = (typeof nightReviewSteps)[number];
+
+export const nightReviewChangeKinds = ["save", "replace", "close"] as const;
+
+export type NightReviewChangeKind = (typeof nightReviewChangeKinds)[number];
+
+export const nightReviewResults = [
+  "failed",
+  "stopped",
+  "cost_limit",
+  "changed",
+  "no_change",
+  "no_input",
+] as const;
+
+export type NightReviewResult = (typeof nightReviewResults)[number];
+
+export const maxFailedNights = 3;

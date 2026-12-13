@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, gt, isNull, lt, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { Effect, Schema } from "effect";
 
 import type { AgentStorage } from "./agent-storage.ts";
@@ -17,6 +18,8 @@ const OwnWordsSchema = Schema.Struct({
 export type OwnWords = typeof OwnWordsSchema.Type;
 
 const decodeOwnWords = Schema.decodeUnknownSync(OwnWordsSchema);
+
+const waitingEvents = alias(inboxEvents, "waiting_events");
 
 const columns = {
   eventId: inboxEvents.eventId,
@@ -48,6 +51,18 @@ const newestOwnWords = (database: Database, upTo: SQL, count: number) =>
       Effect.map((rows) => rows.toReversed().map((row) => decodeOwnWords(row)))
     );
 
+const noOwnerMessageWaitsBefore = (database: Database) =>
+  sql`NOT EXISTS ${database
+    .select({ waiting: sql`1` })
+    .from(waitingEvents)
+    .where(
+      and(
+        eq(waitingEvents.kind, "OwnerMessage"),
+        eq(waitingEvents.state, "pending"),
+        lte(waitingEvents.sequence, inboxEvents.sequence)
+      )
+    )}`;
+
 export const ownWordsQueriesOf = (database: Database) => ({
   ownWordsBefore: (eventId: string, count: number) =>
     newestOwnWords(
@@ -61,6 +76,19 @@ export const ownWordsQueriesOf = (database: Database) => ({
       lte(inboxEvents.sequence, sequenceOf(database, eventId)),
       count
     ),
+  settledOwnWordsAfter: (sequence: number) =>
+    database
+      .select(columns)
+      .from(inboxEvents)
+      .where(
+        and(
+          isOwnWords,
+          gt(inboxEvents.sequence, sequence),
+          noOwnerMessageWaitsBefore(database)
+        )
+      )
+      .orderBy(asc(inboxEvents.sequence))
+      .pipe(Effect.map((rows) => rows.map((row) => decodeOwnWords(row)))),
   allOwnWordsAfter: (eventId: string) =>
     database
       .select(columns)

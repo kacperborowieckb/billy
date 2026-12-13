@@ -29,6 +29,14 @@ const coachScheduleFailure = new ToolFailed({
   reasonForOwner: "This is the coaching of the Routines",
 });
 
+export const nightReviewScheduleMessage =
+  "This Schedule is the Night Review, in which Billy tidies its own memory, so the Schedule tools do not change or cancel it, and nothing changed.";
+
+const nightReviewScheduleFailure = new ToolFailed({
+  message: nightReviewScheduleMessage,
+  reasonForOwner: "This is the Night Review of your memory",
+});
+
 export const storedScriptScheduleMessage =
   "This Schedule runs a Stored Script, so the Schedule tools do not change or cancel it, and nothing changed. Use stored_scripts with change, pause, or stop.";
 
@@ -40,6 +48,7 @@ const storedScriptScheduleFailure = new ToolFailed({
 const codeScheduleFailures = {
   CheckIn: checkInScheduleFailure,
   Coach: coachScheduleFailure,
+  NightReview: nightReviewScheduleFailure,
   RunStoredScript: storedScriptScheduleFailure,
 } as const;
 
