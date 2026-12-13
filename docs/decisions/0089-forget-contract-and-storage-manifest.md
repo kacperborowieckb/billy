@@ -8,6 +8,8 @@ Issue [#138](https://github.com/kacperborowieckb/billy/issues/138), part of [#56
 
 [0106](0106-file-intake.md) adds to this contract for Files: an R2 prefix entry kind, derived records, and the first step outside the Personal Agent.
 
+[0114](0114-night-review.md) adds to the expansion of a Forget Plan (section 4): the Notes that a picked Note replaced.
+
 This record has no code. It fixes the design, so that the first Tracker table is born with a Forget path.
 
 ## Decision

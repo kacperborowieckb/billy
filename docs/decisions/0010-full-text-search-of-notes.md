@@ -4,6 +4,8 @@ Status: accepted
 
 Partly superseded: [0034](archive/0034-architecture-review-changes.md) changes the match rule: the search looks first for Notes that have all words of the query, and for Notes that have any word only when none matches. The code follows 0034 ([#185](https://github.com/kacperborowieckb/billy/issues/185)).
 
+[0114](0114-night-review.md) adds that the search leaves out Replaced Notes.
+
 The fourth rule of the Decision describes the first design, with `OR` only.
 
 Date: 2026-11-15
