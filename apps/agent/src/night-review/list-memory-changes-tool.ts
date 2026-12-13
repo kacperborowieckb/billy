@@ -2,6 +2,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { targetTitle } from "../receipt/target-label.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
 import type { ServiceToolPins } from "../receipt/undo-inverse-state.ts";
 import { undoTargetLabelOf } from "../receipt/undo-target-label.ts";
@@ -47,6 +48,11 @@ const undoStateOf = (
         )
       );
 
+const replacingNoteOf = ({ undo: { inverse } }: StoredNightReviewChange) =>
+  inverse._tag === "RestoreReplacedNote"
+    ? { replacedBy: targetTitle(inverse.replacingText) }
+    : {};
+
 const listedChange = Effect.fnUntraced(function* listedChange(
   services: ListMemoryChangesServices,
   timeZone: DateTime.TimeZone,
@@ -58,6 +64,7 @@ const listedChange = Effect.fnUntraced(function* listedChange(
     changedAt: localTimeOf(DateTime.makeUnsafe(stored.recordedAt), timeZone),
     change,
     about: (yield* undoTargetLabelOf(services, stored.undo.inverse)) ?? null,
+    ...replacingNoteOf(stored),
     reason,
     noteIds: stored.noteIds,
     undo: yield* undoStateOf(services, stored),
@@ -67,7 +74,7 @@ const listedChange = Effect.fnUntraced(function* listedChange(
 export const listMemoryChangesTool = (services: ListMemoryChangesServices) =>
   recordedTool(services, {
     name: listMemoryChangesToolName,
-    description: `List what you changed in your memory by yourself at night, newest first: the date, what changed, the reason, and the id for an undo. Call it when the Owner asks what you changed in your memory, or wants to undo such a change. Returns ${memoryChangesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. The undo field says if a change can still be undone, is already undone, or cannot be undone because the item changed since. An empty list means that you changed nothing by yourself.`,
+    description: `List what you changed in your memory by yourself at night, newest first: the date, what changed, the reason, and the id for an undo. For a replaced Note, about is the old Note and replacedBy is the Note that stands for it. Call it when the Owner asks what you changed in your memory, or wants to undo such a change. Returns ${memoryChangesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. The undo field says if a change can still be undone, is already undone, or cannot be undone because the item changed since. An empty list means that you changed nothing by yourself.`,
     inputSchema: ListMemoryChangesInput,
     callClass: "Read",
     failureMessage: memoryChangesNotListedMessage,

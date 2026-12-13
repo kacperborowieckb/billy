@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import type { AskFact } from "../src/night-review/ask-fact-change.ts";
 import { memoryReviewMarker } from "../src/night-review/memory-review-instructions.ts";
 import { MemoryReviewRequestSchema } from "../src/night-review/memory-review-request.ts";
+import type { ReplaceNote } from "../src/night-review/replace-note-change.ts";
 import type { SaveFact } from "../src/night-review/save-fact-change.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 
@@ -47,8 +48,20 @@ export const fakeMemoryReviewMessage = (messages: ChatMessages) => {
           message: id,
         }))
     );
+  const textOfNote = new Map(request.notes.map(({ id, text }) => [id, text]));
+  const replaces = request.noteComparisons.flatMap(({ note, similarNotes }) =>
+    similarNotes
+      .filter((other) =>
+        textOfNote.get(note)?.startsWith(`${textOfNote.get(other)} `)
+      )
+      .map((other): ReplaceNote => ({
+        kind: "replace",
+        note: other,
+        replacedBy: note,
+      }))
+  );
   return {
     role: "assistant",
-    content: JSON.stringify({ changes: [...saves, ...asks] }),
+    content: JSON.stringify({ changes: [...saves, ...asks, ...replaces] }),
   };
 };

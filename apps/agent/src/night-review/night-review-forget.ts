@@ -2,13 +2,33 @@ import { eq, inArray, max, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import { inboxEvents, notes } from "../personal-agent/storage-schema.ts";
 import { receiptUndos } from "../receipt/receipt-undo-schema.ts";
+import { memoryCursorOf } from "./memory-cursor.ts";
 import type { MemoryCursor } from "./memory-cursor.ts";
 import {
   nightReviewChanges,
   nightReviewStepStates,
 } from "./night-review-schema.ts";
+
+const withoutForgottenNote = Effect.fnUntraced(function* withoutForgottenNote({
+  notes: position,
+}: MemoryCursor) {
+  if (position === undefined) {
+    return {};
+  }
+  const { database } = yield* AgentStorage;
+  const kept = yield* database
+    .select({ noteId: notes.noteId })
+    .from(notes)
+    .where(eq(notes.noteId, position.noteId));
+  return {
+    notes: {
+      ...position,
+      noteId: kept.length > 0 ? position.noteId : "",
+    },
+  };
+});
 
 export const settleNightReviewAfterForget = Effect.fnUntraced(
   function* settleNightReviewAfterForget() {
@@ -16,7 +36,16 @@ export const settleNightReviewAfterForget = Effect.fnUntraced(
     const [newest] = yield* database
       .select({ sequence: max(inboxEvents.sequence) })
       .from(inboxEvents);
-    const cursor: MemoryCursor = { messages: newest?.sequence ?? 0 };
+    const [memory] = yield* database
+      .select({ cursor: nightReviewStepStates.cursor })
+      .from(nightReviewStepStates)
+      .where(eq(nightReviewStepStates.step, "memory"));
+    const cursor: MemoryCursor = {
+      ...(memory === undefined
+        ? {}
+        : yield* withoutForgottenNote(memoryCursorOf(memory.cursor))),
+      messages: newest?.sequence ?? 0,
+    };
     yield* database
       .update(nightReviewStepStates)
       .set({ failedNights: 0, failedInputEnd: null });

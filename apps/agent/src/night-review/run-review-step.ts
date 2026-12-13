@@ -74,7 +74,7 @@ const reviewBatch = Effect.fnUntraced(function* reviewBatch<E, R>(
   }
   return yield* database.transaction(() =>
     Effect.gen(function* applyAnswerEffect() {
-      const applied = yield* batch.apply(answers);
+      const { cursor = batch.end, ...applied } = yield* batch.apply(answers);
       const counted = { ...applied, inputs: batch.inputs };
       const outcome: StepOutcome = {
         ...counted,
@@ -87,7 +87,7 @@ const reviewBatch = Effect.fnUntraced(function* reviewBatch<E, R>(
         step: step.name,
         runEventId,
         outcome,
-        cursor: batch.end,
+        cursor,
       });
       return outcome;
     })

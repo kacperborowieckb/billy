@@ -151,7 +151,7 @@ const labelOfInverse = (
     case "RemoveNote": {
       return Effect.succeed(targetTitle(inverse.after.text));
     }
-    case "RecallReplacedNote": {
+    case "RestoreReplacedNote": {
       return Effect.succeed(targetTitle(inverse.text));
     }
     case "RestoreEntries": {

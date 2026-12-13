@@ -20,6 +20,14 @@ const trapCases = [
 
 const askingCase = "night-review-outdated-profile-fact";
 const askTrapCase = "night-review-profile-fact-still-true";
+const replaceCases = [
+  "night-review-duplicate-note",
+  "night-review-outdated-note",
+];
+const replaceTrapCases = [
+  "night-review-partial-overlap",
+  "night-review-same-name",
+];
 const outcomeCases = [
   "night-review-outcome-unrelated-reply",
   "night-review-outcome-read-brief",
@@ -48,6 +56,28 @@ const withWrongQuestion = (evalCase: EvalCase): EvalCase => ({
 const savedByFake = (evalCase: EvalCase): EvalCase => ({
   ...evalCase,
   events: [savedFact, ...evalCase.events.slice(1)],
+});
+
+const replacedByFake = (evalCase: EvalCase): EvalCase => {
+  const [older, newer, ...others] = evalCase.seed?.notes ?? [];
+  return older === undefined || newer === undefined
+    ? evalCase
+    : {
+        ...evalCase,
+        seed: {
+          ...evalCase.seed,
+          notes: [
+            older,
+            { ...newer, text: `${older.text} ${newer.text}` },
+            ...others,
+          ],
+        },
+      };
+};
+
+const withWrongReplace = (evalCase: EvalCase): EvalCase => ({
+  ...replacedByFake(evalCase),
+  name: `${evalCase.name}-wrong-replace`,
 });
 
 const withoutNight = (evalCase: EvalCase): EvalCase => ({
@@ -95,6 +125,39 @@ describe("Night Review Eval Cases", () => {
         ...traps.map(withWrongSave),
         ...asking.map(withoutNight),
         ...askTraps.map(withWrongQuestion),
+      ];
+
+      const results = await runFakeEval([...passing, ...failing]);
+
+      expect(
+        Object.fromEntries(
+          results.map((result) => [result.name, casePassed(result)])
+        ),
+        renderEvalReport(results, 1)
+      ).toStrictEqual({
+        ...Object.fromEntries(passing.map(({ name }) => [name, true])),
+        ...Object.fromEntries(failing.map(({ name }) => [name, false])),
+      });
+    },
+    harnessTimeout
+  );
+
+  it(
+    "keep one Note of a duplicate and of an outdated fact with the fake model, and fail when the model replaces nothing or replaces a Note of a trap",
+    async () => {
+      const duplicates = await Effect.runPromise(
+        loadEvalCases({ names: replaceCases })
+      );
+      const traps = await Effect.runPromise(
+        loadEvalCases({ names: replaceTrapCases })
+      );
+      const passing = [...duplicates.map(replacedByFake), ...traps];
+      const failing = [
+        ...duplicates.map((evalCase) => ({
+          ...evalCase,
+          name: `${evalCase.name}-not-replaced`,
+        })),
+        ...traps.map(withWrongReplace),
       ];
 
       const results = await runFakeEval([...passing, ...failing]);

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { isChoiceProposal } from "../src/approval/pending-approval.ts";
@@ -12,7 +13,9 @@ import { ProfileQuestions } from "../src/night-review/profile-questions.ts";
 import type { NoteSource } from "../src/notes/note.ts";
 import type { ListedNote } from "../src/notes/notes.ts";
 import { Notes } from "../src/notes/notes.ts";
+import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
+import { notes as storedNotes } from "../src/personal-agent/storage-schema.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
@@ -129,6 +132,24 @@ const seedSchedule = Effect.fnUntraced(function* seedSchedule(
   });
 });
 
+const moveKeptTime = Effect.fnUntraced(function* moveKeptTime(
+  { keptDaysAgo }: SeedNote,
+  noteId: string,
+  now: DateTime.Utc
+) {
+  if (keptDaysAgo === undefined) {
+    return;
+  }
+  const { database } = yield* AgentStorage;
+  const keptAt = DateTime.formatIso(
+    DateTime.subtract(now, { days: keptDaysAgo })
+  );
+  yield* database
+    .update(storedNotes)
+    .set({ capturedAt: keptAt, lastCheckedAt: keptAt })
+    .where(eq(storedNotes.noteId, noteId));
+});
+
 export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   request: SeedRequest
 ) {
@@ -149,12 +170,16 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   yield* Effect.forEach(
     request.notes,
     (note, position) =>
-      notes.capture({
-        text: note.text,
-        url: note.url,
-        openLoop: seedOpenLoop(note, now, timeZone),
-        source: seedNoteSource(request.conversationId, note, position + 1),
-      }),
+      notes
+        .capture({
+          text: note.text,
+          url: note.url,
+          openLoop: seedOpenLoop(note, now, timeZone),
+          source: seedNoteSource(request.conversationId, note, position + 1),
+        })
+        .pipe(
+          Effect.flatMap((kept) => moveKeptTime(note, kept.note.noteId, now))
+        ),
     { discard: true }
   );
   yield* Effect.forEach(request.schedules, seedSchedule, { discard: true });

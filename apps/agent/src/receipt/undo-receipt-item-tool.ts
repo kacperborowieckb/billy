@@ -199,8 +199,8 @@ const runLocalInverse = (
     case "RemoveNote": {
       return services.notes.removeIfUnchanged(inverse, eventId);
     }
-    case "RecallReplacedNote": {
-      return services.notes.recallIfUnchanged(inverse, eventId);
+    case "RestoreReplacedNote": {
+      return services.notes.restoreReplacedIfUnchanged(inverse, eventId);
     }
     case "RestoreEntries": {
       return services.routines.restoreEntriesIfUnchanged(inverse.changes);

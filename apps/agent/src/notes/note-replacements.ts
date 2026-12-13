@@ -106,6 +106,7 @@ export const makeNoteReplacements = Effect.fnUntraced(
           noteId,
           text: replaced.text,
           replacedByNoteId,
+          replacingText: replacing.text,
           replacingCheckedAt: replacing.lastCheckedAt,
           addedLinks,
         },
@@ -137,36 +138,40 @@ export const makeNoteReplacements = Effect.fnUntraced(
       }
     );
 
-    const writeRecall = Effect.fnUntraced(function* writeRecall(
-      replacement: NoteReplacement,
-      eventId: string
-    ) {
-      if (!(yield* isUnchangedSinceReplace(replacement))) {
-        return false;
+    const writeRestoreReplaced = Effect.fnUntraced(
+      function* writeRestoreReplaced(
+        replacement: NoteReplacement,
+        eventId: string
+      ) {
+        if (!(yield* isUnchangedSinceReplace(replacement))) {
+          return false;
+        }
+        const { noteId, replacedByNoteId, addedLinks } = replacement;
+        yield* pointTo(noteId, null);
+        yield* removeLinks(
+          replacedByNoteId,
+          addedLinks.map((link) => link.noteId)
+        );
+        yield* journal.append({
+          _tag: "NoteUpdated",
+          eventId,
+          noteId,
+          change: "restored",
+        });
+        return true;
       }
-      const { noteId, replacedByNoteId, addedLinks } = replacement;
-      yield* pointTo(noteId, null);
-      yield* removeLinks(
-        replacedByNoteId,
-        addedLinks.map((link) => link.noteId)
-      );
-      yield* journal.append({
-        _tag: "NoteUpdated",
-        eventId,
-        noteId,
-        change: "restored",
-      });
-      return true;
-    });
+    );
 
     const replace = (request: ReplaceRequest) =>
       database.transaction(() =>
         writeReplace(request).pipe(Effect.provideService(AgentStorage, storage))
       );
 
-    const recallIfUnchanged = (replacement: NoteReplacement, eventId: string) =>
-      database.transaction(() => writeRecall(replacement, eventId));
+    const restoreReplacedIfUnchanged = (
+      replacement: NoteReplacement,
+      eventId: string
+    ) => database.transaction(() => writeRestoreReplaced(replacement, eventId));
 
-    return { replace, isUnchangedSinceReplace, recallIfUnchanged };
+    return { replace, isUnchangedSinceReplace, restoreReplacedIfUnchanged };
   }
 );

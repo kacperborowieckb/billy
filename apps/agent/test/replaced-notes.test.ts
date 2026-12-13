@@ -121,7 +121,7 @@ const replacementOf = async (
 
 const recall = (ownerId: string, replacement: NoteReplacement) =>
   withNotes(ownerId, (notes) =>
-    notes.recallIfUnchanged(replacement, "undo-turn")
+    notes.restoreReplacedIfUnchanged(replacement, "undo-turn")
   );
 
 const searched = (ownerId: string, query: string, limit = 5) =>
@@ -151,7 +151,7 @@ type NonReader =
   | "capture"
   | "update"
   | "replace"
-  | "recallIfUnchanged"
+  | "restoreReplacedIfUnchanged"
   | "restoreIfUnchanged"
   | "removeIfUnchanged"
   | "closeOpenLoop"
@@ -182,6 +182,23 @@ const storeReaders: Readonly<Record<StoreReader, Read>> = {
   openLoopsAmong: (notes, { older }) => notes.openLoopsAmong([older]),
   byIds: (notes, { older }) => notes.byIds([older]),
   capturedFrom: (notes) => notes.capturedFrom(oldNoteEventId),
+  changedAfter: (notes) =>
+    notes.changedAfter({
+      trustLevel: "owner",
+      after: undefined,
+      through: undefined,
+      limit: 20,
+    }),
+  similarTo: (notes, { friend }) =>
+    notes
+      .byIds([friend])
+      .pipe(
+        Effect.flatMap(([note]) =>
+          note === undefined
+            ? Effect.die("The Note is not found")
+            : notes.similarTo(note, 20)
+        )
+      ),
   texts: (notes) => notes.texts,
   list: (notes) => notes.list,
   all: (notes) => notes.all,
@@ -708,7 +725,7 @@ describe("the undo tool", () => {
         yield* undos.record({
           eventId: "night",
           toolCallId: "replace-1",
-          inverse: { _tag: "RecallReplacedNote", ...replacement },
+          inverse: { _tag: "RestoreReplacedNote", ...replacement },
         });
         yield* listReceiptCalls(database, "night", [
           { callId: "replace-1", ownerLine: "Note replaced" },
