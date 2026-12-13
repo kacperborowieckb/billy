@@ -9,6 +9,8 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { FileBucket } from "../src/file/file-objects.ts";
 import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
+import { MemoryReviewRequestSchema } from "../src/night-review/memory-review-request.ts";
+import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
 import { bindingPageReader } from "../src/page-read/binding-page-reader.ts";
 import {
   ownerContextLabel,
@@ -799,6 +801,76 @@ export const fakeStyleWriterModel = new MockLanguageModelV4({
   },
 });
 
+export type ScriptedMemoryReview =
+  | { readonly changes: readonly Record<string, unknown>[] }
+  | { readonly text: string }
+  | { readonly error: string }
+  | {
+      readonly answerTo: (
+        request: MemoryReviewRequest
+      ) => readonly Record<string, unknown>[];
+    };
+
+const memoryReviewScript: ScriptedMemoryReview[] = [];
+
+const memoryReviewHold = { released: Promise.resolve() as Promise<undefined> };
+
+export const scriptMemoryReview = (
+  reviews: readonly ScriptedMemoryReview[]
+) => {
+  memoryReviewScript.splice(0, memoryReviewScript.length, ...reviews);
+};
+
+export const holdMemoryReview = () => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  memoryReviewHold.released = promise;
+  onTestFinished(() => resolve(undefined));
+  return () => resolve(undefined);
+};
+
+const decodeMemoryReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(MemoryReviewRequestSchema)
+);
+
+export const memoryReviewRequestsOf = () =>
+  fakeMemoryReviewModel.doGenerateCalls.map(({ prompt }) =>
+    decodeMemoryReviewRequest(lastUserTextOf(prompt))
+  );
+
+const memoryReviewTextOf = (
+  review: ScriptedMemoryReview | undefined,
+  prompt: ModelPrompt
+) => {
+  if (review === undefined) {
+    return JSON.stringify({ changes: [] });
+  }
+  if ("answerTo" in review) {
+    const request = decodeMemoryReviewRequest(lastUserTextOf(prompt));
+    return JSON.stringify({ changes: review.answerTo(request) });
+  }
+  return "text" in review ? review.text : JSON.stringify(review);
+};
+
+export const fakeMemoryReviewModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-memory-review-model",
+  doGenerate: async (options) => {
+    await memoryReviewHold.released;
+    const scripted = memoryReviewScript.shift();
+    if (scripted !== undefined && "error" in scripted) {
+      throw new Error(scripted.error);
+    }
+    return {
+      content: [
+        { type: "text", text: memoryReviewTextOf(scripted, options.prompt) },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: usageOf({}),
+      warnings: [],
+    };
+  },
+});
+
 const defaultStyleWriterLimits = { timeoutMillis: 45_000 };
 
 export const fakeStyleWriterLimits = { ...defaultStyleWriterLimits };
@@ -975,6 +1047,9 @@ export const resetFakes = () => {
   reviewScript.length = 0;
   fakeReviewerModel.doGenerateCalls.length = 0;
   Object.assign(fakeReviewLimits, defaultReviewLimits);
+  memoryReviewScript.length = 0;
+  memoryReviewHold.released = Promise.resolve(undefined);
+  fakeMemoryReviewModel.doGenerateCalls.length = 0;
   styleWriterScript.length = 0;
   fakeStyleWriterModel.doGenerateCalls.length = 0;
   Object.assign(fakeStyleWriterLimits, defaultStyleWriterLimits);

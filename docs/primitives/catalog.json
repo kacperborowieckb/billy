@@ -640,7 +640,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), and style_writer (the writer of style rules, decision 0076).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), and memory_review (the memory step of the Night Review, decision 0114).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -1509,6 +1509,25 @@
         "docs/areas/approvals-and-trust.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md"
+      ]
+    },
+    {
+      "id": "night-review",
+      "purpose": [
+        "The Night Review (decision 0114): the silent run each night that repairs memory with changes that code checks and can undo.",
+        "runNightReview is its interface; the Turn loop only routes the fired NightReview Schedule to it.",
+        "A ReviewStep gives the next batch after its cursor, with the request for one model call with no tools and the function that applies the answer; runReviewStep owns the Owner Cost Limit, the stop by an Owner message, the count of failed nights, and the one transaction of the changes and the cursor.",
+        "The memory step reads only owner content and saves facts that the Owner said and Billy missed.",
+        "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
+        "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text."
+      ],
+      "roots": [
+        "apps/agent/src/night-review",
+        "apps/agent/control/fake-memory-review.ts"
+      ],
+      "docs": [
+        "docs/decisions/0114-night-review.md",
+        "docs/areas/schedules-and-proactivity.md"
       ]
     }
   ]

@@ -66,7 +66,7 @@ const pendingToolNamesOf = async (ownerId: string) => {
 const reminderTexts = async (ownerId: string) => {
   const schedules = await rowsOf<{ text: string }>(
     ownerId,
-    "SELECT text FROM schedules"
+    "SELECT text FROM schedules WHERE action != 'night_review'"
   );
   return schedules
     .map((row) => row.text)

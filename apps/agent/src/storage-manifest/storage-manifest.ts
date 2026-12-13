@@ -1,6 +1,7 @@
 import { directoryTables } from "./directory-tables.ts";
 import { keyPrefixEntries } from "./key-prefix-entries.ts";
 import { mcpHubTables } from "./mcp-hub-tables.ts";
+import { nightReviewTables } from "./night-review-tables.ts";
 import {
   bindingEntries,
   externalEntries,
@@ -15,6 +16,7 @@ export const storageManifest: readonly StorageEntry[] = [
   ...personalAgentTables,
   ...triggerTables,
   ...storedScriptTables,
+  ...nightReviewTables,
   ...mcpHubTables,
   ...directoryTables,
   ...keyPrefixEntries,

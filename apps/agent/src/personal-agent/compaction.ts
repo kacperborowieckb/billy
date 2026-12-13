@@ -1,6 +1,7 @@
-import { Effect, Exit, Fiber, Option, Schedule } from "effect";
+import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
@@ -17,6 +18,7 @@ import { Conversation } from "./conversation.ts";
 import { Inbox } from "./inbox.ts";
 import { recordCompactionSteps } from "./model-step-metrics.ts";
 import { openItemsOf, openItemsText } from "./open-items.ts";
+import { unlessBurstBecomesDue } from "./owner-goes-first.ts";
 
 export type CompactionResult =
   | "NotNeeded"
@@ -26,8 +28,6 @@ export type CompactionResult =
   | "SummaryRefused"
   | "RefusedBlockSkipped"
   | "StorageFailed";
-
-const burstPollInterval = "250 millis";
 
 type CompactionCall =
   | { readonly _tag: "Generated"; readonly reply: ModelReply }
@@ -46,12 +46,6 @@ const summaryTargetsOf = (maxSummaryTokens: number) => [
   Math.floor(maxSummaryTokens * firstSummaryTargetShare),
   Math.floor(maxSummaryTokens * retrySummaryTargetShare),
 ];
-
-const estimatedBytesPerToken = 3;
-const utf8 = new TextEncoder();
-
-const estimatedTokensOf = (text: string) =>
-  Math.ceil(utf8.encode(text).byteLength / estimatedBytesPerToken);
 
 const summaryTokensOf = (reply: ModelReply) =>
   reply.textTokensApartFromReasoning ?? estimatedTokensOf(reply.text.trim());
@@ -72,20 +66,6 @@ interface SummaryRequest extends CompactionRequest {
   readonly summaryTarget: number;
 }
 
-const logWhenStoppedCallFails = Effect.fnUntraced(
-  function* logWhenStoppedCallFails(
-    generation: Fiber.Fiber<CompactionCall, unknown>
-  ) {
-    const exit = yield* Fiber.await(generation);
-    if (Exit.isFailure(exit)) {
-      yield* Effect.logError(
-        "A stopped Compaction call did not record its Usage",
-        exit.cause
-      );
-    }
-  }
-);
-
 const compactionCall = Effect.fnUntraced(function* compactionCall({
   ownerId,
   behavior,
@@ -94,7 +74,6 @@ const compactionCall = Effect.fnUntraced(function* compactionCall({
   summaryTarget,
 }: SummaryRequest) {
   const gateway = yield* ModelGateway;
-  const inbox = yield* Inbox;
   const recordSteps = (
     reply: Parameters<typeof recordCompactionSteps>[0]["reply"]
   ) =>
@@ -130,16 +109,10 @@ const compactionCall = Effect.fnUntraced(function* compactionCall({
           ),
       })
     );
-  const generation = yield* Effect.forkDetach(generated);
-  const burstBecameDue = inbox.burstIsDue(burstWaitOf(behavior)).pipe(
-    Effect.repeat({
-      schedule: Schedule.spaced(burstPollInterval),
-      until: (due) => due,
-    }),
-    Effect.andThen(Effect.forkDetach(logWhenStoppedCallFails(generation))),
-    Effect.as<CompactionCall>({ _tag: "StoppedByBurst" })
-  );
-  return yield* Effect.raceFirst(Fiber.join(generation), burstBecameDue);
+  const call = yield* unlessBurstBecomesDue(behavior, "Compaction", generated);
+  return Option.getOrElse(call, (): CompactionCall => ({
+    _tag: "StoppedByBurst",
+  }));
 });
 
 const summaryAttempts = Effect.fnUntraced(function* summaryAttempts(

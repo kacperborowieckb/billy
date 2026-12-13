@@ -44,6 +44,7 @@ export const runFakeEval = (cases: readonly EvalCase[]) =>
               compaction: "primary",
               auto_review: "reviewer",
               style_writer: "primary",
+              memory_review: "primary",
               background_job: "primary",
               trigger: "primary",
               file_extract: "primary",

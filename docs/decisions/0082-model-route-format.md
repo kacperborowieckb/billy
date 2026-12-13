@@ -17,7 +17,7 @@ This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034]
 
 - **Repository value.** The repository owner chose this table on 2026-12-02 to try Claude on the deployed Instance, with `MODEL_BILLING: "byok"` and effort `medium` on every route:
   - `primary`, Claude Haiku 5.5: `reply` and `compaction`, the frequent calls.
-  - `secondary`, Claude Sonnet 5.5: `scheduled_task`, `proactive`, `style_writer`, and `eval_judge`.
+  - `secondary`, Claude Sonnet 5.5: `scheduled_task`, `proactive`, `style_writer`, `memory_review`, and `eval_judge`.
   - `reviewer`, Claude Sonnet 5.5: `auto_review`, a stronger model than the reply model, as decision [0039](archive/0039-auto-review.md) plans.
 
   An estimate from the measured request size (about 11,000 input tokens for each Owner message Turn) gives about $0.31 a day for an Owner with 25 messages a day.

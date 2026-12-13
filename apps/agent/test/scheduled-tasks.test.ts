@@ -73,7 +73,7 @@ const schedulesOf = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql
       .exec<ScheduleRow>(
-        "SELECT schedule_id, action, next_due_at, state FROM schedules ORDER BY next_due_at"
+        "SELECT schedule_id, action, next_due_at, state FROM schedules WHERE action != 'night_review' ORDER BY next_due_at"
       )
       .toArray()
   );

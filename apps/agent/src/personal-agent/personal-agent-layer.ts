@@ -26,6 +26,7 @@ import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import type { OperatorClients } from "../mcp/mcp-operator-clients.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
+import { NightReviewStore } from "../night-review/night-review-store.ts";
 import { Notes } from "../notes/notes.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
@@ -160,6 +161,7 @@ export const personalAgentLayer = (
     TurnProgress.layer,
     ChangeUndos.layer,
     UndoMessages.layer,
+    NightReviewStore.layer.pipe(Layer.provide(ChangeUndos.layer)),
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),
     TurnTraces.layer(ownerId),

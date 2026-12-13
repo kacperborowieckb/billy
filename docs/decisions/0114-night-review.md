@@ -11,7 +11,7 @@ Two marks show the rules that the owner did not decide:
 - **(chosen in #952)**: the spec chose the rule from the code or an earlier record.
 - **(chosen in this record)**: the spec does not say it, and this record closes the gap.
 
-This record has no code. [Schedules and proactivity](../areas/schedules-and-proactivity.md#night-review) says which parts are built.
+[Schedules and proactivity](../areas/schedules-and-proactivity.md#night-review) says which parts are built.
 
 It follows these records:
 
@@ -223,7 +223,7 @@ Each ticket adds the checks of its part and runs `pnpm verify`. The spec holds t
 
 ## Rollback
 
-No code depends on this record yet. A rollback before the first code replaces this record with a new one. After the first run, prefer a fix forward: an older version cannot decode the new Action, the new Journal Entry kind, or a Usage row of the new tasks, and it would show Replaced Notes again. An Operator with an own `MODEL_ROUTES` must add the two rows before the version that needs them.
+The code of the Replaced Notes ([#954](https://github.com/kacperborowieckb/billy/issues/954)) and of the nightly run ([#955](https://github.com/kacperborowieckb/billy/issues/955)) depends on this record. Prefer a fix forward: an older version cannot decode the new Action, the new Journal Entry kind, or a Usage row of the new tasks, and it would show Replaced Notes again. An Operator with an own `MODEL_ROUTES` must add the two rows before the version that needs them.
 
 ## Revisit if
 

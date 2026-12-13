@@ -197,7 +197,10 @@ describe(
       const userId = 8901;
       const ownerId = await ownerInWarsaw(userId);
       const [noteId = ""] = await keptTasks(ownerId, 1);
-      const schedulesBefore = await countOf(ownerId, "schedules");
+      const schedulesBefore = await countOf(
+        ownerId,
+        "schedules WHERE action != 'night_review'"
+      );
       scriptModel([
         {
           callTools: [
@@ -260,7 +263,9 @@ describe(
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
-      expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
+      expect(
+        await countOf(ownerId, "schedules WHERE action != 'night_review'")
+      ).toBe(schedulesBefore);
       expect(
         fakeMetrics.frictionDataPoints
           .map(({ blobs }) => [blobs?.[2], blobs?.[3]])
@@ -280,7 +285,10 @@ describe(
     it("refuses a Standing Instruction from forwarded text by code, also when the reviewer allows", async () => {
       const userId = 8917;
       const ownerId = await ownerInWarsaw(userId);
-      const schedulesBefore = await countOf(ownerId, "schedules");
+      const schedulesBefore = await countOf(
+        ownerId,
+        "schedules WHERE action != 'night_review'"
+      );
       scriptModel([
         {
           callTools: [
@@ -324,7 +332,9 @@ describe(
         outsideStandingInstructionReason
       );
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
-      expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
+      expect(
+        await countOf(ownerId, "schedules WHERE action != 'night_review'")
+      ).toBe(schedulesBefore);
     });
   }
 );
@@ -511,7 +521,10 @@ describe(
         },
         { say: "I could not." },
       ]);
-      const schedulesBefore = await countOf(ownerId, "schedules");
+      const schedulesBefore = await countOf(
+        ownerId,
+        "schedules WHERE action != 'night_review'"
+      );
 
       await forwardThenSay(userId, "read this");
       await advanceWhile(waitForSends(1));
@@ -519,7 +532,9 @@ describe(
       expect(toolResultsOfLastModelCall()).toContain(
         operatorSecretChangeReason
       );
-      expect(await countOf(ownerId, "schedules")).toBe(schedulesBefore);
+      expect(
+        await countOf(ownerId, "schedules WHERE action != 'night_review'")
+      ).toBe(schedulesBefore);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(sentTexts()[0]).toContain(
         notDoneLines("new Reminder, Thu 09:00").join("\n")

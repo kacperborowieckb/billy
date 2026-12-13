@@ -103,6 +103,7 @@
         "compaction": "primary",
         "auto_review": "reviewer",
         "style_writer": "secondary",
+        "memory_review": "secondary",
         "background_job": "secondary",
         "trigger": "secondary",
       },

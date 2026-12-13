@@ -82,7 +82,10 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
   );
 
 const schedulesOf = (ownerId: string) =>
-  rowsOf<{ text: string }>(ownerId, "SELECT text FROM schedules");
+  rowsOf<{ text: string }>(
+    ownerId,
+    "SELECT text FROM schedules WHERE action != 'night_review'"
+  );
 
 const pendingApprovalsOf = (ownerId: string) =>
   rowsOf<{ tool_name: string; frozen_input: string; state: string }>(

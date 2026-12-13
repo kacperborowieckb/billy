@@ -25,6 +25,7 @@ import {
 } from "../src/schedule/set-schedule-tool.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { ownerWithDistantNightReview } from "./distant-night-review.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
@@ -68,7 +69,7 @@ const schedulesOf = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql
       .exec<ScheduleRow>(
-        "SELECT schedule_id, action, set_by, text, note_id, next_due_at, state FROM schedules ORDER BY next_due_at"
+        "SELECT schedule_id, action, set_by, text, note_id, next_due_at, state FROM schedules WHERE action != 'night_review' ORDER BY next_due_at"
       )
       .toArray()
   );
@@ -173,7 +174,7 @@ beforeEach(() => {
 
 describe("set_schedule", () => {
   it("stores one active Schedule at the UTC instant of the Warsaw time and tells the local time", async () => {
-    const ownerId = await ownerInWarsaw(100_477);
+    const ownerId = await ownerWithDistantNightReview(100_477);
     scriptModel([
       setReminderStep(`${nextYear}-01-14T09:00`),
       { say: "Reminder set" },
@@ -200,7 +201,7 @@ describe("set_schedule", () => {
   });
 
   it("links the Reminder to the Note that the same message kept", async () => {
-    const ownerId = await ownerInWarsaw(100_478);
+    const ownerId = await ownerWithDistantNightReview(100_478);
     scriptModel([
       {
         callTool: captureNoteToolName,
@@ -232,7 +233,7 @@ describe("set_schedule", () => {
   });
 
   it("creates one Schedule when a failed model call is followed by the same call again", async () => {
-    const ownerId = await ownerInWarsaw(100_479);
+    const ownerId = await ownerWithDistantNightReview(100_479);
     scriptModel([
       setReminderStep(`${nextYear}-01-14T09:00`),
       { error: "The model provider is down" },
@@ -270,7 +271,7 @@ describe("set_schedule", () => {
   });
 
   it("gives the tool to an Owner message and to a forwarded message", async () => {
-    await ownerInWarsaw(100_480);
+    await ownerWithDistantNightReview(100_480);
     scriptModel([{ say: "ok" }]);
 
     await owner(100_480, "hello");
@@ -505,7 +506,7 @@ describe("Schedules store alarm", () => {
 
 describe("Reminder delivery", () => {
   it("sends the saved text once at the due time with no model call", async () => {
-    const ownerId = await ownerInWarsaw(9020);
+    const ownerId = await ownerWithDistantNightReview(9020);
     await owner(9020, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const modelCallsBefore = fakeModel.doGenerateCalls.length;
@@ -549,7 +550,7 @@ describe("Reminder delivery", () => {
   });
 
   it("sends one message when the alarm runs twice for the same due time", async () => {
-    const ownerId = await ownerInWarsaw(9021);
+    const ownerId = await ownerWithDistantNightReview(9021);
     await owner(9021, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await inAgent(ownerId, dueInThePast("once"));
@@ -564,7 +565,7 @@ describe("Reminder delivery", () => {
   });
 
   it("sends one message when the Durable Object resets after the Inbox write and before the send", async () => {
-    const ownerId = await ownerInWarsaw(9022);
+    const ownerId = await ownerWithDistantNightReview(9022);
     await owner(9022, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     await inAgent(ownerId, dueInThePast("after reset"));
@@ -584,7 +585,7 @@ describe("Reminder delivery", () => {
   });
 
   it("does not send again when the Durable Object resets after the send and before the Schedule is done", async () => {
-    const ownerId = await ownerInWarsaw(9023);
+    const ownerId = await ownerWithDistantNightReview(9023);
     await owner(9023, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const schedule = await inAgent(ownerId, dueInThePast("sent already"));
@@ -628,7 +629,7 @@ describe("Reminder delivery", () => {
   });
 
   it("never sends again when the Durable Object resets after SendStarted and before Telegram confirms", async () => {
-    const ownerId = await ownerInWarsaw(9025);
+    const ownerId = await ownerWithDistantNightReview(9025);
     await owner(9025, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     const schedule = await inAgent(ownerId, dueInThePast("maybe sent"));
@@ -671,7 +672,7 @@ describe("Reminder delivery", () => {
   });
 
   it("records a failed send honestly, completes the Schedule, and does not arm a hot alarm", async () => {
-    const ownerId = await ownerInWarsaw(9024);
+    const ownerId = await ownerWithDistantNightReview(9024);
     await owner(9024, "hello");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1));
     fakeTelegram.answerWith("refuse");

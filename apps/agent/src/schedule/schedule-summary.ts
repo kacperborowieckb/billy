@@ -18,6 +18,9 @@ export const scheduleKindOf = ({ _tag }: ScheduleAction) => {
     case "Coach": {
       return "Coaching";
     }
+    case "NightReview": {
+      return "Night Review";
+    }
     case "RunStoredScript": {
       return "Stored Script";
     }
@@ -40,6 +43,9 @@ export const scheduleActionText = (action: ScheduleAction) => {
     }
     case "Coach": {
       return "Coaching scan of the Routines";
+    }
+    case "NightReview": {
+      return "Night Review of your memory";
     }
     case "RunStoredScript": {
       return `Stored Script ${action.storedScriptId}`;

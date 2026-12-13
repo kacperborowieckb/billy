@@ -61,7 +61,7 @@ const lastPromptText = () =>
 const schedulesOf = (ownerId: string) =>
   sqlIn(
     ownerId,
-    "SELECT schedule_id, action, text, prompt_origin, next_due_at, recurrence, recurrence_time_zone, state FROM schedules ORDER BY schedule_id"
+    "SELECT schedule_id, action, text, prompt_origin, next_due_at, recurrence, recurrence_time_zone, state FROM schedules WHERE action != 'night_review' ORDER BY schedule_id"
   );
 
 const factsOf = (ownerId: string) =>
@@ -130,7 +130,7 @@ const withRepeating = async (userId: number) => {
 const repeatingOf = (ownerId: string) =>
   sqlIn(
     ownerId,
-    "SELECT next_due_at, recurrence_time_zone FROM schedules WHERE text = 'Stretch'"
+    "SELECT next_due_at, recurrence_time_zone FROM schedules WHERE action != 'night_review' AND text = 'Stretch'"
   );
 
 useFakeClock();

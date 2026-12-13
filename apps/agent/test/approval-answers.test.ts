@@ -158,7 +158,7 @@ const journalOf = async (ownerId: string, kind: string) => {
 const ownerScheduleSetEntries = async (ownerId: string) => {
   const ownerSchedules = await rowsOf<{ schedule_id: string }>(
     ownerId,
-    "SELECT schedule_id FROM schedules WHERE set_by = 'owner'"
+    "SELECT schedule_id FROM schedules WHERE action != 'night_review' AND set_by = 'owner'"
   );
   const owned = new Set(ownerSchedules.map((row) => row.schedule_id));
   const entries = await journalOf(ownerId, "ScheduleSet");
@@ -321,7 +321,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await waitForSends(4);
     await waitForInboxDone(ownerId);
 
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
     expect(fakeTelegram.pressAnswers).toEqual([
       { callback_query_id: expect.any(String) },
     ]);
@@ -372,7 +377,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(fakeTelegram.pressAnswers).toEqual([
       { callback_query_id: expect.any(String), text: workingOnItNotice },
     ]);
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(0);
     expect(await firstStateOf(ownerId)).toBe("pending");
 
     releaseModel();
@@ -381,7 +391,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
 
     expect(fakeTelegram.pressAnswers).toHaveLength(1);
     expect(await firstStateOf(ownerId)).toBe("executed");
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
   });
 
   it("runs nothing on Reject, shows Rejected, and names only the id, the tool, and the status of the untrusted Pending Approval in the Conversation", async () => {
@@ -391,7 +406,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await waitForEdits(1);
     await waitForInboxDone(ownerId);
 
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(0);
     expect(fakeTelegram.edits[0]?.body.text).toBe(
       `This waits for your Approval:\n${scheduledTaskSummary}\n${rejectedStatus}`
     );
@@ -434,7 +454,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     expect(response.status).toBe(200);
     expect(await countOf(ownerId, "inbox_events")).toBe(inboxBefore);
     expect(await firstStateOf(ownerId)).toBe("pending");
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(0);
     expect(fakeTelegram.edits).toEqual([]);
     expect(fakeTelegram.pressAnswers).toEqual([]);
   });
@@ -462,7 +487,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       await countOf(ownerId, "inbox_events WHERE kind = 'ApprovalAnswered'")
     ).toBe(1);
     expect(fakeTelegram.pressAnswers).toHaveLength(1);
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
   });
 
   it("answers a second press with a notice and changes nothing", async () => {
@@ -480,7 +510,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       text: alreadyAnsweredNotice,
     });
     expect(await firstStateOf(ownerId)).toBe("executed");
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
     expect(fakeTelegram.edits).toHaveLength(1);
     expect(fakeTelegram.sent.map(({ body }) => body.text)).not.toContain(
       rejectReplyText
@@ -593,7 +628,10 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await runInDurableObject(await agentOf(ownerId), (_, state) => {
       state.storage.sql.exec("UPDATE schedules SET text = 'Call Ana later'");
     });
-    const schedulesBefore = await rowsOf(ownerId, "SELECT * FROM schedules");
+    const schedulesBefore = await rowsOf(
+      ownerId,
+      "SELECT * FROM schedules WHERE action != 'night_review'"
+    );
     scriptModel([{ say: "The Schedule changed, so I changed nothing." }]);
 
     await press(9233, `approve:${approval?.pending_approval_id}`, {
@@ -602,9 +640,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await waitForEdits(1);
     await waitForInboxDone(ownerId);
 
-    expect(await rowsOf(ownerId, "SELECT * FROM schedules")).toEqual(
-      schedulesBefore
-    );
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT * FROM schedules WHERE action != 'night_review'"
+      )
+    ).toEqual(schedulesBefore);
     expect(await firstStateOf(ownerId)).toBe("failed");
     expect(fakeTelegram.edits[0]?.body.text).toContain(
       failedStatus(changedTargetReason)
@@ -713,7 +754,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
       reply_markup: { inline_keyboard: [] },
     });
     expect(await statesOf(ownerId)).toEqual(["executed", "rejected"]);
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
     expect(fakeTool.kept).toEqual([]);
   });
 
@@ -726,7 +772,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await waitForInboxDone(ownerId);
     releasePressAnswer();
 
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
     expect(await firstStateOf(ownerId)).toBe("executed");
     expect(fakeTelegram.edits[0]?.body.text).toContain(doneStatus);
   });
@@ -746,7 +797,12 @@ describe("Approve or Reject with a button", { timeout: 40_000 }, () => {
     await waitForSends(4);
     await waitForInboxDone(ownerId);
 
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(1);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(1);
     expect(await ownerScheduleSetEntries(ownerId)).toHaveLength(1);
     expect(await journalOf(ownerId, "ApprovalRun")).toHaveLength(1);
     expect(fakeTelegram.edits[1]?.body.text).toContain(doneStatus);

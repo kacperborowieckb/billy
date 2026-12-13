@@ -83,7 +83,7 @@ const approvalsOf = (ownerId: string) =>
 const reminderTextsOf = async (ownerId: string) => {
   const rows = await rowsOf<{ text: string }>(
     ownerId,
-    "SELECT text FROM schedules WHERE state = 'active' ORDER BY text"
+    "SELECT text FROM schedules WHERE action != 'night_review' AND state = 'active' ORDER BY text"
   );
   return rows.map(({ text }) => text);
 };

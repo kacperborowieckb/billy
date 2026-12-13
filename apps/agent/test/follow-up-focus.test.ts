@@ -40,7 +40,7 @@ const agentSchedulesOf = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql
       .exec<StoredSchedule>(
-        "SELECT text, set_by, prompt_origin FROM schedules WHERE text != ? ORDER BY created_at",
+        "SELECT text, set_by, prompt_origin FROM schedules WHERE action != 'night_review' AND text != ? ORDER BY created_at",
         briefPrompt
       )
       .toArray()

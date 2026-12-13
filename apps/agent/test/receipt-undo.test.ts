@@ -237,7 +237,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        "SELECT state FROM schedules WHERE state = 'active'"
+        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'active'"
       )
     ).toEqual([]);
     expect(undoPoints()).toHaveLength(1);
@@ -266,7 +266,10 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     await say(userId, ownerId, { text: "ok" });
     expect(lastPromptText()).not.toContain("u1: Done");
     expect(
-      await rowsOf(ownerId, "SELECT state FROM schedules WHERE state = 'done'")
+      await rowsOf(
+        ownerId,
+        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'done'"
+      )
     ).toHaveLength(1);
     const [undoRow] = await undoRowsOf(ownerId);
     expect(undoRow?.undone_at).toBeNull();
@@ -325,7 +328,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        "SELECT state FROM schedules WHERE state = 'active'"
+        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'active'"
       )
     ).toHaveLength(1);
   });

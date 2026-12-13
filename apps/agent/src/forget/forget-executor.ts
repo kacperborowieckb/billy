@@ -9,6 +9,7 @@ import {
 } from "../display-transcript/transcript-sinks.ts";
 import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
+import { passMessagesReceivedBeforeForget } from "../night-review/night-review-forget.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
 import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
@@ -294,6 +295,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();
+      yield* passMessagesReceivedBeforeForget();
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
       const leftovers = yield* removeLeftovers(request.forgetId, scope);
       const traceUses = {

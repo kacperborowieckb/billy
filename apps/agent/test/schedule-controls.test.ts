@@ -20,6 +20,7 @@ import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { noActiveScheduleMessage } from "../src/schedule/schedule-presentation.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { setDistantNightReview } from "./distant-night-review.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
@@ -59,7 +60,7 @@ const schedulesOf = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql
       .exec<ScheduleRow>(
-        "SELECT schedule_id, action, text, next_due_at, state FROM schedules ORDER BY next_due_at"
+        "SELECT schedule_id, action, text, next_due_at, state FROM schedules WHERE action != 'night_review' ORDER BY next_due_at"
       )
       .toArray()
   );
@@ -117,6 +118,7 @@ const ownerInWarsaw = async (telegramUserId: number) => {
       )
     )
   );
+  await setDistantNightReview(ownerId);
   return ownerId;
 };
 

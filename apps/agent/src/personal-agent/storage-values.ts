@@ -116,6 +116,8 @@ export const turnResults = [
   "trigger_check_failed",
   "stored_script_ran",
   "stored_script_failed",
+  "night_review_ran",
+  "night_review_failed",
 ] as const;
 
 export const outcomeKinds = ["reply", "reaction", "silent"] as const;
@@ -127,6 +129,7 @@ export const scheduleActions = [
   "run_prompt",
   "check_in",
   "coach",
+  "night_review",
   "run_stored_script",
 ] as const;
 
@@ -145,6 +148,7 @@ export const modelTasks = [
   "compaction",
   "auto_review",
   "style_writer",
+  "memory_review",
   "background_job",
   "trigger",
 ] as const;

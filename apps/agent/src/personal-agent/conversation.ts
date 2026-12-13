@@ -1,5 +1,16 @@
 import type { ModelMessage } from "ai";
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  min,
+  sql,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
@@ -24,6 +35,7 @@ import {
 } from "./conversation-schema.ts";
 import { breakMainConversationPrefix } from "./prefix-cache.ts";
 import type { ConversationRowKind } from "./storage-values.ts";
+import { assistantPartsOf } from "./tool-steps.ts";
 
 const encodeMessage = Schema.encodeSync(ModelMessageJsonSchema);
 const checkMessage = Schema.decodeUnknownEffect(ModelMessageSchema);
@@ -53,6 +65,16 @@ const chatTextRowKinds: readonly ConversationRowKind[] = [
   "reply",
   "write_back",
 ];
+
+const sentTextRowKinds: readonly ConversationRowKind[] = [
+  "reply",
+  "write_back",
+];
+
+export interface SentText {
+  readonly text: string;
+  readonly trustLevel: TrustLevel;
+}
 
 export interface ConversationEntry {
   readonly eventId: string;
@@ -230,6 +252,38 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
     return (yield* decodedRows(rows)).toReversed();
   });
 
+  const textBeforeTurn = Effect.fnUntraced(function* textBeforeTurn(
+    eventId: string
+  ) {
+    const [first] = yield* database
+      .select({ sequence: min(conversationMessages.sequence) })
+      .from(conversationMessages)
+      .where(eq(conversationMessages.eventId, eventId));
+    if (first === undefined || first.sequence === null) {
+      return Option.none<SentText>();
+    }
+    const rows = yield* database
+      .select()
+      .from(conversationMessages)
+      .where(
+        and(
+          lt(conversationMessages.sequence, first.sequence),
+          inArray(conversationMessages.kind, sentTextRowKinds)
+        )
+      )
+      .orderBy(desc(conversationMessages.sequence))
+      .limit(1);
+    const [before] = yield* storedRowsOf(rows);
+    return Option.fromNullishOr(before).pipe(
+      Option.map(({ message, trustLevel }): SentText => ({
+        text: assistantPartsOf(message)
+          .flatMap((part) => (part.type === "text" ? [part.text] : []))
+          .join("\n"),
+        trustLevel,
+      }))
+    );
+  });
+
   const stepsOfTurn = (eventId: string) =>
     database
       .select()
@@ -273,6 +327,7 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
     recordRefusedBlock,
     append,
     recentTextRows,
+    textBeforeTurn,
     stepsOfTurn,
     sentTextIsTrusted,
   };

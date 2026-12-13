@@ -22,6 +22,10 @@ export const CoachSchema = Schema.Struct({
   _tag: Schema.Literal("Coach"),
 });
 
+export const NightReviewSchema = Schema.Struct({
+  _tag: Schema.Literal("NightReview"),
+});
+
 export const RunStoredScriptSchema = Schema.Struct({
   _tag: Schema.Literal("RunStoredScript"),
   storedScriptId: Schema.String,
@@ -32,6 +36,7 @@ export const ScheduleActionSchema = Schema.Union([
   RunPromptSchema,
   CheckInSchema,
   CoachSchema,
+  NightReviewSchema,
   RunStoredScriptSchema,
 ]);
 
@@ -39,6 +44,7 @@ export type SendText = typeof SendTextSchema.Type;
 export type RunPrompt = typeof RunPromptSchema.Type;
 export type CheckIn = typeof CheckInSchema.Type;
 export type Coach = typeof CoachSchema.Type;
+export type NightReviewAction = typeof NightReviewSchema.Type;
 export type RunStoredScript = typeof RunStoredScriptSchema.Type;
 export type ScheduleAction = typeof ScheduleActionSchema.Type;
 export type ScheduleActionTag = ScheduleAction["_tag"];
@@ -112,6 +118,19 @@ const CoachColumnsSchema = Schema.Struct({
   )
 );
 
+const NightReviewColumnsSchema = Schema.Struct({
+  action: Schema.Literal("night_review"),
+  text: Schema.String,
+}).pipe(
+  Schema.decodeTo(
+    NightReviewSchema,
+    SchemaTransformation.transform({
+      decode: () => ({ _tag: "NightReview" as const }),
+      encode: () => ({ action: "night_review" as const, text: "" }),
+    })
+  )
+);
+
 const RunStoredScriptColumnsSchema = Schema.Struct({
   action: Schema.Literal("run_stored_script"),
   text: Schema.String,
@@ -136,6 +155,7 @@ const ScheduleActionColumnsSchema = Schema.Union([
   RunPromptColumnsSchema,
   CheckInColumnsSchema,
   CoachColumnsSchema,
+  NightReviewColumnsSchema,
   RunStoredScriptColumnsSchema,
 ]);
 
@@ -150,6 +170,7 @@ const actionColumns = {
   RunPrompt: "run_prompt",
   CheckIn: "check_in",
   Coach: "coach",
+  NightReview: "night_review",
   RunStoredScript: "run_stored_script",
 } as const satisfies Record<ScheduleActionTag, string>;
 
@@ -166,7 +187,8 @@ export const textOfAction = (action: ScheduleAction) => {
     case "CheckIn": {
       return checkInTextOf(action);
     }
-    case "Coach": {
+    case "Coach":
+    case "NightReview": {
       return "";
     }
     case "RunStoredScript": {

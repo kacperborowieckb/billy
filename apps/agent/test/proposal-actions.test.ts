@@ -172,7 +172,9 @@ const seededOf = async (ownerId: string): Promise<Seeded> => {
   };
   return {
     noteId: await idsBy("SELECT note_id AS id, text FROM notes"),
-    scheduleId: await idsBy("SELECT schedule_id AS id, text FROM schedules"),
+    scheduleId: await idsBy(
+      "SELECT schedule_id AS id, text FROM schedules WHERE action != 'night_review'"
+    ),
     entryId: await idsBy("SELECT entry_id AS id, text FROM profile_entries"),
   };
 };
@@ -275,7 +277,7 @@ const preference = (key: string) =>
   `SELECT value FROM owner_preferences WHERE key = '${key}'`;
 
 const ownerSchedules =
-  "SELECT text, state, next_due_at FROM schedules WHERE set_by = 'owner' ORDER BY text";
+  "SELECT text, state, next_due_at FROM schedules WHERE action != 'night_review' AND set_by = 'owner' ORDER BY text";
 
 const milkChecks =
   "SELECT schedules.text AS schedule, state, notes.text AS note FROM schedules JOIN schedule_open_loops USING (schedule_id) JOIN notes ON notes.note_id = schedule_open_loops.note_id";

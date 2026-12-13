@@ -164,12 +164,24 @@ export const backgroundRunKinds = ["scheduled_task", "follow_up"] as const;
 
 export const BackgroundRunKindSchema = Schema.Literals(backgroundRunKinds);
 
-export const BackgroundRunRequestSchema = Schema.Struct({
-  ownerId: NonEmptyString,
-  conversationId: NonEmptyString,
+export const PromptRunSchema = Schema.Struct({
   run: BackgroundRunKindSchema,
   prompt: NonEmptyString,
 });
+
+export const NightReviewRunSchema = Schema.Struct({
+  run: Schema.Literal("night_review"),
+});
+
+const backgroundRunOwner = {
+  ownerId: NonEmptyString,
+  conversationId: NonEmptyString,
+};
+
+export const BackgroundRunRequestSchema = Schema.Union([
+  Schema.Struct({ ...backgroundRunOwner, ...PromptRunSchema.fields }),
+  Schema.Struct({ ...backgroundRunOwner, ...NightReviewRunSchema.fields }),
+]);
 
 export type BackgroundRunRequest = typeof BackgroundRunRequestSchema.Type;
 
@@ -255,6 +267,7 @@ export const ObservedScheduleSchema = Schema.Struct({
     "RunPrompt",
     "CheckIn",
     "Coach",
+    "NightReview",
     "RunStoredScript",
   ]),
   text: Schema.String,

@@ -109,7 +109,7 @@ const awakeOwnerInWarsaw = async (telegramUserId: number) => {
 const reminderTextsOf = async (ownerId: string) => {
   const rows = await rowsOf<{ text: string }>(
     ownerId,
-    "SELECT text FROM schedules ORDER BY text"
+    "SELECT text FROM schedules WHERE action != 'night_review' ORDER BY text"
   );
   return withoutEarlierItems(rows.map(({ text }) => text));
 };

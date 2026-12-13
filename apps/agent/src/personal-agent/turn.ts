@@ -5,6 +5,7 @@ import { Channel } from "../channels/channel.ts";
 import { fileNoticesOf, withFileNotices } from "../file/file-notices.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { ensureNightReviewScheduleWithoutFailing } from "../night-review/night-review-schedule.ts";
 import type { OwnerId } from "../owner-id.ts";
 import {
   connectPhoneInstructionsFor,
@@ -337,6 +338,7 @@ export const takeTurn = (
         yield* handleFiredTrigger(ownerId, behavior, event);
       }
     }
+    yield* ensureNightReviewScheduleWithoutFailing(behavior);
     yield* schedules.rearmWithoutFailing;
     const untaken =
       !newBurstIsDue ||

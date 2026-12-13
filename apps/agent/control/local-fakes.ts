@@ -14,23 +14,18 @@ import { fakeAssistantMessage } from "./fake-assistant-message.ts";
 import { fakeBackgroundJobMessage } from "./fake-background-job.ts";
 import { fakeBoundedReadAnswer } from "./fake-bounded-read.ts";
 import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
-import {
-  fakeCompactionMessage,
-  isFakeCompactionRequest,
-} from "./fake-compaction.ts";
+import { fakeCompactionMessage } from "./fake-compaction.ts";
 import {
   ChatCompletionBodySchema,
   lastOwnerText,
   instructionsAndContextOf,
   toolResultOf,
 } from "./fake-completion.ts";
-import {
-  fakeExtractionMessage,
-  isFakeExtractionRequest,
-} from "./fake-extraction.ts";
+import { fakeExtractionMessage } from "./fake-extraction.ts";
 import { readBody, sendJson } from "./fake-http.ts";
-import { fakeJudgeMessage, fakeJudgeModel } from "./fake-judge.ts";
+import { fakeJudgeMessage } from "./fake-judge.ts";
 import type { FakeJudgeVerdict } from "./fake-judge.ts";
+import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
 import { toolCallNamesOf } from "./fake-model-call.ts";
 import type {
   FakeModelCall,
@@ -38,13 +33,11 @@ import type {
   FakeModelPurpose,
   FakeModelUsage,
 } from "./fake-model-call.ts";
+import { purposeOf } from "./fake-model-purpose.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
-import { fakeReviewOf, isFakeReviewRequest } from "./fake-reviewer.ts";
+import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
-import {
-  fakeStyleWriterMessage,
-  isFakeStyleWriterRequest,
-} from "./fake-style-writer.ts";
+import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
 import {
   fakeTelegramButtons,
   ReplyMarkupSchema,
@@ -136,22 +129,6 @@ const modelMessagesOf = (
 ): readonly FakeModelMessage[] =>
   messages.map(({ role, content }) => ({ role, text: textOfContent(content) }));
 
-const purposeOf = ({ model, messages }: Completion): FakeModelPurpose => {
-  if (isFakeExtractionRequest(messages)) {
-    return "extraction";
-  }
-  if (isFakeReviewRequest(messages)) {
-    return "review";
-  }
-  if (isFakeStyleWriterRequest(messages)) {
-    return "style-writer";
-  }
-  if (model === fakeJudgeModel) {
-    return "judge";
-  }
-  return isFakeCompactionRequest(messages) ? "compaction" : "turn";
-};
-
 export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   options: LocalFakesOptions = {}
 ) {
@@ -227,6 +204,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     }
     if (purpose === "style-writer") {
       return fakeStyleWriterMessage(messages);
+    }
+    if (purpose === "memory-review") {
+      return fakeMemoryReviewMessage(messages);
     }
     if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");

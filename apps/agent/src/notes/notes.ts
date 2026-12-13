@@ -266,6 +266,11 @@ const makeNotes = (ownerId: OwnerId) =>
       .orderBy(asc(notes.capturedAt), asc(notes.noteId))
       .pipe(Effect.map((rows) => rows.map(toNote)));
 
+    const capturedFrom = (sourceEventId: string) =>
+      recalledRows(eq(notes.sourceEventId, sourceEventId))
+        .orderBy(asc(notes.capturedAt), asc(notes.noteId))
+        .pipe(Effect.map((rows) => rows.map(toNote)));
+
     const texts = recalledRows().pipe(
       Effect.map((rows) => rows.map(({ noteId, text }) => ({ noteId, text })))
     );
@@ -282,6 +287,7 @@ const makeNotes = (ownerId: OwnerId) =>
       isUnchangedSinceReplace,
       recallIfUnchanged,
       byIds,
+      capturedFrom,
       texts,
       closeOpenLoop,
       reopenOpenLoop,

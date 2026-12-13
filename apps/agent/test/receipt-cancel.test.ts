@@ -236,7 +236,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        "SELECT state FROM schedules WHERE state = 'active'"
+        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'active'"
       )
     ).toEqual([]);
     expect(sentTexts()[0]).toMatch(
@@ -262,7 +262,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     expect(
       await rowsOf<{ text: string; state: string }>(
         ownerId,
-        "SELECT text, state FROM schedules"
+        "SELECT text, state FROM schedules WHERE action != 'night_review'"
       )
     ).toEqual([{ text: seededReminderText, state: "active" }]);
   });
@@ -292,7 +292,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        "SELECT state FROM schedules WHERE state = 'active'"
+        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'active'"
       )
     ).toEqual([]);
   });
@@ -322,7 +322,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        "SELECT state FROM schedules WHERE state = 'active'"
+        "SELECT state FROM schedules WHERE action != 'night_review' AND state = 'active'"
       )
     ).toEqual([]);
   });

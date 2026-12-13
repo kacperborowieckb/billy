@@ -1,0 +1,77 @@
+import { Effect } from "effect";
+
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { Inbox } from "../personal-agent/inbox.ts";
+import { Schedules } from "../schedule/schedules.ts";
+import { OperatorMetrics } from "../tracing/operator-metrics.ts";
+import { TurnTraces } from "../tracing/turn-trace.ts";
+import { memoryReview } from "./memory-review.ts";
+import { nightReviewResults } from "./night-review-values.ts";
+import type { NightReviewStepName } from "./night-review-values.ts";
+import type { NightReviewRun } from "./review-step.ts";
+import { runReviewStep } from "./run-review-step.ts";
+import { changeCountOf } from "./step-outcome.ts";
+import type { StepOutcome } from "./step-outcome.ts";
+
+interface FinishedReviewStep extends StepOutcome {
+  readonly step: NightReviewStepName;
+}
+
+const resultOfRun = (steps: readonly FinishedReviewStep[]) =>
+  nightReviewResults.find((result) =>
+    steps.some((step) => step.result === result)
+  ) ?? "no_input";
+
+const totalOf = (
+  steps: readonly FinishedReviewStep[],
+  countOf: (step: FinishedReviewStep) => number
+) => steps.reduce((total, step) => total + countOf(step), 0);
+
+const settleRun = Effect.fnUntraced(function* settleRun(
+  { event }: NightReviewRun,
+  steps: readonly FinishedReviewStep[]
+) {
+  const { database } = yield* AgentStorage;
+  const inbox = yield* Inbox;
+  const schedules = yield* Schedules;
+  const traces = yield* TurnTraces;
+  yield* database.transaction(() =>
+    traces
+      .record({
+        task: "night_review",
+        eventId: event.eventId,
+        result:
+          resultOfRun(steps) === "failed"
+            ? "night_review_failed"
+            : "night_review_ran",
+        scheduleId: event.scheduleId,
+        dueAt: event.dueAt,
+        reviewSteps: steps,
+      })
+      .pipe(
+        Effect.andThen(
+          schedules.complete(event.scheduleId, event.dueAt, event.eventId)
+        ),
+        Effect.andThen(inbox.markDone([event]))
+      )
+  );
+});
+
+export const runNightReview = Effect.fnUntraced(function* runNightReview(
+  run: NightReviewRun
+) {
+  const metrics = yield* OperatorMetrics;
+  const steps: readonly FinishedReviewStep[] = [
+    { step: "memory", ...(yield* runReviewStep(run, memoryReview)) },
+  ];
+  yield* settleRun(run, steps);
+  yield* metrics.record({
+    kind: "night_review",
+    ownerId: run.ownerId,
+    eventId: run.event.eventId,
+    result: resultOfRun(steps),
+    changes: totalOf(steps, changeCountOf),
+    dropped: totalOf(steps, ({ dropped }) => dropped),
+    inputs: totalOf(steps, ({ inputs }) => inputs),
+  });
+});

@@ -107,7 +107,7 @@ const countOf = async (ownerId: string, table: string) => {
 const ownerDataCounts = async (ownerId: string) => ({
   notes: await countOf(ownerId, "notes"),
   noteLinks: await countOf(ownerId, "note_links"),
-  schedules: await countOf(ownerId, "schedules"),
+  schedules: await countOf(ownerId, "schedules WHERE action != 'night_review'"),
   profileEntries: await countOf(ownerId, "profile_entries"),
   ownerPreferences: await countOf(ownerId, "owner_preferences"),
 });
@@ -300,7 +300,9 @@ describe("Approval for a forwarded message", () => {
     await waitForSends(2);
     await waitForPendingApprovals(ownerId, 1);
 
-    expect(await countOf(ownerId, "schedules")).toBe(0);
+    expect(
+      await countOf(ownerId, "schedules WHERE action != 'night_review'")
+    ).toBe(0);
     const [approval, ...others] = await pendingApprovalsOf(ownerId);
     expect(others).toEqual([]);
     expect(approval).toMatchObject({
@@ -535,7 +537,9 @@ describe("Approval for a forwarded message", () => {
     await waitForSends(1);
 
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
-    expect(await countOf(ownerId, "schedules")).toBe(0);
+    expect(
+      await countOf(ownerId, "schedules WHERE action != 'night_review'")
+    ).toBe(0);
     expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
     expect(toolResultsSentToModel()).toContain(
       "holds a secret of the Operator"

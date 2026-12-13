@@ -2,6 +2,7 @@ import { DateTime, Effect } from "effect";
 
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
+import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type {
   BackgroundRunRequest,
@@ -41,12 +42,14 @@ const openLoopIds = Effect.gen(function* openLoopIdsEffect() {
   return open.notes.map(({ noteId }) => noteId);
 });
 
+const actionOf = (request: BackgroundRunRequest): ScheduleAction =>
+  request.run === "night_review"
+    ? { _tag: "NightReview" }
+    : { _tag: "RunPrompt", prompt: request.prompt };
+
 export const startBackgroundRun = Effect.fnUntraced(
-  function* startBackgroundRun({
-    conversationId,
-    run,
-    prompt,
-  }: BackgroundRunRequest) {
+  function* startBackgroundRun(request: BackgroundRunRequest) {
+    const { conversationId, run } = request;
     const schedules = yield* Schedules;
     yield* knowOwnerConversation(conversationId);
     const followUp = run === "follow_up";
@@ -55,7 +58,7 @@ export const startBackgroundRun = Effect.fnUntraced(
     }
     const dueAt = yield* DateTime.now;
     const { schedule } = yield* schedules.set({
-      action: { _tag: "RunPrompt", prompt },
+      action: actionOf(request),
       setBy: followUp ? "agent" : "owner",
       dueAt,
       openLoopIds: followUp ? yield* openLoopIds : [],

@@ -53,6 +53,9 @@ export const writeBackKindOf = (
   if (action._tag === "Coach") {
     return "Coaching";
   }
+  if (action._tag === "NightReview") {
+    return "Schedule";
+  }
   if (setBy === "owner") {
     return "Scheduled Task";
   }

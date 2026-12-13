@@ -72,8 +72,10 @@ const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
 const forgetJobsText =
   "No Owner message. The Owner made a Forget of their Background Jobs.";
 
-const backgroundRunText = (run: BackgroundRunEvent["run"], prompt: string) =>
-  `No Owner message. A ${run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${prompt}`;
+const backgroundRunText = (event: BackgroundRunEvent) =>
+  event.run === "night_review"
+    ? "No Owner message. The Night Review ran."
+    : `No Owner message. A ${event.run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${event.prompt}`;
 
 const replyAfter = (
   sentSinceInput: readonly FakeTelegramMessage[],
@@ -210,15 +212,14 @@ export const startLocalEvalAgent = Effect.fnUntraced(
     const backgroundExchange = Effect.fnUntraced(function* backgroundExchange(
       ownerId: string,
       userId: number,
-      { run, prompt }: BackgroundRunEvent
+      { owner: _owner, ...event }: BackgroundRunEvent
     ) {
-      const ownerText = backgroundRunText(run, prompt);
+      const ownerText = backgroundRunText(event);
       const sentBeforeRun = telegram.sentTelegramMessages().length;
       const { scheduleId } = yield* client.backgroundRun({
         ownerId,
         conversationId: String(userId),
-        run,
-        prompt,
+        ...event,
       });
       yield* client.runSettled(ownerId, ownerText, scheduleId);
       return {

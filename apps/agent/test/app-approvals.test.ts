@@ -102,7 +102,10 @@ const pendingApprovalOf = async (ownerId: string) => {
 };
 
 const ownerSchedulesOf = (ownerId: string) =>
-  rowsOf(ownerId, "SELECT schedule_id FROM schedules WHERE set_by = 'owner'");
+  rowsOf(
+    ownerId,
+    "SELECT schedule_id FROM schedules WHERE action != 'night_review' AND set_by = 'owner'"
+  );
 
 const scheduledTaskInput = {
   action: { _tag: "RunPrompt", prompt: "Call Ana about dinner" },

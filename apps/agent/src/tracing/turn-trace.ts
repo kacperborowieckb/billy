@@ -1,6 +1,8 @@
 import { asc, desc, eq, gt } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
+import { nightReviewSteps } from "../night-review/night-review-values.ts";
+import { StepOutcomeSchema } from "../night-review/step-outcome.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -126,6 +128,18 @@ const JobTurnTraceBodySchema = Schema.Struct({
   ...modelTraceFields,
 });
 
+const NightReviewTraceBodySchema = Schema.Struct({
+  task: Schema.Literal("night_review"),
+  scheduleId: Schema.String,
+  dueAt: Schema.String,
+  reviewSteps: Schema.Array(
+    Schema.Struct({
+      step: Schema.Literals(nightReviewSteps),
+      ...StepOutcomeSchema.fields,
+    })
+  ),
+});
+
 const TraceBodySchema = Schema.Union([
   ReplyTraceBodySchema,
   ScheduledTaskTraceBodySchema,
@@ -138,6 +152,7 @@ const TraceBodySchema = Schema.Union([
   TriggerTraceBodySchema,
   TriggerCheckTraceBodySchema,
   StoredScriptRunTraceBodySchema,
+  NightReviewTraceBodySchema,
 ]);
 
 const traceFields = {
@@ -168,6 +183,11 @@ export const TriggerCheckTraceSchema = Schema.Struct({
 export const StoredScriptRunTraceSchema = Schema.Struct({
   ...traceFields,
   ...StoredScriptRunTraceBodySchema.fields,
+});
+
+export const NightReviewTraceSchema = Schema.Struct({
+  ...traceFields,
+  ...NightReviewTraceBodySchema.fields,
 });
 
 export const ProactiveTurnTraceSchema = Schema.Struct({
@@ -212,6 +232,7 @@ export const TurnTraceSchema = Schema.Union([
   TriggerTurnTraceSchema,
   TriggerCheckTraceSchema,
   StoredScriptRunTraceSchema,
+  NightReviewTraceSchema,
 ]);
 
 export type ReplyTurnTrace = typeof ReplyTurnTraceSchema.Type;
