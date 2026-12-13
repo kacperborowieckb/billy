@@ -34,6 +34,14 @@ export const nightReviewStepStates = sqliteTable(
   ]
 );
 
+export const profileQuestions = sqliteTable("profile_questions", {
+  entryId: text("entry_id").primaryKey(),
+  turnEventId: text("turn_event_id").notNull(),
+  openedAt: text("opened_at").notNull(),
+  briefEventId: text("brief_event_id"),
+  askedAt: text("asked_at"),
+});
+
 export const nightReviewChanges = sqliteTable(
   "night_review_changes",
   {

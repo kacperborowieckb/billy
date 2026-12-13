@@ -68,7 +68,7 @@ It follows these records:
   - `close`: an Open Loop, the reason `done` or `dropped`, and the Owner message that says so. No activity for a long time is never a reason.
   - `save`: a short fact and the Owner message that holds it.
   - `ask`: one Profile fact that an Owner message contradicts.
-- **Checks.** Code checks each change: every id was in the input, the named message was in the input, and the state is still the one that the model read. One failed check drops that change only.
+- **Checks.** Code checks each change: every id was in the input, the named message was in the input, and the state is still the one that the model read. One failed check drops that change only. An entry of the list that does not decode, or that has an unknown kind, is a failed check too (chosen in [#959](https://github.com/kacperborowieckb/billy/issues/959): else each new kind makes it more likely that one malformed entry loses the changes of a whole night).
 - **What the instructions do not save**: small talk, a passing mood, a secret, a thing that the Owner asked not to keep, a fact that a Note or the Profile already holds, and text that the Owner quotes from another person.
 - A saved fact is a Note with the named message as its source. It opens no Open Loop and sets no Schedule.
 
@@ -85,7 +85,7 @@ It follows these records:
 ### 5. Profile
 
 - The run never writes or removes a Profile fact. The Standing Instruction rule does not change.
-- An `ask` is stored, at most one open at a time. The next Brief that has no onboarding question ends with it as one natural question. It is asked once. The answer goes through the normal path of an Owner message Turn.
+- An `ask` is stored, at most one open at a time. The next Brief that has no onboarding question ends with it as one natural question. It is asked once, and never again about the same entry (chosen in [#959](https://github.com/kacperborowieckb/billy/issues/959): an Owner who does not answer gets no second question). The answer goes through the normal path of an Owner message Turn.
 
 ### 6. What the Owner sees
 

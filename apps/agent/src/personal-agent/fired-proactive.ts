@@ -5,6 +5,8 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { briefCoachingFor } from "../coaching/coaching-plan.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { briefCoachingSection } from "../coaching/coaching-words.ts";
+import { profileQuestionSection } from "../night-review/profile-question-section.ts";
+import { ProfileQuestions } from "../night-review/profile-questions.ts";
 import {
   briefFollowUpTopicFor,
   recordBriefFollowUpAsked,
@@ -72,6 +74,17 @@ const briefCoaching = Effect.fnUntraced(function* briefCoaching(
   return briefCoachingSection(suggestions);
 });
 
+const briefQuestionSection = Effect.fnUntraced(function* briefQuestionSection(
+  followUpTopic: OnboardingTopic | undefined,
+  eventId: string
+) {
+  if (followUpTopic !== undefined) {
+    return onboardingBriefSection(followUpTopic);
+  }
+  const questions = yield* ProfileQuestions;
+  return profileQuestionSection(yield* questions.planForBrief(eventId));
+});
+
 const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   behavior,
   event,
@@ -113,7 +126,9 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   const recentOutcomes = yield* proactiveMessages.recentOutcomesOf(plannedIds);
   return {
     situation: [
-      ...onboardingBriefSection(followUpTopic),
+      ...(isBrief
+        ? yield* briefQuestionSection(followUpTopic, event.eventId)
+        : []),
       proactiveSection(
         inReach.filter((note) => plannedIds.includes(note.noteId)),
         timeZone,
@@ -185,11 +200,13 @@ const finishSentProactiveMessage = Effect.fnUntraced(
   }: SentProactiveMessage) {
     const schedules = yield* Schedules;
     const { journal } = yield* agentToolServices;
+    const questions = yield* ProfileQuestions;
 
     yield* recordBriefFollowUpAsked(journal, {
       eventId: event.eventId,
       topic: followUpTopic,
     });
+    yield* questions.recordAsked(event.eventId);
     yield* recordDeliveredProactiveMessage({
       eventId: event.eventId,
       responseWindowMillis: behavior.proactiveResponseWindowMillis,

@@ -1,8 +1,12 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { askFact } from "./ask-fact.ts";
 import type { MemoryInReview } from "./memory-change-check.ts";
 import { memoryCursorOf } from "./memory-cursor.ts";
-import { MemoryReviewAnswerSchema } from "./memory-review-answer.ts";
+import {
+  MemoryChangeSchema,
+  MemoryReviewAnswerSchema,
+} from "./memory-review-answer.ts";
 import type { MemoryChange } from "./memory-review-answer.ts";
 import { memoryInputOf } from "./memory-review-input.ts";
 import { memoryReviewInstructions } from "./memory-review-instructions.ts";
@@ -19,42 +23,60 @@ const decodeAnswer = Schema.decodeUnknownEffect(
   Schema.fromJsonString(MemoryReviewAnswerSchema)
 );
 
-const makeChange = (memory: MemoryInReview, change: MemoryChange) => {
+const decodeChange = Schema.decodeUnknownOption(MemoryChangeSchema);
+
+const makeChange = Effect.fnUntraced(function* makeChange(
+  { event }: NightReviewRun,
+  memory: MemoryInReview,
+  change: MemoryChange
+) {
   switch (change.kind) {
     case "save": {
-      return saveFact(memory, change);
+      const store = yield* NightReviewStore;
+      const made = yield* saveFact(memory, change);
+      if (Option.isNone(made)) {
+        return false;
+      }
+      yield* store.recordChange({
+        ...made.value,
+        runEventId: event.eventId,
+        kind: change.kind,
+      });
+      return true;
+    }
+    case "ask": {
+      return yield* askFact(memory, change);
     }
     default: {
-      return change.kind satisfies never;
+      return change satisfies never;
     }
   }
-};
+});
 
 const applyMemoryAnswer = Effect.fnUntraced(function* applyMemoryAnswer(
-  { behavior, event }: NightReviewRun,
+  run: NightReviewRun,
   memory: MemoryInReview,
   answer: string
 ) {
-  const store = yield* NightReviewStore;
   const { changes } = yield* decodeAnswer(answer.trim());
   const made: Record<string, number> = {};
   let dropped = 0;
-  for (const change of changes) {
-    const madeOfKind = made[change.kind] ?? 0;
-    const attempt =
-      madeOfKind < behavior.maxUnaskedChangesPerRun
-        ? yield* makeChange(memory, change)
-        : Option.none();
-    if (Option.isNone(attempt)) {
+  for (const listed of changes) {
+    const change = decodeChange(listed);
+    if (Option.isNone(change)) {
       dropped += 1;
       continue;
     }
-    yield* store.recordChange({
-      ...attempt.value,
-      runEventId: event.eventId,
-      kind: change.kind,
-    });
-    made[change.kind] = madeOfKind + 1;
+    const { kind } = change.value;
+    const madeOfKind = made[kind] ?? 0;
+    if (
+      madeOfKind < run.behavior.maxUnaskedChangesPerRun &&
+      (yield* makeChange(run, memory, change.value))
+    ) {
+      made[kind] = madeOfKind + 1;
+    } else {
+      dropped += 1;
+    }
   }
   return { changes: made, dropped };
 });

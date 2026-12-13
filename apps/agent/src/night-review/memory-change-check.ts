@@ -1,6 +1,7 @@
 import type { Effect, Option } from "effect";
 
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
+import type { ProfileEntry } from "../profile/profile.ts";
 import type { NightReviewChange } from "./night-review-store.ts";
 
 export interface MessageInReview {
@@ -10,6 +11,7 @@ export interface MessageInReview {
 
 export interface MemoryInReview {
   readonly messages: ReadonlyMap<string, MessageInReview>;
+  readonly profileFacts: ReadonlyMap<string, ProfileEntry>;
 }
 
 export type MadeChange = Omit<NightReviewChange, "runEventId" | "kind">;

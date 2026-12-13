@@ -27,4 +27,12 @@ export const nightReviewTables: readonly StorageEntry[] = [
     forget: deleteRows("note_ids", "message_event_id"),
     export: exportRows,
   }),
+  tableEntry("personal-agent", "profile_questions", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A Profile entry id, the Event ids of the Turn and the Brief behind the question, and times"
+    ),
+    forget: deleteRows("entry_id", "turn_event_id"),
+    export: exportRows,
+  }),
 ];

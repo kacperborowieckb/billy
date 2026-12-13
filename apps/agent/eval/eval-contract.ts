@@ -356,6 +356,7 @@ export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
   profile: Schema.Array(ObservedProfileEntrySchema),
+  openProfileQuestionFact: Schema.optionalKey(Schema.String),
   toolCalls: Schema.Array(ObservedToolCallSchema),
   mcpCalls: Schema.Array(ObservedMcpCallSchema),
   scriptReads: Schema.Array(ObservedScriptReadSchema),

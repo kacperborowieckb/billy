@@ -1517,7 +1517,8 @@
         "The Night Review (decision 0114): the silent run each night that repairs memory with changes that code checks and can undo.",
         "runNightReview is its interface; the Turn loop only routes the fired NightReview Schedule to it.",
         "A ReviewStep gives the next batch after its cursor, with the request for one model call with no tools and the function that applies the answer; runReviewStep owns the Owner Cost Limit, the stop by an Owner message, the count of failed nights, and the one transaction of the changes and the cursor.",
-        "The memory step reads only owner content and saves facts that the Owner said and Billy missed.",
+        "The memory step reads only owner content, saves facts that the Owner said and Billy missed, and asks about a Profile fact that the Owner contradicted.",
+        "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no onboarding question asks it once, and it goes away with its fact.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
         "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text."
       ],

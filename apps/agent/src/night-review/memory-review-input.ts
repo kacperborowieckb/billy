@@ -96,9 +96,11 @@ const ownerNotesAbout = Effect.fnUntraced(function* ownerNotesAbout({
 
 const profileFacts = Effect.gen(function* profileFactsEffect() {
   const profile = yield* Profile;
-  return (yield* profile.read)
-    .filter(({ kind }) => kind === "fact")
-    .map(({ text }) => text);
+  return new Map(
+    (yield* profile.read)
+      .filter(({ kind }) => kind === "fact")
+      .map((fact, index) => [`p${index + 1}`, fact] as const)
+  );
 });
 
 export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
@@ -111,6 +113,7 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
   const ownerMessages: ReviewedMessage[] = [];
   const notes = new Map<string, string>();
   const turnsRead = new Set<string>();
+  const factsById = yield* profileFacts;
   let lastMessage = range.after;
   let tokens = 0;
   for (const event of yield* newMessages(range)) {
@@ -154,9 +157,12 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
         id: `n${index + 1}`,
         text: redact(text),
       })),
-      profileFacts: (yield* profileFacts).map(redact),
+      profileFacts: [...factsById].map(([id, { text }]) => ({
+        id,
+        text: redact(text),
+      })),
     },
-    memory: { messages },
+    memory: { messages, profileFacts: factsById },
     lastMessage,
   } satisfies MemoryInput;
 });

@@ -482,7 +482,7 @@ describe("a night that fails", { timeout: 60_000 }, () => {
     await says(userId, "My cat is Tom");
     scriptMemoryReview([
       {
-        text: '{"changes":[{"kind":"save","fact":"Dog Rex","message":"m1"},{"kind":"other"}]}',
+        text: '{"changes":{"kind":"save","fact":"Dog Rex","message":"m1"}}',
       },
     ]);
     await night(ownerId);

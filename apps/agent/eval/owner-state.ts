@@ -8,6 +8,7 @@ import { Journal } from "../src/journal/journal.ts";
 import type { JournalEntry } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import type { UsageRecord } from "../src/model-gateway/usage-ledger.ts";
+import { ProfileQuestions } from "../src/night-review/profile-questions.ts";
 import type { NoteSource } from "../src/notes/note.ts";
 import type { ListedNote } from "../src/notes/notes.ts";
 import { Notes } from "../src/notes/notes.ts";
@@ -362,6 +363,7 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
   const inbox = yield* Inbox;
   const notes = yield* Notes;
   const profile = yield* Profile;
+  const questionedFact = yield* (yield* ProfileQuestions).openFact;
   const traces = yield* TurnTraces;
   const usage = yield* UsageLedger;
   const schedules = yield* Schedules;
@@ -400,6 +402,9 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
       source,
       text,
     })),
+    ...(Option.isSome(questionedFact)
+      ? { openProfileQuestionFact: questionedFact.value.text }
+      : {}),
     toolCalls: observedToolCalls(toolTurns),
     mcpCalls: observedMcpCalls(yield* (yield* Journal).read),
     scriptReads: observedScriptReads(toolTurns),

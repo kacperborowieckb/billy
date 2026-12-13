@@ -361,6 +361,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     eventId: IdText,
     topic: OnboardingTopicSchema,
   },
+  ProfileQuestionAsked: { eventId: IdText, entryId: IdText },
   Forgotten: {
     eventId: IdText,
     forgetId: IdText,

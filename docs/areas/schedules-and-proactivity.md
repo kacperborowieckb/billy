@@ -163,7 +163,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **Journal Entries.** `OnboardingTopicEnded` (topic, outcome `answered` or `skipped`) and `OnboardingTopicAsked` (topic, the Brief event that asked).
 - **Tool `end_onboarding_topic`.** The model calls it with a topic and an outcome after it saved the answers or the Owner declined. Its call class is `Read`, because it appends only a Journal Entry. It is not offered as an action of a Choice. A skipped topic writes no other store and is never asked again.
 - **In the conversation.** While `rhythm` is open, the Owner Context Block of an Owner message Turn holds a line that names the open topics and tells the model to ask one short question at a time, once. A Side Session never gets the line. When `rhythm` ends, the model says once that the Owner can change any answer by saying so. There is no flow to start the setup again.
-- **In the Brief.** Only the Brief asks, and only when `rhythm` is no longer open. Its Run block names the first open follow-up topic that no earlier Brief asked, and tells the model to end the Brief with that one question. Code appends `OnboardingTopicAsked` for that topic with the id of the Brief event only after the Brief is sent, so a failed or silent Brief asks the same topic again and a later Brief asks the next topic. So the Owner gets at most one follow-up question for each Brief, and the Brief keeps its rules for Quiet Hours. The question adds no message, so the Send Budget does not apply to it.
+- **In the Brief.** Only the Brief asks, and only when `rhythm` is no longer open. Its Run block names the first open follow-up topic that no earlier Brief asked, and tells the model to end the Brief with that one question. Code appends `OnboardingTopicAsked` for that topic with the id of the Brief event only after the Brief is sent, so a failed or silent Brief asks the same topic again and a later Brief asks the next topic. So the Owner gets at most one follow-up question for each Brief, and the Brief keeps its rules for Quiet Hours. A Brief with no follow-up topic can end with the [Profile question](#the-profile-question). The question adds no message, so the Send Budget does not apply to it.
 - When rhythm has ended and the Owner has no active Brief (no time zone, or a cancelled Brief), the Owner Context Block of an Owner message Turn names the follow-up topics instead, so one skipped topic never blocks the rest.
 - An Owner who ignores a follow-up question is not asked about that topic by a Brief again. The topic stays open in the conversation.
 
@@ -239,7 +239,7 @@ Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the 
 | The list of changes and its undo | [#956](https://github.com/kacperborowieckb/billy/issues/956) | [receipts-and-undo.md](receipts-and-undo.md) | Not built |
 | Replace duplicate and outdated Notes | [#957](https://github.com/kacperborowieckb/billy/issues/957) | This doc | Not built |
 | Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md) | Not built |
-| One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Not built |
+| One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Built |
 | Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Not built |
 | Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md) | Not built |
 
@@ -258,13 +258,24 @@ The code is in `apps/agent/src/night-review`. `runNightReview` is its interface.
 
 ### The memory step
 
-- **Input.** Only records with the Trust Level `owner`: the own-words messages of the Owner after the cursor whose Event is done, the text before the answering Turn when its row is `owner`, the Profile facts, the Notes that the same Turn captured, and Notes that code finds by a search for the words of each message. A forward, a message with an `untrusted` File, a tool result, an `untrusted` reply, and an `untrusted` Note never enter the request. Code gives short ids (`m1`, `n1`) to the messages and the Notes.
+- **Input.** Only records with the Trust Level `owner`: the own-words messages of the Owner after the cursor whose Event is done, the text before the answering Turn when its row is `owner`, the Profile facts, the Notes that the same Turn captured, and Notes that code finds by a search for the words of each message. A forward, a message with an `untrusted` File, a tool result, an `untrusted` reply, and an `untrusted` Note never enter the request. Code gives short ids (`m1`, `n1`, `p1`) to the messages, the Notes, and the Profile facts.
 - **Batch.** One batch holds messages up to `compactionHistoryTokenLimit` tokens by the estimate of Compaction, with the replies and the Notes that they bring. It always holds at least one message. The messages after the batch wait for the next night.
-- **Answer.** A list of changes. The only kind that is built is `save`: a fact and the id of the message that holds it. An answer that does not decode fails the step.
+- **Answer.** A list of changes. Two kinds are built: `save`, a fact and the id of the message that holds it, and `ask`, the id of a Profile fact and the id of the message that contradicts it. An answer that is not JSON with a list of changes fails the step. Code decodes each entry of the list alone, so a malformed entry or an unknown kind drops only that entry.
 - **Checks.** Code checks each change alone and drops only the one that fails. A `save` needs a message of the batch, a text that is not empty and holds no Operator secret, and no Note or Profile entry with the same normalized text. At most `maxUnaskedChangesPerRun` (3) changes of each kind are applied.
 - **A saved fact** is an `owner` Note. Its source is the Channel message that says it and the Event of the Turn that answered it, as for `capture_note`. It has no Open Loop and no Schedule. Its inverse is stored with the change id, and the short list of newest undo items does not show it.
 - **First run.** The migration sets the message cursor to the newest message at the deploy, so code reads no older chat.
 - **After a Forget.** Code moves the message cursor past each message that the Inbox holds. So a later run does not save a forgotten fact again. Facts in messages of that day that no run read yet are not saved.
+
+### The Profile question
+
+When an Owner message contradicts a Profile fact, the run changes nothing in the Profile. It opens one question, and the next Brief that can ask it ends with it, for example "Are you still at the old job?". The module is `night-review/profile-questions.ts` with the table `profile_questions`: ids and times, with no text.
+
+- **Open.** An `ask` needs a message of the batch and a Profile fact of the request that still exists and that is older than the message. Code opens no second question while one is open, and never a second one about the same entry. An `ask` that code refuses counts as a dropped change. A question stores no inverse, because it changes nothing in memory.
+- **In the Brief.** Only the Brief asks. A Brief with an onboarding question does not ask it, so a Brief never ends with two questions. The Run block names the fact and its id and tells the model to end the Brief with one short question.
+- **Asked once.** The question stores the Event id of the Brief that carries it. It counts as asked only after that Brief is sent, also after a reset that follows the send. Code then writes the Journal Entry `ProfileQuestionAsked`. A Brief that fails or stays silent leaves the question open for the next one.
+- **Gone.** Before each use, code looks for the fact. When it was changed or removed, code deletes the question, and the Brief has no line for it.
+- **The answer.** It is a normal Owner message Turn. When the message connects to that Brief, the Turn Context Block names the id of the fact, so the model can change it with `update_profile`. The Standing Instruction rule does not change.
+- **After a Forget.** A Forget of the fact, or of the Turn of the message behind the question, deletes the question. The Brief that asked, the Turn that follows it, and the Turn of the message hold or link the id, so a Forget of the fact takes them too.
 
 ## Known limits
 

@@ -16,10 +16,15 @@ export const ReviewedNoteSchema = Schema.Struct({
 
 export type ReviewedNote = typeof ReviewedNoteSchema.Type;
 
+export const ReviewedProfileFactSchema = Schema.Struct({
+  id: Schema.String,
+  text: Schema.String,
+});
+
 export const MemoryReviewRequestSchema = Schema.Struct({
   ownerMessages: Schema.Array(ReviewedMessageSchema),
   notes: Schema.Array(ReviewedNoteSchema),
-  profileFacts: Schema.Array(Schema.String),
+  profileFacts: Schema.Array(ReviewedProfileFactSchema),
 });
 
 export type MemoryReviewRequest = typeof MemoryReviewRequestSchema.Type;
