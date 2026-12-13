@@ -80,6 +80,7 @@ It follows these records:
 - Code refuses a replace when the old Note has an open Open Loop, when an active Schedule is about it, or when it would make a loop of replacements (chosen in #952).
 - A Note that replaced others can later be replaced. Recall follows no chain, because only the last Note is visible.
 - While a replace stands, an undo of the capture or of an earlier edit of either Note is refused as a changed state (chosen in this record: the undo of the capture of the replacing Note would remove the only copy that Recall can find).
+- The same holds for an undo of the close of an Open Loop of the Replaced Note (chosen in this record: it would open an Open Loop that no reader shows). An undo of the close of an Open Loop of the replacing Note still runs.
 
 ### 5. Profile
 
@@ -117,7 +118,7 @@ It follows these records:
 ### 9. Forget
 
 - A Forget of a Note also takes the Notes that it replaced, and the preview names them. A Forget of a Replaced Note does not take the Note that replaced it.
-- The Notes that those Notes replaced go too, and each one counts toward the cap of 50 Notes of a Forget Plan (both chosen in this record: a chain left in part would keep an older text of the forgotten fact, and the cap bounds the transaction). A plan that picks one Note and nothing else has no such cap, as for one File, because the Owner cannot pick a narrower scope (chosen in this record).
+- The Notes that those Notes replaced go too, and each one counts toward the cap of 50 Notes of a Forget Plan (both chosen in this record: a chain left in part would keep an older text of the forgotten fact, and the cap bounds the transaction). A plan that picks one Note and nothing else has no cap, neither of 50 Notes nor of 200 Turns, as for one File or one watch, because the Owner cannot pick a narrower scope (chosen in this record). So no cap can refuse a Forget of one Note.
 - Each new store has an entry in the storage manifest: the review changes, the cursors, the labels, the habits, and the open Profile question. A label or a change that names a forgotten id is deleted.
 - The run reads each Owner message once, so a forgotten fact is not saved again from old chat.
 
@@ -168,7 +169,7 @@ This is not a general way past the Call Runner. A new run may apply changes in t
 
 - [0010](0010-full-text-search-of-notes.md): the search leaves out Replaced Notes. The match rule and the order stay.
 - [0082](0082-model-route-format.md), repository value: `secondary` also gets `memory_review` and `outcome_review`.
-- [0089](0089-forget-contract-and-storage-manifest.md), section 4 (expansion by code): code also adds the Notes that a picked Note replaced.
+- [0089](0089-forget-contract-and-storage-manifest.md), section 4 (expansion by code): code also adds the Notes that a picked Note replaced. Section 4 (the preview): the caps of 50 Notes and 200 Turns do not refuse a plan that picks one Note and nothing else. [0106](0106-file-intake.md) made the same exception for one File.
 - [0090](0090-owner-cost-limit.md), "A check before each model Turn": code also checks both windows before each call of the Night Review. At a reached window, the run stops with no message.
 - [0107](0107-code-mode-and-read-only-compute.md), section 5 (snapshot reads): a Snapshot of Notes leaves out Replaced Notes.
 

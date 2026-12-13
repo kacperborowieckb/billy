@@ -68,6 +68,9 @@ export const putBackWordsOf = ({
     case "RemoveNote": {
       return "Note removed";
     }
+    case "RecallReplacedNote": {
+      return "Note put back";
+    }
     case "RestoreEntries": {
       return putBackWordsOfEntryChange[entryChangeKindOf(inverse.changes)];
     }

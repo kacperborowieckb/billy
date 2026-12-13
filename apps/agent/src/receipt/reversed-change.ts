@@ -244,6 +244,13 @@ export const reversedChangeWordsOf = (
         undo: "remove the new Note with its links and its Open Loop",
       };
     }
+    case "RecallReplacedNote": {
+      return {
+        tool: "night_review",
+        change: "A Note was replaced by another Note",
+        undo: "bring the replaced Note back",
+      };
+    }
     case "RestoreEntries": {
       return entryWordsOf(inverse.changes);
     }

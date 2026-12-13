@@ -63,7 +63,7 @@ const applicationTables: readonly StorageEntry[] = [
       "source_forward_origin",
       "open_loop_kind"
     ),
-    forget: deleteRows("note_id", "source_event_id"),
+    forget: deleteRows("note_id", "source_event_id", "replaced_by_note_id"),
     export: exportRows,
   }),
   personalAgentTable("notes_fts", {

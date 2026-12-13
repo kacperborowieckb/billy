@@ -233,7 +233,7 @@ Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the 
 
 | Part | Ticket | Doc of its rules | Status |
 | --- | --- | --- | --- |
-| Replaced Notes, with undo and Forget | [#954](https://github.com/kacperborowieckb/billy/issues/954) | [conversation-and-turns.md](conversation-and-turns.md), [code-mode.md](code-mode.md), [receipts-and-undo.md](receipts-and-undo.md), [storage-and-forget.md](storage-and-forget.md) | Not built |
+| Replaced Notes, with undo and Forget | [#954](https://github.com/kacperborowieckb/billy/issues/954) | [conversation-and-turns.md](conversation-and-turns.md), [code-mode.md](code-mode.md), [receipts-and-undo.md](receipts-and-undo.md), [storage-and-forget.md](storage-and-forget.md) | Built. Nothing in a run makes a replace before [#957](https://github.com/kacperborowieckb/billy/issues/957) |
 | The nightly run and saved facts | [#955](https://github.com/kacperborowieckb/billy/issues/955) | This doc | Not built |
 | The list of changes and its undo | [#956](https://github.com/kacperborowieckb/billy/issues/956) | [receipts-and-undo.md](receipts-and-undo.md) | Not built |
 | Replace duplicate and outdated Notes | [#957](https://github.com/kacperborowieckb/billy/issues/957) | This doc | Not built |

@@ -20,6 +20,7 @@ import {
   scanForTurns,
 } from "./reference-scan.ts";
 import type { ScannedRow } from "./reference-scan.ts";
+import { withReplacedNotes } from "./with-replaced-notes.ts";
 
 export class ForgetScopeRefused extends Data.TaggedError("ForgetScopeRefused")<{
   readonly reason: "nothing_picked" | "unknown_ids" | "too_many";
@@ -332,11 +333,14 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     return yield* new ForgetScopeRefused({ reason: "unknown_ids" });
   }
   const derived = yield* fileDerivedRecordsOf(fileIds);
-  const noteIds = sorted([...storedNoteIds, ...derived.noteIds]);
+  const noteIds = yield* withReplacedNotes([
+    ...storedNoteIds,
+    ...derived.noteIds,
+  ]);
   const { trackerEntryIds } = derived;
   const picksOneUnsplittableItem =
-    fileIds.length + storedTriggerIds.length === 1 &&
-    storedNoteIds.length + profileEntryIds.length + routineIds.length === 0;
+    storedNoteIds.length + fileIds.length + storedTriggerIds.length === 1 &&
+    profileEntryIds.length + routineIds.length === 0;
   if (!picksOneUnsplittableItem && noteIds.length > maxPlannedNotes) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { Journal } from "../journal/journal.ts";
@@ -6,6 +6,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes } from "../personal-agent/storage-schema.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
+import { makeNoteReads } from "./note-reads.ts";
 import { toNote } from "./note-row.ts";
 import { makeNoteRows } from "./note-rows.ts";
 import type { Note } from "./notes.ts";
@@ -71,6 +72,8 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
   const { ownNote, changeNote } = yield* makeNoteRows(ownerId);
+  const { recalledRows, recalledRowsOf, countRecalled } =
+    yield* makeNoteReads(ownerId);
 
   const journalOpenLoopChange = (
     eventId: string,
@@ -141,7 +144,11 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
       closed,
       closedCheckedAt,
     }: ClosedOpenLoopCheck) {
-      const current = yield* ownNote(noteId);
+      const [row] = yield* recalledRowsOf([noteId]);
+      if (row === undefined) {
+        return false;
+      }
+      const current = toNote(row);
       return (
         current.openLoop !== undefined &&
         isSameOpenLoop(current.openLoop, closed) &&
@@ -173,37 +180,22 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
 
   const listOpenLoops = ({ offset, limit }: OpenLoopPageRequest) =>
     Effect.all({
-      rows: database
-        .select()
-        .from(notes)
-        .where(and(eq(notes.ownerId, ownerId), isOpenLoopOpen))
+      rows: recalledRows(isOpenLoopOpen)
         .orderBy(...dueFirst)
         .limit(limit)
         .offset(offset),
-      counted: database
-        .select({ openLoops: count() })
-        .from(notes)
-        .where(and(eq(notes.ownerId, ownerId), isOpenLoopOpen)),
+      openLoopCount: countRecalled(isOpenLoopOpen),
     }).pipe(
-      Effect.map(({ rows, counted: [counted] }): OpenLoopPage => ({
+      Effect.map(({ rows, openLoopCount }): OpenLoopPage => ({
         notes: rows.map(toNote),
-        openLoopCount: counted?.openLoops ?? 0,
+        openLoopCount,
       }))
     );
 
   const openLoopsAmong = (noteIds: readonly string[]) =>
     noteIds.length === 0
       ? Effect.succeed<readonly Note[]>([])
-      : database
-          .select()
-          .from(notes)
-          .where(
-            and(
-              eq(notes.ownerId, ownerId),
-              isOpenLoopOpen,
-              inArray(notes.noteId, [...noteIds])
-            )
-          )
+      : recalledRows(and(isOpenLoopOpen, inArray(notes.noteId, [...noteIds])))
           .orderBy(...dueFirst)
           .pipe(Effect.map((rows) => rows.map(toNote)));
 

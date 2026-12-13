@@ -88,6 +88,9 @@ export const isInverseStillValid = (
     case "RemoveNote": {
       return notes.isUnchangedSinceCapture(inverse);
     }
+    case "RecallReplacedNote": {
+      return notes.isUnchangedSinceReplace(inverse);
+    }
     case "RestoreEntries": {
       return routines.areEntriesUnchanged(inverse.changes);
     }

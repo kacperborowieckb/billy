@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { Journal } from "../journal/journal.ts";
@@ -7,10 +7,12 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes, schedules } from "../personal-agent/storage-schema.ts";
 import { scheduleOpenLoops } from "../schedule/schedule-open-loops-schema.ts";
 import { makeNoteLinks } from "./note-links.ts";
+import { makeNoteReads } from "./note-reads.ts";
 import { toNote } from "./note-row.ts";
 import { isNoteInState, noteStateOf } from "./note-state.ts";
 import type { NoteCapture, NoteLink } from "./note-state.ts";
 import type { Note } from "./notes.ts";
+import { hasActiveScheduleAbout } from "./schedules-about-note.ts";
 
 const isSameLinks = (
   current: readonly NoteLink[],
@@ -27,9 +29,11 @@ const isSameLinks = (
 export const makeNoteRemovals = Effect.fnUntraced(function* makeNoteRemovals(
   ownerId: OwnerId
 ) {
-  const { database } = yield* AgentStorage;
+  const storage = yield* AgentStorage;
+  const { database } = storage;
   const journal = yield* Journal;
   const { linksOf } = yield* makeNoteLinks(ownerId);
+  const { storedRowOf, isInReplacement } = yield* makeNoteReads(ownerId);
 
   const isOwnNote = (noteId: string) =>
     and(eq(notes.ownerId, ownerId), eq(notes.noteId, noteId));
@@ -44,39 +48,21 @@ export const makeNoteRemovals = Effect.fnUntraced(function* makeNoteRemovals(
     } satisfies NoteCapture;
   });
 
-  const schedulesAbout = (noteId: string) =>
-    or(
-      eq(schedules.noteId, noteId),
-      inArray(
-        schedules.scheduleId,
-        database
-          .select({ scheduleId: scheduleOpenLoops.scheduleId })
-          .from(scheduleOpenLoops)
-          .where(eq(scheduleOpenLoops.noteId, noteId))
-      )
-    );
-
   const isUnchangedSinceCapture = Effect.fnUntraced(
     function* isUnchangedSinceCapture({ noteId, after, links }: NoteCapture) {
-      const [row] = yield* database
-        .select()
-        .from(notes)
-        .where(isOwnNote(noteId));
-      if (row === undefined) {
+      const row = yield* storedRowOf(noteId);
+      if (row === undefined || (yield* isInReplacement(noteId))) {
         return false;
       }
       const note = toNote(row);
-      const [waiting] = yield* database
-        .select({ scheduleId: schedules.scheduleId })
-        .from(schedules)
-        .where(and(eq(schedules.state, "active"), schedulesAbout(noteId)));
       return (
-        waiting === undefined &&
+        !(yield* hasActiveScheduleAbout(noteId)) &&
         note.lastCheckedAt === after.checkedAt &&
         isNoteInState(note, after) &&
         isSameLinks(yield* linksOf(noteId), links)
       );
-    }
+    },
+    Effect.provideService(AgentStorage, storage)
   );
 
   const writeRemoval = Effect.fnUntraced(function* writeRemoval(

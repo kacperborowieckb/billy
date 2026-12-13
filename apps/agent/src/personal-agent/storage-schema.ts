@@ -9,6 +9,7 @@ import {
   text,
   unique,
 } from "drizzle-orm/sqlite-core";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
 import type { OwnerMessage } from "../event.ts";
@@ -155,6 +156,9 @@ export const notes = sqliteTable(
     openLoopState: text("open_loop_state"),
     openLoopClosedReason: text("open_loop_closed_reason"),
     openLoopDueAt: text("open_loop_due_at"),
+    replacedByNoteId: text("replaced_by_note_id").references(
+      (): AnySQLiteColumn => notes.noteId
+    ),
   },
   (table) => [
     unique().on(table.sourceEventId, table.textHash),

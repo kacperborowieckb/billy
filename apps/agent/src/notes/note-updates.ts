@@ -34,7 +34,7 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
 ) {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
-  const { requireOwnNotes, linksOf, addLinks, removeLinks } =
+  const { requireOwnNotes, linksOf, linkedNoteIdsOf, addLinks, removeLinks } =
     yield* makeNoteLinks(ownerId);
   const { ownNote, changeNote } = yield* makeNoteRows(ownerId);
   const { journalOpenLoopChange } = yield* makeOpenLoopStore(ownerId);
@@ -70,7 +70,7 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
     if (change === undefined && openLoopChange === undefined) {
       return {
         note: current,
-        linkedNoteIds: linkedBefore,
+        linkedNoteIds: yield* linkedNoteIdsOf(noteId),
         edit: undefined,
       } satisfies Update;
     }
@@ -94,7 +94,7 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
     const linksAfter = yield* linksOf(noteId);
     return {
       note,
-      linkedNoteIds: linksAfter.map((link) => link.noteId),
+      linkedNoteIds: yield* linkedNoteIdsOf(noteId),
       edit: {
         noteId,
         earlier: noteStateOf(current),
