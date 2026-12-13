@@ -386,6 +386,29 @@ describe("a night", { timeout: 60_000 }, () => {
     });
   });
 
+  it("never counts a Replaced Note with the same text and source as a saved fact", async () => {
+    const userId = 955_032;
+    const ownerId = await ownerInWarsaw(userId);
+    await keepNote(ownerId, "Ana lives in Porto since May", "seed-note");
+    await says(userId, "Ana lives in Porto");
+    scriptMemoryReview([
+      { changes: [save("Ana lives in Porto")] },
+      { changes: [save("Ana lives in Porto")] },
+    ]);
+    await night(ownerId);
+    await execute(ownerId, [
+      "UPDATE notes SET replaced_by_note_id = (SELECT note_id FROM notes WHERE text = 'Ana lives in Porto since May') WHERE text = 'Ana lives in Porto'",
+      `UPDATE night_review_steps SET cursor = '{"messages":0}'`,
+    ]);
+
+    const trace = await night(ownerId);
+
+    expect(trace?.step).toMatchObject({ result: "no_change", dropped: 1 });
+    expect(
+      await rowsOf(ownerId, "SELECT change_id FROM night_review_changes")
+    ).toHaveLength(1);
+  });
+
   it("reads a very long Owner message", async () => {
     const userId = 955_031;
     const ownerId = await ownerInWarsaw(userId);
@@ -598,12 +621,24 @@ describe("a reset during a night", { timeout: 60_000 }, () => {
 });
 
 describe("a Forget and the Night Review", { timeout: 60_000 }, () => {
-  it("removes the change with its Note, and a later run never reads the older chat again", async () => {
+  it("removes the change with its Note, keeps the undo of the other change of that night, and a later run never reads the older chat again", async () => {
     const userId = 955_080;
     const ownerId = await ownerInWarsaw(userId);
-    await says(userId, "Falcon costs 40k");
-    scriptMemoryReview([{ changes: [save("Project Falcon costs 40k")] }]);
+    await says(userId, "Falcon costs 40k, and Ana lives in Porto");
+    scriptMemoryReview([
+      {
+        changes: [save("Project Falcon costs 40k"), save("Ana lives in Porto")],
+      },
+    ]);
     await night(ownerId);
+    const keptNoteId = await noteIdOf(ownerId, "Ana lives in Porto");
+    const keptChanges = () =>
+      rowsOf(
+        ownerId,
+        `SELECT change_id, note_ids, inverse, undone_at FROM night_review_changes JOIN receipt_undos ON event_id = change_id WHERE instr(note_ids, '${keptNoteId}') > 0`
+      );
+    const keptBefore = await keptChanges();
+    expect(keptBefore).toHaveLength(1);
     await says(userId, "Falcon again, 40k is a lot");
     await execute(ownerId, [conversationRow("turn-old", "Falcon costs 40k")]);
     const noteId = await noteIdOf(ownerId, "Project Falcon costs 40k");
@@ -632,7 +667,8 @@ describe("a Forget and the Night Review", { timeout: 60_000 }, () => {
       messageId: Number(approval?.channel_message_id),
     });
     await vi.waitFor(
-      async () => expect(await noteTexts(ownerId)).toEqual([]),
+      async () =>
+        expect(await noteTexts(ownerId)).toEqual(["Ana lives in Porto"]),
       longWait
     );
     const calls = fakeMemoryReviewModel.doGenerateCalls.length;
@@ -643,6 +679,7 @@ describe("a Forget and the Night Review", { timeout: 60_000 }, () => {
     expect(fakeMemoryReviewModel.doGenerateCalls).toHaveLength(calls);
     expect(
       await rowsOf(ownerId, "SELECT change_id FROM night_review_changes")
-    ).toEqual([]);
+    ).toHaveLength(1);
+    expect(await keptChanges()).toEqual(keptBefore);
   });
 });

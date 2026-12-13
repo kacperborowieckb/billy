@@ -42,6 +42,7 @@ import { ownerInWarsaw } from "./owner-with-data.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const oldText = "Parcel code is 1111 for Ana";
+const oldNoteEventId = "old-note-event";
 const newText = "Parcel code is 2222 for Ana, Monday";
 const friendText = "Ana lives in Gdynia";
 
@@ -91,7 +92,7 @@ const keep = (
             ? undefined
             : { kind: options.openLoopKind },
         source: {
-          eventId: crypto.randomUUID(),
+          eventId: text === oldText ? oldNoteEventId : crypto.randomUUID(),
           channel: "telegram",
           conversationId: "1",
           channelMessageId: "1",
@@ -180,6 +181,7 @@ const storeReaders: Readonly<Record<StoreReader, Read>> = {
   listOpenLoops: (notes) => notes.listOpenLoops({ offset: 0, limit: 20 }),
   openLoopsAmong: (notes, { older }) => notes.openLoopsAmong([older]),
   byIds: (notes, { older }) => notes.byIds([older]),
+  capturedFrom: (notes) => notes.capturedFrom(oldNoteEventId),
   texts: (notes) => notes.texts,
   list: (notes) => notes.list,
   all: (notes) => notes.all,

@@ -2,7 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "93ec628d-ba71-4f37-af42-49a678344984",
-  "prevIds": ["a322b115-ef2c-4ad3-a6e2-bf8037140a05"],
+  "prevIds": ["5b5133dd-45f6-403b-b6a3-2da68a608b54"],
   "ddl": [
     {
       "name": "inbox_events",
@@ -282,14 +282,6 @@
     },
     {
       "name": "stored_scripts",
-      "entityType": "tables"
-    },
-    {
-      "name": "night_review_changes",
-      "entityType": "tables"
-    },
-    {
-      "name": "night_review_steps",
       "entityType": "tables"
     },
     {
@@ -875,6 +867,16 @@
     {
       "table": "notes",
       "name": "open_loop_due_at",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "notes",
+      "name": "replaced_by_note_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -5333,126 +5335,6 @@
       "entityType": "columns"
     },
     {
-      "table": "night_review_changes",
-      "name": "change_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "run_event_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "kind",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "note_ids",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "message_event_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "recorded_at",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "step",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "cursor",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "failed_nights",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "failed_input_end",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "last_run_event_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "last_outcome",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "inbox_events",
       "name": "inbox_events_state",
       "columns": [
@@ -6031,20 +5913,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "night_review_changes",
-      "name": "night_review_changes_recorded",
-      "columns": [
-        {
-          "value": "recorded_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "note_links",
       "name": "fk_note_links_from_note_id_notes_note_id_fk",
       "columns": ["from_note_id"],
@@ -6063,6 +5931,17 @@
       "columnsTo": ["note_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "notes",
+      "name": "fk_notes_replaced_by_note_id_notes_note_id_fk",
+      "columns": ["replaced_by_note_id"],
+      "tableTo": "notes",
+      "columnsTo": ["note_id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
       "nameExplicit": false,
       "entityType": "fks"
     },
@@ -6601,20 +6480,6 @@
       "entityType": "pks"
     },
     {
-      "table": "night_review_changes",
-      "name": "night_review_changes_pk",
-      "columns": ["change_id"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "night_review_steps",
-      "name": "night_review_steps_pk",
-      "columns": ["step"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "inbox_events",
       "name": "inbox_events_channel_channel_update_id_unique",
       "columns": ["channel", "channel_update_id"],
@@ -7142,6 +7007,162 @@
       "name": "stored_scripts_trust_level_check",
       "value": "\"trust_level\" IN ('owner', 'untrusted')",
       "entityType": "checks"
+    },
+    {
+      "name": "night_review_changes",
+      "entityType": "tables"
+    },
+    {
+      "name": "night_review_steps",
+      "entityType": "tables"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "change_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "run_event_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "note_ids",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "message_event_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "recorded_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "step",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "cursor",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "failed_nights",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "failed_input_end",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "last_run_event_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "last_outcome",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "night_review_changes_recorded",
+      "columns": [
+        {
+          "value": "recorded_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "night_review_changes",
+      "name": "night_review_changes_pk",
+      "columns": ["change_id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "night_review_steps",
+      "name": "night_review_steps_pk",
+      "columns": ["step"],
+      "nameExplicit": false,
+      "entityType": "pks"
     },
     {
       "table": "night_review_changes",
