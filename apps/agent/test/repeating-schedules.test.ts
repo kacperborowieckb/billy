@@ -19,6 +19,7 @@ import {
 import { nextOccurrence } from "../src/time/next-occurrence.ts";
 import type { RecurrenceRule } from "../src/time/recurrence-rule.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { setDistantNightReview } from "./distant-night-review.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -66,7 +67,7 @@ const schedulesOf = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (_, state) =>
     state.storage.sql
       .exec<ScheduleRow>(
-        "SELECT schedule_id, text, next_due_at, recurrence, recurrence_time_zone, state FROM schedules ORDER BY next_due_at"
+        "SELECT schedule_id, text, next_due_at, recurrence, recurrence_time_zone, state FROM schedules WHERE action != 'night_review' ORDER BY next_due_at"
       )
       .toArray()
   );
@@ -119,6 +120,7 @@ const ownerIn = async (telegramUserId: number, timeZone: string) => {
       )
     )
   );
+  await setDistantNightReview(ownerId);
   return ownerId;
 };
 

@@ -101,7 +101,7 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
 const schedulesOf = (ownerId: string) =>
   rowsOf<ScheduleRow>(
     ownerId,
-    "SELECT schedule_id, text, set_by, prompt_origin, next_due_at FROM schedules ORDER BY created_at, rowid"
+    "SELECT schedule_id, text, set_by, prompt_origin, next_due_at FROM schedules WHERE action != 'night_review' ORDER BY created_at, rowid"
   );
 
 const originsByTextOf = async (ownerId: string) => {

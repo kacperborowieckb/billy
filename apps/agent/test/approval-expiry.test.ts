@@ -9,6 +9,7 @@ import { expiredStatus } from "../src/approval/approval-status.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { setDistantNightReview } from "./distant-night-review.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeLastingTools,
@@ -149,6 +150,7 @@ const askForApprovals = async (
   rows = calls.length
 ) => {
   const ownerId = await ownerInWarsaw(userId);
+  await setDistantNightReview(ownerId);
   scriptModel([{ callTools: calls }, { say: "This waits for your Approval." }]);
   await askInOwnWords(userId, ownerId);
   await waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
@@ -213,7 +215,12 @@ describe("Pending Approvals expire", { timeout: 40_000 }, () => {
     });
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
     expect(await countOf(ownerId, "turn_traces")).toBe(traces);
-    expect(await countOf(ownerId, "schedules WHERE set_by = 'owner'")).toBe(0);
+    expect(
+      await countOf(
+        ownerId,
+        "schedules WHERE set_by = 'owner' AND action != 'night_review'"
+      )
+    ).toBe(0);
     expect(await alarmsOf(ownerId)).toEqual(
       await onlyTheRetentionAlarm(ownerId)
     );

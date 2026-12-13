@@ -78,7 +78,7 @@ const approvalsOf = (ownerId: string) =>
 const reminderTextsOf = async (ownerId: string) => {
   const rows = await rowsOf<{ text: string }>(
     ownerId,
-    "SELECT text FROM schedules"
+    "SELECT text FROM schedules WHERE action != 'night_review'"
   );
   return withoutEarlierItems(rows.map(({ text }) => text));
 };

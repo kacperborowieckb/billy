@@ -885,7 +885,7 @@ describe("a Batch in an untrusted run", { timeout: 30_000 }, () => {
     expect(
       await rowsOf(
         ownerId,
-        "SELECT count(*) AS count FROM schedules WHERE set_by = 'owner'"
+        "SELECT count(*) AS count FROM schedules WHERE action != 'night_review' AND set_by = 'owner'"
       )
     ).toEqual([{ count: 1 }]);
     expect(
