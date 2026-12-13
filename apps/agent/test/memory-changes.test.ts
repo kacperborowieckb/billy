@@ -318,7 +318,7 @@ describe("the undo of a memory change", { timeout: 60_000 }, () => {
     expect(await noteTexts(ownerId)).toEqual([]);
 
     await execute(ownerId, [
-      `UPDATE night_review_steps SET cursor = '{"messages":0}'`,
+      `UPDATE night_review_steps SET cursor = '{"messages":0}' WHERE step = 'memory'`,
     ]);
     await night(ownerId, ["The Owner has a dog with the name Rex"]);
     expect(memoryReviewRequestsOf().at(-1)?.ownerMessages[0]?.text).toBe(
