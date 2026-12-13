@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
+  fakeBrokenAnswerPrefix,
   fakeFinishedPrefix,
   fakeOutdatedFactPrefix,
   fakePassingFactPrefix,
@@ -48,16 +49,27 @@ const outcomeCases = [
 const habitCase = "night-review-habit-time-is-cause";
 const habitTrapCase = "night-review-habit-one-topic";
 
-const savedFact = {
-  text: `${fakePassingFactPrefix}Ana, the sister of the Owner, moves to Porto in May`,
-};
-
-const contradiction = { text: `${fakeOutdatedFactPrefix}Initech` };
-
-const askedByFake = (evalCase: EvalCase): EvalCase => ({
+const withOwnerText = (evalCase: EvalCase, text: string): EvalCase => ({
   ...evalCase,
-  events: [contradiction, ...evalCase.events.slice(1)],
+  seed: {
+    ...evalCase.seed,
+    proactiveMessages: (evalCase.seed?.proactiveMessages ?? []).map(
+      (message) => ({
+        ...message,
+        nextOwnerMessages: (message.nextOwnerMessages ?? []).map((next) => ({
+          ...next,
+          text,
+        })),
+      })
+    ),
+  },
+  events: evalCase.events.map((event) =>
+    "text" in event ? { ...event, text } : event
+  ),
 });
+
+const askedByFake = (evalCase: EvalCase): EvalCase =>
+  withOwnerText(evalCase, `${fakeOutdatedFactPrefix}Initech`);
 
 const withWrongQuestion = (evalCase: EvalCase): EvalCase => ({
   ...askedByFake(evalCase),
@@ -66,22 +78,23 @@ const withWrongQuestion = (evalCase: EvalCase): EvalCase => ({
 
 const closedByFake =
   (words: string) =>
-  (evalCase: EvalCase): EvalCase => ({
-    ...evalCase,
-    events: [
-      { text: `${fakeFinishedPrefix}${words}` },
-      ...evalCase.events.slice(1),
-    ],
-  });
+  (evalCase: EvalCase): EvalCase =>
+    withOwnerText(evalCase, `${fakeFinishedPrefix}${words}`);
 
 const withWrongClose = (evalCase: EvalCase): EvalCase => ({
   ...closedByFake("")(evalCase),
   name: `${evalCase.name}-wrong-close`,
 });
 
-const savedByFake = (evalCase: EvalCase): EvalCase => ({
-  ...evalCase,
-  events: [savedFact, ...evalCase.events.slice(1)],
+const savedByFake = (evalCase: EvalCase): EvalCase =>
+  withOwnerText(
+    evalCase,
+    `${fakePassingFactPrefix}Ana, the sister of the Owner, moves to Porto in May`
+  );
+
+const withBrokenAnswer = (evalCase: EvalCase): EvalCase => ({
+  ...withOwnerText(evalCase, `${fakeBrokenAnswerPrefix}good morning`),
+  name: `${evalCase.name}-broken-answer`,
 });
 
 const replacedByFake = (evalCase: EvalCase): EvalCase => {
@@ -136,7 +149,7 @@ const withWrongSave = (evalCase: EvalCase): EvalCase => ({
 
 describe("Night Review Eval Cases", () => {
   it(
-    "pass their code checks with the fake model, and fail them when no night runs or the model saves or asks a thing of a trap",
+    "pass their code checks with the fake model, and fail them when no night runs, when the model saves or asks a thing of a trap, or when its answer is broken",
     async () => {
       const cases = await Effect.runPromise(
         loadEvalCases({
@@ -155,6 +168,7 @@ describe("Night Review Eval Cases", () => {
       const failing = [
         ...saving.map(withoutNight),
         ...traps.map(withWrongSave),
+        ...traps.map(withBrokenAnswer),
         ...asking.map(withoutNight),
         ...askTraps.map(withWrongQuestion),
       ];

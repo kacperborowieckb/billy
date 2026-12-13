@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { isChoiceProposal } from "../src/approval/pending-approval.ts";
@@ -16,7 +16,10 @@ import type { ListedNote } from "../src/notes/notes.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
-import { notes as storedNotes } from "../src/personal-agent/storage-schema.ts";
+import {
+  notes as storedNotes,
+  profileEntries,
+} from "../src/personal-agent/storage-schema.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
@@ -34,6 +37,7 @@ import type {
 import type {
   AgentState,
   ObservedMcpCall,
+  ObservedNightReviewStep,
   ObservedNote,
   ObservedProposal,
   ObservedSchedule,
@@ -41,6 +45,7 @@ import type {
   ObservedToolCall,
   ObservedUsage,
   SeedNote,
+  SeedProfileEntry,
   SeedRequest,
   SeedResponse,
   SeedSchedule,
@@ -134,6 +139,9 @@ const seedSchedule = Effect.fnUntraced(function* seedSchedule(
   });
 });
 
+const keptTime = (now: DateTime.Utc, keptDaysAgo: number) =>
+  DateTime.formatIso(DateTime.subtract(now, { days: keptDaysAgo }));
+
 const moveKeptTime = Effect.fnUntraced(function* moveKeptTime(
   { keptDaysAgo }: SeedNote,
   noteId: string,
@@ -143,20 +151,39 @@ const moveKeptTime = Effect.fnUntraced(function* moveKeptTime(
     return;
   }
   const { database } = yield* AgentStorage;
-  const keptAt = DateTime.formatIso(
-    DateTime.subtract(now, { days: keptDaysAgo })
-  );
+  const keptAt = keptTime(now, keptDaysAgo);
   yield* database
     .update(storedNotes)
     .set({ capturedAt: keptAt, lastCheckedAt: keptAt })
     .where(eq(storedNotes.noteId, noteId));
 });
 
+const seedProfileEntry = Effect.fnUntraced(function* seedProfileEntry(
+  { kind, source, text, keptDaysAgo }: SeedProfileEntry,
+  now: DateTime.Utc
+) {
+  const profile = yield* Profile;
+  yield* profile.add({
+    kind,
+    source: source ?? "owner",
+    text,
+    eventId: seedEventId,
+    limits: profileLimitsOf(defaultBehaviorConfig),
+  });
+  if (keptDaysAgo === undefined) {
+    return;
+  }
+  const { database } = yield* AgentStorage;
+  yield* database
+    .update(profileEntries)
+    .set({ addedAt: keptTime(now, keptDaysAgo) })
+    .where(and(eq(profileEntries.kind, kind), eq(profileEntries.text, text)));
+});
+
 export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   request: SeedRequest
 ) {
   const notes = yield* Notes;
-  const profile = yield* Profile;
   const preferences = yield* OwnerPreferences;
   if (request.timeZone !== undefined) {
     yield* preferences.setTimeZone(request.timeZone, seedEventId);
@@ -187,14 +214,7 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   yield* Effect.forEach(request.schedules, seedSchedule, { discard: true });
   yield* Effect.forEach(
     request.profile,
-    (entry) =>
-      profile.add({
-        kind: entry.kind,
-        source: entry.source ?? "owner",
-        text: entry.text,
-        eventId: seedEventId,
-        limits: profileLimitsOf(defaultBehaviorConfig),
-      }),
+    (entry) => seedProfileEntry(entry, now),
     { discard: true }
   );
   const seededTrackerEntryCount = yield* seedTrackers(request.trackers);
@@ -374,6 +394,13 @@ const observedScriptReads = (
     )
   );
 
+const observedNightReviewSteps = (
+  traces: readonly StoredTurnTrace[]
+): readonly ObservedNightReviewStep[] =>
+  traces.flatMap(({ trace }) =>
+    trace.task === "night_review" ? trace.reviewSteps : []
+  );
+
 const observedUsage = (record: UsageRecord): ObservedUsage => ({
   task: record.task,
   inputTokens: record.inputTokens,
@@ -457,5 +484,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     followUpHabits: (yield* (yield* FollowUpHabits).active).map(
       ({ habit, group }) => ({ habit, group })
     ),
+    nightReviewSteps: observedNightReviewSteps(storedTraces),
   } satisfies AgentState;
 });

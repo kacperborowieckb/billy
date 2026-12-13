@@ -4,6 +4,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { localTimeOf } from "../time/local-time.ts";
+import { closingObjectOf } from "./closing-object.ts";
 import { countedFollowUps } from "./counted-follow-ups.ts";
 import type { CountedFollowUp } from "./counted-follow-ups.ts";
 import type {
@@ -163,7 +164,7 @@ const applyHabitAnswer = Effect.fnUntraced(function* applyHabitAnswer(
   asked: AskedHabits,
   text: string
 ) {
-  const answer = yield* decodeHabitReviewAnswer(text.trim());
+  const answer = yield* decodeHabitReviewAnswer(closingObjectOf(text));
   if (answer.habit === "no_change") {
     return { changes: {}, dropped: 0 };
   }

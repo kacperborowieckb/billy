@@ -16,6 +16,8 @@ export const fakeOutdatedFactPrefix = "not anymore: ";
 
 export const fakeFinishedPrefix = "already done: ";
 
+export const fakeBrokenAnswerPrefix = "broken answer: ";
+
 export const isFakeMemoryReviewRequest = (messages: ChatMessages) =>
   messages.some(
     (message) =>
@@ -31,6 +33,13 @@ export const fakeMemoryReviewMessage = (messages: ChatMessages) => {
   const request = decodeRequest(
     String(messages.find((message) => message.role === "user")?.content)
   );
+  if (
+    request.ownerMessages.some(({ text }) =>
+      text.startsWith(fakeBrokenAnswerPrefix)
+    )
+  ) {
+    return { role: "assistant", content: "No changes tonight." };
+  }
   const saves = request.ownerMessages
     .filter(({ text }) => text.startsWith(fakePassingFactPrefix))
     .map(({ id, text }): SaveFact => ({

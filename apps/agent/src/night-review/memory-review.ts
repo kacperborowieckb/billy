@@ -3,6 +3,7 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
 import type { NotePosition } from "../notes/notes.ts";
 import { askFact } from "./ask-fact.ts";
 import { closeLoop } from "./close-loop.ts";
+import { closingObjectOf } from "./closing-object.ts";
 import type { MadeChange, MemoryInReview } from "./memory-change-check.ts";
 import { memoryCursorOf } from "./memory-cursor.ts";
 import type { MemoryCursor } from "./memory-cursor.ts";
@@ -80,7 +81,7 @@ const applyMemoryAnswer = Effect.fnUntraced(function* applyMemoryAnswer(
   memory: MemoryInReview,
   answer: string
 ) {
-  const { changes } = yield* decodeAnswer(answer.trim());
+  const { changes } = yield* decodeAnswer(closingObjectOf(answer));
   const made: Record<string, number> = {};
   let dropped = 0;
   for (const listed of changes) {

@@ -7,7 +7,8 @@ import { evaluateCodeCheck } from "./eval-checks.ts";
 import type { CheckOutcome, EvalCheck } from "./eval-checks.ts";
 import type { EvalWorkerFailed } from "./eval-worker-failed.ts";
 import type { EvalRun, OwnerRun } from "./local-eval-agent.ts";
-import { ownerLabelOf } from "./owner-label.ts";
+import { nightReviewOutcomes } from "./night-review-outcome.ts";
+import { ownerLabelOf, ownerLabels } from "./owner-label.ts";
 import { ownerRecordOf } from "./run-record.ts";
 import type { RunRecord } from "./run-record.ts";
 import type { TurnUnfinished } from "./turn-unfinished.ts";
@@ -88,7 +89,12 @@ const runOnce = (
       ).pipe(
         Effect.map((checked): RunResult => ({
           run,
-          outcomes: checked.map((result) => result.outcome),
+          outcomes: [
+            ...checked.map((result) => result.outcome),
+            ...ownerLabels.flatMap((label) =>
+              nightReviewOutcomes(evalRun[label].observation)
+            ),
+          ],
           usage: [
             ...evalRun.A.observation.usage,
             ...evalRun.B.observation.usage,

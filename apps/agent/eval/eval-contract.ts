@@ -11,6 +11,8 @@ import {
   followUpGroups,
   followUpHabitKinds,
 } from "../src/night-review/follow-up-habit-values.ts";
+import { nightReviewSteps } from "../src/night-review/night-review-values.ts";
+import { StepOutcomeSchema } from "../src/night-review/step-outcome.ts";
 import {
   mcpCallStatuses,
   openLoopClosedReasons,
@@ -69,6 +71,7 @@ export const SeedProfileEntrySchema = Schema.Struct({
   kind: Schema.Literals(profileEntryKinds),
   source: Schema.optionalKey(Schema.Literals(profileEntrySources)),
   text: NonEmptyString,
+  keptDaysAgo: Schema.optionalKey(Schema.Int),
 });
 
 export type SeedProfileEntry = typeof SeedProfileEntrySchema.Type;
@@ -413,6 +416,13 @@ export const ObservedOutcomeLabelSchema = Schema.Struct({
 
 export type ObservedOutcomeLabel = typeof ObservedOutcomeLabelSchema.Type;
 
+export const ObservedNightReviewStepSchema = Schema.Struct({
+  step: Schema.Literals(nightReviewSteps),
+  ...StepOutcomeSchema.fields,
+});
+
+export type ObservedNightReviewStep = typeof ObservedNightReviewStepSchema.Type;
+
 export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
@@ -432,6 +442,7 @@ export const AgentStateSchema = Schema.Struct({
   watchRows: ObservedWatchRowsSchema,
   outcomeLabels: Schema.Array(ObservedOutcomeLabelSchema),
   followUpHabits: Schema.Array(FollowUpHabitSchema),
+  nightReviewSteps: Schema.Array(ObservedNightReviewStepSchema),
 });
 
 export type AgentState = typeof AgentStateSchema.Type;
