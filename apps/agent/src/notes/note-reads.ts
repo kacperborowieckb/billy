@@ -22,8 +22,11 @@ export const makeNoteReads = Effect.fnUntraced(function* makeNoteReads(
       sql`${notes.noteId} IN (SELECT value FROM json_each(${JSON.stringify(noteIds)}))`
     );
 
-  const recalledNoteIds = () =>
-    database.select({ noteId: notes.noteId }).from(notes).where(isRecalled);
+  const recalledNoteIds = (condition?: SQL) =>
+    database
+      .select({ noteId: notes.noteId })
+      .from(notes)
+      .where(and(isRecalled, condition));
 
   const countRecalled = (condition: SQL) =>
     database

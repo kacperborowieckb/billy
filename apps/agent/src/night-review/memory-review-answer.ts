@@ -1,9 +1,14 @@
 import { Schema } from "effect";
 
 import { AskFactSchema } from "./ask-fact-change.ts";
+import { ReplaceNoteSchema } from "./replace-note-change.ts";
 import { SaveFactSchema } from "./save-fact-change.ts";
 
-export const MemoryChangeSchema = Schema.Union([SaveFactSchema, AskFactSchema]);
+export const MemoryChangeSchema = Schema.Union([
+  SaveFactSchema,
+  ReplaceNoteSchema,
+  AskFactSchema,
+]);
 
 export type MemoryChange = typeof MemoryChangeSchema.Type;
 

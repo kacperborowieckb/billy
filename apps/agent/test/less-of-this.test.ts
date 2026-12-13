@@ -206,6 +206,46 @@ describe("less of this after a Proactive Message", () => {
     });
   });
 
+  it("mutes the other Open Loops when a Note of the message was replaced since", async () => {
+    const ownerId = await ownerInWarsaw(957_079);
+    const replaced = await keepOpenLoop(ownerId, "Pay the rent");
+    const kept = await keepOpenLoop(ownerId, "Buy a gift for Ana");
+    await sendBrief(ownerId, 1);
+    await inAgent(
+      ownerId,
+      Notes.pipe(
+        Effect.flatMap((notes) =>
+          notes
+            .closeOpenLoop({
+              noteId: replaced.noteId,
+              eventId: "night",
+              reason: "done",
+            })
+            .pipe(
+              Effect.andThen(
+                notes.replace({
+                  noteId: replaced.noteId,
+                  replacedByNoteId: kept.noteId,
+                  eventId: "night",
+                })
+              )
+            )
+        )
+      )
+    );
+    scriptModel([muteCall({}), { say: "Fewer follow-ups on this" }]);
+
+    await ownerWrites(957_079, "less of this");
+
+    await vi.waitFor(async () =>
+      expect(await outcomeOf(ownerId)).toBe("muted")
+    );
+    expect(await mutesOf(ownerId)).toEqual({
+      openLoopIds: [kept.noteId],
+      kinds: [],
+    });
+  });
+
   it("mutes by kind, so every Open Loop of that kind is muted", async () => {
     const ownerId = await ownerInWarsaw(100_070);
     await keepOpenLoop(ownerId, "Buy a gift for Ana", "gift");

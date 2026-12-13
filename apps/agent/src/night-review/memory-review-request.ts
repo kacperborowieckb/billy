@@ -12,9 +12,17 @@ export type ReviewedMessage = typeof ReviewedMessageSchema.Type;
 export const ReviewedNoteSchema = Schema.Struct({
   id: Schema.String,
   text: Schema.String,
+  url: Schema.optionalKey(Schema.String),
+  keptAt: Schema.String,
+  changedAt: Schema.optionalKey(Schema.String),
 });
 
 export type ReviewedNote = typeof ReviewedNoteSchema.Type;
+
+export const NoteComparisonSchema = Schema.Struct({
+  note: Schema.String,
+  similarNotes: Schema.Array(Schema.String),
+});
 
 export const ReviewedProfileFactSchema = Schema.Struct({
   id: Schema.String,
@@ -24,6 +32,7 @@ export const ReviewedProfileFactSchema = Schema.Struct({
 export const MemoryReviewRequestSchema = Schema.Struct({
   ownerMessages: Schema.Array(ReviewedMessageSchema),
   notes: Schema.Array(ReviewedNoteSchema),
+  noteComparisons: Schema.Array(NoteComparisonSchema),
   profileFacts: Schema.Array(ReviewedProfileFactSchema),
   undoneFacts: Schema.Array(Schema.String),
 });

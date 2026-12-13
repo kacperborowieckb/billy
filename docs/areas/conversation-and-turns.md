@@ -358,7 +358,7 @@ What Forget deletes and redacts in the Conversation (the Summary and the rows of
 
 ## Replaced Notes
 
-A Replaced Note is a Note with a reference to the Note that replaced it (the column `replaced_by_note_id`). It is kept, and no text changes ([0114](../decisions/0114-night-review.md)). `Notes.replace` (`notes/note-replacements.ts`) makes one. No tool calls it, and the Night Review does not call it before [#957](https://github.com/kacperborowieckb/billy/issues/957).
+A Replaced Note is a Note with a reference to the Note that replaced it (the column `replaced_by_note_id`). It is kept, and no text changes ([0114](../decisions/0114-night-review.md)). `Notes.replace` (`notes/note-replacements.ts`) makes one. No tool calls it. Only the [Night Review](schedules-and-proactivity.md#the-notes-to-compare) does.
 
 - **No reader returns it.** `notes/note-reads.ts` owns the rule. Each read that gives Notes to a model, to a Script, or to the gate goes through its `recalled` functions: the search with its linked Notes, `list_linked_notes`, the Open Loops, the Summary open items, the reads by id, the Note labels of the gate, and the Notes of a Script. A count of Notes counts only Notes that the read can show. `storedRowOf` is the one read that also gives a Replaced Note, and only code that checks a state uses it.
 - **A tool call that names it fails as an unknown Note**, for example an edit, a new link, or a new Schedule. Recall follows no chain.
@@ -370,6 +370,7 @@ A Replaced Note is a Note with a reference to the Note that replaced it (the col
 ## Known limits
 
 - **Links of two Notes with one replacing Note.** When two Replaced Notes had the same link, only the first replace added it to the replacing Note. An undo of the first replace removes it there, also while the second replace stands.
+- **A Schedule that comes back.** The Owner cancels a Reminder about a Note, a replace hides the Note, and the Owner undoes the cancel. The active Reminder is then about a Replaced Note. It still sends its text at its time, but a read by its Note id finds nothing until the undo of the replace.
 - **`search_notes` matches all words first.** [0034](../decisions/archive/0034-architecture-review-changes.md) and issue [#185](https://github.com/kacperborowieckb/billy/issues/185). The search returns the Notes that have all words of the query. Only when no Note has all words, it returns the Notes that have any word. The order is best match first, and the limit stays. When a Note has all words, an unrelated `untrusted` Note that shares one word with the question does not enter the result. In the any-word search, such a Note can still enter it.
 - **One Turn at a time.** `runTurn` is a scheduled job of the Agents SDK, not a detached call, so Turns keep their order. A long Turn delays the other jobs of the Personal Agent. A press on an Approval button is an RPC call and is answered at once ([approvals-and-trust.md](approvals-and-trust.md)).
 - **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.

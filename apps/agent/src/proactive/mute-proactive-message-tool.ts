@@ -114,8 +114,10 @@ export const muteProactiveMessageTool = (
     input: typeof MuteInput.Type
   ) {
     const connected = yield* connectedProactiveMessage();
-    const noteIds = input.openLoopIds ?? connected?.openLoopIds ?? [];
-    const loops = yield* notes.byIds(noteIds);
+    const loops = yield* notes.byIds(
+      input.openLoopIds ?? connected?.openLoopIds ?? []
+    );
+    const noteIds = input.openLoopIds ?? loops.map(({ noteId }) => noteId);
     const found = new Set(loops.map(({ noteId }) => noteId));
     const unknown = noteIds.filter((noteId) => !found.has(noteId));
     if (unknown.length > 0) {

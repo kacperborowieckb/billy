@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, lte, ne, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { Context, Effect, Layer } from "effect";
 
 import { Journal } from "../journal/journal.ts";
@@ -56,6 +57,32 @@ export interface SearchRequest {
   readonly limit: number;
 }
 
+export type NotePosition = Readonly<Record<"checkedAt" | "noteId", string>>;
+
+export interface ChangedNotesRequest {
+  readonly trustLevel: TrustLevel;
+  readonly after: NotePosition | undefined;
+  readonly through: NotePosition | undefined;
+  readonly limit: number;
+}
+
+export const positionOfNote = ({
+  lastCheckedAt,
+  noteId,
+}: Note): NotePosition => ({ checkedAt: lastCheckedAt, noteId });
+
+const isAfterPosition = ({ checkedAt, noteId }: NotePosition) =>
+  or(
+    gt(notes.lastCheckedAt, checkedAt),
+    and(eq(notes.lastCheckedAt, checkedAt), gt(notes.noteId, noteId))
+  );
+
+const isUpToPosition = ({ checkedAt, noteId }: NotePosition) =>
+  or(
+    lt(notes.lastCheckedAt, checkedAt),
+    and(eq(notes.lastCheckedAt, checkedAt), lte(notes.noteId, noteId))
+  );
+
 export interface Capture {
   readonly note: Note;
   readonly alreadyKept: boolean;
@@ -98,7 +125,7 @@ const makeNotes = (ownerId: OwnerId) =>
     const { update } = yield* makeNoteUpdates(ownerId);
     const { isUnchangedSinceEdit, restoreIfUnchanged } =
       yield* makeNoteRestores(ownerId);
-    const { replace, isUnchangedSinceReplace, recallIfUnchanged } =
+    const { replace, isUnchangedSinceReplace, restoreReplacedIfUnchanged } =
       yield* makeNoteReplacements(ownerId);
     const { captureStateOf, isUnchangedSinceCapture, removeIfUnchanged } =
       yield* makeNoteRemovals(ownerId);
@@ -210,6 +237,53 @@ const makeNotes = (ownerId: OwnerId) =>
       });
     });
 
+    const rankedNoteIds = (match: string, limit: number, condition?: SQL) =>
+      database
+        .select({ noteId: notesFts.noteId })
+        .from(notesFts)
+        .where(
+          and(
+            matchesQuery(match),
+            inArray(notesFts.noteId, recalledNoteIds(condition))
+          )
+        )
+        .orderBy(bestMatchFirst)
+        .limit(limit)
+        .pipe(Effect.map((rows) => rows.map(({ noteId }) => noteId)));
+
+    const similarTo = Effect.fnUntraced(function* similarTo(
+      { noteId, text, trustLevel }: Note,
+      limit: number
+    ) {
+      const matches = ftsMatchesOf(text);
+      return matches === undefined
+        ? []
+        : yield* byIds(
+            yield* rankedNoteIds(
+              matches.anyWord,
+              limit,
+              and(ne(notes.noteId, noteId), eq(notes.trustLevel, trustLevel))
+            )
+          );
+    });
+
+    const changedAfter = ({
+      trustLevel,
+      after,
+      through,
+      limit,
+    }: ChangedNotesRequest) =>
+      recalledRows(
+        and(
+          eq(notes.trustLevel, trustLevel),
+          after === undefined ? undefined : isAfterPosition(after),
+          through === undefined ? undefined : isUpToPosition(through)
+        )
+      )
+        .orderBy(asc(notes.lastCheckedAt), asc(notes.noteId))
+        .limit(limit)
+        .pipe(Effect.map((rows) => rows.map(toNote)));
+
     const search = Effect.fnUntraced(function* search({
       query,
       limit,
@@ -218,24 +292,12 @@ const makeNotes = (ownerId: OwnerId) =>
       if (matches === undefined) {
         return [];
       }
-      const rankedBy = (match: string) =>
-        database
-          .select({ noteId: notesFts.noteId })
-          .from(notesFts)
-          .where(
-            and(
-              matchesQuery(match),
-              inArray(notesFts.noteId, recalledNoteIds())
-            )
-          )
-          .orderBy(bestMatchFirst)
-          .limit(limit);
-      const withAllWords = yield* rankedBy(matches.allWords);
-      const ranked =
+      const withAllWords = yield* rankedNoteIds(matches.allWords, limit);
+      const recalled = yield* byIds(
         withAllWords.length > 0
           ? withAllWords
-          : yield* rankedBy(matches.anyWord);
-      const recalled = yield* byIds(ranked.map((row) => row.noteId));
+          : yield* rankedNoteIds(matches.anyWord, limit)
+      );
       return yield* Effect.all(
         recalled.map((note) =>
           linkedNotesOf(note.noteId, 0).pipe(
@@ -285,7 +347,7 @@ const makeNotes = (ownerId: OwnerId) =>
       removeIfUnchanged,
       replace,
       isUnchangedSinceReplace,
-      recallIfUnchanged,
+      restoreReplacedIfUnchanged,
       byIds,
       capturedFrom,
       texts,
@@ -296,6 +358,8 @@ const makeNotes = (ownerId: OwnerId) =>
       listOpenLoops,
       openLoopsAmong,
       search,
+      similarTo,
+      changedAfter,
       listLinked,
       list,
       all,

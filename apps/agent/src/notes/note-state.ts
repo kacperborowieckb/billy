@@ -47,6 +47,7 @@ export const NoteReplacementSchema = Schema.Struct({
   noteId: Schema.String,
   text: Schema.String,
   replacedByNoteId: Schema.String,
+  replacingText: Schema.String,
   replacingCheckedAt: Schema.String,
   addedLinks: Schema.Array(NoteLinkSchema),
 });

@@ -15,6 +15,7 @@ const MemoryChangesSchema = Schema.fromJsonString(
         changedAt: Schema.String,
         change: Schema.String,
         about: Schema.NullOr(Schema.String),
+        replacedBy: Schema.optionalKey(Schema.String),
         reason: Schema.String,
         undo: Schema.String,
       })
@@ -47,8 +48,8 @@ const listedText = ({ changes }: MemoryChanges) =>
     ? "I changed nothing."
     : changes
         .map(
-          ({ changedAt, change, about, reason, undo }) =>
-            `${changedAt}: ${change}: ${about}. ${reason} (${undo}).`
+          ({ changedAt, change, about, replacedBy, reason, undo }) =>
+            `${changedAt}: ${change}: ${[about, replacedBy].filter(Boolean).join(" -> ")}. ${reason} (${undo}).`
         )
         .join("\n");
 

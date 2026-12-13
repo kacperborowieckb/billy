@@ -20,6 +20,13 @@ export interface ReviewRange {
   readonly through: Schema.Json | undefined;
 }
 
+export interface AppliedAnswers extends Pick<
+  StepOutcome,
+  "changes" | "dropped"
+> {
+  readonly cursor?: Schema.Json;
+}
+
 export interface ReviewBatch<E, R> {
   readonly end: Schema.Json;
   readonly inputs: number;
@@ -27,7 +34,7 @@ export interface ReviewBatch<E, R> {
   readonly requests: Arr.NonEmptyReadonlyArray<string>;
   readonly apply: (
     answers: Arr.NonEmptyReadonlyArray<string>
-  ) => Effect.Effect<Pick<StepOutcome, "changes" | "dropped">, E, R>;
+  ) => Effect.Effect<AppliedAnswers, E, R>;
 }
 
 export interface ReviewStep<

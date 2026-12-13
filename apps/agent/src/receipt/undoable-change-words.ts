@@ -10,7 +10,7 @@ export const undoableChangeWords = {
   RestoreSchedule: "a cancelled Reminder or Scheduled Task",
   RemoveNote: "a new Note",
   RestoreNote: "an edit of a Note",
-  RecallReplacedNote: "a replaced Note",
+  RestoreReplacedNote: "a replaced Note",
   ReopenOpenLoop: "a closed Open Loop",
   DeleteRoutine: "a new Routine",
   RestoreRoutine: "a changed, paused, held, or resumed Routine",

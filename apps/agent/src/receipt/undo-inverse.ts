@@ -86,7 +86,7 @@ export const UndoInverseSchema = Schema.Union([
   }),
   Schema.TaggedStruct("RestoreNote", NoteEditSchema.fields),
   Schema.TaggedStruct("RemoveNote", NoteCaptureSchema.fields),
-  Schema.TaggedStruct("RecallReplacedNote", NoteReplacementSchema.fields),
+  Schema.TaggedStruct("RestoreReplacedNote", NoteReplacementSchema.fields),
   Schema.TaggedStruct("RestoreEntries", {
     changes: Schema.Array(EntryChangeSchema),
   }),

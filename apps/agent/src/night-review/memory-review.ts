@@ -1,8 +1,11 @@
 import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { NotePosition } from "../notes/notes.ts";
 import { askFact } from "./ask-fact.ts";
-import type { MemoryInReview } from "./memory-change-check.ts";
+import type { MadeChange, MemoryInReview } from "./memory-change-check.ts";
 import { memoryCursorOf } from "./memory-cursor.ts";
+import type { MemoryCursor } from "./memory-cursor.ts";
 import {
   MemoryChangeSchema,
   MemoryReviewAnswerSchema,
@@ -12,6 +15,8 @@ import { memoryInputOf } from "./memory-review-input.ts";
 import { memoryReviewInstructions } from "./memory-review-instructions.ts";
 import { MemoryReviewRequestSchema } from "./memory-review-request.ts";
 import { NightReviewStore } from "./night-review-store.ts";
+import type { NightReviewChangeKind } from "./night-review-values.ts";
+import { replaceNote } from "./replace-note.ts";
 import type { NightReviewRun, ReviewRange } from "./review-step.ts";
 import { saveFact } from "./save-fact.ts";
 
@@ -30,19 +35,30 @@ const makeChange = Effect.fnUntraced(function* makeChange(
   memory: MemoryInReview,
   change: MemoryChange
 ) {
+  const store = yield* NightReviewStore;
+  const recordMade = Effect.fnUntraced(function* recordMade(
+    kind: NightReviewChangeKind,
+    made: Option.Option<MadeChange>
+  ) {
+    if (Option.isNone(made)) {
+      return false;
+    }
+    yield* store.recordChange({
+      ...made.value,
+      runEventId: event.eventId,
+      kind,
+    });
+    return true;
+  });
   switch (change.kind) {
     case "save": {
-      const store = yield* NightReviewStore;
-      const made = yield* saveFact(memory, change);
-      if (Option.isNone(made)) {
-        return false;
-      }
-      yield* store.recordChange({
-        ...made.value,
-        runEventId: event.eventId,
-        kind: change.kind,
-      });
-      return true;
+      return yield* recordMade(change.kind, yield* saveFact(memory, change));
+    }
+    case "replace": {
+      return yield* recordMade(
+        change.kind,
+        yield* replaceNote(memory, change, event.eventId)
+      );
     }
     case "ask": {
       return yield* askFact(memory, change);
@@ -81,30 +97,68 @@ const applyMemoryAnswer = Effect.fnUntraced(function* applyMemoryAnswer(
   return { changes: made, dropped };
 });
 
+const beforeEveryNote: NotePosition = { checkedAt: "", noteId: "" };
+
+interface ReviewedSpan {
+  readonly start: MemoryCursor;
+  readonly end: MemoryCursor;
+}
+
+const cursorWithNotesOf = (
+  { end }: ReviewedSpan,
+  { notes }: MemoryCursor
+): MemoryCursor => ({
+  messages: end.messages,
+  ...(notes === undefined ? {} : { notes }),
+});
+
+const cursorAfterReplaces = (
+  span: ReviewedSpan,
+  replaces: number,
+  { maxUnaskedChangesPerRun }: BehaviorConfig
+) =>
+  cursorWithNotesOf(
+    span,
+    replaces < maxUnaskedChangesPerRun ? span.end : span.start
+  );
+
 const nextMemoryBatch = Effect.fnUntraced(function* nextMemoryBatch(
   run: NightReviewRun,
   { cursor, through }: ReviewRange
 ) {
+  const start = memoryCursorOf(cursor);
+  const last = through === undefined ? undefined : memoryCursorOf(through);
   const input = yield* memoryInputOf({
-    range: {
-      after: memoryCursorOf(cursor).messages,
-      through:
-        through === undefined ? undefined : memoryCursorOf(through).messages,
+    range: { after: start.messages, through: last?.messages },
+    noteRange: {
+      after: start.notes,
+      through: last === undefined ? undefined : (last.notes ?? beforeEveryNote),
     },
     timeZone: run.schedule.repeat?.timeZone ?? DateTime.zoneMakeOffset(0),
     tokenLimit: run.behavior.compactionHistoryTokenLimit,
   });
-  const inputs = input.request.ownerMessages.length;
+  const { inputs, end } = input;
   if (inputs === 0) {
+    const store = yield* NightReviewStore;
+    yield* store.moveCursor("memory", end);
     return Option.none();
   }
   return Option.some({
-    end: { messages: input.lastMessage },
+    end,
     inputs,
     system: memoryReviewInstructions(run.behavior),
     requests: Arr.of(encodeRequest(input.request)),
     apply: ([answer]: Arr.NonEmptyReadonlyArray<string>) =>
-      applyMemoryAnswer(run, input.memory, answer),
+      applyMemoryAnswer(run, input.memory, answer).pipe(
+        Effect.map((applied) => ({
+          ...applied,
+          cursor: cursorAfterReplaces(
+            { start, end },
+            applied.changes["replace"] ?? 0,
+            run.behavior
+          ),
+        }))
+      ),
   });
 });
 

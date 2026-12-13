@@ -56,6 +56,7 @@ export const SeedNoteSchema = Schema.Struct({
   url: Schema.optionalKey(NonEmptyString),
   forwardedFrom: Schema.optionalKey(NonEmptyString),
   openLoop: Schema.optionalKey(SeedOpenLoopSchema),
+  keptDaysAgo: Schema.optionalKey(Schema.Int),
 });
 
 export type SeedNote = typeof SeedNoteSchema.Type;
