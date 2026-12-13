@@ -23,6 +23,7 @@ import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { removeMcpConnection } from "../mcp/receive-mcp-copy.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
+import { NightReviewStore } from "../night-review/night-review-store.ts";
 import { Notes } from "../notes/notes.ts";
 import { PageReader } from "../page-read/page-reader.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
@@ -175,6 +176,7 @@ export const agentToolServices = Effect.gen(
       routines: yield* Routines,
       coachingSignals: yield* CoachingSignals,
       undos: yield* ChangeUndos,
+      nightReview: yield* NightReviewStore,
       progress: yield* TurnProgress,
       redactor: yield* Redactor,
       styleLearning: yield* styleLearning,

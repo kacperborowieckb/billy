@@ -30,6 +30,7 @@ import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import { messageGroups } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
+import { nightStep, workerMainWithNight } from "./night-step.ts";
 import {
   startOperatorMetricSink,
   renderDataPoints,
@@ -43,10 +44,15 @@ import { sendMessages } from "./send-messages.ts";
 const aiGatewayCallLine = (call: FakeModelCall) =>
   `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
 
-const workerMainOf = (expireApprovals: boolean | undefined) =>
-  expireApprovals === true
-    ? { main: "control/short-approval-expiry-worker.ts" }
-    : {};
+const workerMainOf = (
+  expireApprovals: boolean | undefined,
+  afterPress: readonly string[]
+) => {
+  if (expireApprovals === true) {
+    return { main: "control/short-approval-expiry-worker.ts" };
+  }
+  return afterPress.includes(nightStep) ? { main: workerMainWithNight } : {};
+};
 const replyTimeout = "30 seconds";
 
 const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
@@ -172,7 +178,7 @@ export const requestReply = ({
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const url = yield* startLocalWorker({
-      ...workerMainOf(expireApprovals),
+      ...workerMainOf(expireApprovals, afterPress),
       ...(metricSink === undefined
         ? {}
         : { operatorMetricSinkUrl: metricSink.url }),

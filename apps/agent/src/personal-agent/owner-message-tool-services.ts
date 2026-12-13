@@ -10,6 +10,7 @@ import type { ForgetPlans } from "../forget/forget-plans.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
+import type { NightReviewStore } from "../night-review/night-review-store.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import type { PageReader } from "../page-read/page-reader.ts";
 import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
@@ -27,6 +28,7 @@ import type { ScriptRunServices } from "./run-script-tool-of.ts";
 export interface OwnerMessageToolServices
   extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
   readonly journal: Journal["Service"];
+  readonly nightReview: NightReviewStore["Service"];
   readonly grants: Grants["Service"];
   readonly outbox: Outbox["Service"];
   readonly forgetPlans: ForgetPlans["Service"];

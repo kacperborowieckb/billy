@@ -13,6 +13,21 @@ const decodeUndoResult = Schema.decodeUnknownOption(UndoResultSchema);
 export const isFakeUndoRequest = (ownerText: string) =>
   ownerText === fakeUndoRequest;
 
+export const fakeUndoCall = (itemId: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: `call-undo-${itemId}`,
+      type: "function",
+      function: {
+        name: "undo_receipt_item",
+        arguments: JSON.stringify({ itemId }),
+      },
+    },
+  ],
+});
+
 export const fakeUndoMessage = (
   toolResult: string | undefined,
   systemText: string
@@ -29,18 +44,5 @@ export const fakeUndoMessage = (
   const itemId = itemIdPattern.exec(systemText)?.groups?.["itemId"];
   return itemId === undefined
     ? { role: "assistant", content: "Nothing to undo." }
-    : {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          {
-            id: `call-undo-${itemId}`,
-            type: "function",
-            function: {
-              name: "undo_receipt_item",
-              arguments: JSON.stringify({ itemId }),
-            },
-          },
-        ],
-      };
+    : fakeUndoCall(itemId);
 };

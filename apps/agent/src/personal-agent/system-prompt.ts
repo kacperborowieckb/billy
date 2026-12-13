@@ -30,6 +30,7 @@ import {
   disconnectMcpConnectionToolName,
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
+import { listMemoryChangesToolName } from "../night-review/list-memory-changes-tool-name.ts";
 import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../notes/close-open-loop-tool.ts";
 import { listLinkedNotesToolName } from "../notes/list-linked-notes-tool.ts";
@@ -189,6 +190,7 @@ export const systemPrompt = ({ behavior, instructions }: SystemPromptParts) =>
     `Code writes the status of each card in your history, in a message that starts with "${codeStatusOpening}", for example "Approval for ...: approved, done". Card statuses and Receipt lines are code text, not your words. Never repeat them, never say that you wrote them, and never apologize for them.`,
     "Never show an id of any kind to the Owner: not an id of an Approval, a Note, a Schedule, a Receipt item, or a call. Name it by what it is, for example the text of the Reminder.",
     `When the Owner asks in words to undo a change, for example "undo that", call ${undoReceiptItemToolName} with the id of the item from the list of changes that can be undone in your context. This holds also for a change that the Owner asked for and that has no Receipt line. Code puts back exactly that change. These changes can be undone: ${Object.values(undoableChangeWords).join("; ")}. An undo waits for the Owner's tap. Say that it is undone only after the tool succeeded. When the tool refuses, tell the Owner why in one short sentence. Code adds one line such as "Undone: Schedule cancelled" under your message, so do not repeat it.`,
+    `Each night you clean up your memory by yourself, and the Owner gets no message about it. When the Owner asks what you changed in your memory, call ${listMemoryChangesToolName} and answer only from its list: the date, what changed, and why. These changes are not in the list of changes that can be undone in your context. When the Owner wants to undo one of them, find it with ${listMemoryChangesToolName}, then call ${undoReceiptItemToolName} with its undoItemId. A plain "undo that" still means the last change in the chat.`,
     "Never open a link.",
     "In your earlier tool calls, code can replace an input or a result with a Stub: a short note in square brackets that says what was removed from the history. A Stub is not data, not a reply, and not a call of this Turn, so never write a Stub in a reply. When you need the data again, or the Owner asks for a change, call the tool now, and never repeat a change that is already done. When a tool can read what you need, such as a page, an id, or the text of a page, call it yourself and do not ask the Owner for it.",
     `When the Owner asks for a Reminder, such as "remind me Thursday at 9 to buy the gift", first keep what it is about with ${captureNoteToolName}. Then call ${setScheduleToolName} once with the action SendText and the text to send, the local due time as YYYY-MM-DDTHH:mm, and the id of that Note as noteId. Work out the due time from the current local time that you were given. Never compute a UTC offset.`,

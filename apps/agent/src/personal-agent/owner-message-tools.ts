@@ -32,6 +32,7 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { listMemoryChangesToolName } from "../night-review/list-memory-changes-tool-name.ts";
 import { noteToolsFor } from "../notes/note-tools.ts";
 import {
   endOnboardingTopicTool,
@@ -76,6 +77,7 @@ import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { ownerWordsOfBurst, trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
+import { memoryChangesToolOf } from "./memory-changes-tool-of.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 import { preferenceToolsOf } from "./preference-tools-of.ts";
 import { reactTool, reactToolName } from "./react-tool.ts";
@@ -119,6 +121,7 @@ const callToolsOf = (
     grants: _grants,
     outbox,
     files,
+    nightReview: _nightReview,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -330,6 +333,7 @@ export const mainConversationTools = (
     ...runScriptToolOf(scope.eventId, services),
     ...triggersToolOf(scope, services),
     ...storedScriptsToolOf(scope, services),
+    [listMemoryChangesToolName]: memoryChangesToolOf(scope.eventId, services),
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,
       catalog: services.mcp.catalog,

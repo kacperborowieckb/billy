@@ -1,9 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 import type { Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { ChangeUndos } from "../receipt/change-undos.ts";
+import {
+  ChangeUndos,
+  nightReviewUndoCallId,
+  toRecorded,
+} from "../receipt/change-undos.ts";
+import type { PageRequest, RecordedUndo } from "../receipt/change-undos.ts";
+import { receiptUndos } from "../receipt/receipt-undo-schema.ts";
 import type { UndoInverse } from "../receipt/undo-inverse.ts";
 import {
   nightReviewChanges,
@@ -50,7 +56,32 @@ export interface NightReviewChange {
   readonly inverse: UndoInverse;
 }
 
-const changeUndoCallId = "night-review";
+export interface StoredNightReviewChange {
+  readonly kind: NightReviewChangeKind;
+  readonly noteIds: readonly string[];
+  readonly messageEventId: string | undefined;
+  readonly recordedAt: string;
+  readonly undo: RecordedUndo;
+}
+
+const changeWithUndo = and(
+  eq(receiptUndos.eventId, nightReviewChanges.changeId),
+  eq(receiptUndos.toolCallId, nightReviewUndoCallId)
+);
+
+const toStoredChange = ({
+  night_review_changes: change,
+  receipt_undos: undo,
+}: {
+  readonly night_review_changes: typeof nightReviewChanges.$inferSelect;
+  readonly receipt_undos: typeof receiptUndos.$inferSelect;
+}): StoredNightReviewChange => ({
+  kind: change.kind,
+  noteIds: change.noteIds,
+  messageEventId: change.messageEventId ?? undefined,
+  recordedAt: change.recordedAt,
+  undo: toRecorded(undo),
+});
 
 const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
   const { database } = yield* AgentStorage;
@@ -123,12 +154,42 @@ const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
     });
     yield* undos.record({
       eventId: changeId,
-      toolCallId: changeUndoCallId,
+      toolCallId: nightReviewUndoCallId,
       inverse,
     });
   });
 
+  const changesPage = Effect.fnUntraced(function* changesPage({
+    limit,
+    offset,
+  }: PageRequest) {
+    const rows = yield* database
+      .select()
+      .from(nightReviewChanges)
+      .innerJoin(receiptUndos, changeWithUndo)
+      .orderBy(desc(receiptUndos.sequence))
+      .limit(limit)
+      .offset(offset);
+    const [counted] = yield* database
+      .select({ total: count() })
+      .from(nightReviewChanges)
+      .innerJoin(receiptUndos, changeWithUndo);
+    return { changes: rows.map(toStoredChange), total: counted?.total ?? 0 };
+  });
+
+  const undoneChanges = (kind: NightReviewChangeKind) =>
+    database
+      .select()
+      .from(nightReviewChanges)
+      .innerJoin(receiptUndos, changeWithUndo)
+      .where(
+        and(eq(nightReviewChanges.kind, kind), isNotNull(receiptUndos.undoneAt))
+      )
+      .pipe(Effect.map((rows) => rows.map(toStoredChange)));
+
   return {
+    changesPage,
+    undoneChanges,
     stateOf,
     moveCursor,
     recordOutcome,

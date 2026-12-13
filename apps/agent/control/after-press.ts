@@ -5,6 +5,7 @@ import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { MessageNotShown } from "./message-not-shown.ts";
+import { letNightCome, nightStep } from "./night-step.ts";
 import { documentText, pressAnswerReader } from "./press-answer.ts";
 import type { PressAnswerSources } from "./press-answer.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "./telegram-update.ts";
@@ -135,6 +136,17 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   let shown = fakes.sentTelegramMessages().length;
   let stepStart = shown;
   for (const [index, text] of messages.entries()) {
+    if (text === nightStep) {
+      lines.push(
+        yield* letNightCome({
+          workerUrl,
+          operatorToken: secrets.OPERATOR_TOKEN,
+          ownerId,
+          conversationId: String(sampleTelegramUserId),
+        })
+      );
+      continue;
+    }
     if (text.startsWith(waitMessagePrefix)) {
       const sent = yield* waitForMessage(
         { text: text.slice(waitMessagePrefix.length), since: stepStart },

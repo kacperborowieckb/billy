@@ -529,6 +529,7 @@ const readTools = [
   "list_open_loops",
   "list_schedules",
   "list_grants",
+  "list_memory_changes",
   "start_background_job",
   "list_background_jobs",
   "message_background_job",

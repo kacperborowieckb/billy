@@ -1,10 +1,14 @@
-import { eq, max } from "drizzle-orm";
+import { eq, inArray, max, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import { receiptUndos } from "../receipt/receipt-undo-schema.ts";
 import type { MemoryCursor } from "./memory-cursor.ts";
-import { nightReviewStepStates } from "./night-review-schema.ts";
+import {
+  nightReviewChanges,
+  nightReviewStepStates,
+} from "./night-review-schema.ts";
 
 export const settleNightReviewAfterForget = Effect.fnUntraced(
   function* settleNightReviewAfterForget() {
@@ -20,5 +24,22 @@ export const settleNightReviewAfterForget = Effect.fnUntraced(
       .update(nightReviewStepStates)
       .set({ cursor })
       .where(eq(nightReviewStepStates.step, "memory"));
+  }
+);
+
+export const deleteUndoneSavesOnForget = Effect.fnUntraced(
+  function* deleteUndoneSavesOnForget() {
+    const { database } = yield* AgentStorage;
+    const undoneSaves = sql`SELECT ${nightReviewChanges.changeId} FROM ${nightReviewChanges} JOIN ${receiptUndos} ON ${receiptUndos.eventId} = ${nightReviewChanges.changeId} WHERE ${nightReviewChanges.kind} = 'save' AND ${receiptUndos.undoneAt} IS NOT NULL`;
+    const deleted = yield* database
+      .delete(nightReviewChanges)
+      .where(sql`${nightReviewChanges.changeId} IN (${undoneSaves})`)
+      .returning({ changeId: nightReviewChanges.changeId });
+    yield* database.delete(receiptUndos).where(
+      inArray(
+        receiptUndos.eventId,
+        deleted.map(({ changeId }) => changeId)
+      )
+    );
   }
 );
