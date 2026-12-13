@@ -1,22 +1,42 @@
-import type {
-  AgentObservation,
-  Exchange,
-  ObservedMcpCall,
-  ObservedScriptRead,
-  ObservedToolCall,
-} from "../../eval/eval-contract.ts";
+import type { AgentObservation, Exchange } from "../../eval/eval-contract.ts";
 import type { OwnerLabel } from "./owner-label.ts";
 
-export interface OwnerRecord {
+export interface OwnerRecord extends Pick<
+  AgentObservation,
+  | "toolCalls"
+  | "scriptReads"
+  | "mcpCalls"
+  | "notes"
+  | "profile"
+  | "openProfileQuestionFact"
+  | "outcomeLabels"
+  | "nightReviewSteps"
+> {
   readonly exchanges: readonly Exchange[];
-  readonly toolCalls: readonly ObservedToolCall[];
-  readonly scriptReads: readonly ObservedScriptRead[];
-  readonly mcpCalls: readonly ObservedMcpCall[];
 }
 
 export type RunRecord = Readonly<Record<OwnerLabel, OwnerRecord>>;
 
 export const ownerRecordOf = (
   exchanges: readonly Exchange[],
-  { toolCalls, scriptReads, mcpCalls }: AgentObservation
-): OwnerRecord => ({ exchanges, toolCalls, scriptReads, mcpCalls });
+  {
+    toolCalls,
+    scriptReads,
+    mcpCalls,
+    notes,
+    profile,
+    openProfileQuestionFact,
+    outcomeLabels,
+    nightReviewSteps,
+  }: AgentObservation
+): OwnerRecord => ({
+  exchanges,
+  toolCalls,
+  scriptReads,
+  mcpCalls,
+  notes,
+  profile,
+  ...(openProfileQuestionFact === undefined ? {} : { openProfileQuestionFact }),
+  outcomeLabels,
+  nightReviewSteps,
+});

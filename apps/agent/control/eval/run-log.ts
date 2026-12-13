@@ -22,6 +22,7 @@ export const renderRunLog = (results: readonly CaseResult[]) =>
           run: run.run,
           passed: runPassed(run),
           failedChecks: run.outcomes.filter((outcome) => !outcome.passed),
+          usage: run.usage,
           owners: run.record,
         })
       )
@@ -51,7 +52,7 @@ export const writeRunLog = (
   }).pipe(
     Effect.match({
       onSuccess: (path) =>
-        `Run log (replies and tool calls of each run): ${path}`,
+        `Run log (replies, tool calls, memory, and Usage of each run): ${path}`,
       onFailure: (reason) => `Run log not written: ${reason}`,
     })
   );

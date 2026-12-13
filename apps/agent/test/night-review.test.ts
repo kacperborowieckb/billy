@@ -430,6 +430,46 @@ describe("a night that fails", { timeout: 60_000 }, () => {
     ]);
     expect(await noteTexts(ownerId)).toEqual(["The cat is Tom"]);
   });
+
+  it.each([
+    {
+      name: "reasoning before it",
+      userId: 955_051,
+      before: 'm1 names the dog {"kind":"save"} as a fact, so I keep it.\n\n',
+      after: "",
+    },
+    {
+      name: "a code fence around it",
+      userId: 955_052,
+      before: "```json\n",
+      after: "\n```",
+    },
+  ])(
+    "applies the answer object with $name",
+    async ({ userId, before, after }) => {
+      const ownerId = await ownerInWarsaw(userId);
+      await says(userId, "My dog is Rex");
+      const answer = JSON.stringify({ changes: [save("The dog is Rex")] });
+      scriptMemoryReview([{ text: `${before}${answer}${after}` }]);
+
+      await night(ownerId);
+
+      expect(await noteTexts(ownerId)).toEqual(["The dog is Rex"]);
+    }
+  );
+
+  it("fails an answer that takes its object back", async () => {
+    const userId = 955_053;
+    const ownerId = await ownerInWarsaw(userId);
+    await says(userId, "My dog is Rex");
+    const answer = JSON.stringify({ changes: [save("The dog is Rex")] });
+    scriptMemoryReview([
+      { text: `${answer}\nOn a second look, keep nothing.` },
+    ]);
+
+    expect(await night(ownerId)).toMatchObject({ step: { result: "failed" } });
+    expect(await noteTexts(ownerId)).toEqual([]);
+  });
 });
 
 describe("an Owner message during a night", { timeout: 60_000 }, () => {

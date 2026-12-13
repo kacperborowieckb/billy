@@ -357,6 +357,16 @@ describe("an Outcome Label step that fails", { timeout: 60_000 }, () => {
     expect(fakeOutcomeReviewModel.doGenerateCalls).toHaveLength(calls);
   });
 
+  it("reads the label that ends an answer with reasoning before it", async () => {
+    const ownerId = await ownerWith(960_027, [gift]);
+    const answer = JSON.stringify(labelled("p1", "useful"));
+    scriptOutcomeReview([{ text: `The Owner thanks Billy.\n\n${answer}` }]);
+
+    await night(ownerId);
+
+    expect(await labelsOf(ownerId)).toEqual(["useful"]);
+  });
+
   it("writes no label when the call for one of the messages fails", async () => {
     const ownerId = await ownerWith(960_026, [gift, brief]);
     const cursor = await cursorOf(ownerId);
