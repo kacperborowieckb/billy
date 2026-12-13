@@ -4,6 +4,7 @@ import { targetArguments } from "../approval/deciding-values.ts";
 import { reverseServiceChange } from "../mcp/mcp-service-undo.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { listMemoryChangesToolName } from "../night-review/list-memory-changes-tool-name.ts";
 import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
@@ -31,7 +32,7 @@ import type { UndoLabelServices } from "./undo-target-label.ts";
 
 export const undoReceiptItemToolName = "undo_receipt_item";
 
-export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context. Never guess an id.`;
+export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context, or an undoItemId of ${listMemoryChangesToolName}. Never guess an id.`;
 
 export const alreadyUndoneMessage =
   "This Receipt item was already undone, so nothing was put back. Tell the Owner that it is already undone.";
@@ -46,8 +47,7 @@ const UndoInput = Schema.Struct({
   itemId: Schema.String.pipe(
     Schema.check(Schema.isPattern(/\S/u)),
     Schema.annotate({
-      description:
-        "The id of the change to undo, from the list of changes that can be undone in the Turn context.",
+      description: `The id of the change to undo, from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${listMemoryChangesToolName} gave.`,
     })
   ),
 });
@@ -329,13 +329,12 @@ export const undoReceiptItemTool = (
           onNone: () => "Undo a change",
           onSome: ({ inverse }) => undoApprovalSummaryOf(inverse),
         }),
-      description:
-        'Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". The undo waits for a tap of the Owner. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.',
+      description: `Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${listMemoryChangesToolName} gave. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". The undo waits for a tap of the Owner. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. Say that it is undone only after it succeeded.`,
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,
       work: Effect.fnUntraced(function* undoEffect({ itemId, recorded }) {
-        if (Option.isNone(recorded) || !recorded.value.listed) {
+        if (Option.isNone(recorded) || !recorded.value.offered) {
           return yield* new ToolFailed({ message: unknownReceiptItemMessage });
         }
         if (recorded.value.undone) {

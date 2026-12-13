@@ -25,6 +25,7 @@ export const MemoryReviewRequestSchema = Schema.Struct({
   ownerMessages: Schema.Array(ReviewedMessageSchema),
   notes: Schema.Array(ReviewedNoteSchema),
   profileFacts: Schema.Array(ReviewedProfileFactSchema),
+  undoneFacts: Schema.Array(Schema.String),
 });
 
 export type MemoryReviewRequest = typeof MemoryReviewRequestSchema.Type;

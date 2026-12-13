@@ -2,7 +2,7 @@
 
 The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
-[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part. Each change of the Night Review already stores its inverse. No tool lists these items yet, and the Turn Context Block leaves them out.
+[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part. The undo of a change of the Night Review is built ([Changes of the Night Review](#changes-of-the-night-review)).
 
 ## Terms
 
@@ -231,6 +231,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - The listed line names only the kind of the change, for example "Done: 1 change to Quiet Hours", and no label. The listed line of a cancel names only the kind and the time, for example "Reminder cancelled, Thu 10:00", and never the text of the Reminder.
 - The listed line of a `saved` change is its `saved` line without the label. Code joins the lines of one `learn_style` call with "; ".
 - The item id is `u` and the counter, for example `u12`.
+- A change of the [Night Review](schedules-and-proactivity.md#night-review) belongs to no Turn and no tool call, so it is never marked as listed. Its row has the change id as the Event id and the fixed call id `night-review`.
 
 ### The Turn Context Block
 
@@ -240,6 +241,18 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
   - The items of that Turn that can still be undone come first in the list, and a line says that an undo of "that" means these items.
   - When that Turn held items that can no longer be undone, a line tells the model not to undo another item and to say that it cannot be undone.
 - The section tells the model to ask which change the Owner means when more than one line fits.
+
+### Changes of the Night Review
+
+The Owner gets no line about a change of the Night Review, but can ask for the changes and undo one, also days later.
+
+- **The list.** The `Read` tool `list_memory_changes` (`night-review/list-memory-changes-tool.ts`) lists the changes, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
+- **Each entry** has the local date and time, what changed, the label of the item ([Targets](#targets)), the reason, the Note ids, the undo item id, and the undo state: `can_be_undone`, `undone`, or `changed_since`. Code checks the state with the same test as the undo. An undone change stays in the list.
+- **General.** The list reads `night_review_changes` with the stored inverse of each change. A new kind of change needs only its words in `night-review/memory-change-words.ts`. The label comes from the inverse.
+- **The undo** is `undo_receipt_item` with the id from the list, with its usual one tap and its usual [refusals](#refusals).
+- The short list of the Turn Context Block leaves these changes out, so "undo that" still means the last change in the chat.
+- **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step).
+- After a Forget, the list holds no id and no text of the forgotten item ([storage-and-forget.md](storage-and-forget.md)).
 
 ### The undo tool
 
@@ -253,7 +266,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 Code refuses, with a reason for the model, and changes nothing:
 
-- The id is unknown, or its item is not listed.
+- The id is unknown, or its item is not listed and is no change of the Night Review.
 - The item was already undone.
 - The state changed after the change:
   - A Schedule changed when it is no longer in the state that the change left, when its `changedAt` time is not the stored one, or when its next due time has passed. So a Schedule that fired is refused.

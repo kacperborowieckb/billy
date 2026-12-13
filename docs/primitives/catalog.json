@@ -1520,17 +1520,22 @@
         "The memory step reads only owner content, saves facts that the Owner said and Billy missed, and asks about a Profile fact that the Owner contradicted.",
         "The outcomes step (Model Task outcome_review) gives each sent Proactive Message one Outcome Label (useful, not_useful, or unclear) after its response window ended. Each message has a call of its own, so its text can change at most its own label, and makeProactiveLabels stores the label and the kind of the message next to the Outcome.",
         "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no onboarding question asks it once, and it goes away with its fact.",
+        "list_memory_changes is the Read tool of the main Conversation that lists the changes of every kind, newest first and in pages, with the date, the change, the reason, the undo item id, and the undo state; a new kind of change needs only its words in memory-change-words.ts. undo_receipt_item undoes a change by that id.",
+        "NightReviewStore.undoneChanges gives the undone changes of a kind, so that the check of the kind does not make one again.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
         "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text."
       ],
       "roots": [
         "apps/agent/src/night-review",
         "apps/agent/control/fake-memory-review.ts",
+        "apps/agent/control/fake-memory-changes.ts",
+        "apps/agent/control/night-step.ts",
         "apps/agent/control/fake-outcome-review.ts"
       ],
       "docs": [
         "docs/decisions/0114-night-review.md",
-        "docs/areas/schedules-and-proactivity.md"
+        "docs/areas/schedules-and-proactivity.md",
+        "docs/areas/receipts-and-undo.md"
       ]
     }
   ]

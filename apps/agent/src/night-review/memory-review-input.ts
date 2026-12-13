@@ -21,6 +21,7 @@ import type {
   MemoryReviewRequest,
   ReviewedMessage,
 } from "./memory-review-request.ts";
+import { undoneFacts } from "./undone-facts.ts";
 
 export interface MessageRange {
   readonly after: number;
@@ -161,6 +162,9 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
         id,
         text: redact(text),
       })),
+      undoneFacts: (yield* undoneFacts)
+        .slice(0, maxSearchLimit)
+        .map(({ text }) => redact(text)),
     },
     memory: { messages, profileFacts: factsById },
     lastMessage,

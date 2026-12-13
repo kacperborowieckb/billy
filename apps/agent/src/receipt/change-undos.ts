@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -6,6 +6,8 @@ import { journalEntries } from "../personal-agent/storage-schema.ts";
 import { receiptUndos } from "./receipt-undo-schema.ts";
 import { UndoInverseJsonSchema } from "./undo-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
+
+export const nightReviewUndoCallId = "night-review";
 
 export const receiptItemIdOf = (sequence: number) => `u${sequence}`;
 
@@ -28,7 +30,7 @@ export interface RecordedUndo extends UndoableItem {
   readonly itemSequence: number;
   readonly inverse: UndoInverse;
   readonly undone: boolean;
-  readonly listed: boolean;
+  readonly offered: boolean;
   readonly eventId: string;
   readonly recordedAt: string;
 }
@@ -87,12 +89,14 @@ const toItem = ({
   ownerLine: ownerLine ?? "",
 });
 
-const toRecorded = (row: typeof receiptUndos.$inferSelect): RecordedUndo => ({
+export const toRecorded = (
+  row: typeof receiptUndos.$inferSelect
+): RecordedUndo => ({
   ...toItem(row),
   itemSequence: row.sequence,
   inverse: decodeInverse(row.inverse),
   undone: row.undoneAt !== null,
-  listed: row.listed,
+  offered: row.listed || row.toolCallId === nightReviewUndoCallId,
   eventId: row.eventId,
   recordedAt: row.recordedAt,
 });
@@ -161,6 +165,13 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .orderBy(desc(receiptUndos.sequence));
     return rows.map(toRecorded);
   });
+
+  const everyUndone = database
+    .select()
+    .from(receiptUndos)
+    .where(isNotNull(receiptUndos.undoneAt))
+    .orderBy(desc(receiptUndos.undoneAt), desc(receiptUndos.sequence))
+    .pipe(Effect.map((rows) => rows.map(toRecorded)));
 
   const openItemsOfCalls = (eventId: string, callIds: readonly string[]) =>
     database
@@ -233,6 +244,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
     list,
     record,
     undoablePage,
+    everyUndone,
     undoableOfReplyTo,
     openItemsOfCalls,
     find,

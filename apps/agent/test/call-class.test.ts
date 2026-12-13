@@ -37,6 +37,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   list_open_loops: [row("Read")],
   list_schedules: [row("Read")],
   list_grants: [row("Read")],
+  list_memory_changes: [row("Read")],
   ask_for_grant: [row("AlwaysAsk", { connection: "a", tool: "b", bounds: {} })],
   start_background_job: [row("Read")],
   list_background_jobs: [row("Read")],

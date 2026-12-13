@@ -28,6 +28,10 @@ import {
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, isFakeKeepMessage } from "./fake-keep.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
+import {
+  fakeMemoryChangesMessage,
+  isFakeMemoryChangesRequest,
+} from "./fake-memory-changes.ts";
 import { fakeMuteMessage, isFakeMuteMessage } from "./fake-mute.ts";
 import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
 import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
@@ -201,6 +205,7 @@ const isFakeCancelOrUndo = (ownerText: string) =>
   ownerText.startsWith(fakeCancelReminderPrefix) ||
   ownerText.startsWith(fakeEditReminderPrefix) ||
   isFakeUndoRequest(ownerText) ||
+  isFakeMemoryChangesRequest(ownerText) ||
   isFakeListGrantsRequest(ownerText);
 
 const fakeCancelOrUndoMessage = (
@@ -210,6 +215,9 @@ const fakeCancelOrUndoMessage = (
 ) => {
   if (ownerText.startsWith(fakeEditReminderPrefix)) {
     return fakeEditReminderMessage(ownerText, toolResult);
+  }
+  if (isFakeMemoryChangesRequest(ownerText)) {
+    return fakeMemoryChangesMessage(ownerText, toolResult, systemText);
   }
   if (isFakeListGrantsRequest(ownerText)) {
     return fakeListGrantsMessage(toolResult);

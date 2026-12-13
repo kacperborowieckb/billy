@@ -1,0 +1,91 @@
+import { DateTime, Effect, Option, Schema } from "effect";
+
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
+import type { ServiceToolPins } from "../receipt/undo-inverse-state.ts";
+import { undoTargetLabelOf } from "../receipt/undo-target-label.ts";
+import type { UndoLabelServices } from "../receipt/undo-target-label.ts";
+import { localTimeOf } from "../time/local-time.ts";
+import { listMemoryChangesToolName } from "./list-memory-changes-tool-name.ts";
+import { memoryChangeWords } from "./memory-change-words.ts";
+import type {
+  NightReviewStore,
+  StoredNightReviewChange,
+} from "./night-review-store.ts";
+
+export const memoryChangesNotListedMessage =
+  "The changes could not be listed. Tell the Owner that you could not look at what changed in your memory.";
+
+export const memoryChangesPerPage = 10;
+
+export interface ListMemoryChangesServices
+  extends RecordedToolServices, UndoLabelServices, ServiceToolPins {
+  readonly nightReview: NightReviewStore["Service"];
+}
+
+const ListMemoryChangesInput = Schema.Struct({
+  offset: Schema.optionalKey(
+    Schema.Int.pipe(
+      Schema.check(Schema.isGreaterThanOrEqualTo(0)),
+      Schema.annotate({
+        description: `How many of the newest changes to skip. The default is 0. Use the number of changes that you already have to get the next page of ${memoryChangesPerPage}.`,
+      })
+    )
+  ),
+});
+
+const undoStateOf = (
+  services: ListMemoryChangesServices,
+  { undo }: StoredNightReviewChange
+) =>
+  undo.undone
+    ? Effect.succeed("undone" as const)
+    : isInverseStillValid(services, undo.inverse).pipe(
+        Effect.map((valid) =>
+          valid ? ("can_be_undone" as const) : ("changed_since" as const)
+        )
+      );
+
+const listedChange = Effect.fnUntraced(function* listedChange(
+  services: ListMemoryChangesServices,
+  timeZone: DateTime.TimeZone,
+  stored: StoredNightReviewChange
+) {
+  const { change, reason } = memoryChangeWords[stored.kind];
+  return {
+    undoItemId: stored.undo.itemId,
+    changedAt: localTimeOf(DateTime.makeUnsafe(stored.recordedAt), timeZone),
+    change,
+    about: (yield* undoTargetLabelOf(services, stored.undo.inverse)) ?? null,
+    reason,
+    noteIds: stored.noteIds,
+    undo: yield* undoStateOf(services, stored),
+  };
+});
+
+export const listMemoryChangesTool = (services: ListMemoryChangesServices) =>
+  recordedTool(services, {
+    name: listMemoryChangesToolName,
+    description: `List what you changed in your memory by yourself at night, newest first: the date, what changed, the reason, and the id for an undo. Call it when the Owner asks what you changed in your memory, or wants to undo such a change. Returns ${memoryChangesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. The undo field says if a change can still be undone, is already undone, or cannot be undone because the item changed since. An empty list means that you changed nothing by yourself.`,
+    inputSchema: ListMemoryChangesInput,
+    callClass: "Read",
+    failureMessage: memoryChangesNotListedMessage,
+    work: Effect.fnUntraced(function* listMemoryChangesEffect({ offset = 0 }) {
+      const { changes, total } = yield* services.nightReview.changesPage({
+        offset,
+        limit: memoryChangesPerPage,
+      });
+      const timeZone = Option.getOrElse(yield* services.ownerTimeZone, () =>
+        DateTime.zoneMakeOffset(0)
+      );
+      const next = offset + changes.length;
+      return {
+        changes: yield* Effect.forEach(changes, (stored) =>
+          listedChange(services, timeZone, stored)
+        ),
+        changeCount: total,
+        nextOffset: changes.length > 0 && next < total ? next : null,
+      };
+    }),
+  });

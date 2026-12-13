@@ -7,6 +7,7 @@ import { Profile } from "../profile/profile.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { MadeChange, MemoryInReview } from "./memory-change-check.ts";
 import type { SaveFact } from "./save-fact-change.ts";
+import { isUndoneFact } from "./undone-facts.ts";
 
 const isAlreadyKept = Effect.fnUntraced(function* isAlreadyKept(fact: string) {
   const notes = yield* Notes;
@@ -29,7 +30,8 @@ export const saveFact = Effect.fnUntraced(function* saveFact(
     message === undefined ||
     fact === "" ||
     holdsOperatorSecret(redactor, fact) ||
-    (yield* isAlreadyKept(fact))
+    (yield* isAlreadyKept(fact)) ||
+    (yield* isUndoneFact(fact, message))
   ) {
     return Option.none<MadeChange>();
   }
