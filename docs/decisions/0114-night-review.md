@@ -65,7 +65,7 @@ It follows these records:
 - An `untrusted` Note never enters this call, and the call never changes one.
 - **Output.** At most `maxUnaskedChangesPerRun` changes of each kind:
   - `replace`: an old Note and the Note that stands for it. Allowed when the second Note already holds everything that is still true in the first one. The model writes no merged text. A partial overlap is no change (chosen in #952).
-  - `close`: an Open Loop, the reason `done` or `dropped`, and the Owner message that says so. No activity for a long time is never a reason.
+  - `close`: an Open Loop, the reason `done` or `dropped`, and the Owner message that says so. No activity for a long time is never a reason. The message must be newer than the last change of the Note, and the run does not close an Open Loop again after an undo of its close (chosen in [#958](https://github.com/kacperborowieckb/billy/issues/958)).
   - `save`: a short fact and the Owner message that holds it.
   - `ask`: one Profile fact that an Owner message contradicts.
 - **Checks.** Code checks each change: every id was in the input, the named message was in the input, and the state is still the one that the model read. One failed check drops that change only. An entry of the list that does not decode, or that has an unknown kind, is a failed check too (chosen in [#959](https://github.com/kacperborowieckb/billy/issues/959): else each new kind makes it more likely that one malformed entry loses the changes of a whole night).
@@ -89,7 +89,7 @@ It follows these records:
 
 ### 6. What the Owner sees
 
-- **The Brief.** Code adds one line for the Open Loops that the run closed since the last sent Brief, with the Undo button of a Receipt line. The line stays due until a Brief is sent. The other changes give no line.
+- **The Brief.** Code adds one line for the Open Loops that the run closed since the last sent Brief, with the Undo button of a Receipt line. The line stays due until a Brief is sent. The other changes give no line. Several closes share the line, with one button each. An unconfirmed send leaves the line due (chosen in [#958](https://github.com/kacperborowieckb/billy/issues/958): a second line is better than a close that the Owner never sees).
 - With no active Brief, the run closes no Open Loop, because the Owner would not see it (chosen in #952).
 - **On request.** A `Read` tool of the main Conversation lists the changes of the Night Review, newest first, with the date, what changed, the reason, and the undo item id. The same tool lists the Follow-up Habits with their numbers.
 - **Undo.** Each change stores an inverse in the transaction of the change, with the same state check as each other undo. A replace gets a new inverse that clears the reference and removes only the links that the replace added. An undo in words keeps its rule of one tap.

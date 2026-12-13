@@ -15,7 +15,9 @@ import type { Delivery } from "../src/channels/channel.ts";
 import { Channels } from "../src/channels/channels.ts";
 import { Journal, JournalRecordSchema } from "../src/journal/journal.ts";
 import type { JournalEntry, JournalRecord } from "../src/journal/journal.ts";
+import type { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import type { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import type { StoredFormLimits } from "../src/personal-agent/conversation-stubs.ts";
 import type { Conversation } from "../src/personal-agent/conversation.ts";
 import { noOwnerConversationReason } from "../src/personal-agent/delivery-send.ts";
@@ -279,6 +281,7 @@ const inAgent = async <A, E>(
   effect: Effect.Effect<
     A,
     E,
+    | AgentStorage
     | BackgroundJobs
     | ChangeUndos
     | Channel
@@ -287,6 +290,7 @@ const inAgent = async <A, E>(
     | Grants
     | Inbox
     | Journal
+    | Notes
     | OperatorMetrics
     | Outbox
     | OwnerChannelConversation

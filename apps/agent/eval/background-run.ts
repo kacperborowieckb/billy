@@ -10,6 +10,7 @@ import type {
 } from "./eval-contract.ts";
 import { seedEventId } from "./owner-state.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
+import { ensureSeededBrief } from "./seeded-brief.ts";
 
 const followedOpenLoops = 20;
 
@@ -55,6 +56,9 @@ export const startBackgroundRun = Effect.fnUntraced(
     const followUp = run === "follow_up";
     if (followUp) {
       yield* moveQuietHoursAwayFromNow(seedEventId);
+    }
+    if (run === "night_review") {
+      yield* ensureSeededBrief(seedEventId);
     }
     const dueAt = yield* DateTime.now;
     const { schedule } = yield* schedules.set({

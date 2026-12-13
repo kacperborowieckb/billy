@@ -260,6 +260,7 @@ export interface WriteBack {
   readonly tools: AgentTools;
   readonly proposedApprovalLines: readonly string[];
   readonly receipt: Option.Option<Receipt>;
+  readonly codeLines: readonly string[];
 }
 
 export const writeBackMessageOf = ({
@@ -269,11 +270,13 @@ export const writeBackMessageOf = ({
   tools,
   proposedApprovalLines,
   receipt,
+  codeLines,
 }: WriteBack): ModelMessage => ({
   role: "assistant",
   content: [
     `${markerText(marker)} ${text}`,
     ...runLineOf(tools, steps, proposedApprovalLines),
     ...Option.toArray(receipt).map(receiptTextForModel),
+    ...codeLines,
   ].join("\n"),
 });

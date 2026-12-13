@@ -238,7 +238,7 @@ Accepted in [decision 0114](../decisions/0114-night-review.md), which holds the 
 | The nightly run and saved facts | [#955](https://github.com/kacperborowieckb/billy/issues/955) | This doc | Built |
 | The list of changes and its undo | [#956](https://github.com/kacperborowieckb/billy/issues/956) | [receipts-and-undo.md](receipts-and-undo.md#changes-of-the-night-review) | Built |
 | Replace duplicate and outdated Notes | [#957](https://github.com/kacperborowieckb/billy/issues/957) | This doc | Built |
-| Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md) | Not built |
+| Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md#the-line-in-the-brief) | Built |
 | One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Built |
 | Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Built |
 | Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md), [receipts-and-undo.md](receipts-and-undo.md#changes-of-the-night-review) | Built |
@@ -259,10 +259,10 @@ The code is in `apps/agent/src/night-review`. `runNightReview` is its interface.
 
 ### The memory step
 
-- **Input.** Only records with the Trust Level `owner`: the own-words messages of the Owner after the cursor whose Event is done, the text before the answering Turn when its row is `owner`, the Profile facts, the Notes that the same Turn captured, Notes that code finds by a search for the words of each message, and the [Notes to compare](#the-notes-to-compare). A forward, a message with an `untrusted` File, a tool result, an `untrusted` reply, and an `untrusted` Note never enter the request. The request also holds the texts of the newest facts that the Owner undid (at most 20). Code gives short ids (`m1`, `n1`, `p1`) to the messages, the Notes, and the Profile facts.
-- **Batch.** One batch holds messages up to `compactionHistoryTokenLimit` tokens by the estimate of Compaction, with the replies and the Notes that they bring. It always holds at least one message. The messages after the batch wait for the next night. The Notes to compare get the tokens that are left.
-- **Answer.** A list of changes. Three kinds are built: `save`, a fact and the id of the message that holds it; `ask`, the id of a Profile fact and the id of the message that contradicts it; and `replace`, the id of a Note and the id of the Note that stands for it. An answer that is not JSON with a list of changes fails the step. Code decodes each entry of the list alone, so a malformed entry or an unknown kind drops only that entry.
-- **Checks.** Code checks each change alone and drops only the one that fails. A `save` needs a message of the batch, a text that is not empty and holds no Operator secret, and no Note or Profile entry with the same normalized text. The checks of a `replace` are in [The Notes to compare](#the-notes-to-compare). At most `maxUnaskedChangesPerRun` (3) changes of each kind are applied.
+- **Input.** Only records with the Trust Level `owner`: the own-words messages of the Owner after the cursor whose Event is done, the text before the answering Turn when its row is `owner`, the Profile facts, the open Open Loops, the Notes that the same Turn captured, Notes that code finds by a search for the words of each message, and the [Notes to compare](#the-notes-to-compare). A forward, a message with an `untrusted` File, a tool result, an `untrusted` reply, and an `untrusted` Note, also one with an open Open Loop, never enter the request. The request also holds the texts of the newest facts that the Owner undid (at most 20). Code gives short ids (`m1`, `n1`, `o1`, `p1`) to the messages, the Notes, the Open Loops, and the Profile facts.
+- **Batch.** One batch holds messages up to `compactionHistoryTokenLimit` tokens by the estimate of Compaction, with the replies and the Notes that they bring. The texts of the Open Loops count too. It always holds at least one message. The messages after the batch wait for the next night. The Notes to compare get the tokens that are left.
+- **Answer.** A list of changes. Four kinds are built: `save`, a fact and the id of the message that holds it; `close`, the id of an Open Loop, the reason `done` or `dropped`, and the id of the message that says so; `ask`, the id of a Profile fact and the id of the message that contradicts it; and `replace`, the id of a Note and the id of the Note that stands for it. An answer that is not JSON with a list of changes fails the step. Code decodes each entry of the list alone, so a malformed entry or an unknown kind drops only that entry.
+- **Checks.** Code checks each change alone and drops only the one that fails. A `save` needs a message of the batch, a text that is not empty and holds no Operator secret, and no Note or Profile entry with the same normalized text. The checks of a `close` are in [The close of an Open Loop](#the-close-of-an-open-loop). The checks of a `replace` are in [The Notes to compare](#the-notes-to-compare). At most `maxUnaskedChangesPerRun` (3) changes of each kind are applied.
 - **A saved fact** is an `owner` Note. Its source is the Channel message that says it and the Event of the Turn that answered it, as for `capture_note`. It has no Open Loop and no Schedule. Its inverse is stored with the change id, and the short list of newest undo items does not show it. The Owner can ask for the list of changes and undo one ([receipts-and-undo.md](receipts-and-undo.md#changes-of-the-night-review)).
 - **An undone change is not made again.** `NightReviewStore.undoneChanges` gives the undone changes of a kind with their Note ids and their message, and the check of the kind compares them with the new change. Code drops a `save` whose message is the source of an undone save, whose Turn made a Note or a Profile fact that the Owner undid, or whose normalized text is the text of an undone Note or Profile fact. So another missed fact of the same message is not saved either. The same fact in other words from another message depends on the model, which gets the undone facts in its request. Code drops a `replace` of two Notes when the Owner undid a replace of the same two Notes, in either direction.
 - **First run.** The migration sets the message cursor to the newest message at the deploy, so code reads no older chat. The Note cursor is empty, so code starts at the oldest Note.
@@ -279,6 +279,25 @@ A run marks a Note as a [Replaced Note](conversation-and-turns.md#replaced-notes
 - **Checks.** Code drops a `replace` when the two Notes are no pair of the request, when one of them changed after the model read it, when the Owner undid a replace of the two, or when `Notes.replace` refuses it, for example for an open Open Loop or an active Schedule.
 - **A full night.** When a run made `maxUnaskedChangesPerRun` (3) replaces, the Note cursor stays, because the batch can hold more duplicates. The next night reads the same range with no Replaced Note in it. Each such night hides 3 Notes, so this ends.
 - **After 3 failed nights** the cursor passes the Notes of the failed input, as for the messages.
+
+### The close of an Open Loop
+
+The run closes an Open Loop when an Owner message says that it is done or dropped. The module is `night-review/close-loop.ts`.
+
+- **The reason.** Each close names the Owner message and the reason `done` or `dropped`. No activity for a long time is never a reason. The instructions refuse a matter that is almost done, done in part, or only thought about.
+- **"Yes, done".** A short answer counts when the question of Billy stands before it in the request. Only an `owner` row brings that text. The text of an `untrusted` row is not in the request, so the model cannot know what the answer is about.
+- **Input.** All open Open Loops of `owner` Notes, with the text, the kind, and the local due time. An Open Loop that the Owner opened again with an undo of a night close is not in the request, so the run never closes it again. The chat still can.
+- **No active Brief, no close.** Then the request holds no Open Loop. Code checks the Brief again when it applies the change.
+- **Checks.** The message must be in the batch, the Open Loop in the request, and the Note unchanged since code read it. The message must also be newer than the last change of the Note, so an old message never closes an Open Loop that changed or opened again later.
+- **The write** is the same `closeOpenLoop` as in the chat, with the same Journal Entry and the same inverse.
+
+#### The line in the Brief
+
+- Code adds one line under the text of the next Brief for all closes since the last sent Brief, for example `Closed Open Loop, because you said so: "Send the report"`, with one Undo button for each close ([receipts-and-undo.md](receipts-and-undo.md#the-line-in-the-brief)). The model does not write it. The Run block gives it only the count.
+- **Once.** A close stores the Event id of the Brief that carries it (`brief_event_id`), and the time when that Brief was sent (`shown_at`), also after a reset that follows the send. A Brief that fails, or that a limit stops, leaves the line due. An unconfirmed send leaves it due too, so the Owner can see the line twice but never zero times.
+- When the model writes no text for the Brief, the message is the line alone.
+- A close whose Open Loop is open again before the Brief gives no line. With no close, the Brief has no line.
+- The Write-back of the Brief names the Note ids and the undo item ids of the line, with no Note text.
 
 ### The Profile question
 

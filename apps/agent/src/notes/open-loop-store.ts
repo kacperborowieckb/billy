@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -72,7 +72,7 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
   const { ownNote, changeNote } = yield* makeNoteRows(ownerId);
-  const { recalledRows, recalledRowsOf, countRecalled } =
+  const { recalledRows, recalledRowsOf, countRecalled, storedRowOf } =
     yield* makeNoteReads(ownerId);
 
   const journalOpenLoopChange = (
@@ -192,6 +192,19 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
       }))
     );
 
+  const everyOpenLoop = recalledRows(isOpenLoopOpen)
+    .orderBy(...dueFirst)
+    .pipe(Effect.map((rows) => rows.map(toNote)));
+
+  const closedOpenLoopText = (noteId: string) =>
+    storedRowOf(noteId).pipe(
+      Effect.map((row) =>
+        row?.openLoopState === "closed"
+          ? Option.some(row.text)
+          : Option.none<string>()
+      )
+    );
+
   const openLoopsAmong = (noteIds: readonly string[]) =>
     noteIds.length === 0
       ? Effect.succeed<readonly Note[]>([])
@@ -206,6 +219,8 @@ export const makeOpenLoopStore = Effect.fnUntraced(function* makeOpenLoopStore(
     reopenOpenLoop,
     isUnchangedSinceClose,
     listOpenLoops,
+    everyOpenLoop,
+    closedOpenLoopText,
     openLoopsAmong,
   };
 });

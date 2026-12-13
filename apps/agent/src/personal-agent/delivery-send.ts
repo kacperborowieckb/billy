@@ -20,6 +20,7 @@ import type {
 import { isSettledOffer, textWithUndoneLines } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { Journal } from "../journal/journal.ts";
+import { briefClosesLineOf } from "../night-review/brief-closes.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { messageWithReceipt } from "../receipt/receipt.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
@@ -149,6 +150,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const grantList = grantListOfSteps(
     yield* progress.completedFor(event.eventId)
   );
+  const closesLine = yield* briefClosesLineOf(event.eventId);
 
   yield* journal.append({
     _tag: "ReplyPlanned",
@@ -167,6 +169,10 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const offers = yield* Effect.forEach(
     [
       ...(yield* undoOffersOf(event.eventId, receipt)),
+      ...Option.match(closesLine, {
+        onNone: () => [],
+        onSome: ({ offers: closeOffers }) => closeOffers,
+      }),
       ...(yield* jobStopOffersOf(event.eventId)),
       ...(yield* watchStopOffersOf(event)),
       ...Option.match(grantList, {
@@ -178,6 +184,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   );
   const sentText = [
     messageWithReceipt(text, receipt).trimEnd(),
+    ...Option.toArray(closesLine).map(({ line }) => line),
     ...Option.toArray(grantList).map(({ lines }) => lines),
   ]
     .filter((part) => part !== "")

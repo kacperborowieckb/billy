@@ -5,6 +5,10 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { briefCoachingFor } from "../coaching/coaching-plan.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { briefCoachingSection } from "../coaching/coaching-words.ts";
+import {
+  briefClosesSection,
+  planClosesForBrief,
+} from "../night-review/brief-closes.ts";
 import { profileQuestionSection } from "../night-review/profile-question-section.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
 import {
@@ -56,6 +60,7 @@ interface ProactivePreparationInput {
   readonly merged: readonly MergedSchedule[];
   readonly followUpTopic: OnboardingTopic | undefined;
   readonly isBrief: boolean;
+  readonly closeCount: number;
 }
 
 const briefCoaching = Effect.fnUntraced(function* briefCoaching(
@@ -91,6 +96,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   merged,
   followUpTopic,
   isBrief,
+  closeCount,
 }: ProactivePreparationInput) {
   const { notes, preferences, journal } = yield* agentToolServices;
   const proactiveMessages = yield* ProactiveMessages;
@@ -129,6 +135,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
       ...(isBrief
         ? yield* briefQuestionSection(followUpTopic, event.eventId)
         : []),
+      ...briefClosesSection(closeCount),
       proactiveSection(
         inReach.filter((note) => plannedIds.includes(note.noteId)),
         timeZone,
@@ -267,6 +274,7 @@ export const runProactiveMessage = Effect.fnUntraced(
     );
     const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
     const isBrief = Option.contains(briefId, schedule.scheduleId);
+    const closeCount = isBrief ? yield* planClosesForBrief(event.eventId) : 0;
     const leadPrompt = isBrief ? briefPrompt : action.prompt;
     const costSpentBeforeUsd = yield* costSpentTodayUsd("proactive", behavior);
 
@@ -298,6 +306,7 @@ export const runProactiveMessage = Effect.fnUntraced(
           merged,
           followUpTopic,
           isBrief,
+          closeCount,
         }),
         tracesSendFailure: true,
         traceOf: (model) =>

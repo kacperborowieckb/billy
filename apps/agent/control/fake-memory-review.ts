@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import type { AskFact } from "../src/night-review/ask-fact-change.ts";
+import type { CloseLoop } from "../src/night-review/close-loop-change.ts";
 import { memoryReviewMarker } from "../src/night-review/memory-review-instructions.ts";
 import { MemoryReviewRequestSchema } from "../src/night-review/memory-review-request.ts";
 import type { ReplaceNote } from "../src/night-review/replace-note-change.ts";
@@ -12,6 +13,8 @@ type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 export const fakePassingFactPrefix = "by the way: ";
 
 export const fakeOutdatedFactPrefix = "not anymore: ";
+
+export const fakeFinishedPrefix = "already done: ";
 
 export const isFakeMemoryReviewRequest = (messages: ChatMessages) =>
   messages.some(
@@ -60,8 +63,24 @@ export const fakeMemoryReviewMessage = (messages: ChatMessages) => {
         replacedBy: note,
       }))
   );
+  const closes = request.ownerMessages
+    .filter(({ text }) => text.startsWith(fakeFinishedPrefix))
+    .flatMap(({ id, text }) =>
+      request.openLoops
+        .filter((openLoop) =>
+          openLoop.text.includes(text.slice(fakeFinishedPrefix.length))
+        )
+        .map((openLoop): CloseLoop => ({
+          kind: "close",
+          openLoop: openLoop.id,
+          reason: "done",
+          message: id,
+        }))
+    );
   return {
     role: "assistant",
-    content: JSON.stringify({ changes: [...saves, ...asks, ...replaces] }),
+    content: JSON.stringify({
+      changes: [...saves, ...closes, ...asks, ...replaces],
+    }),
   };
 };
