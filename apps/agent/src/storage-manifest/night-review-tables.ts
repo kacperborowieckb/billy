@@ -10,7 +10,7 @@ import {
 import type { StorageEntry } from "./storage-entry.ts";
 
 const stepStateReason =
-  "Inbox sequence numbers, the Event id of the last run, its result, and counts";
+  "Inbox sequence numbers, the Event id and the time of the last judged Proactive Message, the Event id of the last run, its result, and counts";
 
 export const nightReviewTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "night_review_steps", {

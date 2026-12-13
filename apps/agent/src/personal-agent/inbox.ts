@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import {
@@ -113,6 +113,9 @@ const toJoinedInboxEvent = ({
   readonly inbox_events: typeof inboxEvents.$inferSelect;
   readonly files: typeof files.$inferSelect | null;
 }) => toInboxEvent(row, file);
+
+const isOwnerMessage = (event: InboxEvent): event is OwnerMessageEvent =>
+  event._tag === "OwnerMessage";
 
 const hasOwnerPriority = (event: InboxEvent) =>
   event._tag !== "ScheduleFired" && event._tag !== "TriggerFired";
@@ -307,11 +310,26 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
           .flat()
           .map(toJoinedInboxEvent)
           .toSorted((left, right) => left.sequence - right.sequence)
-          .filter(
-            (event): event is OwnerMessageEvent => event._tag === "OwnerMessage"
-          )
+          .filter(isOwnerMessage)
       )
     );
+
+  const ownerMessagesReceivedAfter = (receivedAt: string, count: number) =>
+    withFiles()
+      .where(
+        and(
+          eq(inboxEvents.kind, "OwnerMessage"),
+          gt(inboxEvents.receivedAt, receivedAt),
+          ne(inboxEvents.text, "")
+        )
+      )
+      .orderBy(asc(inboxEvents.sequence))
+      .limit(count)
+      .pipe(
+        Effect.map((rows) =>
+          rows.map(toJoinedInboxEvent).filter(isOwnerMessage)
+        )
+      );
 
   const settle =
     (state: "done" | "failed") => (events: readonly InboxEvent[]) =>
@@ -341,6 +359,7 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
     appendTranscript,
     pending,
     ownerMessagesWithIds,
+    ownerMessagesReceivedAfter,
     ...ownWordsQueriesOf(database),
     answeredApprovalIdOf,
     dueBurstChannels,

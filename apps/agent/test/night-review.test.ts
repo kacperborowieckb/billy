@@ -1,8 +1,4 @@
-import {
-  abortAllDurableObjects,
-  env,
-  runInDurableObject,
-} from "cloudflare:test";
+import { abortAllDurableObjects, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,8 +6,6 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { nightReviewScheduleMessage } from "../src/schedule/active-schedule.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
@@ -26,8 +20,8 @@ import {
   scriptMemoryReview,
   scriptModel,
 } from "./fakes.ts";
-import type { ScriptedModelStep } from "./fakes.ts";
 import {
+  agentOf,
   conversationRow,
   execute,
   keepNote,
@@ -36,94 +30,21 @@ import {
   tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import {
+  longWait,
+  night,
+  nightComes,
+  nightSchedules,
+  says,
+  sends,
+  tracesOf,
+  turnsEnd,
+} from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const { maxUnaskedChangesPerRun, ownerDailyCostLimitUsd } =
   defaultBehaviorConfig;
-
-const longWait = { timeout: 10_000 };
-
-const agentOf = (ownerId: string) =>
-  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
-
-const says = async (
-  fromUserId: number,
-  text: string,
-  steps: readonly ScriptedModelStep[] = [{ say: "Ok." }]
-) => {
-  await sends({ fromUserId, text }, steps);
-};
-
-const sends = async (
-  message: Parameters<typeof textUpdate>[0],
-  steps: readonly ScriptedModelStep[]
-) => {
-  const replies = fakeTelegram.sent.length;
-  scriptModel(steps);
-  await telegramWebhook(textUpdate({ messageId: 5000 + replies, ...message }));
-  await vi.waitFor(
-    () => expect(fakeTelegram.sent.length).toBeGreaterThan(replies),
-    longWait
-  );
-};
-
-const pendingEvents = (ownerId: string) =>
-  rowsOf(ownerId, "SELECT event_id FROM inbox_events WHERE state = 'pending'");
-
-const turnsEnd = (ownerId: string) =>
-  vi.waitFor(
-    async () => expect(await pendingEvents(ownerId)).toEqual([]),
-    longWait
-  );
-
-const nightComes = async (ownerId: string) => {
-  await turnsEnd(ownerId);
-  await vi.waitFor(
-    async () => expect(await nightSchedules(ownerId)).toHaveLength(1),
-    longWait
-  );
-  await execute(ownerId, [
-    `UPDATE schedules SET next_due_at = '${new Date(Date.now() - 1000).toISOString()}' WHERE action = 'night_review' AND state = 'active'`,
-  ]);
-  await runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.fireDueSchedules()
-  );
-};
-
-const night = async (ownerId: string) => {
-  const before = await tracesOf(ownerId);
-  await nightComes(ownerId);
-  return vi.waitFor(async () => {
-    const traces = await tracesOf(ownerId);
-    expect(traces).toHaveLength(before.length + 1);
-    expect(await pendingEvents(ownerId)).toEqual([]);
-    return traces.at(-1);
-  }, longWait);
-};
-
-const nightSchedules = (ownerId: string) =>
-  rowsOf<{
-    schedule_id: string;
-    next_due_at: string;
-    recurrence: string;
-    recurrence_time_zone: string;
-    set_by: string;
-  }>(
-    ownerId,
-    "SELECT schedule_id, next_due_at, recurrence, recurrence_time_zone, set_by FROM schedules WHERE action = 'night_review' AND state = 'active'"
-  );
-
-const tracesOf = async (ownerId: string) => {
-  const rows = await rowsOf<{ result: string; record: string }>(
-    ownerId,
-    "SELECT result, record FROM turn_traces WHERE result LIKE 'night_review%' ORDER BY sequence"
-  );
-  return rows.map(({ result, record }) => ({
-    result,
-    step: (JSON.parse(record) as { reviewSteps: unknown[] }).reviewSteps[0],
-  }));
-};
 
 const savedNotes = (ownerId: string) =>
   rowsOf<{
@@ -266,7 +187,7 @@ describe("a night", { timeout: 60_000 }, () => {
       {
         indexes: [ownerId],
         blobs: ["night_review", "changed", "", "", expect.any(String)],
-        doubles: [1, 0, 1],
+        doubles: [1, 0, 1, 0],
       },
     ]);
     const changes = await rowsOf<{ change_id: string; kind: string }>(
@@ -398,7 +319,7 @@ describe("a night", { timeout: 60_000 }, () => {
     await night(ownerId);
     await execute(ownerId, [
       "UPDATE notes SET replaced_by_note_id = (SELECT note_id FROM notes WHERE text = 'Ana lives in Porto since May') WHERE text = 'Ana lives in Porto'",
-      `UPDATE night_review_steps SET cursor = '{"messages":0}'`,
+      `UPDATE night_review_steps SET cursor = '{"messages":0}' WHERE step = 'memory'`,
     ]);
 
     const trace = await night(ownerId);
@@ -455,7 +376,10 @@ describe("a night that fails", { timeout: 60_000 }, () => {
     expect(fakeMemoryReviewModel.doGenerateCalls).toEqual([]);
     expect(await messageCursor(ownerId)).toBe(cursor);
     expect(
-      await rowsOf(ownerId, "SELECT failed_nights FROM night_review_steps")
+      await rowsOf(
+        ownerId,
+        "SELECT failed_nights FROM night_review_steps WHERE step = 'memory'"
+      )
     ).toEqual([{ failed_nights: 0 }]);
   });
 
@@ -575,8 +499,8 @@ describe("a reset during a night", { timeout: 60_000 }, () => {
     scriptMemoryReview([{ changes: [save("The dog is Rex")] }]);
     const first = await night(ownerId);
     await execute(ownerId, [
-      "UPDATE inbox_events SET state = 'pending' WHERE event_id = (SELECT last_run_event_id FROM night_review_steps)",
-      "UPDATE schedules SET next_due_at = (SELECT due_at FROM inbox_events WHERE event_id = (SELECT last_run_event_id FROM night_review_steps)) WHERE action = 'night_review'",
+      "UPDATE inbox_events SET state = 'pending' WHERE event_id = (SELECT last_run_event_id FROM night_review_steps WHERE step = 'memory')",
+      "UPDATE schedules SET next_due_at = (SELECT due_at FROM inbox_events WHERE event_id = (SELECT last_run_event_id FROM night_review_steps WHERE step = 'memory')) WHERE action = 'night_review'",
       "INSERT INTO forget_guard (slot, forget_id, approval_id, opened_at) VALUES (0, 'test', 'test', '2026-12-01T10:00:00.000Z')",
       "DELETE FROM turn_traces WHERE result LIKE 'night_review%'",
       "DELETE FROM forget_guard",

@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
 
 import { askFact } from "./ask-fact.ts";
 import type { MemoryInReview } from "./memory-change-check.ts";
@@ -102,8 +102,9 @@ const nextMemoryBatch = Effect.fnUntraced(function* nextMemoryBatch(
     end: { messages: input.lastMessage },
     inputs,
     system: memoryReviewInstructions(run.behavior),
-    request: encodeRequest(input.request),
-    apply: (answer: string) => applyMemoryAnswer(run, input.memory, answer),
+    requests: Arr.of(encodeRequest(input.request)),
+    apply: ([answer]: Arr.NonEmptyReadonlyArray<string>) =>
+      applyMemoryAnswer(run, input.memory, answer),
   });
 });
 

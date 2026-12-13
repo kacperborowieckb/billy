@@ -31,6 +31,7 @@ const earlierRows = [
   `INSERT INTO turn_traces (sequence, owner_id, recorded_at, event_id, result, record) VALUES (7, 'owner', ${at}, 'old-message', 'model_replied', '{}')`,
   `INSERT INTO trace_request_parts (kind, task, hash, content, last_used_at) VALUES ('system', 'reply', 'hash-a', 'text', ${at})`,
   "INSERT INTO trace_request_part_uses (trace_sequence, kind, task, hash) VALUES (7, 'system', 'reply', 'hash-a')",
+  `INSERT INTO proactive_messages (event_id, sent_message_id, open_loop_ids, outcome, planned_at, sent_at, window_ends_at) VALUES ('old-brief', '1', '[]', 'ignored', ${at}, ${at}, ${at})`,
 ];
 
 const seedBefore = (storage: DurableObjectStorage) =>
@@ -72,21 +73,37 @@ describe("the Night Review migration", () => {
         `INSERT INTO turn_traces (owner_id, recorded_at, event_id, result, record) VALUES ('owner', ${at}, 'night', 'night_review_ran', '{}')`
       );
       return {
-        cursor: read("SELECT step, cursor FROM night_review_steps"),
+        cursor: read(
+          "SELECT step, cursor FROM night_review_steps ORDER BY step"
+        ),
         schedules: read("SELECT schedule_id, action FROM schedules"),
         links: read("SELECT schedule_id, note_id FROM schedule_open_loops"),
         traces: read(
           "SELECT sequence, event_id FROM turn_traces ORDER BY sequence"
         ),
         partUses: read("SELECT trace_sequence FROM trace_request_part_uses"),
+        proactive: read(
+          "SELECT event_id, outcome, outcome_label, kind FROM proactive_messages"
+        ),
         triggers: read(
-          "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('schedules', 'turn_traces') ORDER BY name"
+          "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('schedules', 'turn_traces', 'proactive_messages') ORDER BY name"
         ),
       };
     });
 
     expect(result).toEqual({
-      cursor: [{ step: "memory", cursor: '{"messages":41}' }],
+      cursor: [
+        { step: "memory", cursor: '{"messages":41}' },
+        { step: "outcomes", cursor: '{"windowEndsAt":"","eventId":""}' },
+      ],
+      proactive: [
+        {
+          event_id: "old-brief",
+          outcome: "ignored",
+          outcome_label: null,
+          kind: null,
+        },
+      ],
       schedules: [{ schedule_id: "follow-up", action: "run_prompt" }],
       links: [{ schedule_id: "follow-up", note_id: "note-a" }],
       traces: [
@@ -95,6 +112,7 @@ describe("the Night Review migration", () => {
       ],
       partUses: [{ trace_sequence: 7 }],
       triggers: [
+        { name: "file_text_read_in_proactive" },
         { name: "schedules_changed_code_prompt" },
         { name: "turn_traces_no_recent_delete" },
         { name: "turn_traces_no_update" },

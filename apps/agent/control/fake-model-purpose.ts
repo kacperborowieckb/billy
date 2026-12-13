@@ -4,6 +4,7 @@ import { isFakeExtractionRequest } from "./fake-extraction.ts";
 import { fakeJudgeModel } from "./fake-judge.ts";
 import { isFakeMemoryReviewRequest } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
+import { isFakeOutcomeReviewRequest } from "./fake-outcome-review.ts";
 import { isFakeReviewRequest } from "./fake-reviewer.ts";
 import { isFakeStyleWriterRequest } from "./fake-style-writer.ts";
 
@@ -24,6 +25,9 @@ export const purposeOf = ({
   }
   if (isFakeMemoryReviewRequest(messages)) {
     return "memory-review";
+  }
+  if (isFakeOutcomeReviewRequest(messages)) {
+    return "outcome-review";
   }
   if (model === fakeJudgeModel) {
     return "judge";

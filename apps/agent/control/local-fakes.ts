@@ -34,6 +34,7 @@ import type {
   FakeModelUsage,
 } from "./fake-model-call.ts";
 import { purposeOf } from "./fake-model-purpose.ts";
+import { fakeOutcomeReviewMessage } from "./fake-outcome-review.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
@@ -207,6 +208,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     }
     if (purpose === "memory-review") {
       return fakeMemoryReviewMessage(messages);
+    }
+    if (purpose === "outcome-review") {
+      return fakeOutcomeReviewMessage(messages);
     }
     if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");

@@ -49,6 +49,10 @@ import {
   ownerZone,
 } from "./owner-clock.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
+import {
+  observeOutcomeLabels,
+  seedProactiveMessages,
+} from "./seed-proactive-messages.ts";
 import { seedFiles, seedTrackers } from "./seed-records.ts";
 import { observeWatches } from "./watch-state.ts";
 
@@ -168,6 +172,7 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   );
   const seededTrackerEntryCount = yield* seedTrackers(request.trackers);
   yield* seedFiles(request.files);
+  yield* seedProactiveMessages(request.proactiveMessages ?? []);
   return {
     seededNoteCount: request.notes.length,
     seededProfileEntryCount: request.profile.length,
@@ -415,5 +420,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     proposals: approvals.flat(),
     ...(yield* observeBackgroundJobs),
     ...(yield* observeWatches(storedTraces)),
+    outcomeLabels: yield* observeOutcomeLabels,
   } satisfies AgentState;
 });

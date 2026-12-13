@@ -149,6 +149,7 @@ export const modelTasks = [
   "auto_review",
   "style_writer",
   "memory_review",
+  "outcome_review",
   "background_job",
   "trigger",
 ] as const;
@@ -220,6 +221,19 @@ export const proactiveOutcomes = [
   "muted",
   "ignored",
 ] as const;
+
+export const outcomeLabels = ["useful", "not_useful", "unclear"] as const;
+
+export type OutcomeLabel = (typeof outcomeLabels)[number];
+
+export const proactiveMessageKinds = [
+  "brief",
+  "follow_up",
+  "check_in",
+  "coaching",
+] as const;
+
+export type ProactiveMessageKind = (typeof proactiveMessageKinds)[number];
 
 export const proactiveHoldReasons = ["quiet_hours"] as const;
 
