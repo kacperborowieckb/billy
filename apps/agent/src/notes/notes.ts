@@ -6,7 +6,9 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes } from "../personal-agent/storage-schema.ts";
 import { makeNoteLinks, uniqueNoteIds } from "./note-links.ts";
+import { makeNoteReads } from "./note-reads.ts";
 import { makeNoteRemovals } from "./note-removals.ts";
+import { makeNoteReplacements } from "./note-replacements.ts";
 import { makeNoteRestores } from "./note-restores.ts";
 import { toNote } from "./note-row.ts";
 import { hashOfNoteText } from "./note-text-hash.ts";
@@ -80,6 +82,8 @@ const makeNotes = (ownerId: OwnerId) =>
   Effect.gen(function* makeNotesEffect() {
     const { database } = yield* AgentStorage;
     const journal = yield* Journal;
+    const { recalledRows, recalledRowsOf, recalledNoteIds } =
+      yield* makeNoteReads(ownerId);
     const { requireOwnNotes, linkedNoteIdsOf, linkedNotesOf, addLinks } =
       yield* makeNoteLinks(ownerId);
     const {
@@ -94,6 +98,8 @@ const makeNotes = (ownerId: OwnerId) =>
     const { update } = yield* makeNoteUpdates(ownerId);
     const { isUnchangedSinceEdit, restoreIfUnchanged } =
       yield* makeNoteRestores(ownerId);
+    const { replace, isUnchangedSinceReplace, recallIfUnchanged } =
+      yield* makeNoteReplacements(ownerId);
     const { captureStateOf, isUnchangedSinceCapture, removeIfUnchanged } =
       yield* makeNoteRemovals(ownerId);
 
@@ -191,6 +197,19 @@ const makeNotes = (ownerId: OwnerId) =>
       return yield* linkedNotesOf(noteId, offset);
     });
 
+    const byIds = Effect.fnUntraced(function* byIds(
+      noteIds: readonly string[]
+    ) {
+      if (noteIds.length === 0) {
+        return [];
+      }
+      const rows = yield* recalledRowsOf(noteIds);
+      return noteIds.flatMap((noteId) => {
+        const row = rows.find((candidate) => candidate.noteId === noteId);
+        return row === undefined ? [] : [toNote(row)];
+      });
+    });
+
     const search = Effect.fnUntraced(function* search({
       query,
       limit,
@@ -203,7 +222,12 @@ const makeNotes = (ownerId: OwnerId) =>
         database
           .select({ noteId: notesFts.noteId })
           .from(notesFts)
-          .where(matchesQuery(match))
+          .where(
+            and(
+              matchesQuery(match),
+              inArray(notesFts.noteId, recalledNoteIds())
+            )
+          )
           .orderBy(bestMatchFirst)
           .limit(limit);
       const withAllWords = yield* rankedBy(matches.allWords);
@@ -211,18 +235,7 @@ const makeNotes = (ownerId: OwnerId) =>
         withAllWords.length > 0
           ? withAllWords
           : yield* rankedBy(matches.anyWord);
-      const noteIds = ranked.map((row) => row.noteId);
-      if (noteIds.length === 0) {
-        return [];
-      }
-      const rows = yield* database
-        .select()
-        .from(notes)
-        .where(and(eq(notes.ownerId, ownerId), inArray(notes.noteId, noteIds)));
-      const recalled = noteIds.flatMap((noteId) => {
-        const row = rows.find((candidate) => candidate.noteId === noteId);
-        return row === undefined ? [] : [toNote(row)];
-      });
+      const recalled = yield* byIds(ranked.map((row) => row.noteId));
       return yield* Effect.all(
         recalled.map((note) =>
           linkedNotesOf(note.noteId, 0).pipe(
@@ -232,10 +245,7 @@ const makeNotes = (ownerId: OwnerId) =>
       );
     });
 
-    const list = database
-      .select()
-      .from(notes)
-      .where(eq(notes.ownerId, ownerId))
+    const list = recalledRows()
       .orderBy(asc(notes.capturedAt), asc(notes.noteId))
       .pipe(
         Effect.flatMap((rows) =>
@@ -252,33 +262,13 @@ const makeNotes = (ownerId: OwnerId) =>
         )
       );
 
-    const all = database
-      .select()
-      .from(notes)
-      .where(eq(notes.ownerId, ownerId))
+    const all = recalledRows()
       .orderBy(asc(notes.capturedAt), asc(notes.noteId))
       .pipe(Effect.map((rows) => rows.map(toNote)));
 
-    const texts = database
-      .select({ noteId: notes.noteId, text: notes.text })
-      .from(notes)
-      .where(eq(notes.ownerId, ownerId));
-
-    const byIds = Effect.fnUntraced(function* byIds(
-      noteIds: readonly string[]
-    ) {
-      if (noteIds.length === 0) {
-        return [];
-      }
-      const rows = yield* database
-        .select()
-        .from(notes)
-        .where(and(eq(notes.ownerId, ownerId), inArray(notes.noteId, noteIds)));
-      return noteIds.flatMap((noteId) => {
-        const row = rows.find((candidate) => candidate.noteId === noteId);
-        return row === undefined ? [] : [toNote(row)];
-      });
-    });
+    const texts = recalledRows().pipe(
+      Effect.map((rows) => rows.map(({ noteId, text }) => ({ noteId, text })))
+    );
 
     return {
       capture,
@@ -288,6 +278,9 @@ const makeNotes = (ownerId: OwnerId) =>
       captureStateOf,
       isUnchangedSinceCapture,
       removeIfUnchanged,
+      replace,
+      isUnchangedSinceReplace,
+      recallIfUnchanged,
       byIds,
       texts,
       closeOpenLoop,

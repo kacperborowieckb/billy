@@ -1,6 +1,10 @@
 import { Schema } from "effect";
 
-import { NoteCaptureSchema, NoteEditSchema } from "../notes/note-state.ts";
+import {
+  NoteCaptureSchema,
+  NoteEditSchema,
+  NoteReplacementSchema,
+} from "../notes/note-state.ts";
 import { OpenLoopClosedReasonSchema } from "../notes/open-loop.ts";
 import {
   ownerPreferenceSources,
@@ -82,6 +86,7 @@ export const UndoInverseSchema = Schema.Union([
   }),
   Schema.TaggedStruct("RestoreNote", NoteEditSchema.fields),
   Schema.TaggedStruct("RemoveNote", NoteCaptureSchema.fields),
+  Schema.TaggedStruct("RecallReplacedNote", NoteReplacementSchema.fields),
   Schema.TaggedStruct("RestoreEntries", {
     changes: Schema.Array(EntryChangeSchema),
   }),

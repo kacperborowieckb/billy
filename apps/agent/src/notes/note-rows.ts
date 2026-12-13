@@ -4,6 +4,7 @@ import { DateTime, Effect } from "effect";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes } from "../personal-agent/storage-schema.ts";
+import { makeNoteReads } from "./note-reads.ts";
 import { toNote } from "./note-row.ts";
 import type { NoteState } from "./note-state.ts";
 import type { TrustLevel } from "./note.ts";
@@ -21,12 +22,13 @@ export const makeNoteRows = Effect.fnUntraced(function* makeNoteRows(
   ownerId: OwnerId
 ) {
   const { database } = yield* AgentStorage;
+  const { recalledRowsOf } = yield* makeNoteReads(ownerId);
 
   const isOwnNote = (noteId: string) =>
     and(eq(notes.ownerId, ownerId), eq(notes.noteId, noteId));
 
   const ownNote = Effect.fnUntraced(function* ownNote(noteId: string) {
-    const [row] = yield* database.select().from(notes).where(isOwnNote(noteId));
+    const [row] = yield* recalledRowsOf([noteId]);
     if (row === undefined) {
       return yield* new UnknownNotes({ noteIds: [noteId] });
     }

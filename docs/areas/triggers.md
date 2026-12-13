@@ -40,7 +40,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Check
 
-- **Record wake.** Database triggers on `notes`, `files`, `tracker_entries`, and a delete of `trackers` count a write for each `active` Trigger that watches that record. A migration that rebuilds one of these tables must create the triggers again.
+- **Record wake.** Database triggers on `notes`, `files`, `tracker_entries`, and a delete of `trackers` count a write for each `active` Trigger that watches that record. A replace of a Note and its undo count too, because the check then reads other Notes. A migration that rebuilds one of these tables must create the triggers again.
 - **When.** Code checks a record watch before the reply Turn of a Burst with a File, at the end of each Turn that the Personal Agent takes, and on its alarm, which is due at once while a check waits. One record check runs at a time.
 - **Poll.** A service watch is checked on the one alarm of the Personal Agent, after the due Schedules, one poll at a time. The rhythm is `pollSeconds` of the Reviewed Profile: Google Calendar 300 seconds (its MCP server allows 5,000 requests a day for the whole project), Notion 60 seconds. Code sets the next poll before it reads, so a failed or dead check waits one rhythm.
 - **Page poll.** A page watch is checked on the same alarm every hour. The model cannot change the rhythm. Code sets the next poll before it reads. A check reads only the frozen URL of the current version, which the Owner approved on the card, through the page read module, and gives the Script `api.readResult` with `text` (the Markdown, not cut) and `data: null`. A page over 500,000 characters is `result_too_large`.

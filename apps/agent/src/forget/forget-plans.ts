@@ -131,8 +131,8 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     triggerIds,
     cancelledScheduleIds: scheduleIds,
   }: ForgetScope) {
-    const notes = yield* database.all<{ text: string }>(
-      sql`SELECT text FROM notes WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})) ORDER BY captured_at, note_id`
+    const notes = yield* database.all<{ text: string; replaced: number }>(
+      sql`SELECT text, coalesce(replaced_by_note_id IN (SELECT value FROM json_each(${idList(noteIds)})), 0) AS replaced FROM notes WHERE note_id IN (SELECT value FROM json_each(${idList(noteIds)})) ORDER BY captured_at, note_id`
     );
     const entries = yield* database.all<{ text: string }>(
       sql`SELECT text FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)})) ORDER BY added_at, entry_id`
@@ -150,7 +150,12 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
       sql`SELECT action, text FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
     );
     return {
-      noteTexts: notes.map(({ text }) => text),
+      noteTexts: notes
+        .filter(({ replaced }) => replaced === 0)
+        .map(({ text }) => text),
+      replacedNoteTexts: notes
+        .filter(({ replaced }) => replaced === 1)
+        .map(({ text }) => text),
       profileTexts: entries.map(({ text }) => text),
       routineNames: routineRows.map(({ name }) => name),
       fileNames: fileRows.map(({ name }) => name),

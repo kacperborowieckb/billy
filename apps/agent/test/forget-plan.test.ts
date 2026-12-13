@@ -311,10 +311,12 @@ describe("the Forget Plan", () => {
       expect(await planOf(ownerId)).toBeUndefined();
     });
 
-    it("refuses a set that reaches more than 200 Turns", async () => {
+    it("refuses more than 200 Turns for two Notes, and never for one Note", async () => {
       const ownerId = await addOwner(200_004);
       await keepNote(ownerId, "Popular Note", "turn-1");
+      await keepNote(ownerId, "Second Note", "turn-2");
       const popular = await noteIdOf(ownerId, "Popular Note");
+      const second = await noteIdOf(ownerId, "Second Note");
       await execute(
         ownerId,
         Array.from({ length: 201 }, (_, index) =>
@@ -322,10 +324,13 @@ describe("the Forget Plan", () => {
         )
       );
 
-      const previewed = await previewOf(ownerId, { noteIds: [popular] });
+      const both = await previewOf(ownerId, { noteIds: [popular, second] });
 
-      expect(previewed).toBe("refused");
+      expect(both).toBe("refused");
       expect(await approvalsOf(ownerId)).toEqual([]);
+      expect(await previewOf(ownerId, { noteIds: [popular] })).toBe(
+        "previewed"
+      );
     });
   });
 

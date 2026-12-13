@@ -4,6 +4,7 @@ import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { makeNoteLinks } from "./note-links.ts";
+import { makeNoteReads } from "./note-reads.ts";
 import { makeNoteRows } from "./note-rows.ts";
 import { isNoteInState } from "./note-state.ts";
 import type { NoteEdit } from "./note-state.ts";
@@ -16,6 +17,7 @@ export const makeNoteRestores = Effect.fnUntraced(function* makeNoteRestores(
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
   const { linksOf, restoreLinks, removeLinks } = yield* makeNoteLinks(ownerId);
+  const { isInReplacement } = yield* makeNoteReads(ownerId);
   const { ownNote, replaceNote } = yield* makeNoteRows(ownerId);
   const { journalOpenLoopChange } = yield* makeOpenLoopStore(ownerId);
 
@@ -26,6 +28,9 @@ export const makeNoteRestores = Effect.fnUntraced(function* makeNoteRestores(
       addedLinks,
       removedLinks,
     }: NoteEdit) {
+      if (yield* isInReplacement(noteId)) {
+        return false;
+      }
       const current = yield* ownNote(noteId);
       const links = yield* linksOf(noteId);
       return (

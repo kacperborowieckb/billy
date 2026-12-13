@@ -117,6 +117,11 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     noteId: IdText,
     change: Schema.Literals(noteChanges),
   },
+  NoteReplaced: {
+    eventId: IdText,
+    noteId: IdText,
+    replacedByNoteId: IdText,
+  },
   OpenLoopOpened: {
     eventId: IdText,
     noteId: IdText,

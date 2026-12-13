@@ -43,6 +43,16 @@ export const NoteCaptureSchema = Schema.Struct({
 
 export type NoteCapture = typeof NoteCaptureSchema.Type;
 
+export const NoteReplacementSchema = Schema.Struct({
+  noteId: Schema.String,
+  text: Schema.String,
+  replacedByNoteId: Schema.String,
+  replacingCheckedAt: Schema.String,
+  addedLinks: Schema.Array(NoteLinkSchema),
+});
+
+export type NoteReplacement = typeof NoteReplacementSchema.Type;
+
 export const noteStateOf = ({
   text,
   trustLevel,

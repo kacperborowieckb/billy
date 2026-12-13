@@ -30,6 +30,7 @@ const quotedTitles = (texts: readonly string[], titleCharacters: number) =>
 
 export interface PreviewTexts {
   readonly noteTexts: readonly string[];
+  readonly replacedNoteTexts: readonly string[];
   readonly profileTexts: readonly string[];
   readonly routineNames: readonly string[];
   readonly fileNames: readonly string[];
@@ -90,6 +91,7 @@ const previewWith = (
   scope: ForgetScope,
   {
     noteTexts,
+    replacedNoteTexts,
     profileTexts,
     routineNames,
     fileNames,
@@ -112,10 +114,15 @@ const previewWith = (
       : [
           `- ${countOf(scope.trackerEntryIds.length, "logged day", "logged days")} that came from a File.`,
         ]),
-    ...(scope.noteIds.length === 0
+    ...(noteTexts.length === 0
       ? []
       : [
-          `- ${countOf(scope.noteIds.length, "Note", "Notes")}: ${quotedTitles(noteTexts, titleCharacters)}. Links of these Notes and their Open Loops go with them.`,
+          `- ${countOf(noteTexts.length, "Note", "Notes")}: ${quotedTitles(noteTexts, titleCharacters)}. Links of these Notes and their Open Loops go with them.`,
+        ]),
+    ...(replacedNoteTexts.length === 0
+      ? []
+      : [
+          `- ${countOf(replacedNoteTexts.length, "older Note", "older Notes")} that ${noteTexts.length === 1 ? "it" : "they"} replaced: ${quotedTitles(replacedNoteTexts, titleCharacters)}.`,
         ]),
     ...(scope.profileEntryIds.length === 0
       ? []

@@ -1,9 +1,10 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { noteLinks, notes } from "../personal-agent/storage-schema.ts";
+import { noteLinks } from "../personal-agent/storage-schema.ts";
+import { makeNoteReads } from "./note-reads.ts";
 import { toNote } from "./note-row.ts";
 import type { NoteLink } from "./note-state.ts";
 import { UnknownNotes } from "./unknown-notes.ts";
@@ -25,6 +26,7 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
   ownerId: OwnerId
 ) {
   const { database } = yield* AgentStorage;
+  const { recalledRowsOf } = yield* makeNoteReads(ownerId);
 
   const requireOwnNotes = Effect.fnUntraced(function* requireOwnNotes(
     noteIds: readonly string[]
@@ -32,10 +34,7 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
     if (noteIds.length === 0) {
       return;
     }
-    const rows = yield* database
-      .select({ noteId: notes.noteId })
-      .from(notes)
-      .where(and(eq(notes.ownerId, ownerId), inArray(notes.noteId, noteIds)));
+    const rows = yield* recalledRowsOf(noteIds);
     const found = new Set(rows.map((row) => row.noteId));
     const missing = noteIds.filter((noteId) => !found.has(noteId));
     if (missing.length > 0) {
@@ -67,35 +66,31 @@ export const makeNoteLinks = Effect.fnUntraced(function* makeNoteLinks(
         )
       );
 
+  const linkedRowsOf = Effect.fnUntraced(function* linkedRowsOf(
+    noteId: string
+  ) {
+    const links = yield* linksOf(noteId);
+    const rows = yield* recalledRowsOf(links.map((link) => link.noteId));
+    return links.flatMap((link) =>
+      rows.filter((row) => row.noteId === link.noteId)
+    );
+  });
+
   const linkedNoteIdsOf = (noteId: string) =>
-    linksOf(noteId).pipe(
-      Effect.map((links) => links.map((link) => link.noteId))
+    linkedRowsOf(noteId).pipe(
+      Effect.map((rows) => rows.map((row) => row.noteId))
     );
 
   const linkedNotesOf = Effect.fnUntraced(function* linkedNotesOf(
     noteId: string,
     offset: number
   ) {
-    const linkedNoteIds = yield* linkedNoteIdsOf(noteId);
-    const shownNoteIds = linkedNoteIds.slice(
-      offset,
-      offset + maxLinkedNotesPerMatch
-    );
-    if (shownNoteIds.length === 0) {
-      return { linkedNotes: [], linkedNoteCount: linkedNoteIds.length };
-    }
-    const rows = yield* database
-      .select()
-      .from(notes)
-      .where(
-        and(eq(notes.ownerId, ownerId), inArray(notes.noteId, shownNoteIds))
-      );
+    const rows = yield* linkedRowsOf(noteId);
     return {
-      linkedNotes: shownNoteIds.flatMap((shownNoteId) => {
-        const row = rows.find((candidate) => candidate.noteId === shownNoteId);
-        return row === undefined ? [] : [toNote(row)];
-      }),
-      linkedNoteCount: linkedNoteIds.length,
+      linkedNotes: rows
+        .slice(offset, offset + maxLinkedNotesPerMatch)
+        .map(toNote),
+      linkedNoteCount: rows.length,
     };
   });
 
