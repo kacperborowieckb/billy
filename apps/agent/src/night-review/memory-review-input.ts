@@ -16,6 +16,7 @@ import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
 import { Profile } from "../profile/profile.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { closableOpenLoops } from "./close-loop.ts";
 import type {
   MemoryInReview,
   MessageInReview,
@@ -159,8 +160,15 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
   const notes = new Map<string, Note>();
   const turnsRead = new Set<string>();
   const factsById = yield* profileFacts;
+  const openLoops = new Map(
+    (yield* closableOpenLoops).map(
+      (note, index) => [`o${index + 1}`, note] as const
+    )
+  );
   let lastMessage = range.after;
-  let tokens = 0;
+  let tokens = estimatedTokensOf(
+    [...openLoops.values()].map(({ text }) => text).join("\n")
+  );
   for (const event of yield* newMessages(range)) {
     const reviewed = yield* inReview(event);
     const earlierReply = turnsRead.has(reviewed.turnEventId)
@@ -216,6 +224,14 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
         ...reviewedNoteOf(note, timeZone, redact),
       })),
       noteComparisons,
+      openLoops: [...openLoops].map(([id, { text, openLoop }]) => ({
+        id,
+        text: redact(text),
+        kind: redact(openLoop?.kind ?? ""),
+        ...(openLoop?.dueAt === undefined
+          ? {}
+          : { due: localTimeOf(openLoop.dueAt, timeZone) }),
+      })),
       profileFacts: [...factsById].map(([id, { text }]) => ({
         id,
         text: redact(text),
@@ -228,6 +244,7 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
       messages,
       notes: notesInReview,
       noteComparisons,
+      openLoops,
       profileFacts: factsById,
     },
     inputs: ownerMessages.length + compared.length,

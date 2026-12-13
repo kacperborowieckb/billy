@@ -57,6 +57,8 @@ export const nightReviewChanges = sqliteTable(
       .notNull(),
     messageEventId: text("message_event_id"),
     recordedAt: text("recorded_at").notNull(),
+    briefEventId: text("brief_event_id"),
+    shownAt: text("shown_at"),
   },
   (table) => [
     index("night_review_changes_recorded").on(table.recordedAt),

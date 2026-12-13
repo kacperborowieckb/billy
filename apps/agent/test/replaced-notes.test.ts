@@ -158,6 +158,7 @@ type NonReader =
   | "reopenOpenLoop"
   | "captureStateOf"
   | "closedInEvent"
+  | "closedOpenLoopText"
   | "isUnchangedSinceReplace"
   | "isUnchangedSinceEdit"
   | "isUnchangedSinceCapture"
@@ -179,6 +180,7 @@ const storeReaders: Readonly<Record<StoreReader, Read>> = {
   search: (notes) => notes.search({ query: "Ana", limit: 20 }),
   listLinked: (notes, { friend }) => notes.listLinked(friend, 0),
   listOpenLoops: (notes) => notes.listOpenLoops({ offset: 0, limit: 20 }),
+  everyOpenLoop: (notes) => notes.everyOpenLoop,
   openLoopsAmong: (notes, { older }) => notes.openLoopsAmong([older]),
   byIds: (notes, { older }) => notes.byIds([older]),
   capturedFrom: (notes) => notes.capturedFrom(oldNoteEventId),

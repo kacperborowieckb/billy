@@ -3,6 +3,7 @@ import { Data, Effect, Schedule } from "effect";
 import { fileFieldsOf } from "./attached-file.ts";
 import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
+import { laterMessageTimeout } from "./later-reply.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { MessageNotShown } from "./message-not-shown.ts";
 import { letNightCome, nightStep } from "./night-step.ts";
@@ -122,7 +123,7 @@ const waitForMessage = Effect.fnUntraced(function* waitForMessage(
         sent.slice(since).some((message) => message.text.includes(text)),
     }),
     Effect.timeoutOrElse({
-      duration: replyTimeout,
+      duration: laterMessageTimeout,
       orElse: () => Effect.fail(new MessageNotShown({ text })),
     })
   );

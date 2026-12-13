@@ -8,6 +8,7 @@ export interface UndoOffer {
   readonly receiptItemId: string;
   readonly lines: readonly string[];
   readonly buttonTarget?: string;
+  readonly partOfLine?: string;
 }
 
 export interface ShownUndoOffer extends UndoOffer {
@@ -232,19 +233,31 @@ export const undoButtonsOf = (
         ]
   );
 
+const lineWithSettledOffers = (
+  line: string,
+  offers: readonly ShownUndoOffer[]
+) => {
+  const settled = offers.filter(
+    (offer) => showsSettledLine(offer) && offer.lines.includes(line)
+  );
+  const ofWholeLine = settled.findLast(
+    ({ partOfLine }) => partOfLine === undefined
+  );
+  if (ofWholeLine !== undefined) {
+    return settledLineOf(ofWholeLine, line);
+  }
+  let shown = line;
+  for (const { partOfLine = "" } of settled) {
+    shown = shown.replace(partOfLine, () => `${partOfLine} (undone)`);
+  }
+  return shown;
+};
+
 export const textWithUndoneLines = (
   text: string,
   offers: readonly ShownUndoOffer[]
-) => {
-  const settled = new Map(
-    offers.flatMap((offer) =>
-      showsSettledLine(offer)
-        ? offer.lines.map((line) => [line, settledLineOf(offer, line)] as const)
-        : []
-    )
-  );
-  return text
+) =>
+  text
     .split("\n")
-    .map((line) => settled.get(line) ?? line)
+    .map((line) => lineWithSettledOffers(line, offers))
     .join("\n");
-};

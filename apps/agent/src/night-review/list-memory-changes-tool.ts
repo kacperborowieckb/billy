@@ -1,11 +1,13 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
 import type { ServiceToolPins } from "../receipt/undo-inverse-state.ts";
+import type { UndoInverse } from "../receipt/undo-inverse.ts";
 import { undoTargetLabelOf } from "../receipt/undo-target-label.ts";
 import type { UndoLabelServices } from "../receipt/undo-target-label.ts";
 import { localTimeOf } from "../time/local-time.ts";
@@ -44,6 +46,33 @@ const ListMemoryChangesInput = Schema.Struct({
   ),
 });
 
+const isLabelUntrusted = (
+  { notes }: Pick<ListMemoryChangesServices, "notes">,
+  inverse: UndoInverse
+) =>
+  inverse._tag === "ReopenOpenLoop"
+    ? notes
+        .byIds([inverse.noteId])
+        .pipe(
+          Effect.map((found) =>
+            found.some(({ trustLevel }) => trustLevel === "untrusted")
+          )
+        )
+    : Effect.succeed(false);
+
+const aboutOf = Effect.fnUntraced(function* aboutOf(
+  services: ListMemoryChangesServices,
+  inverse: UndoInverse
+) {
+  const label = yield* undoTargetLabelOf(services, inverse);
+  if (label === undefined) {
+    return null;
+  }
+  return (yield* isLabelUntrusted(services, inverse))
+    ? markUntrustedContent(label)
+    : label;
+});
+
 const undoStateOf = (
   services: ListMemoryChangesServices,
   { undo }: StoredNightReviewChange
@@ -71,7 +100,7 @@ const listedChange = Effect.fnUntraced(function* listedChange(
     undoItemId: stored.undo.itemId,
     changedAt: localTimeOf(DateTime.makeUnsafe(stored.recordedAt), timeZone),
     change,
-    about: (yield* undoTargetLabelOf(services, stored.undo.inverse)) ?? null,
+    about: yield* aboutOf(services, stored.undo.inverse),
     ...replacingNoteOf(stored),
     reason,
     noteIds: stored.noteIds,

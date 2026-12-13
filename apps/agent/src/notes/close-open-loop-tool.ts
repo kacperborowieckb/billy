@@ -1,4 +1,4 @@
-import { Cause, DateTime, Effect, Option, Schema } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 
 import { targetArguments, valueArgument } from "../approval/deciding-values.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
@@ -17,8 +17,8 @@ import {
 } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
 import { OpenLoopClosedReasonSchema } from "./open-loop.ts";
-import type { OpenLoop } from "./open-loop.ts";
 import { openLoopForModel, textForModel } from "./recalled-note.ts";
+import { reopenInverseOf } from "./reopen-inverse.ts";
 
 export const closeOpenLoopToolName = "close_open_loop";
 
@@ -47,11 +47,6 @@ const CloseOpenLoopInput = Schema.Struct({
         "Why it is closed: done when the Owner did it, dropped when the Owner will not do it, replaced when another Note takes its place.",
     })
   ),
-});
-
-const storedOpenLoopFields = ({ kind, dueAt }: OpenLoop) => ({
-  kind,
-  ...(dueAt === undefined ? {} : { dueAt: DateTime.formatIso(dueAt) }),
 });
 
 const closeFailureMessage = (cause: Cause.Cause<unknown>) => {
@@ -132,31 +127,16 @@ export const closeOpenLoopTool = (
         { note: target, reason },
         { toolCallId }
       ) {
-        const { note, alreadyClosed, openedAs } = yield* notes.closeOpenLoop({
+        const close = yield* notes.closeOpenLoop({
           noteId: target.noteId,
           eventId,
           reason,
         });
-        if (
-          !alreadyClosed &&
-          openedAs !== undefined &&
-          note.openLoop?._tag === "Closed"
-        ) {
+        const { note, alreadyClosed } = close;
+        const inverse = reopenInverseOf(close);
+        if (inverse !== undefined) {
           yield* undos
-            .record({
-              eventId,
-              toolCallId,
-              inverse: {
-                _tag: "ReopenOpenLoop",
-                noteId: note.noteId,
-                earlier: storedOpenLoopFields(openedAs),
-                closed: {
-                  ...storedOpenLoopFields(note.openLoop),
-                  reason: note.openLoop.reason,
-                  checkedAt: note.lastCheckedAt,
-                },
-              },
-            })
+            .record({ eventId, toolCallId, inverse })
             .pipe(Effect.orDie);
         }
         return {

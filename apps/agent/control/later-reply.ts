@@ -3,7 +3,7 @@ import { Data, Effect, Option } from "effect";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { replyPartsContain } from "./reply-missing.ts";
 
-const laterMessageTimeout = "100 seconds";
+export const laterMessageTimeout = "100 seconds";
 
 export class LaterMessageMissing extends Data.TaggedError(
   "LaterMessageMissing"

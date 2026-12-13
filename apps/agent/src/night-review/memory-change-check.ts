@@ -19,6 +19,7 @@ export interface MemoryInReview {
   readonly messages: ReadonlyMap<string, MessageInReview>;
   readonly notes: ReadonlyMap<string, Note>;
   readonly noteComparisons: readonly NoteComparison[];
+  readonly openLoops: ReadonlyMap<string, Note>;
   readonly profileFacts: ReadonlyMap<string, ProfileEntry>;
 }
 

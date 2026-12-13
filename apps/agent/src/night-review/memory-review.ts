@@ -2,6 +2,7 @@ import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
 
 import type { NotePosition } from "../notes/notes.ts";
 import { askFact } from "./ask-fact.ts";
+import { closeLoop } from "./close-loop.ts";
 import type { MadeChange, MemoryInReview } from "./memory-change-check.ts";
 import { memoryCursorOf } from "./memory-cursor.ts";
 import type { MemoryCursor } from "./memory-cursor.ts";
@@ -57,6 +58,12 @@ const makeChange = Effect.fnUntraced(function* makeChange(
       return yield* recordMade(
         change.kind,
         yield* replaceNote(memory, change, event.eventId)
+      );
+    }
+    case "close": {
+      return yield* recordMade(
+        change.kind,
+        yield* closeLoop(memory, change, event.eventId)
       );
     }
     case "ask": {

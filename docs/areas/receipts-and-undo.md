@@ -2,7 +2,7 @@
 
 The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
-[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part. The undo of a change of the Night Review is built ([Changes of the Night Review](#changes-of-the-night-review)).
+[Decision 0114](../decisions/0114-night-review.md) changes rules of this doc when the [Night Review](schedules-and-proactivity.md#night-review) is built. That section has the status of each part. The undo of a change of the Night Review ([Changes of the Night Review](#changes-of-the-night-review)) and the line about its closes ([The line in the Brief](#the-line-in-the-brief)) are built.
 
 ## Terms
 
@@ -244,16 +244,22 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 
 ### Changes of the Night Review
 
-The Owner gets no line about a change of the Night Review, but can ask for the changes and undo one, also days later.
+The Owner gets a line only about a closed Open Loop, in the next [Brief](#the-line-in-the-brief). For each change, the Owner can ask for the list and undo one, also days later.
 
 - **The list.** The `Read` tool `list_memory_changes` (`night-review/list-memory-changes-tool.ts`) lists the changes, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
 - **Each entry** has the local date and time, what changed, the label of the item ([Targets](#targets)), the reason, the Note ids, the undo item id, and the undo state: `can_be_undone`, `undone`, or `changed_since`. Code checks the state with the same test as the undo. An undone change stays in the list.
 - **Follow-up Habits.** The result also has `followUpHabits`: each active [habit](schedules-and-proactivity.md#follow-up-habits), the share of useful follow-ups and the number of clear labels of its time and of all other times, and the undo item id. Code counts the numbers at the call. A habit that the run removed itself stays in the list of changes as `changed_since`.
-- **General.** The list reads `night_review_changes` with the stored inverse of each change. A new kind of change needs only its words in `night-review/memory-change-words.ts`. The label comes from the inverse. A replace also gives `replacedBy`, the text of the replacing Note at the time of the replace.
+- **General.** The list reads `night_review_changes` with the stored inverse of each change. A new kind of change needs only its words in `night-review/memory-change-words.ts`. The label comes from the inverse. A replace also gives `replacedBy`, the text of the replacing Note at the time of the replace. The label of a close is the current text of the Note, so it is inside the Untrusted Content marker when the Note became `untrusted`.
 - **The undo** is `undo_receipt_item` with the id from the list, with its usual one tap and its usual [refusals](#refusals).
 - The short list of the Turn Context Block leaves these changes out, so "undo that" still means the last change in the chat.
 - **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step) and [Follow-up Habits](schedules-and-proactivity.md#follow-up-habits).
 - After a Forget, the list holds no id and no text of the forgotten item ([storage-and-forget.md](storage-and-forget.md)).
+
+### The line in the Brief
+
+- Code adds one line under the text of the Brief for the Open Loops that the Night Review closed ([the close of an Open Loop](schedules-and-proactivity.md#the-close-of-an-open-loop), `night-review/brief-closes.ts`). It is not part of the Receipt of the Brief, because no call of that run made the change.
+- The line has one button of [the Undo button](#the-undo-button) for each close, and no limit of its own: a run closes at most `maxUnaskedChangesPerRun` (3).
+- A press opens that Open Loop again, with the usual [refusals](#refusals). The edit of the message adds "(undone)" after the title of that close, and the rest of the line stays (`partOfLine` of an `UndoOffer`).
 
 ### The undo tool
 

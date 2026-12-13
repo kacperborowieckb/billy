@@ -13,6 +13,7 @@ const OffersJsonSchema = Schema.fromJsonString(
       receiptItemId: Schema.String,
       lines: Schema.Array(Schema.String),
       buttonTarget: Schema.optionalKey(Schema.String),
+      partOfLine: Schema.optionalKey(Schema.String),
     })
   )
 );

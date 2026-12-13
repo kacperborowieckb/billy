@@ -120,6 +120,8 @@ const makeNotes = (ownerId: OwnerId) =>
       isUnchangedSinceClose,
       closedInEvent,
       listOpenLoops,
+      everyOpenLoop,
+      closedOpenLoopText,
       openLoopsAmong,
     } = yield* makeOpenLoopStore(ownerId);
     const { update } = yield* makeNoteUpdates(ownerId);
@@ -356,6 +358,8 @@ const makeNotes = (ownerId: OwnerId) =>
       isUnchangedSinceClose,
       closedInEvent,
       listOpenLoops,
+      everyOpenLoop,
+      closedOpenLoopText,
       openLoopsAmong,
       search,
       similarTo,

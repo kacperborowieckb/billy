@@ -10,6 +10,7 @@ import {
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import { briefClosesTextForModel } from "../night-review/brief-closes.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import {
   leastTrusted,
@@ -289,6 +290,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           tools: yield* run.toolsFor(eventId),
           proposedApprovalLines: proposals.map(approvalLineOf),
           receipt,
+          codeLines: yield* briefClosesTextForModel(eventId),
         }),
         trustLevel: leastTrusted([
           trustLevel,

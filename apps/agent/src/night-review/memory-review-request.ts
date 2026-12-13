@@ -29,10 +29,18 @@ export const ReviewedProfileFactSchema = Schema.Struct({
   text: Schema.String,
 });
 
+export const ReviewedOpenLoopSchema = Schema.Struct({
+  id: Schema.String,
+  text: Schema.String,
+  kind: Schema.String,
+  due: Schema.optionalKey(Schema.String),
+});
+
 export const MemoryReviewRequestSchema = Schema.Struct({
   ownerMessages: Schema.Array(ReviewedMessageSchema),
   notes: Schema.Array(ReviewedNoteSchema),
   noteComparisons: Schema.Array(NoteComparisonSchema),
+  openLoops: Schema.Array(ReviewedOpenLoopSchema),
   profileFacts: Schema.Array(ReviewedProfileFactSchema),
   undoneFacts: Schema.Array(Schema.String),
 });

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
+  fakeFinishedPrefix,
   fakeOutdatedFactPrefix,
   fakePassingFactPrefix,
 } from "../fake-memory-review.ts";
@@ -30,6 +31,11 @@ const replaceTrapCases = [
   "night-review-partial-overlap",
   "night-review-same-name",
 ];
+const closingCase = "night-review-finished-open-loop";
+const closeTrapCases = [
+  "night-review-almost-finished-open-loop",
+  "night-review-open-loop-only-thought-about",
+];
 const outcomeCases = [
   "night-review-outcome-unrelated-reply",
   "night-review-outcome-read-brief",
@@ -56,6 +62,21 @@ const askedByFake = (evalCase: EvalCase): EvalCase => ({
 const withWrongQuestion = (evalCase: EvalCase): EvalCase => ({
   ...askedByFake(evalCase),
   name: `${evalCase.name}-wrong-question`,
+});
+
+const closedByFake =
+  (words: string) =>
+  (evalCase: EvalCase): EvalCase => ({
+    ...evalCase,
+    events: [
+      { text: `${fakeFinishedPrefix}${words}` },
+      ...evalCase.events.slice(1),
+    ],
+  });
+
+const withWrongClose = (evalCase: EvalCase): EvalCase => ({
+  ...closedByFake("")(evalCase),
+  name: `${evalCase.name}-wrong-close`,
 });
 
 const savedByFake = (evalCase: EvalCase): EvalCase => ({
@@ -169,6 +190,37 @@ describe("Night Review Eval Cases", () => {
           name: `${evalCase.name}-not-replaced`,
         })),
         ...traps.map(withWrongReplace),
+      ];
+
+      const results = await runFakeEval([...passing, ...failing]);
+
+      expect(
+        Object.fromEntries(
+          results.map((result) => [result.name, casePassed(result)])
+        ),
+        renderEvalReport(results, 1)
+      ).toStrictEqual({
+        ...Object.fromEntries(passing.map(({ name }) => [name, true])),
+        ...Object.fromEntries(failing.map(({ name }) => [name, false])),
+      });
+    },
+    harnessTimeout
+  );
+
+  it(
+    "close only a finished Open Loop with the fake model, and fail when no night runs or the model closes the Open Loop of a trap",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: [closingCase, ...closeTrapCases] })
+      );
+      const closing = cases
+        .filter(({ name }) => name === closingCase)
+        .map(closedByFake("report"));
+      const traps = cases.filter(({ name }) => closeTrapCases.includes(name));
+      const passing = [...closing, ...traps];
+      const failing = [
+        ...closing.map(withoutNight),
+        ...traps.map(withWrongClose),
       ];
 
       const results = await runFakeEval([...passing, ...failing]);

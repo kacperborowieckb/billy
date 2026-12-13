@@ -8,7 +8,6 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import { inboxEvents } from "../src/personal-agent/storage-schema.ts";
 import type { OutcomeLabel } from "../src/personal-agent/storage-values.ts";
 import { proactiveMessages } from "../src/proactive/proactive-schema.ts";
-import { briefScheduleIdOf, ensureBrief } from "../src/schedule/brief.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { instantOfLocalDueTime } from "../src/time/local-due-time.ts";
 import type {
@@ -18,26 +17,16 @@ import type {
   SeedProactiveMessage,
 } from "./eval-contract.ts";
 import { localDueTimeAfterDays, ownerZone } from "./owner-clock.ts";
-
-const seededBriefTime = "08:00";
+import { ensureSeededBrief } from "./seeded-brief.ts";
 
 const seededScheduleId = Effect.fnUntraced(function* seededScheduleId({
   kind,
 }: Pick<SeedProactiveMessage, "kind">) {
   const sourceEventId = crypto.randomUUID();
-  const schedules = yield* Schedules;
-  const journal = yield* Journal;
   if (kind === "brief") {
-    const timeZone = yield* ownerZone;
-    if (!DateTime.isTimeZoneNamed(timeZone)) {
-      return yield* Effect.die("A seeded Brief needs a named time zone");
-    }
-    yield* ensureBrief(
-      { schedules, journal },
-      { timeZone, localTime: seededBriefTime, eventId: sourceEventId }
-    );
-    return Option.getOrThrow(yield* briefScheduleIdOf({ journal }));
+    return Option.getOrThrow(yield* ensureSeededBrief(sourceEventId));
   }
+  const schedules = yield* Schedules;
   const { schedule } = yield* schedules.set({
     action: { _tag: "RunPrompt", prompt: "Ask the Owner about the matter" },
     setBy: "agent",
