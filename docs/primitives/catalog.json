@@ -651,7 +651,7 @@
         "It retries with a timeout for each try.",
         "A reply says if it reached the output limit.",
         "It gives the text tokens of its last step when the provider reports thinking tokens apart from them (decision 0067).",
-        "closingObjectOf gives the JSON object that ends the text of a reply, which the style writer, the model reviewer, and the Night Review decode in place of the whole text.",
+        "closingObjectOf gives the JSON object that ends the text of a reply, or the text itself when no object ends it, for the decoder of the style writer, the model reviewer, and the Night Review.",
         "It records Usage for each model step in the Personal Agent SQLite, with the time from the Effect clock and the Event id of the request when it has one.",
         "The Usage ledger sums the recorded cost of one Model Task since an instant, and counts a row with no cost from its tokens.",
         "The daily cost Budget of Scheduled Tasks reads that sum.",
