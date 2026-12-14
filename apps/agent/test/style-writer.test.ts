@@ -290,6 +290,23 @@ describe("the style writer", { timeout: 60_000 }, () => {
     ).toContain(`- ${rule?.entryId} (style_rule, source agent): No jokes`);
   });
 
+  it("reads the object that ends an answer with text before it", async () => {
+    const userId = 8360;
+    const ownerId = await addOwner(userId);
+    learnAndSay("Fewer jokes now.");
+    scriptStyleWriter([
+      {
+        text: `The Owner wants no jokes.\n\n${JSON.stringify({ changes: [add("No jokes")] })}`,
+      },
+    ]);
+
+    await say(userId, ownerId, "stop with the jokes");
+
+    expect(await rulesOf(ownerId)).toEqual([
+      { source: "agent", text: "No jokes" },
+    ]);
+  });
+
   it("gets only own-words messages, code facts about the replies, and the style rules", async () => {
     const userId = 100_524;
     const ownerId = await addOwner(userId);
@@ -719,6 +736,13 @@ describe("the style writer", { timeout: 60_000 }, () => {
       name: "an answer that is no JSON",
       cause: "invalid_answer",
       write: { text: "Sure, I will remember that." },
+    },
+    {
+      name: "an answer with text after its object",
+      cause: "invalid_answer",
+      write: {
+        text: `${JSON.stringify({ changes: [add("No jokes")] })}\nWait, I take that back.`,
+      },
     },
     {
       name: "a rule with two lines",

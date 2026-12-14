@@ -1,9 +1,9 @@
 import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
 
+import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import type { NotePosition } from "../notes/notes.ts";
 import { askFact } from "./ask-fact.ts";
 import { closeLoop } from "./close-loop.ts";
-import { closingObjectOf } from "./closing-object.ts";
 import type { MadeChange, MemoryInReview } from "./memory-change-check.ts";
 import { memoryCursorOf } from "./memory-cursor.ts";
 import type { MemoryCursor } from "./memory-cursor.ts";

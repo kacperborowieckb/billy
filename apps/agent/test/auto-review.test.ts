@@ -293,6 +293,16 @@ describe("Auto-review of a Lasting card", () => {
       reviews: [{ text: "allow" }],
       fallback: "invalid_answer",
     },
+    {
+      name: "an answer with text after its object",
+      userId: 9607,
+      reviews: [
+        {
+          text: `${JSON.stringify({ answer: "refuse", reason: "No." })}\nWait, I take that back.`,
+        },
+      ],
+      fallback: "invalid_answer",
+    },
   ];
 
   it.each(failures)(
@@ -356,6 +366,24 @@ describe("Auto-review of a Lasting card", () => {
     );
     expect(fakeTelegram.sent[0]?.body.text).toBe(
       withReceipt("I did not set it.", "1 new Note")
+    );
+  });
+
+  it("reads the object that ends an answer with text before it", async () => {
+    await ownerInWarsaw(9608);
+    scriptModel([reviewedCall(), { say: "I did not set it." }]);
+    scriptReviewer([
+      {
+        text: `The Owner asked nothing.\n\n${JSON.stringify({ answer: "refuse", reason: "You did not ask for it." })}`,
+      },
+    ]);
+
+    await forwardWithRequest(9608, "What is this about?");
+    await advanceWhile(waitForSends(1));
+
+    expect(fakeTool.kept).toEqual([]);
+    expect(toolResultsOfLastModelCall()).toContain(
+      refusedByReviewReason("You did not ask for it.")
     );
   });
 

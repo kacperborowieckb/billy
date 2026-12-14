@@ -318,7 +318,7 @@ These are rules for the model, not checks of code. Every value of the planned ca
 
 ### Answers
 
-- The Grant text job answers `allow`, or `ask` with a reason. The Lasting card job answers `ask`, or `refuse` with a reason. Code decodes each answer with the Schema of its job, so an `allow` of the Lasting card job is an invalid answer.
+- The Grant text job answers `allow`, or `ask` with a reason. The Lasting card job answers `ask`, or `refuse` with a reason. Code decodes each answer with the Schema of its job, so an `allow` of the Lasting card job is an invalid answer. It reads the JSON object that ends the answer: text before it, or a code fence mark after it, does not fail the answer, and other text after it does, because it can take the object back.
 - Grant text `allow`: the call runs under the Grant, through the [Outbox](#outbox).
 - Grant text `ask`: the call follows the other rules. When it then waits for the Owner, the reason shows under the code summary as "Why this asks: <reason>". Code redacts the reason, puts it on one line, cuts it at 200 characters, and stores it in the column `reviewer_reason`. The line goes away when the Owner answers. The reason never replaces the summary, and no later model request holds it.
 - Lasting card `ask`: the Owner gets the Pending Approval.

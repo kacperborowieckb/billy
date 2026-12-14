@@ -1,11 +1,8 @@
-const isJson = (text: string) => {
-  try {
-    JSON.parse(text);
-    return true;
-  } catch {
-    return false;
-  }
-};
+import { Option, Schema } from "effect";
+
+const decodeJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown)
+);
 
 const closingFence = /\s*```\s*$/u;
 
@@ -20,7 +17,7 @@ export const closingObjectOf = (answer: string) => {
     start = text.indexOf("{", start + 1)
   ) {
     const candidate = text.slice(start);
-    if (isJson(candidate)) {
+    if (Option.isSome(decodeJson(candidate))) {
       return candidate;
     }
   }

@@ -1,10 +1,10 @@
 import { Array as Arr, Data, DateTime, Effect, Option, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { localTimeOf } from "../time/local-time.ts";
-import { closingObjectOf } from "./closing-object.ts";
 import { countedFollowUps } from "./counted-follow-ups.ts";
 import type { CountedFollowUp } from "./counted-follow-ups.ts";
 import type {

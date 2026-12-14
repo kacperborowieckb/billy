@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect";
 
+import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { outcomeLabels } from "../personal-agent/storage-values.ts";
-import { closingObjectOf } from "./closing-object.ts";
 
 const OutcomeReviewAnswerSchema = Schema.fromJsonString(
   Schema.Struct({
