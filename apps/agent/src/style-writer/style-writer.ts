@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { StyleWriterAnswerSchema } from "./style-writer-answer.ts";
 import { StyleWriterFailed } from "./style-writer-failed.ts";
@@ -39,7 +40,7 @@ export const writeStyleChanges = Effect.fnUntraced(function* writeStyleChanges({
     .pipe(
       Effect.mapError(() => new StyleWriterFailed({ failure: "model_failed" })),
       Effect.flatMap((reply) =>
-        decodeAnswer(reply.text.trim()).pipe(
+        decodeAnswer(closingObjectOf(reply.text)).pipe(
           Effect.mapError(
             () => new StyleWriterFailed({ failure: "invalid_answer" })
           )

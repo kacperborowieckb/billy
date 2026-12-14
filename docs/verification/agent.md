@@ -1028,7 +1028,8 @@ What the tests prove now:
   - `update_profile` refuses an add and a removal of a style rule with a reason that names `learn_style`, also as an action of a Choice, and `learn_style` is no action.
   - Replaced and dropped habits have their lines, a rule that the Owner states leaves the cap, and a replacement works at the cap.
   - A habit over the cap, an unknown rule id after a valid change, a habit in place of a rule of the Owner, and a full Profile save nothing.
-  - A failed call, a late call, text that is no JSON, a rule of two lines, a rule that is too long, and too many changes save nothing and give `Not done: 1 save of a habit`.
+  - A writer answer with text before its JSON object saves its change.
+  - A failed call, a late call, text that is no JSON, text after the object, a rule of two lines, a rule that is too long, and too many changes save nothing and give `Not done: 1 save of a habit`.
   - The daily limit counts the runs of the local day.
   - Two signals of one step make one run, code then refuses silence, a failure notice holds the habit line, and a reset before the send keeps the line and makes no second run.
   - No test shows when the real model sends the signal or what the real writer writes.
@@ -1513,7 +1514,8 @@ What the tests prove now:
   - In a Turn with a forwarded message, a `Lasting` call gets the Lasting card review and a Pending Approval after `ask`, with one `AutoReviewed` Journal Entry with the job `lasting_card`, the review in the Trace, and a Usage row of `auto_review`.
   - An `allow` answer of the Lasting card job is an invalid answer, so the call waits for the Owner and never runs.
   - The request of the reviewer holds the Owner's own messages and the planned call, and no tool result, no assistant text, and no forwarded text.
-  - A failed model call, a timeout, and each kind of invalid answer give a Pending Approval and run nothing.
+  - A failed model call, a timeout, and each kind of invalid answer, also text after the JSON object, give a Pending Approval and run nothing.
+  - A reviewer answer with text before its JSON object counts.
   - Under a Grant, a send whose text the model wrote runs through the Outbox after a Grant text `allow`, and gets a card with the line "Why this asks: <reason>" after `ask` (`test/grants.test.ts`).
   - A refused call does not run, and the model gets the reason.
   - At the refusal limit, code reviews and runs no later change, also a call of the same model step that was allowed or that needs no review, calls the model no more, and sends only the fixed line, with no text of the model.

@@ -1,5 +1,6 @@
 import { Effect, Layer, Schema } from "effect";
 
+import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { ReviewFailed } from "./review-failed.ts";
 import { ReviewRequestSchema } from "./review-request.ts";
@@ -63,7 +64,7 @@ const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
           ),
           Effect.flatMap((reply) =>
             Schema.decodeUnknownEffect(Schema.fromJsonString(answerSchema))(
-              reply.text.trim()
+              closingObjectOf(reply.text)
             ).pipe(
               Effect.mapError(
                 () => new ReviewFailed({ cause: "invalid_answer" })
