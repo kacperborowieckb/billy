@@ -911,7 +911,8 @@
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/proposals.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0115-core-and-deferred-tools.md"
       ]
     },
     {

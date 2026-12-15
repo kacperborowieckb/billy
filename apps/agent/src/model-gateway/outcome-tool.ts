@@ -7,7 +7,6 @@ import { storingNoStandingInstruction } from "../approval/standing-instruction.t
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import {
-  abilityOf,
   inputValidationOf,
   noExpectedFingerprint,
   noGrant,
@@ -17,6 +16,7 @@ import {
 import type { AgentTool } from "./agent-tool.ts";
 import { ownerValuesNeededCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
+import { abilityOf } from "./tool-ability.ts";
 import type { ToolAbility } from "./tool-ability.ts";
 
 export const outcomeToolRunMessage =

@@ -12,13 +12,13 @@ import type { OwnerTap } from "../approval/call-class.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import type { ReadUrl } from "../approval/tool-gate.ts";
 import {
-  abilityOf,
   agentTool,
   effectInputSchema,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, ToolCall } from "../model-gateway/agent-tool.ts";
 import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
+import { abilityOf } from "../model-gateway/tool-ability.ts";
 import type { ToolAbility } from "../model-gateway/tool-ability.ts";
 import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {

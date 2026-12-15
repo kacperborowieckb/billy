@@ -26,3 +26,9 @@ export interface ToolAbility {
   readonly hint: string;
   readonly core?: true;
 }
+
+export const abilityOf = ({
+  ability,
+}: {
+  readonly ability?: ToolAbility | undefined;
+}) => (ability === undefined ? {} : { ability });

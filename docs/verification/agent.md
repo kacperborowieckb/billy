@@ -1055,7 +1055,12 @@ What the tests prove now:
   - The scripted and fake models always call the tool.
   - No test shows when a real model offers, how it writes in a voice, or which preset it picks
   - the Eval Cases `identity-onboarding-offer` and `identity-preset-change` check that with the real model.
-- Capabilities in the system prompt (`test/capabilities.test.ts`): the system prompt of an Owner message Turn has one line for each tool that the Turn gives the model, with the name and hint of its declaration (a tool of the main Conversation with no group or hint fails the test, and the Core tools are those of [decision 0115](../decisions/0115-core-and-deferred-tools.md)), says to answer "what can you do" from the list and the tools and not from earlier replies, and says what the agent cannot do (open links, browse, send email).
+- The abilities list in the system prompt (`test/capabilities.test.ts`):
+  - The system prompt of an Owner message Turn has one line for each tool that the Turn gives the model, with the name and hint of its declaration.
+  - A tool of the main Conversation with no group or hint fails the test.
+  - The Core tools are those of [decision 0115](../decisions/0115-core-and-deferred-tools.md).
+  - The text says to answer "what can you do" from the list and the tools and not from earlier replies.
+  - It says what the agent cannot do (open links, browse, send email).
   - It states how an MCP call gets its tool kind: the annotations, the Reviewed Profile, a changed pinned definition, and the marks.
   - It states when each class runs.
   - It states the destination rule of an `untrusted` Turn, with the bounded read.

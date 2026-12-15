@@ -57,6 +57,7 @@ import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import { targetReportOf } from "./target-report.ts";
 import type { TargetReport } from "./target-report.ts";
+import { abilityOf } from "./tool-ability.ts";
 import type { ToolAbility } from "./tool-ability.ts";
 import type { ToolApproval } from "./tool-approval-declaration.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
@@ -366,12 +367,6 @@ const runAllowedOf =
         })
       );
   };
-
-export const abilityOf = ({
-  ability,
-}: {
-  readonly ability?: ToolAbility | undefined;
-}) => (ability === undefined ? {} : { ability });
 
 export const agentTool = <Input, Output>(
   definition: AgentToolDefinition<Input, Output>

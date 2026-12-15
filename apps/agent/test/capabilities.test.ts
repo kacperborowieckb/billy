@@ -102,7 +102,7 @@ describe("The abilities list", () => {
 });
 
 describe("Capabilities in the system prompt", () => {
-  it("names every tool of an Owner message Turn and says what the agent cannot do", async () => {
+  it("says where the answer to a question about its abilities comes from, what the agent cannot do, and when an MCP call runs", async () => {
     await addOwner(8301);
     await telegramWebhook(
       textUpdate({ fromUserId: 8301, text: "what can you do?" })
@@ -112,11 +112,6 @@ describe("Capabilities in the system prompt", () => {
     });
 
     const prompt = systemPromptOfFirstCall();
-    const toolNames = toolNamesOfFirstCall();
-    expect(toolNames.length).toBeGreaterThan(0);
-    for (const toolName of toolNames) {
-      expect(prompt).toContain(toolName);
-    }
     expect(prompt).toContain("never from your earlier replies");
     expect(prompt).toContain("You cannot open links");
     for (const callRule of [
