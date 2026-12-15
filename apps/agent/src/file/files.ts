@@ -1,9 +1,19 @@
-import { and, desc, eq, getColumns, gte, inArray, lt, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  getColumns,
+  gte,
+  inArray,
+  lt,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { ftsMatchesOf } from "../notes/notes-fts.ts";
+import { allWordsThenAnyWord, ftsMatchesOf } from "../notes/notes-fts.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { FileObjects } from "./file-objects.ts";
@@ -226,12 +236,25 @@ const makeFiles = (ownerId: OwnerId) =>
         .where(eq(files.fileId, fileId))
         .pipe(Effect.map(([row]) => Option.fromUndefinedOr(row)));
 
-    const matching = (match: string, request: FindFilesRequest) =>
+    const matching = (
+      match: string,
+      request: FindFilesRequest,
+      alreadyFound: readonly StoredFile[]
+    ) =>
       database
         .select(getColumns(files))
         .from(filesFts)
         .innerJoin(files, eq(files.fileId, filesFts.fileId))
-        .where(and(fileMatchesQuery(match), filtersOf(request)))
+        .where(
+          and(
+            fileMatchesQuery(match),
+            filtersOf(request),
+            notInArray(
+              files.fileId,
+              alreadyFound.map(({ fileId }) => fileId)
+            )
+          )
+        )
         .orderBy(bestFileMatchFirst, desc(files.createdAt))
         .limit(request.limit);
 
@@ -245,8 +268,12 @@ const makeFiles = (ownerId: OwnerId) =>
           .orderBy(desc(files.createdAt))
           .limit(request.limit);
       }
-      const all = yield* matching(matches.allWords, request);
-      return all.length > 0 ? all : yield* matching(matches.anyWord, request);
+      return yield* allWordsThenAnyWord(
+        matches,
+        request.limit,
+        (match, limit, alreadyFound: readonly StoredFile[]) =>
+          matching(match, { ...request, limit }, alreadyFound)
+      );
     });
 
     return {

@@ -64,7 +64,7 @@ export const findFilesTool = (
         group: "Files",
         hint: "Find a photo, PDF, or voice message that the Owner sent, also days later: by words in its name or text, by kind, or by day.",
       },
-      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the best matches first, or the newest first with no query, each with its File id, the number of parts of its text, and the page count of a PDF, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches. Use ${runScriptToolName} with fileExtracts, when you have it, to add or compare numbers from Files. Also use it to make a change for each File.`,
+      description: `Find the photos, PDFs, and voice messages that the Owner sent, by words in their name or text, by kind, and by day. Returns the Files with every word first, and then Files with only some of them, which can be about another topic, or the newest first with no query. Each File comes with its File id, the number of parts of its text, and the page count of a PDF, and no text. Read the text with ${readFileToolName}. An empty list means that no File matches. Use ${runScriptToolName} with fileExtracts, when you have it, to add or compare numbers from Files. Also use it to make a change for each File.`,
       inputSchema: FindFilesInput,
       callClass: "Read",
       failureMessage: filesNotFoundMessage,

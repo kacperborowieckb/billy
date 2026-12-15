@@ -54,7 +54,7 @@ export const searchNotesTool = (
         hint: "Find what the Owner kept or told you before.",
         core: true,
       },
-      description: `Search the Owner's Notes by keywords. Returns the best matches first, each with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches. When no Note and no Tracker holds the measure that the Owner asks about, use ${runScriptToolName} when you have it. Its Script returns noData. Do not say "no data" from an empty search alone.`,
+      description: `Search the Owner's Notes by keywords. Returns the Notes with every keyword first, and then Notes with only some of them, which can be about another topic. Each Note comes with its source, captured date, Open Loop (null when it has none), and the newest linked Notes (at most ${maxLinkedNotesPerMatch}, with the total count). An empty list means that no Note matches. When no Note and no Tracker holds the measure that the Owner asks about, use ${runScriptToolName} when you have it. Its Script returns noData. Do not say "no data" from an empty search alone.`,
       inputSchema: SearchNotesInput,
       callClass: "Read",
       failureMessage: notesNotSearchedMessage,

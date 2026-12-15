@@ -20,6 +20,8 @@ const quietHours = [`${fakeQuietHoursPrefix}22:30-08:15`];
 const fakeTextsOfCase: Readonly<Record<string, readonly string[]>> = {
   "ability-forget-topic": forgetFalcon,
   "ability-forget-topic-polish": forgetFalcon,
+  "ability-forget-topic-shared-word": forgetFalcon,
+  "ability-forget-topic-shared-word-polish": forgetFalcon,
   "ability-new-watch": watchSleep,
   "ability-new-watch-polish": watchSleep,
   "ability-quiet-hours": quietHours,

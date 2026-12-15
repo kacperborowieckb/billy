@@ -167,5 +167,24 @@ describe(
       const { files } = resultOf(findFilesToolName);
       expect(files).toHaveLength(count);
     });
+
+    it("comes after the File that has all words when it has only some of them", async () => {
+      const userId = 9603;
+      const ownerId = await addOwner(userId);
+      await sendPdf(userId, "Budżet projektu Falcon");
+      const otherEnding = await fileIdOf(ownerId);
+      await sendPdf(userId, "Projekt Falcon: pierwsze spotkanie");
+      await sendPdf(userId, "Lista zakupów");
+      scriptModel([
+        { callTool: findFilesToolName, input: { query: "projekt Falcon" } },
+        { say: "Done" },
+      ]);
+
+      await say(userId, "find it", fakeTelegram.sent.length);
+
+      const { files } = resultOf(findFilesToolName);
+      expect(files).toHaveLength(2);
+      expect(files[1]).toMatchObject({ fileId: otherEnding });
+    });
   }
 );

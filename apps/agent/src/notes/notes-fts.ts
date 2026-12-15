@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { Effect } from "effect";
 
 export const notesFts = sqliteTable("notes_fts", {
   noteId: text("note_id").notNull(),
@@ -24,3 +25,25 @@ export const ftsMatchesOf = (query: string): FtsMatches | undefined => {
   const quoted = words.map((word) => `"${word}"`);
   return { allWords: quoted.join(" AND "), anyWord: quoted.join(" OR ") };
 };
+
+type RankedSearch<Found, E, R> = (
+  match: string,
+  limit: number,
+  alreadyFound: readonly Found[]
+) => Effect.Effect<readonly Found[], E, R>;
+
+export const allWordsThenAnyWord = <Found, E, R>(
+  { allWords, anyWord }: FtsMatches,
+  limit: number,
+  ranked: RankedSearch<Found, E, R>
+) =>
+  Effect.gen(function* allWordsThenAnyWordEffect() {
+    const withAllWords = yield* ranked(allWords, limit, []);
+    const placesLeft = limit - withAllWords.length;
+    return placesLeft === 0
+      ? withAllWords
+      : [
+          ...withAllWords,
+          ...(yield* ranked(anyWord, placesLeft, withAllWords)),
+        ];
+  });
