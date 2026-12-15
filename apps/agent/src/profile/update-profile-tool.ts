@@ -183,7 +183,7 @@ export const updateProfileTool = (
         group: "Profile",
         hint: "Remember a core fact about the Owner, or remove an entry of the Profile.",
       },
-      description: `Add or remove one core fact of the Profile about the Owner. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Give the text of an add in exactly the words of the Owner's message, with no rewording, because code refuses other words. Fails when the Profile has no room. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
+      description: `Add or remove one core fact of the Profile about the Owner. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room, or when the text of an add has words that the Owner's message does not have. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
       inputSchema: UpdateProfileInput,
       failureMessage: failureMessageOf,
       work: Effect.fnUntraced(function* updateProfileEffect(

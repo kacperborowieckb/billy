@@ -16,6 +16,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { everyToolSet } from "./every-tool-set.ts";
@@ -235,6 +236,23 @@ describe("The Deferred tools of the main Conversation", () => {
     for (const input of Object.keys(schema?.properties ?? {})) {
       expect(forgetRule()).toContain(input);
     }
+  });
+
+  it("have each input of an add and of a remove of update_profile named in the system text, because the model can call it with no load", async () => {
+    const schema = await offered[updateProfileToolName]?.inputJsonSchema();
+
+    expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
+      "action",
+      "entryId",
+      "kind",
+      "text",
+    ]);
+    expect(mainSystemText()).toContain(
+      `call ${updateProfileToolName} with action add and kind fact, and give as text exactly the words of the Owner.`
+    );
+    expect(mainSystemText()).toContain(
+      `call ${updateProfileToolName} with action remove and the entry id from the Profile as entryId.`
+    );
   });
 
   it.each([{ tool: "read_file", named: "with its File id as fileId" }])(

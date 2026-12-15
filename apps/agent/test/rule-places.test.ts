@@ -48,6 +48,22 @@ const rulePlaces: readonly RulePlaces[] = [
       find_files: ["To make a change for each File"],
     },
   },
+  {
+    group: "the Profile and style rules",
+    inSystemText: [
+      "You never write a style rule yourself",
+      "In your reply to a message of the Owner, call learn_style in each of these cases",
+      "give as text exactly the words of the Owner",
+    ],
+    inDescriptions: {
+      learn_style: [
+        "It takes no input",
+        "reads only the Owner's own messages",
+        "Follow the rules at once",
+      ],
+      update_profile: ["It refuses each add and removal of a style rule"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};
