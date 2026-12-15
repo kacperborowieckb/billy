@@ -211,13 +211,16 @@ describe("The Deferred tools of the main Conversation", () => {
     );
   });
 
-  it("have each required input of forget_preview named in the Forget rule, because the model can call it with no load", async () => {
+  it("have each input of forget_preview named in the Forget rule, because the model can call it with no load", async () => {
     const schema = await offered[forgetPreviewToolName]?.inputJsonSchema();
 
     expect(schema?.required).toStrictEqual(["noteIds", "profileEntryIds"]);
     expect(forgetRule()).toContain(
       "always noteIds and profileEntryIds, each [] when none"
     );
+    for (const input of Object.keys(schema?.properties ?? {})) {
+      expect(forgetRule()).toContain(input);
+    }
   });
 
   it("load by name, by group, and by keyword", () => {
