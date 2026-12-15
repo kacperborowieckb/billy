@@ -20,10 +20,10 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { receiveEvent } from "../src/personal-agent/receive-event.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { AlarmClock } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeMetrics,
   fakeModel,
@@ -95,8 +95,8 @@ const ownerWithBrief = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
     {
-      callTool: setTimeZoneToolName,
-      input: { timeZone: "Europe/Warsaw" },
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
     { say: "Done" },
   ]);

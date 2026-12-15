@@ -17,9 +17,9 @@ The current rules for what Billy may do without a tap of the Owner. Code marks w
 - The model never sets or sees the class. The Trace and the Trace skeleton record it for each tool call (`callClass`).
 - Local tools:
   - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `find_mcp_tools`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
-  - `quiet_hours` and `proactive_message_budget` declare `Read`. Their input function raises a call that gives a value to `Undoable`.
+  - `settings` declares `Read`. Its input function raises each call that gives a value to change to `Undoable`: each call of the ops `time_zone` and `identity_preset`, a call of `quiet_hours` or `message_budget` with a value, and the actions `mute` and `undo` of `mutes`.
   - `AlwaysAsk`: `make_proposal`, `forget_preview`, `forget_execute`, `connect_mcp_server`, and `disconnect_mcp_connection`.
-  - `Lasting`: `undo_receipt_item`. `mute_proactive_message` declares `Read`. Its input function raises each action except `list` to `Undoable`.
+  - `Lasting`: `undo_receipt_item`.
   - `Undoable`: every other local tool.
   - So `undo_receipt_item` is the one local tool that is `Lasting`.
   - No local tool is `Blocked`.
@@ -57,7 +57,7 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 ### During the Turn
 
 - A tool result that holds the opening Untrusted Content marker makes the Turn `untrusted` for the rest of the Turn. This holds for every Turn kind.
-- Code adds the marker only from the stored Trust Level of the data. Every tool that returns outside text adds it. So the rule covers each tool, also a later one, with no list of tool names. Two known exceptions return free text with no marker: the text of a Reminder and the Open Loop kinds of `mute_proactive_message` (see [Known limits](#known-limits)).
+- Code adds the marker only from the stored Trust Level of the data. Every tool that returns outside text adds it. So the rule covers each tool, also a later one, with no list of tool names. Two known exceptions return free text with no marker: the text of a Reminder and the Open Loop kinds of `settings` with op `mutes` (see [Known limits](#known-limits)).
 - A marker that the Owner types into an own Note makes the Turn `untrusted`. This asks for more Approval, never less.
 - The Tool Host reads the results of a model step when the step ends, before the next step. The AI SDK decides all calls of a step before it runs them. So a call in the same step as the first untrusted result has the Trust Level from before that step.
 - A Turn never goes back to `owner`.
@@ -162,7 +162,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 
 - The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
 - Each tool declares, for an input, whether the call stores a Standing Instruction, and which texts it stores (`storesStandingInstruction`). The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
-- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `set_time_zone`, `update_profile`, `mute_proactive_message` (not its `list` action), `quiet_hours` with a start and an end, `proactive_message_budget` with a value, `set_identity_preset`, and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
+- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `update_profile`, `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
 - The other ops of `change_routine` also store an inverse ([receipts-and-undo.md](receipts-and-undo.md)). They are not in this list, because they need the Owner words or a tap.
 - Two local changes cannot be undone by design: `disconnect_mcp_connection` (`AlwaysAsk`) and `undo_receipt_item` (`Lasting`) ([receipts-and-undo.md](receipts-and-undo.md)).
@@ -388,7 +388,7 @@ The stored form of an `untrusted` Turn holds tool calls as pairs with Stubs ([co
 - A result is kept in full when its tool does not keep its results as Stubs, it is a `json` or `text` result, its status is done (also by the status in the output of an MCP call), it holds no Untrusted Content marker, and it is not above `maxStoredToolResultCharacters` (4,000).
 - Each other result is a Stub: a result with Untrusted Content, a large result, a failed call, a call with no result, and a call that waits for an Approval or an answer of the Owner. A failure text and an Approval text can repeat words that the model wrote from outside text.
 - The rule depends on the marker. A tool that returns outside text must mark it.
-- A tool whose result holds outside text but must not raise the Trust Level keeps its results as Stubs, with no marker. `mute_proactive_message` is the one such tool: its result holds Open Loop kind labels, and a marker would make the undo of a kind mute need a tap. `src/personal-agent/tool-call-stubs.ts` names these tools. The commit of a recovered Turn has no tool objects, so the stored form reads the names.
+- A tool whose result holds outside text but must not raise the Trust Level keeps its results as Stubs, with no marker. `settings` with op `mutes` is the one such tool: its result holds Open Loop kind labels, and a marker would make the undo of a kind mute need a tap. `src/personal-agent/tool-call-stubs.ts` names these tools. The commit of a recovered Turn has no tool objects, so the stored form reads the names.
 - `list_schedules` marks the prompt of a Schedule with the Prompt Origin `model_text`.
 
 ## Pending Approvals

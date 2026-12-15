@@ -500,7 +500,7 @@ Code writes a point one time. So readers sum `_sample_interval` and do not count
 ### Undo points
 
 - An `undo` data point is written for each `undone` item of a Receipt, with its `receipt_item` point, after the send of its message (decision [0071](../decisions/archive/0071-receipts.md)).
-- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `close_open_loop`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, `mute_proactive_message`, `learn_style`, `change_schedule`, `set_time_zone`, or `update_profile`), `blob5` is the Event id of the undo run, and `blob6` is empty.
+- It has the layout of the `receipt_item` points: `index1` is the Owner Id, `blob1` is `undo`, `blob2` is `undone`, `blob3` and `blob7` are empty, `blob4` is the tool of the change that was put back (`set_schedule`, `close_open_loop`, `settings.<op>` such as `settings.quiet_hours`, `learn_style`, `change_schedule`, or `update_profile`; a point from before #985 has the name of the old tool), `blob5` is the Event id of the undo run, and `blob6` is empty.
 - A reset between the send and the write loses the point.
 - Readers sum `_sample_interval`.
 - `pnpm control doctor` shows the undos for each Owner and week.
@@ -943,7 +943,7 @@ What the tests prove now:
   - `patches/@cloudflare__vitest-plugin@1.8.2.patch` makes the test pool answer `fetchWarmModules` with no snapshot: without it, `@cloudflare/vitest-plugin` puts every warm module into one WebSocket reply, which passes the 1 MiB message limit of workerd and stops the pool at the second test file of each worker.
   - Vitest then fetches each module alone.
   - The migration adds the columns with `ALTER TABLE` (a rebuild of `notes` would delete `note_links` rows through the cascade). Known limit: no real-model Eval measures whether the model gives a task an Open Loop and a fact none (parent issue #97 names this as a temporary path).
-- Default Brief (`test/default-brief.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): a scripted `set_time_zone` call creates one active Daily `RunPrompt` Schedule with `setBy: agent` at 08:00 local in the time zone of the Owner and one `BriefCreated` Journal Entry.
+- Default Brief (`test/default-brief.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): a scripted call of `settings` with op `time_zone` creates one active Daily `RunPrompt` Schedule with `setBy: agent` at 08:00 local in the time zone of the Owner and one `BriefCreated` Journal Entry.
 - A second time zone change creates no second Brief and moves the first to the new zone.
 - After `cancel_schedule` on the Brief, a time zone change does not create it again.
 - When the Brief fires, the scripted model gets a proactive Turn whose Turn Context Block says that the Owner is not present and lists the open Open Loops, with exactly `search_notes`, `list_linked_notes`, `list_open_loops`, `close_open_loop`, `list_schedules`, `set_schedule`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, and `make_proposal`, and one message goes to the Owner Channel Conversation with no message to reply to.
@@ -956,9 +956,9 @@ What the tests prove now:
 - Quiet Hours (`test/unit/end-of-quiet-hours.test.ts`, `test/quiet-hours.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)):
   - a table of the pure end-of-Quiet-Hours function covers a range across midnight, a range inside one day, the edges of a range (the start is quiet, the end is not), and the March and October daylight saving changes in `Europe/Warsaw` and `America/New_York`, with an end that falls in the March gap.
   - With Quiet Hours around the current time, an agent-set Schedule that fires makes no model call, moves to the end of Quiet Hours in local time, and writes one `ProactiveMessageHeld` Journal Entry and one `proactive_message_held` Trace
-  - when Quiet Hours are over it is sent once, and a second alarm run adds no hold. A reset after the Journal Entry and before the move of the due instant gives one hold, one Trace, and no send. An Owner-set Reminder in Quiet Hours is sent at its time. A scripted `quiet_hours` call stores the value with the source `owner`, moves a Brief that was at the old end, and leaves a Brief at another time
+  - when Quiet Hours are over it is sent once, and a second alarm run adds no hold. A reset after the Journal Entry and before the move of the due instant gives one hold, one Trace, and no send. An Owner-set Reminder in Quiet Hours is sent at its time. A scripted call of `settings` with op `quiet_hours` stores the value with the source `owner`, moves a Brief that was at the old end, and leaves a Brief at another time
   - a call with no input reads the default
-  - a start that equals the end stores nothing. An untrusted Turn gets the `quiet_hours` tool too, and the gate decides each call (see Approval requests below). The tests use the real clock, so they cannot prove the exact 23:00 to 08:00 case of the default
+  - a start that equals the end stores nothing. An untrusted Turn gets the tool `settings` too, and the gate decides each call (see Approval requests below). The tests use the real clock, so they cannot prove the exact 23:00 to 08:00 case of the default
   - the table of the pure function covers it.
 - Outcome of a Proactive Message (`test/proactive-outcomes.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)): after a Brief, an Owner message whose Turn closes an Open Loop of the Brief records `acted`, and one that changes no Open Loop records `replied`.
 - The Turn Context Block of the connected Turn quotes the Proactive Message and lists its Open Loops.
@@ -978,7 +978,7 @@ What the tests prove now:
   - With two sent messages a follow-up is sent.
   - Over `proactiveDailyCostBudgetUsd` (seeded `proactive` Usage) a follow-up folds with no model call and writes no `scheduled_task_skipped` Trace, and the Brief still runs.
   - With the Brief cancelled, a follow-up (also a muted one) writes `ProactiveMessageSkipped` and a `proactive_message_skipped` Trace.
-  - A scripted `proactive_message_budget` call stores the value with the source `owner`, and a stored Budget of 1 folds a follow-up after one send.
+  - A scripted call of `settings` with op `message_budget` stores the value with the source `owner`, and a stored Budget of 1 folds a follow-up after one send.
   - The tests count sends from seeded `proactive_messages` rows and use the real clock with Quiet Hours away from the current time.
 - Merge of Proactive Messages (`test/merge.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)):
   - two follow-ups due 10 minutes apart give one model call and one message that names both Open Loops, and both Schedules complete.
@@ -994,7 +994,7 @@ What the tests prove now:
   - A reset after the confirmed merged send and before the merged Schedules complete sends nothing again and completes each Schedule once.
   - The tests use the real clock, so they move due instants with SQL.
 - Less of this (`test/less-of-this.test.ts`, decision [0019](../decisions/archive/0019-proactivity.md)):
-  - after a Brief, a scripted `mute_proactive_message` call saves the preference for the Open Loops of the message and records `muted`
+  - after a Brief, a scripted call of `settings` with op `mutes` saves the preference for the Open Loops of the message and records `muted`
   - a Turn that also closes one of them records `acted`.
   - A mute by kind applies to every Open Loop of that kind.
   - A follow-up for a muted Open Loop makes no model call and sends nothing, writes one `ProactiveMessageFolded` entry also when it runs twice, and the next Brief still names the Open Loop.
@@ -1043,7 +1043,7 @@ What the tests prove now:
   - With a scripted model, a first Turn gets the not-picked line and the `chill` voice.
   - An offer of the three presets shows the buttons `Chill`, `Sharp`, and `Cheeky` only, each with its sample, and the next Turn has no line, also after the offer is expired, rejected, or withdrawn.
   - A Proposal with another action keeps the line.
-  - A tap and a direct `set_identity_preset` call store the preset, and the next Owner Context Block holds its voice.
+  - A tap and a direct call of `settings` with op `identity_preset` store the preset, and the next Owner Context Block holds its voice.
   - A stored `chill` stops the line.
   - A Scheduled Task run holds the voice of the active preset and never the line.
   - A Reminder sends its stored text with no model call
@@ -1067,9 +1067,10 @@ What the tests prove now:
   - `test/scheduled-tasks.test.ts`: the model request of a Scheduled Task Turn defers no definition and has no `load_tools`.
   - `test/restart.test.ts`: a load from before a reset works in the resumed Turn.
   - `test/trace-skeleton.test.ts` and `control/trace.test.ts`: each load by name, group, keyword, or no match, with no word of the request.
-  - Control proof: `pnpm control request --message "load tools: quiet_hours then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
+  - Control proof: `pnpm control request --message "load tools: settings then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
   - No test shows that a real model loads the right tool. The `ability-*` Eval Cases measure that.
-  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `read_file`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connect_mcp_server`. No test compares the lines of the five settings tools (`set_time_zone`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, and `mute_proactive_message`).
+  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `read_file`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connect_mcp_server`. Each line of `settings` names its op and the inputs of a change.
+- Records from before the tool `settings` (#985): `test/unit/earlier-setting-calls.test.ts` maps each of the five old tools in a card, a Proposal, a Batch, the history, and a load. With rows that a test writes back in the old form, `test/earlier-settings.test.ts` shows and runs an open card and replays a Trace, `test/identity-preset.test.ts` finds an old offer and runs its button, `test/restart.test.ts` continues a Turn, and `test/code-mode-intents.test.ts` runs an Intent.
 - The place of each rule (`test/rule-places.test.ts`): for each ability group, a rule that joins tools or says when to think of one is in the system text one time and in no description, and a rule for how to use one tool is in its description and not in the system text. The rule for when to write a Script is only in the text of a run that has `run_script`. The test holds the main phrases. It cannot find a copy in other words.
 - The abilities list in the system prompt (`test/capabilities.test.ts`):
   - The system prompt of an Owner message Turn has one line for each tool that the Turn gives the model, with the name and hint of its declaration.
@@ -1086,10 +1087,10 @@ What the tests prove now:
 - It also says that only a call of `connect_mcp_server` sends the Connect button, and names its input, because the model can call it with no load.
 - The test cannot prove how a real model answers.
 - Owner time zone and current time (`test/owner-time-zone.test.ts`, decision [0013](../decisions/archive/0013-schedules-and-time.md)): unit tests with `TestClock` check the time text: the local date, weekday, time, and time zone, the daylight saving offset of `Europe/Warsaw` and `America/New_York`, the Behavior Config default, the override by the Owner Preference, and the "not known" text when neither exists or the default is invalid.
-- In the Worker, a scripted `set_time_zone` call writes the preference (the name is normalized in case), the next Turn shows the local time in that zone in its Turn Context Block, and the Owner Context Block names the zone.
+- In the Worker, a scripted call of `settings` with op `time_zone` writes the preference (the name is normalized in case), the next Turn shows the local time in that zone in its Turn Context Block, and the Owner Context Block names the zone.
 - Each change, and no repeat of the same value, appends one `OwnerPreferenceChanged` Journal Entry.
 - An invalid name changes nothing, appends no Journal Entry, and returns a message to the model.
-- A Turn for a forwarded message (Trust Level `untrusted`) gets the `set_time_zone` tool too, and the gate decides each call (see Approval requests below).
+- A Turn for a forwarded message (Trust Level `untrusted`) gets the tool `settings` too, and the gate decides each call (see Approval requests below).
 - Schedule Action (decision [0014](../decisions/archive/0014-schedule-actions.md)): the Action is read only through the Schema, so the existing Reminder tests cover the `SendText` handler without change in behavior.
 - Pending Approval position (decision [0007](../decisions/0007-typed-queries-and-migrations.md)): storage modules order Pending Approvals by the `position` column, and no storage module uses `rowid`.
 - Pending Approval origin (`test/approval-origin.test.ts`, issue [#373](https://github.com/kacperborowieckb/billy/issues/373)): a draft of an Owner message Turn stores the origin `OwnerMessageBurst`.
@@ -1244,7 +1245,7 @@ What the tests prove now:
   - with no `message` the Note keeps the first message, as before.
   - In a Burst that holds a forwarded message, a capture with no `message`, or with a number outside the Burst (0 or 4 of 3), is refused with a message for the model and keeps no Note.
   - The Trust Level of a Note from a Burst that holds a forwarded message is `untrusted` whichever message it names, because the model's text in that Turn can come from the forward.
-  - A default `mute_proactive_message` mutes the Open Loops of a Proactive Message connected to a later Event of the Burst, its Journal Entry is keyed by the Turn Event, and the Outcome is `muted`.
+  - A default `settings` with op `mutes` mutes the Open Loops of a Proactive Message connected to a later Event of the Burst, its Journal Entry is keyed by the Turn Event, and the Outcome is `muted`.
   - Known limit: through the `AnsweredByTurn` link only the `muted` Outcome is tested.
   - A Burst that ends in silence (`test/burst-silence.test.ts`) sends nothing, writes one `StayedSilent` under the Turn Event, and settles all three Events `done`, also after a reset that came after the silence.
 - Quiet Gap (`test/burst-wait.test.ts`):
@@ -1325,7 +1326,7 @@ What the tests prove now:
 - Call class and the gate (`test/tool-gate.test.ts`, `test/model-gateway.test.ts`, decisions [0027](../decisions/archive/0027-actions-and-approval.md), [0039](../decisions/archive/0039-auto-review.md), [0040](../decisions/archive/0040-source-connections.md), and [0046](../decisions/archive/0046-annotation-risk-classes.md)):
   - Each tool of three tool sets has its expected call class in `test/call-class.test.ts`: Owner message, proactive, and Scheduled Task. The test reads the Owner message set twice: from the Owner and with a forwarded message. A new tool with no class fails the test.
   - These tools declare `read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `find_mcp_tools`, `call_mcp_tool`, `connect_mcp_server`, `search_web`, `stay_silent`, and `react`.
-  - `quiet_hours` and `proactive_message_budget` are `read` for a call with no value to change (decision [0031](../decisions/archive/0031-gated-tools-resolve-their-input.md)).
+  - `settings` with op `quiet_hours` or `message_budget` is `read` for a call with no value to change (decision [0031](../decisions/archive/0031-gated-tools-resolve-their-input.md)).
   - Every other tool is `change`.
   - An input function raises a class and never lowers it. The input function of `call_mcp_tool` can raise its class.
   - A write rule comes first.
@@ -2114,7 +2115,7 @@ Decision [0065](../decisions/archive/0065-side-sessions-offer-choices.md), issue
 - In a Brief that read an MCP result, a write is drafted as an `untrusted` Proposal with no review. The server gets only the read.
 - The Brief and a Follow-up offer two Choices with `make_proposal`: the message carries one button for each, the origin names the run and the Proactive Message, and nothing changes before a tap.
 - A tap on a Choice with an action records `acted`. A tap on a Choice with no action and a tap on Reject record `replied`.
-- After a tap on a Choice, with an action or with no action, the next Owner message connects to the Proactive Message. `mute_proactive_message` with no target mutes its Open Loops, and the Outcome of the tap stays.
+- After a tap on a Choice, with an action or with no action, the next Owner message connects to the Proactive Message. `settings` with op `mutes` with no target mutes its Open Loops, and the Outcome of the tap stays.
 - A Brief offers a `call_mcp_tool` action: the server gets no call before the tap and one call after it, also after a second tap.
 - A Brief offers a Schedule for an Open Loop: after the tap it is a follow-up that the agent set, and with `ownerAskedForSchedule` it is a Schedule of the Owner. The line says follow-up only for the first one.
 - The Proposals of `make_proposal` and the MCP writes share one limit, in each order.
@@ -2541,7 +2542,7 @@ A command that sends the Operator token (`owner add`, `device pair`, `device lis
 - When it starts with `offer menu: <words>`, it calls `list_open_loops`, then `make_proposal` with a menu of two Choices for the first Open Loop whose text contains the words: `I did it` closes it as done, and `Drop it` closes it as dropped.
 - It answers `Did you do it? Choose and tap the button.`, and `--approve` presses `I did it`.
 - Example: `pnpm control request --approve --message "todo: buy milk" --message "offer menu: milk" --contains "tap the button"`.
-- The message `voice: <preset>` makes it call `set_identity_preset` and answer `Voice set: <preset>`.
+- The message `voice: <preset>` makes it call `settings` with op `identity_preset` and answer `Voice set: <preset>`.
 - The message `voice?` makes it answer with the Identity Preset line of the Owner Context Block, and with the not-picked line or `An Identity offer is not due.`; as a Scheduled Task prompt (`task: voice?`) it answers the same from that run.
 - The message `offer voices` makes it call `make_proposal` with one Choice for each preset and answer `Pick how I sound, tap a button.`; `--approve` taps `Chill`, and the answer is `Tapped: voice chill`.
 - The message `withdraw offer` makes it call `withdraw_proposal` with the first Proposal that the Turn Context Block lists, and answer `Withdrawal result: <tool result>` (or `No Proposal waits.`).
@@ -2633,7 +2634,7 @@ This command proves that the Brief names an expired Approval on the real Worker 
 pnpm control request --mcp --expire-approvals --message "zone: Europe/Warsaw" --message "mcp-archive: 1" --message "brief soon" --contains "expired Approvals: call_mcp_tool" --wait-for-later-message
 ```
 
-This command proves the time zone on the real Worker: `zone: <name>` makes the fake model call `set_time_zone`, and `time?` makes it answer with the current local time line that the Turn Context Block of that Turn holds.
+This command proves the time zone on the real Worker: `zone: <name>` makes the fake model call `settings` with op `time_zone`, and `time?` makes it answer with the current local time line that the Turn Context Block of that Turn holds.
 
 ```sh
 pnpm control request --message "zone: Europe/Warsaw" --message "time?" --contains "time zone Europe/Warsaw"

@@ -1,0 +1,109 @@
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type {
+  RecordedToolServices,
+  WorkCall,
+} from "../personal-agent/recorded-tool.ts";
+import { identityPresetTitles } from "../preferences/identity-preset.ts";
+import type { ChangeWords } from "../receipt/tool-change.ts";
+import { identityPresetSetting, voiceList } from "./identity-preset-setting.ts";
+import { messageBudgetSetting } from "./message-budget-setting.ts";
+import type { MessageBudgetServices } from "./message-budget-setting.ts";
+import { mutesSetting } from "./mutes-setting.ts";
+import type { MutesServices } from "./mutes-setting.ts";
+import { quietHoursSetting } from "./quiet-hours-setting.ts";
+import type { Setting, SettingTarget } from "./setting.ts";
+import {
+  SettingsInputSchema,
+  ShownSettingsInputSchema,
+} from "./settings-input.ts";
+import type { SettingsInput } from "./settings-input.ts";
+import { settingOpOf, settingsToolName } from "./settings-names.ts";
+import type { SettingOp } from "./settings-names.ts";
+import { timeZoneSetting } from "./time-zone-setting.ts";
+import type { BriefMovingServices } from "./time-zone-setting.ts";
+
+export const settingNotChangedMessage =
+  "The setting was not changed. Tell the Owner that you could not change it.";
+
+export type SettingsToolServices = BriefMovingServices &
+  MessageBudgetServices &
+  MutesServices &
+  Pick<RecordedToolServices, "progress" | "redactor">;
+
+const changeWords = {
+  time_zone: "change to the time zone",
+  quiet_hours: "change to Quiet Hours",
+  message_budget: "change to the message Budget",
+  identity_preset: "change to the Identity Preset",
+  mutes: "change to a mute",
+} as const satisfies Record<SettingOp, ChangeWords>;
+
+const changeWordsOf = (input: unknown): ChangeWords => {
+  const op = settingOpOf(input);
+  return op === undefined ? "change to a setting" : changeWords[op];
+};
+
+const settingOf = (
+  services: SettingsToolServices,
+  input: SettingsInput
+): Setting => {
+  switch (input.op) {
+    case "time_zone": {
+      return timeZoneSetting(services, input);
+    }
+    case "quiet_hours": {
+      return quietHoursSetting(services, input);
+    }
+    case "message_budget": {
+      return messageBudgetSetting(services, input);
+    }
+    case "identity_preset": {
+      return identityPresetSetting(services, input);
+    }
+    case "mutes": {
+      return mutesSetting(services, input);
+    }
+    default: {
+      return input satisfies never;
+    }
+  }
+};
+
+const description = `Read or change one setting of the Owner: op time_zone with timeZone, quiet_hours with start and end as HH:mm, message_budget with sends, identity_preset with preset, or mutes with action and, when needed, scope, openLoopIds, or kind. Give no input of another op. The result says whether the setting changed.
+time_zone: it decides the local date and time that you see in every Turn. A name that is not an IANA time zone name changes nothing.
+quiet_hours: the local time when you send no Proactive Message. With no start and no end it returns the Quiet Hours and their source (owner or default). The start must differ from the end. A Brief that was at the old end moves to the new end.
+message_budget: the most Proactive Messages that you send in one local day. With no sends it returns the Budget and its source. The Brief still comes.
+identity_preset: the voice of every message that you write. ${voiceList} Write your reply after the change in the returned voice.
+mutes: fewer follow-ups for an Open Loop or for a kind of Open Loop. The default scope is open_loops. An undo with scope kind also removes the Open Loop mutes of those kinds.`;
+
+export const settingsTool = (services: SettingsToolServices) =>
+  recordedTool(services, {
+    name: settingsToolName,
+    callClass: "Read",
+    callClassOfInput: (input) =>
+      settingOf(services, input).reads ? "Read" : "Undoable",
+    decidingValues: (input) => settingOf(services, input).decidingValues,
+    change: {
+      wordsOf: changeWordsOf,
+      reads: (input) => settingOf(services, input).reads,
+    },
+    undoable: (input) => settingOf(services, input).undoable,
+    fixTarget: {
+      keyOf: (input) =>
+        JSON.stringify([input.op, settingOf(services, input).fixKey ?? ""]),
+      isMiss: () => false,
+    },
+    resolve: (input) => settingOf(services, input).target,
+    targetLabel: ({ label }) => label,
+    approvalSummary: (target) => target.approvalSummary,
+    actionSummary: (target) => target.actionSummary ?? target.approvalSummary,
+    ability: {
+      group: "Settings",
+      hint: `Read or change the time zone, the Quiet Hours, how many Proactive Messages a day you may send, and how you sound (${identityPresetTitles.join(", ")}), and send fewer follow-ups when the Owner says "less of this".`,
+    },
+    description,
+    inputSchema: SettingsInputSchema,
+    shownInputSchema: ShownSettingsInputSchema,
+    failureMessage: settingNotChangedMessage,
+    work: (target: SettingTarget, call: WorkCall) => target.work(call),
+  });

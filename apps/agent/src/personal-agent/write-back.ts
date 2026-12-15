@@ -18,6 +18,7 @@ import type { Receipt } from "../receipt/receipt.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { setScheduleToolName } from "../schedule/set-schedule-tool.ts";
+import { callNameOf } from "../settings/settings-names.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
@@ -26,7 +27,7 @@ import {
   assistantPartsOf,
   isToolCall,
   noteIdsOf,
-  storedToolNameOf,
+  storedCallNameOf,
   toolCallStatusOf,
   toolOutputsOf,
 } from "./tool-steps.ts";
@@ -146,8 +147,8 @@ const closeOpenLoopChangeText = (output: ToolOutput) => {
     : `closed the Open Loop of ${ids.join(", ")}`;
 };
 
-const changeTextOf = (toolName: string, output: ToolOutput) => {
-  switch (toolName) {
+const changeTextOf = (call: ToolCallPart, output: ToolOutput) => {
+  switch (call.toolName) {
     case setScheduleToolName: {
       return setScheduleChangeText(output);
     }
@@ -155,7 +156,7 @@ const changeTextOf = (toolName: string, output: ToolOutput) => {
       return closeOpenLoopChangeText(output);
     }
     default: {
-      return `${storedToolNameOf(toolName)} done`;
+      return `${storedCallNameOf(call)} done`;
     }
   }
 };
@@ -231,12 +232,12 @@ const runLineOf = (
     .filter(
       ({ call, output }) => !onlyReads(tools, call) && changedSomething(output)
     )
-    .map(({ call, output }) => changeTextOf(call.toolName, output));
+    .map(({ call, output }) => changeTextOf(call, output));
   const sources = [
     ...new Set([
       ...ownToolCalls
         .filter(({ call }) => onlyReads(tools, call))
-        .map(({ call }) => call.toolName),
+        .map(({ call }) => callNameOf(call)),
       ...succeeded.flatMap(connectionsReadBy),
     ]),
   ];

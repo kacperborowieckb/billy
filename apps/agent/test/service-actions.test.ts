@@ -8,7 +8,7 @@ import { ProposalOfferSchema } from "../src/approval/proposal.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { reconnectInstruction } from "../src/mcp/mcp-tool-services.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -169,8 +169,8 @@ describe("a service call as an action", { timeout: 30_000 }, () => {
         name: "Set it",
         actions: [
           {
-            tool: setTimeZoneToolName,
-            input: { timeZone: "Europe/Warsaw" },
+            tool: settingsToolName,
+            input: { op: "time_zone", timeZone: "Europe/Warsaw" },
           },
         ],
       })

@@ -9,7 +9,7 @@ import {
 } from "../control/mcp-flow/fake-calendar.ts";
 import { askForGrantToolName } from "../src/approval/ask-for-grant-tool-name.ts";
 import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
@@ -99,7 +99,10 @@ const pendingOf = async (ownerId: string) => {
 const calendarOwner = async (userId: number) => {
   const ownerId = await ownerWithConnection(userId, calendar);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     { say: "Time zone set." },
   ]);
   await answered(userId, "my time zone is Europe/Warsaw", "Time zone set.");

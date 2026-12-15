@@ -401,8 +401,8 @@ describe("Model Gateway transport", () => {
 
   const storedLoad = {
     loaded: [
-      { tool: "quiet_hours", by: "group" },
-      { tool: "set_time_zone", by: "group" },
+      { tool: "list_schedules", by: "group" },
+      { tool: "cancel_schedule", by: "group" },
     ],
   };
 
@@ -415,37 +415,39 @@ describe("Model Gateway transport", () => {
 
   it("defers each Deferred tool on a Claude route and sends a stored load as references to the tools of this request", async () => {
     const all = await messagesBodyAfterLoad(claudeRoute, [
-      "quiet_hours",
-      "set_time_zone",
+      "list_schedules",
+      "cancel_schedule",
     ]);
-    const oneGone = await messagesBodyAfterLoad(claudeRoute, ["quiet_hours"]);
+    const oneGone = await messagesBodyAfterLoad(claudeRoute, [
+      "list_schedules",
+    ]);
 
     expect(
       all?.tools.map(({ name, defer_loading: deferred }) => [name, deferred])
     ).toEqual([
       ["react", undefined],
-      ["quiet_hours", true],
-      ["set_time_zone", true],
+      ["list_schedules", true],
+      ["cancel_schedule", true],
     ]);
     expect(all?.messages.at(-1)?.content).toEqual([
       {
         type: "tool_result",
         tool_use_id: "call-1",
         content: [
-          { type: "tool_reference", tool_name: "quiet_hours" },
-          { type: "tool_reference", tool_name: "set_time_zone" },
+          { type: "tool_reference", tool_name: "list_schedules" },
+          { type: "tool_reference", tool_name: "cancel_schedule" },
         ],
       },
     ]);
     expect(oneGone?.messages.at(-1)?.content).toMatchObject([
-      { content: [{ type: "tool_reference", tool_name: "quiet_hours" }] },
+      { content: [{ type: "tool_reference", tool_name: "list_schedules" }] },
     ]);
   });
 
   it("sends a stored load as text on a route with no support for references, and defers nothing", async () => {
     const rolledBack = await messagesBodyAfterLoad(
       { ...claudeRoute, toolReferences: false },
-      ["quiet_hours", "set_time_zone"]
+      ["list_schedules", "cancel_schedule"]
     );
     const openAi = await messagesBodyAfterLoad(
       {
@@ -454,7 +456,7 @@ describe("Model Gateway transport", () => {
         reasoningEffort: "none",
         prices: fakePrices,
       },
-      ["quiet_hours", "set_time_zone"]
+      ["list_schedules", "cancel_schedule"]
     );
 
     expect(rolledBack?.messages.at(-1)?.content).toMatchObject([

@@ -69,6 +69,7 @@ export type RecordedToolDefinition<
     readonly description: string;
     readonly ability?: ToolAbility;
     readonly inputSchema: Schema.Codec<Input, unknown>;
+    readonly shownInputSchema?: Schema.Top;
     readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
     readonly recordedInput?: (input: Input) => JSONValue;
     readonly outsideDestinationsOf?: (input: Input) => readonly string[];
@@ -290,7 +291,10 @@ export const recordedTool = <
           },
         }),
     ...shownLineDefinitionsOf(definition),
-    inputSchema: effectInputSchema(definition.inputSchema),
+    inputSchema: effectInputSchema(
+      definition.inputSchema,
+      definition.shownInputSchema
+    ),
     execute: Effect.fnUntraced(
       function* recordedToolEffect(
         input,

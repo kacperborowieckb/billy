@@ -6,10 +6,6 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
-import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { Profile } from "../src/profile/profile.ts";
 import {
   changedSinceMessage,
@@ -18,6 +14,7 @@ import {
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { ensureBrief } from "../src/schedule/brief.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -115,7 +112,7 @@ interface PreferenceCase {
   readonly name: string;
   readonly askedWith: string;
   readonly key: string;
-  readonly tool: string;
+  readonly meteredAs: string;
   readonly changedBy: string;
   readonly putBack: string;
   readonly doneAs: string;
@@ -131,13 +128,13 @@ const preferenceCases: readonly PreferenceCase[] = [
     name: "Quiet Hours",
     askedWith: "no messages from 21:00 to 08:00",
     key: "quiet_hours",
-    tool: quietHoursToolName,
+    meteredAs: "settings.quiet_hours",
     changedBy: "change to Quiet Hours",
     putBack: "Quiet Hours put back",
     doneAs: "change to Quiet Hours, 21:00-08:00",
     putBackAs: "the default",
-    first: () => ({ start: "21:00", end: "08:00" }),
-    second: () => ({ start: "22:00", end: "07:00" }),
+    first: () => ({ op: "quiet_hours", start: "21:00", end: "08:00" }),
+    second: () => ({ op: "quiet_hours", start: "22:00", end: "07:00" }),
     storedFirst: () => '{"start":"21:00","end":"08:00"}',
     storedSecond: () => '{"start":"22:00","end":"07:00"}',
   },
@@ -145,13 +142,13 @@ const preferenceCases: readonly PreferenceCase[] = [
     name: "the Budget",
     askedWith: "change it",
     key: "proactive_message_budget",
-    tool: proactiveMessageBudgetToolName,
+    meteredAs: "settings.message_budget",
     changedBy: "change to the message Budget",
     putBack: "Budget put back",
     doneAs: "change to the message Budget, 2 messages a day",
     putBackAs: "the default",
-    first: () => ({ sends: 2 }),
-    second: () => ({ sends: 4 }),
+    first: () => ({ op: "message_budget", sends: 2 }),
+    second: () => ({ op: "message_budget", sends: 4 }),
     storedFirst: () => "2",
     storedSecond: () => "4",
   },
@@ -159,13 +156,13 @@ const preferenceCases: readonly PreferenceCase[] = [
     name: "the Identity Preset",
     askedWith: "change it",
     key: "identity_preset",
-    tool: setIdentityPresetToolName,
+    meteredAs: "settings.identity_preset",
     changedBy: "change to the Identity Preset",
     putBack: "Identity Preset put back",
     doneAs: "change to the Identity Preset, Sharp",
     putBackAs: "the default",
-    first: () => ({ preset: "sharp" }),
-    second: () => ({ preset: "cheeky" }),
+    first: () => ({ op: "identity_preset", preset: "sharp" }),
+    second: () => ({ op: "identity_preset", preset: "cheeky" }),
     storedFirst: () => '"sharp"',
     storedSecond: () => '"cheeky"',
   },
@@ -173,13 +170,17 @@ const preferenceCases: readonly PreferenceCase[] = [
     name: "a mute and an unmute",
     askedWith: "mute the seeded task",
     key: "muted_proactive_messages",
-    tool: muteProactiveMessageToolName,
+    meteredAs: "settings.mutes",
     changedBy: "change to a mute",
     putBack: "Mute put back",
     doneAs: 'Mute of "Seeded task"',
     putBackAs: '"Seeded task"',
-    first: (noteId) => ({ action: "mute", openLoopIds: [noteId] }),
-    second: (noteId) => ({ action: "undo", openLoopIds: [noteId] }),
+    first: (noteId) => ({ op: "mutes", action: "mute", openLoopIds: [noteId] }),
+    second: (noteId) => ({
+      op: "mutes",
+      action: "undo",
+      openLoopIds: [noteId],
+    }),
     storedFirst: (noteId) => `{"openLoopIds":["${noteId}"],"kinds":[]}`,
     storedSecond: () => '{"openLoopIds":[],"kinds":[]}',
   },
@@ -241,7 +242,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
       const { noteId } = await seedNoteAndReminder(ownerId);
       scriptModel([
         {
-          callTools: [{ tool: testCase.tool, input: testCase.first(noteId) }],
+          callTools: [
+            { tool: settingsToolName, input: testCase.first(noteId) },
+          ],
         },
         { say: "Done." },
       ]);
@@ -261,7 +264,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
         `Undone.\n\nUndone: ${testCase.putBack}: ${testCase.putBackAs}`
       );
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
-      expect(undoPoints()).toEqual([["undo", "undone", "", testCase.tool]]);
+      expect(undoPoints()).toEqual([
+        ["undo", "undone", "", testCase.meteredAs],
+      ]);
       expect(await rowsOf(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
         []
       );
@@ -274,14 +279,18 @@ describe("undo of a preference, a mute, or a style rule", () => {
       scriptReviewer([refused]);
       scriptModel([
         {
-          callTools: [{ tool: testCase.tool, input: testCase.first(noteId) }],
+          callTools: [
+            { tool: settingsToolName, input: testCase.first(noteId) },
+          ],
         },
         { say: "First." },
       ]);
       await forwardedThenSay(userId, ownerId, "change it");
       scriptModel([
         {
-          callTools: [{ tool: testCase.tool, input: testCase.second(noteId) }],
+          callTools: [
+            { tool: settingsToolName, input: testCase.second(noteId) },
+          ],
         },
         { say: "Second." },
       ]);
@@ -318,7 +327,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
       scriptReviewer([refused]);
       scriptModel([
         {
-          callTools: [{ tool: testCase.tool, input: testCase.first(noteId) }],
+          callTools: [
+            { tool: settingsToolName, input: testCase.first(noteId) },
+          ],
         },
         { say: "Done." },
       ]);
@@ -353,7 +364,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
       const { noteId } = await seedNoteAndReminder(ownerId);
       scriptModel([
         {
-          callTools: [{ tool: testCase.tool, input: testCase.first(noteId) }],
+          callTools: [
+            { tool: settingsToolName, input: testCase.first(noteId) },
+          ],
         },
         { say: "Done." },
       ]);
@@ -373,7 +386,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
         `Undone.\n\nUndone: ${testCase.putBack}: ${testCase.putBackAs}`
       );
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
-      expect(undoPoints()).toEqual([["undo", "undone", "", testCase.tool]]);
+      expect(undoPoints()).toEqual([
+        ["undo", "undone", "", testCase.meteredAs],
+      ]);
     });
   });
 
@@ -386,7 +401,10 @@ describe("undo of a preference, a mute, or a style rule", () => {
     scriptModel([
       {
         callTools: [
-          { tool: quietHoursToolName, input: { start: "21:00", end: "09:30" } },
+          {
+            tool: settingsToolName,
+            input: { op: "quiet_hours", start: "21:00", end: "09:30" },
+          },
         ],
       },
       { say: "Done." },
@@ -411,7 +429,10 @@ describe("undo of a preference, a mute, or a style rule", () => {
     scriptModel([
       {
         callTools: [
-          { tool: quietHoursToolName, input: { start: "21:00", end: "09:30" } },
+          {
+            tool: settingsToolName,
+            input: { op: "quiet_hours", start: "21:00", end: "09:30" },
+          },
         ],
       },
       { say: "Done." },

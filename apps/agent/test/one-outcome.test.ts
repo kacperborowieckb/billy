@@ -18,7 +18,7 @@ import {
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { unconfirmedSendReason } from "../src/personal-agent/turn-failure.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -465,7 +465,10 @@ describe("One outcome for each Event: silence", () => {
 
   it("keeps a failed tool call in the stored steps of the Turn, so the next Turn sees it", async () => {
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: "Not/AZone" } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "Not/AZone" },
+      },
       { say: "Sorry, I could not set that time zone." },
     ]);
 
@@ -482,11 +485,11 @@ describe("One outcome for each Event: silence", () => {
           .map((row) => JSON.parse(row.message) as unknown)
     );
     expect(stepsOfTurn).toMatchObject([
-      { role: "assistant", content: [{ toolName: setTimeZoneToolName }] },
+      { role: "assistant", content: [{ toolName: settingsToolName }] },
       {
         role: "tool",
         content: [
-          { toolName: setTimeZoneToolName, output: { type: "error-text" } },
+          { toolName: settingsToolName, output: { type: "error-text" } },
         ],
       },
     ]);
@@ -504,10 +507,10 @@ describe("One outcome for each Event: silence", () => {
         (part) => part.type === "tool-call" || part.type === "tool-result"
       );
     expect(nextTurnSteps).toMatchObject([
-      { type: "tool-call", toolName: setTimeZoneToolName },
+      { type: "tool-call", toolName: settingsToolName },
       {
         type: "tool-result",
-        toolName: setTimeZoneToolName,
+        toolName: settingsToolName,
         output: { type: "error-text" },
       },
     ]);

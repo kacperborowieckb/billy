@@ -28,6 +28,7 @@ import type {
 import { draftsOfTurn } from "./drafts-of-turn.ts";
 import { joinDraftsIn } from "./join-drafts.ts";
 import { proposalWithActionExists } from "./offered-actions.ts";
+import type { OfferedAction } from "./offered-actions.ts";
 import { newPendingApprovalId } from "./pending-approval-id.ts";
 import {
   journalFieldsOf,
@@ -149,8 +150,8 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
         Effect.map((rows) => rows.map((row) => decodePendingApproval(row)))
       );
 
-  const hasProposalWithAction = (toolName: string) =>
-    proposalWithActionExists(database, toolName);
+  const hasProposalWithAction = (action: OfferedAction) =>
+    proposalWithActionExists(database, action);
 
   const journalOpened = Effect.fnUntraced(function* journalOpened(
     turnEventId: string,

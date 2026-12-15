@@ -1,7 +1,7 @@
 import { DateTime } from "effect";
 import type { Option } from "effect";
 
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { setTimeZoneCall } from "../settings/settings-names.ts";
 
 const weekdayNames = [
   "Sunday",
@@ -33,7 +33,7 @@ export const shortLocalTimeOf = (
   return `${weekdayNames[weekDay]?.slice(0, 3)} ${twoDigits(hour)}:${twoDigits(minute)}`;
 };
 
-export const timeZoneNotKnownText = `The time zone of the Owner is not known, so you do not know their local date or time. Before you do anything that depends on it, ask the Owner where they live or for their time zone. When they tell you, call ${setTimeZoneToolName} with the IANA name.`;
+export const timeZoneNotKnownText = `The time zone of the Owner is not known, so you do not know their local date or time. Before you do anything that depends on it, ask the Owner where they live or for their time zone. When they tell you, call ${setTimeZoneCall}.`;
 
 export const currentTimeText = (
   instant: DateTime.Utc,

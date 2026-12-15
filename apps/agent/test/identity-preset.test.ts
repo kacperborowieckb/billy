@@ -9,8 +9,9 @@ import { identityNotPickedLine } from "../src/personal-agent/context-labels.ts";
 import personalAgentMigrations from "../src/personal-agent/migrations/migrations.js";
 import { identityPresetTexts } from "../src/preferences/identity-preset.ts";
 import type { IdentityPreset } from "../src/preferences/identity-preset.ts";
-import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
+import { storeAsBeforeOneSettingsTool } from "./earlier-setting-records.ts";
 import {
   fakeModel,
   fakeReviewerModel,
@@ -98,8 +99,8 @@ const journalRecordsOf = async (ownerId: string, kind: string) => {
 
 const presetChoice = (preset: IdentityPreset) =>
   choice(identityPresetTexts[preset].title, {
-    tool: setIdentityPresetToolName,
-    input: { preset },
+    tool: settingsToolName,
+    input: { op: "identity_preset", preset },
   });
 
 const presetOffer = offerOf(
@@ -144,8 +145,8 @@ const tap = async ({ userId, ownerId, proposal, preset }: Tap) => {
 };
 
 const setPreset = (preset: IdentityPreset) => ({
-  callTool: setIdentityPresetToolName,
-  input: { preset },
+  callTool: settingsToolName,
+  input: { op: "identity_preset", preset },
 });
 
 const forwardedFromAna = { type: "hidden_user", sender_user_name: "Ana" };
@@ -223,6 +224,32 @@ describe(
       expect(await storedPresetOf(ownerId)).toEqual([]);
     });
 
+    it("asks only once also when the offer was stored before the settings tool, and its button still sets the preset", async () => {
+      const userId = 100_068;
+      const { ownerId, proposal } = await offeredTo(userId);
+      const stored = await storeAsBeforeOneSettingsTool(ownerId, {
+        table: "pending_approvals",
+        column: "proposal",
+        op: "identity_preset",
+        earlierName: "set_identity_preset",
+      });
+      expect(stored).toContain(
+        '"toolName":"set_identity_preset","frozenInput":{"preset":"sharp"}'
+      );
+      expect(stored).not.toContain(settingsToolName);
+
+      await say({ userId, ownerId, text: "what is open?" });
+
+      expect(lastOwnerContext()).not.toContain(identityNotPickedLine);
+
+      scriptModel([{ say: "Sharp it is." }]);
+      await tap({ userId, ownerId, proposal, preset: "sharp" });
+
+      expect(await storedPresetOf(ownerId)).toEqual([
+        { value: '"sharp"', source: "owner" },
+      ]);
+    });
+
     it("still asks after a Proposal that offers no preset", async () => {
       const ownerId = await addOwner(100_058);
       scriptModel([
@@ -232,7 +259,7 @@ describe(
             input: {
               action: "add",
               kind: "fact",
-              text: setIdentityPresetToolName,
+              text: "identity_preset",
             },
           })
         ),
@@ -244,9 +271,7 @@ describe(
       expect(others).toEqual([]);
       expect(stored?.state).toBe("pending");
       expect(stored?.["proposal"]).toContain('"toolName":"update_profile"');
-      expect(stored?.["proposal"]).toContain(
-        `"text":"${setIdentityPresetToolName}"`
-      );
+      expect(stored?.["proposal"]).toContain('"text":"identity_preset"');
 
       await say({ userId: 100_058, ownerId, text: "hello again" });
 
@@ -300,7 +325,7 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     expect(await storedPresetOf(ownerId)).toEqual([
       { value: '"sharp"', source: "owner" },
     ]);
-    expect(toolOutputOf(setIdentityPresetToolName)).toContain(
+    expect(toolOutputOf(settingsToolName)).toContain(
       identityPresetTexts.sharp.voice
     );
     expect(
@@ -355,7 +380,7 @@ describe("a change of the Identity Preset", multiTurnTimeout, () => {
     const proposalTool = fakeModel.doGenerateCalls[0]?.tools?.find(
       (tool) => tool.name === makeProposalToolName
     );
-    expect(JSON.stringify(proposalTool)).toContain(setIdentityPresetToolName);
+    expect(JSON.stringify(proposalTool)).toContain(settingsToolName);
   });
 });
 

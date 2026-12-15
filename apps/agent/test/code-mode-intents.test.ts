@@ -217,6 +217,25 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     );
   });
 
+  it("runs an Intent of a Script from before the settings tool as the call of settings", async () => {
+    const ownerId = await ownerWithConnection(7499);
+
+    await askAsIntent(7499, "quiet from 22:30 to 8:15", {
+      callTool: "quiet_hours",
+      input: { start: "22:30", end: "08:15" },
+    });
+
+    expect(intentResultsOf(lastToolResult())).toMatchObject([
+      { tool: "settings", outcome: "ran" },
+    ]);
+    expect(
+      await sqlIn(
+        ownerId,
+        "SELECT value FROM owner_preferences WHERE key = 'quiet_hours'"
+      )
+    ).toEqual([{ value: '{"start":"22:30","end":"08:15"}' }]);
+  });
+
   it("makes the same card for a Lasting Intent as for the model call, runs nothing before the tap, and runs it after the tap", async () => {
     const send = sendTo(anna, "see you at eight");
     const modelOwner = await ownerWithConnection(7463);

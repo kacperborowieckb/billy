@@ -6,11 +6,6 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
-import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
-import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
@@ -20,6 +15,7 @@ import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -93,8 +89,8 @@ const undoableCalls: readonly UndoableCall[] = [
     name: "the time zone",
     inverse: "RestoreTimeZone",
     call: () => ({
-      tool: setTimeZoneToolName,
-      input: { timeZone: "America/New_York" },
+      tool: settingsToolName,
+      input: { op: "time_zone", timeZone: "America/New_York" },
     }),
   },
   {
@@ -149,32 +145,32 @@ const undoableCalls: readonly UndoableCall[] = [
     name: "Quiet Hours",
     inverse: "RestorePreference",
     call: () => ({
-      tool: quietHoursToolName,
-      input: { start: "21:00", end: "08:00" },
+      tool: settingsToolName,
+      input: { op: "quiet_hours", start: "21:00", end: "08:00" },
     }),
   },
   {
     name: "the Budget",
     inverse: "RestorePreference",
     call: () => ({
-      tool: proactiveMessageBudgetToolName,
-      input: { sends: 2 },
+      tool: settingsToolName,
+      input: { op: "message_budget", sends: 2 },
     }),
   },
   {
     name: "the Identity Preset",
     inverse: "RestorePreference",
     call: () => ({
-      tool: setIdentityPresetToolName,
-      input: { preset: "sharp" },
+      tool: settingsToolName,
+      input: { op: "identity_preset", preset: "sharp" },
     }),
   },
   {
     name: "a Mute",
     inverse: "RestorePreference",
     call: ({ noteId }) => ({
-      tool: muteProactiveMessageToolName,
-      input: { action: "mute", openLoopIds: [noteId] },
+      tool: settingsToolName,
+      input: { op: "mutes", action: "mute", openLoopIds: [noteId] },
     }),
   },
   {

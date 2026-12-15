@@ -73,18 +73,15 @@ describe("The tool sets and the call class", () => {
     }
   });
 
-  it("is Read for quiet_hours and proactive_message_budget with no value to change, and Undoable otherwise", async () => {
+  it("is Read for an op of settings with no value to change, and Undoable otherwise", async () => {
     const { ownerMessage } = await everyToolSet();
-    const quietHours = ownerMessage?.["quiet_hours"];
-    const budget = ownerMessage?.["proactive_message_budget"];
+    const classOf = (input: Record<string, unknown>) =>
+      ownerMessage?.["settings"]?.callClassOf(input);
 
-    expect(quietHours?.callClassOf({})).toBe("Read");
-    expect(quietHours?.callClassOf({ start: "22:00" })).toBe("Undoable");
-    expect(quietHours?.callClassOf({ start: "22:00", end: "07:00" })).toBe(
-      "Undoable"
-    );
-    expect(budget?.callClassOf({})).toBe("Read");
-    expect(budget?.callClassOf({ sends: 3 })).toBe("Undoable");
+    expect(classOf({ op: "quiet_hours" })).toBe("Read");
+    expect(classOf({ op: "quiet_hours", start: "22:00" })).toBe("Undoable");
+    expect(classOf({ op: "message_budget" })).toBe("Read");
+    expect(classOf({ op: "mutes", action: "list" })).toBe("Read");
   });
 
   it("stays the declared class for an input that does not match the input schema", () => {
@@ -377,11 +374,15 @@ describe("The gate by the kind of a write", () => {
         action: { _tag: "SendText", text: "Pay Ana" },
         ...due,
       }),
-      mute: classOf("mute_proactive_message", { action: "mute" }),
-      unmute: classOf("mute_proactive_message", { action: "undo" }),
-      quietHours: classOf("quiet_hours", { start: "22:00", end: "07:00" }),
-      budget: classOf("proactive_message_budget", { sends: 2 }),
-      preset: classOf("set_identity_preset", { preset: "cheeky" }),
+      mute: classOf("settings", { op: "mutes", action: "mute" }),
+      unmute: classOf("settings", { op: "mutes", action: "undo" }),
+      quietHours: classOf("settings", {
+        op: "quiet_hours",
+        start: "22:00",
+        end: "07:00",
+      }),
+      budget: classOf("settings", { op: "message_budget", sends: 2 }),
+      preset: classOf("settings", { op: "identity_preset", preset: "cheeky" }),
       prompt: classOf("set_schedule", { action: runPrompt, ...due }),
       newPrompt: classOf("change_schedule", {
         scheduleId: "a",
@@ -390,7 +391,10 @@ describe("The gate by the kind of a write", () => {
       newTime: classOf("change_schedule", { scheduleId: "a", ...due }),
       cancel: classOf("cancel_schedule", { scheduleId: "a" }),
       noteEdit: classOf("update_note", { noteId: "a", text: "b" }),
-      timeZone: classOf("set_time_zone", { timeZone: "Europe/Warsaw" }),
+      timeZone: classOf("settings", {
+        op: "time_zone",
+        timeZone: "Europe/Warsaw",
+      }),
       profileRemoval: classOf("update_profile", {
         action: "remove",
         entryId: "a",
@@ -478,8 +482,25 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   cancel_schedule: [
     { input: { scheduleId: "a" }, reversal: "RestoreSchedule" },
   ],
-  set_time_zone: [
-    { input: { timeZone: "Europe/Warsaw" }, reversal: "RestoreTimeZone" },
+  settings: [
+    {
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+      reversal: "RestoreTimeZone",
+    },
+    {
+      input: { op: "quiet_hours", start: "22:00", end: "07:00" },
+      reversal: "RestorePreference",
+    },
+    {
+      input: { op: "message_budget", sends: 2 },
+      reversal: "RestorePreference",
+    },
+    {
+      input: { op: "identity_preset", preset: "cheeky" },
+      reversal: "RestorePreference",
+    },
+    { input: { op: "mutes", action: "mute" }, reversal: "RestorePreference" },
+    { input: { op: "mutes", action: "undo" }, reversal: "RestorePreference" },
   ],
   update_profile: [
     {
@@ -488,19 +509,6 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
     },
   ],
   learn_style: [{ input: {}, reversal: "RestoreStyleRules" }],
-  mute_proactive_message: [
-    { input: { action: "mute" }, reversal: "RestorePreference" },
-    { input: { action: "undo" }, reversal: "RestorePreference" },
-  ],
-  quiet_hours: [
-    { input: { start: "22:00", end: "07:00" }, reversal: "RestorePreference" },
-  ],
-  proactive_message_budget: [
-    { input: { sends: 2 }, reversal: "RestorePreference" },
-  ],
-  set_identity_preset: [
-    { input: { preset: "cheeky" }, reversal: "RestorePreference" },
-  ],
   change_routine: routineOps.map((op) => ({
     input: { op, values: {} },
     reversal: routineReversals[op],
@@ -542,8 +550,7 @@ const readTools = [
   "show_devices",
   "stay_silent",
   "react",
-  "quiet_hours",
-  "proactive_message_budget",
+  "settings",
   "search_web",
   "read_page",
   "withdraw_proposal",

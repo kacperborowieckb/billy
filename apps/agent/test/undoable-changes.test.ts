@@ -23,11 +23,9 @@ import {
   reactionBesideReceiptMessage,
   reactToolName,
 } from "../src/personal-agent/react-tool.ts";
-import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -206,11 +204,17 @@ describe(
           callTools: [
             closeOf(noteId),
             {
-              tool: quietHoursToolName,
-              input: { start: "00:00", end: "23:59" },
+              tool: settingsToolName,
+              input: { op: "quiet_hours", start: "00:00", end: "23:59" },
             },
-            { tool: proactiveMessageBudgetToolName, input: { sends: 0 } },
-            { tool: setIdentityPresetToolName, input: { preset: "cheeky" } },
+            {
+              tool: settingsToolName,
+              input: { op: "message_budget", sends: 0 },
+            },
+            {
+              tool: settingsToolName,
+              input: { op: "identity_preset", preset: "cheeky" },
+            },
             {
               tool: setScheduleToolName,
               input: {
@@ -257,9 +261,9 @@ describe(
       );
       expect(await preferenceKeysOf(ownerId)).not.toContain("identity_preset");
       expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
-      expect(await failureCodeOfCall(ownerId, setIdentityPresetToolName)).toBe(
-        "change_limit"
-      );
+      expect(
+        await failureCodeOfCall(ownerId, "settings (op identity_preset)")
+      ).toBe("change_limit");
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
       expect(await countOf(ownerId, "profile_entries")).toBe(0);
@@ -273,9 +277,9 @@ describe(
       ).toEqual(
         [
           ["undoable_change", closeOpenLoopToolName],
-          ["undoable_change", proactiveMessageBudgetToolName],
-          ["undoable_change", quietHoursToolName],
-          ["change_limit", setIdentityPresetToolName],
+          ["undoable_change", `${settingsToolName}.message_budget`],
+          ["undoable_change", `${settingsToolName}.quiet_hours`],
+          ["change_limit", `${settingsToolName}.identity_preset`],
           ["outside_instruction", setScheduleToolName],
           ["outside_instruction", updateProfileToolName],
         ].toSorted()

@@ -12,6 +12,7 @@ import {
   toolOutputsOf,
 } from "../personal-agent/tool-steps.ts";
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
+import { callNameOf } from "../settings/settings-names.ts";
 import type { ListedCall } from "./change-undos.ts";
 import { fixedTryCallIds } from "./fixed-tries.ts";
 import { queuedLinePrefix } from "./queued-send-line.ts";
@@ -145,7 +146,12 @@ const meteredItemOf = ({ toolName, input, toolCallId }: ToolCallPart) => {
     input,
     callClass: undefined,
   });
-  return { toolName, meteredTool, connection, callId: toolCallId };
+  return {
+    toolName: callNameOf({ toolName, input }),
+    meteredTool,
+    connection,
+    callId: toolCallId,
+  };
 };
 
 interface RecordedCall {

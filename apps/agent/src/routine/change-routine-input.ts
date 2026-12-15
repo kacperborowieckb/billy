@@ -1,7 +1,7 @@
 import { DateTime, Effect, Option, Result, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { setTimeZoneCall } from "../settings/settings-names.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import { rhythmOfInput, RhythmInputSchema } from "./check-in-rhythm.ts";
 import { coachingChangeOf } from "./coaching-call.ts";
@@ -126,7 +126,7 @@ const HoldValues = Schema.Struct({
 export const routineNotChangedMessage =
   "The Routine was not changed. Tell the Owner that it did not work.";
 
-export const noTimeZoneForRoutineMessage = `The time zone of the Owner is not known, so the Routine did not change. Ask the Owner where they live or for their time zone, call ${setTimeZoneToolName}, and then try again.`;
+export const noTimeZoneForRoutineMessage = `The time zone of the Owner is not known, so the Routine did not change. Ask the Owner where they live or for their time zone, call ${setTimeZoneCall}, and then try again.`;
 
 export const staleRoutineReasonForOwner =
   "The Routine changed after this was offered";

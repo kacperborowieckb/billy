@@ -8,12 +8,12 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { expiredApprovalsRule } from "../src/personal-agent/expired-approvals-section.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
@@ -97,7 +97,7 @@ const approvalsOf = (ownerId: string) =>
 const ownerWithBrief = async (telegramUserId: number) => {
   const ownerId = await ownerWithConnection(telegramUserId);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone } },
+    { callTool: settingsToolName, input: { op: "time_zone", timeZone } },
     { say: "Done" },
   ]);
   await say(telegramUserId, "I live in Warsaw", 0);

@@ -14,8 +14,9 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { restartSection } from "../src/personal-agent/turn-restart.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { storeAsBeforeOneSettingsTool } from "./earlier-setting-records.ts";
 import {
   advanceUntil,
   advanceWhile,
@@ -242,6 +243,46 @@ describe(
       expect(tags.filter((tag) => tag === "NoteCaptured")).toHaveLength(1);
     });
 
+    it("continues a Turn whose finished steps were stored before the settings tool, and does not run the change again", async () => {
+      const ownerId = await addOwner(14_109);
+      waitBurst(quietMillis);
+      scriptModel([
+        {
+          callTool: settingsToolName,
+          input: { op: "quiet_hours", start: "22:30", end: "08:15" },
+        },
+        { say: "Set." },
+      ]);
+      const releaseModel = holdModel(1);
+
+      await send(14_109, "quiet from 22:30", 1);
+      await waitForModelCalls(2);
+      const stored = await storeAsBeforeOneSettingsTool(ownerId, {
+        table: "turn_progress",
+        column: "message",
+        op: "quiet_hours",
+        earlierName: "quiet_hours",
+      });
+      expect(stored).toContain(
+        '"toolName":"quiet_hours","input":{"start":"22:30","end":"08:15"}'
+      );
+      await send(14_109, "until 8:15", 2);
+      releaseModel();
+      await waitForSupersede(ownerId);
+      await advanceWhile(waitForSent(1));
+      await allDone(ownerId, 2);
+
+      expect(fakeModel.doGenerateCalls).toHaveLength(3);
+      const restarted = JSON.stringify(fakeModel.doGenerateCalls[2]?.prompt);
+      expect(restarted).toContain(
+        '"toolName":"settings","input":{"op":"quiet_hours","start":"22:30","end":"08:15"}'
+      );
+      expect(restarted).not.toContain('"toolName":"quiet_hours"');
+      expect(
+        countOf(await journalTags(ownerId), "OwnerPreferenceChanged")
+      ).toBe(1);
+    });
+
     it("restarts again for a message that arrives during the restarted Turn, and stops at burstMaxRestarts", async () => {
       const ownerId = await addOwner(14_005);
       waitBurst(quietMillis, 60_000, 1);
@@ -355,8 +396,8 @@ describe(
       scriptModel([
         { callTool: loadToolsToolName, input: { names: ["Settings"] } },
         {
-          callTool: quietHoursToolName,
-          input: { start: "22:30", end: "08:15" },
+          callTool: settingsToolName,
+          input: { op: "quiet_hours", start: "22:30", end: "08:15" },
         },
         { say: "Set." },
       ]);
@@ -375,7 +416,7 @@ describe(
       const prompts = fakeModel.doGenerateCalls.map(({ prompt }) => prompt);
       const restarted = prompts.at(-1) ?? [];
       expect(JSON.stringify(restarted)).toContain(
-        `{"tool":"${quietHoursToolName}","by":"group"}`
+        `{"tool":"${settingsToolName}","by":"group"}`
       );
       expect(
         await rowsOf(

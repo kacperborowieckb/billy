@@ -30,8 +30,8 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - The time zone of the Owner is the Owner Preference `time_zone`: an IANA name, checked with `DateTime.zoneMakeNamed` and stored in the form that `DateTime` returns. The Behavior Config value `defaultTimeZone` applies when the Owner has none.
 - **Owner Preferences.** The table `owner_preferences` has one row for each key of a closed union: `time_zone`, `quiet_hours`, `muted_proactive_messages`, `proactive_message_budget`, `identity_preset`. A Schema for the key checks the JSON value on each read and write. A row has the source Event, the change instant, and a `source`: free text in storage, but code accepts only `owner`. A stored value wins over the default. Each change appends `OwnerPreferenceChanged`.
 - Each Turn gets the local date, weekday, time, and time zone of the Owner, or the text that the time zone is not known. Code reads the time from the Effect `Clock`. The text is in the Turn Context Block or the Run block ([conversation-and-turns.md](conversation-and-turns.md)).
-- **`set_time_zone`.** An invalid name returns a message for the model and changes nothing. A valid name stores the Preference, moves each active repeating Schedule to the new time zone with its next occurrence there (one `ScheduleChanged` each), and creates the Brief when it does not exist (see "The Brief"). A one-time Schedule keeps its UTC instant.
-- **Local input.** The Schedule tools take a local date and time (`YYYY-MM-DDTHH:mm`) or a recurrence rule. Code converts with the time zone of the Owner. The model never computes a UTC offset. A due time in the past, a date or time that does not exist in the calendar (for example 31 April or 25:00), both forms, or neither form is refused with a message for the model. A local time in a daylight saving gap is not refused: it moves forward (see Time math). With no known time zone, the tools fail and tell the model to ask the Owner and call `set_time_zone`.
+- **A change of the time zone** (`settings` with op `time_zone`). An invalid name returns a message for the model and changes nothing. A valid name stores the Preference, moves each active repeating Schedule to the new time zone with its next occurrence there (one `ScheduleChanged` each), and creates the Brief when it does not exist (see "The Brief"). A one-time Schedule keeps its UTC instant.
+- **Local input.** The Schedule tools take a local date and time (`YYYY-MM-DDTHH:mm`) or a recurrence rule. Code converts with the time zone of the Owner. The model never computes a UTC offset. A due time in the past, a date or time that does not exist in the calendar (for example 31 April or 25:00), both forms, or neither form is refused with a message for the model. A local time in a daylight saving gap is not refused: it moves forward (see Time math). With no known time zone, the tools fail and tell the model to ask the Owner and call `settings` with op `time_zone`.
 - **Time math.** Effect `DateTime`, no other time library. `makeZoned` uses `adjustForTimeZone: true` and `disambiguation: "later"`: a local time in a daylight saving gap moves forward and never fires early, and a repeated local time fires once, at the later instant.
 - **Recurrence rule.** A tagged union, checked by a Schema and stored as JSON: `Daily { time }`, `Weekly { weekdays, time }` (at least one weekday), `Monthly { day | "last", time }` (day 1 to 31). `time` is a local `HH:mm`. The pure function `nextOccurrence(rule, after, timeZone)` gives the next due instant. A day that a month does not have fires on the last day of that month.
 
@@ -145,12 +145,20 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **`quiet_hours` tool.** No input reads the value, with its source (`owner` or `default`). Both `start` and `end` change it.
 - In the transaction of a change, an active Brief that repeats Daily at the old end moves to the new end. A Brief at another time stays.
 
+## The tool settings
+
+- One Deferred tool, `settings`, reads and changes five settings of the Owner. Its input `op` names the setting: `time_zone`, `quiet_hours`, `message_budget`, `identity_preset` ([identity-and-voice.md](identity-and-voice.md#the-op-identity_preset)), or `mutes`.
+- Each op keeps its own call class, value sources, refusals, Receipt lines, and undo. A change of any op is `Undoable`. A read is `Read`: `quiet_hours` and `message_budget` with no value, and the action `list` of `mutes`.
+- The model sees one flat input with `op` and the fields of all ops, because the provider refuses a choice of forms at the top of an input. Code checks the fields of the op and refuses a call with a field of another op.
+- Where code shows only the name of a tool, it also names the op: `settings (op quiet_hours)` for the model and in the Trace skeleton, and `settings.quiet_hours` in the Operator metrics.
+- **Records from before this tool** ([#985](https://github.com/kacperborowieckb/billy/issues/985)). The five settings had one tool each: `set_time_zone`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, and `mute_proactive_message`. Stored records keep these names. Code maps the name and the input to `settings` when it reads them (`settings/earlier-setting-calls.ts`): Pending Approvals, the actions of a Proposal or a Batch, the Conversation, the steps of a Turn that runs again, a stored load, and a Script Intent. An undo item stores no tool name. A Trace replays the rows as they were sent, with the old or the new names.
+
 ## Budgets
 
 - **Send Budget.** The Owner Preference `proactive_message_budget`, a whole number from 0 to 24. The Behavior Config default `proactiveMessageBudget` is 3. It counts sends, not items.
 - The gate counts the rows of `proactive_messages` with a sent instant since the start of the local day of the Owner (UTC with no known time zone). The sent instant comes from the `ReplySent` Journal Entry. An index on `sent_at` serves the count.
 - A tap on a Proposal after an unconfirmed send records the message as sent, so it counts ([proposals.md](proposals.md)).
-- **`proactive_message_budget` tool.** No input reads the value, with its source. `sends` changes it.
+- **`settings` with op `message_budget`.** No `sends` reads the value, with its source. `sends` changes it.
 - **Cost Budgets.** `scheduledTaskDailyCostBudgetUsd` and `proactiveDailyCostBudgetUsd` count only their own Model Task. Neither reads the other.
 - **Owner Cost Limit.** A separate daily and monthly cap on all Turns of an Owner sits outside these Budgets ([conversation-and-turns.md](conversation-and-turns.md#owner-cost-limit)). A Scheduled Task, a Proactive Turn, or the Brief that it stops makes no model call.
 - The default values are first guesses. The Operator can change them in the Behavior Config.
@@ -170,7 +178,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 ## The Brief
 
 - The Brief is a Daily `RunPrompt` Schedule with `setBy: agent`, at the end of the Quiet Hours that apply to the Owner, in the time zone of the Owner. Its prompt is the Brief prompt of the code version that created it, so its origin is `code`. A run of the Brief always uses the current Brief prompt, and not the stored text, so a change to the Brief prompt needs no data migration.
-- `set_time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
+- `settings` with op `time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
 - A second time zone change creates no second Brief. A cancelled Brief is not created again.
 - The Owner moves, changes, and cancels the Brief with the Schedule tools.
 - The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
@@ -201,7 +209,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **Connection.** When an Owner message arrives, one transaction stores it in the Inbox and connects it to the last sent Proactive Message when that message has no connected message and a response window that has not ended. The window is `proactiveResponseWindowMillis` (24 hours) from the sent instant and includes its exact end.
 - Only the last sent Proactive Message can connect, so a second Proactive Message ends the connection to the first. Only the next Owner message connects. Code decides at receive time, so a late Turn or a Restart cannot change it.
 - **Connected Turn.** The Turn Context Block quotes the Proactive Message from the Delivery state (inside the Untrusted Content marker when it is `untrusted`) and lists its Open Loops. It says to treat the message as an answer when it fits, else as a normal message.
-- **After a tap.** An Outcome does not stop the connection. Within the window, only a tap on a Proposal records an Outcome before a message is connected ([proposals.md](proposals.md)). So after a tap, the next Owner message still connects, and `mute_proactive_message` can take the Open Loops of the message. Its Turn does not replace the Outcome of the tap.
+- **After a tap.** An Outcome does not stop the connection. Within the window, only a tap on a Proposal records an Outcome before a message is connected ([proposals.md](proposals.md)). So after a tap, the next Owner message still connects, and `settings` with op `mutes` can take the Open Loops of the message. Its Turn does not replace the Outcome of the tap.
 - **Rules of a connected Turn.** When the Turn loop is done with the Event, also after a recovery or a failed Turn, code reads the Journal Entries of the Event. In this order, the first rule wins:
   1. `acted`: an `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` entry for an Open Loop of the message.
   2. `muted`: a `ProactiveMuteChanged` entry with the change `muted`.
@@ -217,7 +225,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 
 - The Owner Preference `muted_proactive_messages` holds a set of Open Loop ids and a set of kinds. A kind is stored trimmed and in lower case. An Open Loop matches when its kind, normalized the same way, is in the set.
 - A muted Open Loop gets no follow-up of its own and appears only in the Brief. "Less" means less often, not never. "Stop" closes the Open Loop or cancels the Schedule.
-- **`mute_proactive_message`.** Actions `mute`, `undo`, and `list`. Scopes `open_loops` (default) and `kind`.
+- **`settings` with op `mutes`.** Actions `mute`, `undo`, and `list`. Scopes `open_loops` (default) and `kind`.
   - With no `openLoopIds` and no `kind`, code uses the Open Loops of the Proactive Message that a message of the Burst is connected to, and their kinds for scope `kind`. With no target, it fails with a message for the model. An unknown Open Loop id fails it.
   - Each `mute` and `undo` appends `ProactiveMuteChanged` in the transaction of the write, also when the stored value did not change. `list` shows the muted ids with their text and the muted kinds, and appends nothing.
   - An `undo` with scope `kind` also removes the id mutes of the Open Loops of those kinds. An `undo` of an id does not remove a mute of its kind.
@@ -345,7 +353,7 @@ A Follow-up Habit is a preference for how Billy sets its own follow-ups. The cod
 ## Known limits
 
 - A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.
-- Only `set_time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
+- Only `settings` with op `time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
 - An Owner message that arrives between the real send of a Proactive Message and the write of its sent instant is not connected to it.
 - The model can set `ownerAskedForSchedule` wrongly. The Schedule then is an Owner Schedule: Owner limit, no Quiet Hours, no send Budget.
 - `change_schedule` can give an Owner Schedule a prompt that the model wrote. The origin stays `owner_asked`.

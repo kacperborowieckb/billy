@@ -11,6 +11,8 @@ import {
   pendingApprovalStates,
   trustLevels,
 } from "../personal-agent/storage-values.ts";
+import { withCurrentCall } from "../settings/earlier-setting-calls.ts";
+import { callNameOf } from "../settings/settings-names.ts";
 import {
   ApprovalOriginSchema,
   sideSessionRunThatDrafted,
@@ -21,11 +23,13 @@ import { selectsLine } from "./line-selection.ts";
 import {
   actionCallIdOf,
   batchSummaryOf,
+  callNamesOfOffer,
   proposalSummaryOf,
   ProposalChoiceSchema,
   ProposalOfferSchema,
   toolNamesOfOffer,
 } from "./proposal.ts";
+import type { ProposalOffer } from "./proposal.ts";
 
 export const CopyMessageIdsSchema = Schema.Struct({
   telegram: Schema.optionalKey(Schema.String),
@@ -110,9 +114,22 @@ export const PendingApprovalSchema = Schema.Union([
 
 export type PendingApproval = typeof PendingApprovalSchema.Type;
 
-export const decodePendingApproval = Schema.decodeUnknownSync(
-  PendingApprovalSchema
-);
+const decodeStoredApproval = Schema.decodeUnknownSync(PendingApprovalSchema);
+
+const withCurrentActions = <Offer extends ProposalOffer>(offer: Offer) => ({
+  ...offer,
+  choices: offer.choices.map((choice) => ({
+    ...choice,
+    actions: choice.actions.map(withCurrentCall),
+  })),
+});
+
+export const decodePendingApproval = (row: unknown): PendingApproval => {
+  const approval = decodeStoredApproval(row);
+  return holdsStoredActions(approval)
+    ? { ...approval, proposal: withCurrentActions(approval.proposal) }
+    : withCurrentCall(approval);
+};
 
 export const messageIdIn = (
   channel: ChannelName,
@@ -209,6 +226,16 @@ export const toolNamesOf = (approval: PendingApproval) =>
   holdsStoredActions(approval)
     ? toolNamesOfOffer(approval.proposal)
     : [approval.toolName];
+
+export const callNamesOf = (approval: PendingApproval) =>
+  holdsStoredActions(approval)
+    ? callNamesOfOffer(approval.proposal)
+    : [
+        callNameOf({
+          toolName: approval.toolName,
+          input: approval.frozenInput,
+        }),
+      ];
 
 export const approvalLineOf = (approval: PendingApproval) => {
   if (isBatch(approval)) {

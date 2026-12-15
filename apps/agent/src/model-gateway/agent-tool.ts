@@ -142,18 +142,22 @@ export type AgentTools = Readonly<Record<string, AgentTool>>;
 export const NoToolInput = Schema.Record(Schema.String, Schema.Never);
 
 export const effectInputSchema = <Input>(
-  schema: Schema.Codec<Input, unknown>
+  schema: Schema.Codec<Input, unknown>,
+  shownSchema: Schema.Top = schema
 ): FlexibleSchema<Input> =>
-  jsonSchema<Input>(Schema.toJsonSchemaDocument(schema).schema as JSONSchema7, {
-    validate: (value) =>
-      Result.match(Schema.decodeUnknownResult(schema)(value), {
-        onSuccess: (decoded) => ({ success: true, value: decoded }),
-        onFailure: (issue) => ({
-          success: false,
-          error: new Error(String(issue)),
+  jsonSchema<Input>(
+    Schema.toJsonSchemaDocument(shownSchema).schema as JSONSchema7,
+    {
+      validate: (value) =>
+        Result.match(Schema.decodeUnknownResult(schema)(value), {
+          onSuccess: (decoded) => ({ success: true, value: decoded }),
+          onFailure: (issue) => ({
+            success: false,
+            error: new Error(String(issue)),
+          }),
         }),
-      }),
-  });
+    }
+  );
 
 export const noTools: AgentTools = {};
 

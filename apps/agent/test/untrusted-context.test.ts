@@ -14,9 +14,9 @@ import { untrustedContentStub } from "../src/personal-agent/conversation-stubs.t
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -115,7 +115,10 @@ const localClock = (instant: DateTime.Utc) => {
 const ownerInWarsaw = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     { say: "Done" },
   ]);
   await ownerWrites(telegramUserId, "I live in Warsaw");

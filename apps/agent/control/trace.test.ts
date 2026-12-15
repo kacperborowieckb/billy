@@ -49,7 +49,7 @@ describe("renderTrace", () => {
               name: "load_tools",
               failed: false,
               loadedTools: [
-                { tool: "quiet_hours", by: "name" },
+                { tool: "settings", by: "name" },
                 { tool: "change_schedule", by: "group" },
               ],
               noMatchCount: 1,
@@ -58,14 +58,20 @@ describe("renderTrace", () => {
         },
         {
           step: 2,
-          toolCalls: [{ name: "quiet_hours", deferred: true, failed: false }],
+          toolCalls: [
+            {
+              name: "settings (op quiet_hours)",
+              deferred: true,
+              failed: false,
+            },
+          ],
         },
       ],
     });
 
     expect(rendered).toContain(
-      "    load_tools\n      loaded quiet_hours by name\n      loaded change_schedule by group\n      words with no match: 1"
+      "    load_tools\n      loaded settings by name\n      loaded change_schedule by group\n      words with no match: 1"
     );
-    expect(rendered).toContain("    quiet_hours (Deferred tool)");
+    expect(rendered).toContain("    settings (op quiet_hours) (Deferred tool)");
   });
 });

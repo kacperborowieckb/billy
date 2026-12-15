@@ -11,10 +11,10 @@ import {
   noteToolFailureMessage,
 } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { targetTitles } from "../receipt/target-label.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
+import { setTimeZoneCall } from "../settings/settings-names.ts";
 import { localDueTimeFormat } from "../time/local-due-time.ts";
 import { shortLocalTimeOf } from "../time/local-time.ts";
 import { refuseAtAgentScheduleLimit } from "./active-agent-schedule-limit-reached.ts";
@@ -51,7 +51,7 @@ export const setScheduleToolName = "set_schedule";
 export const scheduleNotSetMessage =
   "The Schedule was not set. Tell the Owner that you could not set it.";
 
-export const noTimeZoneForScheduleMessage = `The time zone of the Owner is not known, so no Schedule was set. Ask the Owner where they live or for their time zone, call ${setTimeZoneToolName}, and then set the Schedule.`;
+export const noTimeZoneForScheduleMessage = `The time zone of the Owner is not known, so no Schedule was set. Ask the Owner where they live or for their time zone, call ${setTimeZoneCall}, and then set the Schedule.`;
 
 export const invalidLocalDueTimeMessage = `The due time is not a real local date and time in the form ${localDueTimeFormat}. No Schedule was set. Check the date and call ${setScheduleToolName} again.`;
 

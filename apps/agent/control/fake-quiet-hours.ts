@@ -1,3 +1,5 @@
+import { settingsToolName } from "../src/settings/settings-names.ts";
+
 export const fakeQuietHoursPrefix = "quiet hours: ";
 
 export const isFakeQuietHoursMessage = (ownerText: string) =>
@@ -19,8 +21,8 @@ export const fakeQuietHoursMessage = (
         id: "call-quiet-hours-1",
         type: "function",
         function: {
-          name: "quiet_hours",
-          arguments: JSON.stringify({ start, end }),
+          name: settingsToolName,
+          arguments: JSON.stringify({ op: "quiet_hours", start, end }),
         },
       },
     ],

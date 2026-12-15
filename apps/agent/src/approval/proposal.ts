@@ -2,6 +2,7 @@ import type { ShownBatchLine } from "@repo/contracts/transcript";
 import { Schema } from "effect";
 
 import type { ProposalActionState } from "../personal-agent/storage-values.ts";
+import { callNameOf } from "../settings/settings-names.ts";
 import { quoted, shownSummaryOf } from "./approval-summary.ts";
 import { callClasses } from "./call-class.ts";
 import { connectionGroupsOf, connectionIdOf } from "./connection-lines.ts";
@@ -57,6 +58,12 @@ export const actionsOfOffer = ({ choices }: ProposalOffer) =>
 
 export const toolNamesOfOffer = (offer: ProposalOffer) =>
   actionsOfOffer(offer).map(({ toolName }) => toolName);
+
+const callNameOfAction = ({ toolName, frozenInput }: ProposedAction) =>
+  callNameOf({ toolName, input: frozenInput });
+
+export const callNamesOfOffer = (offer: ProposalOffer) =>
+  actionsOfOffer(offer).map(callNameOfAction);
 
 export const isQuickOffer = (offer: ProposalOffer) =>
   actionsOfOffer(offer).every(({ quick }) => quick);
@@ -165,7 +172,7 @@ export const batchIdentitiesOf = (
   callsOfBatch(offer)
     .map((call, callIndex) => {
       const state = run?.actionStates[callIndex];
-      return `${actionCallIdOf(pendingApprovalId, callIndex)} (${call.toolName})${state === undefined ? "" : ` ${actionStateLabels[state].toLowerCase()}`}`;
+      return `${actionCallIdOf(pendingApprovalId, callIndex)} (${callNameOfAction(call)})${state === undefined ? "" : ` ${actionStateLabels[state].toLowerCase()}`}`;
     })
     .join(", ");
 

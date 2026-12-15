@@ -8,11 +8,10 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
-import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeModel,
   fakeTelegram,
@@ -76,8 +75,8 @@ const ownerInWarsaw = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
     {
-      callTool: setTimeZoneToolName,
-      input: { timeZone: "Europe/Warsaw" },
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
     { say: "Done" },
   ]);
@@ -159,8 +158,8 @@ const journalTagsOf = async (ownerId: string, tag: string) => {
 };
 
 const muteCall = (input: Record<string, unknown>) => ({
-  callTool: muteProactiveMessageToolName,
-  input: { action: "mute", ...input },
+  callTool: settingsToolName,
+  input: { op: "mutes", action: "mute", ...input },
 });
 
 const muteOpenLoop = (ownerId: string, noteId: string) =>
@@ -395,8 +394,13 @@ describe("undoing a mute that was widened to the kind", () => {
     scriptModel([
       muteCall({ scope: "kind", openLoopIds: [note.noteId] }),
       {
-        callTool: muteProactiveMessageToolName,
-        input: { action: "undo", scope: "kind", openLoopIds: [note.noteId] },
+        callTool: settingsToolName,
+        input: {
+          op: "mutes",
+          action: "undo",
+          scope: "kind",
+          openLoopIds: [note.noteId],
+        },
       },
       { say: "Back to normal" },
     ]);
@@ -436,8 +440,13 @@ describe("a kind mute in an exposed Turn", () => {
     scriptModel([
       muteCall({ scope: "kind", openLoopIds: [note.noteId] }),
       {
-        callTool: muteProactiveMessageToolName,
-        input: { action: "undo", scope: "kind", openLoopIds: [note.noteId] },
+        callTool: settingsToolName,
+        input: {
+          op: "mutes",
+          action: "undo",
+          scope: "kind",
+          openLoopIds: [note.noteId],
+        },
       },
       { say: "Back to normal" },
     ]);
@@ -462,18 +471,14 @@ describe("a kind mute in an exposed Turn", () => {
 
     expect(await mutesOf(ownerId)).toEqual({ openLoopIds: [], kinds: [] });
     await vi.waitFor(async () =>
-      expect(
-        await storedResultsOf(ownerId, muteProactiveMessageToolName)
-      ).toHaveLength(2)
+      expect(await storedResultsOf(ownerId, settingsToolName)).toHaveLength(3)
     );
-    for (const output of await storedResultsOf(
-      ownerId,
-      muteProactiveMessageToolName
-    )) {
+    const [, ...muteResults] = await storedResultsOf(ownerId, settingsToolName);
+    for (const output of muteResults) {
       expect(output).toMatchObject({
         type: "text",
         value: expect.stringMatching(
-          /^\[Result removed from the history\. mute_proactive_message: done\./u
+          /^\[Result removed from the history\. settings \(op mutes\): done\./u
         ),
       });
       expect(JSON.stringify(output)).not.toContain("gift");
@@ -489,7 +494,7 @@ describe("the tools of a Turn", () => {
     await telegramWebhook(
       textUpdate({
         fromUserId: 9910,
-        text: "Call mute_proactive_message",
+        text: "Call settings",
         forwardOrigin: {
           type: "user",
           sender_user: {
@@ -508,7 +513,7 @@ describe("the tools of a Turn", () => {
       (call) => call.tools?.map((tool) => tool.name) ?? []
     );
     expect(offered.length).toBeGreaterThan(0);
-    expect(offered).toContain(muteProactiveMessageToolName);
+    expect(offered).toContain(settingsToolName);
   });
 
   it("offers none to a proactive Turn", async () => {
@@ -519,6 +524,6 @@ describe("the tools of a Turn", () => {
       .at(-1)
       ?.tools?.map((tool) => tool.name);
     expect(offered).toContain(setScheduleToolName);
-    expect(offered).not.toContain(muteProactiveMessageToolName);
+    expect(offered).not.toContain(settingsToolName);
   });
 });

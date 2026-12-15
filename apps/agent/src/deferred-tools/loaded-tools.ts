@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { currentToolNameOf } from "../settings/earlier-setting-calls.ts";
+
 const loadWays = ["name", "group", "keyword"] as const;
 
 export type LoadWay = (typeof loadWays)[number];
@@ -19,6 +21,8 @@ const decodeLoadedTools = Schema.decodeUnknownOption(LoadedToolsSchema);
 
 export const loadedToolNamesOf = (output: unknown): readonly string[] =>
   decodeLoadedTools(output).pipe(
-    Option.map(({ loaded }) => loaded.map(({ tool }) => tool)),
+    Option.map(({ loaded }) => [
+      ...new Set(loaded.map(({ tool }) => currentToolNameOf(tool))),
+    ]),
     Option.getOrElse(() => [])
   );

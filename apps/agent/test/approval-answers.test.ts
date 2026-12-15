@@ -29,6 +29,7 @@ import {
   noActiveScheduleReasonForOwner,
 } from "../src/schedule/schedule-presentation.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeLastingTools,
@@ -204,7 +205,10 @@ const askInOwnWords = async (userId: number, ownerId: string) => {
 
 const setTimeZone = async (userId: number) => {
   scriptModel([
-    { callTool: "set_time_zone", input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     { say: "Time zone set." },
   ]);
   await telegramWebhook(

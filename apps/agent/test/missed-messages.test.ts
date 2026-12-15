@@ -12,8 +12,8 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Option } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { agentOf, newClientMessageId, waitFor } from "./device-client.ts";
 import { newCode, openSocket, pair } from "./device-requests.ts";
 import { fakeApp } from "./fake-app-channel.ts";
@@ -26,8 +26,8 @@ const ownerWithBrief = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
     {
-      callTool: setTimeZoneToolName,
-      input: { timeZone: "Europe/Warsaw" },
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
     { say: "Done" },
   ]);
