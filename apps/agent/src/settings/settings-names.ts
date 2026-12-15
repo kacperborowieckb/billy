@@ -60,6 +60,14 @@ export const callNameOf = (call: SettingsCall) => {
   return op === undefined ? call.toolName : `${call.toolName} (op ${op})`;
 };
 
+export const storedCallNameOf = ({
+  toolName,
+  frozenInput,
+}: {
+  readonly toolName: string;
+  readonly frozenInput: unknown;
+}) => callNameOf({ toolName, input: frozenInput });
+
 export const meteredSettingOf = (op: SettingOp) => `${settingsToolName}.${op}`;
 
 export const meteredNameOf = (call: SettingsCall) => {

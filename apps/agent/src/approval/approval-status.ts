@@ -5,7 +5,7 @@ import {
   maxShownValueCodeLength,
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
-import { callNameOf } from "../settings/settings-names.ts";
+import { storedCallNameOf } from "../settings/settings-names.ts";
 import { quoted, shortenedTo } from "./approval-summary.ts";
 import { selectedLineCountOf } from "./line-selection.ts";
 import {
@@ -313,7 +313,7 @@ export const conversationEntryOf = (
   }
   const { pendingApprovalId, kind, summary, trustLevel } = approval;
   return trustLevel === "untrusted"
-    ? `${nounOf(kind)} ${pendingApprovalId} (${callNameOf({ toolName: approval.toolName, input: approval.frozenInput })}): ${lowerFirst(statusWithoutReason(status))}`
+    ? `${nounOf(kind)} ${pendingApprovalId} (${storedCallNameOf(approval)}): ${lowerFirst(statusWithoutReason(status))}`
     : `${nounOf(kind)} for ${summary}: ${lowerFirst(status)}`;
 };
 

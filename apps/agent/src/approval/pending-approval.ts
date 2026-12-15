@@ -12,7 +12,7 @@ import {
   trustLevels,
 } from "../personal-agent/storage-values.ts";
 import { withCurrentCall } from "../settings/earlier-setting-calls.ts";
-import { callNameOf } from "../settings/settings-names.ts";
+import { storedCallNameOf } from "../settings/settings-names.ts";
 import {
   ApprovalOriginSchema,
   sideSessionRunThatDrafted,
@@ -230,12 +230,7 @@ export const toolNamesOf = (approval: PendingApproval) =>
 export const callNamesOf = (approval: PendingApproval) =>
   holdsStoredActions(approval)
     ? callNamesOfOffer(approval.proposal)
-    : [
-        callNameOf({
-          toolName: approval.toolName,
-          input: approval.frozenInput,
-        }),
-      ];
+    : [storedCallNameOf(approval)];
 
 export const approvalLineOf = (approval: PendingApproval) => {
   if (isBatch(approval)) {

@@ -603,7 +603,11 @@
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
         "The op identity_preset of the settings tool (call class Undoable) stores it, and the code line of its action holds the sample."
       ],
-      "roots": ["apps/agent/src/preferences", "apps/agent/src/time"],
+      "roots": [
+        "apps/agent/src/preferences",
+        "apps/agent/src/settings",
+        "apps/agent/src/time"
+      ],
       "docs": [
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",

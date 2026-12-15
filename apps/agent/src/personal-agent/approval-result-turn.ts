@@ -31,6 +31,7 @@ import { answerWithForgetReply } from "../forget/forget-reply.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { storedCallNameOf } from "../settings/settings-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
 import { toolsOfApproval } from "./approved-call.ts";
@@ -143,6 +144,7 @@ type CallResultSubject = Pick<
   | "pendingApprovalId"
   | "kind"
   | "toolName"
+  | "frozenInput"
   | "summary"
   | "trustLevel"
   | "serverAnswer"
@@ -155,7 +157,10 @@ type ProposalResultSubject = Pick<
 >;
 
 const openingOf = (approval: CallResultSubject) => {
-  const tool = storedToolNameOf(approval.toolName);
+  const tool = storedCallNameOf({
+    toolName: storedToolNameOf(approval.toolName),
+    frozenInput: approval.frozenInput,
+  });
   const { serverAnswer, serverQuestion } = approval;
   return serverAnswer === null || serverQuestion === null
     ? `The Owner approved Approval ${approval.pendingApprovalId} (${tool}):`

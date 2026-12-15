@@ -43,7 +43,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 33_239;
+const systemTextCharacterLimit = 33_252;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
