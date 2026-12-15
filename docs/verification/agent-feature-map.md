@@ -57,6 +57,10 @@ The model can also answer with one emoji reaction and no text: it calls `react`.
 
 A Note that is something to come back to has an Open Loop, with the tools `capture_note`, `update_note`, `close_open_loop`, and `list_open_loops`. In the local fake model, `todo: <text>` keeps a Note with an open Open Loop of kind `task`, `what is open?` lists the open Open Loops, and `done: <words>` closes the first open one that contains the words. Example: `pnpm control request --message "todo: buy a gift for Ana" --message "done: gift" --message "what is open?" --contains "Open (0)" --wait-for-later-message=false`.
 
+## Deferred tools
+
+In the main Conversation the model sees the definitions of the 13 Core tools and `load_tools`. Each other tool is a Deferred tool: one line in the abilities list until the model loads it. In the local fake model, `load tools: <name>, <name>` calls `load_tools` with those names (a tool, a group, or a keyword), and ` then <other fake message>` goes on with that message in the same Turn. The fake gateway refuses a reference to a tool that is not in the request, as the provider does. Example: `pnpm control request --message "load tools: quiet_hours then quiet hours: 22:30-08:15" --model-request --traces` also prints the tools that are always loaded, the Deferred tools, and each load in the Trace.
+
 ## Schedules in the chat
 
 The Owner sets, lists, changes, and cancels Schedules (Reminders, with the `SendText` Action) through the Telegram webhook, with the tools `set_schedule`, `list_schedules`, `change_schedule`, and `cancel_schedule`. In the local fake model, a message that starts with `zone: <IANA name>` sets the time zone, `remind: <text>` sets a Reminder for the next minute, `remind daily: <text>` sets a Daily repeating Reminder for the next minute (it stays active and moves to the next day after it is sent), and `cancel reminder: <words>` lists the Reminders and cancels the first one that contains the words. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "remind: buy the gift" --message "cancel reminder: buy the gift" --contains "Cancelled Reminder: buy the gift" --wait-for-later-message`.

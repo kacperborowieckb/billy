@@ -22,6 +22,7 @@ export interface ResolvedRoute {
   >;
   readonly reasoningEffort: ReasoningEffort;
   readonly prices: ModelPrices;
+  readonly supportsToolReferences: boolean;
 }
 
 export class ModelProvider extends Context.Service<

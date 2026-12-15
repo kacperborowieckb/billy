@@ -611,6 +611,8 @@ const finishReasonOf = ({
 let releaseModel = Promise.resolve();
 let callsBeforeHold = 0;
 
+export const fakeModelRoute = { supportsToolReferences: true };
+
 export const fakePrices = {
   inputUsdPerMillion: 2,
   cachedInputUsdPerMillion: 0.1,
@@ -1073,6 +1075,7 @@ export const fakeToolPlacement = {
 export const resetFakes = () => {
   fakeToolPlacement.overRpc = false;
   fakeToolPlacement.rpcCalls.length = 0;
+  fakeModelRoute.supportsToolReferences = true;
   Object.assign(fakeExtraction, { text: "", finishReason: "stop" });
   fakeExtractorModel.doGenerateCalls.length = 0;
   Object.assign(fakeTranscription, { text: "", fails: false, calls: 0 });

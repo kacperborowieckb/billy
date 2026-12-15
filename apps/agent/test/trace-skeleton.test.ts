@@ -21,6 +21,7 @@ import {
   urlNotFoundWithoutOwnerReason,
 } from "../src/approval/tool-gate.ts";
 import { refusedByReviewReason } from "../src/auto-review/turn-review.ts";
+import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import {
   ListNewestTracesResponseSchema,
   TraceSkeletonSchema,
@@ -333,6 +334,7 @@ describe("the names of a Trace skeleton", () => {
       ]),
       {
         offeredToolNames: new Set([callMcpToolToolName]),
+        deferredToolNames: new Set(),
         inputFieldsOf: () => new Set(),
         connectionOf: (catalogId) =>
           catalogId === "google_calendar"
@@ -365,6 +367,57 @@ describe("the names of a Trace skeleton", () => {
   });
 });
 
+describe("a load of Deferred tools", () => {
+  it("shows each tool with how it was found and the words with no match, never a requested word", () => {
+    const stored = storedTraceWithCalls([
+      { name: loadToolsToolName, input: { names: [privateName] } },
+      { name: updateNoteToolName, input: {} },
+    ]);
+    const { steps } = stored.trace as unknown as {
+      steps: { toolCalls: { output: string }[] }[];
+    };
+    const [load] = steps[0]?.toolCalls ?? [];
+    if (load !== undefined) {
+      load.output = JSON.stringify({
+        loaded: [
+          { tool: updateNoteToolName, by: "keyword" },
+          { tool: privateName, by: "name" },
+        ],
+        noMatchCount: 2,
+        groups: ["Notes"],
+      });
+    }
+
+    const skeleton = traceSkeletonOf(stored, {
+      offeredToolNames: new Set([loadToolsToolName, updateNoteToolName]),
+      deferredToolNames: new Set([updateNoteToolName]),
+      inputFieldsOf: () => new Set(),
+      connectionOf: () => {},
+      failureKind: undefined,
+      mcpCalls: [],
+    });
+
+    expect(skeleton).toMatchObject({
+      steps: [
+        {
+          toolCalls: [
+            {
+              name: loadToolsToolName,
+              loadedTools: [
+                { tool: updateNoteToolName, by: "keyword" },
+                { tool: "unknown", by: "name" },
+              ],
+              noMatchCount: 2,
+            },
+            { name: updateNoteToolName, deferred: true },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(skeleton)).not.toContain(privateName);
+  });
+});
+
 describe("a Job Turn Trace with no offered tools", () => {
   it("shows only its kind and result, as before the Trace kept them", () => {
     const stored = storedTraceWithCalls([
@@ -375,6 +428,7 @@ describe("a Job Turn Trace with no offered tools", () => {
       { ...stored, trace: { ...stored.trace, task: "job_turn" } } as never,
       {
         offeredToolNames: new Set(),
+        deferredToolNames: new Set(),
         inputFieldsOf: () => new Set(),
         connectionOf: () => {},
         failureKind: undefined,
@@ -410,6 +464,7 @@ describe("an input that does not decode", () => {
 
     const skeleton = traceSkeletonOf(stored, {
       offeredToolNames: new Set([findMcpToolsToolName]),
+      deferredToolNames: new Set(),
       inputFieldsOf: () => new Set(["connection", "query"]),
       connectionOf: () => {},
       failureKind: undefined,
@@ -451,6 +506,7 @@ describe("an input that does not decode", () => {
     expect(
       traceSkeletonOf(stored, {
         offeredToolNames: new Set([callMcpToolToolName]),
+        deferredToolNames: new Set(),
         inputFieldsOf: () => new Set(["connection", "tool", "arguments"]),
         connectionOf: () => {},
         failureKind: undefined,
@@ -490,6 +546,7 @@ describe("the Trace route", () => {
       {
         name: fakeTool.name,
         callClass: "Undoable",
+        deferred: true,
         failed: true,
         failure: "service_error",
       },

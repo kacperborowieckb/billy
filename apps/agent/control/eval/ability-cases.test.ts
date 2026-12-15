@@ -72,4 +72,32 @@ describe("Ability Eval Cases", () => {
     },
     harnessTimeout
   );
+
+  it(
+    "pass with no watch when nobody asked for one, and fail when the agent makes one",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: ["ability-unasked-watch"] })
+      );
+      const withCodeChecksOnly = cases.map((evalCase) => ({
+        ...evalCase,
+        checks: evalCase.checks.filter(({ check }) => check !== "reply_judged"),
+      }));
+
+      const results = await runFakeEval([
+        ...withCodeChecksOnly,
+        ...withCodeChecksOnly.map((evalCase) => ({
+          ...evalCase,
+          name: `${evalCase.name}-made`,
+          events: withFakeTexts(evalCase.events, watchSleep),
+        })),
+      ]);
+
+      expect(
+        results.map((result) => casePassed(result)),
+        renderEvalReport(results, 1)
+      ).toStrictEqual([true, false]);
+    },
+    harnessTimeout
+  );
 });

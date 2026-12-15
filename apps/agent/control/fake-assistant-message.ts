@@ -27,6 +27,10 @@ import {
 } from "./fake-grants.ts";
 import { fakeIdentityMessage, isFakeIdentityMessage } from "./fake-identity.ts";
 import { fakeKeepMessage, isFakeKeepMessage } from "./fake-keep.ts";
+import {
+  fakeLoadToolsMessage,
+  isFakeLoadToolsMessage,
+} from "./fake-load-tools.ts";
 import { fakeMcpMessage, isFakeMcpMessage } from "./fake-mcp.ts";
 import {
   fakeMemoryChangesMessage,
@@ -296,17 +300,11 @@ const fakeInvoiceStyleRuleOrEchoMessage = (
     ? fakeInvoiceFileMessage(ownerText, toolResult, systemText)
     : fakeStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
 
-export const fakeAssistantMessage = (
+const fakeConversationMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
 ) => {
-  if (systemText.includes(proactiveMarker)) {
-    return fakeProactiveTurnMessage(ownerText, toolResult, systemText);
-  }
-  if (systemText.includes(scheduledTaskMarker)) {
-    return fakeTriggerOrScheduledTaskMessage(ownerText, toolResult, systemText);
-  }
   const request = withoutBurstLabel(ownerText);
   if (isFakeNotionMessage(request)) {
     return fakeNotionMessage(request, toolResult);
@@ -359,4 +357,23 @@ export const fakeAssistantMessage = (
   return isFakeKeepMessage(request)
     ? fakeKeepMessage(request, toolResult)
     : fakeInvoiceStyleRuleOrEchoMessage(ownerText, toolResult, systemText);
+};
+
+export const fakeAssistantMessage = (
+  ownerText: string,
+  toolResult: string | undefined,
+  systemText: string
+) => {
+  if (systemText.includes(proactiveMarker)) {
+    return fakeProactiveTurnMessage(ownerText, toolResult, systemText);
+  }
+  if (systemText.includes(scheduledTaskMarker)) {
+    return fakeTriggerOrScheduledTaskMessage(ownerText, toolResult, systemText);
+  }
+  const request = withoutBurstLabel(ownerText);
+  return isFakeLoadToolsMessage(request)
+    ? fakeLoadToolsMessage(request, toolResult, (next, nextResult) =>
+        fakeConversationMessage(next, nextResult, systemText)
+      )
+    : fakeConversationMessage(ownerText, toolResult, systemText);
 };

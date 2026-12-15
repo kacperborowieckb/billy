@@ -196,7 +196,9 @@ describe("the tools of a Scheduled Task Turn", () => {
     await fireTheAlarm(ownerId);
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
-    const names = (lastModelCall().tools ?? []).map((tool) => tool.name);
+    const { tools = [] } = lastModelCall();
+    expect(JSON.stringify(tools)).not.toContain("deferLoading");
+    const names = tools.map((tool) => tool.name);
     expect(names.toSorted()).toEqual([
       "call_mcp_tool",
       "find_files",

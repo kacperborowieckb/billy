@@ -62,11 +62,19 @@ export const runModelTurn = <Failure, Requirements>({
   ownerId,
   behavior,
   session,
-  kind,
+  kind: requestedKind,
 }: ModelTurn<Failure, Requirements>) =>
   Effect.gen(function* runModelTurnEffect() {
-    const { event } = kind;
+    const { event, task } = requestedKind;
     const { eventId } = event;
+    const kind = {
+      ...requestedKind,
+      tools: yield* session.offeredTools({
+        eventId,
+        task,
+        tools: requestedKind.tools,
+      }),
+    };
     const { database } = yield* AgentStorage;
     const traces = yield* TurnTraces;
     const redactor = yield* Redactor;

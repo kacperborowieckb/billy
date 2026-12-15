@@ -15,6 +15,7 @@ export interface ToolDeclaration {
   readonly inputSchema: JSONSchema7;
   readonly execution: "run" | "ends_loop" | "blocked";
   readonly choosesInput: boolean;
+  readonly deferred?: true;
 }
 
 export interface NamedInput {

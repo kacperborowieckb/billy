@@ -3,6 +3,8 @@ import { Effect, Schema } from "effect";
 
 import { resultSources } from "../approval/result-sources.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { scoredMatches } from "../model-gateway/tool-search.ts";
+import type { ScoredTool } from "../model-gateway/tool-search.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { isPinnedMcpTool } from "./mcp-catalog.ts";
@@ -51,50 +53,18 @@ export const findMcpToolsResultSources = resultSources({
       : [connection],
 });
 
-const words = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/u)
-    .filter((word) => word.length >= 2);
+const minSearchWordLength = 2;
 
-const exactNameScore = 1000;
+type FoundTool = ScoredTool<FingerprintedMcpToolCopy>;
 
-const scoreOf = (
-  query: string,
-  queryWords: readonly string[],
-  tool: McpToolCopy
-) => {
-  const haystack = `${tool.name} ${tool.description}`.toLowerCase();
-  const wordScore = queryWords.filter((word) => haystack.includes(word)).length;
-  return tool.name.toLowerCase() === query.trim().toLowerCase()
-    ? exactNameScore + wordScore
-    : wordScore;
-};
-
-interface ScoredTool {
-  readonly tool: FingerprintedMcpToolCopy;
-  readonly score: number;
-}
-
-const scoredMatches = (
+const matchesOf = (
   query: string,
   tools: readonly FingerprintedMcpToolCopy[]
-): readonly ScoredTool[] => {
-  const queryWords = words(query);
-  if (queryWords.length === 0) {
-    const exactName = query.trim().toLowerCase();
-    return tools
-      .map((tool) => ({
-        tool,
-        score: tool.name.toLowerCase() === exactName ? exactNameScore : 0,
-      }))
-      .toSorted((left, right) => right.score - left.score);
-  }
-  return tools
-    .map((tool) => ({ tool, score: scoreOf(query, queryWords, tool) }))
-    .filter(({ score }) => score > 0)
-    .toSorted((left, right) => right.score - left.score);
-};
+): readonly FoundTool[] =>
+  scoredMatches(query, tools, {
+    searchedTextsOf: ({ name, description }) => [`${name} ${description}`],
+    minWordLength: minSearchWordLength,
+  });
 
 const toolDetails = (tool: McpToolCopy) => ({
   name: tool.name,
@@ -157,7 +127,7 @@ const indexOf = (
 
 const manyMatchesNotice = `More tools match. Code gives the input schemas of the best ${maxFoundMcpToolDetails} matches and an index of the others. To get the input schema of a tool in the index, search again with its exact name.`;
 
-const shownPartsOf = <Match extends ScoredTool>(matches: readonly Match[]) => ({
+const shownPartsOf = <Match extends FoundTool>(matches: readonly Match[]) => ({
   detailed: matches.slice(0, maxFoundMcpToolDetails),
   indexed: matches.slice(
     maxFoundMcpToolDetails,
@@ -166,8 +136,8 @@ const shownPartsOf = <Match extends ScoredTool>(matches: readonly Match[]) => ({
 });
 
 interface ShownParts {
-  readonly detailed: readonly ScoredTool[];
-  readonly indexed: readonly ScoredTool[];
+  readonly detailed: readonly FoundTool[];
+  readonly indexed: readonly FoundTool[];
 }
 
 const answerOf = (
@@ -195,10 +165,7 @@ const oneConnectionAnswer = Effect.fnUntraced(function* oneConnectionAnswer(
 ): Effect.fn.Return<FindAnswer, ToolFailed> {
   const entry = yield* entryOrFail(services.catalog, connection);
   const state = yield* stateOrFail(services, entry);
-  const matches = scoredMatches(
-    query,
-    services.copies.get(entry.catalogId) ?? []
-  );
+  const matches = matchesOf(query, services.copies.get(entry.catalogId) ?? []);
   return {
     connection: entry.displayName,
     state: stateText[state],
@@ -223,7 +190,7 @@ const allConnectionsAnswer = (
   }
   const matches = ready
     .flatMap((entry) =>
-      scoredMatches(query, services.copies.get(entry.catalogId) ?? []).map(
+      matchesOf(query, services.copies.get(entry.catalogId) ?? []).map(
         (match) => ({ ...match, entry })
       )
     )

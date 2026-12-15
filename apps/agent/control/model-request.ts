@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import {
   AnthropicMessagesBodySchema,
   anthropicTextOf,
+  anthropicToolResultTextOf,
 } from "./fake-anthropic-messages.ts";
 
 export type ModelRequestPart =
@@ -20,8 +21,14 @@ export interface ModelRequestRow {
   readonly parts: readonly ModelRequestPart[];
 }
 
+export interface ModelRequestTool {
+  readonly name: string;
+  readonly deferred: boolean;
+}
+
 export interface ModelRequest {
   readonly model: string;
+  readonly tools: readonly ModelRequestTool[];
   readonly system: string;
   readonly rows: readonly ModelRequestRow[];
 }
@@ -33,6 +40,11 @@ const TextPartSchema = Schema.Struct({
 
 const ChatCompletionRequestSchema = Schema.Struct({
   model: Schema.String,
+  tools: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ function: Schema.Struct({ name: Schema.String }) })
+    )
+  ),
   messages: Schema.Array(
     Schema.Struct({
       role: Schema.String,
@@ -84,11 +96,14 @@ const chatRowOf = ({
 });
 
 export const modelRequestOfChatCompletion = (body: unknown): ModelRequest => {
-  const { model, messages } = Schema.decodeUnknownSync(
-    ChatCompletionRequestSchema
-  )(body);
+  const {
+    model,
+    tools = [],
+    messages,
+  } = Schema.decodeUnknownSync(ChatCompletionRequestSchema)(body);
   return {
     model,
+    tools: tools.map((tool) => ({ name: tool.function.name, deferred: false })),
     system: messages
       .filter((message) => message.role === "system")
       .flatMap((message) => chatContentTexts(message.content))
@@ -109,7 +124,10 @@ const anthropicPartOf = (block: AnthropicBlock): ModelRequestPart => {
     return { kind: "text", text: block.text };
   }
   if ("tool_use_id" in block) {
-    return { kind: "tool result", text: anthropicTextOf(block.content) };
+    return {
+      kind: "tool result",
+      text: anthropicToolResultTextOf(block.content),
+    };
   }
   if ("name" in block) {
     return {
@@ -129,11 +147,18 @@ const anthropicPartsOf = (
     : content.map(anthropicPartOf);
 
 export const modelRequestOfAnthropic = (body: unknown): ModelRequest => {
-  const { model, system, messages } = Schema.decodeUnknownSync(
-    AnthropicMessagesBodySchema
-  )(body);
+  const {
+    model,
+    tools = [],
+    system,
+    messages,
+  } = Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(body);
   return {
     model,
+    tools: tools.map((tool) => ({
+      name: tool.name,
+      deferred: tool.defer_loading === true,
+    })),
     system: system === undefined ? "" : anthropicTextOf(system),
     rows: messages.map(({ role, content }) => ({
       role,
@@ -160,11 +185,22 @@ const rowLines = ({ role, parts }: ModelRequestRow, index: number) =>
     ? [`Row ${index + 1} ${role}: no content`]
     : parts.map((part) => `Row ${index + 1} ${role}: ${partLine(part)}`);
 
+const toolsLine = (title: string, tools: readonly ModelRequestTool[]) =>
+  `${title} (${tools.length}): ${tools.length === 0 ? "none" : tools.map(({ name }) => name).join(", ")}`;
+
 export const renderModelRequest = (request: ModelRequest | undefined) =>
   request === undefined
     ? ["Model request of the newest Turn: none, the agent called no model"]
     : [
         `Model request of the newest Turn: model ${request.model}, ${request.rows.length} rows`,
+        toolsLine(
+          "Definitions always loaded",
+          request.tools.filter(({ deferred }) => !deferred)
+        ),
+        toolsLine(
+          "Deferred definitions",
+          request.tools.filter(({ deferred }) => deferred)
+        ),
         `System: ${JSON.stringify(request.system)}`,
         ...request.rows.flatMap(rowLines),
       ];

@@ -1,4 +1,4 @@
-import { generateText } from "ai";
+import { generateText, jsonSchema, tool as aiTool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { env } from "cloudflare:test";
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
@@ -317,6 +317,154 @@ describe("Model Gateway transport", () => {
       output_config: { effort: "medium" },
     });
     expect(body).not.toHaveProperty("temperature");
+  });
+
+  const messagesBodyAfterLoad = async (
+    primary: ModelRouteTable["primary"],
+    offered: readonly string[]
+  ) => {
+    const requests: Request[] = [];
+    const provider = aiGatewayModelProvider(
+      {
+        url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
+        gatewayId: "assistant",
+        routes: { ...env.MODEL_ROUTES, primary },
+        fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+          requests.push(new Request(input, init));
+          return Promise.resolve(
+            Response.json(
+              primary.format === "anthropic"
+                ? anthropicMessage
+                : { choices: [{ message: { role: "assistant", content: "" } }] }
+            )
+          );
+        },
+      },
+      { token: "gateway-token", billing: "byok" },
+      OwnerIdSchema.make("owner-7")
+    );
+    await Effect.runPromise(
+      Effect.gen(function* afterLoad() {
+        const route = (yield* ModelProvider).route("reply");
+        const deferral = route.supportsToolReferences
+          ? { providerOptions: { anthropic: { deferLoading: true } } }
+          : {};
+        yield* Effect.promise(() =>
+          generateText({
+            model: route.model,
+            tools: {
+              react: aiTool({ inputSchema: jsonSchema({ type: "object" }) }),
+              ...Object.fromEntries(
+                offered.map((name) => [
+                  name,
+                  aiTool({
+                    inputSchema: jsonSchema({ type: "object" }),
+                    ...deferral,
+                  }),
+                ])
+              ),
+            },
+            messages: [
+              { role: "user", content: "Set my Quiet Hours." },
+              {
+                role: "assistant",
+                content: [
+                  {
+                    type: "tool-call",
+                    toolCallId: "call-1",
+                    toolName: "load_tools",
+                    input: { names: ["Settings"] },
+                  },
+                ],
+              },
+              {
+                role: "tool",
+                content: [
+                  {
+                    type: "tool-result",
+                    toolCallId: "call-1",
+                    toolName: "load_tools",
+                    output: { type: "json", value: storedLoad },
+                  },
+                ],
+              },
+            ],
+          })
+        );
+      }).pipe(Effect.provide(provider))
+    );
+    return requests[0]?.json<{
+      tools: Record<string, unknown>[];
+      messages: { content: unknown }[];
+    }>();
+  };
+
+  const storedLoad = {
+    loaded: [
+      { tool: "quiet_hours", by: "group" },
+      { tool: "set_time_zone", by: "group" },
+    ],
+  };
+
+  const claudeRoute = {
+    format: "anthropic",
+    model: "anthropic/claude-haiku-5.5",
+    reasoningEffort: "medium",
+    prices: fakePrices,
+  } as const;
+
+  it("defers each Deferred tool on a Claude route and sends a stored load as references to the tools of this request", async () => {
+    const all = await messagesBodyAfterLoad(claudeRoute, [
+      "quiet_hours",
+      "set_time_zone",
+    ]);
+    const oneGone = await messagesBodyAfterLoad(claudeRoute, ["quiet_hours"]);
+
+    expect(
+      all?.tools.map(({ name, defer_loading: deferred }) => [name, deferred])
+    ).toEqual([
+      ["react", undefined],
+      ["quiet_hours", true],
+      ["set_time_zone", true],
+    ]);
+    expect(all?.messages.at(-1)?.content).toEqual([
+      {
+        type: "tool_result",
+        tool_use_id: "call-1",
+        content: [
+          { type: "tool_reference", tool_name: "quiet_hours" },
+          { type: "tool_reference", tool_name: "set_time_zone" },
+        ],
+      },
+    ]);
+    expect(oneGone?.messages.at(-1)?.content).toMatchObject([
+      { content: [{ type: "tool_reference", tool_name: "quiet_hours" }] },
+    ]);
+  });
+
+  it("sends a stored load as text on a route with no support for references, and defers nothing", async () => {
+    const rolledBack = await messagesBodyAfterLoad(
+      { ...claudeRoute, toolReferences: false },
+      ["quiet_hours", "set_time_zone"]
+    );
+    const openAi = await messagesBodyAfterLoad(
+      {
+        format: "openai",
+        model: "@cf/some/model",
+        reasoningEffort: "none",
+        prices: fakePrices,
+      },
+      ["quiet_hours", "set_time_zone"]
+    );
+
+    expect(rolledBack?.messages.at(-1)?.content).toMatchObject([
+      { type: "tool_result", content: JSON.stringify(storedLoad) },
+    ]);
+    expect(openAi?.messages.at(-1)?.content).toBe(JSON.stringify(storedLoad));
+    expect(JSON.stringify([rolledBack, openAi])).not.toContain("defer");
+    expect(JSON.stringify([rolledBack, openAi])).not.toContain(
+      "tool_reference"
+    );
   });
 
   it("gives Anthropic only tool call ids of letters, digits, _, and -, also for an approved call of a Batch", async () => {
@@ -671,6 +819,7 @@ describe("Model Gateway transport", () => {
             model: fakeModel,
             reasoningEffort: "none",
             prices: fakePrices,
+            supportsToolReferences: false,
           }),
         })
       )
@@ -715,7 +864,12 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
 const gatewayWith = (model: ResolvedRoute["model"]) =>
   gatewayOver(
     Layer.succeed(ModelProvider, {
-      route: () => ({ model, reasoningEffort: "none", prices: fakePrices }),
+      route: () => ({
+        model,
+        reasoningEffort: "none",
+        prices: fakePrices,
+        supportsToolReferences: false,
+      }),
     })
   );
 

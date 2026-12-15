@@ -42,6 +42,7 @@ import {
 import type { OwnerIdentity } from "./owner-identity.ts";
 import { receiptRowOf } from "./receipt-row.ts";
 import { recentChatSection } from "./recent-chat-section.ts";
+import { conversationTools, sideSessionTools } from "./session-tools.ts";
 import type { SideSessionTools } from "./side-session-tools.ts";
 import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
@@ -368,6 +369,7 @@ type Commit =
 
 export interface TurnSession {
   readonly kind: "MainConversation" | "SideSession";
+  readonly offeredTools: typeof conversationTools;
   readonly request: typeof conversationRequest;
   readonly commit: (
     turn: FinishedTurn
@@ -384,6 +386,7 @@ export interface TurnSession {
 
 export const mainConversation: TurnSession = {
   kind: "MainConversation",
+  offeredTools: conversationTools,
   request: conversationRequest,
   commit: storeFinishedTurn,
   rememberFailureNotice: failureNoticeReceiptOf,
@@ -396,6 +399,7 @@ export interface SideSession extends TurnSession {
 export const sideSession = (run: SideSessionRun): SideSession => ({
   toolsFor: run.toolsFor,
   kind: "SideSession",
+  offeredTools: sideSessionTools,
   request: sideSessionRequest,
   commit: (turn) => writeBackOf(run, turn),
   rememberFailureNotice: (eventId, text) =>

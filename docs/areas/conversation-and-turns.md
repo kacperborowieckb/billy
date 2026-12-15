@@ -81,9 +81,20 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
 
 - The system text has one list of abilities. Code writes it from the tools of the run (`abilitiesListOf`): the ability groups, and in each group one line for each tool with its name and a short hint.
 - Each tool of the main Conversation declares its `ability`: the group, the hint, and `core: true` when it is a Core tool. A tool with no `core` is a Deferred tool ([decision 0115](../decisions/0115-core-and-deferred-tools.md)). A test fails when a tool of the main Conversation has no group or hint.
-- Each definition is still in the request in full. The `core` property changes nothing until [#982](https://github.com/kacperborowieckb/billy/issues/982) builds `load_tools`.
+- With `load_tools` in the run, the list opens with the load rule: which tools the model can call at once, how to load another one, and to look in the list and load the tool before it says that it cannot do something. A run with no `load_tools` has no such text.
 - A run lists only the tools that it has, so a Side Session has a shorter list.
 - The rules of the abilities come after the list, under "Rules for your abilities:".
+
+### Deferred tools
+
+Only the main Conversation defers ([#982](https://github.com/kacperborowieckb/billy/issues/982), [decision 0115](../decisions/0115-core-and-deferred-tools.md)). A Side Session and a Job Turn get each definition in full and no `load_tools`.
+
+- **What the model sees.** Each request holds the definition of each tool with the same bytes. The definitions of the Deferred tools have the mark `defer_loading`, so the model does not see them until a load. The 13 Core tools and `load_tools` are always loaded. A test fails when their definitions pass 10,000 tokens by estimate (1 token for each 3 bytes).
+- **A load.** `load_tools` takes names. Code compares each one in this order: the exact name of a tool, the name of an ability group (it loads the whole group), and a keyword over the names, groups, hints, and descriptions (at most 5 Deferred tools). With no match, the result gives the groups.
+- **The result** is data that code writes: the loaded tools and how each one was found, the Core tools that it found, and the number of words with no match. It never holds the words that the model asked for. When the request goes to the provider, the Model Gateway replaces the result with one tool reference for each loaded tool that this request defers. So a result with at least one reference shows the model only the references. The words with no match are then only in the Trace.
+- **How long a load holds.** Until a Compaction removes its Turn or a Forget covers it. The stored form keeps a done load in full, also in an `untrusted` Turn, and a load of all Deferred tools is smaller than the limit for a large result, so no Stub replaces it. A failed load is a Stub and loaded nothing. A load from Turn progress works after a Restart and a reset.
+- **No authority.** The call class of `load_tools` is `Read`. Code decodes and the gate decides each call of a Deferred tool as before, with a load or without one.
+- **Routes.** An `anthropic` route defers, unless it says `toolReferences: false` in `MODEL_ROUTES`. An `openai` route never defers. A route that does not defer gets each definition in full, no `load_tools`, no load rule, and each old load of the history as its data in text.
 
 ### Stub replies
 
@@ -195,6 +206,7 @@ The cap on the model cost of one Owner for all Turns. The reasons are in [decisi
 
 - `pnpm control trace --last <n>` or `--since <time>` lists the newest Traces of one Owner (at most 50, newest last) through `GET /operator/traces/newest`, with the same skeleton for each Trace and no Owner text, input value, or result (#425).
 - `pnpm control trace` reads one Trace through `GET /operator/traces`. It gives the Turn kind, the result, the model id, the outcome kind, the failure kind, each step with its tool calls and the [call class](approvals-and-trust.md#call-class) of each call, the [value source](approvals-and-trust.md#value-source) of each deciding value, the read tools of each Script run with a count for each tool (`script reads: search_web x1, read_page x3`, [#900](https://github.com/kacperborowieckb/billy/issues/900)), and the `McpToolCalled` Journal Entries of the Event with their call class and status.
+- A call of a Deferred tool has the mark `(Deferred tool)`. A call of `load_tools` shows each loaded tool and how it was found (name, group, or keyword), and the number of words with no match. The words do not show.
 - A [Job Turn](background-jobs.md) Trace keeps a copy of its request, so it keeps the names of the tools that the Turn offered and of their input fields, and its skeleton has the same model fields. A Job Turn Trace from before #791 has no such names, and its skeleton shows only its kind and result. A failed Job Turn shows no failure kind, because it writes no `TurnFailed` Journal Entry.
 - Each value is a tool name that the Turn offered, a catalog id or MCP tool that the reviewed profile lists, an argument name of a reviewed tool copy, or a fixed code. A failure text maps to a failure code from a closed list, else `other`. Any other name shows as `unknown`.
 - Each refusal of the gate and each refusal of `set_schedule`, `change_schedule`, `cancel_schedule`, `close_open_loop`, and `update_note` has a code, for example `change_limit`, `time_in_past`, `not_found`, or `state_changed`. `internal_error` means that a change failed with no refusal, for example on a storage error or a defect. A gate code that the `denied_call` metric also counts has the same name there, except that `blocked_tool` shows as `blocked` ([#424](https://github.com/kacperborowieckb/billy/issues/424), [#765](https://github.com/kacperborowieckb/billy/issues/765)).
@@ -214,6 +226,7 @@ The request of a session is append-only. Each request starts with the bytes of t
 1. System message          Core Identity and fixed instructions.
                            No time, no Profile, no situation, no Owner data.
 2. Tool definitions        the fixed tool set of the Turn kind, in a fixed order.
+                           Deferred tools have a mark.
 3. Owner Context Block     Identity Preset, Profile, time zone, Routines, Follow-up
                            Habits, MCP Connections with their states, and MCP
                            Catalog entries that are not connected.
@@ -356,7 +369,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 
 ## Traces and retention
 
-- **A Trace points to the Conversation.** It stores no copy of the request prefix. It stores a hash of the system text, a hash of the serialized tool definitions, a hash of the Owner Context Block, the range of the Conversation rows that the request sent, and a hash of those rows as sent. It stores in full only the new tail: the Turn Context Block with the new input, the steps, the tool calls and results, the usage, and the outcome.
+- **A Trace points to the Conversation.** It stores no copy of the request prefix. It stores a hash of the system text, a hash of the serialized tool definitions (which say the tools that were deferred), a hash of the Owner Context Block, the range of the Conversation rows that the request sent, and a hash of those rows as sent. It stores in full only the new tail: the Turn Context Block with the new input, the steps, the tool calls and results, the usage, and the outcome.
 - Code keeps each version of the system text, of the tool definitions of each Turn kind, and of the Owner Context Block under its hash. The retention step deletes a version that is not current when no Trace points to it.
 - **Replay** builds the exact request from the stored versions and rows and checks each part against its hash. It reports a part that changed or is missing, and never replaces it with the current one without a notice.
 - **Retention.** Once a day, on the alarm that exists, with no model call, code deletes each Trace older than `traceRetentionDays` (30) and each compacted row that was compacted longer ago than that value. The value cannot be below the floor of 7 days.

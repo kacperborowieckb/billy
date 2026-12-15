@@ -31,16 +31,23 @@ const decodedByHost = (
     },
   });
 
+const deferralOf = ({ deferred }: ToolDeclaration) =>
+  deferred === true
+    ? { providerOptions: { anthropic: { deferLoading: true } } }
+    : {};
+
 const aiSdkToolOf = (
   declaration: ToolDeclaration,
   host: ToolHost,
   runPromise: RunHostEffect
 ): Tool => {
   const { name, description, execution } = declaration;
+  const deferral = deferralOf(declaration);
   const runTool = runToolEffect(runPromise);
   if (execution === "blocked") {
     return tool<unknown, unknown, Record<string, unknown>>({
       description,
+      ...deferral,
       inputSchema: jsonSchema<unknown>(declaration.inputSchema),
       execute: () =>
         runTool(Effect.fail(new ToolFailed({ message: blockedCallReason }))),
@@ -50,12 +57,14 @@ const aiSdkToolOf = (
   if (execution === "ends_loop") {
     return tool<unknown, unknown, Record<string, unknown>>({
       description,
+      ...deferral,
       inputSchema,
       outputSchema: jsonSchema<unknown>({}),
     });
   }
   return tool<unknown, unknown, Record<string, unknown>>({
     description,
+    ...deferral,
     inputSchema,
     execute: (input, { toolCallId, messages }) =>
       runTool(

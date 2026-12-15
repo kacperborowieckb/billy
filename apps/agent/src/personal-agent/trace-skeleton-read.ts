@@ -123,11 +123,9 @@ const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
   copies: ReviewedCopies
 ) {
   const { catalog } = yield* McpConnections;
+  const offeredTools = yield* offeredToolsOf(stored);
   const inputFieldNames = new Map(
-    (yield* offeredToolsOf(stored)).map((tool) => [
-      tool.name,
-      new Set(tool.inputFieldNames),
-    ])
+    offeredTools.map((tool) => [tool.name, new Set(tool.inputFieldNames)])
   );
   const connectionOf = (catalogId: string): KnownMcpConnection | undefined => {
     const entry = mcpEntryOf(catalog, catalogId);
@@ -147,6 +145,11 @@ const skeletonContextOf = Effect.fnUntraced(function* skeletonContextOf(
   };
   return {
     offeredToolNames: new Set(inputFieldNames.keys()),
+    deferredToolNames: new Set(
+      offeredTools.flatMap(({ name, deferred }) =>
+        deferred === true ? [name] : []
+      )
+    ),
     inputFieldsOf: (tool) => inputFieldNames.get(tool) ?? new Set(),
     connectionOf,
     ...(yield* journalFactsOf(stored.trace.eventId, connectionOf)),

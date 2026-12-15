@@ -9,6 +9,7 @@ import {
   AnthropicMessagesBodySchema,
   anthropicMessageOf,
   chatCompletionOfMessages,
+  toolReferenceProblemOf,
 } from "./fake-anthropic-messages.ts";
 import { fakeAssistantMessage } from "./fake-assistant-message.ts";
 import { fakeBackgroundJobMessage } from "./fake-background-job.ts";
@@ -313,9 +314,18 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     body: unknown,
     response: ServerResponse
   ) => {
-    const completion = chatCompletionOfMessages(
-      Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(body)
+    const messagesBody = Schema.decodeUnknownSync(AnthropicMessagesBodySchema)(
+      body
     );
+    const problem = toolReferenceProblemOf(messagesBody);
+    if (problem !== undefined) {
+      sendJson(response, 400, {
+        type: "error",
+        error: { type: "invalid_request_error", message: problem },
+      });
+      return;
+    }
+    const completion = chatCompletionOfMessages(messagesBody);
     const answer = modelAnswerOf(request, completion, {
       modelRequest: modelRequestOfAnthropic(body),
       body,

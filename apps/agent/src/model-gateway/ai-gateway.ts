@@ -10,9 +10,10 @@ import {
   anthropicCachedSystemText,
 } from "./anthropic-cached-system-text.ts";
 import { anthropicToolCallIds } from "./anthropic-tool-call-ids.ts";
+import { anthropicToolReferences } from "./anthropic-tool-references.ts";
 import { ModelProvider } from "./model-provider.ts";
 import type { ResolvedRoute } from "./model-provider.ts";
-import { routeOf } from "./model-routes.ts";
+import { routeOf, supportsToolReferences } from "./model-routes.ts";
 import type { AnthropicRoute, ModelRouteTable } from "./model-routes.ts";
 
 export interface AiGatewayConfig {
@@ -107,6 +108,7 @@ const anthropicFormatModels = ({
     wrapLanguageModel({
       model: provider.languageModel(model),
       middleware: [
+        anthropicToolReferences,
         anthropicToolCallIds,
         anthropicCachedSystemText,
         defaultSettingsMiddleware({
@@ -148,6 +150,7 @@ export const aiGatewayModelProvider = (
           return {
             reasoningEffort: route.reasoningEffort,
             prices: route.prices,
+            supportsToolReferences: supportsToolReferences(route),
             model:
               route.format === "anthropic"
                 ? anthropicModelOf(route)
