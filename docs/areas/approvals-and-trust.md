@@ -173,7 +173,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 - A Side Session, the reply after a tap, and a Burst with a forward have no Owner words, so such a call is refused there.
 - The match is the text match of Routines: the whole stored text stands in the Owner words, with no regard to case, and begins and ends at a word border.
 - The texts: the `text` of an `update_profile` add and the prompt of a `RunPrompt` Action. A removal from the Profile and `learn_style` store no text of the model, so this rule does not refuse them. A follow-up stores a prompt of code and has its own rules.
-- The fixed reason (denial code `outside_instruction`) tells the model to call again with exactly the words of the Owner when the message holds them, and otherwise to ask the Owner to send the words. The tool descriptions and the system prompt ask for the exact words.
+- The fixed reason (denial code `outside_instruction`) tells the model to call again with exactly the words of the Owner when the message holds them, and otherwise to ask the Owner to send the words. The system prompt asks for the exact words.
 - A Proposal with the Trust Level `untrusted` follows the same rule: code removes each Choice with such an action ([proposals.md](proposals.md)).
 
 ### Value source

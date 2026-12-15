@@ -1069,7 +1069,7 @@ What the tests prove now:
   - `test/trace-skeleton.test.ts` and `control/trace.test.ts`: each load by name, group, keyword, or no match, with no word of the request.
   - Control proof: `pnpm control request --message "load tools: quiet_hours then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
   - No test shows that a real model loads the right tool. The `ability-*` Eval Cases measure that.
-  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares each other line that describes a call of a Deferred tool with its schema: `update_profile`, `read_file`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`.
+  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares the lines of these tools with their schemas: `update_profile`, `read_file`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`. `test/capabilities.test.ts` checks the input name in the line of `connect_mcp_server`. No test compares the lines of the five settings tools (`set_time_zone`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, and `mute_proactive_message`).
 - The place of each rule (`test/rule-places.test.ts`): for each ability group, a rule that joins tools or says when to think of one is in the system text one time and in no description, and a rule for how to use one tool is in its description and not in the system text. The rule for when to write a Script is only in the text of a run that has `run_script`. The test holds the main phrases. It cannot find a copy in other words.
 - The abilities list in the system prompt (`test/capabilities.test.ts`):
   - The system prompt of an Owner message Turn has one line for each tool that the Turn gives the model, with the name and hint of its declaration.
@@ -1082,9 +1082,7 @@ What the tests prove now:
   - The rules to name the URL of a source and to give a URL unchanged are only in the descriptions of `search_web` and `read_page`.
 - It also names the Approve, Reject, and Details buttons.
 - It says that a scheduled or proactive run sends a Proposal only for a change in a connected service.
-- It says that a reply to the Owner can offer to close one Open Loop.
 - It says that a call inside such a run gets no question buttons.
-- It says that every other change in the Owner's own data has no button unless the call waits for Approval.
 - It also says that only a call of `connect_mcp_server` sends the Connect button, and names its input, because the model can call it with no load.
 - The test cannot prove how a real model answers.
 - Owner time zone and current time (`test/owner-time-zone.test.ts`, decision [0013](../decisions/archive/0013-schedules-and-time.md)): unit tests with `TestClock` check the time text: the local date, weekday, time, and time zone, the daylight saving offset of `Europe/Warsaw` and `America/New_York`, the Behavior Config default, the override by the Owner Preference, and the "not known" text when neither exists or the default is invalid.
