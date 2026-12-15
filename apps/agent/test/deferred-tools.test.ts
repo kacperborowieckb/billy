@@ -158,12 +158,15 @@ beforeEach(() => {
   resetFakes();
 });
 
-const forgetRule = () =>
+const mainSystemText = () =>
   systemPrompt({
     behavior: defaultBehaviorConfig,
     tools: offered,
     instructions: [],
-  })
+  });
+
+const forgetRule = () =>
+  mainSystemText()
     .split("\n")
     .find((line) => line.includes(`then call ${forgetPreviewToolName}`));
 
@@ -233,6 +236,20 @@ describe("The Deferred tools of the main Conversation", () => {
       expect(forgetRule()).toContain(input);
     }
   });
+
+  it.each([{ tool: "read_file", named: "with its File id as fileId" }])(
+    "have each required input of $tool named in the system text, because the model can call it with no load",
+    async ({ tool, named }) => {
+      const schema = await offered[tool]?.inputJsonSchema();
+      const required = Array.isArray(schema?.required) ? schema.required : [];
+
+      expect(required).not.toHaveLength(0);
+      expect(mainSystemText()).toContain(named);
+      for (const input of required) {
+        expect(named).toContain(`as ${input}`);
+      }
+    }
+  );
 
   it("load by name, by group, and by keyword", () => {
     for (const name of deferredNames()) {

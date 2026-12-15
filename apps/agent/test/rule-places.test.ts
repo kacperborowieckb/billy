@@ -32,6 +32,21 @@ const rulePlaces: readonly RulePlaces[] = [
       ],
     },
   },
+  {
+    group: "Files",
+    inSystemText: [
+      "with its File id as fileId",
+      "Never ask the Owner to send a File again",
+      "a comparison of numbers over Notes, File extracts",
+    ],
+    inDescriptions: {
+      read_file: [
+        "read the parts that you need",
+        "Answer only from the text that the tool returns",
+      ],
+      find_files: ["To make a change for each File"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};
