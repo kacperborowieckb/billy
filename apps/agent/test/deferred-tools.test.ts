@@ -2,18 +2,22 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { withDeferredTools } from "../src/deferred-tools/deferred-tools.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { toolsToLoad } from "../src/deferred-tools/tools-to-load.ts";
+import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { estimatedTokensOf } from "../src/model-gateway/estimated-tokens.ts";
 import { toolDefinitionsOf } from "../src/model-gateway/tool-definitions.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { trustedStepsLimited } from "../src/personal-agent/conversation-stubs.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeModel,
@@ -152,6 +156,15 @@ beforeEach(() => {
   resetFakes();
 });
 
+const forgetRule = () =>
+  systemPrompt({
+    behavior: defaultBehaviorConfig,
+    tools: offered,
+    instructions: [],
+  })
+    .split("\n")
+    .find((line) => line.includes(`then call ${forgetPreviewToolName}`));
+
 describe("The Deferred tools of the main Conversation", () => {
   it("leave under 10,000 tokens of definitions that are always loaded", async () => {
     const definitions = await Effect.runPromise(toolDefinitionsOf(offered));
@@ -186,6 +199,16 @@ describe("The Deferred tools of the main Conversation", () => {
     for (const input of inputs) {
       expect(undoItemsRule).toContain(`as ${input}`);
     }
+  });
+
+  it("have each required input of triggers named in the Forget rule, because the model can call it with no load", async () => {
+    const schema = await offered[triggerToolName]?.inputJsonSchema();
+
+    expect(schema?.required).toStrictEqual(["op"]);
+    expect(schema?.properties).toHaveProperty("includeStopped");
+    expect(forgetRule()).toContain(
+      `${triggerToolName} (op list, includeStopped true)`
+    );
   });
 
   it("load by name, by group, and by keyword", () => {
