@@ -69,7 +69,7 @@ const settingOf = (
   }
 };
 
-const description = `Read or change one setting of the Owner: op time_zone with timeZone, quiet_hours with start and end as HH:mm, message_budget with sends, identity_preset with preset, or mutes with action and, when needed, scope, openLoopIds, or kind. Give no input of another op. The result says whether the setting changed.
+const description = `Change one setting of the Owner: op time_zone with timeZone, quiet_hours with start and end as HH:mm, message_budget with sends, identity_preset with preset, or mutes with action and, when needed, scope, openLoopIds, or kind. Give no input of another op. Only quiet_hours, message_budget, and mutes can also read: you see the time zone and the Identity Preset in every Turn. The result says whether the setting changed.
 time_zone: it decides the local date and time that you see in every Turn. A name that is not an IANA time zone name changes nothing.
 quiet_hours: the local time when you send no Proactive Message. With no start and no end it returns the Quiet Hours and their source (owner or default). The start must differ from the end. A Brief that was at the old end moves to the new end.
 message_budget: the most Proactive Messages that you send in one local day. With no sends it returns the Budget and its source. The Brief still comes.
@@ -99,7 +99,7 @@ export const settingsTool = (services: SettingsToolServices) =>
     actionSummary: (target) => target.actionSummary ?? target.approvalSummary,
     ability: {
       group: "Settings",
-      hint: `Read or change the time zone, the Quiet Hours, how many Proactive Messages a day you may send, and how you sound (${identityPresetTitles.join(", ")}), and send fewer follow-ups when the Owner says "less of this".`,
+      hint: `Set the time zone, change how you sound (${identityPresetTitles.join(", ")}), read or change the Quiet Hours and how many Proactive Messages a day you may send, and send fewer follow-ups when the Owner says "less of this".`,
     },
     description,
     inputSchema: SettingsInputSchema,

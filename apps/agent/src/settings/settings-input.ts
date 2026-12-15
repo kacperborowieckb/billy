@@ -60,9 +60,7 @@ export const SettingsInputSchema = Schema.Union([
 export type SettingsInput = typeof SettingsInputSchema.Type;
 
 export const ShownSettingsInputSchema = Schema.Struct({
-  op: SettingOpSchema.pipe(
-    Schema.annotate({ description: "Which setting to read or change." })
-  ),
+  op: SettingOpSchema.pipe(Schema.annotate({ description: "Which setting." })),
   ...valueFields,
   timeZone: Schema.optionalKey(timeZoneFields.timeZone),
   preset: Schema.optionalKey(identityPresetFields.preset),

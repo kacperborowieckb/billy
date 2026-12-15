@@ -376,6 +376,27 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
 });
 
 describe("Operator metric of a tool call with an invalid input", () => {
+  it("names the op of a settings call", async () => {
+    await ownerInWarsaw(9931);
+    scriptModel([
+      {
+        callTool: "settings",
+        input: { op: "quiet_hours", start: "PRIVATE-VALUE" },
+        refusedInput: true,
+      },
+      { say: "Not changed" },
+    ]);
+
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9931, text: "Quiet from nine" })
+    );
+    await waitForSends(1);
+
+    expect(await waitForPoints("invalid_tool_input", 1)).toMatchObject([
+      { tool: "settings.quiet_hours" },
+    ]);
+  });
+
   it("counts the call with its tool name and no value", async () => {
     const ownerId = await ownerInWarsaw(9930);
     scriptModel([

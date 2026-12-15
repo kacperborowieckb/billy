@@ -5,6 +5,7 @@ import {
   maxShownValueCodeLength,
   answerTextOf,
 } from "../mcp/mcp-server-question.ts";
+import { callNameOf } from "../settings/settings-names.ts";
 import { quoted, shortenedTo } from "./approval-summary.ts";
 import { selectedLineCountOf } from "./line-selection.ts";
 import {
@@ -24,7 +25,7 @@ import {
   batchSummaryLinesOf,
   callsOfBatch,
   maxCallsPerBatch,
-  toolNamesOfOffer,
+  callNamesOfOffer,
 } from "./proposal.ts";
 import type { ProposalRun } from "./proposal.ts";
 
@@ -254,7 +255,12 @@ const nounOf = (kind: CallApproval["kind"]) =>
 
 type CallEntrySubject = Pick<
   CallApproval,
-  "pendingApprovalId" | "kind" | "toolName" | "summary" | "trustLevel"
+  | "pendingApprovalId"
+  | "kind"
+  | "toolName"
+  | "frozenInput"
+  | "summary"
+  | "trustLevel"
 >;
 
 type ProposalEntrySubject = Pick<
@@ -276,7 +282,7 @@ const unnamedSelectionOf = (proposal: ProposalEntrySubject, status: string) => {
 const proposalEntryOf = (proposal: ProposalEntrySubject, status: string) => {
   const { pendingApprovalId } = proposal;
   return proposal.trustLevel === "untrusted"
-    ? `Proposal ${pendingApprovalId} (${toolNamesOfOffer(proposal.proposal).join(", ")}): ${lowerFirst(unnamedSelectionOf(proposal, status))}`
+    ? `Proposal ${pendingApprovalId} (${callNamesOfOffer(proposal.proposal).join(", ")}): ${lowerFirst(unnamedSelectionOf(proposal, status))}`
     : `Proposal ${pendingApprovalId} with ${proposalSummaryOf(proposal.proposal)}: ${lowerFirst(status)}`;
 };
 
@@ -305,9 +311,9 @@ export const conversationEntryOf = (
   if (isChoiceProposal(approval)) {
     return proposalEntryOf(approval, status);
   }
-  const { pendingApprovalId, kind, toolName, summary, trustLevel } = approval;
+  const { pendingApprovalId, kind, summary, trustLevel } = approval;
   return trustLevel === "untrusted"
-    ? `${nounOf(kind)} ${pendingApprovalId} (${toolName}): ${lowerFirst(statusWithoutReason(status))}`
+    ? `${nounOf(kind)} ${pendingApprovalId} (${callNameOf({ toolName: approval.toolName, input: approval.frozenInput })}): ${lowerFirst(statusWithoutReason(status))}`
     : `${nounOf(kind)} for ${summary}: ${lowerFirst(status)}`;
 };
 

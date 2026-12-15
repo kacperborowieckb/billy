@@ -34,6 +34,21 @@ export interface SettingsCall {
   readonly input: unknown;
 }
 
+const decodeSentInput = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Json)
+);
+
+export const sentCallOf = ({
+  name,
+  input,
+}: {
+  readonly name: string;
+  readonly input: string;
+}): SettingsCall => ({
+  toolName: name,
+  input: Option.getOrUndefined(decodeSentInput(input)),
+});
+
 const opOfCall = ({ toolName, input }: SettingsCall) =>
   toolName === settingsToolName ? settingOpOf(input) : undefined;
 

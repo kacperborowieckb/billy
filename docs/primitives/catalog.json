@@ -896,11 +896,12 @@
       "purpose": [
         "The module that wraps every agent tool that runs work (the outcome tools stay_silent and react use outcomeTool and have no work).",
         "A tool gives its name, its call class (and an optional function from its input that can only raise it), its input schema, its work, and its failure message.",
+        "A tool whose input is a union also gives shownInputSchema, one flat object that the model sees, because the provider refuses a union at the top of an input; the call is decoded with inputSchema (the tool settings).",
         "The module marks the model step, records the tool call and its result in the same transaction as the work with redaction, and keeps a ToolFailed from the work and maps any other failure to ToolFailed with the failure message.",
         "It records the decoded input, or the result of an optional recordedInput function of the tool (capture_note uses it to keep the Untrusted Content marking of forwarded text).",
         "A tool that resolves a target can give targetState, the stored state that its line names, from which the module makes the Target Fingerprint of the call (target-fingerprint in approval).",
         "agentToolServices collects the services that the tools of both kinds of Turn need.",
-        "A tool with a call class that is not a fixed Read also declares change: the words of the change that a call makes, with the inputs that only read, or a function of the input that gives nothing for a read (decision 0071).",
+        "A tool with a call class that is not a fixed Read also declares change: the words of the change that a call makes, with the inputs that only read, or a function of the input that gives nothing for a read (decision 0071). A tool with more than one kind of change gives wordsOf, the words for an input.",
         "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, which gives the stored texts, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071).",
         "Each tool of the main Conversation, also an outcome tool, declares its ability: a group, a one-line hint, and core when it is a Core tool (tool-ability in model-gateway, decision 0115); abilitiesListOf writes the abilities list of the system text from these declarations."
       ],

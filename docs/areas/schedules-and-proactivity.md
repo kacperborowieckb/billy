@@ -142,13 +142,13 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - The Owner Preference `quiet_hours`, default 22:00 to 08:00 (Behavior Config `quietHours`). `start` and `end` are local `HH:mm`. The start is inside Quiet Hours and the end is not. A start after the end crosses midnight. A start equal to the end is refused.
 - The end of Quiet Hours is the next occurrence of the end time after now, so a daylight saving gap moves it to the next real instant.
 - Quiet Hours apply only to Proactive Messages, to Trigger messages ([Triggers](triggers.md#fire)), and to the reminder before a card expires ([approvals-and-trust.md](approvals-and-trust.md)). Reminders and Scheduled Tasks that the Owner set still arrive.
-- **`quiet_hours` tool.** No input reads the value, with its source (`owner` or `default`). Both `start` and `end` change it.
+- **`settings` with op `quiet_hours`.** No time reads the value, with its source (`owner` or `default`). Both `start` and `end` change it.
 - In the transaction of a change, an active Brief that repeats Daily at the old end moves to the new end. A Brief at another time stays.
 
 ## The tool settings
 
 - One Deferred tool, `settings`, reads and changes five settings of the Owner. Its input `op` names the setting: `time_zone`, `quiet_hours`, `message_budget`, `identity_preset` ([identity-and-voice.md](identity-and-voice.md#the-op-identity_preset)), or `mutes`.
-- Each op keeps its own call class, value sources, refusals, Receipt lines, and undo. A change of any op is `Undoable`. A read is `Read`: `quiet_hours` and `message_budget` with no value, and the action `list` of `mutes`.
+- Each op keeps its own call class, value sources, refusals, Receipt lines, and undo. The call class of each call is in [Approvals and trust](approvals-and-trust.md). `quiet_hours`, `message_budget`, and `mutes` can also read. `time_zone` and `identity_preset` have no read, because the model sees both values in every Turn.
 - The model sees one flat input with `op` and the fields of all ops, because the provider refuses a choice of forms at the top of an input. Code checks the fields of the op and refuses a call with a field of another op.
 - Where code shows only the name of a tool, it also names the op: `settings (op quiet_hours)` for the model and in the Trace skeleton, and `settings.quiet_hours` in the Operator metrics.
 - **Records from before this tool** ([#985](https://github.com/kacperborowieckb/billy/issues/985)). The five settings had one tool each: `set_time_zone`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, and `mute_proactive_message`. Stored records keep these names. Code maps the name and the input to `settings` when it reads them (`settings/earlier-setting-calls.ts`): Pending Approvals, the actions of a Proposal or a Batch, the Conversation, the steps of a Turn that runs again, a stored load, and a Script Intent. An undo item stores no tool name. A Trace replays the rows as they were sent, with the old or the new names.

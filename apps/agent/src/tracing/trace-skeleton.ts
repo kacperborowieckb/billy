@@ -11,7 +11,7 @@ import {
   findMcpToolsToolName,
 } from "../mcp/mcp-tool-names.ts";
 import type { FailureKind } from "../personal-agent/storage-values.ts";
-import { callNameOf } from "../settings/settings-names.ts";
+import { callNameOf, sentCallOf } from "../settings/settings-names.ts";
 import { traceFailureCodeOf, waitsForApproval } from "./trace-failure-code.ts";
 import type { StoredTurnTrace, TurnTrace } from "./turn-trace.ts";
 
@@ -231,23 +231,13 @@ const scriptRunFieldsOf = (
       }),
 });
 
-const decodeJsonInput = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Json)
-);
-
-const skeletonNameOf = ({ name, input }: TracedToolCall) =>
-  callNameOf({
-    toolName: name,
-    input: Option.getOrUndefined(decodeJsonInput(input)),
-  });
-
 const toolCallSkeletonOf =
   (context: TraceSkeletonContext) => (call: TracedToolCall) => {
     const known = context.offeredToolNames.has(call.name);
     const isMcpTool =
       call.name === callMcpToolToolName || call.name === findMcpToolsToolName;
     return {
-      name: known ? skeletonNameOf(call) : "unknown",
+      name: known ? callNameOf(sentCallOf(call)) : "unknown",
       ...(context.deferredToolNames.has(call.name) ? { deferred: true } : {}),
       failed: call.failed,
       ...(call.callClass === undefined ? {} : { callClass: call.callClass }),
