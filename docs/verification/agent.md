@@ -1069,7 +1069,8 @@ What the tests prove now:
   - `test/trace-skeleton.test.ts` and `control/trace.test.ts`: each load by name, group, keyword, or no match, with no word of the request.
   - Control proof: `pnpm control request --message "load tools: quiet_hours then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
   - No test shows that a real model loads the right tool. The `ability-*` Eval Cases measure that.
-  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`.
+  - The model can call a Deferred tool with no load, from the system text alone. The undo line names each input of `undo_receipt_item`. The Forget rule names each input of `forget_preview`, and the required input `op` of `triggers`. The test compares each other line that describes a call of a Deferred tool with its schema: `update_profile`, `read_file`, `read_page`, `undo_receipt_item`, `cancel_schedule`, and `withdraw_proposal`.
+- The place of each rule (`test/rule-places.test.ts`): for each ability group, a rule that joins tools or says when to think of one is in the system text one time and in no description, and a rule for how to use one tool is in its description and not in the system text. The rule for when to write a Script is only in the text of a run that has `run_script`. The test holds the main phrases. It cannot find a copy in other words.
 - The abilities list in the system prompt (`test/capabilities.test.ts`):
   - The system prompt of an Owner message Turn has one line for each tool that the Turn gives the model, with the name and hint of its declaration.
   - A tool of the main Conversation with no group or hint fails the test.
