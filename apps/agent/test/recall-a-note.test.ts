@@ -93,28 +93,84 @@ describe("Recall with keyword search", () => {
     expect(found.map((note) => note.text)).toEqual([
       "Tom restaurant restaurant restaurant",
       "Tom mentioned a restaurant while we talked about the weekend and the weather",
+      "Tom likes pizza",
     ]);
     expect(await searchOf(ownerId, "unrelated zebra")).toEqual([]);
     expect(await searchOf(ownerId, "!!! ???")).toEqual([]);
   });
 
-  it("returns only the Notes that have all words when one exists, and the Notes that have any word when none does", async () => {
+  it("returns the Notes that have all words first, and then the Notes that have any word", async () => {
     const ownerId = await addOwner(100_393);
     await keepNotes(ownerId, [
-      { text: "Tom likes pizza" },
-      { text: "Tom liked the restaurant Trattoria Roma" },
+      { text: "Tom Tom Tom likes pizza" },
+      {
+        text: "Tom talked about the weekend, the weather, and the restaurant Trattoria Roma",
+      },
       { text: "buy milk and bread" },
     ]);
 
-    const withAllWords = await searchOf(ownerId, "Tom restaurant");
-    const withAnyWord = await searchOf(ownerId, "pizza milk");
+    const textsOf = async (query: string, limit?: number) => {
+      const found = await searchOf(ownerId, query, limit);
+      return found.map((note) => note.text);
+    };
 
-    expect(withAllWords.map((note) => note.text)).toEqual([
-      "Tom liked the restaurant Trattoria Roma",
+    expect(await textsOf("Tom restaurant")).toEqual([
+      "Tom talked about the weekend, the weather, and the restaurant Trattoria Roma",
+      "Tom Tom Tom likes pizza",
     ]);
-    expect(withAnyWord.map((note) => note.text).toSorted()).toEqual([
-      "Tom likes pizza",
+    expect(await textsOf("Tom restaurant", 1)).toEqual([
+      "Tom talked about the weekend, the weather, and the restaurant Trattoria Roma",
+    ]);
+    const withAnyWord = await textsOf("pizza milk");
+    expect(withAnyWord.toSorted()).toEqual([
+      "Tom Tom Tom likes pizza",
       "buy milk and bread",
+    ]);
+  });
+
+  it.each([
+    { query: "Falcon", userId: 100_951 },
+    { query: "projekt Falcon", userId: 100_952 },
+    { query: "Falcon projekt", userId: 100_953 },
+    { query: "projektu Falcon", userId: 100_954 },
+    { query: "projekcie Falcon", userId: 100_955 },
+  ])(
+    "finds each Note of a topic for the query $query, also when a word has another ending",
+    async ({ query, userId }) => {
+      const ownerId = await addOwner(userId);
+      await keepNotes(ownerId, [
+        { text: "Projekt Falcon: pierwsze spotkanie w poniedziałek" },
+        { text: "Budżet projektu Falcon to 12 000 zł" },
+        { text: "Kupić mleko i jajka" },
+      ]);
+
+      const found = await searchOf(ownerId, query);
+
+      expect(found.map((note) => note.text).toSorted()).toEqual([
+        "Budżet projektu Falcon to 12 000 zł",
+        "Projekt Falcon: pierwsze spotkanie w poniedziałek",
+      ]);
+    }
+  );
+
+  it("adds an untrusted Note with another word ending only after an untrusted Note that has all words", async () => {
+    const ownerId = await addOwner(100_956);
+    await keepNotes(ownerId, [
+      { text: "Projekt Falcon: spotkanie", trustLevel: "untrusted" },
+      { text: "Budżet projektu Falcon", trustLevel: "untrusted" },
+      { text: "Projekt Orion: umowa" },
+    ]);
+
+    const afterUntrusted = await searchOf(ownerId, "projekt Falcon");
+    const afterOwner = await searchOf(ownerId, "projekt Orion");
+
+    expect(afterUntrusted.map((note) => note.text).toSorted()).toEqual([
+      "Budżet projektu Falcon",
+      "Projekt Falcon: spotkanie",
+      "Projekt Orion: umowa",
+    ]);
+    expect(afterOwner.map((note) => note.text)).toEqual([
+      "Projekt Orion: umowa",
     ]);
   });
 

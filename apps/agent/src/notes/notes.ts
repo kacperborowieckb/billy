@@ -1,4 +1,15 @@
-import { and, asc, eq, gt, inArray, lt, lte, ne, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  lte,
+  ne,
+  notInArray,
+  or,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, Effect, Layer } from "effect";
 
@@ -17,6 +28,7 @@ import { makeNoteUpdates } from "./note-updates.ts";
 import { normalizeNoteText } from "./note.ts";
 import type { NoteSource, NoteSourceLocation, TrustLevel } from "./note.ts";
 import {
+  allWordsThenAnyWord,
   bestMatchFirst,
   ftsMatchesOf,
   matchesQuery,
@@ -81,6 +93,18 @@ const isUpToPosition = ({ checkedAt, noteId }: NotePosition) =>
   or(
     lt(notes.lastCheckedAt, checkedAt),
     and(eq(notes.lastCheckedAt, checkedAt), lte(notes.noteId, noteId))
+  );
+
+const holdsOnlyOwnerNotes = (found: readonly Note[]) =>
+  found.length > 0 && found.every(({ trustLevel }) => trustLevel === "owner");
+
+const otherNotesWithNoLowerTrust = (found: readonly Note[]) =>
+  and(
+    notInArray(
+      notes.noteId,
+      found.map(({ noteId }) => noteId)
+    ),
+    holdsOnlyOwnerNotes(found) ? eq(notes.trustLevel, "owner") : undefined
   );
 
 export interface Capture {
@@ -294,11 +318,13 @@ const makeNotes = (ownerId: OwnerId) =>
       if (matches === undefined) {
         return [];
       }
-      const withAllWords = yield* rankedNoteIds(matches.allWords, limit);
-      const recalled = yield* byIds(
-        withAllWords.length > 0
-          ? withAllWords
-          : yield* rankedNoteIds(matches.anyWord, limit)
+      const recalled = yield* allWordsThenAnyWord(
+        matches,
+        limit,
+        (match, count, found: readonly Note[]) =>
+          rankedNoteIds(match, count, otherNotesWithNoLowerTrust(found)).pipe(
+            Effect.flatMap(byIds)
+          )
       );
       return yield* Effect.all(
         recalled.map((note) =>
