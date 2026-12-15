@@ -50,10 +50,10 @@ export const listGrantsTool = ({
       name: listGrantsToolName,
       ability: {
         group: "Permissions",
-        hint: "Show what you can do in a connected service without asking.",
+        hint: "Show what you can do in a connected service without asking, when the Owner asks that.",
       },
       description:
-        "List what the Owner allowed you to do without asking: each permission for one kind of send to one target, with how often it was used. Call it when the Owner asks what you can do without asking. Code adds the list under your reply, with a Revoke button for each line, so do not repeat the lines. You cannot create or revoke a permission. An empty list means that each such call asks the Owner first.",
+        "List what the Owner allowed you to do without asking: each permission for one kind of send to one target, with how often it was used. Code adds the list under your reply, with a Revoke button for each line, so do not repeat the lines. You cannot create or revoke a permission. An empty list means that each such call asks the Owner first.",
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: grantsNotListedMessage,

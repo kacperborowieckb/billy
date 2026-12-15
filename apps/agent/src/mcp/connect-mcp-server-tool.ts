@@ -36,7 +36,7 @@ export const connectMcpServerTool = (
         hint: "Connect a service, or connect it again.",
       },
       description:
-        "Offer the Owner a Connect button for a supported service that is not ready. It changes nothing. Code sends the button after your reply, and the Owner signs in at the service. Without a successful call of this tool in this Turn, no Connect button comes, so call it each time the Owner asks to connect, also after an earlier button. Never write a link yourself. After the call, tell the Owner to tap the button.",
+        "Offer the Owner a Connect button for a supported service that is not ready. It changes nothing. Code sends the button after your reply, and the Owner signs in at the service.",
       inputSchema: ConnectMcpServerInput,
       callClass: "AlwaysAsk",
       ownerTap: "InTheRun",

@@ -122,7 +122,7 @@ A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` c
 - A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `destructive` by itself.
 - A call that code refuses before the server is `Read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
 - The gate then decides by its general rules ([approvals-and-trust.md](approvals-and-trust.md)). A `Blocked` call never runs, and the model gets the reason of the gate.
-- The system text of the main Conversation gives a short form of these rules. It also says when each kind runs. It also gives the destination rule with the bounded read. `test/capabilities.test.ts` reads the text.
+- The system text does not explain these rules to the model. It says what the model sees: a call runs, waits for a tap of the Owner, or is refused, and its result says which. `test/capabilities.test.ts` reads the text.
 
 ## find_mcp_tools
 
@@ -365,7 +365,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - `connect_mcp_server` (`read`, Owner message Turns only) checks the catalog id, refuses a `ready` Connection, and stores a connect request for the Turn. It changes nothing else.
 - After the reply of the Turn is confirmed, code sends the Connect button as its own message through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/mcp/connect?c=<catalog id>&r=<routing id>`. The app shows a button that opens the same path on its Instance with an app Owner proof token ([Mobile Channel](mobile-channel.md#owner-proof-link-in-the-app)). If the button cannot be sent, code sends a text that asks the Owner to try again.
 - Only a successful call of the tool in the Turn, or a tool result that says that code adds a Reconnect button, makes the button. The button for a Connection in `needs sign-in` says "Reconnect <name>". A request is keyed by Turn and catalog id, so a Turn has each button once.
-- The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case.
+- The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case. The tool is a Deferred tool, so this rule is in the system text and not in the tool description, and it names the input `connection`.
 - **An entry that the Instance has not set up.** An entry with `PreRegisteredClient` is set up only when `MCP_OAUTH_CLIENTS` holds a readable client for its catalog id. `connect_mcp_server` refuses it with "<service> is not set up on this Instance." and stores no connect request. A Connection that exists keeps its line and its state.
 
 ### Owner proof at the Edge

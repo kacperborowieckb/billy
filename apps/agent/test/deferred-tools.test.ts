@@ -39,6 +39,8 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
+const systemTextCharacterLimit = 37_882;
+
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
 const forwardedFromAna = {
@@ -176,6 +178,15 @@ describe("The Deferred tools of the main Conversation", () => {
     expect(alwaysLoaded).toHaveLength(14);
     expect(estimatedTokensOf(JSON.stringify(alwaysLoaded))).toBeLessThan(
       alwaysLoadedTokenLimit
+    );
+  });
+
+  it("leave a system text that is not longer than its limit", async () => {
+    await ownerInWarsaw(98_240);
+    await ownerSays(98_240, { text: "hi", script: [{ say: "Hi." }] });
+
+    expect(systemTextOf(lastCall().prompt).length).toBeLessThanOrEqual(
+      systemTextCharacterLimit
     );
   });
 
