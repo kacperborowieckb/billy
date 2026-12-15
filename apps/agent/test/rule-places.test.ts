@@ -148,6 +148,20 @@ const rulePlaces: readonly RulePlaces[] = [
       stored_scripts: ["Code refuses any other change at each run"],
     },
   },
+  {
+    group: "Background Jobs",
+    inSystemText: [
+      "Code takes the goal from the Owner's own words",
+      "with what you will do and that the result comes as a message",
+      "Show no plan and no cost",
+      "When the Owner asks what runs in the background",
+      "When the Owner adds to or changes a running job in their own words",
+    ],
+    inDescriptions: {
+      start_background_job: ["It takes no input"],
+      message_background_job: ["The next step of the job reads them"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};

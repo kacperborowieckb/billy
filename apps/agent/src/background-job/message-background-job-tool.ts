@@ -87,7 +87,7 @@ export const messageBackgroundJobTool = (
         group: "Background Jobs",
         hint: "Pass the words of the Owner to a running job.",
       },
-      description: `Pass the Owner's words of this request to a running Background Job, for example "only the top 3" or "also check the appendix". Call it only when the Owner asks to change or add to a job that runs. Code takes the words from the Owner's own messages of this request; you write no text. The next step of the job reads them. They are not an approval: each change that the job proposes still waits for the Owner's tap. After the call, reply in one short sentence that the job will take it into account.`,
+      description: `Pass the Owner's words of this request to a running Background Job, for example "only the top 3" or "also check the appendix". Code takes the words from the Owner's own messages of this request; you write no text. The next step of the job reads them. They are not an approval: each change that the job proposes still waits for the Owner's tap. After the call, reply in one short sentence that the job will take it into account.`,
       inputSchema: MessageBackgroundJobInput,
       callClass: "Read",
       failureMessage: jobNotSteeredMessage,
