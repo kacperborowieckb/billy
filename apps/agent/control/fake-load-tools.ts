@@ -1,4 +1,5 @@
-import { fakeToolReferenceText } from "./fake-anthropic-messages.ts";
+import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
+import { fakeToolReferenceStart } from "./fake-anthropic-messages.ts";
 
 const fakeLoadToolsPrefix = "load tools: ";
 const thenSeparator = " then ";
@@ -7,7 +8,7 @@ export const isFakeLoadToolsMessage = (ownerText: string) =>
   ownerText.startsWith(fakeLoadToolsPrefix);
 
 const isLoadResult = (toolResult: string) =>
-  toolResult.startsWith(fakeToolReferenceText("").slice(0, -1)) ||
+  toolResult.startsWith(fakeToolReferenceStart) ||
   toolResult.startsWith('{"loaded":');
 
 export const fakeLoadToolsMessage = <Message>(
@@ -27,7 +28,7 @@ export const fakeLoadToolsMessage = <Message>(
           id: "call-load-tools-1",
           type: "function",
           function: {
-            name: "load_tools",
+            name: loadToolsToolName,
             arguments: JSON.stringify({ names: names.split(", ") }),
           },
         },

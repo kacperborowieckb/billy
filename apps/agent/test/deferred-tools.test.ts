@@ -25,7 +25,11 @@ import {
 import type { ScriptedModelStep } from "./fakes.ts";
 import { messageOfTokens } from "./message-of-tokens.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import {
+  pressUpdate,
+  telegramWebhook,
+  textUpdate,
+} from "./telegram-requests.ts";
 
 const alwaysLoadedTokenLimit = 10_000;
 
@@ -344,6 +348,50 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     }
   );
 
+  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no Background Job tools", async () => {
+    const ownerId = await ownerInWarsaw(98_230);
+    await ownerSays(98_230, {
+      text: "keep the word car",
+      messages: 2,
+      script: [
+        load(fakeTool.name),
+        { callTool: fakeTool.name, input: { word: "car" } },
+        { say: "Tap to keep it." },
+      ],
+    });
+    const beforeTap = lastCall();
+    const [approval] = await rowsOf<{
+      pending_approval_id: string;
+      channel_message_id: string;
+    }>(
+      ownerId,
+      "SELECT pending_approval_id, channel_message_id FROM pending_approvals"
+    );
+    scriptModel([{ say: "Kept." }]);
+
+    await telegramWebhook(
+      pressUpdate({
+        fromUserId: 98_230,
+        data: `approve:${approval?.pending_approval_id}`,
+        messageId: Number(approval?.channel_message_id),
+      })
+    );
+    await vi.waitFor(() => expect(lastCall()).not.toBe(beforeTap), {
+      timeout: 10_000,
+    });
+
+    expect(fakeTool.kept).toStrictEqual(["car"]);
+    expect(lastCall().tools).toStrictEqual(
+      beforeTap.tools?.filter(({ name }) => !name.includes("background_job"))
+    );
+    expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
+      {
+        type: "json",
+        value: { loaded: [{ tool: fakeTool.name, by: "name" }] },
+      },
+    ]);
+  });
+
   it("can load the tool again after a Compaction removed the load", async () => {
     const ownerId = await ownerInWarsaw(98_205);
     await ownerSays(98_205, {
@@ -455,18 +503,5 @@ describe("A route with no support for references", { timeout: 30_000 }, () => {
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
       loadedQuietHours,
     ]);
-  });
-});
-
-describe("A Side Session", () => {
-  it("has no load_tools and no Deferred tool", async () => {
-    const { proactive = {}, scheduledTask = {} } = await everyToolSet();
-
-    for (const tools of [proactive, scheduledTask]) {
-      expect(Object.keys(tools)).not.toContain(loadToolsToolName);
-      expect(
-        Object.values(tools).some(({ deferred }) => deferred === true)
-      ).toBe(false);
-    }
   });
 });

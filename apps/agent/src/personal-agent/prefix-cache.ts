@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { Context, Effect, Layer, Option } from "effect";
 
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { deferredMarkOf } from "../model-gateway/deferred-mark.ts";
 import { toolDeclarationsOf } from "../model-gateway/in-process-tool-host.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { cacheLifetimeMinutes } from "../tracing/hit-rate-values.ts";
@@ -31,11 +32,11 @@ const toolDefinitionsText = (tools: AgentTools) =>
   toolDeclarationsOf(tools).pipe(
     Effect.map((declarations) =>
       JSON.stringify(
-        declarations.map(({ name, description, inputSchema, deferred }) => ({
-          name,
-          description,
-          inputSchema,
-          ...(deferred === true ? { deferred } : {}),
+        declarations.map((declaration) => ({
+          name: declaration.name,
+          description: declaration.description,
+          inputSchema: declaration.inputSchema,
+          ...deferredMarkOf(declaration),
         }))
       )
     )

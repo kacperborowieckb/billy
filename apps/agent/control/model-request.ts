@@ -185,24 +185,22 @@ const rowLines = ({ role, parts }: ModelRequestRow, index: number) =>
     ? [`Row ${index + 1} ${role}: no content`]
     : parts.map((part) => `Row ${index + 1} ${role}: ${partLine(part)}`);
 
-const toolsLine = (
-  title: string,
-  tools: readonly ModelRequestTool[],
-  deferred: boolean
-) => {
-  const names = tools
-    .filter((tool) => tool.deferred === deferred)
-    .map(({ name }) => name);
-  return `${title} (${names.length}): ${names.length === 0 ? "none" : names.join(", ")}`;
-};
+const toolsLine = (title: string, tools: readonly ModelRequestTool[]) =>
+  `${title} (${tools.length}): ${tools.length === 0 ? "none" : tools.map(({ name }) => name).join(", ")}`;
 
 export const renderModelRequest = (request: ModelRequest | undefined) =>
   request === undefined
     ? ["Model request of the newest Turn: none, the agent called no model"]
     : [
         `Model request of the newest Turn: model ${request.model}, ${request.rows.length} rows`,
-        toolsLine("Definitions always loaded", request.tools, false),
-        toolsLine("Deferred definitions", request.tools, true),
+        toolsLine(
+          "Definitions always loaded",
+          request.tools.filter(({ deferred }) => !deferred)
+        ),
+        toolsLine(
+          "Deferred definitions",
+          request.tools.filter(({ deferred }) => deferred)
+        ),
         `System: ${JSON.stringify(request.system)}`,
         ...request.rows.flatMap(rowLines),
       ];

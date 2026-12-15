@@ -3,11 +3,16 @@ export interface ScoredTool<Tool> {
   readonly score: number;
 }
 
-const words = (text: string) =>
+interface ToolSearch<Tool> {
+  readonly searchedTextsOf: (tool: Tool) => readonly string[];
+  readonly minWordLength: number;
+}
+
+const wordsOf = (text: string, minLength: number) =>
   text
     .toLowerCase()
     .split(/[^a-z0-9]+/u)
-    .filter((word) => word.length >= 2);
+    .filter((word) => word.length >= minLength);
 
 const exactNameScore = 1000;
 
@@ -26,9 +31,9 @@ const wordScoreOf = (
 export const scoredMatches = <Tool extends { readonly name: string }>(
   query: string,
   tools: readonly Tool[],
-  searchedTextsOf: (tool: Tool) => readonly string[]
+  { searchedTextsOf, minWordLength }: ToolSearch<Tool>
 ): readonly ScoredTool<Tool>[] => {
-  const queryWords = words(query);
+  const queryWords = wordsOf(query, minWordLength);
   const exactName = query.trim().toLowerCase();
   return tools
     .map((tool) => ({

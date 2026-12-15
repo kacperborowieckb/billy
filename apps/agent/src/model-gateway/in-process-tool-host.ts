@@ -12,6 +12,7 @@ import { toolNamed } from "./agent-tool.ts";
 import type { AgentTool, AgentTools } from "./agent-tool.ts";
 import { callRunnerOf } from "./call-runner.ts";
 import type { TurnCalls, TypedCall } from "./call-runner.ts";
+import { deferredMarkOf } from "./deferred-mark.ts";
 import { alwaysAskReview } from "./tool-approval.ts";
 import type { ReviewedCall } from "./tool-approval.ts";
 import { askingRefused } from "./tool-host.ts";
@@ -42,7 +43,7 @@ const declarationOf = async ([name, tool]: readonly [
   inputSchema: await tool.inputJsonSchema(),
   execution: executionOf(tool),
   choosesInput: tool.chosenInputOf !== undefined,
-  ...(tool.deferred === true ? { deferred: true as const } : {}),
+  ...deferredMarkOf(tool),
 });
 
 export const toolDeclarationsOf = (tools: AgentTools) =>

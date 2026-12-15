@@ -74,8 +74,10 @@ export const anthropicTextOf = (content: typeof ContentSchema.Type) =>
         .map((block) => block.text)
         .join("");
 
-export const fakeToolReferenceText = (toolName: string) =>
-  `[Loaded definition of ${toolName}]`;
+export const fakeToolReferenceStart = "[Loaded definition of ";
+
+const fakeToolReferenceText = (toolName: string) =>
+  `${fakeToolReferenceStart}${toolName}]`;
 
 export const anthropicToolResultTextOf = (
   content: (typeof ToolResultBlockSchema.Type)["content"]

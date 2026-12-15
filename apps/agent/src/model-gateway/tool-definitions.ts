@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import type { AgentTools } from "./agent-tool.ts";
+import { deferredMarkOf } from "./deferred-mark.ts";
 
 export const ToolDefinitionSchema = Schema.Struct({
   type: Schema.Literal("function"),
@@ -25,7 +26,7 @@ export const toolDefinitionsOf = (tools: AgentTools) =>
           name,
           description: agentTool.description,
           inputSchema: { ...(await agentTool.inputJsonSchema()) },
-          ...(agentTool.deferred === true ? { deferred: true as const } : {}),
+          ...deferredMarkOf(agentTool),
         })
       )
     )

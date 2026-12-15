@@ -59,9 +59,10 @@ const matchesOf = (
   query: string,
   tools: readonly FingerprintedMcpToolCopy[]
 ): readonly FoundTool[] =>
-  scoredMatches(query, tools, ({ name, description }) => [
-    `${name} ${description}`,
-  ]);
+  scoredMatches(query, tools, {
+    searchedTextsOf: ({ name, description }) => [`${name} ${description}`],
+    minWordLength: 2,
+  });
 
 const toolDetails = (tool: McpToolCopy) => ({
   name: tool.name,

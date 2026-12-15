@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { deferredMarkOf } from "../model-gateway/deferred-mark.ts";
 import type { ToolDefinition } from "../model-gateway/tool-definitions.ts";
 
 export const OfferedToolsSchema = Schema.Array(
@@ -27,8 +28,8 @@ const inputFieldNamesOf = (inputSchema: unknown) =>
 export const offeredToolsOfDefinitions = (
   definitions: readonly ToolDefinition[]
 ): OfferedTools =>
-  definitions.map(({ name, inputSchema, deferred }) => ({
-    name,
-    inputFieldNames: inputFieldNamesOf(inputSchema),
-    ...(deferred === true ? { deferred } : {}),
+  definitions.map((definition) => ({
+    name: definition.name,
+    inputFieldNames: inputFieldNamesOf(definition.inputSchema),
+    ...deferredMarkOf(definition),
   }));

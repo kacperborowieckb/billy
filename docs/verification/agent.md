@@ -1060,10 +1060,11 @@ What the tests prove now:
   - `test/deferred-tools.test.ts`: the definitions that are always loaded stay under 10,000 tokens by estimate, and the test fails above it.
   - Each Deferred tool loads by its name, by its group, and by a keyword. A load of a real Turn is followed by a call that changes the stored value.
   - The tool definitions and the system text are the same bytes between two Turns and before and after a load.
-  - A tool that runs at once and a tool that needs a card give the same result, messages, buttons, Pending Approval, and undo with a load and without one, in an `owner` Turn and in an `untrusted` Turn whose outside text asks for the load and the call.
+  - A tool that runs at once and a tool that needs a card give the same result, messages, buttons, Pending Approval, and undo with a load and without one, in an `owner` Turn and in an `untrusted` Turn whose outside text asks for the load and the call. The Turn after the tap keeps the load and defers the same tools.
   - The stored form keeps a load of each Deferred tool in full. After a Compaction the model can load the tool again.
   - A route with no support for references gets each definition in full, no `load_tools`, no load rule, and an old load as data.
   - `test/model-gateway.test.ts`: the bytes on the wire. A load becomes `tool_reference` blocks only for tools that the request defers.
+  - `test/scheduled-tasks.test.ts`: the model request of a Scheduled Task Turn defers no definition and has no `load_tools`.
   - `test/restart.test.ts`: a load from before a reset works in the resumed Turn.
   - `test/trace-skeleton.test.ts` and `control/trace.test.ts`: each load by name, group, keyword, or no match, with no word of the request.
   - Control proof: `pnpm control request --message "load tools: quiet_hours then quiet hours: 22:30-08:15" --model-request --traces`. The fake gateway refuses a bad reference with HTTP 400, as the provider does.
@@ -2833,6 +2834,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
   - `format`: `openai` or `anthropic`, with no default (decision [0082](../decisions/0082-model-route-format.md)).
   - `openai` calls `<AI_GATEWAY_URL>/chat/completions` and is the format of Workers AI models.
   - `anthropic` calls `<AI_GATEWAY_URL>/messages` with the same token and headers, for Claude models.
+  - `toolReferences`: optional, only on an `anthropic` route. `false` says that the route has no support for tool references, so the main Conversation sends each tool definition in full with no `load_tools` (decision [0115](../decisions/0115-core-and-deferred-tools.md), the rollback).
   - It asks for automatic prompt caching for one hour (`cache_control` with `ttl: "1h"`), sets one more cache breakpoint with the same lifetime at the end of the system text, sends the effort as `output_config.effort`, sends no `x-api-key`, and sends `max_tokens` 16,000 when the request has no output limit of its own.
   - On `/chat/completions` a Claude model never reads the prompt cache (live check, 2026-12-02).
   - `model`:

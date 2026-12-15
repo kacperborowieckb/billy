@@ -1563,7 +1563,7 @@
         "The tools that the main Conversation loads on demand (decision 0115).",
         "withDeferredTools marks each tool that is not a Core tool as deferred and adds load_tools as the last tool; with no Deferred tool it adds nothing.",
         "load_tools takes names and finds each one as a tool name, an ability group, or a keyword (tools-to-load, with the same scored search as find_mcp_tools).",
-        "Its result is data that code writes: the loaded tools with how each was found, the Core tools asked for, the number of words with no match, and then the groups. It never holds the words of the model.",
+        "Its result is data that code writes: the loaded tools with how each was found, the Core tools that it found, the number of words with no match, and then the groups. It never holds the words of the model.",
         "A load is a Read and gives no authority.",
         "Side Sessions, Job Turns, and a route with no support for tool references do not use it."
       ],

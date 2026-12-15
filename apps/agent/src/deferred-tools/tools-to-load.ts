@@ -3,7 +3,7 @@ import { abilityGroups } from "../model-gateway/tool-ability.ts";
 import { scoredMatches } from "../model-gateway/tool-search.ts";
 import type { LoadedTools, LoadWay } from "./loaded-tools.ts";
 
-export const maxKeywordMatches = 5;
+const maxKeywordMatches = 5;
 
 const minKeywordLength = 3;
 
@@ -34,21 +34,14 @@ const foundBy = (
   tools: readonly ListedTool[]
 ): readonly FoundTool[] => tools.map((tool) => ({ tool, by }));
 
-const withoutShortWords = (text: string) =>
-  text
-    .split(/\s+/u)
-    .filter(({ length }) => length >= minKeywordLength)
-    .join(" ");
-
 const keywordMatchesOf = (text: string, tools: readonly ListedTool[]) =>
-  scoredMatches(
-    withoutShortWords(text),
-    tools,
-    ({ name, group, hint, description }) => [
+  scoredMatches(text, tools, {
+    searchedTextsOf: ({ name, group, hint, description }) => [
       `${name} ${group} ${hint}`,
       description,
-    ]
-  )
+    ],
+    minWordLength: minKeywordLength,
+  })
     .filter(({ score }) => score > 0)
     .slice(0, maxKeywordMatches)
     .map(({ tool }) => tool);
