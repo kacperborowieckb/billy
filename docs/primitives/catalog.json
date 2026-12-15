@@ -202,7 +202,7 @@
         "set_schedule refuses a follow-up for a muted Open Loop.",
         "When the gate sends a Proactive Message it merges the other agent Schedules that are due within proactiveMergeWindowMillis (30 minutes) into the same Turn (fired-merge): a ProactiveMessageMerged Journal Entry names them before the model call, the one message counts as one send, and each merged Schedule completes or moves once, also in recovery after a reset.",
         "A follow-up that fires while the Brief is due within the window gets FoldIntoBrief with the reason brief_soon.",
-        "Compaction (compaction, decisions 0033 and 0034) is the one step that shortens the Conversation.",
+        "Compaction (compaction, decisions 0033 and 0115) is the one step that shortens the Conversation.",
         "When the Turn loop has no due Event, code estimates the tokens of the stored history (compaction-block): each row that is not compacted, without the Summary and the thinking. The system text, the tool definitions, and the Owner Context Block never count.",
         "Over compactionHistoryTokenLimit of the Behavior Config it chooses the oldest block of stored Turns and Write-backs, keeps the newest whole ones within compactionKeptTokens word for word by the same estimate (always the newest chat Turn), and calls the Model Task compaction with no tools and the old Summary and the block as data.",
         "The call has its own output token limit, compactionOutputTokenLimit, with room for the thinking of the model.",
