@@ -162,6 +162,20 @@ const rulePlaces: readonly RulePlaces[] = [
       message_background_job: ["The next step of the job reads them"],
     },
   },
+  {
+    group: "the Billy app",
+    inSystemText: [
+      "When the Owner asks to connect, pair, or set up the app on a phone",
+      "Code sends a Connect your phone button only after a call of connect_phone succeeded in this Turn",
+      "The page that the button opens shows a QR code and a link for the app",
+      "When the Owner asks to see, remove, or revoke a paired phone or device",
+      "You cannot revoke a device yourself",
+    ],
+    inDescriptions: {
+      connect_phone: ["pairs the Billy app on an iPhone with this chat"],
+      show_devices: ["Offer the Owner a Your devices button"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};
