@@ -34,8 +34,8 @@ const foundBy = (
   tools: readonly ListedTool[]
 ): readonly FoundTool[] => tools.map((tool) => ({ tool, by }));
 
-const keywordMatchesOf = (text: string, tools: readonly ListedTool[]) =>
-  scoredMatches(text, tools, {
+const keywordMatchesOf = (text: string, tools: readonly ListedTool[]) => {
+  const matches = scoredMatches(text, tools, {
     searchedTextsOf: ({ name, group, hint, description }) => [
       `${name} ${group} ${hint}`,
       description,
@@ -43,8 +43,12 @@ const keywordMatchesOf = (text: string, tools: readonly ListedTool[]) =>
     minWordLength: minKeywordLength,
   })
     .filter(({ score }) => score > 0)
-    .slice(0, maxKeywordMatches)
     .map(({ tool }) => tool);
+  return [
+    ...matches.filter(({ deferred }) => deferred).slice(0, maxKeywordMatches),
+    ...matches.filter(({ deferred }) => !deferred).slice(0, maxKeywordMatches),
+  ];
+};
 
 const foundToolsOf =
   (tools: readonly ListedTool[]) =>

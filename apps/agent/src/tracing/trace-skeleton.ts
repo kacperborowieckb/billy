@@ -194,12 +194,17 @@ const valueSourceFieldsOf = (
         })),
       };
 
+const knownToolNameOf = (
+  { offeredToolNames }: TraceSkeletonContext,
+  name: string
+) => (offeredToolNames.has(name) ? name : "unknown");
+
 const loadFieldsOf = (context: TraceSkeletonContext, call: TracedToolCall) =>
   Option.match(decodeLoadedTools(call.output), {
     onNone: () => ({}),
     onSome: ({ loaded, noMatchCount }) => ({
       loadedTools: loaded.map(({ tool, by }) => ({
-        tool: context.offeredToolNames.has(tool) ? tool : "unknown",
+        tool: knownToolNameOf(context, tool),
         by,
       })),
       ...(noMatchCount === undefined ? {} : { noMatchCount }),
@@ -220,7 +225,7 @@ const scriptRunFieldsOf = (
     ? {}
     : {
         scriptReadTools: scriptRun.reads.map(({ tool }) =>
-          context.offeredToolNames.has(tool) ? tool : "unknown"
+          knownToolNameOf(context, tool)
         ),
       }),
 });
@@ -262,11 +267,10 @@ const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {
     ...(trace.trustLevelChange === undefined
       ? {}
       : {
-          untrustedAfterTool: context.offeredToolNames.has(
+          untrustedAfterTool: knownToolNameOf(
+            context,
             trace.trustLevelChange.toolName
-          )
-            ? trace.trustLevelChange.toolName
-            : "unknown",
+          ),
         }),
     steps: trace.steps.map((step, index) => ({
       step: index + 1,

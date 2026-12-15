@@ -53,6 +53,8 @@ export const findMcpToolsResultSources = resultSources({
       : [connection],
 });
 
+const minSearchWordLength = 2;
+
 type FoundTool = ScoredTool<FingerprintedMcpToolCopy>;
 
 const matchesOf = (
@@ -61,7 +63,7 @@ const matchesOf = (
 ): readonly FoundTool[] =>
   scoredMatches(query, tools, {
     searchedTextsOf: ({ name, description }) => [`${name} ${description}`],
-    minWordLength: 2,
+    minWordLength: minSearchWordLength,
   });
 
 const toolDetails = (tool: McpToolCopy) => ({

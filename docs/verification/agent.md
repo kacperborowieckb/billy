@@ -2834,9 +2834,9 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
   - `format`: `openai` or `anthropic`, with no default (decision [0082](../decisions/0082-model-route-format.md)).
   - `openai` calls `<AI_GATEWAY_URL>/chat/completions` and is the format of Workers AI models.
   - `anthropic` calls `<AI_GATEWAY_URL>/messages` with the same token and headers, for Claude models.
-  - `toolReferences`: optional, only on an `anthropic` route. `false` says that the route has no support for tool references, so the main Conversation sends each tool definition in full with no `load_tools` (decision [0115](../decisions/0115-core-and-deferred-tools.md), the rollback).
   - It asks for automatic prompt caching for one hour (`cache_control` with `ttl: "1h"`), sets one more cache breakpoint with the same lifetime at the end of the system text, sends the effort as `output_config.effort`, sends no `x-api-key`, and sends `max_tokens` 16,000 when the request has no output limit of its own.
   - On `/chat/completions` a Claude model never reads the prompt cache (live check, 2026-12-02).
+  - `toolReferences`: optional, only on an `anthropic` route. `false` says that the route has no support for tool references, so the main Conversation sends each tool definition in full with no `load_tools` (decision [0115](../decisions/0115-core-and-deferred-tools.md), the rollback).
   - `model`:
     - the name that the AI Gateway REST endpoint uses. A Workers AI model has the `@cf/` name, for example `@cf/deepseek-ai/deepseek-v4.1-flash-1017`. A Claude model has the `anthropic/` name with a dot in its version, for example `anthropic/claude-sonnet-5.5`
     - on 2026-12-02 the endpoint answered `Model not found` for `anthropic/claude-sonnet-5-5`. On 2026-11-15 the first real Eval run showed that the endpoint answers `Model not found` for the `workers-ai/@cf/...` name.

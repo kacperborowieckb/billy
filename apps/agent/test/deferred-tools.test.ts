@@ -192,6 +192,17 @@ describe("The Deferred tools of the main Conversation", () => {
     }
   });
 
+  it("load at most 5 tools for one keyword, also when Core tools match, and none for a word of 2 letters", () => {
+    const { loaded, alreadyAvailable = [] } = toolsToLoad(offered, ["Owner"]);
+
+    expect(loaded).toHaveLength(5);
+    expect(alreadyAvailable).not.toHaveLength(0);
+    expect(toolsToLoad(offered, ["to-do"])).toMatchObject({
+      loaded: [],
+      noMatchCount: 1,
+    });
+  });
+
   it("load once for each tool, name a Core tool as available, and give the groups for a word with no match", () => {
     expect(
       toolsToLoad(offered, ["change_schedule", " schedules", "przypomnienie"])
