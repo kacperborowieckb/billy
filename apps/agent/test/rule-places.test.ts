@@ -1,0 +1,75 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
+import { mainConversationInstructions } from "../src/personal-agent/main-conversation-instructions.ts";
+import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
+import { everyToolSet } from "./every-tool-set.ts";
+
+interface RulePlaces {
+  readonly group: string;
+  readonly inSystemText: readonly string[];
+  readonly inDescriptions: Readonly<Record<string, readonly string[]>>;
+}
+
+const rulePlaces: readonly RulePlaces[] = [
+  {
+    group: "Notes and Open Loops",
+    inSystemText: [
+      "Never ask the Owner if you should keep it",
+      "When the Owner says that something is done, dropped, or replaced by something else",
+      "Create no new Note for a follow-up",
+      "shows more linked Notes than it returned",
+    ],
+    inDescriptions: {
+      capture_note: [
+        "localDueTime when it has a due date",
+        'A fact, such as "Tom likes Osteria", gets no Open Loop',
+      ],
+      list_open_loops: [
+        "call it again with that offset",
+        "answer with the due ones first, with their local due time",
+      ],
+    },
+  },
+];
+
+let tools: AgentTools = {};
+
+let systemText = "";
+
+const descriptionsWith = (rule: string) =>
+  Object.entries(tools).flatMap(([name, { description }]) =>
+    description.includes(rule) ? [name] : []
+  );
+
+beforeAll(async () => {
+  const { ownerMessage = {} } = await everyToolSet();
+  tools = ownerMessage;
+  systemText = systemPrompt({
+    behavior: defaultBehaviorConfig,
+    tools,
+    instructions: mainConversationInstructions([]),
+  });
+});
+
+describe.each(rulePlaces)(
+  "The rules of $group",
+  ({ inSystemText, inDescriptions }) => {
+    it("that join several tools, protect, or say when to think of a tool are only in the system text", () => {
+      for (const rule of inSystemText) {
+        expect(systemText.split(rule), rule).toHaveLength(2);
+        expect(descriptionsWith(rule), rule).toStrictEqual([]);
+      }
+    });
+
+    it("that say how to use one tool are in its description and not in the system text", () => {
+      for (const [name, rules] of Object.entries(inDescriptions)) {
+        for (const rule of rules) {
+          expect(descriptionsWith(rule), rule).toContain(name);
+          expect(systemText, rule).not.toContain(rule);
+        }
+      }
+    });
+  }
+);

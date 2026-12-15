@@ -41,7 +41,7 @@ export const listLinkedNotesTool = (
         group: "Notes",
         hint: "See the Notes that are linked to a Note.",
       },
-      description: `List the Notes linked to one Note, newest link first, ${maxLinkedNotesPerMatch} at a time, with the total count. Use it when search_notes shows more linked Notes than it returned.`,
+      description: `List the Notes linked to one Note, newest link first, ${maxLinkedNotesPerMatch} at a time, with the total count.`,
       inputSchema: ListLinkedNotesInput,
       callClass: "Read",
       failureMessage: (cause) =>

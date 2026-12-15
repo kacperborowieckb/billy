@@ -209,7 +209,7 @@ export const captureNoteTool = (
         core: true,
       },
       description:
-        "Keep a Note for the Owner at once: a task, a text, a link, or a text with a link. Call it without asking the Owner first. Does not open the link. Give openLoop when the Note is something to do or to come back to; give none for a fact. Fails with a message when a due time is given and the time zone of the Owner is not known.",
+        'Keep a Note for the Owner: a task, a text, a link, or a text with a link. Does not open the link. Give openLoop when the Note is something to do or to come back to, with a short kind, for example task, and localDueTime when it has a due date. A fact, such as "Tom likes Osteria", gets no Open Loop. Fails with a message when a due time is given and the time zone of the Owner is not known.',
       inputSchema: CaptureNoteInput,
       failureMessage: (cause) =>
         noteToolFailureMessage(cause, {
