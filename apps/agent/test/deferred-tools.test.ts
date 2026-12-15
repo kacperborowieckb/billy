@@ -11,7 +11,9 @@ import { toolDefinitionsOf } from "../src/model-gateway/tool-definitions.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { trustedStepsLimited } from "../src/personal-agent/conversation-stubs.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeModel,
@@ -174,6 +176,16 @@ describe("The Deferred tools of the main Conversation", () => {
       ...Object.keys(declared),
       loadToolsToolName,
     ]);
+  });
+
+  it("have each input of undo_receipt_item named in the undo line, because the model can call it with no load", async () => {
+    const schema = await offered[undoReceiptItemToolName]?.inputJsonSchema();
+    const inputs = Object.keys(schema?.properties ?? {});
+
+    expect(inputs).not.toHaveLength(0);
+    for (const input of inputs) {
+      expect(undoItemsRule).toContain(`as ${input}`);
+    }
   });
 
   it("load by name, by group, and by keyword", () => {

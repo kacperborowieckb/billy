@@ -17,7 +17,7 @@ import type { Burst } from "./burst.ts";
 
 const undoPageSize = 50;
 
-export const undoItemsRule = `These changes can still be undone, also a change that the Owner asked for. When the Owner asks in words to undo one, call ${undoReceiptItemToolName} with its id. Code puts back exactly that change. Each line shows only the id and the kind of change. When the Owner does not say which change and more than one line fits, ask which one, and never guess an id:`;
+export const undoItemsRule = `These changes can still be undone, also a change that the Owner asked for. When the Owner asks in words to undo one, call ${undoReceiptItemToolName} with its id as itemId. Code puts back exactly that change. Each line shows only the id and the kind of change. When the Owner does not say which change and more than one line fits, ask which one, and never guess an id:`;
 
 const itemLine = ({ itemId, ownerLine }: UndoableItem) =>
   `- ${itemId}: ${ownerLine}`;
