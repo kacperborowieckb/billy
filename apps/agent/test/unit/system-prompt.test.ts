@@ -7,6 +7,7 @@ import { identityNotPickedLine } from "../../src/personal-agent/context-labels.t
 import { mainConversationInstructions } from "../../src/personal-agent/main-conversation-instructions.ts";
 import {
   approvalReplyRules,
+  honestResultsRule,
   ownerContextBlock,
   systemPrompt,
 } from "../../src/personal-agent/system-prompt.ts";
@@ -20,6 +21,7 @@ import {
   UndoInverseSchema,
 } from "../../src/receipt/undo-inverse.ts";
 import { undoableChangeWords } from "../../src/receipt/undoable-change-words.ts";
+import { honestResultPhrase } from "../honest-result-phrase.ts";
 
 const prompt = systemPrompt({
   behavior: defaultBehaviorConfig,
@@ -53,6 +55,19 @@ describe("Core Identity in the system prompt", () => {
     ]) {
       expect(prompt).toContain(rule);
     }
+  });
+});
+
+describe("the rule for honest results in the system prompt", () => {
+  it("is the only one, with no rule for a single tool", () => {
+    const text = systemPrompt({
+      behavior: defaultBehaviorConfig,
+      tools: noTools,
+      instructions: mainConversationInstructions([]),
+    });
+
+    expect(text.split(honestResultsRule)).toHaveLength(2);
+    expect(text.replace(honestResultsRule, "")).not.toMatch(honestResultPhrase);
   });
 });
 
@@ -148,7 +163,7 @@ describe("the Identity Preset in the Owner Context Block", () => {
   it("tells the model to use the voice, to change it with the tool, and to offer it", () => {
     for (const rule of [
       "Write every message in the voice of the Identity Preset that the Owner Context Block names. A style rule in the Profile wins over that voice. The voice never changes the length of a message.",
-      "call set_identity_preset with the preset that fits best, and say that you changed it only after the tool succeeded",
+      "call set_identity_preset with the preset that fits best",
       `When the Owner Context Block says "${identityNotPickedLine}", offer the Identity Presets in a reply where the offer fits`,
       "call make_proposal with one Choice for each preset, named Chill, Sharp, Cheeky, each with one action of set_identity_preset",
       "Make no offer in a Turn in which set_identity_preset succeeded.",

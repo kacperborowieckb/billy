@@ -14,6 +14,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failureNoticeText } from "../src/personal-agent/delivery.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { honestResultsRule } from "../src/personal-agent/system-prompt.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -252,7 +253,7 @@ describe("Capture a Note", () => {
       "The Note was not kept"
     );
     expect(JSON.stringify(fakeModel.doGenerateCalls[0]?.prompt)).toContain(
-      "Say that you kept something only after"
+      honestResultsRule
     );
   });
 

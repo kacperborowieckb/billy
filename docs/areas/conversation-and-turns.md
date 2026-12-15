@@ -77,6 +77,11 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
 - **Failed calls survive a reset.** A recorded tool that fails saves its call and the error result in Turn progress. A Turn that runs again after a reset replays the failure to the model.
 - **Turn progress** keeps the steps of a running Turn, the Turn Context Block or Run block that it sent, and the Receipt of its finished steps. Code deletes the Turn progress of an Event when the Inbox settles it, for each Turn kind.
 
+### The system text
+
+- **One place for each rule.** [Decision 0115](../decisions/0115-core-and-deferred-tools.md#4-one-place-for-each-rule) has the table of places: the system text, the abilities list, the tool description, the tool result, or code.
+- **Honest results.** One rule (`honestResultsRule`) covers each tool: Billy says that something is done only when a tool result of this Turn says so. When a call failed, was refused, or waits for a tap, Billy says that with the reason. No tool description repeats it. A result can say what is true in its own case, for example that a call waits and is not done.
+
 ### The abilities list
 
 - The system text has one list of abilities. Code writes it from the tools of the run (`abilitiesListOf`): the ability groups, and in each group one line for each tool with its name and a short hint.

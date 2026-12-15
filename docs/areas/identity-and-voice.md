@@ -68,7 +68,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 - The change is undoable. The Owner can undo it in words ([receipts-and-undo.md](receipts-and-undo.md)). The gate treats it as an undoable local change ([approvals-and-trust.md](approvals-and-trust.md)).
 - It can be an action of a Choice. Its Approval line is "Set the Identity Preset to <Title>, for example "<sample>"". So each button of an offer has a sample that code wrote, also when the model writes none ([proposals.md](proposals.md)).
 - An offer of presets has only quick actions, so it shows one button for each preset and no Reject or Details ([proposals.md](proposals.md)).
-- **Prompt rule.** When the Owner asks in words to change how Billy sounds, for example "be more serious" or "switch to Cheeky", the model calls `set_identity_preset` with the preset that fits best. It says that it changed the preset only after the tool succeeded.
+- **Prompt rule.** When the Owner asks in words to change how Billy sounds, for example "be more serious" or "switch to Cheeky", the model calls `set_identity_preset` with the preset that fits best.
 - **Prompt rule.** A correction about one detail of the style, such as "no emoji", is a style rule, not a new preset. The model calls `learn_style` for it.
 
 ### Onboarding offer

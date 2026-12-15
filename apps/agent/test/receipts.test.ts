@@ -20,6 +20,7 @@ import {
   silenceAfterFailureMessage,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
+import { honestResultsRule } from "../src/personal-agent/system-prompt.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { ownerWithDistantNightReview } from "./distant-night-review.ts";
@@ -301,9 +302,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     expect(JSON.stringify(lastPrompt())).toContain(
       "(Receipt that code added under this message. Not done: close_open_loop,"
     );
-    expect(systemTextOf(lastPrompt())).toContain(
-      'never say that a change of a "not done" line is done'
-    );
+    expect(systemTextOf(lastPrompt())).toContain(honestResultsRule);
     expect(sentTexts().at(-1)).toBe("Nothing was closed.");
   });
 

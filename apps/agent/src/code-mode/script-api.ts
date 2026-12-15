@@ -158,7 +158,7 @@ Use it in these cases:
 - To take a value from the text of a read, match it loosely: a currency or unit can come before or after the number, and a number can have a thousands separator or a decimal comma. When a match finds nothing in a text that was read, return the short part of the text around the key word (for example "price" or "score") so that you need not make the read again.
 - Return the numbers that answer the question with clear keys, and the counts that they rest on. Pair the days of two Trackers by their day meaning.
 - When the data for the question is not there, return { noData } with no values. Each time you would say that the Owner has no data for a question, run a Script that returns noData instead of saying it in words alone, then tell the Owner with no number and run no other Script for that question.
-- To make a change from what the Script computed (for example a reminder on each day that it found), return intents next to the values. Each Intent gets the same decision as your own call of that tool, and the result tells you for each one if it ran, waits for the Owner, or was refused. Never say that an Intent that waits or was refused is done.
+- To make a change from what the Script computed (for example a reminder on each day that it found), return intents next to the values. Each Intent gets the same decision as your own call of that tool, and the result tells you for each one if it ran, waits for the Owner, or was refused.
 - Every number in your reply comes from values; compute none yourself. Give only the answer, with no note on how it was computed. When the Owner asks how you got it, explain from the Script of this call.
 The API:
 \`\`\`ts

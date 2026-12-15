@@ -912,7 +912,7 @@ What the tests prove now:
   - When the saved model steps already use up the step limit, the restarted Turn sends the honest failure message and does not call the model.
   - A failed save of the tool step leaves no Note.
   - A failed write, also a failed Journal append, leaves no Note and no Journal Entry, and the model sees the tool error.
-  - The system prompt says to claim a kept Note only after the tool succeeded.
+  - The system prompt holds the one rule for honest results. `test/unit/system-prompt.test.ts` and `test/capabilities.test.ts` prove that no other rule of the system prompt and no tool description repeats it.
   - The tests cannot prove what a real model says after a failed write.
 - Edit and link Notes (`test/edit-and-link-notes.test.ts`):
   - after a captured Note, a follow-up `update_note` call changes the text of the same Note, creates no new Note, keeps the captured date, and sets a new last-checked date.

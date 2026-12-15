@@ -6,6 +6,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, fakeTool, resetFakes } from "./fakes.ts";
+import { honestResultPhrase } from "./honest-result-phrase.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const firstCall = () => fakeModel.doGenerateCalls[0];
@@ -48,6 +49,18 @@ const abilityLinesOfFirstCall = () => {
 
 beforeEach(() => {
   resetFakes();
+});
+
+describe("The tool descriptions", () => {
+  it("leave the rule for honest results to the system text", async () => {
+    const { ownerMessage = {} } = await everyToolSet();
+
+    expect(
+      namesOfToolsWith(ownerMessage, ({ description }) =>
+        honestResultPhrase.test(description)
+      )
+    ).toStrictEqual([]);
+  });
 });
 
 describe("The abilities list", () => {
