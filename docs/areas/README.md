@@ -13,10 +13,10 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | MCP Connections, Owner Summaries, Server Questions, Web Search | [mcp-connections.md](mcp-connections.md) |
 | Proposals and Choices | [proposals.md](proposals.md) |
 | Receipts and undo | [receipts-and-undo.md](receipts-and-undo.md) |
-| Schedules, the Brief, follow-ups, Proactive Messages, Outcomes, the Night Review (partly built) | [schedules-and-proactivity.md](schedules-and-proactivity.md) |
+| Schedules, the Brief, follow-ups, Proactive Messages, Outcomes, the Night Review | [schedules-and-proactivity.md](schedules-and-proactivity.md) |
 | Routines, Trackers, Check-ins, Metrics | [routines.md](routines.md) |
 | Code mode: Scripts, the Script runner, snapshot reads | [code-mode.md](code-mode.md) |
-| Background Jobs: Job Turns, job trust, waits, limits (planned) | [background-jobs.md](background-jobs.md) |
+| Background Jobs: Job Turns, job trust, waits, limits | [background-jobs.md](background-jobs.md) |
 | Triggers: watches, wakes, Fire keys, fires | [triggers.md](triggers.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
