@@ -120,7 +120,7 @@ export const cancelScheduleTool = (
         hint: "Cancel a Schedule.",
       },
       description:
-        "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id.",
+        'Cancel an active Schedule of the Owner. A cancelled Schedule never fires. A cancel runs at once, also after text from outside. When the Owner did not ask for it, code adds a line such as "Reminder cancelled: ..." under your message, so do not repeat it. Fails with a message, and changes nothing, when no active Schedule has the id.',
       inputSchema: CancelScheduleInput,
       failureMessage: scheduleNotCancelledMessage,
       work: Effect.fnUntraced(function* cancelActiveEffect(

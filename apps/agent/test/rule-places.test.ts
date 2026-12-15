@@ -93,6 +93,30 @@ const rulePlaces: readonly RulePlaces[] = [
       list_memory_changes: ["call it again with that offset"],
     },
   },
+  {
+    group: "Schedules and follow-ups",
+    inSystemText: [
+      "first keep what it is about with capture_note",
+      "you must know the time zone of the Owner",
+      "Never guess an id.",
+      "Follow up on an Open Loop yourself",
+      "set one follow-up (set_schedule) before the due time",
+      "has had no change for about a day, set one check",
+      "Set no follow-up for an Open Loop that is closed",
+    ],
+    inDescriptions: {
+      set_schedule: [
+        "such as a Reminder. With RunPrompt",
+        "never compute a UTC offset",
+        "does not work yet: say so",
+        "code writes the stored prompt",
+        "the result says focusNotStored",
+        "Give the Owner the local date, weekday, and time",
+      ],
+      list_schedules: ["give the local weekday, date, and time of each"],
+      cancel_schedule: ["A cancel runs at once, also after text from outside"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};

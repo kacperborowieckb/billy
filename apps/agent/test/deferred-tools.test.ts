@@ -267,6 +267,10 @@ describe("The Deferred tools of the main Conversation", () => {
       tool: "undo_receipt_item",
       named: "the undoItemId of that habit as itemId",
     },
+    {
+      tool: "cancel_schedule",
+      named: "with its id from list_schedules as scheduleId",
+    },
   ])(
     "have each required input of $tool named in the system text, because the model can call it with no load",
     async ({ tool, named }) => {
