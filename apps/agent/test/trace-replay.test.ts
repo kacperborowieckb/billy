@@ -32,7 +32,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import type { ScriptedModelStep } from "./fakes.ts";
+import { messageOfTokens } from "./message-of-tokens.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
@@ -172,11 +172,6 @@ const toolDefinitionVersions = async (ownerId: string) => {
   return rows.map((row) => row.hash);
 };
 
-const reply = (text: string, inputTokens: number): ScriptedModelStep => ({
-  say: text,
-  inputTokens,
-});
-
 vi.setConfig({ testTimeout: 30_000 });
 
 beforeEach(() => {
@@ -282,17 +277,17 @@ describe("Replay", () => {
   it("builds the byte-identical request of a Turn after a Compaction, with the tools that it had", async () => {
     const ownerId = await ownerInWarsaw(7403);
     scriptModel([
-      reply("First answer", 2000),
-      reply("Second answer", 9000),
-      reply("Third answer", 20_000),
-      reply("Fourth answer", 31_000),
+      { say: "First answer" },
+      { say: "Second answer" },
+      { say: "Third answer" },
+      { say: "Fourth answer" },
       { say: "They talked about A.", outputTokens: 300 },
     ]);
     const releaseModel = holdModel(4);
-    await ownerSays(7403, "first message", 1);
-    await ownerSays(7403, "second message", 2);
-    await ownerSays(7403, "third message", 3);
-    await ownerSays(7403, "fourth message", 4);
+    await ownerSays(7403, messageOfTokens("first message", 10_000), 1);
+    await ownerSays(7403, messageOfTokens("second message", 10_000), 2);
+    await ownerSays(7403, messageOfTokens("third message", 9000), 3);
+    await ownerSays(7403, messageOfTokens("fourth message", 2000), 4);
     releaseModel();
     await vi.waitFor(
       async () =>

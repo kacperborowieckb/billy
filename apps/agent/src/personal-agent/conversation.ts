@@ -113,17 +113,6 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
           .pipe(Effect.map(summaryFirst));
   };
 
-  const summaryEventId = database
-    .select({ eventId: conversationMessages.eventId })
-    .from(conversationMessages)
-    .where(
-      and(
-        isNull(conversationMessages.compactedAt),
-        eq(conversationMessages.kind, "summary")
-      )
-    )
-    .pipe(Effect.map(([row]) => row?.eventId));
-
   const uncompactedTrustLevel = database
     .selectDistinct({ trustLevel: conversationMessages.trustLevel })
     .from(conversationMessages)
@@ -321,7 +310,6 @@ const makeConversation = Effect.gen(function* makeConversationEffect() {
     uncompactedTrustLevel,
     uncompactedRows,
     sentRows,
-    summaryEventId,
     replaceWithSummary,
     lastRefusedBlockEnd,
     recordRefusedBlock,

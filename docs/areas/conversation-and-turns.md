@@ -228,10 +228,12 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 - **Session affinity.** The Model Gateway sends `x-session-affinity` on each model call. The value is a hash of the Owner Id. One value covers the main Conversation and the Side Sessions.
 - **Gateway response cache.** The AI Gateway response cache stays off. The Model Gateway sends `cf-aig-skip-cache: true` on each model call. The `MISS` status in the gateway logs is the response cache, not the prefix cache.
 - The route format and the cache lifetime of a Claude route are in [decision 0082](../decisions/0082-model-route-format.md).
+- **Cache breakpoints of a Claude route.** Each request has two, both with the one-hour lifetime. The automatic breakpoint is at the end of the request. An explicit breakpoint is at the end of the system text. For Claude, the prefix up to that point holds the tool definitions and the system text, so the first call after a Compaction can read both from the cache. An `openai` route sends no breakpoint.
 - **Metric.** One Operator metric data point for each model step: the Turn kind, the step number (1 is cross-Turn, 2 and later is in-Turn), the input tokens, the cached tokens, the minutes since the earlier call of that session, and the planned miss reason.
 - **Invalid tool inputs.** One Operator metric data point `invalid_tool_input` for each tool call of a Turn whose input did not decode, with the tool name and no value ([verification guide](../verification/agent.md#invalid-tool-inputs)).
 - **Guard.** A test in `pnpm verify` proves that two Turns in a row send a byte-identical prefix, for each Turn kind.
 - **Alert.** `pnpm control doctor` reads the metric over 24 hours and fails when the hit rate of calls with no planned miss is below a limit: 90% for step 2 and later, and 80% for step 1 inside 60 minutes.
+- **Compaction alert.** `pnpm control doctor` also shows the Compactions and the chat Turns (Turns of the main Conversation) of the last 24 hours. It fails when more than one Compaction ran for each 10 chat Turns and the window has at least 10 chat Turns. A Compaction counts when it made a model call, also when it wrote no Summary.
 
 ## The Conversation
 
@@ -298,13 +300,16 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 
 ### When
 
-- When the Turn loop has no due Event, code checks the input tokens that the provider reported for the last model step of the main Conversation. Code does not estimate this count.
+- When the Turn loop has no due Event, code counts the stored history: each row that is not compacted, except the Summary, in the form that the request sends (with no thinking). The estimate is the one of the Summary check: 1 token for each 3 UTF-8 bytes.
+- The system text, the tool definitions, the Owner Context Block, and the Summary never count. So a new tool or a longer system text does not change when a Compaction runs.
 - Over `compactionHistoryTokenLimit` (30,000), Compaction starts. It runs after the Delivery of the Turn that passed the limit, so it never delays a reply.
-- Compaction has no stored plan. Code derives it from the token count at each check.
+- Compaction has no stored plan. Code derives it from the stored history at each check.
 
 ### What
 
-- Compaction replaces the oldest block of the history with one Summary. The block always ends at the end of a delivered Turn. The newest `compactionKeptTokens` (8,000) stay word for word.
+- Compaction replaces the oldest block of the history with one Summary. The block always ends at the end of a delivered Turn or a Write-back.
+- **What stays.** The newest whole Turns and Write-backs with at most `compactionKeptTokens` (8,000) stay word for word, by the same count. They can be older than the last Summary.
+- The newest chat Turn and each row after it always stay, also when they are larger than `compactionKeptTokens`. So a history with one Turn has no block.
 - A running Turn or a restarted Turn is never in a block, because its steps are only in Turn progress.
 - Exactly one Summary exists. Each Compaction reads the old Summary prose and the block, and writes one new Summary.
 - The rows that the Summary replaces are marked as compacted in the same transaction. A compacted row is never sent to the model again. The retention step deletes it.
@@ -376,7 +381,7 @@ A Replaced Note is a Note with a reference to the Note that replaced it (the col
 - **One Turn at a time.** `runTurn` is a scheduled job of the Agents SDK, not a detached call, so Turns keep their order. A long Turn delays the other jobs of the Personal Agent. A press on an Approval button is an RPC call and is answered at once ([approvals-and-trust.md](approvals-and-trust.md)).
 - **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.
 - **Typing after a Restart.** The wait after a Restart shows no typing until the next Turn starts. With a Quiet Gap of 5 seconds or more, a waiting Burst also needs its own typing repeat.
-- **Compaction.** The estimate of 1 token for each 3 bytes is not a bound for every language. A Summary a little over the limit can pass, and a Summary near the limit can be refused. A `compaction` call that needs more than 30 seconds fails as a timeout. The next check runs it again.
+- **Compaction.** The estimate of 1 token for each 3 bytes is not a bound for every language. An error moves the moment of a Compaction, and it does not grow with the system text or the tools. A Summary a little over the limit can pass, and a Summary near the limit can be refused. A `compaction` call that needs more than 30 seconds fails as a timeout. The next check runs it again.
 - After the first `untrusted` reply, the main Conversation stays `untrusted`, and no rule ends this.
 - In an `untrusted` Turn, Billy does not keep its own step text, and it reads data again from Stubs.
 - The stored form of an `untrusted` Turn is longer than a Stub form, so the history grows faster and Compaction runs sooner. The prefix cache effect of this form is not measured.
@@ -390,6 +395,7 @@ A Replaced Note is a Note with a reference to the Note that replaced it (the col
 - **New plan data rides on a known Entry.** An older version cannot read a new Entry kind, and a rollback would stop recovery for that Owner. See [0024](../decisions/archive/0024-reaction-plan-on-reply-planned.md).
 - **The request is the stored Conversation plus a new tail.** The order system message, tools, messages makes each byte of the system message a key for all that follows. The measured prediction for an append-only request was a step 1 cache hit rate of about 96% in place of 49%, and Side Session work stays out of the main history. See [0033](../decisions/archive/0033-prompt-and-conversation-architecture.md).
 - **Tool calls are pairs with a Stub as the result.** A model reads assistant text as its own words and copies their form. A tool result is data. Billy keeps its replies, because a short "Yes" refers to the last reply, and code controls the risk with the row mark. See [0038](../decisions/archive/0038-conversation-tool-history.md).
+- **Compaction counts only the chat.** The input tokens that the provider reports cover the whole request. When the system text and the tool definitions grew past the limit, nearly each chat Turn started a Compaction, and Billy forgot what the Owner wrote some messages before ([#978](https://github.com/kacperborowieckb/billy/issues/978)).
 - **Code writes the open items of the Summary.** A model cannot count its tokens and kept ids in its prose, so each Summary grew. Thinking tokens count as output, so the call needs its own output limit. See [0035](../decisions/archive/0035-summary-open-items.md) and [0067](../decisions/archive/0067-compaction-output-limit.md).
 - **A Trace points to rows that stay until retention ends.** A full copy in each Trace costs about 120 KB for each Turn and spreads the Owner's words into rows that Forget must find. See [0034](../decisions/archive/0034-architecture-review-changes.md).
 - **Only code-set values leave the Personal Agent.** An error text of a model service or of Telegram can repeat what the Owner wrote. See [0045](../decisions/archive/0045-failed-turn-visibility.md).

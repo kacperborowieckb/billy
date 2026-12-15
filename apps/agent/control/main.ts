@@ -10,6 +10,7 @@ import {
   renderMeasurement,
   withinSizeLimit,
 } from "./bundle.ts";
+import { readCompactionRate } from "./compaction-rate.ts";
 import {
   limitOfFlag,
   readCostLimits,
@@ -64,20 +65,26 @@ const doctor = Command.make("doctor", {}, () =>
       operatorMetricsDatasetOf(wranglerConfigPath)
     );
     const source = operatorMetricSourceOf(process.env, dataset);
-    const { hitRate, frictionCounts } = yield* Effect.all(
+    const { hitRate, compactionRate, frictionCounts } = yield* Effect.all(
       {
         hitRate: readHitRate(source),
+        compactionRate: readCompactionRate(source),
         frictionCounts: readFrictionCounts(source),
       },
       { concurrency: "unbounded" }
     );
-    const diagnosis = { ...configured, hitRate, frictionCounts };
+    const diagnosis = {
+      ...configured,
+      hitRate,
+      compactionRate,
+      frictionCounts,
+    };
     yield* Console.log(renderDiagnosis(diagnosis));
     yield* exitWithFailureWhen(!isHealthy(diagnosis));
   })
 ).pipe(
   Command.withDescription(
-    "Check the Worker configuration, name the required secrets that are missing for local dev, and, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set, fail when the prefix cache Hit Rate of the last 24 hours is below its limit, and show for each Owner and week the Approval taps, the share of approvals, the calls that ran with no tap, the Receipt items by case, the undos, and the calls that the gate denied. Never prints secret values."
+    "Check the Worker configuration, name the required secrets that are missing for local dev, and, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN set, fail when the prefix cache Hit Rate of the last 24 hours is below its limit or when more than one Compaction ran for each 10 chat Turns, and show for each Owner and week the Approval taps, the share of approvals, the calls that ran with no tap, the Receipt items by case, the undos, and the calls that the gate denied. Never prints secret values."
   )
 );
 

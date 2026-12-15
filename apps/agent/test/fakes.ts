@@ -369,7 +369,7 @@ export interface ScriptedToolCall {
 }
 
 export interface ScriptedUsage {
-  readonly inputTokens?: number | "unreported";
+  readonly inputTokens?: number;
   readonly outputTokens?: number;
   readonly reasoningTokens?: number;
 }
@@ -555,27 +555,17 @@ const defaultModelFailureMessage = "The model provider is down";
 
 const modelFailure = { remaining: 0, message: defaultModelFailureMessage };
 
-const inputUsageOf = (inputTokens: number | "unreported") =>
-  inputTokens === "unreported"
-    ? {
-        total: undefined,
-        noCache: undefined,
-        cacheRead: undefined,
-        cacheWrite: undefined,
-      }
-    : {
-        total: inputTokens,
-        noCache: inputTokens - 12,
-        cacheRead: 12,
-        cacheWrite: 0,
-      };
-
 const usageOf = ({
   inputTokens = 42,
   outputTokens = 7,
   reasoningTokens = 0,
 }: ScriptedUsage) => ({
-  inputTokens: inputUsageOf(inputTokens),
+  inputTokens: {
+    total: inputTokens,
+    noCache: inputTokens - 12,
+    cacheRead: 12,
+    cacheWrite: 0,
+  },
   outputTokens: {
     total: outputTokens,
     text: Math.max(0, outputTokens - reasoningTokens),

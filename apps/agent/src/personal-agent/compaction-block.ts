@@ -3,10 +3,11 @@ import { Option } from "effect";
 
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import type { ReportedStep } from "../model-gateway/usage-ledger.ts";
+import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { StoredConversationRow } from "./conversation.ts";
+import { historyWithoutReasoning } from "./history-without-reasoning.ts";
 
 export interface CompactionBlock {
   readonly previousSummary: Option.Option<ModelMessage>;
@@ -39,88 +40,67 @@ const storedTurnsOf = (rows: readonly StoredConversationRow[]) => {
   return turns satisfies readonly StoredTurn[];
 };
 
-const firstInputTokensByEvent = (steps: readonly ReportedStep[]) => {
-  const firstInput = new Map<string, number | null>();
-  for (const { eventId, inputTokens } of steps) {
-    if (!firstInput.has(eventId)) {
-      firstInput.set(eventId, inputTokens);
-    }
-  }
-  return firstInput;
+const storedTokensOf = ({ rows }: StoredTurn) =>
+  historyWithoutReasoning(rows.map(({ message }) => message)).reduce(
+    (tokens, message) => tokens + estimatedTokensOf(JSON.stringify(message)),
+    0
+  );
+
+const historyTokensOf = (turns: readonly StoredTurn[]) =>
+  turns.reduce((tokens, turn) => tokens + storedTokensOf(turn), 0);
+
+const isChatTurn = ({ rows }: StoredTurn) =>
+  rows.some(({ kind }) => kind === "input");
+
+const newestChatTurnIndexOf = (turns: readonly StoredTurn[]) => {
+  const index = turns.findLastIndex(isChatTurn);
+  return index === -1 ? turns.length - 1 : index;
 };
 
-const turnStartsOf = (
+const firstIndexWithinTokens = (
   turns: readonly StoredTurn[],
-  steps: readonly ReportedStep[]
+  tokenLimit: number
 ) => {
-  const firstInput = firstInputTokensByEvent(steps);
-  let previousFirstInput: number | undefined;
-  return turns.map((turn) => {
-    const ownFirstInput = firstInput.get(turn.eventId) ?? undefined;
-    const start =
-      ownFirstInput === undefined
-        ? undefined
-        : (previousFirstInput ?? ownFirstInput);
-    previousFirstInput = ownFirstInput ?? previousFirstInput;
-    return start;
-  });
+  let firstIndex = turns.length;
+  let tokens = 0;
+  for (const turn of turns.toReversed()) {
+    tokens += storedTokensOf(turn);
+    if (tokens > tokenLimit) {
+      break;
+    }
+    firstIndex -= 1;
+  }
+  return firstIndex;
 };
 
-interface CutPoint {
-  readonly index: number;
-  readonly tokensFromHere: number;
-}
-
-const cutIndexOf = (cutPoints: readonly CutPoint[], keptTokens: number) =>
-  Option.fromNullishOr(
-    (
-      cutPoints.find((point) => point.tokensFromHere <= keptTokens) ??
-      cutPoints.at(-1)
-    )?.index
+const firstKeptIndexOf = (turns: readonly StoredTurn[], keptTokens: number) =>
+  Math.min(
+    firstIndexWithinTokens(turns, keptTokens),
+    newestChatTurnIndexOf(turns)
   );
-
-export const historyTokensOverLimit = (
-  stepsSinceSummary: readonly ReportedStep[],
-  limits: CompactionLimits
-): Option.Option<number> =>
-  Option.fromNullishOr(stepsSinceSummary.at(-1)?.inputTokens).pipe(
-    Option.filter((tokens) => tokens > limits.compactionHistoryTokenLimit)
-  );
-
-interface CompactionInputs {
-  readonly rows: readonly StoredConversationRow[];
-  readonly stepsSinceSummary: readonly ReportedStep[];
-  readonly historyTokens: number;
-}
 
 export const compactionBlockOf = (
-  { rows, stepsSinceSummary, historyTokens }: CompactionInputs,
+  rows: readonly StoredConversationRow[],
   limits: CompactionLimits
 ): Option.Option<CompactionBlock> => {
   const turns = storedTurnsOf(rows.filter((row) => row.kind !== "summary"));
-  const starts = turnStartsOf(turns, stepsSinceSummary);
-  const cutPoints = starts.flatMap((startTokens, index): CutPoint[] =>
-    index === 0 || startTokens === undefined
-      ? []
-      : [{ index, tokensFromHere: historyTokens - startTokens }]
-  );
-  return cutIndexOf(cutPoints, limits.compactionKeptTokens).pipe(
-    Option.flatMap((cut) => {
-      const blockRows = turns.slice(0, cut).flatMap((turn) => turn.rows);
-      const lastRow = blockRows.at(-1);
-      const summaryRows = rows.filter((row) => row.kind === "summary");
-      return lastRow === undefined
-        ? Option.none()
-        : Option.some({
-            previousSummary: Option.fromNullishOr(summaryRows[0]?.message),
-            messages: blockRows.map((row) => row.message),
-            trustLevel: trustLevelOfParts([...summaryRows, ...blockRows]),
-            sourceConnections: sourceConnectionsOfRows([
-              ...summaryRows,
-              ...blockRows,
-            ]),
-            lastCompactedSequence: lastRow.sequence,
-          });
-    })
-  );
+  if (historyTokensOf(turns) <= limits.compactionHistoryTokenLimit) {
+    return Option.none();
+  }
+  const blockRows = turns
+    .slice(0, firstKeptIndexOf(turns, limits.compactionKeptTokens))
+    .flatMap((turn) => turn.rows);
+  const lastRow = blockRows.at(-1);
+  if (lastRow === undefined) {
+    return Option.none();
+  }
+  const summaryRows = rows.filter((row) => row.kind === "summary");
+  const readRows = [...summaryRows, ...blockRows];
+  return Option.some({
+    previousSummary: Option.fromNullishOr(summaryRows[0]?.message),
+    messages: blockRows.map((row) => row.message),
+    trustLevel: trustLevelOfParts(readRows),
+    sourceConnections: sourceConnectionsOfRows(readRows),
+    lastCompactedSequence: lastRow.sequence,
+  });
 };

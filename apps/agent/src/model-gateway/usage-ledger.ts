@@ -1,16 +1,4 @@
-import {
-  and,
-  asc,
-  eq,
-  gt,
-  gte,
-  isNotNull,
-  like,
-  max,
-  ne,
-  sql,
-  sum,
-} from "drizzle-orm";
+import { and, asc, eq, gte, like, ne, sql, sum } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
@@ -82,11 +70,6 @@ export interface ToolCost {
 }
 
 export type RecordToolCost = (cost: ToolCost) => Effect.Effect<void>;
-
-export interface ReportedStep {
-  readonly eventId: string;
-  readonly inputTokens: number | null;
-}
 
 const toUsageRecord = (row: typeof modelUsage.$inferSelect): UsageRecord => ({
   ownerId: row.ownerId,
@@ -228,38 +211,6 @@ const makeUsageLedger = (ownerId: OwnerId) =>
         prices
       );
 
-    const lastSequenceOf = (eventId: string) =>
-      database
-        .select({ last: max(modelUsage.sequence) })
-        .from(modelUsage)
-        .where(eq(modelUsage.eventId, eventId))
-        .pipe(Effect.map(([row]) => row?.last ?? 0));
-
-    const stepsAfterEvent = Effect.fnUntraced(function* stepsAfterEvent(
-      task: ModelTask,
-      afterEventId: string | undefined
-    ) {
-      const after =
-        afterEventId === undefined ? 0 : yield* lastSequenceOf(afterEventId);
-      const rows = yield* database
-        .select({
-          eventId: modelUsage.eventId,
-          inputTokens: modelUsage.inputTokens,
-        })
-        .from(modelUsage)
-        .where(
-          and(
-            eq(modelUsage.task, task),
-            isNotNull(modelUsage.eventId),
-            gt(modelUsage.sequence, after)
-          )
-        )
-        .orderBy(asc(modelUsage.sequence));
-      return rows.flatMap(({ eventId, inputTokens }): ReportedStep[] =>
-        eventId === null ? [] : [{ eventId, inputTokens }]
-      );
-    });
-
     const read = database
       .select()
       .from(modelUsage)
@@ -275,7 +226,6 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       costSpentUsd,
       ownerCostSpentUsd,
       eventPrefixCostUsd,
-      stepsAfterEvent,
     };
   });
 

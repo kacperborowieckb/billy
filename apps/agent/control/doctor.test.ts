@@ -4,6 +4,7 @@ import nodePath from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { readCompactionRate } from "./compaction-rate.ts";
 import {
   diagnose,
   isHealthy,
@@ -401,6 +402,86 @@ describe("doctor Approval taps", () => {
 
   it("fails when the metric cannot be read", async () => {
     const { diagnosis, report } = await frictionCountsOf(
+      new Response("forbidden", { status: 403 })
+    );
+
+    expect(isHealthy(diagnosis)).toBe(false);
+    expect(report).toContain(
+      "problem  The Operator metric could not be read: HTTP 403"
+    );
+  });
+});
+
+const compactionRateOf = async (answer: Response) => {
+  const requests: Request[] = [];
+  const compactionRate = await Effect.runPromise(
+    readCompactionRate(
+      operatorMetricSourceOf(
+        {
+          CLOUDFLARE_ACCOUNT_ID: "account-1",
+          CLOUDFLARE_API_TOKEN: "value-of-cloudflare-api-token-5d1e",
+          CLOUDFLARE_API_BASE_URL: "https://cloudflare.fake/client/v4",
+        },
+        "assistant_operator_metrics",
+        (input, init) => {
+          requests.push(new Request(input, init));
+          return Promise.resolve(answer);
+        }
+      )
+    )
+  );
+  const diagnosis = {
+    ...diagnose(instanceWith({ devVars: secretValues })),
+    compactionRate,
+  };
+  return { requests, diagnosis, report: renderDiagnosis(diagnosis) };
+};
+
+const sessionRuns = (compactions: number, chatTurns: number | string) => [
+  ...(compactions === 0 ? [] : [{ session: "compaction", runs: compactions }]),
+  { session: "reply", runs: chatTurns },
+];
+
+describe("doctor Compaction check", () => {
+  it.each([
+    { name: "the day of the defect", compactions: 9, chatTurns: 11, ok: false },
+    {
+      name: "more than one for each 10 chat Turns",
+      compactions: 2,
+      chatTurns: 19,
+      ok: false,
+    },
+    {
+      name: "one for 10 chat Turns",
+      compactions: 1,
+      chatTurns: "10",
+      ok: true,
+    },
+    { name: "too few chat Turns", compactions: 9, chatTurns: 9, ok: true },
+    { name: "no Compaction", compactions: 0, chatTurns: 40, ok: true },
+  ])("gives ok $ok for $name", async ({ compactions, chatTurns, ok }) => {
+    const { diagnosis, report } = await compactionRateOf(
+      metricAnswer(sessionRuns(compactions, chatTurns))
+    );
+
+    expect(isHealthy(diagnosis)).toBe(ok);
+    expect(report).toContain(
+      `${ok ? "ok     " : "problem"}  ${compactions} Compactions for ${chatTurns} chat Turns`
+    );
+  });
+
+  it("counts each Compaction and each chat Turn of the last 24 hours one time, also with several model steps", async () => {
+    const { requests } = await compactionRateOf(metricAnswer([]));
+
+    const query = (await requests[0]?.text()) ?? "";
+    expect(query).toContain("COUNT(DISTINCT blob5) AS runs");
+    expect(query).toContain("blob1 = 'model_step'");
+    expect(query).toContain("blob6 IN ('reply', 'compaction')");
+    expect(query).toContain("INTERVAL '24' HOUR");
+  });
+
+  it("fails when the metric cannot be read", async () => {
+    const { diagnosis, report } = await compactionRateOf(
       new Response("forbidden", { status: 403 })
     );
 

@@ -9,6 +9,7 @@ import type { EarlierCall } from "../src/personal-agent/prefix-cache.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { cacheLifetimeMinutes } from "../src/tracing/hit-rate-values.ts";
 import { fakeMetrics, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { messageOfTokens } from "./message-of-tokens.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -159,16 +160,16 @@ describe("Hit Rate metric of each model step", () => {
   it("records the Compaction for the first Turn after it, and the Compaction call as its own session", async () => {
     const ownerId = await ownerInWarsaw(100_312);
     scriptModel([
-      { say: "First answer", inputTokens: 2000 },
-      { say: "Second answer", inputTokens: 9000 },
-      { say: "Third answer", inputTokens: 20_000 },
-      { say: "Fourth answer", inputTokens: 31_000 },
+      { say: "First answer" },
+      { say: "Second answer" },
+      { say: "Third answer" },
+      { say: "Fourth answer" },
       { say: "They talked about A.", outputTokens: 300 },
     ]);
-    await ownerSays(100_312, "first message", 1);
-    await ownerSays(100_312, "second message", 2);
+    await ownerSays(100_312, messageOfTokens("first message", 15_000), 1);
+    await ownerSays(100_312, messageOfTokens("second message", 14_000), 2);
     await ownerSays(100_312, "third message", 3);
-    await ownerSays(100_312, "fourth message", 4);
+    await ownerSays(100_312, messageOfTokens("fourth message", 2000), 4);
     await vi.waitFor(
       async () => expect(await summaryRowCount(ownerId)).toBe(1),
       { timeout: 10_000 }

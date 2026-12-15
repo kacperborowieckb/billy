@@ -3,6 +3,7 @@ import { Clock, Effect } from "effect";
 import { sampleTelegramUserId } from "./after-press.ts";
 import { fileFieldsOf } from "./attached-file.ts";
 import { checkBurstSend } from "./burst-split.ts";
+import { shownOwnerText } from "./long-chat.ts";
 import type { NumberedMessage } from "./message-groups.ts";
 import { sendTelegramUpdate } from "./telegram-update.ts";
 
@@ -35,7 +36,7 @@ export const sendMessages = Effect.fnUntraced(function* sendMessages(
       },
     });
     lines.push(
-      `Webhook answered ${webhook.status} for the message "${sent.text}"${
+      `Webhook answered ${webhook.status} for the message "${shownOwnerText(sent.text)}"${
         sent.repliesToMessageId === undefined
           ? ""
           : `, a reply to message ${sent.repliesToMessageId}`
