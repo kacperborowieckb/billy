@@ -258,7 +258,8 @@
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
-        "docs/areas/triggers.md"
+        "docs/areas/triggers.md",
+        "docs/decisions/0115-core-and-deferred-tools.md"
       ]
     },
     {
@@ -691,7 +692,8 @@
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0115-core-and-deferred-tools.md"
       ]
     },
     {
@@ -1436,7 +1438,8 @@
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/decisions/0108-background-job.md",
         "docs/areas/approvals-and-trust.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0115-core-and-deferred-tools.md"
       ]
     },
     {

@@ -8,6 +8,8 @@ This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034]
 
 [0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value.
 
+[0115](0115-core-and-deferred-tools.md) adds a second cache breakpoint to the `anthropic` format, at the end of the system text, when [#979](https://github.com/kacperborowieckb/billy/issues/979) is built.
+
 ## Decision
 
 - **A route has a format.** Each route of `MODEL_ROUTES` names its `format`: `openai` or `anthropic`. There is no default format, as there is no default route.
