@@ -4,6 +4,8 @@ Status: superseded by the [Conversation and Turns area doc](../../areas/conversa
 
 Partly superseded: [0034](0034-architecture-review-changes.md) changes four rules. A Side Session follows its Trust Level, and a Proactive Turn has change tools, so "the change tools are missing" is not true for it. The Stub of an MCP result keeps ordered ids. Compaction marks the rows that the Summary replaces and does not delete them: they stay until the Trace retention ends, and a Trace points to the rows and holds no copy. The check for Compaction reads the token count of the provider.
 
+Partly superseded: [0115](../0115-core-and-deferred-tools.md) brings back the count of the stored history for the check for Compaction, when [#979](https://github.com/kacperborowieckb/billy/issues/979) is built.
+
 Partly superseded: [0035](0035-summary-open-items.md) changes the rule that the `compaction` prompt names Notes by id. The model writes the Summary prose with no ids. Code adds the open items with their ids.
 
 Partly superseded: [0038](0038-conversation-tool-history.md) changes "Untrusted Content and Stubs": a tool call of an `untrusted` Turn is stored as a `tool-call` and `tool-result` pair with a Stub as the result, not as a Stub in the text of the agent.

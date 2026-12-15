@@ -12,6 +12,8 @@ Partly superseded: [0072](0072-prompt-origin-and-agent-run-tools.md) changes "A 
 
 Partly superseded: [0077](0077-follow-up-focus.md) changes "Revisit if": the Focus makes the fixed follow-up prompt specific.
 
+Partly superseded: [0115](../0115-core-and-deferred-tools.md) replaces "Compaction reads the token count of the provider": code counts the stored history with an estimate, when [#979](https://github.com/kacperborowieckb/billy/issues/979) is built.
+
 Date: 2026-11-24
 
 The repository owner decided these rules on 2026-11-24, in a review of the agent design, the open issues, and the roadmap. The review used the code at `80dfa8a`, the decision records, and the season 2 lessons of the MEGA course on agent design (agent loop, context and memory, tools, guardrails, observability, evals).
