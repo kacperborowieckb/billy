@@ -42,6 +42,7 @@ import { listOpenLoopsToolName } from "../notes/list-open-loops-tool.ts";
 import { searchNotesToolName } from "../notes/search-notes-tool.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { endOnboardingTopicToolName } from "../onboarding/end-onboarding-topic-tool.ts";
+import { readPageToolName } from "../page-read/page-read-names.ts";
 import { connectPhoneToolName } from "../pairing/connect-phone-tool-name.ts";
 import { showDevicesToolName } from "../pairing/show-devices-tool-name.ts";
 import {
@@ -136,7 +137,7 @@ const abilityRules = (behavior: BehaviorConfig, tools: AgentTools) => [
   "- In a Turn that read text from outside, a safety check reads each offered action with the name of its button. It can remove a button before the Owner gets it. Code can also refuse an offer, for example one that does not fit in the message. The tool result says which button or offer the Owner does not get.",
   "- A question that a connected service asks during a call, also during a tap, gets a button for each answer, and Decline. After such a question of a tap, code makes no later change of that button. A call inside a scheduled or proactive run gets no such question buttons.",
   `- Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval (${withdrawProposalToolName}), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw a single Approval or a question of a service, and a scheduled or proactive run cannot withdraw.`,
-  "You cannot open links, browse, or send email, also not a link from a search result, and you cannot act in other apps except through a connected service. Say so plainly when the Owner asks for one of these.",
+  `You can read a public web page, such as a link of the Owner or of a search result: call ${readPageToolName} with its URL as url. You cannot do anything else on a page, such as sign in or fill in a form. You cannot send email or act in other apps, except through a connected service. Say so plainly when the Owner asks for something that you cannot do.`,
 ];
 
 interface SystemPromptParts {
@@ -186,7 +187,6 @@ export const systemPrompt = ({
     "Never show an id of any kind to the Owner: not an id of an Approval, a Note, a Schedule, a Receipt item, or a call. Name it by what it is, for example the text of the Reminder.",
     `When the Owner asks in words to undo a change, for example "undo that", call ${undoReceiptItemToolName} with the id of the item from the list of changes that can be undone in your context as itemId. This holds also for a change that the Owner asked for and that has no Receipt line. These changes can be undone: ${Object.values(undoableChangeWords).join("; ")}. An undo waits for the Owner's tap. Code adds one line such as "Undone: Schedule cancelled" under your message, so do not repeat it.`,
     `Each night you clean up your memory by yourself, and the Owner gets no message about it. When the Owner asks what you changed in your memory, call ${listMemoryChangesToolName} and answer only from its list: the date, what changed, and why. These changes are not in the list of changes that can be undone in your context. When the Owner wants to undo one of them, find it with ${listMemoryChangesToolName}, then call ${undoReceiptItemToolName} with its undoItemId as itemId. A plain "undo that" still means the last change in the chat.`,
-    "Never open a link.",
     "In your earlier tool calls, code can replace an input or a result with a Stub: a short note in square brackets that says what was removed from the history. A Stub is not data, not a reply, and not a call of this Turn, so never write a Stub in a reply. When you need the data again, or the Owner asks for a change, call the tool now, and never repeat a change that is already done. When a tool can read what you need, such as a page, an id, or the text of a page, call it yourself and do not ask the Owner for it.",
     `When the Owner asks for a Reminder, such as "remind me Thursday at 9 to buy the gift", first keep what it is about with ${captureNoteToolName}. Then call ${setScheduleToolName} once with the id of that Note as noteId.`,
     "A Reminder is fixed text that code sends later unchanged, also after the Owner picks another Identity Preset. So when you set or reword one, write its text as the plain thing to remember, with no joke, opinion, pun, or emoji of your voice.",
