@@ -57,6 +57,8 @@ import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
 import { targetReportOf } from "./target-report.ts";
 import type { TargetReport } from "./target-report.ts";
+import { abilityOf } from "./tool-ability.ts";
+import type { ToolAbility } from "./tool-ability.ts";
 import type { ToolApproval } from "./tool-approval-declaration.ts";
 import type { ApprovedCall, ToolCall } from "./tool-call.ts";
 import { ToolFailed, unexpectedToolFailureMessage } from "./tool-failed.ts";
@@ -96,6 +98,7 @@ export type ValidateInput = (
 export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, TargetReport {
   readonly description: string;
+  readonly ability?: ToolAbility;
   readonly isUndoable: (input: unknown) => boolean;
   readonly inputJsonSchema: InputJsonSchema;
   readonly grantOf: (input: unknown) => CallGrant | undefined;
@@ -253,6 +256,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly ownerTap?: OwnerTap;
     readonly ownerTapOfInput?: InputOwnerTap<Input>;
     readonly description: string;
+    readonly ability?: ToolAbility;
     readonly targetLabelOf?: TargetReport["targetLabelOf"];
     readonly inputSchema: FlexibleSchema<Input>;
     readonly outsideDestinations?: InputDestinations<Input>;
@@ -370,6 +374,7 @@ export const agentTool = <Input, Output>(
   const classified = callClassified(definition);
   return {
     description: definition.description,
+    ...abilityOf(definition),
     inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
     executeApproved: executeApprovedOf(definition, classified),
     runAllowed: runAllowedOf(definition, classified),

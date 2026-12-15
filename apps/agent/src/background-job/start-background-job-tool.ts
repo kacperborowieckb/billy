@@ -32,6 +32,10 @@ export const startBackgroundJobTool = (
     { eventId, progress, redactor },
     {
       name: startBackgroundJobToolName,
+      ability: {
+        group: "Background Jobs",
+        hint: "Do long work in the background, such as a summary of many Notes, when the Owner asks for it in a reply to their own message.",
+      },
       description:
         "Start a Background Job: long work that runs outside this chat in many steps, for example a summary of many Notes or research that takes longer than one reply. Call it only when the Owner asks for such work in this request. It takes no input: code takes the goal from the Owner's own messages of this request. The job sends its result to the Owner as one message when it is done, and the chat stays free meanwhile. After the call, reply in one or two short sentences: say what you will do and that the result comes as a message. Show no plan and no cost.",
       inputSchema: NoToolInput,

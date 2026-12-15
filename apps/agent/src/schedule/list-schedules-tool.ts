@@ -21,6 +21,11 @@ export const listSchedulesTool = (
     { eventId, progress, redactor },
     {
       name: listSchedulesToolName,
+      ability: {
+        group: "Schedules",
+        hint: "List the active Schedules with their times.",
+        core: true,
+      },
       description:
         "List the active Schedules of the Owner, the earliest first. Each has its id, its Action (SendText with its text, or RunPrompt with its prompt), optional Note id, and local due weekday, date, and time. A Schedule that is done or cancelled is not listed. An empty list means that the Owner has no active Schedule.",
       inputSchema: NoToolInput,

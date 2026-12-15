@@ -93,6 +93,7 @@ export const runModelTurn = <Failure, Requirements>({
     const sessionRequest = yield* session.request({
       eventId,
       behavior,
+      tools: kind.tools,
       instructions: kind.instructions ?? [],
       situation: [
         ...(restartsDone > 0 && kind.restartSection !== undefined

@@ -16,12 +16,15 @@ import {
 import type { AgentTool } from "./agent-tool.ts";
 import { ownerValuesNeededCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
+import { abilityOf } from "./tool-ability.ts";
+import type { ToolAbility } from "./tool-ability.ts";
 
 export const outcomeToolRunMessage =
   "An outcome tool does nothing by itself, so code cannot run it";
 
 interface OutcomeToolDefinition<Input> {
   readonly description: string;
+  readonly ability?: ToolAbility;
   readonly inputSchema: FlexibleSchema<Input>;
 }
 
@@ -29,6 +32,7 @@ export const outcomeTool = <Input>(
   definition: OutcomeToolDefinition<Input>
 ): AgentTool => ({
   description: definition.description,
+  ...abilityOf(definition),
   inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
   ...callClassified({ callClass: "Read" }),
   outsideDestinationsOf: () => [],

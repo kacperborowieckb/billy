@@ -255,6 +255,11 @@ export const findMcpToolsTool = (services: McpToolServices, eventId: string) =>
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: findMcpToolsToolName,
+      ability: {
+        group: "Connected services",
+        hint: "Find the right tool of a service that the Owner linked.",
+        core: true,
+      },
       description: `Find the tools of a connected service (an MCP Connection) from the copy that code keeps. Returns the best matches with their descriptions and input schemas, and a short index of the other matches when the query is broad. A definition that the Operator did not pin comes as Untrusted Content. Call it before ${callMcpToolToolName}. It makes no request to the service.`,
       inputSchema: FindMcpToolsInput,
       callClass: "Read",

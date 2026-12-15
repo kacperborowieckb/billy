@@ -51,6 +51,10 @@ import {
   fakeProposalMessage,
   fakeProposalPrefix,
 } from "./fake-proposal.ts";
+import {
+  fakeQuietHoursMessage,
+  isFakeQuietHoursMessage,
+} from "./fake-quiet-hours.ts";
 import { fakeReactionMessage, isFakeReaction } from "./fake-reaction.ts";
 import {
   fakeRoutineMessage,
@@ -175,6 +179,7 @@ const isFakePreferenceMessage = (ownerText: string) =>
   isFakeTimeZoneMessage(ownerText) ||
   isFakeOnboardingSkip(ownerText) ||
   isFakeMuteMessage(ownerText) ||
+  isFakeQuietHoursMessage(ownerText) ||
   isFakeFactMessage(ownerText);
 
 const fakePreferenceMessage = (
@@ -190,6 +195,9 @@ const fakePreferenceMessage = (
   }
   if (isFakeMuteMessage(ownerText)) {
     return fakeMuteMessage(ownerText, toolResult);
+  }
+  if (isFakeQuietHoursMessage(ownerText)) {
+    return fakeQuietHoursMessage(ownerText, toolResult);
   }
   return isFakeFactMessage(ownerText)
     ? fakeFactMessage(ownerText, toolResult, systemText)

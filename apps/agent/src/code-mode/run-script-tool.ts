@@ -36,8 +36,6 @@ import type {
 import { forModelOf, markedForModel, taintOf } from "./script-taint.ts";
 import type { RunTaint } from "./script-taint.ts";
 
-export { runScriptToolName };
-
 export const maxScriptCharacters = 20_000;
 
 const RunScriptInput = Schema.Struct({
@@ -412,6 +410,10 @@ export const runScriptTool = (
     {
       name: runScriptToolName,
       callClass: "Read",
+      ability: {
+        group: "Scripts",
+        hint: "Compute an exact answer over many records, or make 3 or more reads at once.",
+      },
       description: runScriptDescription,
       inputSchema: RunScriptInput,
       failureMessage: scriptNotRunMessage,

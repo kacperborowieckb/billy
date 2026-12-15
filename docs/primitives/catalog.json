@@ -897,17 +897,22 @@
         "A tool that resolves a target can give targetState, the stored state that its line names, from which the module makes the Target Fingerprint of the call (target-fingerprint in approval).",
         "agentToolServices collects the services that the tools of both kinds of Turn need.",
         "A tool with a call class that is not a fixed Read also declares change: the words of the change that a call makes, with the inputs that only read, or a function of the input that gives nothing for a read (decision 0071).",
-        "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, which gives the stored texts, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071)."
+        "A tool also declares for an input whether the call stores a Standing Instruction (storesStandingInstruction, which gives the stored texts, default no, decision 0075), and it can give the result that an output of a change gives (changeResultOf, decision 0071).",
+        "Each tool of the main Conversation, also an outcome tool, declares its ability: a group, a one-line hint, and core when it is a Core tool (tool-ability in model-gateway, decision 0115); abilitiesListOf writes the abilities list of the system text from these declarations."
       ],
       "roots": [
         "apps/agent/src/personal-agent/recorded-tool.ts",
-        "apps/agent/src/personal-agent/agent-tool-services.ts"
+        "apps/agent/src/personal-agent/agent-tool-services.ts",
+        "apps/agent/src/model-gateway/tool-ability.ts",
+        "apps/agent/src/personal-agent/abilities-list.ts"
       ],
       "docs": [
+        "docs/areas/conversation-and-turns.md",
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
         "docs/areas/approvals-and-trust.md",
         "docs/areas/proposals.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0115-core-and-deferred-tools.md"
       ]
     },
     {

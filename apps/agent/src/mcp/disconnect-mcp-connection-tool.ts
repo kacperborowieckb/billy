@@ -68,6 +68,10 @@ export const disconnectMcpConnectionTool = (
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: disconnectMcpConnectionToolName,
+      ability: {
+        group: "Connected services",
+        hint: "Disconnect a connected service.",
+      },
       description:
         "Disconnect a connected service (an MCP Connection): the token is revoked at the service where possible, and the tokens and the tool copy are deleted. When this Turn read Untrusted Content, it can wait for the Owner's Approval or be refused.",
       inputSchema: DisconnectMcpConnectionInput,
