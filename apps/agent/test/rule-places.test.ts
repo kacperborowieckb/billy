@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { mainConversationInstructions } from "../src/personal-agent/main-conversation-instructions.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
@@ -53,6 +54,13 @@ let tools: AgentTools = {};
 
 let systemText = "";
 
+const systemTextWith = (runTools: AgentTools) =>
+  systemPrompt({
+    behavior: defaultBehaviorConfig,
+    tools: runTools,
+    instructions: mainConversationInstructions([]),
+  });
+
 const descriptionsWith = (rule: string) =>
   Object.entries(tools).flatMap(([name, { description }]) =>
     description.includes(rule) ? [name] : []
@@ -61,10 +69,15 @@ const descriptionsWith = (rule: string) =>
 beforeAll(async () => {
   const { ownerMessage = {} } = await everyToolSet();
   tools = ownerMessage;
-  systemText = systemPrompt({
-    behavior: defaultBehaviorConfig,
-    tools,
-    instructions: mainConversationInstructions([]),
+  systemText = systemTextWith(tools);
+});
+
+describe("The rule for when to write a Script", () => {
+  it("is in the system text only of a run that has run_script", async () => {
+    const { ownerMessage = {}, proactive = {} } = await everyToolSet();
+
+    expect(systemTextWith(ownerMessage)).toContain(scriptUseRule);
+    expect(systemTextWith(proactive)).not.toContain(scriptUseRule);
   });
 });
 
