@@ -85,7 +85,7 @@ Each night at 03:00 local, the Night Review saves facts that the Owner said and 
 
 ## Quiet Hours
 
-No Proactive Message arrives in the Quiet Hours of the Owner (default 22:00 to 08:00 local). The Owner reads and changes them in the chat with the tool `quiet_hours`, and a Brief at the old end moves to the new end. When a Schedule that the agent set fires in Quiet Hours, code makes no model call and moves it to the end of Quiet Hours. Reminders and Scheduled Tasks that the Owner set still arrive. The local fake model has no message for Quiet Hours; the Worker tests in `test/quiet-hours.test.ts` prove the hold.
+No Proactive Message arrives in the Quiet Hours of the Owner (default 22:00 to 08:00 local). The Owner reads and changes them in the chat with the tool `quiet_hours`, and a Brief at the old end moves to the new end. When a Schedule that the agent set fires in Quiet Hours, code makes no model call and moves it to the end of Quiet Hours. Reminders and Scheduled Tasks that the Owner set still arrive. In the local fake model, `quiet hours: 22:30-08:15` sets them. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "quiet hours: 22:30-08:15" --contains "22:30"`. The Worker tests in `test/quiet-hours.test.ts` prove the hold.
 
 ## Less of this
 
