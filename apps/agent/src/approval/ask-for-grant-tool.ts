@@ -94,6 +94,10 @@ export const askForGrantTool = ({
     { eventId, progress, redactor },
     {
       name: askForGrantToolName,
+      ability: {
+        group: "Permissions",
+        hint: "Ask for a lasting permission for one kind of change, when the Owner asks in their own words to always allow it.",
+      },
       description: `Ask the Owner to allow one kind of change in a connected service without a tap, inside limits that the Owner named, for example "always let Billy add yoga to Personal on Tuesdays 17:00-21:00". Call it only when the Owner asks for such a standing permission in their own words. Code finds each limit in the words that the Owner wrote in this request and shows a card with the limits in plain words. Only the Owner's tap stores it, so never say that it is allowed before the tap.
 - connection: the id of the connected service. tool: the name of its tool, for example create_event.
 - bounds: one entry for each argument that the Owner limited, by the argument name of the tool: { values: [...] } for exact values (a title, a guest email); { minimum, maximum } for a number range; { name } for a calendar, database, or page by its name, as the Owner wrote it; { days: ["Mon", ...], from: "HH:MM", to: "HH:MM" } or { daysAhead } for the time.

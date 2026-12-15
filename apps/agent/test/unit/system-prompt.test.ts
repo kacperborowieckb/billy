@@ -2,6 +2,7 @@ import { Option } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
+import { noTools } from "../../src/model-gateway/agent-tool.ts";
 import { identityNotPickedLine } from "../../src/personal-agent/context-labels.ts";
 import { mainConversationInstructions } from "../../src/personal-agent/main-conversation-instructions.ts";
 import {
@@ -22,6 +23,7 @@ import { undoableChangeWords } from "../../src/receipt/undoable-change-words.ts"
 
 const prompt = systemPrompt({
   behavior: defaultBehaviorConfig,
+  tools: noTools,
   instructions: ["The instruction of this Turn kind."],
 });
 
@@ -84,6 +86,7 @@ describe("the reply rules for Approvals in the system prompt", () => {
     (_, instructions) => {
       const text = systemPrompt({
         behavior: defaultBehaviorConfig,
+        tools: noTools,
         instructions,
       });
       expect(approvalReplyRules).toHaveLength(3);

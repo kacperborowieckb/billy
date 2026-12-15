@@ -38,6 +38,10 @@ export const listBackgroundJobsTool = ({
     { eventId, progress, redactor },
     {
       name: listBackgroundJobsToolName,
+      ability: {
+        group: "Background Jobs",
+        hint: "List what runs in the background.",
+      },
       description:
         "List the Background Jobs of the Owner that still run: the goal in the Owner's words, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card. Call it when the Owner asks what work runs in the background. An empty list means that no job runs. Each job stops with the Stop button under the reply that started it.",
       inputSchema: NoToolInput,

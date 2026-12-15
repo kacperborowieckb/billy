@@ -15,6 +15,11 @@ export const silenceBesideReceiptMessage =
 export const silenceAcceptedOutput = { outcome: "silent" } as const;
 
 export const staySilentTool = outcomeTool({
+  ability: {
+    group: "Answers without text",
+    hint: "Send nothing when the message of the Owner is itself a close.",
+    core: true,
+  },
   description:
     'End the Turn without sending anything. Use it only when the Owner message is itself a close that needs nothing back, such as only an emoji or a thumbs up. A reaction to it would only repeat it. Answer "ok", "thanks", or "good" with a reaction instead. Never use it when you changed something in this Turn, when something failed, or when the Owner asked a question or asked for something. Code refuses it in those cases. Then answer with a text, or with a reaction only when a change succeeded and the Owner asked no question.',
   inputSchema: effectInputSchema(NoToolInput),

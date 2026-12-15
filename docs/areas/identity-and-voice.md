@@ -58,7 +58,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 | `cheeky` | Cheeky | Opinions, gentle teasing, beaver puns, all lowercase. | dam right you're calling her, 9 tmrw, no wriggling out |
 
 - The Owner Preference key is `identity_preset`. With no stored value, the preset is `chill`.
-- The capabilities list of the system prompt names the three presets and says that a preset changes the voice, never the length.
+- The [abilities list](conversation-and-turns.md#the-abilities-list) names the three presets. A rule after it says that a preset changes the voice, never the length.
 
 ### set_identity_preset
 

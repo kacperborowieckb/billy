@@ -19,6 +19,11 @@ export const reactionAcceptedOutput = (emoji: string) =>
 const ReactInputSchema = Schema.Struct({ emoji: Schema.String });
 
 export const reactTool = outcomeTool({
+  ability: {
+    group: "Answers without text",
+    hint: "Answer with one emoji reaction when nothing needs to be said.",
+    core: true,
+  },
   description:
     'End the Turn with one emoji reaction on the newest message of the Owner, and send no text. It is the usual answer when nothing needs to be said. Use it for an acknowledgement such as "ok", "good", or "thanks". Also use it for news that a task is done, or a thing that you saved. Pick the emoji that fits this message, with some personality, and do not always pick the same one. For example, "buy milk" can get ✍, and "done with the report" can get 🔥. An "ok" to your plan can get 🫡. Use only an emoji from the list in the instructions. Never use it when something failed or when the Owner asked a question. Code refuses it after a failed change, and then you answer with text.',
   inputSchema: effectInputSchema(ReactInputSchema),

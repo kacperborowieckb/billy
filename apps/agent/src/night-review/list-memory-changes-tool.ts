@@ -133,6 +133,10 @@ const listedHabits = Effect.fnUntraced(function* listedHabits(
 export const listMemoryChangesTool = (services: ListMemoryChangesServices) =>
   recordedTool(services, {
     name: listMemoryChangesToolName,
+    ability: {
+      group: "Undo",
+      hint: "List what you changed in your memory at night, and the habits that you learned about your follow-ups.",
+    },
     description: `List what you changed in your memory by yourself at night, newest first: the date, what changed, the reason, and the id for an undo. Also list your active Follow-up Habits in followUpHabits: the habit, the undo id, and its numbers of the last days (usefulPercent of the clearLabels follow-ups at that time, against usefulPercentOfOthers of the clearLabelsOfOthers follow-ups at all other times). For a replaced Note, about is the old Note and replacedBy is the Note that stands for it. Call it when the Owner asks what you changed in your memory, asks why or when you write by yourself, or wants to undo such a change. Returns ${memoryChangesPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. The undo field says if a change can still be undone, is already undone, or cannot be undone because the item changed since. An empty list means that you changed nothing by yourself.`,
     inputSchema: ListMemoryChangesInput,
     callClass: "Read",

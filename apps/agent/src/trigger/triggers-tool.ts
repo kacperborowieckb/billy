@@ -379,6 +379,10 @@ export const triggersTool = (
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: triggerToolName,
+      ability: {
+        group: "Watches",
+        hint: "Watch the Owner's own records, a web page, or a connected service when they ask to be told when something happens, and list, change, or stop a watch.",
+      },
       description: `Watch the Owner's own records, a connected service, or a web page and tell them when something happens, such as "tell me when a new invoice PDF arrives", "tell me when a meeting with Ana appears in my calendar", or "tell me when the price on this page drops under 800 PLN". Use it only when the Owner asks to be told when something happens; a message at a set time is a Schedule.
 - set_up {label, when, script, exactly one of sources, read, or page, endDay?}. label: a short name, for example "Invoice PDFs". when: the condition as the end of the sentence "tell you when ...", in the Owner's language, for example "a new invoice PDF arrives". endDay: the last day as YYYY-MM-DD, only when the Owner asks for one; without it the watch ends after ${triggerDays} days.
 - sources: the Owner's records that the check reads: trackerIds, notes: true, fileExtracts: true.

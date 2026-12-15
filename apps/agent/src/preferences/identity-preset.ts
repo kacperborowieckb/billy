@@ -33,3 +33,7 @@ export const identityPresetTexts: Readonly<
     sample: "dam right you're calling her, 9 tmrw, no wriggling out",
   },
 };
+
+export const identityPresetTitles = identityPresetKeys.map(
+  (preset) => identityPresetTexts[preset].title
+);

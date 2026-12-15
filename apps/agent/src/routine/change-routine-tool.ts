@@ -281,6 +281,10 @@ export const changeRoutineTool = (
       createsNew: true,
       savedItemsOf,
       changeResultOf,
+      ability: {
+        group: "Routines",
+        hint: "Run Routines for a habit that the Owner asks help with: set up, log, correct, pause, hold, resume, and change them in the Owner's words, and set the Coaching Level.",
+      },
       description:
         'Set up, log, and change the Owner\'s Routines from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. Code adds a Receipt line for a setup; do not repeat it. Say what you did only after it succeeded.',
       inputSchema: ChangeRoutineInput,

@@ -340,6 +340,10 @@ export const storedScriptsTool = (
     { eventId, progress: services.progress, redactor: services.redactor },
     {
       name: storedScriptToolName,
+      ability: {
+        group: "Scripts",
+        hint: "Run repeated changes in a connected service on a schedule with no model, when the Owner asks for repeated work in their own words.",
+      },
       description,
       inputSchema: StoredScriptsInput,
       callClass: "Read",

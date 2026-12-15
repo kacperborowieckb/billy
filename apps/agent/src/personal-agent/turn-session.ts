@@ -10,6 +10,7 @@ import {
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { briefClosesTextForModel } from "../night-review/brief-closes.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import {
@@ -54,6 +55,7 @@ import type { WriteBackMarker } from "./write-back.ts";
 interface SessionRequestInput {
   readonly eventId: string;
   readonly behavior: BehaviorConfig;
+  readonly tools: AgentTools;
   readonly instructions: readonly string[];
   readonly situation: readonly string[];
   readonly situationSources?: readonly string[] | undefined;
@@ -124,6 +126,7 @@ export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
 const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   eventId,
   behavior,
+  tools,
   instructions,
   situation,
   inputs,
@@ -148,7 +151,7 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
     startTrustLevel: trustLevel,
   });
   return sessionRequestOf({
-    system: systemPrompt({ behavior, instructions }),
+    system: systemPrompt({ behavior, tools, instructions }),
     turnContext,
     ownerContext,
     rows,
@@ -208,6 +211,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
   function* sideSessionRequest({
     eventId,
     behavior,
+    tools,
     instructions,
     situation,
     situationSources = [],
@@ -226,7 +230,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
       newRunBlock(behavior, situation, situationSources)
     );
     return sessionRequestOf({
-      system: systemPrompt({ behavior, instructions }),
+      system: systemPrompt({ behavior, tools, instructions }),
       turnContext: block.text,
       ownerContext,
       rows: [],

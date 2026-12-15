@@ -7,6 +7,7 @@ import { storingNoStandingInstruction } from "../approval/standing-instruction.t
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import {
+  abilityOf,
   inputValidationOf,
   noExpectedFingerprint,
   noGrant,
@@ -16,12 +17,14 @@ import {
 import type { AgentTool } from "./agent-tool.ts";
 import { ownerValuesNeededCheckOf } from "./input-owner-words.ts";
 import { storedInputOfSchema } from "./stored-input.ts";
+import type { ToolAbility } from "./tool-ability.ts";
 
 export const outcomeToolRunMessage =
   "An outcome tool does nothing by itself, so code cannot run it";
 
 interface OutcomeToolDefinition<Input> {
   readonly description: string;
+  readonly ability?: ToolAbility;
   readonly inputSchema: FlexibleSchema<Input>;
 }
 
@@ -29,6 +32,7 @@ export const outcomeTool = <Input>(
   definition: OutcomeToolDefinition<Input>
 ): AgentTool => ({
   description: definition.description,
+  ...abilityOf(definition),
   inputJsonSchema: () => asSchema(definition.inputSchema).jsonSchema,
   ...callClassified({ callClass: "Read" }),
   outsideDestinationsOf: () => [],

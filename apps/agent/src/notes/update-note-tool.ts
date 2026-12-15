@@ -219,6 +219,10 @@ export const updateNoteTool = (
             : [`unlink ${noteListText(knownNotes, unlinkedNoteIds)}`]),
           ...(openLoop === undefined ? [] : [openLoopText(openLoop)]),
         ].join(", "),
+      ability: {
+        group: "Notes",
+        hint: "Change a Note, link it to other Notes, or open or move its Open Loop.",
+      },
       description:
         "Change one existing Note after a follow-up of the Owner: replace its text, link or unlink other Notes, or open or change its Open Loop. Creates no new Note. Search for the Note first when you do not know its id.",
       inputSchema: UpdateNoteInput,

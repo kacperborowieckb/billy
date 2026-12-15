@@ -13,6 +13,7 @@ import {
   identityPresetKeys,
   IdentityPresetSchema,
   identityPresetTexts,
+  identityPresetTitles,
 } from "./identity-preset.ts";
 import type { IdentityPreset } from "./identity-preset.ts";
 import type { OwnerPreferences } from "./owner-preferences.ts";
@@ -63,6 +64,10 @@ export const setIdentityPresetTool = (
           `change to the Identity Preset, ${identityPresetTexts[preset].title}`
         ),
       approvalSummary: actionLineOf,
+      ability: {
+        group: "Settings",
+        hint: `Change how you sound to an Identity Preset that the Owner picks: ${identityPresetTitles.join(", ")}.`,
+      },
       description: `Set the Identity Preset of the Owner: the voice of every message that you write. ${voiceList} A preset never changes the length of a message. Call it when the Owner asks in words to change how you sound, with the preset that fits the request best. It returns the preset, its voice, and whether it changed. Write your reply after the change in the returned voice.`,
       inputSchema: SetIdentityPresetInput,
       failureMessage: identityPresetNotChangedMessage,

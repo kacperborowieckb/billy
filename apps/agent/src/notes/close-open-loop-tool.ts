@@ -119,6 +119,11 @@ export const closeOpenLoopTool = (
         sameTarget(`close of the Open Loop ${targetTitle(note.text)}`),
       approvalSummary: ({ note, reason }) =>
         `Close the Open Loop of ${noteText(note)} as ${reason}`,
+      ability: {
+        group: "Open Loops",
+        hint: "Close an Open Loop that is done, dropped, or replaced.",
+        core: true,
+      },
       description:
         "Close the open Open Loop of one Note when the Owner says that it is done, dropped, or replaced. The Note stays. Fails with a message when no Note has the id or the Note has no open Open Loop. Say that it is closed only after it succeeded.",
       inputSchema: CloseOpenLoopInput,

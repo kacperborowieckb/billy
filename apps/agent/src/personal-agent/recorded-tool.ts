@@ -12,12 +12,14 @@ import type { OwnerTap } from "../approval/call-class.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import type { ReadUrl } from "../approval/tool-gate.ts";
 import {
+  abilityOf,
   agentTool,
   effectInputSchema,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, ToolCall } from "../model-gateway/agent-tool.ts";
 import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
+import type { ToolAbility } from "../model-gateway/tool-ability.ts";
 import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {
   ChangeResult,
@@ -65,6 +67,7 @@ export type RecordedToolDefinition<
     readonly ownerTapOfInput?: (input: Input) => OwnerTap | undefined;
     readonly name: string;
     readonly description: string;
+    readonly ability?: ToolAbility;
     readonly inputSchema: Schema.Codec<Input, unknown>;
     readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
     readonly recordedInput?: (input: Input) => JSONValue;
@@ -178,6 +181,7 @@ export const recordedTool = <
 ): AgentTool =>
   agentTool({
     description: definition.description,
+    ...abilityOf(definition),
     ...approvalOf(definition),
     ...(definition.followUp === undefined
       ? {}

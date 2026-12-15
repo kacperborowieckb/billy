@@ -77,6 +77,14 @@ The rules of the Channel seam ([0092](../decisions/0092-mobile-channel.md)). One
 - **Failed calls survive a reset.** A recorded tool that fails saves its call and the error result in Turn progress. A Turn that runs again after a reset replays the failure to the model.
 - **Turn progress** keeps the steps of a running Turn, the Turn Context Block or Run block that it sent, and the Receipt of its finished steps. Code deletes the Turn progress of an Event when the Inbox settles it, for each Turn kind.
 
+### The abilities list
+
+- The system text has one list of abilities. Code writes it from the tools of the run (`abilitiesListOf`): one group for each ability, and one line for each tool with its name and a short hint.
+- Each tool of the main Conversation declares its `ability`: the group, the hint, and `core: true` when it is a Core tool. A tool with no `core` is a Deferred tool ([decision 0115](../decisions/0115-core-and-deferred-tools.md)). A test fails when a tool of the main Conversation has no group or hint.
+- Each definition is still in the request in full. The `core` property changes nothing until [#982](https://github.com/kacperborowieckb/billy/issues/982) builds `load_tools`.
+- A run lists only the tools that it has, so a Side Session has a shorter list.
+- The rules of the abilities come after the list, under "Rules for your abilities:".
+
 ### Stub replies
 
 - A reply that holds only Stubs is never sent and never stored. Code drops its text, keeps the tool calls that ran, and runs the model step again.

@@ -115,6 +115,10 @@ export const cancelScheduleTool = (
       approvalSummary: ({ schedule }) =>
         `Cancel ${storedScheduleText(schedule)}`,
       targetState: ({ schedule }) => scheduleTargetState(schedule),
+      ability: {
+        group: "Schedules",
+        hint: "Cancel a Schedule.",
+      },
       description:
         "Cancel an active Schedule of the Owner. A cancelled Schedule never fires. Fails with a message, and changes nothing, when no active Schedule has the id. Say that the Schedule is cancelled only after this succeeded.",
       inputSchema: CancelScheduleInput,

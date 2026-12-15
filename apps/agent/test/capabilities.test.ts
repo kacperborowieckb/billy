@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
+import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
+import { everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, fakeTool, resetFakes } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -27,8 +29,76 @@ const descriptionOfFirstCall = (toolName: string) => {
   return tool?.type === "function" ? tool.description : "";
 };
 
+const namesOfToolsWith = (
+  tools: AgentTools,
+  holds: (tool: AgentTool) => boolean
+) =>
+  Object.entries(tools).flatMap(([name, tool]) => (holds(tool) ? [name] : []));
+
+const abilityLinesOfFirstCall = () => {
+  const prompt = systemPromptOfFirstCall();
+  return prompt
+    .slice(
+      prompt.indexOf("What you can do."),
+      prompt.indexOf("Rules for your abilities:")
+    )
+    .split("\n")
+    .filter((line) => line.startsWith("- "));
+};
+
 beforeEach(() => {
   resetFakes();
+});
+
+describe("The abilities list", () => {
+  it("gets a group and a hint from each tool of the main Conversation, and the Core tools of decision 0115", async () => {
+    const { ownerMessage = {} } = await everyToolSet();
+
+    expect(
+      namesOfToolsWith(
+        ownerMessage,
+        ({ ability }) => ability === undefined || ability.hint.trim() === ""
+      )
+    ).toStrictEqual([]);
+    expect(
+      namesOfToolsWith(
+        ownerMessage,
+        ({ ability }) => ability?.core === true
+      ).toSorted()
+    ).toStrictEqual([
+      "call_mcp_tool",
+      "capture_note",
+      "close_open_loop",
+      "find_mcp_tools",
+      "learn_style",
+      "list_open_loops",
+      "list_schedules",
+      "make_proposal",
+      "react",
+      "search_notes",
+      "search_web",
+      "set_schedule",
+      "stay_silent",
+    ]);
+  });
+
+  it("has one line for each tool of the Turn, with its name and hint", async () => {
+    const { ownerMessage = {} } = await everyToolSet();
+    await addOwner(8310);
+    await telegramWebhook(textUpdate({ fromUserId: 8310, text: "hi" }));
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
+      timeout: 10_000,
+    });
+
+    expect(abilityLinesOfFirstCall().toSorted()).toStrictEqual(
+      Object.entries(ownerMessage)
+        .map(([name, { ability }]) => `- ${name}: ${ability?.hint}`)
+        .toSorted()
+    );
+    expect(systemPromptOfFirstCall()).toContain(
+      "\nSchedules:\n- set_schedule: "
+    );
+  });
 });
 
 describe("Capabilities in the system prompt", () => {
