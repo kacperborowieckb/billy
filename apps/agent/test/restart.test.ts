@@ -7,12 +7,14 @@ import {
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { isRestartRecord, Journal } from "../src/journal/journal.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { restartSection } from "../src/personal-agent/turn-restart.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   advanceUntil,
@@ -345,6 +347,42 @@ describe(
       expect(await noteTexts(ownerId)).toEqual(["dentist on Thursday"]);
       const restarted = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
       expect(toolMessageCountOf(restarted)).toBe(1);
+    });
+
+    it("replays a load after a reset, and the loaded tool then runs in the restarted Turn", async () => {
+      const ownerId = await addOwner(14_108);
+      waitBurst(quietMillis);
+      scriptModel([
+        { callTool: loadToolsToolName, input: { names: ["Settings"] } },
+        {
+          callTool: quietHoursToolName,
+          input: { start: "22:30", end: "08:15" },
+        },
+        { say: "Set." },
+      ]);
+      const releaseModel = holdModel(1);
+
+      await send(14_108, "quiet from 22:30", 1);
+      await waitForModelCalls(2);
+      await send(14_108, "until 8:15", 2);
+      await abortAllDurableObjects();
+      releaseModel();
+      await passTime(quietMillis + 100);
+      await fireAlarm(ownerId);
+
+      await waitForSent(1);
+      await allDone(ownerId, 2);
+      const prompts = fakeModel.doGenerateCalls.map(({ prompt }) => prompt);
+      const restarted = prompts.at(-1) ?? [];
+      expect(JSON.stringify(restarted)).toContain(
+        `{"tool":"${quietHoursToolName}","by":"group"}`
+      );
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT value FROM owner_preferences WHERE key = 'quiet_hours'"
+        )
+      ).toHaveLength(1);
     });
 
     it("gives one outcome when the reset comes after the restart record and before the next Turn", async () => {

@@ -42,6 +42,7 @@ const declarationOf = async ([name, tool]: readonly [
   inputSchema: await tool.inputJsonSchema(),
   execution: executionOf(tool),
   choosesInput: tool.chosenInputOf !== undefined,
+  ...(tool.deferred === true ? { deferred: true as const } : {}),
 });
 
 export const toolDeclarationsOf = (tools: AgentTools) =>

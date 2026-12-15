@@ -7,6 +7,7 @@ export const ToolDefinitionSchema = Schema.Struct({
   name: Schema.String,
   description: Schema.String,
   inputSchema: Schema.Record(Schema.String, Schema.Unknown),
+  deferred: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export type ToolDefinition = typeof ToolDefinitionSchema.Type;
@@ -24,6 +25,7 @@ export const toolDefinitionsOf = (tools: AgentTools) =>
           name,
           description: agentTool.description,
           inputSchema: { ...(await agentTool.inputJsonSchema()) },
+          ...(agentTool.deferred === true ? { deferred: true as const } : {}),
         })
       )
     )

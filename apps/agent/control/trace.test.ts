@@ -33,4 +33,39 @@ describe("renderTrace", () => {
       "    run_script\n      script reads: search_web x1, read_page x3"
     );
   });
+
+  it("shows each load of a Deferred tool with how it was found, and each call of a Deferred tool", () => {
+    const rendered = renderTrace({
+      sequence: 621,
+      recordedAt: "2026-12-15T10:00:00.000Z",
+      eventId: "event-2",
+      task: "reply",
+      result: "ok",
+      steps: [
+        {
+          step: 1,
+          toolCalls: [
+            {
+              name: "load_tools",
+              failed: false,
+              loadedTools: [
+                { tool: "quiet_hours", by: "name" },
+                { tool: "change_schedule", by: "group" },
+              ],
+              noMatchCount: 1,
+            },
+          ],
+        },
+        {
+          step: 2,
+          toolCalls: [{ name: "quiet_hours", deferred: true, failed: false }],
+        },
+      ],
+    });
+
+    expect(rendered).toContain(
+      "    load_tools\n      loaded quiet_hours by name\n      loaded change_schedule by group\n      words with no match: 1"
+    );
+    expect(rendered).toContain("    quiet_hours (Deferred tool)");
+  });
 });

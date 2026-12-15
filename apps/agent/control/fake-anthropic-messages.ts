@@ -15,10 +15,18 @@ const ToolUseBlockSchema = Schema.Struct({
   input: Schema.Unknown,
 });
 
+const ToolReferenceBlockSchema = Schema.Struct({
+  type: Schema.Literal("tool_reference"),
+  tool_name: Schema.String,
+});
+
 const ToolResultBlockSchema = Schema.Struct({
   type: Schema.Literal("tool_result"),
   tool_use_id: Schema.String,
-  content: Schema.Union([Schema.String, Schema.Array(TextBlockSchema)]),
+  content: Schema.Union([
+    Schema.String,
+    Schema.Array(Schema.Union([TextBlockSchema, ToolReferenceBlockSchema])),
+  ]),
 });
 
 const OtherBlockSchema = Schema.Struct({ type: Schema.String });
@@ -37,8 +45,14 @@ const ContentSchema = Schema.Union([
   Schema.Array(ContentBlockSchema),
 ]);
 
+const RequestToolSchema = Schema.Struct({
+  name: Schema.String,
+  defer_loading: Schema.optionalKey(Schema.Boolean),
+});
+
 export const AnthropicMessagesBodySchema = Schema.Struct({
   model: Schema.String,
+  tools: Schema.optionalKey(Schema.Array(RequestToolSchema)),
   system: Schema.optionalKey(ContentSchema),
   messages: Schema.Array(
     Schema.Struct({ role: Schema.String, content: ContentSchema })
@@ -60,6 +74,53 @@ export const anthropicTextOf = (content: typeof ContentSchema.Type) =>
         .map((block) => block.text)
         .join("");
 
+export const fakeToolReferenceText = (toolName: string) =>
+  `[Loaded definition of ${toolName}]`;
+
+export const anthropicToolResultTextOf = (
+  content: (typeof ToolResultBlockSchema.Type)["content"]
+) =>
+  typeof content === "string"
+    ? content
+    : content
+        .map((block) =>
+          block.type === "text"
+            ? block.text
+            : fakeToolReferenceText(block.tool_name)
+        )
+        .join("");
+
+const referencedToolNamesOf = ({
+  messages,
+}: typeof AnthropicMessagesBodySchema.Type) =>
+  messages.flatMap(({ content }) =>
+    typeof content === "string"
+      ? []
+      : content
+          .filter(isToolResult)
+          .flatMap((block) =>
+            typeof block.content === "string"
+              ? []
+              : block.content.flatMap((part) =>
+                  part.type === "tool_reference" ? [part.tool_name] : []
+                )
+          )
+  );
+
+export const toolReferenceProblemOf = (
+  body: typeof AnthropicMessagesBodySchema.Type
+) => {
+  const { tools = [] } = body;
+  if (tools.length > 0 && tools.every((tool) => tool.defer_loading === true)) {
+    return "At least one tool must have defer_loading=false. All tools cannot be deferred.";
+  }
+  const names = new Set(tools.map(({ name }) => name));
+  const missing = referencedToolNamesOf(body).find((name) => !names.has(name));
+  return missing === undefined
+    ? undefined
+    : `Tool reference '${missing}' not found in available tools`;
+};
+
 const chatMessagesOf = ({
   role,
   content,
@@ -69,7 +130,7 @@ const chatMessagesOf = ({
   }
   const toolResults = content.filter(isToolResult).map((block) => ({
     role: "tool",
-    content: anthropicTextOf(block.content),
+    content: anthropicToolResultTextOf(block.content),
   }));
   const texts = content.filter(isText).map((block) => ({
     role,

@@ -12,7 +12,7 @@ Partly superseded: [0072](0072-prompt-origin-and-agent-run-tools.md) changes "A 
 
 Partly superseded: [0077](0077-follow-up-focus.md) changes "Revisit if": the Focus makes the fixed follow-up prompt specific.
 
-Partly superseded: [0115](../0115-core-and-deferred-tools.md) replaces "Compaction reads the token count of the provider": code counts the stored history with an estimate, when [#979](https://github.com/kacperborowieckb/billy/issues/979) is built.
+Partly superseded: [0115](../0115-core-and-deferred-tools.md) replaces "Compaction reads the token count of the provider": code counts the stored history with an estimate ([#979](https://github.com/kacperborowieckb/billy/issues/979)).
 
 Date: 2026-11-24
 

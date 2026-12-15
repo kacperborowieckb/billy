@@ -21,6 +21,7 @@ const AnthropicRouteSchema = Schema.Struct({
   model: ModelIdSchema,
   reasoningEffort: AnthropicEffortSchema,
   prices: ModelPricesSchema,
+  toolReferences: Schema.optionalKey(Schema.Boolean),
 });
 
 const ModelRouteSchema = Schema.Union([
@@ -42,6 +43,9 @@ export const ModelRouteTableSchema = Schema.Struct({
 });
 
 export type ModelRouteTable = typeof ModelRouteTableSchema.Type;
+
+export const supportsToolReferences = (route: ModelRoute) =>
+  route.format === "anthropic" && route.toolReferences !== false;
 
 export const routeOf = (table: ModelRouteTable, task: ModelTask): ModelRoute =>
   table[table.tasks[task]];

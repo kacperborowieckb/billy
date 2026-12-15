@@ -8,7 +8,7 @@ This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034]
 
 [0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value.
 
-[0115](0115-core-and-deferred-tools.md) adds a second cache breakpoint to the `anthropic` format, at the end of the system text, when [#979](https://github.com/kacperborowieckb/billy/issues/979) is built.
+[0115](0115-core-and-deferred-tools.md) adds a second cache breakpoint to the `anthropic` format, at the end of the system text ([#979](https://github.com/kacperborowieckb/billy/issues/979)). It also adds the optional field `toolReferences` to an `anthropic` route ([#982](https://github.com/kacperborowieckb/billy/issues/982)): `false` says that the route has no support for tool references, so Billy sends it each tool definition in full. With no such field, the route has the support. An `openai` route never has it.
 
 ## Decision
 

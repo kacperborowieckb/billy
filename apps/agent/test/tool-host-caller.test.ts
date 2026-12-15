@@ -56,6 +56,7 @@ const gatewayOutsideTheAgent = ModelGateway.layer.pipe(
         model: fakeModel,
         reasoningEffort: "none",
         prices: fakePrices,
+        supportsToolReferences: false,
       }),
     })
   )

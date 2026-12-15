@@ -123,6 +123,9 @@ const sendAgain = async (request: ReplayedRequest) => {
         tool({
           description: definition.description,
           inputSchema: jsonSchema(definition.inputSchema),
+          ...(definition.deferred === true
+            ? { providerOptions: { anthropic: { deferLoading: true } } }
+            : {}),
         }),
       ])
     ),

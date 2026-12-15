@@ -654,6 +654,8 @@
         "It retries with a timeout for each try.",
         "A reply says if it reached the output limit.",
         "It gives the text tokens of its last step when the provider reports thinking tokens apart from them (decision 0067).",
+        "supportsToolReferences says if the route of a Model Task can take deferred tool definitions (an anthropic route, unless it has toolReferences: false).",
+        "A tool with deferred: true then goes with defer_loading, and anthropic-tool-references turns each stored result of load_tools into tool references for the tools that the request defers (decision 0115).",
         "closingObjectOf gives the JSON object that ends the text of a reply, or the text itself when no object ends it, for the decoder of the style writer, the model reviewer, and the Night Review.",
         "It records Usage for each model step in the Personal Agent SQLite, with the time from the Effect clock and the Event id of the request when it has one.",
         "The Usage ledger sums the recorded cost of one Model Task since an instant, and counts a row with no cost from its tokens.",
@@ -1553,6 +1555,22 @@
         "docs/decisions/0114-night-review.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md"
+      ]
+    },
+    {
+      "id": "deferred-tools",
+      "purpose": [
+        "The tools that the main Conversation loads on demand (decision 0115).",
+        "withDeferredTools marks each tool that is not a Core tool as deferred and adds load_tools as the last tool; with no Deferred tool it adds nothing.",
+        "load_tools takes names and finds each one as a tool name, an ability group, or a keyword (tools-to-load, with the same scored search as find_mcp_tools).",
+        "Its result is data that code writes: the loaded tools with how each was found, the Core tools asked for, the number of words with no match, and then the groups. It never holds the words of the model.",
+        "A load is a Read and gives no authority.",
+        "Side Sessions, Job Turns, and a route with no support for tool references do not use it."
+      ],
+      "roots": ["apps/agent/src/deferred-tools"],
+      "docs": [
+        "docs/areas/conversation-and-turns.md",
+        "docs/decisions/0115-core-and-deferred-tools.md"
       ]
     }
   ]

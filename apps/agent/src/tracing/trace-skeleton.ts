@@ -4,6 +4,8 @@ import type { CallClass } from "../approval/call-class.ts";
 import type { TracedValueSource } from "../approval/deciding-values.ts";
 import type { ScriptFailureKind } from "../code-mode/script-failure.ts";
 import type { IntentOutcome } from "../code-mode/script-run-trace.ts";
+import { loadToolsToolName } from "../deferred-tools/load-tools-names.ts";
+import { LoadedToolsSchema } from "../deferred-tools/loaded-tools.ts";
 import {
   callMcpToolToolName,
   findMcpToolsToolName,
@@ -32,6 +34,10 @@ const McpToolOutputSchema = Schema.fromJsonString(
 const decodeMcpToolInput = Schema.decodeUnknownOption(McpToolInputSchema);
 const decodeMcpToolOutput = Schema.decodeUnknownOption(McpToolOutputSchema);
 
+const decodeLoadedTools = Schema.decodeUnknownOption(
+  Schema.fromJsonString(LoadedToolsSchema)
+);
+
 export interface KnownMcpConnection {
   readonly toolNames: ReadonlySet<string>;
   readonly argumentNamesOf: (tool: string) => ReadonlySet<string>;
@@ -39,6 +45,7 @@ export interface KnownMcpConnection {
 
 export interface TraceSkeletonContext {
   readonly offeredToolNames: ReadonlySet<string>;
+  readonly deferredToolNames: ReadonlySet<string>;
   readonly inputFieldsOf: (tool: string) => ReadonlySet<string>;
   readonly connectionOf: (catalogId: string) => KnownMcpConnection | undefined;
   readonly failureKind: FailureKind | undefined;
@@ -187,6 +194,37 @@ const valueSourceFieldsOf = (
         })),
       };
 
+const loadFieldsOf = (context: TraceSkeletonContext, call: TracedToolCall) =>
+  Option.match(decodeLoadedTools(call.output), {
+    onNone: () => ({}),
+    onSome: ({ loaded, noMatchCount }) => ({
+      loadedTools: loaded.map(({ tool, by }) => ({
+        tool: context.offeredToolNames.has(tool) ? tool : "unknown",
+        by,
+      })),
+      ...(noMatchCount === undefined ? {} : { noMatchCount }),
+    }),
+  });
+
+const scriptRunFieldsOf = (
+  context: TraceSkeletonContext,
+  { scriptRun }: TracedToolCall
+) => ({
+  ...(scriptRun?.failureKind === undefined || scriptRun.failureKind === null
+    ? {}
+    : { scriptFailure: scriptRun.failureKind }),
+  ...(scriptRun?.intents === undefined || scriptRun.intents.length === 0
+    ? {}
+    : { intentOutcomes: scriptRun.intents.map(({ outcome }) => outcome) }),
+  ...(scriptRun?.reads === undefined || scriptRun.reads.length === 0
+    ? {}
+    : {
+        scriptReadTools: scriptRun.reads.map(({ tool }) =>
+          context.offeredToolNames.has(tool) ? tool : "unknown"
+        ),
+      }),
+});
+
 const toolCallSkeletonOf =
   (context: TraceSkeletonContext) => (call: TracedToolCall) => {
     const known = context.offeredToolNames.has(call.name);
@@ -194,31 +232,16 @@ const toolCallSkeletonOf =
       call.name === callMcpToolToolName || call.name === findMcpToolsToolName;
     return {
       name: known ? call.name : "unknown",
+      ...(context.deferredToolNames.has(call.name) ? { deferred: true } : {}),
       failed: call.failed,
       ...(call.callClass === undefined ? {} : { callClass: call.callClass }),
       ...(known && isMcpTool ? mcpFieldsOf(context, call) : {}),
+      ...(known && call.name === loadToolsToolName
+        ? loadFieldsOf(context, call)
+        : {}),
       ...(known ? valueSourceFieldsOf(context, call) : {}),
       ...(waitsForApproval(call.output) ? { waitsForApproval: true } : {}),
-      ...(call.scriptRun?.failureKind === undefined ||
-      call.scriptRun.failureKind === null
-        ? {}
-        : { scriptFailure: call.scriptRun.failureKind }),
-      ...(call.scriptRun?.intents === undefined ||
-      call.scriptRun.intents.length === 0
-        ? {}
-        : {
-            intentOutcomes: call.scriptRun.intents.map(
-              ({ outcome }) => outcome
-            ),
-          }),
-      ...(call.scriptRun?.reads === undefined ||
-      call.scriptRun.reads.length === 0
-        ? {}
-        : {
-            scriptReadTools: call.scriptRun.reads.map(({ tool }) =>
-              context.offeredToolNames.has(tool) ? tool : "unknown"
-            ),
-          }),
+      ...scriptRunFieldsOf(context, call),
       ...(call.failed ? failureFieldsOf(context, call) : {}),
     };
   };

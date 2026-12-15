@@ -8,6 +8,7 @@ import {
   fakeMemoryReviewModel,
   fakeModel,
   fakeOutcomeReviewModel,
+  fakeModelRoute,
   fakePrices,
   fakeReviewerModel,
   fakeStyleWriterModel,
@@ -37,5 +38,6 @@ export const fakeModelProvider = Layer.succeed(ModelProvider, {
     model: fakeModelFor(task),
     reasoningEffort: "none",
     prices: fakePrices,
+    supportsToolReferences: fakeModelRoute.supportsToolReferences,
   }),
 });

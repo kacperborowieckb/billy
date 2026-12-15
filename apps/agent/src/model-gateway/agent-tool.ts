@@ -99,6 +99,7 @@ export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, TargetReport {
   readonly description: string;
   readonly ability?: ToolAbility;
+  readonly deferred?: true;
   readonly isUndoable: (input: unknown) => boolean;
   readonly inputJsonSchema: InputJsonSchema;
   readonly grantOf: (input: unknown) => CallGrant | undefined;

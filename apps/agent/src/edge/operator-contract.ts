@@ -7,6 +7,7 @@ import {
   costLimitWindows,
   LimitSettingSchema,
 } from "../cost-limit/cost-limit-setting.ts";
+import { LoadedToolsSchema } from "../deferred-tools/loaded-tools.ts";
 import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
 import {
   failedTurnKinds,
@@ -113,7 +114,10 @@ export const ListNewestTracesRequestSchema = Schema.Struct({
 
 const TracedToolCallSkeletonSchema = Schema.Struct({
   name: Schema.String,
+  deferred: Schema.optionalKey(Schema.Boolean),
   failed: Schema.Boolean,
+  loadedTools: Schema.optionalKey(LoadedToolsSchema.fields.loaded),
+  noMatchCount: Schema.optionalKey(Schema.Int),
   callClass: Schema.optionalKey(Schema.Literals(callClasses)),
   connection: Schema.optionalKey(Schema.String),
   tool: Schema.optionalKey(Schema.String),

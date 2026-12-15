@@ -103,13 +103,21 @@ const renderScriptReads = (scriptReadTools: readonly string[] | undefined) =>
         `      script reads: ${countedInFirstOrder(scriptReadTools).join(", ")}`,
       ];
 
+const renderLoads = ({ loadedTools, noMatchCount }: ToolCallSkeleton) => [
+  ...(loadedTools ?? []).map(({ tool, by }) => `      loaded ${tool} by ${by}`),
+  ...(noMatchCount === undefined
+    ? []
+    : [`      words with no match: ${noMatchCount}`]),
+];
+
 const renderToolCall = (call: ToolCallSkeleton) =>
   [
-    `    ${call.name}${mcpPartOf(call)}${call.callClass === undefined ? "" : ` [class ${call.callClass}]`}${call.failed ? " FAILED" : ""}${call.waitsForApproval === true ? " WAITS FOR APPROVAL" : ""}`,
+    `    ${call.name}${call.deferred === true ? " (Deferred tool)" : ""}${mcpPartOf(call)}${call.callClass === undefined ? "" : ` [class ${call.callClass}]`}${call.failed ? " FAILED" : ""}${call.waitsForApproval === true ? " WAITS FOR APPROVAL" : ""}`,
     ...(call.valueSources ?? []).map(
       ({ argument, role, source }) =>
         `      value ${argument} (${role}): ${source}`
     ),
+    ...renderLoads(call),
     ...renderScriptReads(call.scriptReadTools),
     ...(call.notice === undefined ? [] : [`      notice: ${call.notice}`]),
     ...(call.failure === undefined ? [] : [`      failure: ${call.failure}`]),

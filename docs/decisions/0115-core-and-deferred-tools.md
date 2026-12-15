@@ -6,12 +6,12 @@ Date: 2026-12-15
 
 Issue [#980](https://github.com/kacperborowieckb/billy/issues/980), spec [#978](https://github.com/kacperborowieckb/billy/issues/978). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-This record has no code. Its rules are true in code only when their tickets are built: [#979](https://github.com/kacperborowieckb/billy/issues/979) (the count of Compaction and the cache breakpoint), [#981](https://github.com/kacperborowieckb/billy/issues/981) (the abilities list), [#982](https://github.com/kacperborowieckb/billy/issues/982) (`load_tools`), [#983](https://github.com/kacperborowieckb/billy/issues/983) and [#984](https://github.com/kacperborowieckb/billy/issues/984) (one place for each rule). The current rules are in [Conversation and Turns](../areas/conversation-and-turns.md).
+Built: [#979](https://github.com/kacperborowieckb/billy/issues/979) (the count of Compaction and the cache breakpoint), [#981](https://github.com/kacperborowieckb/billy/issues/981) (the abilities list), and [#982](https://github.com/kacperborowieckb/billy/issues/982) (`load_tools`). Section 4, one place for each rule, is true in code only when [#983](https://github.com/kacperborowieckb/billy/issues/983) and [#984](https://github.com/kacperborowieckb/billy/issues/984) are built. The current rules are in [Conversation and Turns](../areas/conversation-and-turns.md).
 
 It changes these records:
 
 - [0034](archive/0034-architecture-review-changes.md), "Compaction reads the token count of the provider": replaced. The count goes back to the rule of [0033](archive/0033-prompt-and-conversation-architecture.md), the token count of the stored history.
-- [0082](0082-model-route-format.md), the `anthropic` format: each request gets a second cache breakpoint, at the end of the system text.
+- [0082](0082-model-route-format.md), the `anthropic` format: each request gets a second cache breakpoint, at the end of the system text, and a route can say with `toolReferences: false` that it has no support for references.
 
 The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays.
 
@@ -42,27 +42,27 @@ The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays
 ### 1. Core tools and Deferred tools
 
 - **Scope.** Only the main Conversation. The tool sets of Side Sessions and Job Turns do not change.
-- **Core tools (13):** `capture_note`, `search_notes`, `close_open_loop`, `list_open_loops`, `set_schedule`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, `make_proposal`, `react`, `stay_silent`, and `learn_style`. `load_tools` is also always loaded.
+- **Core tools (13):** `capture_note`, `search_notes`, `close_open_loop`, `list_open_loops`, `set_schedule`, `list_schedules`, `search_web`, `find_mcp_tools`, `call_mcp_tool`, `make_proposal`, `react`, `stay_silent`, and `learn_style`. `load_tools` is also always loaded. It is not a Core tool: it exists only to load the others, and it has no line in the abilities list.
 - **Deferred tools:** all others. The choice is one typed property of the tool declaration. A tool with no explicit choice is a Deferred tool, so a new tool does not make the prompt larger by accident.
 - **Fixed bytes.** Each request holds the definition of each Deferred tool, with the same bytes. A load adds, removes, and changes no definition.
 - **Size.** The definitions that are always loaded stay under 10,000 tokens by estimate. A test fails above it.
-- **Routes.** Only a route that supports references defers. Each other route gets every definition in full and no `load_tools`.
+- **Routes.** Only a route that supports references defers. Each other route gets every definition in full and no `load_tools`. The support is a property of the route in `MODEL_ROUTES`: an `anthropic` route has it unless it says `toolReferences: false`, and an `openai` route never has it.
 
 ### 2. The abilities list
 
 - The system text has one list of abilities, and code writes it from the tool declarations. It has one group for each ability, with one line for each tool: the name and a short hint.
-- The list tells the model to load a tool before it says that it cannot do something.
+- The list tells the model to load a tool before it says that it cannot do something. A run with no `load_tools` has no such text.
 - Tools of connected services are not in the list. Their number has no limit, so they stay behind `find_mcp_tools`.
 
 ### 3. `load_tools`
 
 - **Input.** Names of tools or groups. A group name loads each tool of the group.
 - **Fallback.** A word that is not such a name is compared as a keyword with the names, hints, and descriptions, and the best matches load. With no match, the result gives the group names. There is no second search tool.
-- **Result.** Code makes the references, and the provider expands them. No search text leaves for a service.
+- **Result.** Code makes the references, and the provider expands them. No search text leaves for a service. Code stores the result as data: the name of each loaded tool and how it was found, the names of Core tools that were asked for, and the number of words with no match. It never holds the words of the model, because in an `untrusted` Turn they can come from outside text. The Model Gateway makes the references from that data when it sends a request, and only for tools that the request defers, because the provider refuses a request with a reference to a tool that it does not have. A result with no reference left goes as the data.
 - **No new authority.** Its call class is `Read`. A load changes only what the model sees. The gate, the call classes, the Trust Level, the Receipts, and the limits see each call as before.
 - **A call with no load** is handled as any call: code decodes the input and the gate decides.
 - **Intents and actions.** A Script Intent and an action of `make_proposal` can name each tool that they can name today.
-- **History.** A loaded definition stays available while its reference is in the history. The stored form keeps the result as it is, also for an `untrusted` Turn, because it holds only names that code wrote. When a Compaction or a Stub removed the reference, the model loads the tool again.
+- **History.** A loaded definition stays available while its reference is in the history. The stored form keeps the result as it is, also for an `untrusted` Turn, because it holds only names that code wrote. A Compaction is what removes a reference: it removes the Turn of the load. A Stub replaces a load in two cases only. A load that failed is a Stub, and it had no reference. A done load is a Stub above `maxStoredToolResultCharacters` (4,000), and one load of all Deferred tools stays below that; a test holds this. In each case the model loads the tool again.
 - **Restart and reset.** The result is in Turn progress, so a resumed Turn replays it.
 - **Steps.** A load uses one model step of `maxToolSteps`. The limit does not change.
 - **Traces.** The stored tool definitions say which tools were deferred. The Trace skeleton shows each load with the tool names, and if it was by name, by group, by keyword, or with no match.
@@ -122,4 +122,4 @@ The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays
 
 ## Rollback
 
-Treat the route as one with no support for references: each definition is then in the request in full, and there is no `load_tools`. As a consequence, such a route must get the references of old loads in the history as text. [#982](https://github.com/kacperborowieckb/billy/issues/982) builds this.
+Treat the route as one with no support for references: each definition is then in the request in full, and there is no `load_tools`. To do this for an `anthropic` route, set `toolReferences: false` on the route in `MODEL_ROUTES`. The old loads in the history then go as the stored data, in text, with no reference. No stored row changes, so the way back is the same setting.

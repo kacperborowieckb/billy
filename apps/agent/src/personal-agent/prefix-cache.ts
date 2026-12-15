@@ -31,10 +31,11 @@ const toolDefinitionsText = (tools: AgentTools) =>
   toolDeclarationsOf(tools).pipe(
     Effect.map((declarations) =>
       JSON.stringify(
-        declarations.map(({ name, description, inputSchema }) => ({
+        declarations.map(({ name, description, inputSchema, deferred }) => ({
           name,
           description,
           inputSchema,
+          ...(deferred === true ? { deferred } : {}),
         }))
       )
     )
