@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { noTools } from "../../src/model-gateway/agent-tool.ts";
 import { identityNotPickedLine } from "../../src/personal-agent/context-labels.ts";
+import { honestResultsRule } from "../../src/personal-agent/honest-results-rule.ts";
 import { mainConversationInstructions } from "../../src/personal-agent/main-conversation-instructions.ts";
 import {
   approvalReplyRules,
-  honestResultsRule,
   ownerContextBlock,
   systemPrompt,
 } from "../../src/personal-agent/system-prompt.ts";

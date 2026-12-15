@@ -12,9 +12,9 @@ import { Journal } from "../src/journal/journal.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { failureNoticeText } from "../src/personal-agent/delivery.ts";
+import { honestResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { honestResultsRule } from "../src/personal-agent/system-prompt.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {

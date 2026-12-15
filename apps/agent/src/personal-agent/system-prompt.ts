@@ -78,6 +78,7 @@ import {
   turnContextLabel,
 } from "./context-labels.ts";
 import { coreIdentity } from "./core-identity.ts";
+import { honestResultsRule } from "./honest-results-rule.ts";
 import type { OwnerIdentity } from "./owner-identity.ts";
 
 const identitySection = ({ preset, offerDue }: OwnerIdentity) => {
@@ -137,9 +138,6 @@ const abilityRules = (behavior: BehaviorConfig) => [
   `- Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval (${withdrawProposalToolName}), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw a single Approval or a question of a service, and a scheduled or proactive run cannot withdraw.`,
   "You cannot open links, browse, or send email, also not a link from a search result, and you cannot act in other apps except through a connected service. Say so plainly when the Owner asks for one of these.",
 ];
-
-export const honestResultsRule =
-  "Honest results: say that something is done, for example kept, set, changed, closed, undone, or sent, only when a tool result of this Turn says so. When a call failed, was refused, or waits for a tap, say that in plain words, with the reason that its result gives.";
 
 interface SystemPromptParts {
   readonly behavior: BehaviorConfig;

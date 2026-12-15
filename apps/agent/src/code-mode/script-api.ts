@@ -148,9 +148,9 @@ interface Intent {
 type Outcome = { values: Json; intents?: Intent[] } | { noData: NoData };`;
 
 export const runScriptDescription = `Runs a short JavaScript Script once and gives back its exact values. The Script reads a frozen, read-only snapshot of the Owner's records, and reads connected services and the web with api.call.
-- Many reads: make them all with api.call in one Script and return only the values.
+- Many reads: make each read with api.call, and return only the values.
 - A question about each item of a set: get the full set first with a search, list, or query read, then read each item in one Script with api.call and compute the answer in code. A search for the word of the value does not answer such a question. Do not tell the Owner that the service cannot answer it before a Script reads each item.
-- Records: when the query grammar of routines answers the question, use routines op query. When it cannot, run a Script instead of routines op cannot_compute.
+- Records: when the query grammar of routines answers the question, use routines op query. Do not use routines op cannot_compute for a question that a Script can answer.
 - sources: what the Script reads. trackerIds ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. notes: true, fileExtracts: true, and journal: { from?, to? } (a day range; keep it short). The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
 - script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values } or { noData }. It has no network other than api.call, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
 - In a Script with many reads, give api.call the input of your own call of that tool. You can make the search in the Script too, or make it yourself first and pass its URLs or ids to the Script. When you do not know the shape of a call_mcp_tool result, make one call_mcp_tool call yourself first. On needs_owner, make that call yourself so that the Owner can tap, then run the Script again.

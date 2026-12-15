@@ -5,6 +5,7 @@ import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
+import { honestJobResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
@@ -62,11 +63,10 @@ describe("The tool descriptions", () => {
   it("leave the rule for honest results to the system text", async () => {
     const { ownerMessage = {} } = await everyToolSet();
 
-    expect(
-      namesOfToolsWith(ownerMessage, ({ description }) =>
-        honestResultPhrase.test(description)
-      )
-    ).toStrictEqual([]);
+    expect(toolsDescribedWith(ownerMessage, honestResultPhrase)).toStrictEqual(
+      []
+    );
+    expect(jobTurnSystemText).toContain(honestJobResultsRule);
   });
 });
 

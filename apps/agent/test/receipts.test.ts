@@ -15,12 +15,12 @@ import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
+import { honestResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   silenceAfterFailureMessage,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
-import { honestResultsRule } from "../src/personal-agent/system-prompt.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { ownerWithDistantNightReview } from "./distant-night-review.ts";

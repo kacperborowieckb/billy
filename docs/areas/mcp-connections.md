@@ -334,7 +334,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - **Usage.** Each search that code sends writes one Usage row with the task `web_search`, no model id, no tokens, the Event id of the Turn, and the cost `webSearchCostUsd` of the provider (list prices: `exa` $0.007, `linkup` $0.005, `ceramic` $0.00025). A search that the provider answered writes the row: `ok`, `empty`, and `failed` with `invalid_response`. A search that the provider did not answer (`timed_out`, `http_error`, `request_failed`, `binding_unavailable`) writes no row. The [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) counts the row. A Job Turn search counts in the cost of its job.
 - **Records.** Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed`. When the Journal write fails, code logs the error and keeps the outcome.
 - No Journal Entry, Trace, log line, or metric holds the query or the result text. A Trace keeps the call with a removal mark in place of the query, and the provider and the result count in place of the results. Code removes the query from an Approval line in the tail of a Trace.
-- These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). No prompt rule or code check enforces this yet (see Known limits). The reply follows the rules of each reply.
+- These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). The descriptions of `search_web` and `read_page` ask for it. No code check enforces it (see Known limits). The reply follows the rules of each reply.
 
 ## Page read
 
@@ -464,7 +464,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Known limits
 
-- No prompt rule or code check makes a reply that uses a Web Search result name its URL.
+- Only the tool description asks for the URL in a reply that uses a Web Search result. No code check enforces it.
 - A server can change the meaning of a tool with wording only, for example in the description of an argument, and the re-pinned call then runs. The model did not read the new text in that Turn, so the call cannot do more than the same call with the old text, but it can do something else than the Owner expects. The pins and the stop on a changed meaning are the control.
 - The outbound guard checks the host text. It cannot stop a name that resolves to a private address. Treat it as one layer.
 - A person who gets the Owner's signed login URL and posts it within 10 minutes can start a sign-in. The tokens reach the Owner's hub only after that person signs in with their own account.
