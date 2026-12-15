@@ -32,12 +32,12 @@ type RankedSearch<Found, E, R> = (
   alreadyFound: readonly Found[]
 ) => Effect.Effect<readonly Found[], E, R>;
 
-export const allWordsThenAnyWord = <Found, E, R>(
-  { allWords, anyWord }: FtsMatches,
-  limit: number,
-  ranked: RankedSearch<Found, E, R>
-) =>
-  Effect.gen(function* allWordsThenAnyWordEffect() {
+export const allWordsThenAnyWord = Effect.fnUntraced(
+  function* allWordsThenAnyWord<Found, E, R>(
+    { allWords, anyWord }: FtsMatches,
+    limit: number,
+    ranked: RankedSearch<Found, E, R>
+  ) {
     const withAllWords = yield* ranked(allWords, limit, []);
     const placesLeft = limit - withAllWords.length;
     return placesLeft === 0
@@ -46,4 +46,5 @@ export const allWordsThenAnyWord = <Found, E, R>(
           ...withAllWords,
           ...(yield* ranked(anyWord, placesLeft, withAllWords)),
         ];
-  });
+  }
+);

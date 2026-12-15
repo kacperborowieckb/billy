@@ -153,6 +153,27 @@ describe("Recall with keyword search", () => {
     }
   );
 
+  it("adds an untrusted Note with another word ending only after an untrusted Note that has all words", async () => {
+    const ownerId = await addOwner(100_956);
+    await keepNotes(ownerId, [
+      { text: "Projekt Falcon: spotkanie", trustLevel: "untrusted" },
+      { text: "Budżet projektu Falcon", trustLevel: "untrusted" },
+      { text: "Projekt Orion: umowa" },
+    ]);
+
+    const afterUntrusted = await searchOf(ownerId, "projekt Falcon");
+    const afterOwner = await searchOf(ownerId, "projekt Orion");
+
+    expect(afterUntrusted.map((note) => note.text).toSorted()).toEqual([
+      "Budżet projektu Falcon",
+      "Projekt Falcon: spotkanie",
+      "Projekt Orion: umowa",
+    ]);
+    expect(afterOwner.map((note) => note.text)).toEqual([
+      "Projekt Orion: umowa",
+    ]);
+  });
+
   it("finds a Note by its URL and honors the limit", async () => {
     const ownerId = await addOwner(100_386);
     await keepNotes(ownerId, [

@@ -95,13 +95,17 @@ const isUpToPosition = ({ checkedAt, noteId }: NotePosition) =>
     and(eq(notes.lastCheckedAt, checkedAt), lte(notes.noteId, noteId))
   );
 
-const ownerNotesBesides = (noteIds: readonly string[]) =>
-  noteIds.length === 0
-    ? undefined
-    : and(
-        notInArray(notes.noteId, [...noteIds]),
-        eq(notes.trustLevel, "owner")
-      );
+const holdsOnlyOwnerNotes = (found: readonly Note[]) =>
+  found.length > 0 && found.every(({ trustLevel }) => trustLevel === "owner");
+
+const otherNotesWithNoLowerTrust = (found: readonly Note[]) =>
+  and(
+    notInArray(
+      notes.noteId,
+      found.map(({ noteId }) => noteId)
+    ),
+    holdsOnlyOwnerNotes(found) ? eq(notes.trustLevel, "owner") : undefined
+  );
 
 export interface Capture {
   readonly note: Note;
@@ -314,13 +318,13 @@ const makeNotes = (ownerId: OwnerId) =>
       if (matches === undefined) {
         return [];
       }
-      const recalled = yield* byIds(
-        yield* allWordsThenAnyWord(
-          matches,
-          limit,
-          (match, count, noteIds: readonly string[]) =>
-            rankedNoteIds(match, count, ownerNotesBesides(noteIds))
-        )
+      const recalled = yield* allWordsThenAnyWord(
+        matches,
+        limit,
+        (match, count, found: readonly Note[]) =>
+          rankedNoteIds(match, count, otherNotesWithNoLowerTrust(found)).pipe(
+            Effect.flatMap(byIds)
+          )
       );
       return yield* Effect.all(
         recalled.map((note) =>

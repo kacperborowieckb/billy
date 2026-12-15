@@ -1007,6 +1007,7 @@ What the tests prove now:
 - Recall with keyword search (`test/recall-a-note.test.ts`, `test/owner-isolation.test.ts`):
   - `Notes.search` finds a Note by keywords or by its URL, ranks the better match first with bm25, honors the limit, and returns nothing for a query without words.
   - It returns the Notes that have all words of the query first, and then the Notes that have any word, up to the limit. Each query with a Polish word ending of [#990](https://github.com/kacperborowieckb/billy/issues/990) finds both Notes of the topic.
+  - After a full match with only `owner` Notes, only `owner` Notes follow. After an `untrusted` full match, an `untrusted` Note with another word ending follows too.
   - A scripted Recall question whose query shares one word with an unrelated `untrusted` Note gets a result with no marker and no text of that Note, and its Turn stays `owner`.
   - The FTS5 table `notes_fts` stays in step after a write, after an update of the text or URL (SQL triggers), and when a write rolls back.
   - With a scripted fake model, a question calls `search_notes` and the reply uses the result
