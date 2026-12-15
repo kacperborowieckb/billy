@@ -188,13 +188,13 @@ Each ticket of #187 adds the checks of its part and runs `pnpm verify`:
 - **Signal engine**: unit tests for each signal kind with fixed series: threshold, minimum sample, cool-down, Mutes, daily allowance, and the health caps.
 - **Check-in runner**: tests that a `CheckIn` makes no model call, goes through the proactive gate, and applies its conditions.
 - **Forget**: the storage manifest test, and a Forget test that makes a Routine with entries, revisions, answers, signals, and Proposals, then reads each table and Schedule after the Forget.
-- **Cache and tools**: the test that the tool definitions are the same bytes between Turns, and a check that the Owner message tool definitions grow by at most 1,000 tokens.
+- **Cache and tools**: the test that the tool definitions are the same bytes between Turns, and a check that the Owner message tool definitions grow by at most 1,250 tokens (1,000 before [#984](https://github.com/kacperborowieckb/billy/issues/984): the tools are Deferred tools since [0115](0115-core-and-deferred-tools.md), and their description got the rules for coaching).
 - **Real Instance**: control CLI proof of the tracer bullet: setup, Check-in tap, query, correction, pause, and Forget.
 
 ## Revisit if
 
 - The query misses show a question kind that the language cannot answer and that Owners ask often.
-- The Owner message tool definitions grow by more than 1,000 tokens.
+- The Owner message tool definitions grow by more than 1,250 tokens.
 - A Routine member kind other than Tracker, Check-in, target, pinned Metric, or Coaching Level is needed.
 
 ## Rollback

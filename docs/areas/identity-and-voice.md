@@ -120,7 +120,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
   - the Owner asks to drop or change such a rule;
   - the model sees a repeated pattern, for example the Owner answers each joke with a bare "ok".
 - One message with no correction and no request is not a pattern. A "less of this" about the topic or the number of Proactive Messages is a mute, not a style rule ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
-- **Prompt rule.** The model follows the rules at once. It says that it saved, changed, or dropped a rule only when the result says so. When code saved a habit, the model says in one short clause at most what it does differently, and does not repeat the Receipt line.
+- **Prompt rule.** The model follows the rules at once. When code saved a habit, the model says in one short clause at most what it does differently, and does not repeat the Receipt line.
 - **Prompt rule.** When a rule of the source `owner` and a rule of the source `agent` conflict, the model follows the rule of the source `owner`. Code does not detect a conflict.
 - **Prompt rule.** When the Owner asks which rules Billy learned, or why it writes as it does, the model names the rules of the source `agent` apart from the rules of the Owner.
 

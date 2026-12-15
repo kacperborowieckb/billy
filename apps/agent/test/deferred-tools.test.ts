@@ -16,6 +16,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
+import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { everyToolSet } from "./every-tool-set.ts";
@@ -39,7 +40,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 37_882;
+const systemTextCharacterLimit = 33_533;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -158,12 +159,15 @@ beforeEach(() => {
   resetFakes();
 });
 
-const forgetRule = () =>
+const mainSystemText = () =>
   systemPrompt({
     behavior: defaultBehaviorConfig,
     tools: offered,
     instructions: [],
-  })
+  });
+
+const forgetRule = () =>
+  mainSystemText()
     .split("\n")
     .find((line) => line.includes(`then call ${forgetPreviewToolName}`));
 
@@ -233,6 +237,55 @@ describe("The Deferred tools of the main Conversation", () => {
       expect(forgetRule()).toContain(input);
     }
   });
+
+  it("have each input of an add and of a remove of update_profile named in the system text, because the model can call it with no load", async () => {
+    const schema = await offered[updateProfileToolName]?.inputJsonSchema();
+
+    expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
+      "action",
+      "entryId",
+      "kind",
+      "text",
+    ]);
+    expect(mainSystemText()).toContain(
+      `call ${updateProfileToolName} with action add and kind fact, and give as text exactly the words of the Owner.`
+    );
+    expect(mainSystemText()).toContain(
+      `call ${updateProfileToolName} with action remove and the entry id from the Profile as entryId.`
+    );
+  });
+
+  it.each([
+    { tool: "read_file", named: "with its File id as fileId" },
+    {
+      tool: "undo_receipt_item",
+      named:
+        "with the id of the item from the list of changes that can be undone in your context as itemId",
+    },
+    { tool: "undo_receipt_item", named: "with its undoItemId as itemId" },
+    {
+      tool: "undo_receipt_item",
+      named: "the undoItemId of that habit as itemId",
+    },
+    { tool: "read_page", named: "with its URL as url" },
+    { tool: "withdraw_proposal", named: "with its id as pendingApprovalId" },
+    {
+      tool: "cancel_schedule",
+      named: "with its id from list_schedules as scheduleId",
+    },
+  ])(
+    "have each required input of $tool named in the system text, because the model can call it with no load",
+    async ({ tool, named }) => {
+      const schema = await offered[tool]?.inputJsonSchema();
+      const required = Array.isArray(schema?.required) ? schema.required : [];
+
+      expect(required).not.toHaveLength(0);
+      expect(mainSystemText()).toContain(named);
+      for (const input of required) {
+        expect(named).toContain(`as ${input}`);
+      }
+    }
+  );
 
   it("load by name, by group, and by keyword", () => {
     for (const name of deferredNames()) {

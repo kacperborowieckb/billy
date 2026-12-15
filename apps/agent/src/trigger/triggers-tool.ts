@@ -394,7 +394,7 @@ export const triggersTool = (
 - pause {watchId} and stop {watchId}: run at once. A paused watch can resume, a stopped one cannot.
 - resume {watchId}: a paused or ended watch runs again. A watch that code paused shows pausedBecause. After a new connection of its service, resume it. When its check stopped working, use change with a new script, and give read again for a service.
 - change {watchId, label?, when?, sources?, read?, page?, script?, endDay?, act?}: give only what changes. Change the script when the condition changes, and act when what it changes on a match changes.
-- set_up, resume, and change ask the Owner with a card. Nothing new runs before the tap.`,
+- set_up, resume, and change ask the Owner with a card.`,
       inputSchema: TriggersInput,
       callClass: "Read",
       callClassOfInput: callClassOfOperation,

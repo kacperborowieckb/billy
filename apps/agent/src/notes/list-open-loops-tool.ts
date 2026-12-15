@@ -41,7 +41,7 @@ export const listOpenLoopsTool = (
         hint: "List what is open, left to do, or due, with the due ones first.",
         core: true,
       },
-      description: `List the Notes with an open Open Loop: the earliest due first, then the ones with no due date, oldest first. Returns ${openLoopsPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. Closed Open Loops are not listed. An empty list means that nothing is open.`,
+      description: `List the Notes with an open Open Loop: the earliest due first, then the ones with no due date, oldest first. Returns ${openLoopsPerPage} at a time, with the total count and nextOffset: call it again with that offset for the next page, or stop when it is null. Closed Open Loops are not listed. An empty list means that nothing is open. When the Owner asks what is open, what is left to do, or what is due, answer with the due ones first, with their local due time.`,
       inputSchema: ListOpenLoopsInput,
       callClass: "Read",
       failureMessage: openLoopsNotListedMessage,

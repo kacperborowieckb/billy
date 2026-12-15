@@ -160,7 +160,7 @@ export const learnStyleTool = (
       core: true,
     },
     description:
-      "Tell code that the messages of the Owner call for a change of your style rules. It takes no input. Code then reads only the Owner's own messages, writes, changes, or removes the style rules, and returns what changed. Call it only in the reply to a message of the Owner.",
+      "Tell code that the messages of the Owner call for a change of your style rules. It takes no input. Code then reads only the Owner's own messages, writes, changes, or removes the style rules, and returns what changed. Follow the rules at once.",
     inputSchema: effectInputSchema(NoToolInput),
     callClass: "Undoable",
     decidingValues: noDecidingValues,

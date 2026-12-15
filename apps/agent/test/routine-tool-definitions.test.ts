@@ -23,7 +23,7 @@ const ownerId = OwnerIdSchema.make("routine-tool-definitions-owner");
 
 const charactersPerToken = 3;
 
-const maxGrowthTokens = 1000;
+const maxGrowthTokens = 1250;
 
 const burst: Burst = [
   {
@@ -101,7 +101,7 @@ const setUpRoutine = async () =>
   );
 
 describe("the tool definitions of the Owner message Turn with the Routine tools", () => {
-  it("grow by at most 1,000 tokens and stay the same bytes after a Routine is set up", async () => {
+  it("grow by at most 1,250 tokens and stay the same bytes after a Routine is set up", async () => {
     const first = await ownerMessageDefinitions();
     await setUpRoutine();
     const second = await ownerMessageDefinitions();

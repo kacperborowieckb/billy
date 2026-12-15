@@ -56,7 +56,7 @@ export const withdrawProposalTool = (
         hint: "Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval.",
       },
       description:
-        "Withdraw one open Proposal of yours, or an open Batch of calls that waits for the Owner. Its buttons close and its message shows that it was withdrawn, so a later tap runs nothing. Use it after you did what the Owner asked in words in place of a tap, or when the offer no longer fits. It runs nothing and changes no data of the Owner. It cannot withdraw a single Approval or a question of a service.",
+        "Withdraw one open Proposal of yours, or an open Batch of calls that waits for the Owner. Its buttons close and its message shows that it was withdrawn, so a later tap runs nothing. It runs nothing and changes no data of the Owner. It cannot withdraw a single Approval or a question of a service.",
       inputSchema: WithdrawProposalInput,
       failureMessage: withdrawalFailedMessage,
       work: Effect.fnUntraced(function* withdrawEffect({ pendingApprovalId }) {

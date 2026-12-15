@@ -27,7 +27,7 @@ export const SetScheduleInput = Schema.Struct({
     RecurrenceRuleSchema.pipe(
       Schema.annotate({
         description:
-          'For a repeating Schedule: the rule, for example {"_tag":"Weekly","weekdays":["Monday"],"time":"09:00"}, {"_tag":"Daily","time":"08:00"}, or {"_tag":"Monthly","day":"last","time":"18:00"}. The time is the local time of the Owner and stays the same when daylight saving time changes. Leave out localDueTime when you give repeat.',
+          'For a repeating Schedule: the rule, for example {"_tag":"Weekly","weekdays":["Monday"],"time":"09:00"}, {"_tag":"Daily","time":"08:00"}, or {"_tag":"Monthly","day":"last","time":"18:00"}. The time is the local time of the Owner and stays the same when daylight saving time changes or when the Owner moves to a new time zone. Leave out localDueTime when you give repeat.',
       })
     )
   ),
@@ -44,7 +44,7 @@ export const SetScheduleInput = Schema.Struct({
       Schema.check(Schema.isMaxLength(maxOpenLoopIdsPerSchedule)),
       Schema.annotate({
         description:
-          "The ids of the Open Loops (Notes with an Open Loop) that this Schedule is about. Give them for a follow-up that you set yourself: a RunPrompt Schedule before the due date of an Open Loop, or one check on an Open Loop that had no change for about a day. Use ids that list_open_loops, search_notes, or capture_note returned. Leave them out for a Schedule that the Owner asked for.",
+          "The ids of the Open Loops (Notes with an Open Loop) that this Schedule is about. Give them for a follow-up that you set yourself: a RunPrompt Schedule that checks on them. Use ids that list_open_loops, search_notes, or capture_note returned. Leave them out for a Schedule that the Owner asked for.",
       })
     )
   ),
