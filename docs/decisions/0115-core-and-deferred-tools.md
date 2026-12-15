@@ -11,7 +11,7 @@ This record has no code. Its rules are true in code only when their tickets are 
 It changes these records:
 
 - [0034](archive/0034-architecture-review-changes.md), "Compaction reads the token count of the provider": replaced. The count goes back to the rule of [0033](archive/0033-prompt-and-conversation-architecture.md), the token count of the stored history.
-- [0082](0082-model-route-format.md), the `anthropic` format: a request of the main Conversation gets a second cache breakpoint.
+- [0082](0082-model-route-format.md), the `anthropic` format: each request gets a second cache breakpoint, at the end of the system text.
 
 The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays.
 
@@ -33,7 +33,7 @@ The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays
   | 6. New conversation | 3,530 / 77 | 3,530 / 77 |
   | 7. New conversation, the same tools not deferred | 0 / 5,724 | 0 / 5,724 |
 
-  A load keeps the cached prefix (call 2). A loaded tool stays available in the next Turn (call 4). The breakpoint at the end of the system text gives a cache hit with no shared history (call 6). The gateway passes the deferral, because the same request with no deferral is 2,117 tokens larger (calls 6 and 7).
+  A load keeps the cached prefix (call 2). A loaded tool stays available in the next Turn (call 4). On Haiku, call 4 reads only the prefix of call 1 from the cache. The likely reason is not the deferral: Billy removes the thinking of earlier Turns from the history, and only Haiku returned thinking in that Turn. The breakpoint at the end of the system text gives a cache hit with no shared history (call 6). The gateway passes the deferral, because the same request with no deferral is 2,117 tokens larger (calls 6 and 7).
 
 - **Limits of the proof.** It used small test tools and told the model to load first. It does not show that the model picks the right tool of Billy. The Evals of #981 and #982 must show that.
 
@@ -62,10 +62,10 @@ The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays
 - **No new authority.** Its call class is `Read`. A load changes only what the model sees. The gate, the call classes, the Trust Level, the Receipts, and the limits see each call as before.
 - **A call with no load** is handled as any call: code decodes the input and the gate decides.
 - **Intents and actions.** A Script Intent and an action of `make_proposal` can name each tool that they can name today.
-- **History.** A loaded definition stays available while its reference is in the history. The stored form keeps the result as it is, also for an `untrusted` Turn, because it holds only names that code wrote. After a Compaction or a Stub, the model loads the tool again.
+- **History.** A loaded definition stays available while its reference is in the history. The stored form keeps the result as it is, also for an `untrusted` Turn, because it holds only names that code wrote. When a Compaction or a Stub removed the reference, the model loads the tool again.
 - **Restart and reset.** The result is in Turn progress, so a resumed Turn replays it.
 - **Steps.** A load uses one model step of `maxToolSteps`. The limit does not change.
-- **Traces.** The stored tool definitions say which tools were deferred. The Trace skeleton shows each load with the tool names.
+- **Traces.** The stored tool definitions say which tools were deferred. The Trace skeleton shows each load with the tool names, and if it was by name, by group, by keyword, or with no match.
 
 ### 4. One place for each rule
 
@@ -122,4 +122,4 @@ The rule of 0033 that each Turn kind has a fixed tool set with fixed bytes stays
 
 ## Rollback
 
-Declare each tool as a Core tool, or use a route with no support for references: each definition is then in the request in full. A reference in the stored history points to a definition that each request still holds, so old rows stay valid on a route with references. A route with none must get the result of an old load as text.
+Treat the route as one with no support for references: each definition is then in the request in full, and there is no `load_tools`. As a consequence, such a route must get the references of old loads in the history as text. [#982](https://github.com/kacperborowieckb/billy/issues/982) builds this.
