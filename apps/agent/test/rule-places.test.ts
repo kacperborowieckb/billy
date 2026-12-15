@@ -200,6 +200,20 @@ const rulePlaces: readonly RulePlaces[] = [
       ],
     },
   },
+  {
+    group: "answers without text and the first setup",
+    inSystemText: [
+      "call stay_silent instead of writing a reply",
+      "Never call stay_silent when you changed or tried to change something",
+      "A reaction is your usual answer to an acknowledgement",
+      "never when the Owner only gave part of the answer",
+    ],
+    inDescriptions: {
+      stay_silent: ["Code refuses it when the Owner must get an answer"],
+      react: ['"done with the report" can get'],
+      end_onboarding_topic: ["Call it once for each topic"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};
