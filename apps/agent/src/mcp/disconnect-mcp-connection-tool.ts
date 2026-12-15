@@ -73,7 +73,7 @@ export const disconnectMcpConnectionTool = (
         hint: "Disconnect a connected service.",
       },
       description:
-        "Disconnect a connected service (an MCP Connection): the token is revoked at the service where possible, and the tokens and the tool copy are deleted. When this Turn read Untrusted Content, it can wait for the Owner's Approval or be refused.",
+        "Disconnect a connected service (an MCP Connection): the token is revoked at the service where possible, and the tokens and the tool copy are deleted.",
       inputSchema: DisconnectMcpConnectionInput,
       change: changing("disconnect of a service"),
       decidingValues: ({ connection }) =>

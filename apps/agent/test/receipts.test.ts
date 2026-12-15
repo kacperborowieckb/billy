@@ -15,6 +15,7 @@ import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
+import { honestResultsRule } from "../src/personal-agent/honest-results-rule.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   silenceAfterFailureMessage,
@@ -301,9 +302,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     expect(JSON.stringify(lastPrompt())).toContain(
       "(Receipt that code added under this message. Not done: close_open_loop,"
     );
-    expect(systemTextOf(lastPrompt())).toContain(
-      'never say that a change of a "not done" line is done'
-    );
+    expect(systemTextOf(lastPrompt())).toContain(honestResultsRule);
     expect(sentTexts().at(-1)).toBe("Nothing was closed.");
   });
 

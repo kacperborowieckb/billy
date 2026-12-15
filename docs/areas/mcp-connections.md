@@ -122,7 +122,7 @@ A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` c
 - A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `destructive` by itself.
 - A call that code refuses before the server is `Read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
 - The gate then decides by its general rules ([approvals-and-trust.md](approvals-and-trust.md)). A `Blocked` call never runs, and the model gets the reason of the gate.
-- The system text of the main Conversation gives a short form of these rules. It also says when each kind runs. It also gives the destination rule with the bounded read. `test/capabilities.test.ts` reads the text.
+- The system text does not explain these rules to the model. It says what the model sees: a call runs, waits for a tap of the Owner, or is refused, and its result says which. `test/capabilities.test.ts` reads the text.
 
 ## find_mcp_tools
 
@@ -334,7 +334,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - **Usage.** Each search that code sends writes one Usage row with the task `web_search`, no model id, no tokens, the Event id of the Turn, and the cost `webSearchCostUsd` of the provider (list prices: `exa` $0.007, `linkup` $0.005, `ceramic` $0.00025). A search that the provider answered writes the row: `ok`, `empty`, and `failed` with `invalid_response`. A search that the provider did not answer (`timed_out`, `http_error`, `request_failed`, `binding_unavailable`) writes no row. The [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) counts the row. A Job Turn search counts in the cost of its job.
 - **Records.** Each search that code sends appends one `WebSearched` Journal Entry: the Event id, the provider, the status (`ok`, `empty`, or `failed` with a fixed reason), and the result count. A search that finds no binding is `failed`. When the Journal write fails, code logs the error and keeps the outcome.
 - No Journal Entry, Trace, log line, or metric holds the query or the result text. A Trace keeps the call with a removal mark in place of the query, and the provider and the result count in place of the results. Code removes the query from an Approval line in the tail of a Trace.
-- These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). No prompt rule or code check enforces this yet (see Known limits). The reply follows the rules of each reply.
+- These rules cover only records about a search call. A reply that uses a result must name its URL ([0051](../decisions/archive/0051-web-search.md)). The descriptions of `search_web` and `read_page` ask for it. No code check enforces it (see Known limits). The reply follows the rules of each reply.
 
 ## Page read
 
@@ -365,7 +365,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - `connect_mcp_server` (`read`, Owner message Turns only) checks the catalog id, refuses a `ready` Connection, and stores a connect request for the Turn. It changes nothing else.
 - After the reply of the Turn is confirmed, code sends the Connect button as its own message through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/mcp/connect?c=<catalog id>&r=<routing id>`. The app shows a button that opens the same path on its Instance with an app Owner proof token ([Mobile Channel](mobile-channel.md#owner-proof-link-in-the-app)). If the button cannot be sent, code sends a text that asks the Owner to try again.
 - Only a successful call of the tool in the Turn, or a tool result that says that code adds a Reconnect button, makes the button. The button for a Connection in `needs sign-in` says "Reconnect <name>". A request is keyed by Turn and catalog id, so a Turn has each button once.
-- The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case.
+- The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case. The tool is a Deferred tool, so this rule is in the system text and not in the tool description, and it names the input `connection`.
 - **An entry that the Instance has not set up.** An entry with `PreRegisteredClient` is set up only when `MCP_OAUTH_CLIENTS` holds a readable client for its catalog id. `connect_mcp_server` refuses it with "<service> is not set up on this Instance." and stores no connect request. A Connection that exists keeps its line and its state.
 
 ### Owner proof at the Edge
@@ -464,7 +464,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Known limits
 
-- No prompt rule or code check makes a reply that uses a Web Search result name its URL.
+- Only the tool description asks for the URL in a reply that uses a Web Search result. No code check enforces it.
 - A server can change the meaning of a tool with wording only, for example in the description of an argument, and the re-pinned call then runs. The model did not read the new text in that Turn, so the call cannot do more than the same call with the old text, but it can do something else than the Owner expects. The pins and the stop on a changed meaning are the control.
 - The outbound guard checks the host text. It cannot stop a name that resolves to a private address. Treat it as one layer.
 - A person who gets the Owner's signed login URL and posts it within 10 minutes can start a sign-in. The tokens reach the Owner's hub only after that person signs in with their own account.

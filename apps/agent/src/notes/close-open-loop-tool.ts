@@ -125,7 +125,7 @@ export const closeOpenLoopTool = (
         core: true,
       },
       description:
-        "Close the open Open Loop of one Note when the Owner says that it is done, dropped, or replaced. The Note stays. Fails with a message when no Note has the id or the Note has no open Open Loop. Say that it is closed only after it succeeded.",
+        "Close the open Open Loop of one Note when the Owner says that it is done, dropped, or replaced. The Note stays. Fails with a message when no Note has the id or the Note has no open Open Loop.",
       inputSchema: CloseOpenLoopInput,
       failureMessage: closeFailureMessage,
       work: Effect.fnUntraced(function* closeOpenLoopEffect(

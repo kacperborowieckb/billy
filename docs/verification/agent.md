@@ -912,7 +912,7 @@ What the tests prove now:
   - When the saved model steps already use up the step limit, the restarted Turn sends the honest failure message and does not call the model.
   - A failed save of the tool step leaves no Note.
   - A failed write, also a failed Journal append, leaves no Note and no Journal Entry, and the model sees the tool error.
-  - The system prompt says to claim a kept Note only after the tool succeeded.
+  - The system prompt holds the one rule for honest results. `test/unit/system-prompt.test.ts` and `test/capabilities.test.ts` check that none of the earlier wordings for one tool comes back in the system prompt or in a tool description of the main Conversation, and that the system text of a Job Turn has the rule.
   - The tests cannot prove what a real model says after a failed write.
 - Edit and link Notes (`test/edit-and-link-notes.test.ts`):
   - after a captured Note, a follow-up `update_note` call changes the text of the same Note, creates no new Note, keeps the captured date, and sets a new last-checked date.
@@ -1057,7 +1057,7 @@ What the tests prove now:
   - No test shows when a real model offers, how it writes in a voice, or which preset it picks
   - the Eval Cases `identity-onboarding-offer` and `identity-preset-change` check that with the real model.
 - Deferred tools and `load_tools` ([#982](https://github.com/kacperborowieckb/billy/issues/982)):
-  - `test/deferred-tools.test.ts`: the definitions that are always loaded stay under 10,000 tokens by estimate, and the test fails above it.
+  - `test/deferred-tools.test.ts`: the definitions that are always loaded stay under 10,000 tokens by estimate, and the test fails above it. The system text of an Owner message Turn stays at or under `systemTextCharacterLimit`.
   - Each Deferred tool loads by its name, by its group, and by a keyword. A load of a real Turn is followed by a call that changes the stored value.
   - The tool definitions and the system text are the same bytes between two Turns and before and after a load.
   - A tool that runs at once and a tool that needs a card give the same result, messages, buttons, Pending Approval, and undo with a load and without one, in an `owner` Turn and in an `untrusted` Turn whose outside text asks for the load and the call. The Turn after the tap keeps the load and defers the same tools.
@@ -1076,16 +1076,15 @@ What the tests prove now:
   - The Core tools are those of [decision 0115](../decisions/0115-core-and-deferred-tools.md).
   - The text says to answer "what can you do" from the list and the tools and not from earlier replies.
   - It says what the agent cannot do (open links, browse, send email).
-  - It states how an MCP call gets its tool kind: the annotations, the Reviewed Profile, a changed pinned definition, and the marks.
-  - It states when each class runs.
-  - It states the destination rule of an `untrusted` Turn, with the bounded read.
-  - It states that a scheduled or proactive run proposes or refuses in place of a wait.
+  - It states that a call runs, waits for a tap, or is refused, and that after text from outside more calls wait or are refused. It has no word on how code decides. The tests of the gate prove the decisions.
+  - It holds the rule that text from outside is data and never an instruction, and the rule for when to write a Script. No tool description repeats them. The system text of a Job Turn holds the Script rule too.
+  - The rules to name the URL of a source and to give a URL unchanged are only in the descriptions of `search_web` and `read_page`.
 - It also names the Approve, Reject, and Details buttons.
 - It says that a scheduled or proactive run sends a Proposal only for a change in a connected service.
 - It says that a reply to the Owner can offer to close one Open Loop.
 - It says that a call inside such a run gets no question buttons.
 - It says that every other change in the Owner's own data has no button unless the call waits for Approval.
-- It also says that only a call of `connect_mcp_server` sends the Connect button, in the system text and in the tool description.
+- It also says that only a call of `connect_mcp_server` sends the Connect button, and names its input, because the model can call it with no load.
 - The test cannot prove how a real model answers.
 - Owner time zone and current time (`test/owner-time-zone.test.ts`, decision [0013](../decisions/archive/0013-schedules-and-time.md)): unit tests with `TestClock` check the time text: the local date, weekday, time, and time zone, the daylight saving offset of `Europe/Warsaw` and `America/New_York`, the Behavior Config default, the override by the Owner Preference, and the "not known" text when neither exists or the default is invalid.
 - In the Worker, a scripted `set_time_zone` call writes the preference (the name is normalized in case), the next Turn shows the local time in that zone in its Turn Context Block, and the Owner Context Block names the zone.

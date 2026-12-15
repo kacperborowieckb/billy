@@ -2,7 +2,7 @@ import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 
 const offeredChangeRule =
-  "Never ask the Owner to type yes when a button can do the work. Never say that an offered change is done.";
+  "Never ask the Owner to type yes when a button can do the work.";
 
 export const mainConversationProposalInstructions = [
   "When the Owner asks for a change, do it with its own tool.",
