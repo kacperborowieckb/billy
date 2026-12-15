@@ -117,6 +117,24 @@ const rulePlaces: readonly RulePlaces[] = [
       cancel_schedule: ["A cancel runs at once, also after text from outside"],
     },
   },
+  {
+    group: "Routines",
+    inSystemText: [
+      "with no message of yours",
+      "use change_routine for both, and for a weekly target",
+      "Give no advice about calories, medicine, or pain",
+      "For technique tips and plans, use web search",
+    ],
+    inDescriptions: {
+      change_routine: [
+        "set the dayMeaning of the Tracker",
+        "coaching {level?, mute?, unmute?} sets the Coaching Level",
+        "A weekly target is change target {perWeek, field?}",
+        "Raise a target at most 10% a step",
+      ],
+      routines: ["Never compute numbers yourself"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};
