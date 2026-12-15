@@ -21,7 +21,7 @@ export const staySilentTool = outcomeTool({
     core: true,
   },
   description:
-    "End the Turn without sending anything. Code refuses it when the Owner must get an answer. Then answer with a text, or with a reaction only when a change succeeded and the Owner asked no question.",
+    "End the Turn without sending anything. Code refuses it when the Owner must get an answer.",
   inputSchema: effectInputSchema(NoToolInput),
 });
 

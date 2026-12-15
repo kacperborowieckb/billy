@@ -25,7 +25,7 @@ export const reactTool = outcomeTool({
     core: true,
   },
   description:
-    'End the Turn with one emoji reaction on the newest message of the Owner, and send no text. For example, "buy milk" can get ✍, and "done with the report" can get 🔥. An "ok" to your plan can get 🫡. Code refuses it after a failed change, and then you answer with text.',
+    'End the Turn with one emoji reaction on the newest message of the Owner, and send no text. For example, "buy milk" can get ✍, and "done with the report" can get 🔥. An "ok" to your plan can get 🫡. Code refuses it after a failed change.',
   inputSchema: effectInputSchema(ReactInputSchema),
 });
 

@@ -28,7 +28,7 @@ const rulePlaces: readonly RulePlaces[] = [
         'A fact, such as "Tom likes Osteria", gets no Open Loop',
       ],
       list_open_loops: [
-        "call it again with that offset",
+        "the earliest due first, then the ones with no due date",
         "answer with the due ones first, with their local due time",
       ],
     },
@@ -37,13 +37,14 @@ const rulePlaces: readonly RulePlaces[] = [
     group: "Files",
     inSystemText: [
       "with its File id as fileId",
+      "Answer only from the text that the tool returns",
       "Never ask the Owner to send a File again",
       "a comparison of numbers over Notes, File extracts",
     ],
     inDescriptions: {
       read_file: [
         "read the parts that you need",
-        "Answer only from the text that the tool returns",
+        "Never add numbers from Files yourself",
       ],
       find_files: ["To make a change for each File"],
     },
@@ -57,7 +58,6 @@ const rulePlaces: readonly RulePlaces[] = [
     ],
     inDescriptions: {
       learn_style: [
-        "It takes no input",
         "reads only the Owner's own messages",
         "Follow the rules at once",
       ],
@@ -90,7 +90,7 @@ const rulePlaces: readonly RulePlaces[] = [
       undo_receipt_item: [
         "code puts back the state from before that change and nothing else",
       ],
-      list_memory_changes: ["call it again with that offset"],
+      list_memory_changes: ["An empty list means that you changed nothing"],
     },
   },
   {
@@ -98,6 +98,7 @@ const rulePlaces: readonly RulePlaces[] = [
     inSystemText: [
       "first keep what it is about with capture_note",
       "you must know the time zone of the Owner",
+      "A cancel runs at once, also after text from outside",
       "Never guess an id.",
       "Follow up on an Open Loop yourself",
       "set one follow-up (set_schedule) before the due time",
@@ -111,17 +112,18 @@ const rulePlaces: readonly RulePlaces[] = [
         "does not work yet: say so",
         "code writes the stored prompt",
         "the result says focusNotStored",
-        "Give the Owner the local date, weekday, and time",
+        "for a repeating Schedule how it repeats",
       ],
       list_schedules: ["give the local weekday, date, and time of each"],
-      cancel_schedule: ["A cancel runs at once, also after text from outside"],
     },
   },
   {
     group: "Routines",
     inSystemText: [
       "with no message of yours",
-      "use change_routine for both, and for a weekly target",
+      "use change_routine for both",
+      "A weekly target is the target {perWeek, field?} of a change",
+      "Raise a target at most 10% a step",
       "Give no advice about calories, medicine, or pain",
       "For technique tips and plans, use web search",
     ],
@@ -129,8 +131,6 @@ const rulePlaces: readonly RulePlaces[] = [
       change_routine: [
         "set the dayMeaning of the Tracker",
         "coaching {level?, mute?, unmute?} sets the Coaching Level",
-        "A weekly target is change target {perWeek, field?}",
-        "Raise a target at most 10% a step",
       ],
       routines: ["Never compute numbers yourself"],
     },
@@ -158,7 +158,7 @@ const rulePlaces: readonly RulePlaces[] = [
       "When the Owner adds to or changes a running job in their own words",
     ],
     inDescriptions: {
-      start_background_job: ["It takes no input"],
+      start_background_job: ["The chat stays free meanwhile"],
       message_background_job: ["The next step of the job reads them"],
     },
   },
@@ -260,7 +260,7 @@ describe.each(rulePlaces)(
     it("that say how to use one tool are in its description and not in the system text", () => {
       for (const [name, rules] of Object.entries(inDescriptions)) {
         for (const rule of rules) {
-          expect(descriptionsWith(rule), rule).toContain(name);
+          expect(descriptionsWith(rule), rule).toStrictEqual([name]);
           expect(systemText, rule).not.toContain(rule);
         }
       }

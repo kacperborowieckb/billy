@@ -47,7 +47,7 @@ export const readFileTool = (
         group: "Files",
         hint: "Read the text that code read from a File.",
       },
-      description: `Read the text that code read from one File of the Owner at intake. A short text comes at once. For a long text, the first call returns the number of parts and no text, and each later call returns the part that you ask for: read the parts that you need. Answer only from the text that the tool returns. A File with no text says why in extractState.`,
+      description: `Read the text that code read from one File of the Owner at intake. A short text comes at once. For a long text, the first call returns the number of parts and no text, and each later call returns the part that you ask for: read the parts that you need. A File with no text says why in extractState. Never add numbers from Files yourself.`,
       inputSchema: ReadFileInput,
       callClass: "Read",
       failureMessage: fileNotReadMessage,
