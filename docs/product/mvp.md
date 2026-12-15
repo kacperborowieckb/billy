@@ -10,7 +10,7 @@ After a short onboarding, Billy writes first. It sends a daily plan, keeps remin
 
 The MVP proves one thing: an Owner can mostly forget about Billy, and Billy still makes the Owner's day simpler, because it comes to them first and it is right.
 
-The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is Routines (habits, logs, and goals) and invites.
+The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is invites.
 
 The MVP limits scope, not quality (vision principle 11). Each part in scope is built in its long-term form. "Out of scope" means "not built yet", not "built in a simpler form".
 
@@ -24,7 +24,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 6. **Reminder.** At the set time, Billy sends the Reminder.
 7. **Brief.** Each morning, outside Quiet Hours, Billy sends a short plan for the day: the events of the day from a connected calendar and the events that overlap, due items, open items, the Check-ins of the day, and what it suggests next.
 8. **Proactive follow-up.** Billy sets its own Schedules. It follows up on an item that stopped about a day later and merges small items into one message. It keeps to the Budget.
-9. **Routine.** Not built yet ([#187](https://github.com/kacperborowieckb/billy/issues/187), design in [0094](../decisions/0094-routines-trackers-and-coaching.md)). The Owner says "help me read 20 minutes a day" or "log my gym sessions", or Billy offers a Routine from the Owner's goals. A Routine that is only for the Owner starts at once with a Receipt line, and the Owner can undo it in words. Billy sends Check-ins with buttons from code, logs entries from a tap or from the Owner's words, and answers questions such as "best bench this year" with numbers that the query engine computes. Fields can change at any time. Billy notices records and trends and offers the next step as a Proposal. A new kind of habit, log, or goal needs no code change.
+9. **Routine.** The ticket is [#187](https://github.com/kacperborowieckb/billy/issues/187) and the design is [0094](../decisions/0094-routines-trackers-and-coaching.md). The Owner says "help me read 20 minutes a day" or "log my gym sessions", or Billy offers a Routine from the Owner's goals. A Routine that is only for the Owner starts at once with a Receipt line, and the Owner can undo it in words. Billy sends Check-ins with buttons from code, logs entries from a tap or from the Owner's words, and answers questions such as "best bench this year" with numbers that the query engine computes. Fields can change at any time. Billy notices records and trends and offers the next step as a Proposal. A new kind of habit, log, or goal needs no code change.
 10. **Plan.** No spec yet ([#563](https://github.com/kacperborowieckb/billy/issues/563)). The Owner asks "plan my week", or Billy offers it on its own. Billy uses the goals, the calendar, open items, and Routines, and offers the plan as a Proposal. Nothing changes before a tap.
 11. **Less of this.** The Owner replies "less of this" to a Proactive Message. Billy saves a Mute and records the Outcome.
 12. **Approval.** The Owner forwards a message from another person and asks for a change that the Owner cannot undo, for example to send an answer through a connected service. Billy shows what it will do, with Approve and Reject buttons, and runs the exact call only after the Owner approves. The rules are in [approvals and trust](../areas/approvals-and-trust.md).
@@ -81,7 +81,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - MCP servers that the Owner adds by URL ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
 - More autonomy than the current rules of the gate.
 - Background Jobs, code mode, the browser, and a computer for each Owner ([vision, Direction](vision.md#direction-after-the-mvp)). Code mode is decided ([#192](https://github.com/kacperborowieckb/billy/issues/192), [decision 0107](../decisions/0107-code-mode-and-read-only-compute.md)) and is not a condition of the MVP: its slice 1 gives exact answers to the questions that the query language of a Routine cannot answer.
-- Files, voice memos, and photos are not a condition of the MVP. Their intake is decided ([#653](https://github.com/kacperborowieckb/billy/issues/653), [decision 0106](../decisions/0106-file-intake.md)) and not built yet.
+- Files, voice memos, and photos are not a condition of the MVP. Their intake is decided ([#653](https://github.com/kacperborowieckb/billy/issues/653), [decision 0106](../decisions/0106-file-intake.md)).
 - Scheduled self-reflection. Traces are recorded so it can come later.
 
 ## Success criteria
