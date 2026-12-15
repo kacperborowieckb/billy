@@ -109,9 +109,15 @@ export const request = Command.make(
       ),
       Flag.atLeast(0)
     ),
+    inputTokens: Flag.Int("input-tokens").pipe(
+      Flag.withDescription(
+        "The input tokens that the fake model reports for each Turn call, as if the system text and the tool definitions were that large. It prints the Compaction calls. This number never starts a Compaction."
+      ),
+      Flag.optional
+    ),
     historyTokens: Flag.Int("history-tokens").pipe(
       Flag.withDescription(
-        "The input tokens that the fake model reports for each Turn call. Above compactionHistoryTokenLimit (30000), the Turn after the first starts a Compaction after its Delivery, and the command waits for the Compaction call and prints it. It needs at least two messages and no --burst."
+        "First send one long message of this estimated size, so the stored history is that large. Above compactionHistoryTokenLimit (30000), the next message starts a Compaction after its Delivery, and the command waits for the Compaction call and prints it. Use it with no --burst."
       ),
       Flag.optional
     ),
@@ -170,6 +176,7 @@ export const request = Command.make(
     expireApprovals,
     remoteBrowser,
     costLimit,
+    inputTokens,
     historyTokens,
     summaryTokens,
     modelRequest,
@@ -179,6 +186,7 @@ export const request = Command.make(
     failures: showFailures,
   }) =>
     requestReply({
+      inputTokens: Option.getOrUndefined(inputTokens),
       historyTokens: Option.getOrUndefined(historyTokens),
       summaryTokens: Option.getOrUndefined(summaryTokens),
       modelRequest,

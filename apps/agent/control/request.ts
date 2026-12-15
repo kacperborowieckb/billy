@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
-import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { DeliveryOfOwnerMessage } from "../src/edge/operator-contract.ts";
 import {
   secondTestMcpCatalogId,
@@ -15,7 +14,11 @@ import {
 import { approveNewestRequest } from "./approve-request.ts";
 import type { ApproveRequest } from "./approve-request.ts";
 import { fileReadLines } from "./attached-file.ts";
-import { compactionCallsOf, waitForCompaction } from "./compaction-wait.ts";
+import {
+  compactionCallsOf,
+  compactionIsExpected,
+  waitForCompaction,
+} from "./compaction-wait.ts";
 import { setDailyCostLimit } from "./cost-limit.ts";
 import { partitionByDelivery, settledDelivery } from "./delivery.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
@@ -27,6 +30,7 @@ import { waitForLaterReply } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
+import { withLongChatFirst } from "./long-chat.ts";
 import { messageGroups } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
@@ -139,6 +143,7 @@ export const requestReply = ({
   forwardFirst = false,
   replyToPreviousReply = false,
   reviewAnswers = [],
+  inputTokens,
   historyTokens,
   summaryTokens,
   metrics = false,
@@ -164,6 +169,7 @@ export const requestReply = ({
   readonly forwardFirst?: boolean;
   readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
+  readonly inputTokens?: number | undefined;
   readonly historyTokens?: number | undefined;
   readonly summaryTokens?: number | undefined;
   readonly metrics?: boolean;
@@ -171,7 +177,7 @@ export const requestReply = ({
   Effect.gen(function* requestReplyEffect() {
     const fakes = yield* startLocalFakes({
       reviewAnswers,
-      historyTokens,
+      inputTokens,
       summaryTokens,
     });
     const metricSink = metrics ? yield* startOperatorMetricSink() : undefined;
@@ -228,10 +234,12 @@ export const requestReply = ({
     let replyParts: readonly string[] = [];
     let previousReplyMessageId: number | undefined;
     const unprompted: FakeTelegramMessage[] = [];
-    const groups = messageGroups({ messages, burst, forward, forwardFirst });
-    const compactionExpected =
-      historyTokens !== undefined &&
-      historyTokens > defaultBehaviorConfig.compactionHistoryTokenLimit;
+    const groups = messageGroups({
+      messages: withLongChatFirst(messages, historyTokens),
+      burst,
+      forward,
+      forwardFirst,
+    });
     for (const [groupIndex, unrepliedGroup] of groups.entries()) {
       const group = yield* groupToSend({
         group: unrepliedGroup,
@@ -266,7 +274,7 @@ export const requestReply = ({
         messageId: newest.messageId,
         timeout: replyTimeout,
       });
-      if (compactionExpected && groupIndex > 0) {
+      if (compactionIsExpected(historyTokens, groupIndex)) {
         lines.push(
           ...(yield* waitForCompaction(fakes.modelCalls, compactionCallsBefore))
         );
@@ -313,10 +321,7 @@ export const requestReply = ({
       );
     }
     lines.push(
-      ...historyLines({
-        calls: fakes.modelCalls(),
-        compaction: historyTokens !== undefined,
-      }),
+      ...historyLines(fakes.modelCalls(), [inputTokens, historyTokens]),
       ...(yield* ownerReportLines({
         failures,
         traces: false,

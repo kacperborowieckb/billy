@@ -27,6 +27,7 @@ import {
   tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { messageOfTokens } from "./message-of-tokens.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const traceRow = (eventId: string, record: string) =>
@@ -60,7 +61,7 @@ const seedFalcon = async (userId: number) => {
 const previewWithLaterSteps =
   (
     laterSteps: readonly { readonly say: string }[],
-    replyUsage: { readonly inputTokens?: number } = {}
+    ownerMessage = "Forget project Falcon"
   ) =>
   async (userId: number, ownerId: string, falcon: string) => {
     const sentBefore = fakeTelegram.sent.length;
@@ -69,11 +70,11 @@ const previewWithLaterSteps =
         callTool: forgetPreviewToolName,
         input: { noteIds: [falcon], profileEntryIds: ["entry-1"] },
       },
-      { say: "Tap Approve to delete it.", ...replyUsage },
+      { say: "Tap Approve to delete it." },
       ...laterSteps,
     ]);
     await telegramWebhook(
-      textUpdate({ fromUserId: userId, text: "Forget project Falcon" })
+      textUpdate({ fromUserId: userId, text: ownerMessage })
     );
     await waitForReplies(sentBefore + 2);
     const [approval] = await rowsOf<{
@@ -92,13 +93,14 @@ const previewWithLaterSteps =
 const previewAndGetApproval = previewWithLaterSteps([]);
 
 const chatBelowTheCompactionLimit = async (userId: number) => {
-  scriptModel([
-    { say: "First answer", inputTokens: 2000 },
-    { say: "Second answer", inputTokens: 20_000 },
-  ]);
-  await telegramWebhook(textUpdate({ fromUserId: userId, text: "first" }));
+  scriptModel([{ say: "First answer" }, { say: "Second answer" }]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: messageOfTokens("first", 14_000) })
+  );
   await waitForReplies(1);
-  await telegramWebhook(textUpdate({ fromUserId: userId, text: "second" }));
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: messageOfTokens("second", 14_000) })
+  );
   await waitForReplies(2);
 };
 
@@ -129,7 +131,7 @@ describe("the Forget executor", () => {
     await chatBelowTheCompactionLimit(300_009);
     const approval = await previewWithLaterSteps(
       [{ say: `The Owner asked to forget the Note ${falcon}.` }],
-      { inputTokens: 31_000 }
+      messageOfTokens("Forget project Falcon", 3000)
     )(300_009, ownerId, falcon);
     await waitForCompaction(ownerId);
 

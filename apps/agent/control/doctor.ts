@@ -5,6 +5,11 @@ import { Option, Schema } from "effect";
 import { unstable_getVarsForDev, unstable_readConfig } from "wrangler";
 
 import { webSearchProviders } from "../src/personal-agent/storage-values.ts";
+import {
+  compactionRateFinding,
+  compactionRateWindowHours,
+} from "./compaction-rate.ts";
+import type { CompactionRateResult } from "./compaction-rate.ts";
 import { frictionCountsLines, frictionCountsWeeks } from "./friction-counts.ts";
 import type { FrictionCountsResult } from "./friction-counts.ts";
 import { hitRateFindings } from "./hit-rate.ts";
@@ -19,6 +24,7 @@ export interface Diagnosis {
   readonly configuration: readonly Finding[];
   readonly secrets: readonly Finding[];
   readonly hitRate?: HitRateResult;
+  readonly compactionRate?: CompactionRateResult;
   readonly frictionCounts?: FrictionCountsResult;
 }
 
@@ -175,12 +181,18 @@ export const diagnose = (configPath: string): Diagnosis => {
 const hitRateFindingsOf = (diagnosis: Diagnosis) =>
   diagnosis.hitRate === undefined ? [] : hitRateFindings(diagnosis.hitRate);
 
+const compactionRateFindingsOf = ({ compactionRate }: Diagnosis) =>
+  compactionRate === undefined || compactionRate._tag === "NotConfigured"
+    ? []
+    : [compactionRateFinding(compactionRate)];
+
 export const isHealthy = (diagnosis: Diagnosis) =>
   diagnosis.frictionCounts?._tag !== "Unreadable" &&
   [
     ...diagnosis.configuration,
     ...diagnosis.secrets,
     ...hitRateFindingsOf(diagnosis),
+    ...compactionRateFindingsOf(diagnosis),
   ].every((candidate) => candidate.ok);
 
 const renderFinding = (candidate: Finding) =>
@@ -198,6 +210,18 @@ const renderHitRate = (diagnosis: Diagnosis) => {
     ...(diagnosis.hitRate._tag === "NotConfigured"
       ? [metricNotReadLine]
       : hitRateFindingsOf(diagnosis).map(renderFinding)),
+  ];
+};
+
+const renderCompactionRate = (diagnosis: Diagnosis) => {
+  if (diagnosis.compactionRate === undefined) {
+    return [];
+  }
+  return [
+    `Compactions for chat Turns (Operator metric, last ${compactionRateWindowHours} hours)`,
+    ...(diagnosis.compactionRate._tag === "NotConfigured"
+      ? [metricNotReadLine]
+      : compactionRateFindingsOf(diagnosis).map(renderFinding)),
   ];
 };
 
@@ -220,6 +244,7 @@ export const renderDiagnosis = (diagnosis: Diagnosis) =>
     "Required secrets for local dev (.dev.vars, or .env and the shell environment)",
     ...diagnosis.secrets.map(renderFinding),
     ...renderHitRate(diagnosis),
+    ...renderCompactionRate(diagnosis),
     ...renderFrictionCounts(diagnosis),
     isHealthy(diagnosis) ? "Result: healthy" : "Result: problems found",
   ].join("\n");

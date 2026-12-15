@@ -4,13 +4,9 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
-import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { burstWaitOf } from "./burst-wait.ts";
-import {
-  compactionBlockOf,
-  historyTokensOverLimit,
-} from "./compaction-block.ts";
+import { compactionBlockOf } from "./compaction-block.ts";
 import type { CompactionBlock } from "./compaction-block.ts";
 import { compactionInstructions } from "./compaction-instructions.ts";
 import { compactionInput, summaryMessage } from "./compaction-prompt.ts";
@@ -147,22 +143,9 @@ const summaryAttempts = Effect.fnUntraced(function* summaryAttempts(
 export const compactWhenOverLimit = Effect.fnUntraced(
   function* compactWhenOverLimit(ownerId: OwnerId, behavior: BehaviorConfig) {
     const conversation = yield* Conversation;
-    const ledger = yield* UsageLedger;
     const inbox = yield* Inbox;
-    const steps = yield* ledger.stepsAfterEvent(
-      "reply",
-      yield* conversation.summaryEventId
-    );
-    const historyTokens = historyTokensOverLimit(steps, behavior);
-    if (Option.isNone(historyTokens)) {
-      return "NotNeeded" satisfies CompactionResult;
-    }
     const block = compactionBlockOf(
-      {
-        rows: yield* conversation.uncompactedRows,
-        stepsSinceSummary: steps,
-        historyTokens: historyTokens.value,
-      },
+      yield* conversation.uncompactedRows,
       behavior
     );
     if (Option.isNone(block)) {

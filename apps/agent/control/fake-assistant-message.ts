@@ -90,6 +90,7 @@ import {
   fakeWebSearchMessage,
   fakeWebSearchPrefix,
 } from "./fake-web-search.ts";
+import { isLongChatMessage, longChatReply } from "./long-chat.ts";
 import {
   fakeCalendarMessage,
   isFakeCalendarMessage,
@@ -151,6 +152,13 @@ const fakeProactiveTurnMessage = (
     ? fakeFollowUpRun(prompt, toolResult)
     : fakeBriefMessage(systemText, toolResult);
 
+const fakeEchoMessage = (ownerText: string) => ({
+  role: "assistant",
+  content: isLongChatMessage(ownerText)
+    ? longChatReply
+    : `${fakeReplyPrefix}${ownerText}`,
+});
+
 const fakeStyleRuleOrEchoMessage = (
   ownerText: string,
   toolResult: string | undefined,
@@ -159,7 +167,7 @@ const fakeStyleRuleOrEchoMessage = (
   const request = withoutBurstLabel(ownerText);
   return isFakeStyleRuleMessage(request)
     ? fakeStyleRuleMessage(request, toolResult, systemText)
-    : { role: "assistant", content: `${fakeReplyPrefix}${ownerText}` };
+    : fakeEchoMessage(ownerText);
 };
 
 const isFakePreferenceMessage = (ownerText: string) =>

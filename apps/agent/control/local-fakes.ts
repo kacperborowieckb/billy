@@ -103,7 +103,7 @@ const sendUnavailable = (response: ServerResponse) =>
 export interface LocalFakesOptions {
   readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
   readonly reviewAnswers?: readonly ReviewAnswer[];
-  readonly historyTokens?: number | undefined;
+  readonly inputTokens?: number | undefined;
   readonly summaryTokens?: number | undefined;
 }
 
@@ -111,11 +111,11 @@ const defaultUsage: FakeModelUsage = { inputTokens: 20, outputTokens: 5 };
 
 const usageOf = (
   purpose: FakeModelPurpose,
-  { historyTokens, summaryTokens }: LocalFakesOptions
+  { inputTokens, summaryTokens }: LocalFakesOptions
 ): FakeModelUsage => ({
   inputTokens:
     purpose === "turn"
-      ? (historyTokens ?? defaultUsage.inputTokens)
+      ? (inputTokens ?? defaultUsage.inputTokens)
       : defaultUsage.inputTokens,
   outputTokens:
     purpose === "compaction"

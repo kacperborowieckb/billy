@@ -48,7 +48,6 @@ const gatewayOutsideTheAgent = ModelGateway.layer.pipe(
       costSpentUsd: () => Effect.succeed(0),
       ownerCostSpentUsd: () => Effect.succeed(0),
       eventPrefixCostUsd: () => Effect.succeed(0),
-      stepsAfterEvent: () => Effect.succeed([]),
     })
   ),
   Layer.provide(

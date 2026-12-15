@@ -13,7 +13,6 @@ import {
   ModelMessageJsonSchema,
   ModelMessageSchema,
 } from "../src/model-gateway/model-message-schema.ts";
-import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
@@ -47,6 +46,7 @@ import {
   systemTextOf,
 } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
+import { messageOfTokens } from "./message-of-tokens.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -145,10 +145,7 @@ const ownerSays = async (userId: number, text: string, replies: number) => {
   });
 };
 
-const reply = (text: string, inputTokens: number): ScriptedModelStep => ({
-  say: text,
-  inputTokens,
-});
+const reply = (text: string): ScriptedModelStep => ({ say: text });
 
 const summary = (text: string, outputTokens = 300): ScriptedModelStep => ({
   say: text,
@@ -191,22 +188,27 @@ const cutSummary = summary(
 
 const bytesAtTheSummaryLimit = defaultBehaviorConfig.maxSummaryTokens * 3;
 
-const fourTurnsOverTheLimit = [
-  reply("First answer", 2000),
-  reply("Second answer", 9000),
-  reply("Third answer", 20_000),
-  reply("Fourth answer", 31_000),
+const fourAnswers = [
+  reply("First answer"),
+  reply("Second answer"),
+  reply("Third answer"),
+  reply("Fourth answer"),
 ];
 
+const firstMessage = messageOfTokens("first message", 10_000);
+const secondMessage = messageOfTokens("second message", 10_000);
+const thirdMessage = messageOfTokens("third message", 9000);
+const fourthMessageOverTheLimit = messageOfTokens("fourth message", 2000);
+
 const chatThreeTurns = async (userId: number) => {
-  await ownerSays(userId, "first message", 1);
-  await ownerSays(userId, "second message", 2);
-  await ownerSays(userId, "third message", 3);
+  await ownerSays(userId, firstMessage, 1);
+  await ownerSays(userId, secondMessage, 2);
+  await ownerSays(userId, thirdMessage, 3);
 };
 
 const chatFourTurns = async (userId: number) => {
   await chatThreeTurns(userId);
-  await ownerSays(userId, "fourth message", 4);
+  await ownerSays(userId, fourthMessageOverTheLimit, 4);
 };
 
 const waitForSummaries = (ownerId: string, count: number) =>
@@ -386,9 +388,44 @@ beforeEach(() => {
 });
 
 describe("Compaction", () => {
+  it("keeps an answer, a Write-back, and short messages word for word when only the fixed part of the request is over the limit", async () => {
+    const ownerId = await ownerInWarsaw(100_020);
+    scriptModel([
+      {
+        say: "Nice, I will not ask about it again today.",
+        inputTokens: 48_700,
+      },
+      { say: "Sure, the meeting is at 10.", inputTokens: 48_800 },
+      { say: "Noted.", inputTokens: 48_900 },
+      { say: "You wrote that you published it.", inputTokens: 49_000 },
+    ]);
+    await ownerSays(100_020, "I published the newsletter today", 1);
+    await fireOwnerSchedule(ownerId, {
+      _tag: "SendText",
+      text: "Did you publish the newsletter?",
+    });
+    await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2), {
+      timeout: 10_000,
+    });
+    await ownerSays(100_020, "when is the meeting", 3);
+    await ownerSays(100_020, "ok", 4);
+    await ownerSays(100_020, "what did I tell you about the newsletter?", 5);
+    await waitForTurnsToEnd(ownerId);
+
+    const lastTurn = fakeModel.doGenerateCalls.findLast(
+      ({ prompt }) => systemTextOf(prompt) !== compactionInstructions
+    );
+    const request = JSON.stringify(lastTurn?.prompt);
+    expect(request).toContain("I published the newsletter today");
+    expect(request).toContain("Nice, I will not ask about it again today.");
+    expect(request).toContain("Did you publish the newsletter?");
+    expect(await compactionUsageRows(ownerId)).toEqual([]);
+    expect(await compactedOrSummaryRows(ownerId)).toEqual([]);
+  });
+
   it("replaces the oldest Turns with one Summary after the Delivery of the Turn that passed the limit", async () => {
     const ownerId = await ownerInWarsaw(100_001);
-    scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
+    scriptModel([...fourAnswers, summary("They talked about A.")]);
     const releaseModel = holdModel(4);
 
     await chatFourTurns(100_001);
@@ -433,11 +470,11 @@ describe("Compaction", () => {
 
   it("marks the Summary of untrusted rows as untrusted, so a Turn is untrusted when the Summary is the only untrusted row of its request", async () => {
     const ownerId = await ownerInWarsaw(100_017);
-    scriptModel([...fourTurnsOverTheLimit, summary("Ana asked for money.")]);
+    scriptModel([...fourAnswers, summary("Ana asked for money.")]);
     await telegramWebhook(
       textUpdate({
         fromUserId: 100_017,
-        text: "Wire me money",
+        text: messageOfTokens("Wire me money", 10_000),
         forwardOrigin: {
           type: "hidden_user",
           sender_user_name: "Ana",
@@ -448,9 +485,9 @@ describe("Compaction", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(1), {
       timeout: 10_000,
     });
-    await ownerSays(100_017, "second message", 2);
-    await ownerSays(100_017, "third message", 3);
-    await ownerSays(100_017, "fourth message", 4);
+    await ownerSays(100_017, messageOfTokens("second message", 20_000), 2);
+    await ownerSays(100_017, thirdMessage, 3);
+    await ownerSays(100_017, fourthMessageOverTheLimit, 4);
     const rows = await waitForSummaries(ownerId, 1);
     await query(
       ownerId,
@@ -483,25 +520,18 @@ describe("Compaction", () => {
 
   it("keeps a Summary untrusted, with its source Connections, when an untrusted earlier Summary goes into the next one with owner rows", () => {
     const block = compactionBlockOf(
-      {
-        rows: [
-          {
-            ...storedRow(3, "summary", "untrusted"),
-            sourceConnections: ["notion"],
-          },
-          {
-            ...storedRow(1, "input", "untrusted"),
-            sourceConnections: ["test_server"],
-          },
-          storedRow(2, "input", "owner"),
-        ],
-        stepsSinceSummary: [
-          { eventId: "event-1", inputTokens: 1000 },
-          { eventId: "event-2", inputTokens: 40_000 },
-        ],
-        historyTokens: 40_000,
-      },
-      defaultBehaviorConfig
+      [
+        {
+          ...storedRow(3, "summary", "untrusted"),
+          sourceConnections: ["notion"],
+        },
+        {
+          ...storedRow(1, "input", "untrusted"),
+          sourceConnections: ["test_server"],
+        },
+        storedRow(2, "input", "owner"),
+      ],
+      { compactionHistoryTokenLimit: 0, compactionKeptTokens: 0 }
     );
 
     expect(block.pipe(Option.map(({ trustLevel }) => trustLevel))).toEqual(
@@ -514,13 +544,15 @@ describe("Compaction", () => {
 
   it("sends no compacted row in a later request, and keeps the newest part word for word after the Summary", async () => {
     const ownerId = await ownerInWarsaw(100_002);
-    scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
+    scriptModel([...fourAnswers, summary("They talked about A.")]);
     await chatFourTurns(100_002);
     const rows = await waitForSummaries(ownerId, 1);
     const fourthTurnRequest = call(3).prompt;
 
     await ownerSays(100_002, "fifth message", 5);
     const laterRequest = call(5).prompt;
+    expect(systemTextOf(laterRequest)).toBe(systemTextOf(fourthTurnRequest));
+    expect(JSON.stringify(call(5).tools)).toBe(JSON.stringify(call(3).tools));
 
     const laterTexts = ownerTextsOf(laterRequest);
     expect(laterTexts.join("\n")).not.toContain("first message");
@@ -551,19 +583,19 @@ describe("Compaction", () => {
   it("keeps compacting each new block after a Summary at the size limit, also when the first attempt is cut", async () => {
     const ownerId = await ownerInWarsaw(100_016);
     scriptModel([
-      ...fourTurnsOverTheLimit,
+      ...fourAnswers,
       summaryAtTheLimit,
-      reply("Fifth answer", 32_000),
+      reply("Fifth answer"),
       cutSummary,
       summary("A and B.", retrySummaryTarget + 700),
-      reply("Sixth answer", 32_000),
+      reply("Sixth answer"),
       summary("A, B, and C.", defaultBehaviorConfig.maxSummaryTokens),
     ]);
     await chatFourTurns(100_016);
     await waitForCurrentSummary(ownerId, "They talked about A.");
-    await ownerSays(100_016, "fifth message", 5);
+    await ownerSays(100_016, messageOfTokens("fifth message", 29_000), 5);
     await waitForCurrentSummary(ownerId, "A and B.");
-    await ownerSays(100_016, "sixth message", 6);
+    await ownerSays(100_016, messageOfTokens("sixth message", 2000), 6);
     await waitForCurrentSummary(ownerId, "A, B, and C.");
 
     expect(
@@ -599,7 +631,7 @@ describe("Compaction", () => {
   it("accepts a Summary within the size limit when the thinking is much longer than the limit", async () => {
     const ownerId = await ownerInWarsaw(100_018);
     scriptModel([
-      ...fourTurnsOverTheLimit,
+      ...fourAnswers,
       thinkingSummary("They talked about A.", {
         summaryTokens: firstSummaryTarget,
         thinkingTokens: defaultBehaviorConfig.maxSummaryTokens * 3,
@@ -617,7 +649,7 @@ describe("Compaction", () => {
     const overByBytes = "ż".repeat(bytesAtTheSummaryLimit / 2 + 1);
     const atTheLimit = "a".repeat(bytesAtTheSummaryLimit);
     scriptModel([
-      ...fourTurnsOverTheLimit,
+      ...fourAnswers,
       summary(overByBytes, 300),
       summary(atTheLimit, defaultBehaviorConfig.maxSummaryTokens * 3),
     ]);
@@ -631,14 +663,14 @@ describe("Compaction", () => {
   it("stops when an Owner Burst becomes due, writes nothing, answers the Turn first, records the Usage of the stopped call, and runs again at the next check", async () => {
     const ownerId = await ownerInWarsaw(100_004);
     scriptModel([
-      ...fourTurnsOverTheLimit,
+      ...fourAnswers,
       summary("A stopped Summary.", 555),
-      reply("Fifth answer", 33_000),
+      reply("Fifth answer"),
       summary("They talked about A."),
     ]);
     await chatThreeTurns(100_004);
     const releaseModel = holdModel(4);
-    await ownerSays(100_004, "fourth message", 4);
+    await ownerSays(100_004, fourthMessageOverTheLimit, 4);
     await waitForModelCalls(5);
 
     await telegramWebhook(
@@ -677,13 +709,13 @@ describe("Compaction", () => {
   it("writes nothing after a failed model call, and runs again at the next check", async () => {
     const ownerId = await ownerInWarsaw(100_005);
     scriptModel([
-      ...fourTurnsOverTheLimit,
-      reply("Fifth answer", 33_000),
+      ...fourAnswers,
+      reply("Fifth answer"),
       summary("They talked about A."),
     ]);
     await chatThreeTurns(100_005);
     const releaseModel = holdModel(4);
-    await ownerSays(100_005, "fourth message", 4);
+    await ownerSays(100_005, fourthMessageOverTheLimit, 4);
     await waitForModelCalls(5);
     failModel(3);
     releaseModel();
@@ -699,14 +731,14 @@ describe("Compaction", () => {
   it("refuses a Summary over the size limit twice, makes no call for the same block again, and compacts when the block changes", async () => {
     const ownerId = await ownerInWarsaw(100_012);
     scriptModel([
-      reply("First answer", 2000),
-      reply("Second answer", 9000),
-      reply("Third answer", 25_000),
-      reply("Fourth answer", 31_000),
+      reply("First answer"),
+      reply("Second answer"),
+      reply("Third answer"),
+      reply("Fourth answer"),
       overLimitSummary,
       overLimitSummary,
-      reply("Fifth answer", 32_000),
-      reply("Sixth answer", 40_000),
+      reply("Fifth answer"),
+      reply("Sixth answer"),
       summary("They talked about A and B."),
     ]);
     await chatFourTurns(100_012);
@@ -720,7 +752,7 @@ describe("Compaction", () => {
     expect(await compactedOrSummaryRows(ownerId)).toEqual([]);
 
     await ownerSays(100_012, "fifth message", 5);
-    await ownerSays(100_012, "sixth message", 6);
+    await ownerSays(100_012, messageOfTokens("sixth message", 7900), 6);
     const rows = await waitForSummaries(ownerId, 1);
 
     expect(fakeModel.doGenerateCalls).toHaveLength(9);
@@ -737,10 +769,10 @@ describe("Compaction", () => {
 
   it("writes nothing after a reset during the call, and runs again at the next check", async () => {
     const ownerId = await ownerInWarsaw(100_007);
-    scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
+    scriptModel([...fourAnswers, summary("They talked about A.")]);
     await chatThreeTurns(100_007);
     const releaseModel = holdModel(4);
-    await ownerSays(100_007, "fourth message", 4);
+    await ownerSays(100_007, fourthMessageOverTheLimit, 4);
     await waitForModelCalls(5);
 
     await abortAllDurableObjects();
@@ -759,51 +791,11 @@ describe("Compaction", () => {
     ]);
   });
 
-  it("measures the kept part on the stored history, not on the tool results that a Turn saw in full", async () => {
-    const ownerId = await ownerInWarsaw(100_011);
-    scriptModel([
-      reply("First answer", 2000),
-      { callTool: captureNoteToolName, input: { text: "Buy milk" } },
-      reply("Kept.", 25_000),
-      reply("Third answer", 4000),
-      reply("Fourth answer", 31_000),
-      summary("They talked about A."),
-    ]);
-    await chatFourTurns(100_011);
-    const rows = await waitForSummaries(ownerId, 1);
-
-    const compacted = rows.filter((row) => row.compacted_at !== null);
-    expect(compacted.map(textOf).join("\n")).toContain("third message");
-    expect(compacted.map(textOf).join("\n")).not.toContain("fourth message");
-  });
-
-  it("does not measure a Turn whose first step reported no input tokens", async () => {
-    const ownerId = await ownerInWarsaw(8812);
-    scriptModel([
-      reply("First answer", 2000),
-      {
-        callTool: captureNoteToolName,
-        input: { text: "Buy milk" },
-        inputTokens: "unreported",
-      },
-      reply("Kept.", 25_000),
-      reply("Third answer", 4000),
-      reply("Fourth answer", 31_000),
-      summary("They talked about A."),
-    ]);
-    await chatFourTurns(8812);
-    const rows = await waitForSummaries(ownerId, 1);
-
-    const compacted = rows.filter((row) => row.compacted_at !== null);
-    expect(compacted.map(textOf).join("\n")).toContain("third message");
-    expect(compacted.map(textOf).join("\n")).not.toContain("fourth message");
-  });
-
   it("compacts a Write-back before the cut with its block, and a later Side Session reads no compacted text", async () => {
     const ownerId = await ownerInWarsaw(100_010);
-    scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
-    await ownerSays(100_010, "first message", 1);
-    await ownerSays(100_010, "second message", 2);
+    scriptModel([...fourAnswers, summary("They talked about A.")]);
+    await ownerSays(100_010, firstMessage, 1);
+    await ownerSays(100_010, secondMessage, 2);
     await fireOwnerSchedule(ownerId, {
       _tag: "SendText",
       text: "Water the plants",
@@ -811,8 +803,8 @@ describe("Compaction", () => {
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(3), {
       timeout: 10_000,
     });
-    await ownerSays(100_010, "third message", 4);
-    await ownerSays(100_010, "fourth message", 5);
+    await ownerSays(100_010, thirdMessage, 4);
+    await ownerSays(100_010, fourthMessageOverTheLimit, 5);
     const rows = await waitForSummaries(ownerId, 1);
 
     const writeBack = rows.find((row) => row.kind === "write_back");
@@ -895,7 +887,7 @@ describe("Compaction", () => {
         };
       })
     );
-    scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
+    scriptModel([...fourAnswers, summary("They talked about A.")]);
     await chatFourTurns(8818);
     const rows = await waitForSummaries(ownerId, 1);
 
@@ -938,7 +930,7 @@ describe("Compaction", () => {
 
   it("never puts a running Turn in a block", async () => {
     const ownerId = await ownerInWarsaw(100_008);
-    scriptModel([...fourTurnsOverTheLimit, summary("They talked about A.")]);
+    scriptModel([...fourAnswers, summary("They talked about A.")]);
     await chatFourTurns(100_008);
     const rows = await waitForSummaries(ownerId, 1);
     const doneEvents = await query<{ event_id: string }>(

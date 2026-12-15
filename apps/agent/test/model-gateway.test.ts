@@ -153,6 +153,7 @@ describe("Model Gateway transport", () => {
           Effect.promise(async () => [
             await generateText({
               model: models.route("reply").model,
+              instructions: "You are Billy.",
               prompt: "Hi",
             }),
             await generateText({
@@ -181,9 +182,13 @@ describe("Model Gateway transport", () => {
       expect(sent.headers.get("cf-aig-skip-cache")).toBe("true");
       expect(sent.headers.has("x-session-affinity")).toBe(true);
     }
-    expect(await request?.json()).toMatchObject({
+    expect(await request?.json()).toEqual({
       model: "anthropic/claude-sonnet-5-5",
       reasoning_effort: "none",
+      messages: [
+        { role: "system", content: "You are Billy." },
+        { role: "user", content: "Hi" },
+      ],
     });
     expect(await judgeRequest?.json()).toMatchObject({
       model: "anthropic/claude-opus-5-5",
@@ -243,7 +248,7 @@ describe("Model Gateway transport", () => {
     }
   });
 
-  it("calls a Claude route in the Anthropic format, with automatic prompt caching for one hour and its effort", async () => {
+  it("calls a Claude route in the Anthropic format, with a cache breakpoint for one hour at the end of the system text and at the end of the request, and its effort", async () => {
     const requests: Request[] = [];
     const recordingFetch = (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(new Request(input, init));
@@ -273,7 +278,11 @@ describe("Model Gateway transport", () => {
       ModelProvider.pipe(
         Effect.flatMap((models) =>
           Effect.promise(() =>
-            generateText({ model: models.route("reply").model, prompt: "Hi" })
+            generateText({
+              model: models.route("reply").model,
+              instructions: "You are Billy.",
+              prompt: "Hi",
+            })
           )
         ),
         Effect.provide(provider)
@@ -297,6 +306,14 @@ describe("Model Gateway transport", () => {
       model: "anthropic/claude-sonnet-5.5",
       max_tokens: anthropicDefaultMaxOutputTokens,
       cache_control: { type: "ephemeral", ttl: "1h" },
+      system: [
+        {
+          type: "text",
+          text: "You are Billy.",
+          cache_control: { type: "ephemeral", ttl: "1h" },
+        },
+      ],
+      messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
       output_config: { effort: "medium" },
     });
     expect(body).not.toHaveProperty("temperature");
@@ -645,7 +662,6 @@ describe("Model Gateway transport", () => {
       costSpentUsd: () => Effect.succeed(0),
       ownerCostSpentUsd: () => Effect.succeed(0),
       eventPrefixCostUsd: () => Effect.succeed(0),
-      stepsAfterEvent: () => Effect.succeed([]),
     });
     const gateway = ModelGateway.layer.pipe(
       Layer.provide(failingLedger),
@@ -691,7 +707,6 @@ const gatewayOver = (provider: Layer.Layer<ModelProvider>) =>
         costSpentUsd: () => Effect.succeed(0),
         ownerCostSpentUsd: () => Effect.succeed(0),
         eventPrefixCostUsd: () => Effect.succeed(0),
-        stepsAfterEvent: () => Effect.succeed([]),
       })
     ),
     Layer.provide(provider)
