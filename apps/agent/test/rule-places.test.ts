@@ -135,6 +135,19 @@ const rulePlaces: readonly RulePlaces[] = [
       routines: ["Never compute numbers yourself"],
     },
   },
+  {
+    group: "watches and Stored Scripts",
+    inSystemText: [
+      "sends one message when it finds something new",
+      "Nothing is watched before the Owner taps Start on the card",
+      "Nothing runs before the Owner taps Start on the card",
+      "A watch of the Owner speaks for itself",
+    ],
+    inDescriptions: {
+      triggers: ["code runs this Stored Script on each new match"],
+      stored_scripts: ["Code refuses any other change at each run"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};

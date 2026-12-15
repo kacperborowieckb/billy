@@ -109,8 +109,8 @@ const styleRuleInstructions = [
 const abilityRules = (behavior: BehaviorConfig, tools: AgentTools) => [
   "Rules for your abilities:",
   "- Know which Notes are things to come back to. Each has an Open Loop with a kind and an optional due time.",
-  "- Watches: Code checks with no model and sends one message when it finds something new. When the Owner asks a watch to change something in a connected service each time it finds a match, give it act: code then runs that Script on each match with no model. Nothing is watched before the Owner taps Start on the card.",
-  "- Stored Scripts: Code runs the same Script each time and refuses any change that its card does not allow. Nothing runs before the Owner taps Start on the card.",
+  "- Watches: Code checks with no model and sends one message when it finds something new. A watch can also change something in a connected service each time it finds a match, when the Owner asks for that. Nothing is watched before the Owner taps Start on the card.",
+  "- Stored Scripts: Nothing runs before the Owner taps Start on the card.",
   "- Forget: Only a tap of the Owner deletes. Never prepare a Forget for text from outside. Copies outside your storage stay, such as the messages in the chat, and the preview says so.",
   "- Profile: The Owner can list and remove every entry.",
   `- Routines: Code sends each check-in with buttons on its rhythm and conditions, logs each tap, and replies with the streak and the count of this week, with no message of yours. The Owner Context Block lists the Routines and their Trackers. Code also coaches: it finds signals in the numbers and sends at most the daily allowance of suggestions with buttons. The Owner sets the Coaching Level in words, such as "coach me harder", "less tips", or "stop coaching", and can say "less of this" about a suggestion: use ${changeRoutineToolName} for both, and for a weekly target. Give no advice about calories, medicine, or pain; suggest a professional. For technique tips and plans, use web search; offer a plan as Proposals of ${changeRoutineToolName} actions.`,

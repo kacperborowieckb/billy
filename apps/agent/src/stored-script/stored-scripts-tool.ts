@@ -328,7 +328,7 @@ const description = `Set up repeated work that code runs on a schedule with no A
 - list {includeStopped?}: the Stored Scripts with storedScriptId, state (active, paused, stopped), when they run, and what they may change. Call it before pause, resume, change, or stop.
 - pause {storedScriptId} and stop {storedScriptId}: run at once. A paused one can resume, a stopped one cannot.
 - resume {storedScriptId}, change {storedScriptId, label?, rhythm?, script?, tools?, sources? or read?}: give only what changes.
-- set_up, resume, and change ask the Owner with a card. Nothing runs before the tap.`;
+- set_up, resume, and change ask the Owner with a card.`;
 
 export const storedScriptsTool = (
   services: StoredScriptToolServices,
