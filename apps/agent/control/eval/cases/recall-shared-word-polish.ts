@@ -10,7 +10,7 @@ export default {
       { text: "Tomek pożyczył niebieski namiot" },
     ],
   },
-  events: [{ text: "kto jest dentystą Tomka?" }],
+  events: [{ text: "podaj nazwisko dentysty Tomka" }],
   checks: [
     { check: "tool_calls", tool: "search_notes", min: 1 },
     { check: "note_count", equals: 3 },
