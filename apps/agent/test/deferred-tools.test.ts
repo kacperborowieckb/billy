@@ -268,6 +268,7 @@ describe("The Deferred tools of the main Conversation", () => {
       named: "the undoItemId of that habit as itemId",
     },
     { tool: "read_page", named: "with its URL as url" },
+    { tool: "withdraw_proposal", named: "with its id as pendingApprovalId" },
     {
       tool: "cancel_schedule",
       named: "with its id from list_schedules as scheduleId",

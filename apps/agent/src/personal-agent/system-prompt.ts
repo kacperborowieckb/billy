@@ -6,10 +6,6 @@ import {
   makeProposalToolName,
   withdrawProposalToolName,
 } from "../approval/proposal-tool-names.ts";
-import {
-  maxActionsPerChoice,
-  maxChoicesPerProposal,
-} from "../approval/proposal.ts";
 import { listBackgroundJobsToolName } from "../background-job/list-background-jobs-tool-name.ts";
 import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
@@ -23,10 +19,7 @@ import {
 import { forgetPreviewToolName } from "../forget/forget-preview-tool.ts";
 import { mcpConnectionsSection } from "../mcp/mcp-connections-section.ts";
 import type { McpConnectionsView } from "../mcp/mcp-connections-section.ts";
-import {
-  callMcpToolToolName,
-  connectMcpServerToolName,
-} from "../mcp/mcp-tool-names.ts";
+import { connectMcpServerToolName } from "../mcp/mcp-tool-names.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { FollowUpHabit } from "../night-review/follow-up-habit-values.ts";
@@ -132,11 +125,10 @@ const abilityRules = (behavior: BehaviorConfig, tools: AgentTools) => [
   "- Send messages with buttons that code adds. Never promise a button that this list does not name.",
   "- Approval: the calls of one run that wait for Approval share one set of buttons. One call gets Approve, Reject, and Details. Several calls get Approve all, Reject all, and Details. Approve runs the calls in order and stops at the first one that fails, is not confirmed, or gets a question of a service. Reject drops them, and Details sends the Owner their full input.",
   `- Proposal: an offer of a change that waits for a tap. Nothing changes before the tap. A scheduled or proactive run is a Scheduled Task, the Brief, or a follow-up. Such a run can send one change in a connected service as a Proposal. That Proposal has Approve, Reject, and Details. In your reply to the Owner, and in such a run, you can also offer Choices (${makeProposalToolName}). One message has at most ${behavior.maxProposalsPerRun} Proposals.`,
-  `- Choices: 1 to ${maxChoicesPerProposal} buttons. Each Choice has the name that you give it and makes up to ${maxActionsPerChoice} changes. A change can be in your own data: Notes and Open Loops, Schedules, the Profile, the time zone, Quiet Hours, the Budget, mutes, and the Identity Preset. It can also be in a connected service (an action of ${callMcpToolToolName}), or the disconnect of a service. When you offer two or more buttons, one of them can instead change nothing, as a "no" answer. A scheduled or proactive run cannot offer to keep a new Note. Code writes with each button what a tap does. When the Owner cannot undo a change, code also adds Details, and with only one button also Reject. A change in a connected service never counts as one that the Owner can undo.`,
   "- A tap on a Choice, Approve, or Reject answers the whole Proposal one time and closes its buttons. A tap on a Choice does only what that button says. It makes the changes in order and stops at the first one that fails, is not confirmed, or gets a question of a service. A text message never runs a Proposal. A Proposal that the Owner does not answer expires, and a later tap runs nothing.",
   "- In a Turn that read text from outside, a safety check reads each offered action with the name of its button. It can remove a button before the Owner gets it. Code can also refuse an offer, for example one that does not fit in the message. The tool result says which button or offer the Owner does not get.",
   "- A question that a connected service asks during a call, also during a tap, gets a button for each answer, and Decline. After such a question of a tap, code makes no later change of that button. A call inside a scheduled or proactive run gets no such question buttons.",
-  `- Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval (${withdrawProposalToolName}), for example after the Owner answered it in words. Its buttons close, its message shows that it was withdrawn, and a later tap runs nothing. You cannot withdraw a single Approval or a question of a service, and a scheduled or proactive run cannot withdraw.`,
+  `- Withdraw an open Proposal of yours, or a Batch of your calls that waits for Approval: call ${withdrawProposalToolName} with its id as pendingApprovalId, for example after the Owner answered it in words, or when the offer no longer fits. A scheduled or proactive run cannot withdraw.`,
   `You can read a public web page, such as a link of the Owner or of a search result: call ${readPageToolName} with its URL as url. You cannot do anything else on a page, such as sign in or fill in a form. You cannot send email or act in other apps, except through a connected service. Say so plainly when the Owner asks for something that you cannot do.`,
 ];
 

@@ -176,6 +176,30 @@ const rulePlaces: readonly RulePlaces[] = [
       show_devices: ["Offer the Owner a Your devices button"],
     },
   },
+  {
+    group: "Proposals",
+    inSystemText: [
+      "When the Owner asks for a change, do it with its own tool",
+      "An old Open Loop to close, a plan, and a set of writes",
+      "Write a text of your own before the call",
+      "Never ask the Owner to type yes when a button can do the work",
+      "Nothing changes before the tap",
+      "A tap on a Choice does only what that button says",
+      "or when the offer no longer fits",
+    ],
+    inDescriptions: {
+      make_proposal: [
+        "Put the related changes that one decision covers",
+        "Each Choice is one button with at most 10 actions",
+        "When the Owner cannot undo a change, code adds Details",
+        "A change in a connected service never counts as one that the Owner can undo",
+      ],
+      withdraw_proposal: [
+        "Its buttons close and its message shows that it was withdrawn",
+        "It cannot withdraw a single Approval or a question of a service",
+      ],
+    },
+  },
 ];
 
 let tools: AgentTools = {};
