@@ -336,7 +336,8 @@ export const undoReceiptItemTool = (
         group: "Undo",
         hint: 'Undo one change when the Owner asks for it in words, such as "undo that".',
       },
-      description: `Undo one change: code puts back the state from before that change and nothing else. Give the id from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${listMemoryChangesToolName} gave. Use it when the Owner asks in words to undo a change, also one that the Owner asked for and that has no Receipt line, for example "undo that". The undo waits for a tap of the Owner. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired.`,
+      description:
+        "Undo one change: code puts back the state from before that change and nothing else. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired.",
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,

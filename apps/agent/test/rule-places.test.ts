@@ -79,6 +79,20 @@ const rulePlaces: readonly RulePlaces[] = [
       ],
     },
   },
+  {
+    group: "Undo and memory changes",
+    inSystemText: [
+      "When the Owner asks in words to undo a change",
+      "An undo waits for the Owner's tap",
+      "When the Owner asks what you changed in your memory",
+    ],
+    inDescriptions: {
+      undo_receipt_item: [
+        "code puts back the state from before that change and nothing else",
+      ],
+      list_memory_changes: ["call it again with that offset"],
+    },
+  },
 ];
 
 let tools: AgentTools = {};

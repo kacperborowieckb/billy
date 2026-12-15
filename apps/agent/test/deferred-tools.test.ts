@@ -255,7 +255,19 @@ describe("The Deferred tools of the main Conversation", () => {
     );
   });
 
-  it.each([{ tool: "read_file", named: "with its File id as fileId" }])(
+  it.each([
+    { tool: "read_file", named: "with its File id as fileId" },
+    {
+      tool: "undo_receipt_item",
+      named:
+        "with the id of the item from the list of changes that can be undone in your context as itemId",
+    },
+    { tool: "undo_receipt_item", named: "with its undoItemId as itemId" },
+    {
+      tool: "undo_receipt_item",
+      named: "the undoItemId of that habit as itemId",
+    },
+  ])(
     "have each required input of $tool named in the system text, because the model can call it with no load",
     async ({ tool, named }) => {
       const schema = await offered[tool]?.inputJsonSchema();
