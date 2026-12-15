@@ -1,4 +1,4 @@
-const estimatedBytesPerToken = 3;
+export const estimatedBytesPerToken = 3;
 const utf8 = new TextEncoder();
 
 export const estimatedTokensOf = (text: string) =>

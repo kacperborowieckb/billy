@@ -1,9 +1,10 @@
+import { estimatedBytesPerToken } from "../src/model-gateway/estimated-tokens.ts";
+
 const longChatPrefix = "long chat: ";
-const bytesPerEstimatedToken = 3;
 const shownLength = 60;
 
 const longChatMessage = (tokens: number) =>
-  longChatPrefix.padEnd(tokens * bytesPerEstimatedToken, "words ");
+  longChatPrefix.padEnd(tokens * estimatedBytesPerToken, "words ");
 
 export const withLongChatFirst = (
   messages: readonly string[],
