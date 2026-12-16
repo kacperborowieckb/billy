@@ -60,6 +60,21 @@ The check reads only what Billy already has. The one question before a Web Searc
 - **Code checks the words.** A wrong skip loses a Reminder with no message. A wrong plain Reminder costs one tap of attention. So each doubt sends the Reminder.
 - **No tools.** With no tool, the check can change nothing and send nothing, whatever the text in its input says.
 
+## Rejected options
+
+- **A model call at the due time.** A slow or failed model would delay the Reminder, or the delivery would need a timer and a second path.
+- **A check with tools or a Web Search.** It could change data or send text to other services, and the Owner did not ask for that. A search for a sensitive goal also needs the question of [#1006](https://github.com/kacperborowieckb/billy/issues/1006).
+- **A skip on the word of the model alone.** Text from an email or a web page could then hide a Reminder.
+- **A skip with a message at the due time, such as "skipped, you did it".** It interrupts the Owner as much as the Reminder itself.
+- **A new text that mixes the Reminder and the help.** The model could change or lose the words of the Owner.
+
+## Revisit if
+
+- The Owner reports a Reminder that was skipped by mistake.
+- The first approved paid Eval shows wrong skips, or help that says nothing useful.
+- The check often ends after the due time, so that 5 minutes are too short.
+- The checks take so much of the Self-started Budget that the Night Review often stops.
+
 ## Known limits
 
 - Code proves that the words are from the Owner. The model decides if they are about this Reminder. The line in the Brief lets the Owner see a wrong skip.
