@@ -19,6 +19,7 @@ import {
   resultFileNameOf,
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
+import { atStep, endedContent } from "./job-rows.ts";
 import { encodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import { jobSteeringStore } from "./job-steering.ts";
@@ -55,15 +56,6 @@ export interface QueuedJobMessage extends JobMessage {
   readonly fileId?: string | null;
 }
 
-const endedContent = { startContext: null, notepad: null } as const;
-
-const atStep = (jobId: string, stepNumber: number) =>
-  and(
-    eq(backgroundJobs.jobId, jobId),
-    eq(backgroundJobs.status, "running"),
-    eq(backgroundJobs.stepsDone, stepNumber - 1)
-  );
-
 const makeBackgroundJobs = (ownerId: OwnerId) =>
   Effect.gen(function* makeBackgroundJobsEffect() {
     const { database } = yield* AgentStorage;
@@ -79,7 +71,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       jobId: string,
       { maxRunningJobs, origin, startEventId, context, trust }: JobStart
     ) {
-      if ((yield* runningJobs.count) >= maxRunningJobs) {
+      if ((yield* runningJobs.countAskedByOwner) >= maxRunningJobs) {
         return yield* new TooManyRunningJobs({ maxRunningJobs });
       }
       yield* database.insert(backgroundJobs).values({
@@ -129,6 +121,9 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       byId(jobId).pipe(
         Effect.map(Option.exists(({ status }) => status === "running"))
       );
+
+    const beginGoalJob = (jobId: string) =>
+      workflows.startOnce({ ownerId, jobId });
 
     const wake = Effect.fnUntraced(function* wake(jobId: string) {
       const job = yield* byId(jobId);
@@ -372,6 +367,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       start,
       byId,
       isRunning,
+      beginGoalJob,
       running: runningJobs.running,
       startedBy: runningJobs.startedBy,
       markStopped: runningJobs.markStopped,

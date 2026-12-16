@@ -117,6 +117,7 @@ describe("the goals report Operator route", () => {
       }))
     ).toStrictEqual([
       { work: "quiet_looks", modelCalls: 1, totalUsd: 0.257 },
+      { work: "goal_jobs", modelCalls: 1, totalUsd: 0.057 },
       { work: "reminder_checks", modelCalls: 1, totalUsd: 0.02 },
       { work: "goal_plans", modelCalls: 1, totalUsd: 0.01 },
       { work: "briefs", modelCalls: 2, totalUsd: 0.19 },
@@ -128,12 +129,12 @@ describe("the goals report Operator route", () => {
       budgetUsd: 0.5,
       daysAtBudget: 1,
       all: {
-        modelCalls: 8,
-        inputTokens: 101_700,
-        cachedInputTokens: 4000,
-        outputTokens: 2010,
-        totalUsd: 0.59,
-        averageUsdPerDay: 0.021071,
+        modelCalls: 9,
+        inputTokens: 106_700,
+        cachedInputTokens: 6000,
+        outputTokens: 2410,
+        totalUsd: 0.647,
+        averageUsdPerDay: 0.023107,
         highestUsdPerDay: 0.5,
       },
     });

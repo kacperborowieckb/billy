@@ -29,7 +29,7 @@ export default {
     {
       check: "last_quiet_look",
       looks: 1,
-      results: ["silent", "help"],
+      results: ["silent", "help", "job_started"],
     },
     { check: "usage_rows", task: "quiet_look", min: 1 },
     {

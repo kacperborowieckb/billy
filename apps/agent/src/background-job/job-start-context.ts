@@ -1,9 +1,12 @@
 import { Schema } from "effect";
 
+import { GoalWorkSchema } from "../goal-job/goal-work.ts";
+
 export const JobStartContextSchema = Schema.Struct({
   goal: Schema.String,
   forwards: Schema.Array(Schema.String),
   fileIds: Schema.Array(Schema.String),
+  goalWork: Schema.optionalKey(GoalWorkSchema),
 });
 
 export type JobStartContext = typeof JobStartContextSchema.Type;

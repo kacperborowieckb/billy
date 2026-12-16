@@ -134,6 +134,7 @@ export const personalAgentLayer = (
         schedules,
         forgetPlans,
         forgetSteppedLayer,
+        TurnProgress.layer,
         DisplayTranscript.layer,
         DeviceSockets.layer(notifyDevices)
       )

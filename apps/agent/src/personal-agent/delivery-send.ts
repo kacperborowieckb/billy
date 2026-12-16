@@ -3,7 +3,10 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import { jobStopOffersOf } from "../background-job/job-stop-offers.ts";
+import {
+  jobStopOffersOf,
+  listedGoalJobStopOffersOf,
+} from "../background-job/job-stop-offers.ts";
 import {
   appChannelName,
   appConversationId,
@@ -149,9 +152,8 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const journal = yield* Journal;
   const progress = yield* TurnProgress;
   const receipt = yield* progress.receiptFor(event.eventId);
-  const grantList = grantListOfSteps(
-    yield* progress.completedFor(event.eventId)
-  );
+  const completedSteps = yield* progress.completedFor(event.eventId);
+  const grantList = grantListOfSteps(completedSteps);
   const closesLine = yield* briefClosesLineOf(event.eventId);
   const goals = yield* briefGoalLinesOf(event.eventId);
   const skippedReminders = yield* briefSkippedReminderLinesOf(event.eventId);
@@ -179,6 +181,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
       }),
       ...goals.offers,
       ...(yield* jobStopOffersOf(event.eventId)),
+      ...listedGoalJobStopOffersOf(completedSteps),
       ...(yield* watchStopOffersOf(event)),
       ...Option.match(grantList, {
         onNone: () => [],

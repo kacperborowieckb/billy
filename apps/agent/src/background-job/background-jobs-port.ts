@@ -2,7 +2,8 @@ import { RpcTarget } from "cloudflare:workers";
 import type { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { failBackgroundJob, tendBackgroundJobs } from "./job-end.ts";
+import { failJob, openTurnOfJob } from "./job-by-origin.ts";
+import { tendBackgroundJobs } from "./job-end.ts";
 import {
   deleteEveryBackgroundJob,
   forgetEveryBackgroundJob,
@@ -10,11 +11,10 @@ import {
 import { keepGoingWaitOf } from "./job-limits.ts";
 import { ownerWaitOf } from "./job-owner-wait.ts";
 import { stopEveryBackgroundJob } from "./job-stop.ts";
-import { openJobTurn } from "./job-turn.ts";
 
 type PortEffect =
-  | ReturnType<typeof openJobTurn>
-  | ReturnType<typeof failBackgroundJob>
+  | ReturnType<typeof openTurnOfJob>
+  | ReturnType<typeof failJob>
   | ReturnType<typeof ownerWaitOf>
   | ReturnType<typeof keepGoingWaitOf>
   | ReturnType<typeof tendBackgroundJobs>
@@ -43,7 +43,7 @@ export class BackgroundJobsPort extends RpcTarget {
 
   openJobTurn(jobId: string, stepNumber: number) {
     return this.host.run(
-      openJobTurn({
+      openTurnOfJob({
         jobId,
         stepNumber,
         behavior: this.host.behavior,
@@ -63,7 +63,7 @@ export class BackgroundJobsPort extends RpcTarget {
   }
 
   async failBackgroundJob(jobId: string) {
-    if (await this.host.run(failBackgroundJob(jobId))) {
+    if (await this.host.run(failJob(jobId))) {
       this.tendSoon();
     }
   }

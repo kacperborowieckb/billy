@@ -1,5 +1,4 @@
 import type { ModelMessage } from "ai";
-import { RpcTarget } from "cloudflare:workers";
 import { Clock, Effect, Option } from "effect";
 
 import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
@@ -15,20 +14,13 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
 import type { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import type { RunHostEffect } from "../model-gateway/ai-sdk-calls.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
-import type { ModelErrorKind } from "../model-gateway/model-error-kind.ts";
-import type { ModelReply } from "../model-gateway/model-gateway.ts";
-import type { ReasoningEffort } from "../model-gateway/model-provider.ts";
-import type { ModelStep } from "../model-gateway/model-step.ts";
 import { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { alwaysAskReview } from "../model-gateway/tool-approval.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
-import type { ToolHostTarget } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
-import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
@@ -60,87 +52,14 @@ import type { JobTurnEnding } from "./job-turn-commit.ts";
 import { jobTurnMessages, jobTurnSystemText } from "./job-turn-context.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
+import { JobTurnTarget } from "./job-turn-target.ts";
+import type {
+  JobTurnOpening,
+  JobTurnRun,
+  JobTurnSession,
+  JobTurnStart,
+} from "./job-turn-target.ts";
 import { jobTurnToolsOf } from "./job-turn-tools.ts";
-
-export interface JobTurnRequest {
-  readonly system: string;
-  readonly messages: readonly ModelMessage[];
-  readonly stepLimit: number;
-  readonly deadlineAtMillis: number;
-}
-
-export type JobTurnFailure =
-  | {
-      readonly kind: "step_limit";
-      readonly modelId: string;
-      readonly reasoningEffort: ReasoningEffort;
-      readonly stepLimit: number;
-      readonly steps: readonly ModelStep[];
-    }
-  | {
-      readonly kind: "model_unavailable";
-      readonly modelId: string;
-      readonly reasoningEffort: ReasoningEffort;
-      readonly errorKind: ModelErrorKind;
-      readonly cause: string;
-      readonly steps: readonly ModelStep[];
-    };
-
-export type JobTurnRun =
-  | {
-      readonly _tag: "Replied";
-      readonly reply: ModelReply;
-      readonly latencyMillis: number;
-    }
-  | {
-      readonly _tag: "Failed";
-      readonly failure: JobTurnFailure;
-      readonly latencyMillis: number;
-    };
-
-export type JobTurnEnd =
-  | { readonly _tag: "Continued" }
-  | { readonly _tag: "WaitsForOwner" }
-  | { readonly _tag: "Finished" }
-  | { readonly _tag: "Ended" }
-  | { readonly _tag: "Failed"; readonly reason: string };
-
-export interface JobTurnSession {
-  readonly recordUsage: (modelId: string, usage: Usage) => Effect.Effect<void>;
-  readonly finish: (run: JobTurnRun) => Effect.Effect<JobTurnEnd>;
-}
-
-export class JobTurnTarget extends RpcTarget {
-  private readonly session: JobTurnSession;
-  private readonly runPromise: RunHostEffect;
-
-  constructor(session: JobTurnSession, runPromise: RunHostEffect) {
-    super();
-    this.session = session;
-    this.runPromise = runPromise;
-  }
-
-  recordUsage(modelId: string, usage: Usage) {
-    return this.runPromise(this.session.recordUsage(modelId, usage));
-  }
-
-  finish(run: JobTurnRun) {
-    return this.runPromise(this.session.finish(run));
-  }
-}
-
-export type JobTurnOpening =
-  | {
-      readonly _tag: "Run";
-      readonly request: JobTurnRequest;
-      readonly toolHost: ToolHostTarget;
-      readonly turn: JobTurnTarget;
-    }
-  | { readonly _tag: "Continued" }
-  | { readonly _tag: "WaitsForOwner" }
-  | { readonly _tag: "Ended" }
-  | { readonly _tag: "CostLimitReached"; readonly resetsAt: string }
-  | { readonly _tag: "JobLimitReached" };
 
 const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {
   if (run._tag === "Replied") {
@@ -251,13 +170,6 @@ const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   sourceConnections: trust.sourceConnections(),
   gotUntrustedFileText: trust.gotUntrustedFileText(),
 });
-
-interface JobTurnStart {
-  readonly jobId: string;
-  readonly stepNumber: number;
-  readonly behavior: BehaviorConfig;
-  readonly onMessageWaits: () => void;
-}
 
 export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   jobId,
@@ -405,6 +317,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   return {
     _tag: "Run",
     request: {
+      task: "background_job",
       system: jobTurnSystemText,
       messages,
       stepLimit: behavior.jobTurnMaxToolSteps,

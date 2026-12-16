@@ -1,21 +1,22 @@
 import type { ModelMessage } from "ai";
-import type { DateTime } from "effect";
 import { Clock, Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
-import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import {
+  chooseGoalJob,
+  mayStartGoalJob,
+  mayStartGoalJobToday,
+} from "../goal-job/choose-goal-job.ts";
+import type { NewGoalJob } from "../goal-job/goal-job-rows.ts";
 import type { GoalPlan, GoalPlanContent } from "../goal-plan/goal-plan.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
-import { normalizeNoteText, unmarkUntrustedContent } from "../notes/note.ts";
+import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
-import type { ScheduleFiredEvent } from "../personal-agent/inbox.ts";
 import { identityWithoutOffer } from "../personal-agent/owner-identity.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
-import { selfStartedReplyOf } from "../personal-agent/self-started-call.ts";
-import type { SelfStartedRequest } from "../personal-agent/self-started-call.ts";
 import { noteIdsOf } from "../personal-agent/tool-steps.ts";
 import { ownerContextOf } from "../personal-agent/turn-session.ts";
 import { targetTitle } from "../receipt/target-label.ts";
@@ -35,6 +36,8 @@ import {
   weighInstructions,
   workInstructions,
 } from "./look-instructions.ts";
+import { askModel, askWithoutTools } from "./look-model.ts";
+import type { QuietLookRun } from "./look-model.ts";
 import { lookNewsOf, planSubjectOf } from "./look-news.ts";
 import type { LookNews, LookSources } from "./look-news.ts";
 import {
@@ -46,27 +49,27 @@ import type { WebSearchAccess } from "./look-request-schema.ts";
 import {
   earlierHelpForModel,
   goalForModel,
+  goalIdOf,
   newsForModel,
 } from "./look-request.ts";
 import { helpsOfGoal, lookSourcesOf } from "./look-sources.ts";
 import { lookToolHost, lookToolsOf } from "./look-tools.ts";
 import type { QuietLookResult } from "./quiet-look-values.ts";
 import type { LookSubject } from "./quiet-looks.ts";
-
-export interface QuietLookRun {
-  readonly behavior: BehaviorConfig;
-  readonly event: ScheduleFiredEvent;
-  readonly timeZone: DateTime.TimeZone.Named;
-}
+import { toldBefore } from "./told-before.ts";
 
 type PlanUpdate = Partial<Pick<GoalPlanContent, "billyCan" | "nextStep">>;
 
 export interface LookOutcome {
-  readonly result: Extract<QuietLookResult, "help" | "nothing_new" | "silent">;
+  readonly result: Extract<
+    QuietLookResult,
+    "help" | "job_started" | "nothing_new" | "silent"
+  >;
   readonly seen: readonly LookSubject[];
   readonly lookedAt?: GoalPlan;
   readonly planUpdate?: PlanUpdate;
   readonly help?: NewGoalHelp;
+  readonly job?: NewGoalJob;
 }
 
 interface PickedGoal {
@@ -74,24 +77,6 @@ interface PickedGoal {
   readonly plan: GoalPlan;
   readonly news: readonly LookNews[];
 }
-
-const askModel = (
-  { behavior, event }: QuietLookRun,
-  request: Omit<SelfStartedRequest, "task">
-) =>
-  selfStartedReplyOf(
-    { behavior, eventId: event.eventId, name: "Quiet Look" },
-    { ...request, task: "quiet_look" }
-  );
-
-const askWithoutTools = (run: QuietLookRun, system: string, request: string) =>
-  askModel(run, {
-    system,
-    messages: [{ role: "user", content: request }],
-    stepLimit: 1,
-  }).pipe(Effect.map(({ text }) => closingObjectOf(text)));
-
-const goalIdOf = (index: number) => `g${index + 1}`;
 
 const newsIdOf = (index: number) => `n${index + 1}`;
 
@@ -171,22 +156,19 @@ const accessOf = (
 const webSearchQuestionOf = ({ goal }: GoalPlan) =>
   `To help with your goal ${targetTitle(goal)}, I want to search the web. I ask this once for this goal. Is that OK?`;
 
-type AnswerWithHelp = Exclude<
-  WorkAnswer,
-  { readonly outcome: "needs_web_search" | "silent" }
->;
-
-const toldBefore = (earlier: readonly GoalHelp[], answer: AnswerWithHelp) => {
-  const told = new Set(
-    earlier.flatMap(({ text, result }) =>
-      [text, ...(result === undefined ? [] : [result])].map(normalizeNoteText)
-    )
-  );
-  return (
-    told.has(normalizeNoteText(answer.text)) ||
-    (answer.outcome === "result" && told.has(normalizeNoteText(answer.result)))
-  );
-};
+const webSearchHelpOf = (
+  { event }: QuietLookRun,
+  plan: GoalPlan,
+  sourceIds: readonly string[]
+): NewGoalHelp => ({
+  goalPlanId: plan.goalPlanId,
+  lookEventId: event.eventId,
+  sourceIds,
+  kind: "web_search",
+  text: webSearchQuestionOf(plan),
+  trustLevel: "owner",
+  urgent: false,
+});
 
 interface WorkDone {
   readonly answer: WorkAnswer;
@@ -197,31 +179,27 @@ interface WorkDone {
 }
 
 const helpOf = (
-  { event }: QuietLookRun,
+  run: QuietLookRun,
   plan: GoalPlan,
   { answer, access, earlier, trustLevel, sourceIds }: WorkDone
 ): NewGoalHelp | undefined => {
-  const common = {
-    goalPlanId: plan.goalPlanId,
-    lookEventId: event.eventId,
-    sourceIds,
-  };
   if (!("text" in answer)) {
     return answer.outcome === "needs_web_search" && access === "ask_first"
-      ? {
-          ...common,
-          kind: "web_search",
-          text: webSearchQuestionOf(plan),
-          trustLevel: "owner",
-          urgent: false,
-        }
+      ? webSearchHelpOf(run, plan, sourceIds)
       : undefined;
   }
-  if (toldBefore(earlier, answer)) {
+  if (
+    toldBefore(earlier, {
+      text: answer.text,
+      ...(answer.outcome === "result" ? { result: answer.result } : {}),
+    })
+  ) {
     return;
   }
   return {
-    ...common,
+    goalPlanId: plan.goalPlanId,
+    lookEventId: run.event.eventId,
+    sourceIds,
     kind: answer.outcome,
     text: unmarkUntrustedContent(answer.text),
     ...(answer.outcome === "result"
@@ -355,6 +333,35 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
   } satisfies LookOutcome;
 });
 
+const startResearch = Effect.fnUntraced(function* startResearch(
+  run: QuietLookRun,
+  services: OwnerMessageToolServices,
+  { sources, news }: Omit<PickedGoal, "plan">
+) {
+  const choice = yield* chooseGoalJob(run, sources, news);
+  if (Option.isNone(choice)) {
+    return Option.none<LookOutcome>();
+  }
+  const { plan, job, news: seen } = choice.value;
+  const rule = yield* webSearchRuleOf(run, services, plan);
+  if (rule === "ask_first") {
+    return Option.some<LookOutcome>({
+      result: "help",
+      seen,
+      lookedAt: plan,
+      help: webSearchHelpOf(run, plan, [plan.goalPlanId]),
+    });
+  }
+  return (yield* mayStartGoalJob(run, rule))
+    ? Option.some<LookOutcome>({
+        result: "job_started",
+        seen,
+        lookedAt: plan,
+        job,
+      })
+    : Option.none<LookOutcome>();
+});
+
 export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
   run: QuietLookRun
 ) {
@@ -364,9 +371,16 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
     run.event.eventId,
     run.timeZone
   );
-  const news = lookNewsOf(sources);
+  const mayStartJob = yield* mayStartGoalJobToday(run, sources);
+  const news = lookNewsOf(sources, { mayStartJob });
   if (news.length === 0) {
     return { result: "nothing_new", seen: [] } satisfies LookOutcome;
+  }
+  const research = mayStartJob
+    ? yield* startResearch(run, services, { sources, news })
+    : Option.none<LookOutcome>();
+  if (Option.isSome(research)) {
+    return research.value;
   }
   const picked = yield* pickGoal(run, sources, news);
   return Option.isNone(picked)

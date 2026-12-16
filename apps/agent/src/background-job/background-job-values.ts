@@ -1,4 +1,4 @@
-export const jobOrigins = ["owner_message"] as const;
+export const jobOrigins = ["owner_message", "goal_plan"] as const;
 
 export type JobOrigin = (typeof jobOrigins)[number];
 

@@ -319,10 +319,12 @@ const makeModelGateway = Effect.gen(function* makeModelGatewayEffect() {
 
   const modelIdOf = (task: ModelTask) => provider.route(task).model.modelId;
 
+  const pricesOf = (task: ModelTask) => provider.route(task).prices;
+
   const supportsToolReferences = (task: ModelTask) =>
     provider.route(task).supportsToolReferences;
 
-  return { generate, modelIdOf, supportsToolReferences };
+  return { generate, modelIdOf, pricesOf, supportsToolReferences };
 });
 
 export class ModelGateway extends Context.Service<

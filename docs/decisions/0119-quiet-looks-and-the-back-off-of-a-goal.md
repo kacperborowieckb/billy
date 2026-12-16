@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-12-16
 
+[0121](0121-goal-job.md) lets a look start one small research job a day in place of its own work. The question of section 5 holds for that job too.
+
 Issue [#1006](https://github.com/kacperborowieckb/billy/issues/1006), spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). The repository owner approved the spec, the cap of $0.50 a day, and the one question before a Web Search about a health, money, or relationship goal on 2026-12-16. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.

@@ -25,6 +25,16 @@ const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {
       catch: (cause) => new JobWorkflowFailed({ action: "start", cause }),
     }).pipe(Effect.map((instance) => instance.id));
 
+  const startOnce = (params: JobWorkflowParams) =>
+    start(params).pipe(
+      Effect.catchTag("JobWorkflowFailed", (failure) =>
+        Effect.tryPromise({
+          try: () => binding().get(params.jobId),
+          catch: () => failure,
+        }).pipe(Effect.map((instance) => instance.id))
+      )
+    );
+
   const deleteInstance = (instanceId: string) =>
     Effect.tryPromise({
       try: () => binding().get(instanceId),
@@ -54,7 +64,7 @@ const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {
       catch: (cause) => new JobWorkflowFailed({ action: "wake", cause }),
     });
 
-  return { start, deleteInstance, wake };
+  return { start, startOnce, deleteInstance, wake };
 };
 
 export class JobWorkflows extends Context.Service<

@@ -1,6 +1,6 @@
 # Goals
 
-The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/goal-plan` and `apps/agent/src/quiet-look`.
+The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job. The code is in `apps/agent/src/goal-plan`, `apps/agent/src/quiet-look`, and `apps/agent/src/goal-job`.
 
 ## The plan
 
@@ -72,7 +72,7 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 
 | Kind | What the Owner sees | Buttons |
 | --- | --- | --- |
-| `result` | One sentence that says what is ready | Show me sends the stored result. Not now |
+| `result` | One sentence that says what is ready | Show me sends the stored result, or Add to calendar. Not now |
 | `question` | One decision that Billy needs | Yes is news for the next look. Not now |
 | `web_search` | The question before the first Web Search | Yes, No |
 | `plan_paused` | The line that says that code paused the plan | None |
@@ -114,9 +114,42 @@ A plan has the field `webSearch`:
 - Code opens the question only when the work call answers `needs_web_search`, and at most once for each goal. An answer counts for that goal only.
 - A change of the goal itself clears the value. An undo does not bring back an earlier yes.
 
+## The Goal Job
+
+A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for a goal with no request of the Owner. `chooseGoalJob` and `openGoalJobTurn` (`goal-job/`) are its two interfaces.
+
+### The start
+
+- **A Quiet Look picks the goal.** Before its usual calls, a look makes one small call with the Model Task `quiet_look`. It picks at most one goal whose next step can move with facts from the web or with a draft, and names the private words of that goal and of its earlier help.
+- **No call when no job can start.** The call runs only when no job started today, the [Self-started Budget](schedules-and-proactivity.md#budgets) has the full `goalJobCostCapUsd` (0.15 USD) left, and an active goal has news that code or the Owner wrote. A goal with `untrusted` notes, with `webSearch` `refused` or `asked`, with help that waits for the Owner, or in its quiet week gets no job.
+- **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) and starts no job.
+- **Once a day.** The look ends as `job_started`. A failed or stopped job counts. A look that starts a job does no other work.
+- **The end of the goal.** A pause, an end, and a Forget of the plan stop its running job in the same transaction. A change of the goal text or of "done when" stops it too, because the answer would be for the old goal.
+
+### What it can do
+
+- **Three tools.** `search_web`, `read_page`, and `finish_goal_job`. Code refuses each other call, with no card.
+- **What it knows.** The goal, its notes, the earlier help of the goal, and the time. It does not get the Profile, the Notes, or a Connection.
+- **Queries.** Code refuses a query with an email address, a phone number, a private word of the goal or of its earlier help, or a long number from the input (`goal-job/private-query-words.ts`). Code cannot see a name that the choice call did not mark, a marked name in another grammatical form, or a name that is only in earlier help from outside text. Only the instructions cover these.
+- **Pages are data.** Text on a page starts no job, changes no plan, and gives no permission.
+
+### The money
+
+- One Job Turn is one model call. Before each call and each read, code compares the cost so far with 0.15 USD (`goal-job/goal-job-money.ts`). It takes the most expensive input price and 2.4 bytes for each token.
+- A read is cut to the size that leaves 3000 output tokens for the answer. When less than 2000 bytes fit, the job gets the instruction to finish with what it has. There is no "Keep going?".
+- One step can pass the limit only when the text has more tokens than the estimate: at 2 bytes for each token, by at most about 0.024 USD.
+- At the [Owner Cost Limit](conversation-and-turns.md) the job ends as failed.
+
+### The result
+
+- `finish_goal_job` has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search and no page of this job gave. After a search or a page read that ran, also one that found nothing, a result needs a source.
+- **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. It is never its own message.
+- **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
+- **The note in the plan** (`research_note`): `nothing_useful`, `retry` after a first failure, and `failed` after a second one. `retry` is news for a look on a later day when a job can start, so a look with no money for a job does not use it up. A result, and a change of the goal or of `nextStep`, clear the note. `goal_plan` with op `list` gives it.
+
 ## The cost
 
-The goal step and the Quiet Looks are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day and stop there. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count. When the work call reaches the Budget and the call that compares the help with earlier help must still run, the look ends with no help, and its news stays for the next look.
+The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job that started goes on to its own limit. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count. When the work call reaches the Budget and the call that compares the help with earlier help must still run, the look ends with no help, and its news stays for the next look.
 
 ## The measure
 
@@ -135,7 +168,7 @@ The goal step and the Quiet Looks are work that Billy starts, so they count towa
 
 ## Forget
 
-`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. A forgotten plan takes its Goal Help, and a forgotten Note takes the help that used it. The rules are in [storage-and-forget.md](storage-and-forget.md).
+`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. A forgotten plan takes its Goal Help and its Goal Jobs, and a forgotten Note takes the help that used it. The rules are in [storage-and-forget.md](storage-and-forget.md).
 
 ## Known limits
 
@@ -151,7 +184,9 @@ The goal step and the Quiet Looks are work that Billy starts, so they count towa
 - A look that starts with outside text cannot search the web and changes no plan. That is a look about a calendar event, an `untrusted` Note, or a Yes under a question with outside text, and each look at a plan with `untrusted` notes.
 - The measure counts the first Owner message after a Proactive Message as an answer, also when it is about something else. The report shows the number of answers next to the requests.
 - A Forget deletes goal messages and Goal Help, so the report no longer counts them, and an answer to a deleted message counts as a request.
-- No real model has run the goal step, the tool, or a Quiet Look. Only the scripted model proves the rules.
+- The choice call for a Goal Job runs in each look with news until a job starts that day, also when it picks no goal.
+- A goal that a look picks for a job gets the job only. The other news of that look stays for the next look.
+- No real model has run the goal step, the tool, a Quiet Look, or a Goal Job. Only the scripted model proves the rules.
 
 ## Why
 

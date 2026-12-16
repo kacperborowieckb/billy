@@ -6,6 +6,7 @@ export const quietLookResults = [
   "nothing_new",
   "silent",
   "help",
+  "job_started",
   "cost_budget",
   "cost_limit",
   "stopped",

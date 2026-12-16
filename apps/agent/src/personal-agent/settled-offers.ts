@@ -8,6 +8,7 @@ import { Channels } from "../channels/channels.ts";
 import {
   goalPlanIdOfStopOfferId,
   grantIdOfOfferId,
+  helpIdOfAddEventOfferId,
   helpIdOfNoOfferId,
   helpIdOfNotNowOfferId,
   helpIdOfShowOfferId,
@@ -116,6 +117,7 @@ const isGoalAnswered = Effect.fnUntraced(function* isGoalAnswered(
 const helpIdOfferedBy = (offerId: string) =>
   Option.firstSomeOf([
     helpIdOfShowOfferId(offerId),
+    helpIdOfAddEventOfferId(offerId),
     helpIdOfYesOfferId(offerId),
     helpIdOfNotNowOfferId(offerId),
     helpIdOfNoOfferId(offerId),
