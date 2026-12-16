@@ -82,7 +82,7 @@ The manifest records the first three as external stores with `forget: keep` and 
 
 ### 7. Out of scope
 
-- Forget-me for the whole account (the Directory item of [architecture](../product/architecture.md)). It needs its own record in the hosted phase.
+- Forget-me for the whole account (the Directory item of [architecture](../product/architecture.md)). Its own record is [0117](0117-removal-and-forget-me-for-the-account.md).
 - A Forget from a proactive Turn, a Scheduled Task Turn, or an `untrusted` Turn.
 - Undo of a Forget, and a trash. The preview is the safety net.
 - The export path itself. The manifest field `export` only makes each store say how it would work.
@@ -119,4 +119,4 @@ No stored format changes in this record. The tickets that follow add a migration
 - A tester or the Owner reports a copy that a Forget left, and the copy had a forgotten id in it. That is a bug in the scan, not in this record.
 - A real Eval shows that the model picks too few or too many Notes for "about X". Then the pick may need a second, narrower step.
 - The cap of the plan is too small in daily use.
-- A hosted phase needs a Forget-me for the account.
+- A hosted phase needs a Forget-me for the account that the Owner starts. [0117](0117-removal-and-forget-me-for-the-account.md) covers the one that the Operator starts.

@@ -10,13 +10,13 @@ After a short onboarding, Billy writes first. It sends a daily plan, keeps remin
 
 The MVP proves one thing: an Owner can mostly forget about Billy, and Billy still makes the Owner's day simpler, because it comes to them first and it is right.
 
-The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is the removal of an invited friend ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)).
+The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)).
 
 The MVP limits scope, not quality (vision principle 11). Each part in scope is built in its long-term form. "Out of scope" means "not built yet", not "built in a simpler form".
 
 ## User journeys
 
-1. **Invite.** Built, except the removal of a friend ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)). The Operator makes a link in the control CLI. The tester opens it in Telegram, taps `Let's go`, and becomes a new Owner with a separate Personal Agent. Registration stays closed to everyone else ([Invites](../areas/invites.md)).
+1. **Invite.** Built. The Operator makes a link in the control CLI. The tester opens it in Telegram, taps `Let's go`, and becomes a new Owner with a separate Personal Agent. The Operator can remove a tester, undo it for 30 days, and after that code deletes the data of the tester. Registration stays closed to everyone else ([Invites](../areas/invites.md)).
 2. **Onboarding.** Built ([#562](https://github.com/kacperborowieckb/billy/issues/562), spec [#566](https://github.com/kacperborowieckb/billy/issues/566)). In the first conversation, Billy asks short questions about the daily rhythm (time zone, wake time, work hours, Quiet Hours, the time of the Brief) and offers its voice. The next Briefs each end with one question: first about the Owner's goals and the habits to start or stop, then about the services to connect. Billy saves the answers in the Profile and in Owner Preferences and sets its first Schedules. After onboarding, Billy runs on its own.
 3. **Capture.** The Owner sends "buy a gift for Ana before Friday" or a link. Billy acknowledges at once, files Notes, links them, and creates a Reminder when the message asks for one.
 4. **Burst.** The Owner sends three messages in five seconds. Billy answers them as one Turn. A later value replaces an earlier one.

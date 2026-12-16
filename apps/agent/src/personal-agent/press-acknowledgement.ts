@@ -1,3 +1,4 @@
+import type { Cause } from "effect";
 import { DateTime, Effect, Option } from "effect";
 
 import { approvalPathLog } from "../approval/approval-log.ts";
@@ -34,3 +35,8 @@ export const acknowledgePressAtOnce = Effect.fnUntraced(
     return true;
   }
 );
+
+export const pressNotAcknowledged = (cause: Cause.Cause<unknown>) =>
+  Effect.logWarning("The press was not acknowledged", cause).pipe(
+    Effect.as(false)
+  );

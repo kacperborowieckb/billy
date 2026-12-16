@@ -1,6 +1,7 @@
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 import { Directory } from "../directory/directory.ts";
+import { deleteRemovedOwners } from "../owner-removal/delete-removed-owners.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { runLogged } from "../tracing/worker-logs.ts";
 import { handleListDevices, handleRevokeDevice } from "./device-management.ts";
@@ -20,6 +21,10 @@ import {
   handleCancelInvite,
   handleListInvites,
 } from "./operator-invite-routes.ts";
+import {
+  handleRemoveFriend,
+  handleUndoRemoval,
+} from "./operator-removal-routes.ts";
 import {
   handleAddMcpConnection,
   handleAddOwner,
@@ -51,6 +56,8 @@ const handlers: Record<
   "POST /operator/invites": handleAddInvite,
   "GET /operator/invites": handleListInvites,
   "POST /operator/invites/cancel": handleCancelInvite,
+  "POST /operator/invites/remove": handleRemoveFriend,
+  "POST /operator/invites/undo-removal": handleUndoRemoval,
   "POST /operator/pairing-codes": handleAddPairingCode,
   "POST /app/pair": handlePairDevice,
   "GET /app/socket": handleDeviceSocket,
@@ -101,6 +108,17 @@ const handleRequest: ExportedHandlerFetchHandler<Env> = (request, env) => {
   );
 };
 
+const handleScheduled: ExportedHandlerScheduledHandler<Env> = (
+  { scheduledTime },
+  env
+) =>
+  runLogged(
+    deleteRemovedOwners(env, DateTime.makeUnsafe(scheduledTime)).pipe(
+      Effect.provide(Directory.layer(env.DIRECTORY))
+    )
+  );
+
 export const edge = {
   fetch: handleRequest,
+  scheduled: handleScheduled,
 } satisfies ExportedHandler<Env>;

@@ -55,3 +55,14 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   yield* (yield* Schedules).rearmWithoutFailing;
   return "Stopped" satisfies JobStop;
 });
+
+export const stopEveryBackgroundJob = Effect.fnUntraced(
+  function* stopEveryBackgroundJob() {
+    const running = yield* (yield* BackgroundJobs).running;
+    yield* Effect.forEach(
+      running,
+      ({ jobId }) => stopBackgroundJob(jobId, crypto.randomUUID()),
+      { discard: true }
+    );
+  }
+);

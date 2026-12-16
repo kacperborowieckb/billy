@@ -12,6 +12,7 @@ import {
 import { valueIn } from "../check-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { ChannelIdentity } from "./channel-identity.ts";
+import { deletionSteps } from "./deletion-steps.ts";
 
 export const ownerStatuses = ["active", "suspended"] as const;
 
@@ -128,6 +129,31 @@ export const invites = sqliteTable(
     check(
       "invites_one_end_check",
       sql`${table.ownerId} IS NULL OR ${table.cancelledAt} IS NULL`
+    ),
+  ]
+);
+
+export const ownerRemovals = sqliteTable(
+  "owner_removals",
+  {
+    ownerId: text("owner_id")
+      .$type<OwnerId>()
+      .primaryKey()
+      .notNull()
+      .references(() => owners.ownerId),
+    removedAt: text("removed_at").notNull(),
+    deleteAt: text("delete_at").notNull(),
+    toldAt: text("told_at"),
+    deletionStartedAt: text("deletion_started_at"),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    lastFailedStep: text("last_failed_step", { enum: deletionSteps }),
+    lastFailedAt: text("last_failed_at"),
+  },
+  (table) => [
+    index("owner_removals_delete_at").on(table.deleteAt),
+    check(
+      "owner_removals_last_failed_step_check",
+      sql`${table.lastFailedStep} IS NULL OR ${valueIn(table.lastFailedStep, deletionSteps)}`
     ),
   ]
 );
