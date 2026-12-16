@@ -9,6 +9,7 @@ import {
 } from "../cost-limit/cost-limit-setting.ts";
 import { LoadedToolsSchema } from "../deferred-tools/loaded-tools.ts";
 import { deletionSteps } from "../directory/deletion-steps.ts";
+import { ownerStatuses } from "../directory/directory-schema.ts";
 import { inviteStates } from "../directory/invite-state.ts";
 import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
 import {
@@ -158,6 +159,22 @@ export const QueryMissCountsResponseSchema = Schema.Struct({
 });
 
 export type QueryMissCountsResponse = typeof QueryMissCountsResponseSchema.Type;
+
+export const OwnerListSchema = Schema.Struct({
+  owners: Schema.Array(
+    Schema.Struct({
+      ownerId: Schema.String,
+      status: Schema.Literals(ownerStatuses),
+    })
+  ),
+});
+
+export type OwnerList = typeof OwnerListSchema.Type;
+
+export const GoalsReportRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  release: IsoTimeSchema,
+});
 
 export const ReadTraceRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),

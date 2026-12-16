@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -85,6 +85,15 @@ const makeDirectory = (database: D1Database) => {
     return rows.length > 0;
   });
 
+  const listOwners = Effect.gen(function* listOwnersEffect() {
+    const db = yield* openDatabase(database.withSession("first-primary"));
+    return yield* db
+      .select({ ownerId: owners.ownerId, status: owners.status })
+      .from(owners)
+      .orderBy(asc(owners.createdAt), asc(owners.ownerId))
+      .pipe(Effect.mapError(unavailable));
+  });
+
   const addOwner = (channelIdentity: Option.Option<ChannelIdentity>) =>
     Effect.gen(function* addOwnerEffect() {
       const ownerId = OwnerIdSchema.make(crypto.randomUUID());
@@ -136,6 +145,7 @@ const makeDirectory = (database: D1Database) => {
     findOwner,
     findOwnerOnPrimary,
     hasOwner,
+    listOwners,
     addOwner,
     registrationState,
     ...deviceDirectory(database),

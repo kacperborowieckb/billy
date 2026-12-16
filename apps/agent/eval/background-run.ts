@@ -1,7 +1,10 @@
+import { eq } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import { Notes } from "../src/notes/notes.ts";
+import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
+import { schedules as storedSchedules } from "../src/personal-agent/storage-schema.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type {
@@ -43,10 +46,35 @@ const openLoopIds = Effect.gen(function* openLoopIdsEffect() {
   return open.notes.map(({ noteId }) => noteId);
 });
 
-const actionOf = (request: BackgroundRunRequest): ScheduleAction =>
-  request.run === "night_review"
-    ? { _tag: "NightReview" }
-    : { _tag: "RunPrompt", prompt: request.prompt };
+const actionOf = (request: BackgroundRunRequest): ScheduleAction => {
+  switch (request.run) {
+    case "night_review": {
+      return { _tag: "NightReview" };
+    }
+    case "quiet_look": {
+      return { _tag: "QuietLook", slot: "first" };
+    }
+    case "reminder": {
+      return { _tag: "SendText", text: request.text };
+    }
+    default: {
+      return { _tag: "RunPrompt", prompt: request.prompt };
+    }
+  }
+};
+
+const secondsForReminderCheck = 20;
+
+const setAnHourAgo = Effect.fnUntraced(function* setAnHourAgo(
+  scheduleId: string
+) {
+  const { database } = yield* AgentStorage;
+  const anHourAgo = DateTime.subtract(yield* DateTime.now, { hours: 1 });
+  yield* database
+    .update(storedSchedules)
+    .set({ changedAt: DateTime.formatIso(anHourAgo) })
+    .where(eq(storedSchedules.scheduleId, scheduleId));
+});
 
 export const startBackgroundRun = Effect.fnUntraced(
   function* startBackgroundRun(request: BackgroundRunRequest) {
@@ -54,13 +82,17 @@ export const startBackgroundRun = Effect.fnUntraced(
     const schedules = yield* Schedules;
     yield* knowOwnerConversation(conversationId);
     const followUp = run === "follow_up";
-    if (followUp) {
+    if (followUp || run === "quiet_look") {
       yield* moveQuietHoursAwayFromNow(seedEventId);
     }
-    if (run === "night_review") {
+    if (run === "night_review" || run === "reminder") {
       yield* ensureSeededBrief(seedEventId);
     }
-    const dueAt = yield* DateTime.now;
+    const now = yield* DateTime.now;
+    const dueAt =
+      run === "reminder"
+        ? DateTime.add(now, { seconds: secondsForReminderCheck })
+        : now;
     const { schedule } = yield* schedules.set({
       action: actionOf(request),
       setBy: followUp ? "agent" : "owner",
@@ -68,6 +100,9 @@ export const startBackgroundRun = Effect.fnUntraced(
       openLoopIds: followUp ? yield* openLoopIds : [],
       sourceEventId: `${seedEventId}-run-${DateTime.formatIso(dueAt)}`,
     });
+    if (run === "reminder") {
+      yield* setAnHourAgo(schedule.scheduleId);
+    }
     return {
       scheduleId: schedule.scheduleId,
     } satisfies BackgroundRunResponse;

@@ -1,30 +1,18 @@
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  gte,
-  inArray,
-  like,
-  ne,
-  or,
-  sql,
-  sum,
-} from "drizzle-orm";
+import { and, asc, eq, gte, like, ne, sql, sum } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { modelUsage } from "../personal-agent/storage-schema.ts";
-import {
-  selfStartedTasks,
-  usageTasks,
-} from "../personal-agent/storage-values.ts";
+import { usageTasks } from "../personal-agent/storage-values.ts";
 import type { ToolCostTask } from "../personal-agent/storage-values.ts";
 import type { ModelTask } from "./model-provider.ts";
+import { costUsdOfUsage, isSelfStartedUsage } from "./self-started-usage.ts";
+import type { UnknownCostPrices } from "./self-started-usage.ts";
+
+export type { UnknownCostPrices } from "./self-started-usage.ts";
 
 export interface Usage {
   readonly inputTokens: number | undefined;
@@ -67,13 +55,6 @@ const nanoUsdPerUsd = 1_000_000_000;
 const roundedToNanoUsd = (usd: number) =>
   Math.round(usd * nanoUsdPerUsd) / nanoUsdPerUsd;
 
-export interface UnknownCostPrices {
-  readonly unknownCostUsdPerMillionInputTokens: number;
-  readonly unknownCostUsdPerMillionCachedInputTokens: number;
-  readonly unknownCostUsdPerMillionOutputTokens: number;
-  readonly unknownCostUsdForCallWithNoTokens: number;
-}
-
 export interface UsageSource {
   readonly task: ModelTask;
   readonly eventId?: string | undefined;
@@ -86,8 +67,6 @@ export interface ToolCost {
 }
 
 export type RecordToolCost = (cost: ToolCost) => Effect.Effect<void>;
-
-const usageOfSameEvent = alias(modelUsage, "usage_of_same_event");
 
 const toUsageRecord = (row: typeof modelUsage.$inferSelect): UsageRecord => ({
   ownerId: row.ownerId,
@@ -183,18 +162,11 @@ const makeUsageLedger = (ownerId: OwnerId) =>
     const costSpentWhere = (
       taskFilter: SQL | undefined,
       since: DateTime.Utc | undefined,
-      {
-        unknownCostUsdPerMillionInputTokens,
-        unknownCostUsdPerMillionCachedInputTokens,
-        unknownCostUsdPerMillionOutputTokens,
-        unknownCostUsdForCallWithNoTokens,
-      }: UnknownCostPrices
+      prices: UnknownCostPrices
     ) =>
       database
         .select({
-          spent: sum(
-            sql`coalesce(${modelUsage.costUsd}, case when coalesce(${modelUsage.inputTokens}, 0) + coalesce(${modelUsage.outputTokens}, 0) = 0 then ${unknownCostUsdForCallWithNoTokens} else ((coalesce(${modelUsage.inputTokens}, 0) - coalesce(${modelUsage.cachedInputTokens}, 0)) * ${unknownCostUsdPerMillionInputTokens} + coalesce(${modelUsage.cachedInputTokens}, 0) * ${unknownCostUsdPerMillionCachedInputTokens} + coalesce(${modelUsage.outputTokens}, 0) * ${unknownCostUsdPerMillionOutputTokens}) / 1000000.0 end)`
-          ),
+          spent: sum(costUsdOfUsage(prices)),
         })
         .from(modelUsage)
         .where(
@@ -214,25 +186,10 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       prices: UnknownCostPrices
     ) => costSpentWhere(eq(modelUsage.task, task), since, prices);
 
-    const isSelfStarted = or(
-      inArray(modelUsage.task, selfStartedTasks),
-      exists(
-        database
-          .select({ found: sql`1` })
-          .from(usageOfSameEvent)
-          .where(
-            and(
-              eq(usageOfSameEvent.eventId, modelUsage.eventId),
-              inArray(usageOfSameEvent.task, selfStartedTasks)
-            )
-          )
-      )
-    );
-
     const selfStartedCostSpentUsd = (
       since: DateTime.Utc,
       prices: UnknownCostPrices
-    ) => costSpentWhere(isSelfStarted, since, prices);
+    ) => costSpentWhere(isSelfStartedUsage(database), since, prices);
 
     const ownerCostSpentUsd = (
       since: DateTime.Utc,

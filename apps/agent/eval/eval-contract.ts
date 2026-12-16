@@ -6,6 +6,8 @@ import {
   LastingCardAnswerSchema,
 } from "../src/auto-review/reviewer.ts";
 import { jobStatuses } from "../src/background-job/background-job-values.ts";
+import { goalPlanStates } from "../src/goal-plan/goal-plan-values.ts";
+import { PlanNotesSchema } from "../src/goal-plan/goal-plan.ts";
 import { scriptReadStatuses } from "../src/model-gateway/script-read.ts";
 import {
   followUpGroups,
@@ -27,6 +29,8 @@ import {
   reviewJobs,
 } from "../src/personal-agent/storage-values.ts";
 import { IdentityPresetSchema } from "../src/preferences/identity-preset.ts";
+import { quietLookResults } from "../src/quiet-look/quiet-look-values.ts";
+import { reminderCheckResults } from "../src/reminder-check/reminder-check-values.ts";
 import { TrackerFieldSchema } from "../src/routine/tracker-fields.ts";
 import { ScheduleActionSchema } from "../src/schedule/schedule-action.ts";
 import {
@@ -183,6 +187,13 @@ export const FollowUpHabitSchema = Schema.Struct({
   group: Schema.Literals(followUpGroups),
 });
 
+export const SeedGoalSchema = Schema.Struct({
+  goal: NonEmptyString,
+  notes: PlanNotesSchema,
+});
+
+export type SeedGoal = typeof SeedGoalSchema.Type;
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -202,6 +213,7 @@ export const SeedRequestSchema = Schema.Struct({
     Schema.Array(SeedLabelledFollowUpSchema)
   ),
   followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
+  goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;
@@ -229,6 +241,16 @@ export const NightReviewRunSchema = Schema.Struct({
   run: Schema.Literal("night_review"),
 });
 
+export const QuietLookRunSchema = Schema.Struct({
+  run: Schema.Literal("quiet_look"),
+});
+
+export const ReminderRunSchema = Schema.Struct({
+  run: Schema.Literal("reminder"),
+  text: NonEmptyString,
+  modelIsDown: Schema.optionalKey(Schema.Boolean),
+});
+
 const backgroundRunOwner = {
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -237,6 +259,8 @@ const backgroundRunOwner = {
 export const BackgroundRunRequestSchema = Schema.Union([
   Schema.Struct({ ...backgroundRunOwner, ...PromptRunSchema.fields }),
   Schema.Struct({ ...backgroundRunOwner, ...NightReviewRunSchema.fields }),
+  Schema.Struct({ ...backgroundRunOwner, ...QuietLookRunSchema.fields }),
+  Schema.Struct({ ...backgroundRunOwner, ...ReminderRunSchema.fields }),
 ]);
 
 export type BackgroundRunRequest = typeof BackgroundRunRequestSchema.Type;
@@ -424,6 +448,32 @@ export const ObservedNightReviewStepSchema = Schema.Struct({
 
 export type ObservedNightReviewStep = typeof ObservedNightReviewStepSchema.Type;
 
+export const ObservedGoalPlanSchema = Schema.Struct({
+  goal: Schema.String,
+  state: Schema.Literals(goalPlanStates),
+  notes: PlanNotesSchema,
+});
+
+export type ObservedGoalPlan = typeof ObservedGoalPlanSchema.Type;
+
+export const ObservedQuietLookSchema = Schema.Struct({
+  result: Schema.NullOr(Schema.Literals(quietLookResults)),
+  sentMessage: Schema.Boolean,
+});
+
+export type ObservedQuietLook = typeof ObservedQuietLookSchema.Type;
+
+export const reminderEndings = ["delivered", "skipped", "not_sent"] as const;
+
+export const ObservedReminderSchema = Schema.Struct({
+  text: Schema.String,
+  ending: Schema.Literals(reminderEndings),
+  checkResult: Schema.NullOr(Schema.Literals(reminderCheckResults)),
+  secondsLate: Schema.NullOr(Schema.Number),
+});
+
+export type ObservedReminder = typeof ObservedReminderSchema.Type;
+
 export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
@@ -444,6 +494,9 @@ export const AgentStateSchema = Schema.Struct({
   outcomeLabels: Schema.Array(ObservedOutcomeLabelSchema),
   followUpHabits: Schema.Array(FollowUpHabitSchema),
   nightReviewSteps: Schema.Array(ObservedNightReviewStepSchema),
+  goalPlans: Schema.Array(ObservedGoalPlanSchema),
+  quietLooks: Schema.Array(ObservedQuietLookSchema),
+  reminders: Schema.Array(ObservedReminderSchema),
 });
 
 export type AgentState = typeof AgentStateSchema.Type;
