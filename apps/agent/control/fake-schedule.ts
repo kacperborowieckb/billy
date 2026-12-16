@@ -123,7 +123,7 @@ const secondsToLeaveForCheck = 30;
 
 const minutesToDueOf = (prefix: string) =>
   prefix === fakeCheckedReminderPrefix &&
-  new Date().getSeconds() > 60 - secondsToLeaveForCheck
+  DateTime.toPartsUtc(DateTime.nowUnsafe()).second > 60 - secondsToLeaveForCheck
     ? 2
     : 1;
 

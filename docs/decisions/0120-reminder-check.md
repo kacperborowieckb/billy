@@ -18,7 +18,7 @@ The current rules are in [Schedules and proactivity](../areas/schedules-and-proa
 - The check is one model call with no tools, with the Model Task `reminder_check` on the `secondary` route. Code gives it the Reminder, the Notes that fit it, the Profile facts, and the messages that the Owner sent since the Reminder was set or last fired.
 - The check runs in the background and writes its outcome in one row. The delivery only reads that row. It never waits for the check and never makes a model call.
 - A check that is down, slow, wrong, or not finished leaves a plain Reminder at its due time.
-- With no Note and no message to read, code makes no call (chosen in this record).
+- With no Note, no Profile fact, and no message to read, code makes no call (chosen in this record).
 
 ### 2. Help stands below the text of the Owner
 

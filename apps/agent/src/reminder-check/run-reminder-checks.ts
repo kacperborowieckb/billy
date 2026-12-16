@@ -69,6 +69,11 @@ const outcomeOfAnswer = Effect.fnUntraced(function* outcomeOfAnswer(
   );
 });
 
+const hasNothingToRead = ({ messages, request }: ReminderCheckInput) =>
+  messages.size === 0 &&
+  request.notes.length === 0 &&
+  request.profileFacts.length === 0;
+
 const isAsClaimed = (
   { state, changedAt }: Schedule,
   claimed: ClaimedReminder
@@ -108,7 +113,7 @@ const outcomeOf = Effect.fnUntraced(function* outcomeOf(
     reminder,
     reminder.action.text
   );
-  if (input.messages.size === 0 && input.request.notes.length === 0) {
+  if (hasNothingToRead(input)) {
     return { result: "nothing" };
   }
   const answer = yield* answerOf(

@@ -7,6 +7,8 @@ import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import type { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budget.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { profileLimitsOf } from "../src/profile/profile-limits.ts";
+import { Profile } from "../src/profile/profile.ts";
 import type { Schedule, SetScheduleRequest } from "../src/schedule/schedule.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { shortLocalTimeOf } from "../src/time/local-time.ts";
@@ -52,7 +54,11 @@ const calledWords = "I called the dentist";
 
 const inAgent = async <A>(
   ownerId: string,
-  effect: Effect.Effect<A, unknown, OwnerPreferences | Schedules | UsageLedger>
+  effect: Effect.Effect<
+    A,
+    unknown,
+    OwnerPreferences | Profile | Schedules | UsageLedger
+  >
 ) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(effect)
@@ -248,7 +254,33 @@ describe("help below a Reminder", { timeout: 60_000 }, () => {
     expect(fakeTelegram.sent).toHaveLength(sent);
   });
 
-  it("asks no model when there is no Note and no message to read", async () => {
+  it("comes from a Profile fact when there is no Note", async () => {
+    const ownerId = await ownerWithBrief(971_005);
+    const fact = "The dentist has the number 555 0100";
+    await inAgent(
+      ownerId,
+      Profile.pipe(
+        Effect.flatMap((profile) =>
+          profile.add({
+            kind: "fact",
+            source: "owner",
+            text: fact,
+            eventId: "dentist-fact",
+            limits: profileLimitsOf(defaultBehaviorConfig),
+          })
+        )
+      )
+    );
+    const reminder = await remind(ownerId);
+
+    expect(await checked(ownerId, reminder, help)).toBe("help");
+
+    expect(reminderCheckRequestsOf()).toMatchObject([
+      { notes: [], profileFacts: [fact], ownerMessages: [] },
+    ]);
+  });
+
+  it("asks no model when there is no Note, no Profile fact, and no message to read", async () => {
     const ownerId = await ownerWithBrief(971_004);
     const reminder = await remind(ownerId);
 

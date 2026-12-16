@@ -484,7 +484,7 @@ The Operator metrics go to the Analytics Engine dataset `assistant_operator_metr
 | --- | --- |
 | `index1` | The Owner Id, or `none` when the request has no Owner |
 | `blob1` | `turn`, `reminder`, `scheduled_task_skipped`, `proactive_message`, `outcome`, or `refused` (`model_step`, `receipt_item`, `style_writer_run`, `night_review`, `approval_answer`, `untapped_call`, and `invalid_tool_input` have their own fields, below) |
-| `blob2` | The result: `replied`, `reacted`, `silent`, `model_failed`, `send_failed`, or `superseded` (an answer that a restart dropped) for a Turn; `delivered`, `failed`, or `skipped` (the Owner had said that it was done) for a Reminder; `sent` for a Proactive Message; `acted`, `replied`, `muted`, or `ignored` for an Outcome; `bad_secret_token`, `unknown_sender`, or `owner_not_active` for a refused request |
+| `blob2` | The result: `replied`, `reacted`, `silent`, `model_failed`, `send_failed`, or `superseded` (an answer that a restart dropped) for a Turn; `delivered`, `delivery_failed`, or `skipped` (the Owner had said that it was done) for a Reminder; `sent` for a Proactive Message; `acted`, `replied`, `muted`, or `ignored` for an Outcome; `bad_secret_token`, `unknown_sender`, or `owner_not_active` for a refused request |
 | `blob3` | The model id for a Turn, empty for a refused request |
 | `blob4` | `cost_known` or `cost_unknown` for a Turn, empty for a refused request |
 | `blob5` | The Event id of the Turn, Reminder, skipped Scheduled Task, or Proactive Message (for an Outcome, the Event id of the Proactive Message). Empty for a refused request, because no Event exists yet. |
