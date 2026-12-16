@@ -1,17 +1,15 @@
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import type { ProactiveMessageKind } from "../personal-agent/storage-values.ts";
+import { kindOfFiredSchedule } from "../proactive/kind-of-fired-schedule.ts";
 import type {
-  UnlabelledMessage,
   WindowEnd,
   WindowEndRange,
 } from "../proactive/proactive-labels.ts";
-import { proactiveMessageKindOf } from "../proactive/proactive-message-kind.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
-import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { ReviewedProactiveMessage } from "./outcome-review-request.ts";
 import { nextOwnerMessagesOf, sentTextOf } from "./sent-message-texts.ts";
@@ -34,20 +32,6 @@ export interface OutcomeInput {
   readonly end: WindowEnd;
 }
 
-const kindOf = Effect.fnUntraced(function* kindOf(
-  { scheduleId }: UnlabelledMessage,
-  briefId: Option.Option<string>
-) {
-  if (scheduleId === null) {
-    return;
-  }
-  const schedules = yield* Schedules;
-  const schedule = yield* schedules.byId(scheduleId);
-  return Option.isNone(schedule)
-    ? undefined
-    : proactiveMessageKindOf(schedule.value, briefId);
-});
-
 export const outcomeInputOf = Effect.fnUntraced(function* outcomeInputOf(
   limits: InputLimits
 ) {
@@ -60,7 +44,7 @@ export const outcomeInputOf = Effect.fnUntraced(function* outcomeInputOf(
     limits.range
   )) {
     const { eventId, windowEndsAt, outcome, sentAt } = message;
-    const kind = yield* kindOf(message, briefId);
+    const kind = yield* kindOfFiredSchedule(message.scheduleId, briefId);
     const reviewed: ReviewedProactiveMessage = {
       id: `p${messages.length + 1}`,
       ...(kind === undefined ? {} : { kind }),

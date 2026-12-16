@@ -58,7 +58,7 @@ A look is work that Billy starts. Its Model Task `quiet_look` (on the `secondary
 
 ## What this changes in earlier records
 
-- [0118](0118-goal-plans-and-one-self-started-budget.md), section 3: the Budget counts a fifth Model Task, `quiet_look`. Section 4: the question that it left open is built.
+- [0118](0118-goal-plans-and-one-self-started-budget.md), section 3: the Budget counts a sixth Model Task, `quiet_look`. Section 4: the question that it left open is built.
 - [0114](0114-night-review.md): nothing in the night changes. `selfStartedReplyOf` is now the one call path for the Night Review and the looks.
 - [0082](0082-model-route-format.md): the `secondary` route of the repository value has the Model Task `quiet_look`.
 

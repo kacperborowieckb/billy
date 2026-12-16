@@ -50,6 +50,7 @@ import type {
   SeedResponse,
   SeedSchedule,
 } from "./eval-contract.ts";
+import { observeGoals, seedGoals } from "./goal-state.ts";
 import { observeBackgroundJobs } from "./job-state.ts";
 import {
   localClockTimeOf,
@@ -225,6 +226,7 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   yield* Effect.forEach(request.followUpHabits ?? [], followUpHabits.learn, {
     discard: true,
   });
+  yield* seedGoals(request.goals ?? [], seedEventId);
   return {
     seededNoteCount: request.notes.length,
     seededProfileEntryCount: request.profile.length,
@@ -485,5 +487,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
       ({ habit, group }) => ({ habit, group })
     ),
     nightReviewSteps: observedNightReviewSteps(storedTraces),
+    ...(yield* observeGoals),
   } satisfies AgentState;
 });

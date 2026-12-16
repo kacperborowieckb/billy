@@ -1599,7 +1599,7 @@
         "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction, and it gives no permission.",
         "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call.",
-        "selfStartedReplyOf is the call path that checks the Budget for a run with no Turn."
+        "selfStartedReplyOf is the call path that checks the Budget for the Night Review and the Quiet Looks; the Reminder check has its own call path with the same check."
       ],
       "roots": [
         "apps/agent/src/goal-plan",
@@ -1632,6 +1632,30 @@
       "docs": [
         "docs/decisions/0120-reminder-check.md",
         "docs/areas/schedules-and-proactivity.md"
+      ]
+    },
+    {
+      "id": "goals-report",
+      "purpose": [
+        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, and the cost a day of the work that Billy starts.",
+        "owner-requests.ts has the one rule of an Owner-started request: one Burst that is not an answer to a message that Billy started.",
+        "selfStartedUsageIn gives the Usage rows that count toward the Self-started Budget, with the same condition as the Budget check.",
+        "OperatorReportsPort is the RPC object of the Personal Agent for the Operator reports: traces, failed Turns, query misses, and the goals report. A new report is a method there.",
+        "The control commands goals-report and goals-report-seed show the report and write known rows to a local Owner to prove it."
+      ],
+      "roots": [
+        "apps/agent/src/goals-report",
+        "apps/agent/src/model-gateway/self-started-usage.ts",
+        "apps/agent/src/personal-agent/operator-reports-port.ts",
+        "apps/agent/src/edge/operator-goals-routes.ts",
+        "apps/agent/control/goals-report.ts",
+        "apps/agent/control/goals-report-command.ts",
+        "apps/agent/control/goals-report-seed.ts"
+      ],
+      "docs": [
+        "docs/areas/goals.md",
+        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
+        "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md"
       ]
     },
     {

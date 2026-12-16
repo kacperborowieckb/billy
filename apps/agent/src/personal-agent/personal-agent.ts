@@ -41,7 +41,6 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { startDueReminderChecks } from "../reminder-check/run-reminder-checks.ts";
-import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { progressFrame } from "../routine/routine-progress.ts";
 import { Schedules, thenRearm } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
@@ -63,9 +62,9 @@ import {
 import type { RevokedSockets } from "./device-socket.ts";
 import { checkTriggersThenFireSchedules } from "./due-schedule-events.ts";
 import { dueTurnWork } from "./due-turn-work.ts";
-import { failedTurnsSince } from "./failed-turns.ts";
 import { showPickedLines } from "./line-selection-press.ts";
 import type { LineSelectionPress } from "./line-selection-press.ts";
+import { OperatorReportsPort } from "./operator-reports-port.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { closeForEndedAccess, OwnerAccessPort } from "./owner-access-port.ts";
 import { ownerAccess } from "./owner-access.ts";
@@ -79,10 +78,6 @@ import { receiveMessage } from "./receive-file-message.ts";
 import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { tendApprovals } from "./tend-approvals.ts";
-import {
-  newestTraceSkeletons,
-  traceSkeletonFor,
-} from "./trace-skeleton-read.ts";
 import type { TurnServices } from "./turn-services-type.ts";
 import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn, unshapedTools } from "./turn.ts";
@@ -311,14 +306,6 @@ export class PersonalAgent extends Agent<Env> {
     );
   }
 
-  async traceSkeleton(sequence: number) {
-    return await this.runtime.runPromise(traceSkeletonFor(sequence));
-  }
-
-  async newestTraces(since: string | undefined, last: number | undefined) {
-    return await this.runtime.runPromise(newestTraceSkeletons({ since, last }));
-  }
-
   async deliveryOfOwnerMessage(channelMessageId: string) {
     return await this.runtime.runPromise(
       deliveryOfOwnerMessage(channelMessageId)
@@ -335,12 +322,11 @@ export class PersonalAgent extends Agent<Env> {
     );
   }
 
-  async failedTurns(since: string | undefined) {
-    return await this.runtime.runPromise(failedTurnsSince(since));
-  }
-
-  async queryMissCounts() {
-    return await this.runtime.runPromise(queryMissCounts());
+  operatorReports() {
+    return new OperatorReportsPort({
+      run: (effect) => this.runtime.runPromise(effect),
+      behavior: this.behavior,
+    });
   }
 
   backgroundJobs() {

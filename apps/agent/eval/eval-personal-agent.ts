@@ -11,6 +11,7 @@ import {
   personalAgentFor,
 } from "../src/personal-agent/personal-agent.ts";
 import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
+import { thenRearm } from "../src/schedule/schedules.ts";
 import { startBackgroundRun } from "./background-run.ts";
 import type {
   AgentState,
@@ -33,6 +34,9 @@ const evalBehaviorOf = (env: Env): BehaviorConfig => {
     : { ...defaultBehaviorConfig, burstQuietMillis };
 };
 
+const withModelDown = (env: Env): Env =>
+  Object.assign(Object.create(env), { AI_GATEWAY_URL: "http://127.0.0.1:9" });
+
 const evalTurnServices = (env: Env, ownerId: OwnerId) =>
   Layer.mergeAll(
     liveTurnServices(env, ownerId),
@@ -52,14 +56,19 @@ export class EvalPersonalAgent extends PersonalAgent {
       entry.catalogId === evalNotionEntry.catalogId ? evalNotionEntry : entry
   );
 
-  protected override readonly turnServices = evalTurnServices;
+  private modelIsDown = false;
+
+  protected override readonly turnServices = (env: Env, ownerId: OwnerId) =>
+    evalTurnServices(this.modelIsDown ? withModelDown(env) : env, ownerId);
 
   seed(request: SeedRequest): Promise<SeedResponse> {
     return this.runtime.runPromise(seedOwnerState(request));
   }
 
   backgroundRun(request: BackgroundRunRequest): Promise<BackgroundRunResponse> {
-    return this.runtime.runPromise(startBackgroundRun(request));
+    this.modelIsDown =
+      request.run === "reminder" && request.modelIsDown === true;
+    return this.runtime.runPromise(startBackgroundRun(request).pipe(thenRearm));
   }
 
   observe(): Promise<AgentState> {
