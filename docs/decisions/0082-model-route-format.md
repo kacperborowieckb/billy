@@ -6,7 +6,7 @@ Date: 2026-12-02
 
 This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034](archive/0034-architecture-review-changes.md). All their rules stay in force: all model calls go through AI Gateway, `MODEL_ROUTES` is the one model configuration, and the billing mode is part of the Model Credentials.
 
-[0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value. [0118](0118-goal-plans-and-one-self-started-budget.md) adds `goal_planning` to the same route. [0120](0120-reminder-check.md) adds `reminder_check` to it.
+[0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value. [0118](0118-goal-plans-and-one-self-started-budget.md) adds `goal_planning` to the same route. [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md) adds `quiet_look` to it. [0120](0120-reminder-check.md) adds `reminder_check` to it.
 
 [0115](0115-core-and-deferred-tools.md) adds a second cache breakpoint to the `anthropic` format, at the end of the system text ([#979](https://github.com/kacperborowieckb/billy/issues/979)). It also adds the optional field `toolReferences` to an `anthropic` route ([#982](https://github.com/kacperborowieckb/billy/issues/982)): `false` says that the route has no support for tool references, so Billy sends it each tool definition in full. With no such field, the route has the support. An `openai` route never has it.
 
@@ -19,7 +19,7 @@ This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034]
 
 - **Repository value.** The repository owner chose this table on 2026-12-02 to try Claude on the deployed Instance, with `MODEL_BILLING: "byok"` and effort `medium` on every route:
   - `primary`, Claude Haiku 5.5: `reply` and `compaction`, the frequent calls.
-  - `secondary`, Claude Sonnet 5.5: `scheduled_task`, `proactive`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `reminder_check`, and `eval_judge`.
+  - `secondary`, Claude Sonnet 5.5: `scheduled_task`, `proactive`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `reminder_check`, and `eval_judge`.
   - `reviewer`, Claude Sonnet 5.5: `auto_review`, a stronger model than the reply model, as decision [0039](archive/0039-auto-review.md) plans.
 
   An estimate from the measured request size (about 11,000 input tokens for each Owner message Turn) gives about $0.31 a day for an Owner with 25 messages a day.

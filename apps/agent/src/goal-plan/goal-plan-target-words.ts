@@ -13,6 +13,7 @@ const summaryWords = {
   reached: "End as reached",
   stopped: "End",
   put_back: "Put back",
+  noted: "Update",
 } as const satisfies Record<GoalPlanChange, string>;
 
 const changedLinesOf = ({
@@ -21,6 +22,7 @@ const changedLinesOf = ({
   doneWhen,
   nextStep,
   billyCan,
+  webSearch,
 }: Partial<GoalPlanContent>) =>
   [
     ["Goal", goal],
@@ -28,6 +30,7 @@ const changedLinesOf = ({
     ["Done when", doneWhen],
     ["Next step", nextStep],
     ["Billy can", billyCan],
+    ["Web search", webSearch],
   ].flatMap(([label, text]) =>
     text === undefined ? [] : [`${label}: ${quoted(text)}`]
   );

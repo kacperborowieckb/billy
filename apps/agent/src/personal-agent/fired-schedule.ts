@@ -33,6 +33,7 @@ import {
   recordProactiveMessageSent,
   runProactiveMessage,
 } from "./fired-proactive.ts";
+import { runQuietLook } from "./fired-quiet-look.ts";
 import { deliverReminder, recoverReminderOutcome } from "./fired-reminder.ts";
 import { resumeSkippedScheduledTask } from "./fired-scheduled-task-skip.ts";
 import {
@@ -219,6 +220,19 @@ const handleFiredNightReview = Effect.fnUntraced(
 
 const isNightReview = ({ action }: Schedule) => action._tag === "NightReview";
 
+const handleFiredQuietLook = Effect.fnUntraced(function* handleFiredQuietLook(
+  fired: FiredSchedule,
+  schedule: Schedule
+) {
+  if (isStillDue(schedule, fired.event)) {
+    yield* runQuietLook(fired, schedule);
+    return;
+  }
+  yield* (yield* Inbox).markDone([fired.event]);
+});
+
+const isQuietLook = ({ action }: Schedule) => action._tag === "QuietLook";
+
 const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
   { ownerId, behavior, event }: FiredSchedule,
   schedule: Option.Option<Schedule>
@@ -336,7 +350,8 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
         action
       );
     }
-    case "NightReview": {
+    case "NightReview":
+    case "QuietLook": {
       return;
     }
     default: {
@@ -354,9 +369,13 @@ export const handleFiredSchedule = Effect.fnUntraced(
     const schedules = yield* Schedules;
     const schedule = yield* schedules.byId(event.scheduleId);
     const fired = { ownerId, behavior, event };
-    yield* Option.exists(schedule, isNightReview)
-      ? handleFiredNightReview(fired, Option.getOrThrow(schedule))
-      : handleFiredMessage(fired, schedule);
+    if (Option.exists(schedule, isNightReview)) {
+      yield* handleFiredNightReview(fired, Option.getOrThrow(schedule));
+    } else if (Option.exists(schedule, isQuietLook)) {
+      yield* handleFiredQuietLook(fired, Option.getOrThrow(schedule));
+    } else {
+      yield* handleFiredMessage(fired, schedule);
+    }
   },
   inPrimaryChannel
 );

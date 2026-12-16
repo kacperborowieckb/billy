@@ -14,6 +14,7 @@ import {
   goalPlanEndReasons,
   goalPlanStates,
   goalQuestionAnswers,
+  goalWebSearchRules,
 } from "./goal-plan-values.ts";
 
 export const goalPlans = sqliteTable(
@@ -41,6 +42,7 @@ export const goalPlans = sqliteTable(
     changedAt: text("changed_at").notNull(),
     briefEventId: text("brief_event_id"),
     shownAt: text("shown_at"),
+    webSearch: text("web_search", { enum: goalWebSearchRules }),
   },
   (table) => [
     check("goal_plans_state_check", valueIn(table.state, goalPlanStates)),

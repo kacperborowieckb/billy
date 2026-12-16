@@ -170,7 +170,7 @@ const muteOpenLoop = (ownerId: string, noteId: string) =>
         preferences.changeProactiveMutes(
           {
             change: "muted",
-            targets: { openLoopIds: [noteId], kinds: [] },
+            targets: { openLoopIds: [noteId], kinds: [], goalPlanIds: [] },
           },
           "test-setup"
         )
@@ -202,6 +202,7 @@ describe("less of this after a Proactive Message", () => {
     expect(await mutesOf(ownerId)).toEqual({
       openLoopIds: [note.noteId],
       kinds: [],
+      goalPlanIds: [],
     });
   });
 
@@ -242,6 +243,7 @@ describe("less of this after a Proactive Message", () => {
     expect(await mutesOf(ownerId)).toEqual({
       openLoopIds: [kept.noteId],
       kinds: [],
+      goalPlanIds: [],
     });
   });
 
@@ -408,7 +410,11 @@ describe("undoing a mute that was widened to the kind", () => {
     await ownerWrites(100_079, "less of all gift things, then undo that");
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
-    expect(await mutesOf(ownerId)).toEqual({ openLoopIds: [], kinds: [] });
+    expect(await mutesOf(ownerId)).toEqual({
+      openLoopIds: [],
+      kinds: [],
+      goalPlanIds: [],
+    });
     await seedFollowUp(ownerId, [note.noteId]);
     scriptModel([{ say: "Did you buy the gift?" }]);
     await makeDue(ownerId, followUpPrompt);
@@ -469,7 +475,11 @@ describe("a kind mute in an exposed Turn", () => {
     );
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
 
-    expect(await mutesOf(ownerId)).toEqual({ openLoopIds: [], kinds: [] });
+    expect(await mutesOf(ownerId)).toEqual({
+      openLoopIds: [],
+      kinds: [],
+      goalPlanIds: [],
+    });
     await vi.waitFor(async () =>
       expect(await storedResultsOf(ownerId, settingsToolName)).toHaveLength(3)
     );

@@ -45,11 +45,20 @@ const storedScriptScheduleFailure = new ToolFailed({
   reasonForOwner: "This runs a Stored Script",
 });
 
+export const quietLookScheduleMessage =
+  "This Schedule is a Quiet Look at the goals, so the Schedule tools do not change or cancel it, and nothing changed. To stop the looks for a goal, pause or end its Goal Plan.";
+
+const quietLookScheduleFailure = new ToolFailed({
+  message: quietLookScheduleMessage,
+  reasonForOwner: "This is a Quiet Look at your goals",
+});
+
 const codeScheduleFailures = {
   CheckIn: checkInScheduleFailure,
   Coach: coachScheduleFailure,
   NightReview: nightReviewScheduleFailure,
   RunStoredScript: storedScriptScheduleFailure,
+  QuietLook: quietLookScheduleFailure,
 } as const;
 
 const isCodeSchedule = (

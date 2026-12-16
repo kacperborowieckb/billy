@@ -7,6 +7,7 @@ import { fakeJudgeModel } from "./fake-judge.ts";
 import { isFakeMemoryReviewRequest } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
 import { isFakeOutcomeReviewRequest } from "./fake-outcome-review.ts";
+import { isFakeQuietLookRequest } from "./fake-quiet-look.ts";
 import { isFakeReminderCheckRequest } from "./fake-reminder-check.ts";
 import { isFakeReviewRequest } from "./fake-reviewer.ts";
 import { isFakeStyleWriterRequest } from "./fake-style-writer.ts";
@@ -40,6 +41,9 @@ export const purposeOf = ({
   }
   if (isFakeReminderCheckRequest(messages)) {
     return "reminder-check";
+  }
+  if (isFakeQuietLookRequest(messages)) {
+    return "quiet-look";
   }
   if (model === fakeJudgeModel) {
     return "judge";

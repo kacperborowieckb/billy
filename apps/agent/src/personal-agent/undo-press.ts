@@ -34,6 +34,7 @@ import { agentToolServices } from "./agent-tool-services.ts";
 import { channelAnswerTimeoutMillis } from "./approval-message-edit.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
+import { goalHelpPressOf } from "./goal-help-press.ts";
 import { goalPressOf } from "./goal-press.ts";
 import { Inbox } from "./inbox.ts";
 import type { UndoPressedEvent } from "./inbox.ts";
@@ -329,8 +330,11 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const fixedTriggerId = triggerIdOfFixOfferId(receiptItemId);
   const acknowledgedTriggerId = triggerIdOfAcknowledgeOfferId(receiptItemId);
   const goalPress = goalPressOf(eventId, receiptItemId);
+  const goalHelpPress = goalHelpPressOf({ behavior: settings.behavior, event });
 
-  if (Option.isSome(goalPress)) {
+  if (Option.isSome(goalHelpPress)) {
+    yield* answerPress(pressId, yield* goalHelpPress.value);
+  } else if (Option.isSome(goalPress)) {
     yield* answerPress(pressId, yield* goalPress.value);
   } else if (Option.isSome(fixedTriggerId)) {
     yield* answerPress(

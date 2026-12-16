@@ -7,11 +7,23 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { isSaidInOwnWords } from "../personal-agent/own-words.ts";
 import { profileEntries } from "../personal-agent/storage-schema.ts";
+import {
+  dropWaitingPauseLines,
+  endGoalBackOff,
+} from "../quiet-look/goal-back-off.ts";
 import { goalPlanQuestions, goalPlans } from "./goal-plan-schema.ts";
-import type { GoalPlanChange, GoalPlanEndReason } from "./goal-plan-values.ts";
+import type {
+  GoalPlanChange,
+  GoalPlanEndReason,
+  GoalWebSearchRule,
+} from "./goal-plan-values.ts";
 import { contentOfPlan } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 import { makeGoalQuestions } from "./goal-questions.ts";
+import {
+  webSearchAfterEdit,
+  webSearchAfterPutBack,
+} from "./goal-web-search.ts";
 import { isSameGoal } from "./same-goal.ts";
 
 export interface NewGoalPlan {
@@ -55,6 +67,7 @@ const toGoalPlan = (row: typeof goalPlans.$inferSelect): GoalPlan => ({
   profileEntryIds: row.profileEntryIds,
   state: row.state,
   ...(row.endReason === null ? {} : { endReason: row.endReason }),
+  ...(row.webSearch === null ? {} : { webSearch: row.webSearch }),
   version: row.version,
   createdAt: row.createdAt,
   changedAt: row.changedAt,
@@ -62,15 +75,30 @@ const toGoalPlan = (row: typeof goalPlans.$inferSelect): GoalPlan => ({
 
 const contentAfter = (
   before: GoalPlanContent,
-  { endReason, ...content }: Partial<GoalPlanContent>
+  { endReason, webSearch: _webSearch, ...content }: Partial<GoalPlanContent>,
+  webSearch: GoalWebSearchRule | undefined
 ): GoalPlanContent => {
-  const { endReason: earlierReason, ...kept } = contentOfPlan(before);
-  const after = { ...kept, ...content };
+  const {
+    endReason: earlierReason,
+    webSearch: _earlierWebSearch,
+    ...kept
+  } = contentOfPlan(before);
+  const after = {
+    ...kept,
+    ...content,
+    ...(webSearch === undefined ? {} : { webSearch }),
+  };
   const reason = endReason ?? earlierReason;
   return after.state === "ended" && reason !== undefined
     ? { ...after, endReason: reason }
     : after;
 };
+
+const changesByOwner: ReadonlySet<GoalPlanChange> = new Set([
+  "changed",
+  "continued",
+  "put_back",
+]);
 
 const changesWhatDoneMeans = (
   before: GoalPlanContent,
@@ -129,6 +157,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
       changedAt: now,
       briefEventId: null,
       shownAt: null,
+      webSearch: null,
     };
     yield* database.insert(goalPlans).values(row);
     yield* journal.append({
@@ -151,19 +180,27 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
       })
     );
 
-  const edit = ({ goalPlanId, content, change, eventId }: GoalPlanEdit) =>
+  const writeEdit = (
+    { goalPlanId, content, change, eventId }: GoalPlanEdit,
+    webSearchAfter: (before: GoalPlan) => GoalWebSearchRule | undefined
+  ) =>
     database.transaction(() =>
-      Effect.gen(function* editEffect() {
+      Effect.gen(function* writeEditEffect() {
         const before = yield* byId(goalPlanId);
         if (Option.isNone(before)) {
           return Option.none<ChangedGoalPlan>();
         }
-        const after = contentAfter(before.value, content);
+        const after = contentAfter(
+          before.value,
+          content,
+          webSearchAfter(before.value)
+        );
         const [row] = yield* database
           .update(goalPlans)
           .set({
             ...after,
             endReason: after.endReason ?? null,
+            webSearch: after.webSearch ?? null,
             version: before.value.version + 1,
             changedAt: DateTime.formatIso(yield* DateTime.now),
           })
@@ -173,6 +210,12 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           yield* database
             .delete(goalPlanQuestions)
             .where(eq(goalPlanQuestions.goalPlanId, goalPlanId));
+        }
+        if (changesByOwner.has(change)) {
+          yield* endGoalBackOff(database, goalPlanId);
+        }
+        if (after.state === "active") {
+          yield* dropWaitingPauseLines(database, goalPlanId);
         }
         yield* journal.append({
           _tag: "GoalPlanChanged",
@@ -186,6 +229,21 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
         }));
       })
     );
+
+  const edit = (request: GoalPlanEdit) =>
+    writeEdit(request, (before) => webSearchAfterEdit(before, request.content));
+
+  const recordWebSearchRule = (
+    { goalPlanId, goal }: Pick<GoalPlan, "goalPlanId" | "goal">,
+    webSearch: GoalWebSearchRule
+  ) =>
+    database
+      .update(goalPlans)
+      .set({ webSearch })
+      .where(
+        and(eq(goalPlans.goalPlanId, goalPlanId), eq(goalPlans.goal, goal))
+      )
+      .pipe(Effect.asVoid);
 
   const end = Effect.fnUntraced(function* end(
     goalPlanId: string,
@@ -219,12 +277,15 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
     return (
       (yield* isUnchangedSince(changed)) &&
       Option.isSome(
-        yield* edit({
-          goalPlanId: changed.goalPlanId,
-          content: earlier,
-          change: "put_back",
-          eventId,
-        })
+        yield* writeEdit(
+          {
+            goalPlanId: changed.goalPlanId,
+            content: earlier,
+            change: "put_back",
+            eventId,
+          },
+          (before) => webSearchAfterPutBack(before, earlier)
+        )
       )
     );
   });
@@ -315,6 +376,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
     isInOwnersWords,
     start,
     edit,
+    recordWebSearchRule,
     end,
     isUnchangedSince,
     restoreIfUnchanged,

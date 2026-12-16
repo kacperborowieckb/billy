@@ -220,6 +220,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     change: Schema.Literals(proactiveMuteChanges),
     openLoopIds: Schema.Array(IdText),
     kinds: Schema.Array(ContentText),
+    goalPlanIds: Schema.optionalKey(Schema.Array(IdText)),
   },
   ProactiveMessageOutcome: {
     eventId: IdText,

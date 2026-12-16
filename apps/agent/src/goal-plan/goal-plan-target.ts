@@ -19,7 +19,7 @@ export const incompletePlanMessage =
   "Nothing changed. start needs goal, why, doneWhen, nextStep, and billyCan.";
 
 export const nothingToChangeMessage =
-  "Nothing changed. change needs at least one of goal, why, doneWhen, nextStep, billyCan, and routineIds.";
+  "Nothing changed. change needs at least one of goal, why, doneWhen, nextStep, billyCan, routineIds, and webSearch.";
 
 export const unknownRoutineForGoalMessage = `Nothing changed. One of the routineIds is not a Routine. Call ${routinesToolName} with op list and use its ids.`;
 
@@ -56,6 +56,7 @@ const changedFieldsOf = ({
   nextStep,
   billyCan,
   routineIds,
+  webSearch,
 }: GoalPlanCall): Partial<GoalPlanContent> => ({
   ...(goal === undefined ? {} : { goal: goal.trim() }),
   ...(why === undefined ? {} : { why }),
@@ -63,6 +64,7 @@ const changedFieldsOf = ({
   ...(nextStep === undefined ? {} : { nextStep }),
   ...(billyCan === undefined ? {} : { billyCan }),
   ...(routineIds === undefined ? {} : { routineIds }),
+  ...(webSearch === undefined ? {} : { webSearch }),
 });
 
 const checkGoal = Effect.fnUntraced(function* checkGoal(
@@ -114,7 +116,12 @@ const editOf = (
   switch (call.op) {
     case "change": {
       const content = changedFieldsOf(call);
-      const { goal: _goal, routineIds: _routineIds, ...notes } = content;
+      const {
+        goal: _goal,
+        routineIds: _routineIds,
+        webSearch: _webSearch,
+        ...notes
+      } = content;
       return Object.keys(content).length === 0
         ? failed(nothingToChangeMessage)
         : Effect.succeed<GoalPlanTarget>({

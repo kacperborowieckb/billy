@@ -82,8 +82,8 @@ const preferenceValueText = (key: PreferenceKey, stored: string) => {
     case "muted_proactive_messages": {
       return decodeMutes(stored).pipe(
         Option.map(
-          ({ openLoopIds, kinds }) =>
-            `${countedText(openLoopIds.length, "muted Open Loop", "muted Open Loops")} and ${countedText(kinds.length, "muted kind", "muted kinds")}`
+          ({ openLoopIds, kinds, goalPlanIds }) =>
+            `${countedText(openLoopIds.length, "muted Open Loop", "muted Open Loops")} and ${countedText(kinds.length, "muted kind", "muted kinds")}${goalPlanIds.length === 0 ? "" : ` and ${countedText(goalPlanIds.length, "muted goal", "muted goals")}`}`
         )
       );
     }

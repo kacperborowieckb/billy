@@ -4,6 +4,8 @@ Status: accepted
 
 Date: 2026-12-16
 
+[0119](0119-quiet-looks-and-the-back-off-of-a-goal.md) adds the Model Task `quiet_look` to the Budget of section 3, and builds the question that section 4 leaves open.
+
 Issue [#1005](https://github.com/kacperborowieckb/billy/issues/1005), spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). The repository owner approved the spec and the cap of $0.50 a day on 2026-12-16. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.

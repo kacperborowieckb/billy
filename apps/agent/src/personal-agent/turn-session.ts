@@ -284,6 +284,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   const recordedContext = yield* progress.turnContextFor(eventId);
   const receipt = yield* progress.receiptFor(eventId);
   const proposals = yield* waitingProposalsOf(eventId);
+  const goals = yield* briefGoalsTextForModel(eventId);
   yield* conversation.append({
     eventId,
     recordedAs,
@@ -300,13 +301,14 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           codeLines: [
             ...(yield* briefClosesTextForModel(eventId)),
             ...(yield* briefSkippedRemindersTextForModel(eventId)),
-            ...(yield* briefGoalsTextForModel(eventId)),
+            ...goals.lines,
           ],
         }),
         trustLevel: leastTrusted([
           trustLevel,
           recordedContext?.startTrustLevel ?? "owner",
           trustLevelOfParts(proposals),
+          goals.trustLevel,
           trustLevelOfContent([turnContext, inputs, steps, text]),
         ]),
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),

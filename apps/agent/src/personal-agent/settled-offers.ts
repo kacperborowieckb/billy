@@ -8,6 +8,10 @@ import { Channels } from "../channels/channels.ts";
 import {
   goalPlanIdOfStopOfferId,
   grantIdOfOfferId,
+  helpIdOfNoOfferId,
+  helpIdOfNotNowOfferId,
+  helpIdOfShowOfferId,
+  helpIdOfYesOfferId,
   isSettledOffer,
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
@@ -21,6 +25,7 @@ import {
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import {
   ChangeUndos,
   sequenceOfReceiptItemId,
@@ -108,6 +113,25 @@ const isGoalAnswered = Effect.fnUntraced(function* isGoalAnswered(
     : Option.none<boolean>();
 });
 
+const helpIdOfferedBy = (offerId: string) =>
+  Option.firstSomeOf([
+    helpIdOfShowOfferId(offerId),
+    helpIdOfYesOfferId(offerId),
+    helpIdOfNotNowOfferId(offerId),
+    helpIdOfNoOfferId(offerId),
+  ]);
+
+const isHelpAnswered = (helpId: string) =>
+  GoalHelps.pipe(
+    Effect.flatMap((helps) => helps.byId(helpId)),
+    Effect.map((help) =>
+      Option.match(help, {
+        onNone: () => true,
+        onSome: ({ answer }) => answer !== undefined,
+      })
+    )
+  );
+
 export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
   offer: UndoOffer
 ) {
@@ -161,6 +185,12 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
       acknowledgedTriggerId.value,
       "tracker_deleted"
     );
+  }
+  const helpId = helpIdOfferedBy(offer.receiptItemId);
+  if (Option.isSome(helpId)) {
+    return (yield* isHelpAnswered(helpId.value))
+      ? { ...offer, goalAnswered: true as const }
+      : offer;
   }
   const goalAnswered = yield* isGoalAnswered(offer.receiptItemId);
   if (Option.isSome(goalAnswered)) {

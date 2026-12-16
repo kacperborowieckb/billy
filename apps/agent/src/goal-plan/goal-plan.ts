@@ -4,6 +4,7 @@ import { trustLevels } from "../personal-agent/storage-values.ts";
 import {
   goalPlanEndReasons,
   goalPlanStates,
+  goalWebSearchRules,
   maxPlanTextCharacters,
 } from "./goal-plan-values.ts";
 
@@ -33,6 +34,7 @@ export const GoalPlanContentSchema = Schema.Struct({
   routineIds: Schema.Array(Schema.String),
   state: Schema.Literals(goalPlanStates),
   endReason: Schema.optionalKey(Schema.Literals(goalPlanEndReasons)),
+  webSearch: Schema.optionalKey(Schema.Literals(goalWebSearchRules)),
 });
 
 export type GoalPlanContent = typeof GoalPlanContentSchema.Type;
@@ -55,6 +57,7 @@ export const contentOfPlan = ({
   routineIds,
   state,
   endReason,
+  webSearch,
 }: GoalPlanContent): GoalPlanContent => ({
   goal,
   why,
@@ -65,6 +68,7 @@ export const contentOfPlan = ({
   routineIds,
   state,
   ...(endReason === undefined ? {} : { endReason }),
+  ...(webSearch === undefined ? {} : { webSearch }),
 });
 
 export const stoppedContentOf = (

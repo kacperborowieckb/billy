@@ -3,6 +3,7 @@ import { Effect } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { profileEntries } from "../personal-agent/storage-schema.ts";
+import { goalHelps } from "../quiet-look/quiet-look-schema.ts";
 import { goalPlans } from "./goal-plan-schema.ts";
 import { textNamesGoal } from "./same-goal.ts";
 
@@ -56,6 +57,30 @@ export const turnEventIdsOfGoalPlans = Effect.fnUntraced(
         )
       ),
     ];
+  }
+);
+
+export const turnEventIdsOfGoalHelps = Effect.fnUntraced(
+  function* turnEventIdsOfGoalHelps(recordIds: readonly string[]) {
+    const { database } = yield* AgentStorage;
+    const helps = yield* database
+      .select({
+        goalPlanId: goalHelps.goalPlanId,
+        sourceIds: goalHelps.sourceIds,
+        messageEventId: goalHelps.messageEventId,
+        toldAt: goalHelps.toldAt,
+        answerEventId: goalHelps.answerEventId,
+      })
+      .from(goalHelps);
+    return helps
+      .filter(({ goalPlanId, sourceIds }) =>
+        [goalPlanId, ...sourceIds].some((id) => recordIds.includes(id))
+      )
+      .flatMap(({ messageEventId, toldAt, answerEventId }) =>
+        [toldAt === null ? null : messageEventId, answerEventId].filter(
+          (eventId) => eventId !== null
+        )
+      );
   }
 );
 

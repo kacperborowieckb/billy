@@ -1,0 +1,65 @@
+import { Clock, Data, Effect, Option } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import type { ModelRequest } from "../model-gateway/model-gateway.ts";
+import { AnswerCutOff } from "./answer-cut-off.ts";
+import { burstWaitOf } from "./burst-wait.ts";
+import { Inbox } from "./inbox.ts";
+import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
+import { unlessBurstBecomesDue } from "./owner-goes-first.ts";
+import { selfStartedBudgetToday } from "./self-started-budget.ts";
+
+export class SelfStartedCallEnded extends Data.TaggedError(
+  "SelfStartedCallEnded"
+)<{
+  readonly result: "cost_budget" | "cost_limit" | "stopped";
+}> {}
+
+export interface SelfStartedWork {
+  readonly behavior: BehaviorConfig;
+  readonly eventId: string;
+  readonly name: string;
+}
+
+export type SelfStartedRequest = Pick<
+  ModelRequest,
+  "messages" | "stepLimit" | "system" | "task" | "toolHost"
+> & { readonly deadlineAtMillis?: number };
+
+export const selfStartedReplyOf = Effect.fnUntraced(
+  function* selfStartedReplyOf(
+    { behavior, eventId, name }: SelfStartedWork,
+    request: SelfStartedRequest
+  ) {
+    const inbox = yield* Inbox;
+    const burstIsDue = inbox.burstIsDue(burstWaitOf(behavior));
+    if ((yield* reachedCostLimit(behavior)) !== undefined) {
+      return yield* new SelfStartedCallEnded({ result: "cost_limit" });
+    }
+    if ((yield* selfStartedBudgetToday(behavior)).isReached) {
+      return yield* new SelfStartedCallEnded({ result: "cost_budget" });
+    }
+    if (yield* burstIsDue) {
+      return yield* new SelfStartedCallEnded({ result: "stopped" });
+    }
+    const gateway = yield* ModelGateway;
+    const startedAt = yield* Clock.currentTimeMillis;
+    const reply = yield* unlessBurstBecomesDue(
+      behavior,
+      name,
+      gateway.generate({
+        deadlineAtMillis: startedAt + behavior.turnTimeLimitMillis,
+        ...request,
+        eventId,
+      })
+    );
+    if (Option.isSome(reply) && reply.value.reachedOutputLimit) {
+      return yield* new AnswerCutOff();
+    }
+    if (Option.isNone(reply) || (yield* burstIsDue)) {
+      return yield* new SelfStartedCallEnded({ result: "stopped" });
+    }
+    return reply.value;
+  }
+);

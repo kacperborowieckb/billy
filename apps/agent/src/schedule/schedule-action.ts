@@ -1,5 +1,6 @@
 import { Schema, SchemaTransformation } from "effect";
 
+import { quietLookSlots } from "../quiet-look/quiet-look-values.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
 
 export const SendTextSchema = Schema.Struct({
@@ -26,6 +27,11 @@ export const NightReviewSchema = Schema.Struct({
   _tag: Schema.Literal("NightReview"),
 });
 
+export const QuietLookSchema = Schema.Struct({
+  _tag: Schema.Literal("QuietLook"),
+  slot: Schema.Literals(quietLookSlots),
+});
+
 export const RunStoredScriptSchema = Schema.Struct({
   _tag: Schema.Literal("RunStoredScript"),
   storedScriptId: Schema.String,
@@ -38,6 +44,7 @@ export const ScheduleActionSchema = Schema.Union([
   CoachSchema,
   NightReviewSchema,
   RunStoredScriptSchema,
+  QuietLookSchema,
 ]);
 
 export type SendText = typeof SendTextSchema.Type;
@@ -45,6 +52,7 @@ export type RunPrompt = typeof RunPromptSchema.Type;
 export type CheckIn = typeof CheckInSchema.Type;
 export type Coach = typeof CoachSchema.Type;
 export type NightReviewAction = typeof NightReviewSchema.Type;
+export type QuietLookAction = typeof QuietLookSchema.Type;
 export type RunStoredScript = typeof RunStoredScriptSchema.Type;
 export type ScheduleAction = typeof ScheduleActionSchema.Type;
 export type ScheduleActionTag = ScheduleAction["_tag"];
@@ -150,6 +158,19 @@ const RunStoredScriptColumnsSchema = Schema.Struct({
   )
 );
 
+const QuietLookColumnsSchema = Schema.Struct({
+  action: Schema.Literal("quiet_look"),
+  text: Schema.Literals(quietLookSlots),
+}).pipe(
+  Schema.decodeTo(
+    QuietLookSchema,
+    SchemaTransformation.transform({
+      decode: ({ text }) => ({ _tag: "QuietLook" as const, slot: text }),
+      encode: ({ slot }) => ({ action: "quiet_look" as const, text: slot }),
+    })
+  )
+);
+
 const ScheduleActionColumnsSchema = Schema.Union([
   SendTextColumnsSchema,
   RunPromptColumnsSchema,
@@ -157,6 +178,7 @@ const ScheduleActionColumnsSchema = Schema.Union([
   CoachColumnsSchema,
   NightReviewColumnsSchema,
   RunStoredScriptColumnsSchema,
+  QuietLookColumnsSchema,
 ]);
 
 export const actionOfColumns = Schema.decodeUnknownSync(
@@ -172,6 +194,7 @@ const actionColumns = {
   Coach: "coach",
   NightReview: "night_review",
   RunStoredScript: "run_stored_script",
+  QuietLook: "quiet_look",
 } as const satisfies Record<ScheduleActionTag, string>;
 
 export const actionColumnOfTag = (tag: ScheduleActionTag) => actionColumns[tag];
@@ -193,6 +216,9 @@ export const textOfAction = (action: ScheduleAction) => {
     }
     case "RunStoredScript": {
       return action.storedScriptId;
+    }
+    case "QuietLook": {
+      return action.slot;
     }
     default: {
       return action satisfies never;

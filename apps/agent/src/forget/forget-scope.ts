@@ -3,6 +3,7 @@ import { Data, Effect } from "effect";
 
 import {
   goalPlanIdsOfProfileEntries,
+  turnEventIdsOfGoalHelps,
   turnEventIdsOfGoalPlans,
 } from "../goal-plan/goal-plan-forget.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -134,6 +135,7 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   return sorted([
     ...idsOf([...rows, ...fileRows, ...answeringRows], "id"),
     ...(yield* turnEventIdsOfGoalPlans(goalPlanIds)),
+    ...(yield* turnEventIdsOfGoalHelps([...goalPlanIds, ...noteIds])),
   ]);
 });
 

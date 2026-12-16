@@ -24,6 +24,9 @@ export const scheduleKindOf = ({ _tag }: ScheduleAction) => {
     case "RunStoredScript": {
       return "Stored Script";
     }
+    case "QuietLook": {
+      return "Quiet Look";
+    }
     default: {
       return _tag satisfies never;
     }
@@ -49,6 +52,9 @@ export const scheduleActionText = (action: ScheduleAction) => {
     }
     case "RunStoredScript": {
       return `Stored Script ${action.storedScriptId}`;
+    }
+    case "QuietLook": {
+      return "Quiet Look at your goals";
     }
     default: {
       return action satisfies never;
