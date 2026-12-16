@@ -7,6 +7,7 @@ import { fakeJudgeModel } from "./fake-judge.ts";
 import { isFakeMemoryReviewRequest } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
 import { isFakeOutcomeReviewRequest } from "./fake-outcome-review.ts";
+import { isFakeReminderCheckRequest } from "./fake-reminder-check.ts";
 import { isFakeReviewRequest } from "./fake-reviewer.ts";
 import { isFakeStyleWriterRequest } from "./fake-style-writer.ts";
 
@@ -36,6 +37,9 @@ export const purposeOf = ({
   }
   if (isFakeGoalReviewRequest(messages)) {
     return "goal-review";
+  }
+  if (isFakeReminderCheckRequest(messages)) {
+    return "reminder-check";
   }
   if (model === fakeJudgeModel) {
     return "judge";

@@ -107,6 +107,7 @@
         "memory_review": "secondary",
         "outcome_review": "secondary",
         "goal_planning": "secondary",
+        "reminder_check": "secondary",
         "background_job": "secondary",
         "trigger": "secondary",
       },

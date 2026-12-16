@@ -35,6 +35,7 @@ export interface BehaviorConfig {
   readonly browserRunHourCostUsd: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
+  readonly reminderCheckLeadMillis: number;
   readonly scheduledTaskDailyCostBudgetUsd: number;
   readonly maxActiveScheduledTasks: number;
   readonly maxActiveAgentSchedules: number;
@@ -115,6 +116,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   browserRunHourCostUsd: 0.09,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
+  reminderCheckLeadMillis: 5 * 60 * 1000,
   scheduledTaskDailyCostBudgetUsd: 1,
   maxActiveScheduledTasks: 10,
   maxActiveAgentSchedules: 20,

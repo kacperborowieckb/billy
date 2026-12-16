@@ -2,6 +2,8 @@ import { DateTime, Option, Schema } from "effect";
 
 export const fakeReminderPrefix = "remind: ";
 
+export const fakeCheckedReminderPrefix = "remind with check: ";
+
 export const fakeRepeatingReminderPrefix = "remind daily: ";
 
 export const fakeScheduledTaskPrefix = "task: ";
@@ -69,6 +71,7 @@ const fakeTwoStepReminderMessage = (
 
 const prefixes = [
   fakeReminderPrefix,
+  fakeCheckedReminderPrefix,
   fakeRepeatingReminderPrefix,
   fakeScheduledTaskPrefix,
   fakeRepeatingScheduledTaskPrefix,
@@ -97,7 +100,7 @@ const currentLocalTime =
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
-export const nextLocalMinute = (systemText: string) =>
+export const nextLocalMinute = (systemText: string, minutes = 1) =>
   Option.fromNullishOr(currentLocalTime.exec(systemText)?.groups).pipe(
     Option.map(({ year, month, day, hour, minute }) => {
       const next = DateTime.toParts(
@@ -109,12 +112,20 @@ export const nextLocalMinute = (systemText: string) =>
             hour: Number(hour),
             minute: Number(minute),
           }),
-          { minutes: 1 }
+          { minutes }
         )
       );
       return `${next.year}-${twoDigits(next.month)}-${twoDigits(next.day)}T${twoDigits(next.hour)}:${twoDigits(next.minute)}`;
     })
   );
+
+const secondsToLeaveForCheck = 30;
+
+const minutesToDueOf = (prefix: string) =>
+  prefix === fakeCheckedReminderPrefix &&
+  new Date().getSeconds() > 60 - secondsToLeaveForCheck
+    ? 2
+    : 1;
 
 const actionOf = (ownerText: string, prefix: string) => {
   const words = ownerText.slice(prefix.length);
@@ -148,7 +159,7 @@ export const fakeScheduleMessage = (
   const isTask = fakeScheduledTaskPrefixes.has(prefix);
   if (toolResult === undefined) {
     const localDueTime = Option.getOrElse(
-      nextLocalMinute(systemText),
+      nextLocalMinute(systemText, minutesToDueOf(prefix)),
       () => ""
     );
     const action = actionOf(ownerText, prefix);

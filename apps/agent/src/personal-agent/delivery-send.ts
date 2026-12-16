@@ -26,6 +26,7 @@ import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { messageWithReceipt } from "../receipt/receipt.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
 import { undoOffersOf } from "../receipt/undo-offers-of.ts";
+import { briefSkippedReminderLinesOf } from "../reminder-check/brief-skipped-reminders.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { watchStopOffersOf } from "../trigger/watch-stop-offers.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -153,6 +154,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   );
   const closesLine = yield* briefClosesLineOf(event.eventId);
   const goals = yield* briefGoalLinesOf(event.eventId);
+  const skippedReminders = yield* briefSkippedReminderLinesOf(event.eventId);
 
   yield* journal.append({
     _tag: "ReplyPlanned",
@@ -188,6 +190,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const sentText = [
     messageWithReceipt(text, receipt).trimEnd(),
     ...Option.toArray(closesLine).map(({ line }) => line),
+    ...skippedReminders,
     ...goals.lines,
     ...Option.toArray(grantList).map(({ lines }) => lines),
   ]

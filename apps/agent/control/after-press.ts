@@ -19,6 +19,7 @@ const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
 const waitEditPrefix = "wait-edit: ";
+const waitSecondsPrefix = "wait-seconds: ";
 const waitMessagePrefix = "wait-message: ";
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
@@ -146,6 +147,17 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
           conversationId: String(sampleTelegramUserId),
         })
       );
+      continue;
+    }
+    if (text.startsWith(waitSecondsPrefix)) {
+      const seconds = Number(text.slice(waitSecondsPrefix.length));
+      yield* Effect.sleep(`${seconds} seconds`);
+      const sent = fakes.sentTelegramMessages();
+      lines.push(
+        `Telegram sendMessage calls in ${seconds} s: ${sent.length - shown}`,
+        ...sent.slice(shown).map(sentLine)
+      );
+      shown = sent.length;
       continue;
     }
     if (text.startsWith(waitMessagePrefix)) {

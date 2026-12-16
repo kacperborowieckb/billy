@@ -1,4 +1,5 @@
 import { Layer } from "effect";
+import type { Effect } from "effect";
 
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
@@ -8,6 +9,7 @@ import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { InstanceDeleteRetry } from "../background-job/instance-delete-retry.ts";
 import { JobWorkflows } from "../background-job/job-workflows.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
@@ -39,6 +41,7 @@ import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
+import { ReminderChecks } from "../reminder-check/reminder-checks.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
@@ -47,21 +50,19 @@ import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { AgentStorage } from "./agent-storage.ts";
-import type { BurstWait } from "./burst-wait.ts";
+import { burstWaitOf } from "./burst-wait.ts";
 import { StoredFormLimits } from "./conversation-stubs.ts";
-import type { StoredFormLimitValues } from "./conversation-stubs.ts";
 import { Conversation } from "./conversation.ts";
 import { Inbox } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 import { PrefixCacheSessions } from "./prefix-cache.ts";
 import { TurnProgress } from "./turn-progress.ts";
+import type { TurnServices } from "./turn-services-type.ts";
 
 export interface AgentSettings {
   readonly clock: AlarmClock;
-  readonly burstWait: () => BurstWait;
-  readonly traceRetention: () => TraceRetention;
-  readonly endedJobDeleteDelayMillis: () => number;
-  readonly storedFormLimits: () => StoredFormLimitValues;
+  readonly behavior: () => BehaviorConfig;
+  readonly traceRetentionRetryNotBefore: () => TraceRetention["retryNotBefore"];
   readonly mcpCatalog: () => McpCatalog;
   readonly operatorClients: OperatorClients;
   readonly forgetSteps: () => readonly ForgetStep[];
@@ -76,10 +77,8 @@ export const personalAgentLayer = (
   ownerId: OwnerId,
   {
     clock,
-    burstWait,
-    traceRetention,
-    endedJobDeleteDelayMillis,
-    storedFormLimits,
+    behavior,
+    traceRetentionRetryNotBefore,
     mcpCatalog,
     operatorClients,
     forgetSteps,
@@ -93,9 +92,14 @@ export const personalAgentLayer = (
   const instanceDeleteRetry = InstanceDeleteRetry.layer;
   const pendingApprovals = PendingApprovals.layer.pipe(Layer.provide(journal));
   const schedules = Schedules.layer(ownerId, clock, {
-    burstWait,
-    traceRetention,
-    endedJobDeleteDelayMillis,
+    burstWait: () => burstWaitOf(behavior()),
+    traceRetention: () => ({
+      days: behavior().traceRetentionDays,
+      retryNotBefore: traceRetentionRetryNotBefore(),
+    }),
+    endedJobDeleteDelayMillis: () =>
+      behavior().endedJobInstanceDeleteDelayMillis,
+    reminderCheckLeadMillis: () => behavior().reminderCheckLeadMillis,
   }).pipe(Layer.provide(Layer.merge(journal, instanceDeleteRetry)));
   const forgetPlans = ForgetPlans.layer.pipe(
     Layer.provide(Layer.merge(journal, pendingApprovals))
@@ -158,7 +162,7 @@ export const personalAgentLayer = (
     ProposalActionRuns.layer.pipe(Layer.provide(journal)),
     Conversation.layer,
     PrefixCacheSessions.layer,
-    StoredFormLimits.layer(storedFormLimits),
+    StoredFormLimits.layer(behavior),
     OwnerChannelConversation.layer,
     McpConnections.layer(mcpCatalog, operatorClients),
     PairingButtons.layer,
@@ -168,6 +172,7 @@ export const personalAgentLayer = (
     UndoMessages.layer,
     NightReviewStore.layer.pipe(Layer.provide(ChangeUndos.layer)),
     FollowUpHabits.layer,
+    ReminderChecks.layer,
     GoalPlans.layer(ownerId).pipe(Layer.provide(journal)),
     ProfileQuestions.layer.pipe(Layer.provide([journal, profile])),
     OwnerCostLimits.layer,
@@ -178,3 +183,10 @@ export const personalAgentLayer = (
     ScriptRunner.layer(scriptSandbox)
   ).pipe(Layer.provideMerge(AgentStorage.layer(storage)));
 };
+
+export type AgentWork = Effect.Effect<
+  void,
+  unknown,
+  | Layer.Success<ReturnType<typeof personalAgentLayer>>
+  | Layer.Success<TurnServices>
+>;

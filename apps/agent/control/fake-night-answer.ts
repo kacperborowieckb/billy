@@ -4,6 +4,7 @@ import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
 import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
 import { fakeOutcomeReviewMessage } from "./fake-outcome-review.ts";
+import { fakeReminderCheckMessage } from "./fake-reminder-check.ts";
 
 type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
@@ -19,6 +20,7 @@ const nightAnswers: Partial<
   "outcome-review": fakeOutcomeReviewMessage,
   "habit-review": fakeHabitReviewMessage,
   "goal-review": fakeGoalReviewMessage,
+  "reminder-check": fakeReminderCheckMessage,
 };
 
 export const nightAnswerOf = (
