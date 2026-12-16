@@ -174,7 +174,8 @@ export const handleListFailedTurns = Effect.fnUntraced(
     }
     const answer = yield* Effect.tryPromise(async () => {
       const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
-      return await agent.failedTurns(
+      using reports = await agent.operatorReports();
+      return await reports.failedTurns(
         query.value.since === undefined
           ? undefined
           : DateTime.formatIso(query.value.since)
@@ -209,7 +210,8 @@ export const handleReadQueryMisses = Effect.fnUntraced(
     }
     const answer = yield* Effect.tryPromise(async () => {
       const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
-      return await agent.queryMissCounts();
+      using reports = await agent.operatorReports();
+      return await reports.queryMissCounts();
     }).pipe(
       Effect.tapError(() => Effect.logError("The query misses were not read")),
       Effect.option
@@ -242,7 +244,8 @@ export const handleReadTrace = Effect.fnUntraced(function* handleReadTrace(
   }
   const answer = yield* Effect.tryPromise(async () => {
     const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
-    return await agent.traceSkeleton(query.value.trace);
+    using reports = await agent.operatorReports();
+    return await reports.traceSkeleton(query.value.trace);
   }).pipe(
     Effect.tapError(() => Effect.logError("The Trace was not read")),
     Effect.option
@@ -281,7 +284,8 @@ export const handleListNewestTraces = Effect.fnUntraced(
     }
     const answer = yield* Effect.tryPromise(async () => {
       const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
-      return await agent.newestTraces(
+      using reports = await agent.operatorReports();
+      return await reports.newestTraces(
         query.value.since === undefined
           ? undefined
           : DateTime.formatIso(query.value.since),

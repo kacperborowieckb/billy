@@ -8,23 +8,21 @@ import {
   backgroundJobMessages,
   backgroundJobs,
 } from "./background-job-schema.ts";
+import type { JobOrigin } from "./background-job-values.ts";
+import { endedContent } from "./job-rows.ts";
 import { decodeStartContext } from "./job-start-context.ts";
-import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
+import { jobTurnEventIdsUpTo } from "./job-turn-event-id.ts";
 
 type Database = AgentStorage["Service"]["database"];
 
 export interface RunningJob {
   readonly jobId: string;
+  readonly origin: JobOrigin;
   readonly goal: string;
   readonly startedAt: string;
   readonly stepsDone: number;
   readonly waitsForOwner: boolean;
 }
-
-export const jobTurnEventIdsUpTo = (jobId: string, lastStepNumber: number) =>
-  Array.from({ length: lastStepNumber }, (_, index) =>
-    jobTurnEventIdOf(jobId, index + 1)
-  );
 
 const openCardStates = ["draft", "pending", "approved"] as const;
 
@@ -37,10 +35,10 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     eq(backgroundJobs.status, "running")
   );
 
-  const countRunning = database
+  const countAskedByOwner = database
     .select({ running: count() })
     .from(backgroundJobs)
-    .where(isRunningJob)
+    .where(and(isRunningJob, eq(backgroundJobs.origin, "owner_message")))
     .pipe(Effect.map(([counted]) => counted?.running ?? 0));
 
   const hasOpenCards = (jobId: string, stepsDone: number) =>
@@ -72,6 +70,7 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
           hasOpenCards(row.jobId, row.stepsDone).pipe(
             Effect.map((waitsForOwner): RunningJob => ({
               jobId: row.jobId,
+              origin: row.origin,
               goal: goalOf(row.startContext),
               startedAt: row.startedAt,
               stepsDone: row.stepsDone,
@@ -98,7 +97,7 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     const endedAt = DateTime.formatIso(yield* DateTime.now);
     const stopped = yield* database
       .update(backgroundJobs)
-      .set({ status: "stopped", startContext: null, notepad: null, endedAt })
+      .set({ ...endedContent, status: "stopped", endedAt })
       .where(
         and(
           eq(backgroundJobs.jobId, jobId),
@@ -118,5 +117,5 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     return Option.fromNullishOr(stopped[0]);
   });
 
-  return { count: countRunning, running, startedBy, markStopped };
+  return { countAskedByOwner, running, startedBy, markStopped };
 };

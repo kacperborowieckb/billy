@@ -41,14 +41,16 @@
         "It also serves the Owner proof token route (/app/owner-proof-token): it checks the device secret like the socket route and signs a token with OWNER_PROOF_TOKEN_KEY for the Device and one Owner proof page, valid for 2 minutes.",
         "The Owner proof pages (/mcp/connect and /app/connect) take a Telegram login or an app Owner proof token, never both, through one Owner proof check (owner-proof.ts); a token is refused when it is expired, signed for another Device or page, or of a Device that is no longer in the Directory, and the page uses up the token like a login.",
         "It serves device management (device-management.ts, your-devices-page.ts, operator-device-routes.ts): the app lists the Devices of its own Owner and revokes one with its device secret, the Your devices page (/app/your-devices) revokes one Device for each Owner proof, and the Operator lists and revokes Devices; each revoke deletes the Device only for its own Owner and asks the Personal Agent to close the sockets of that Device. forgetDevicesAndCloseSockets runs Directory.forgetDevices and closes every device socket of the Owner.",
-        "It serves invites (operator-invite-routes.ts, telegram-invite.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message."
+        "It serves invites (operator-invite-routes.ts, telegram-invite.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message.",
+        "It serves the removal of a friend (operator-removal-routes.ts): the Operator ends the access of an Owner who joined with an invite and undoes it, and the hourly scheduled handler deletes the data of each Owner whose 30 days are over, in steps that can run again (owner-removal/, decision 0117)."
       ],
       "roots": [
         "apps/agent/src/index.ts",
         "apps/agent/src/edge",
         "apps/agent/wrangler.jsonc",
         "apps/agent/drizzle.directory.config.ts",
-        "apps/agent/drizzle.personal-agent.config.ts"
+        "apps/agent/drizzle.personal-agent.config.ts",
+        "apps/agent/src/owner-removal"
       ],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
@@ -66,7 +68,8 @@
         "docs/decisions/0106-file-intake.md",
         "docs/areas/routines.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -81,7 +84,8 @@
         "For an Owner proof, one batch adds a pairing code only for an active Owner whose Telegram login proof hash is not in used_owner_proofs, and records that hash, so one login gives at most one code.",
         "It pairs a Device only with a stored, unexpired code of an active Owner.",
         "It finds the Owner of a Channel Identity in the primary database for the Owner proof check.",
-        "It holds the invites with the hash of each code: it adds, lists, and cancels an invite, finds a usable one, and joins a friend in one batch that adds the Owner and the Channel Identity and uses the invite, so one invite adds at most one Owner (invite-directory.ts)."
+        "It holds the invites with the hash of each code: it adds, lists, and cancels an invite, finds a usable one, and joins a friend in one batch that adds the Owner and the Channel Identity and uses the invite, so one invite adds at most one Owner (invite-directory.ts).",
+        "It holds the removals of friends: it suspends and restores an Owner who joined with an invite, claims the one Telegram text, gives the removals that are due, records a failed deletion, and deletes the rows of the Owner at the end (removal-directory.ts)."
       ],
       "roots": ["apps/agent/src/directory"],
       "docs": [
@@ -92,7 +96,8 @@
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -202,7 +207,7 @@
         "An Approve changes replied to acted, and every other recorded Outcome stays (decision 0056).",
         "A proactive Turn sees the recent Outcomes of each Open Loop in reach.",
         "The gate result FoldIntoBrief has the reasons muted, message_budget, and token_budget.",
-        "A follow-up whose open Open Loops are all muted, or that comes when the daily send Budget or proactiveDailyCostBudgetUsd is used up (the Brief always runs), completes with no model call, a ProactiveMessageFolded Journal Entry, and a proactive_message_folded Trace (with the Budget and the used amount for a Budget reason).",
+        "A follow-up whose open Open Loops are all muted, or that comes when the daily send Budget or selfStartedDailyCostBudgetUsd is used up (the Brief always runs), completes with no model call, a ProactiveMessageFolded Journal Entry, and a proactive_message_folded Trace (with the Budget and the used amount for a Budget reason).",
         "With no active Brief the Journal Entry is ProactiveMessageSkipped and the Trace result proactive_message_skipped.",
         "The Operator metric of the kind proactive_message has the result folded or skipped; the Brief still lists those Open Loops.",
         "set_schedule refuses a follow-up for a muted Open Loop.",
@@ -232,7 +237,8 @@
         "It accepts the device socket that the Edge forwards (hibernating WebSockets of the Agents SDK): it tags the socket with its Device, sends no SDK protocol message, keeps the socket read-only for SDK state, and answers the frames of the device socket contract.",
         "It answers the frames of the device socket: SendText becomes an OwnerMessage Event of the Channel app with the client message id as its channelUpdateId and its repliedToChannelMessageId as the replied-to id of the Event, the read frames answer with a Page of the Display transcript, and ReadDocument answers with the Document (file name and text) or NoDocument.",
         "closeRevokedDeviceSockets sends DeviceRevoked to each open socket of the revoked Devices (or of every Device for Forget) and closes it with code 4403. The show_devices tool (call class Read) asks code to send a Your devices Owner proof link after a confirmed outcome (devices_button_requests); no tool revokes a Device.",
-        "receiveEvent stores each new Owner message of any Channel in the Display transcript in the transaction of its Inbox Event, and recordSend marks each item of a Delivery with the Event id of its Turn."
+        "receiveEvent stores each new Owner message of any Channel in the Display transcript in the transaction of its Inbox Event, and recordSend marks each item of a Delivery with the Event id of its Turn.",
+        "ownerAccess ends and restores the access of a removed Owner: the stop mark in its storage ends Turns, Schedules, job messages, and Device sockets and makes the Channels silent, and deleteOwnerData deletes the Workflow instances of the jobs and the whole storage (owner-access-port.ts, decision 0117)."
       ],
       "roots": [
         "apps/agent/src/personal-agent",
@@ -265,7 +271,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0115-core-and-deferred-tools.md"
+        "docs/decisions/0115-core-and-deferred-tools.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -325,11 +332,12 @@
       "purpose": [
         "The Forget executor of apps/agent runs when the Owner taps Approve on a forget_plan: it rescans, refuses when the scan result differs from the plan, with a new preview when the scope grew and with no preview when a picked item is gone or a cap is passed, and otherwise applies each treatment of the storage manifest and writes the Forgotten Tombstone in one transaction behind the Forget guard. Code writes the reply that names what stays.",
         "A step outside the Personal Agent is a ForgetStep. Its open run is a row of forget_runs, the alarm retries it, and ForgetStepDone closes it.",
-        "The Forget Plan of apps/agent: forget_preview expands the Note, Profile entry, Routine, File, and watch ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in the table forget_plans, with the Forget id and the hash as the frozen input of a Pending Approval of the kind forget_plan.",
+        "The Forget Plan of apps/agent: forget_preview expands the Note, Profile entry, Routine, File, watch, and Goal Plan ids that the model picked, runs the reference scan over the findBy columns of the storage manifest, writes a preview from stored data, and freezes the ids, the row numbers, and a hash in the table forget_plans, with the Forget id and the hash as the frozen input of a Pending Approval of the kind forget_plan.",
         "A plan of Files also picks the Notes, Schedules, and Tracker entries that database triggers recorded as made from the File.",
         "A plan also takes the Notes that a Note of the plan replaced, as a whole chain (with-replaced-notes.ts).",
         "The plan has a cap of 50 Notes and 200 Turns (not for a plan of one Note, one File, or one watch alone), expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
-        "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps."
+        "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps.",
+        "A picked Profile entry also takes the Goal Plans that link to it or whose goal is in its text, and a forgotten Routine only loses its links from Goal Plans."
       ],
       "roots": ["apps/agent/src/forget"],
       "docs": [
@@ -340,7 +348,8 @@
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
         "docs/areas/background-jobs.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/areas/goals.md"
       ]
     },
     {
@@ -385,7 +394,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -530,7 +540,8 @@
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (set_schedule input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
         "The set_schedule tool declares followUp for the gate and gives its saved item (Follow-up set: <weekday> <time>).",
         "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it.",
-        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it."
+        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it.",
+        "A QuietLook { slot } Action (stored as quiet_look) is one of the three daily Quiet Looks, set while a Goal Plan is active; the Schedule tools refuse to change or cancel it."
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
@@ -603,7 +614,7 @@
         "The op message_budget of the settings tool reads or changes it.",
         "The preferences coaching_level (off, light, active, strong; default active) and muted_coaching_signals (a list of signal kinds) hold the coaching of the Routines; change_routine op coaching changes them.",
         "The gate counts the Proactive Messages with a sent instant in the local day of the Owner against it.",
-        "The third preference is muted_proactive_messages, the Open Loop ids and the normalized kinds that the Owner asked for less of.",
+        "The third preference is muted_proactive_messages, the Open Loop ids, the normalized kinds, and the Goal Plan ids that the Owner asked for less of.",
         "The op mutes of the settings tool mutes, undoes, and lists it, and appends a ProactiveMuteChanged Journal Entry.",
         "The preference identity_preset is chill, sharp, or cheeky, with chill and the source default when no value is stored (decision 0068).",
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
@@ -655,7 +666,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching, a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), and outcome_review (its Outcome Label step and its Follow-up Habit step).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), goal_job (each call of a Goal Job, decision 0121), and reminder_check (the check before a Reminder, decision 0120).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -723,7 +734,7 @@
         "Each tool that can change something declares the deciding values of an input (deciding-values, required by the type); before the gate decides, the Trace records the value source of each deciding value of a call that is not Read. An Undoable call with no Standing Instruction and no Routine change runs with no review (RunUndoableChange); when one of its values is Outside, code admits it (approval/outside-changes), so it gets a done Receipt item and counts toward maxUnaskedChangesPerRun (#689).",
         "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
         "The gate does not get the Trust Level (decision 0102).",
-        "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf). Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
+        "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf), also by whether the run read outside text. Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
         "A tool can give a code card for an input (codeCardOf: one line, the full details, and the labels of the approve and reject buttons); a gate Pending Approval then stores the line as owner_summary, the details as owner_details, and the labels as answer_labels, Telegram and the app show the labels in place of Approve and Reject, and Details sends the details text in place of the frozen input.",
         "An approval_status row of the Conversation starts with \"(Card status that code wrote, not you:\" (approval-status-row), and the system prompt says that card statuses and Receipt lines are code text that the model never repeats, claims, or apologizes for.",
         "A tool names where a call of it sends data outside (call_mcp_tool names its Connection, search_web names the fixed destination web-search, read_page names page:<host>, and a call that code refuses names none).",
@@ -1101,7 +1112,8 @@
         "A single Choice whose actions are all quick shows only its button; a single other one adds a row with Reject and Details; several Choices that are not all quick add Details.",
         "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind.",
         "A Channel contract test suite runs every function of the Channel interface on the Telegram adapter and the app adapter; its table is typed by the keys of the interface, so a new function needs a contract that both adapters pass.",
-        "The app upload (channels/app/app-upload) turns upload metadata and bytes into an app Owner message and a ReceivedFile."
+        "The app upload (channels/app/app-upload) turns upload metadata and bytes into an app Owner message and a ReceivedFile.",
+        "withSilentChannels replaces each adapter with one that sends nothing, for an Owner whose access ended."
       ],
       "roots": ["apps/agent/src/channels"],
       "docs": [
@@ -1114,7 +1126,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -1142,7 +1155,7 @@
       "id": "behavior-config",
       "purpose": [
         "The typed Behavior Config defaults: the tool step limit of a Turn, the size limit of the Profile in characters, maxLearnedStyleRules (5, the cap of Learned Style Rules, decision 0068), the three limits of the style writer (styleWriterMaxRunsPerDay 10, styleWriterRecentOwnerMessages 10, and styleWriterTimeoutMillis 45 seconds, decision 0076), and an optional default time zone that the Owner Preference overrides.",
-        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd and proactiveDailyCostBudgetUsd (the daily cost Budgets in USD for background work, first value 1, decision 0084), ownerDailyCostLimitUsd (3), ownerMonthlyCostLimitUsd (30), and ownerCostLimitWarningShare (0.8) of the Owner Cost Limit (decision 0090), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
+        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd (1, the daily cost Budget in USD for Scheduled Tasks, decision 0084), selfStartedDailyCostBudgetUsd (0.5, the one daily cost Budget in USD for all work that Billy starts, decision 0118), reminderCheckLeadMillis (5 minutes, the time of the Reminder check before the due time, decision 0120), ownerDailyCostLimitUsd (3), ownerMonthlyCostLimitUsd (30), and ownerCostLimitWarningShare (0.8) of the Owner Cost Limit (decision 0090), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
         "maxReceiptItems (5) caps the lines of a Receipt (decision 0071).",
         "maxListedUndoItems (5) caps the Receipt items that the Turn Context Block lists for undo (decision 0071).",
         "maxUnaskedChangesPerRun (3) is the limit of undoable changes with an Outside value in one run (#689).",
@@ -1160,7 +1173,8 @@
         "docs/decisions/0084-model-call-cost-and-cost-budgets.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md"
       ]
     },
     {
@@ -1194,7 +1208,8 @@
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer.",
         "device show pairs a Device on a running Instance and prints the newest page of the Display transcript with no new Owner text; with --press, --details, or --approve it first presses a message button, shows the Approval details, or approves the newest card.",
         "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device.",
-        "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes."
+        "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes.",
+        "invite remove asks for confirmation with the name of the friend and the deletion date and ends their access, and invite undo-removal gives it back (decision 0117); invite removal-flow proves the removal, the undo, and the deletion with a moved clock and a check of each store."
       ],
       "roots": ["apps/agent/control"],
       "docs": [
@@ -1210,7 +1225,8 @@
         "docs/areas/schedules-and-proactivity.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -1468,9 +1484,9 @@
       "purpose": [
         "A Background Job runs Job Turns in the Cloudflare Workflow BackgroundJob (binding BACKGROUND_JOBS) until a Job Turn returns a result, so long work does not block the Personal Agent (decision 0108).",
         "start_background_job is a Read tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, and the File ids, and refuses a Burst with no words that the Owner wrote.",
-        "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
+        "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
-        "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn.",
+        "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. A job with the origin goal_plan has its own Job Turn and the Model Task goal_job (the goal-job primitive, decision 0121).",
         "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set: Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
         "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
         "A Job Turn is a run without Owner words (Turn gate facts runWithoutOwnerWords and eachLastingChangeWaitsForTap): an Undoable change runs with no tap up to maxUnaskedChangesPerRun, counted for all Job Turns of the job under the job id, a call that a Grant covers under the code-checked rule waits in the Outbox (grantReviewOf gives the Job Turn the same Grant lookups as a chat Turn), and every other call that is not Read or Blocked waits for a tap (a call that stores a Standing Instruction is refused); the waiting calls of a Job Turn join Batches of at most 10 calls with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
@@ -1482,8 +1498,9 @@
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
-        "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a job when maxRunningBackgroundJobs (3) jobs of the Owner run, parked jobs included.",
-        "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time."
+        "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a job when maxRunningBackgroundJobs (3) jobs that the Owner asked for run, parked jobs included. A Goal Job does not count.",
+        "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
+        "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."
       ],
       "roots": ["apps/agent/src/background-job"],
       "docs": [
@@ -1492,7 +1509,9 @@
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
+        "docs/decisions/0121-goal-job.md"
       ]
     },
     {
@@ -1553,7 +1572,8 @@
         "list_memory_changes is the Read tool of the main Conversation that lists the changes of every kind, newest first and in pages, with the date, the change, the reason, the undo item id, and the undo state, and the active Follow-up Habits with their numbers; a new kind of change needs only its words in memory-change-words.ts. undo_receipt_item undoes a change by that id.",
         "NightReviewStore.undoneChanges gives the undone changes of a kind, so that the check of the kind does not make one again.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
-        "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text."
+        "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text.",
+        "The goals step (Model Task goal_planning) is the goal-plan primitive. A step that the self-started Budget stops ends with cost_budget and moves no cursor."
       ],
       "roots": [
         "apps/agent/src/night-review",
@@ -1566,7 +1586,8 @@
       "docs": [
         "docs/decisions/0114-night-review.md",
         "docs/areas/schedules-and-proactivity.md",
-        "docs/areas/receipts-and-undo.md"
+        "docs/areas/receipts-and-undo.md",
+        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md"
       ]
     },
     {
@@ -1583,6 +1604,128 @@
       "docs": [
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0115-core-and-deferred-tools.md"
+      ]
+    },
+    {
+      "id": "goal-plan",
+      "purpose": [
+        "Goal Plans (decision 0118): one plan for each goal of the Owner, with the goal in the words of the Owner and four short notes of Billy.",
+        "GoalPlans is the store: list, byId, start (no second plan for the same goal), edit, end, the undo with a version check, the links to Profile facts, the lines of the Brief, and the questions about a reached goal.",
+        "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
+        "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message.",
+        "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
+        "A plan is data: never a Standing Instruction, and it gives no permission.",
+        "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call.",
+        "selfStartedReplyOf is the call path that checks the Budget for the Night Review and the Quiet Looks; the Reminder check has its own call path with the same check."
+      ],
+      "roots": [
+        "apps/agent/src/goal-plan",
+        "apps/agent/src/personal-agent/goal-press.ts",
+        "apps/agent/src/personal-agent/self-started-budget.ts",
+        "apps/agent/control/fake-goal.ts",
+        "apps/agent/control/fake-goal-review.ts"
+      ],
+      "docs": [
+        "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
+        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
+        "docs/areas/goals.md",
+        "docs/areas/schedules-and-proactivity.md"
+      ]
+    },
+    {
+      "id": "reminder-check",
+      "purpose": [
+        "The short check before a Reminder (decision 0120): one line of help below the text of the Owner, or a skip of one due time when the own words of the Owner say that it is done.",
+        "startDueReminderChecks claims the Reminders that are due soon and runs their checks in the background: one model call with no tools, after the Owner Cost Limit and the Self-started Budget.",
+        "checkedReminderOrPlain reads the stored outcome at the due time; each doubt or failure gives the plain Reminder.",
+        "saidDoneByOwner checks in code that the done words are in an own Owner message.",
+        "brief-skipped-reminders.ts gives the Brief one code line for each skip."
+      ],
+      "roots": [
+        "apps/agent/src/reminder-check",
+        "apps/agent/src/personal-agent/skipped-reminder.ts",
+        "apps/agent/control/fake-reminder-check.ts"
+      ],
+      "docs": [
+        "docs/decisions/0120-reminder-check.md",
+        "docs/areas/schedules-and-proactivity.md"
+      ]
+    },
+    {
+      "id": "goals-report",
+      "purpose": [
+        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, and the cost a day of the work that Billy starts.",
+        "owner-requests.ts has the one rule of an Owner-started request: one Burst that is not an answer to a message that Billy started.",
+        "selfStartedUsageIn gives the Usage rows that count toward the Self-started Budget, with the same condition as the Budget check.",
+        "OperatorReportsPort is the RPC object of the Personal Agent for the Operator reports: traces, failed Turns, query misses, and the goals report. A new report is a method there.",
+        "The control commands goals-report and goals-report-seed show the report and write known rows to a local Owner to prove it."
+      ],
+      "roots": [
+        "apps/agent/src/goals-report",
+        "apps/agent/src/model-gateway/self-started-usage.ts",
+        "apps/agent/src/personal-agent/operator-reports-port.ts",
+        "apps/agent/src/edge/operator-goals-routes.ts",
+        "apps/agent/control/goals-report.ts",
+        "apps/agent/control/goals-report-command.ts",
+        "apps/agent/control/goals-report-seed.ts"
+      ],
+      "docs": [
+        "docs/areas/goals.md",
+        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
+        "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md"
+      ]
+    },
+    {
+      "id": "quiet-look",
+      "purpose": [
+        "Quiet Looks (decision 0119): three silent runs a day that bring finished help for an active Goal Plan.",
+        "runQuietLook handles the fired Schedule: at most three looks in a local day, none in Quiet Hours, and no second model call after a restart.",
+        "look-news compares the plans, the Google Calendar events, and the Open Loops with what an earlier look saw, so a look with nothing new makes no model call.",
+        "look-tools gives the work call a fixed set of tools, and code refuses each call that does not read.",
+        "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
+        "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
+        "Before its usual work a look can start one Goal Job a day (the goal-job primitive).",
+        "The webSearch field of a Goal Plan holds the one answer of the Owner before a Web Search about a health, money, or relationship goal.",
+        "The steps look, look after days, and calendar event of pnpm control request run looks with fakes."
+      ],
+      "roots": [
+        "apps/agent/src/quiet-look",
+        "apps/agent/src/goal-plan/goal-web-search.ts",
+        "apps/agent/src/personal-agent/fired-quiet-look.ts",
+        "apps/agent/src/personal-agent/goal-help-press.ts",
+        "apps/agent/src/personal-agent/self-started-call.ts",
+        "apps/agent/look-steps",
+        "apps/agent/control/fake-quiet-look.ts",
+        "apps/agent/control/look-step.ts"
+      ],
+      "docs": [
+        "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
+        "docs/areas/goals.md",
+        "docs/areas/schedules-and-proactivity.md"
+      ]
+    },
+    {
+      "id": "goal-job",
+      "purpose": [
+        "The Goal Job (decision 0121): at most one small research job a day that Billy starts for an active Goal Plan, with its answer in the next Brief.",
+        "chooseGoalJob is the choice inside a Quiet Look: one small call that sees only trusted records, after code checked the day and the Budget.",
+        "openGoalJobTurn opens each Job Turn of a job with the origin goal_plan on the Workflow of the background-job primitive; job-by-origin.ts picks between it and openJobTurn.",
+        "goal-job-money.ts keeps the job within goalJobCostCapUsd: it gives the output limit of the next call and the size of the next read, and always leaves the money for the answer.",
+        "goal-job-tools.ts gives the job search_web, read_page, and finish_goal_job, and code refuses each other call with no card.",
+        "private-query-words.ts refuses a query with an email address, a phone number, or private words of the goal or of its earlier help.",
+        "The end of a job is a Goal Help for the Brief, a research note in the plan, or a quiet failure with one more try on another day.",
+        "stopGoalJobsOf and forgetGoalJobs stop and forget the jobs of a plan in the transaction of the change."
+      ],
+      "roots": [
+        "apps/agent/src/goal-job",
+        "apps/agent/src/background-job/job-by-origin.ts",
+        "apps/agent/src/personal-agent/help-event-card.ts",
+        "apps/agent/control/fake-goal-job.ts"
+      ],
+      "docs": [
+        "docs/decisions/0121-goal-job.md",
+        "docs/areas/goals.md",
+        "docs/areas/background-jobs.md"
       ]
     }
   ]

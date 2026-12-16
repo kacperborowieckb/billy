@@ -34,7 +34,6 @@ import { withLongChatFirst } from "./long-chat.ts";
 import { messageGroups } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
-import { nightStep, workerMainWithNight } from "./night-step.ts";
 import {
   startOperatorMetricSink,
   renderDataPoints,
@@ -44,19 +43,12 @@ import { ownerReportLines } from "./owner-report-lines.ts";
 import { pairPhoneLinesWhen, pairPhoneVars } from "./pair-phone.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
 import { sendMessages } from "./send-messages.ts";
+import { workerMainOf } from "./worker-main.ts";
+import type { ReminderCheckMode } from "./worker-main.ts";
 
 const aiGatewayCallLine = (call: FakeModelCall) =>
   `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
 
-const workerMainOf = (
-  expireApprovals: boolean | undefined,
-  afterPress: readonly string[]
-) => {
-  if (expireApprovals === true) {
-    return { main: "control/short-approval-expiry-worker.ts" };
-  }
-  return afterPress.includes(nightStep) ? { main: workerMainWithNight } : {};
-};
 const replyTimeout = "30 seconds";
 
 const editLine = ({ messageId, text, buttons }: FakeTelegramEdit) =>
@@ -134,6 +126,7 @@ export const requestReply = ({
   pairPhone = false,
   pairPhonePage,
   expireApprovals,
+  reminderCheck,
   remoteBrowser = false,
   costLimit,
   failures = false,
@@ -160,6 +153,7 @@ export const requestReply = ({
   readonly pairPhone?: boolean;
   readonly pairPhonePage?: string | undefined;
   readonly expireApprovals?: boolean;
+  readonly reminderCheck?: ReminderCheckMode | undefined;
   readonly remoteBrowser?: boolean;
   readonly costLimit?: string | undefined;
   readonly failures?: boolean;
@@ -184,7 +178,7 @@ export const requestReply = ({
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const url = yield* startLocalWorker({
-      ...workerMainOf(expireApprovals, afterPress),
+      ...workerMainOf(expireApprovals, afterPress, reminderCheck),
       ...(metricSink === undefined
         ? {}
         : { operatorMetricSinkUrl: metricSink.url }),

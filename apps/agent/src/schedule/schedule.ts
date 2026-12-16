@@ -127,6 +127,9 @@ const requestKeyActionOf = (action: ScheduleAction) => {
     case "RunStoredScript": {
       return { storedScript: action.storedScriptId };
     }
+    case "QuietLook": {
+      return { quietLook: action.slot };
+    }
     default: {
       return action satisfies never;
     }

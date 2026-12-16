@@ -34,6 +34,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { alarmSecondsOfReminderDueAt } from "./reminder-alarm.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 
@@ -299,16 +300,13 @@ describe("set_schedule", () => {
   });
 });
 
-const epochSecondsOf = (dueAt: DateTime.Utc) =>
-  DateTime.toEpochMillis(dueAt) / 1000;
-
 const onlyScheduleRow = async (ownerId: string) => {
   const [row] = await schedulesOf(ownerId);
   return row;
 };
 
 describe("Schedules store alarm", () => {
-  it("leaves the alarm at the earliest due instant after set, change, cancel, and a time zone change", async () => {
+  it("leaves the alarm at the check of the earliest Reminder after set, change, cancel, and a time zone change", async () => {
     const ownerId = await ownerInWarsaw(9012);
     const first = DateTime.makeUnsafe(`${nextYear}-05-01T08:00:00.000Z`);
     const second = DateTime.makeUnsafe(`${nextYear}-06-01T08:00:00.000Z`);
@@ -326,7 +324,9 @@ describe("Schedules store alarm", () => {
         sourceEventId: "first",
       })
     );
-    expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(second)]);
+    expect(await alarmsOf(ownerId)).toEqual([
+      alarmSecondsOfReminderDueAt(second),
+    ]);
 
     const { schedule: secondSet } = await store((schedules) =>
       schedules.set({
@@ -336,7 +336,9 @@ describe("Schedules store alarm", () => {
         sourceEventId: "second",
       })
     );
-    expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(second)]);
+    expect(await alarmsOf(ownerId)).toEqual([
+      alarmSecondsOfReminderDueAt(second),
+    ]);
 
     await store((schedules) =>
       schedules.change({
@@ -345,12 +347,16 @@ describe("Schedules store alarm", () => {
         eventId: "change",
       })
     );
-    expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(first)]);
+    expect(await alarmsOf(ownerId)).toEqual([
+      alarmSecondsOfReminderDueAt(first),
+    ]);
 
     await store((schedules) =>
       schedules.cancel({ scheduleId: secondSet.scheduleId, eventId: "cancel" })
     );
-    expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(second)]);
+    expect(await alarmsOf(ownerId)).toEqual([
+      alarmSecondsOfReminderDueAt(second),
+    ]);
 
     await store((schedules) =>
       schedules.change({
@@ -363,7 +369,9 @@ describe("Schedules store alarm", () => {
         eventId: "make-repeating",
       })
     );
-    expect(await alarmsOf(ownerId)).toEqual([epochSecondsOf(first)]);
+    expect(await alarmsOf(ownerId)).toEqual([
+      alarmSecondsOfReminderDueAt(first),
+    ]);
 
     await store((schedules) =>
       schedules.moveRepeatingToTimeZone(
@@ -373,7 +381,9 @@ describe("Schedules store alarm", () => {
     );
     const moved = await onlyScheduleRow(ownerId);
     expect(await alarmsOf(ownerId)).toEqual([
-      epochSecondsOf(DateTime.makeUnsafe(moved?.next_due_at ?? "")),
+      alarmSecondsOfReminderDueAt(
+        DateTime.makeUnsafe(moved?.next_due_at ?? "")
+      ),
     ]);
 
     await store((schedules) =>

@@ -1,0 +1,154 @@
+import { Data, Effect, Schema } from "effect";
+
+import { OwnerListSchema } from "../src/edge/operator-contract.ts";
+import { GoalsReportSchema } from "../src/goals-report/goals-report-schema.ts";
+import type {
+  GoalsReport,
+  RequestComparison,
+  RequestWeek,
+  SelfStartedCost,
+  SelfStartedWork,
+} from "../src/goals-report/goals-report-schema.ts";
+import { operatorGet } from "./operator-request.ts";
+
+export class GoalsReportNotRead extends Data.TaggedError("GoalsReportNotRead")<{
+  readonly status: number;
+  readonly detail: string;
+}> {
+  override get message() {
+    return `The Worker did not give the goals report (${this.status}): ${this.detail}`;
+  }
+}
+
+interface WorkerAccess {
+  readonly workerUrl: string;
+  readonly token: string;
+}
+
+const readBody = Effect.fnUntraced(function* readBody(
+  request: WorkerAccess & {
+    readonly path: string;
+    readonly query: Readonly<Record<string, string>>;
+  }
+) {
+  const response = yield* operatorGet(request);
+  const body = yield* Effect.promise(() => response.text());
+  return response.status === 200
+    ? body
+    : yield* new GoalsReportNotRead({ status: response.status, detail: body });
+});
+
+export const activeOwnerIds = Effect.fnUntraced(function* activeOwnerIds(
+  access: WorkerAccess
+) {
+  const body = yield* readBody({
+    ...access,
+    path: "/operator/owners",
+    query: {},
+  });
+  const { owners } = Schema.decodeUnknownSync(
+    Schema.fromJsonString(OwnerListSchema)
+  )(body);
+  return owners.flatMap(({ ownerId, status }) =>
+    status === "active" ? [ownerId] : []
+  );
+});
+
+export const readGoalsReport = Effect.fnUntraced(function* readGoalsReport({
+  ownerId,
+  release,
+  ...access
+}: WorkerAccess & { readonly ownerId: string; readonly release: string }) {
+  const body = yield* readBody({
+    ...access,
+    path: "/operator/goals-report",
+    query: { ownerId, release },
+  });
+  return Schema.decodeUnknownSync(Schema.fromJsonString(GoalsReportSchema))(
+    body
+  );
+});
+
+const usd = (amount: number) => `$${amount.toFixed(3)}`;
+
+const perWeek = (requests: number | null) =>
+  requests === null ? "no full week yet" : requests.toFixed(2);
+
+const renderWeek = ({
+  week,
+  from,
+  to,
+  ended,
+  requests,
+  answers,
+}: RequestWeek) =>
+  `  week ${week > 0 ? `+${week}` : week} (${from.slice(0, 16)} to ${to.slice(0, 16)} UTC): ${requests} requests, ${answers} answers to Billy, ${requests + answers} in all${ended ? "" : " (not ended)"}`;
+
+const verdictOf = ({ result, dropPercent }: RequestComparison) => {
+  switch (result) {
+    case "met": {
+      return `drop ${dropPercent}%: the 25% target is met`;
+    }
+    case "not_met": {
+      return `drop ${dropPercent}%: the 25% target is not met`;
+    }
+    case "too_early": {
+      return "no verdict: the 28 days after the release are not over";
+    }
+    case "baseline_incomplete": {
+      return "no verdict: the two weeks before the release have no full record of requests";
+    }
+    default: {
+      return result satisfies never;
+    }
+  }
+};
+
+const workNames: Readonly<Record<SelfStartedWork, string>> = {
+  quiet_looks: "Quiet Looks",
+  goal_jobs: "goal jobs",
+  reminder_checks: "Reminder checks",
+  goal_plans: "plans",
+  briefs: "Brief",
+  follow_ups_and_coaching: "follow-ups and coaching",
+  night_review: "Night Review without plans",
+};
+
+const renderCost = (
+  label: string,
+  cost: Omit<SelfStartedCost["all"], "totalUsd">
+) =>
+  `  ${label}: ${usd(cost.averageUsdPerDay)} a day, highest ${usd(cost.highestUsdPerDay)}, ${cost.modelCalls} model calls, ${cost.inputTokens} input tokens (${cost.cachedInputTokens} cached), ${cost.outputTokens} output tokens`;
+
+export const renderGoalsReport = (
+  ownerId: string,
+  {
+    release,
+    readAt,
+    firstOwnerMessageAt,
+    weeks,
+    comparison,
+    goalMessages,
+    helpInBriefs,
+    cost,
+  }: GoalsReport
+) =>
+  [
+    `Owner ${ownerId}, release ${release}, read ${readAt}`,
+    `First Owner message: ${firstOwnerMessageAt ?? "none"}`,
+    "Requests that the Owner started:",
+    ...weeks.map(renderWeek),
+    `  before ${perWeek(comparison.requestsPerWeekBefore)} a week, after ${perWeek(comparison.requestsPerWeekAfter)} a week, ${verdictOf(comparison)}`,
+    "Goal messages of their own:",
+    goalMessages.usefulPercent === null
+      ? `  ${goalMessages.sent} sent, no label yet`
+      : `  ${goalMessages.sent} sent, ${goalMessages.usefulPercent}% useful: ${goalMessages.useful} useful, ${goalMessages.notUseful} not useful, ${goalMessages.unclear} unclear, ${goalMessages.notLabelled} with no label yet`,
+    "Goal Help in Briefs (not in the share above):",
+    `  ${helpInBriefs.results} results, ${helpInBriefs.questions} questions, and ${helpInBriefs.webSearchQuestions} Web Search questions in ${helpInBriefs.briefs} Briefs: ${helpInBriefs.accepted} accepted, ${helpInBriefs.declined} declined, ${helpInBriefs.notAnswered} with no tap`,
+    `Cost of the work that Billy starts, ${cost.days} days:`,
+    ...cost.byWork.map(({ work, ...workCost }) =>
+      renderCost(workNames[work], workCost)
+    ),
+    renderCost("all", cost.all),
+    `  days at the Budget of ${usd(cost.budgetUsd)}: ${cost.daysAtBudget}`,
+  ].join("\n");

@@ -3,8 +3,13 @@ import { Clock, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
+import {
+  checkedReminderOrPlain,
+  plainReminder,
+} from "../reminder-check/checked-reminder.ts";
 import { lateReminderText } from "../schedule/lateness.ts";
 import type { SendText } from "../schedule/schedule-action.ts";
+import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { fail, recordOutcome, send } from "./delivery.ts";
@@ -12,6 +17,7 @@ import type { DeliveryState } from "./delivery.ts";
 import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
+import { skipReminder } from "./skipped-reminder.ts";
 import { replied } from "./stored-turn.ts";
 import { sendFailureOf, unconfirmedSend } from "./turn-failure.ts";
 import type { FailedSend } from "./turn-failure.ts";
@@ -131,6 +137,7 @@ interface ReminderDelivery {
   readonly ownerId: OwnerId;
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
+  readonly schedule: Schedule;
   readonly action: SendText;
   readonly session: TurnSession;
 }
@@ -139,6 +146,7 @@ export const deliverReminder = Effect.fnUntraced(function* deliverReminder({
   ownerId,
   behavior,
   event,
+  schedule,
   action,
   session,
 }: ReminderDelivery) {
@@ -147,11 +155,24 @@ export const deliverReminder = Effect.fnUntraced(function* deliverReminder({
   const redactor = yield* Redactor;
   const startedAt = yield* Clock.currentTimeMillis;
 
-  const { text, late } = yield* reminderTextFor(
+  const { text: ownText, late } = yield* reminderTextFor(
     behavior,
     event,
     redactor.redact(action.text)
   );
+  const checked = late
+    ? plainReminder
+    : yield* checkedReminderOrPlain(schedule);
+  if (checked._tag === "Skip") {
+    return yield* skipReminder({
+      ownerId,
+      behavior,
+      event,
+      skip: checked,
+    });
+  }
+  const text =
+    checked._tag === "Help" ? `${ownText}\n\n${checked.help}` : ownText;
   const delivery = yield* send(event, text);
   const record = {
     ownerId,

@@ -21,6 +21,8 @@ import {
   forgetPreviewTool,
   forgetPreviewToolName,
 } from "../forget/forget-preview-tool.ts";
+import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
+import { goalPlanTool } from "../goal-plan/goal-plan-tool.ts";
 import { callMcpToolTool } from "../mcp/call-mcp-tool-tool.ts";
 import { connectMcpServerTool } from "../mcp/connect-mcp-server-tool.ts";
 import { disconnectMcpConnectionTool } from "../mcp/disconnect-mcp-connection-tool.ts";
@@ -123,6 +125,8 @@ const callToolsOf = (
     files,
     nightReview: _nightReview,
     followUpHabits,
+    goalPlans,
+    goalHelps,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -186,6 +190,8 @@ const callToolsOf = (
         schedules,
         journal,
         notes: noteServices.notes,
+        goalPlans,
+        goalHelps,
         behavior,
         undos,
         progress,
@@ -222,6 +228,7 @@ const callToolsOf = (
         profileLimits: profileLimitsOf(behavior),
         routines,
         followUpHabits,
+        goalPlans,
         journal,
         ownerTimeZone: scheduleServices.ownerTimeZone,
         defaultQuietHours: behavior.quietHours,
@@ -283,6 +290,7 @@ const forgetToolOf = (
   {
     forgetPlans,
     files,
+    goalPlans,
     notes,
     profile,
     routines,
@@ -294,6 +302,7 @@ const forgetToolOf = (
   [forgetPreviewToolName]: forgetPreviewTool({
     forgetPlans,
     files,
+    goalPlans,
     notes,
     profile,
     routines,
@@ -335,6 +344,7 @@ export const mainConversationTools = (
     ...runScriptToolOf(scope.eventId, services),
     ...triggersToolOf(scope, services),
     ...storedScriptsToolOf(scope, services),
+    [goalPlanToolName]: goalPlanTool(services, scope.burst, scope.eventId),
     [listMemoryChangesToolName]: memoryChangesToolOf(scope.eventId, services),
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,

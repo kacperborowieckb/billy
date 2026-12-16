@@ -8,6 +8,8 @@ import type { ReviewRequest } from "../src/auto-review/review-request.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { FileBucket } from "../src/file/file-objects.ts";
 import type { ForgetStep } from "../src/forget/forget-steps.ts";
+import { GoalReviewRequestSchema } from "../src/goal-plan/goal-review-request.ts";
+import type { GoalReviewRequest } from "../src/goal-plan/goal-review-request.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import { habitReviewMarker } from "../src/night-review/habit-review-marker.ts";
 import { HabitReviewRequestSchema } from "../src/night-review/habit-review-request.ts";
@@ -22,6 +24,8 @@ import {
   turnContextLabel,
 } from "../src/personal-agent/context-labels.ts";
 import { burstMessageLabel } from "../src/personal-agent/event-message.ts";
+import { ReminderCheckRequestSchema } from "../src/reminder-check/reminder-check-request.ts";
+import type { ReminderCheckRequest } from "../src/reminder-check/reminder-check-request.ts";
 import { StyleWriterRequestSchema } from "../src/style-writer/style-writer-request.ts";
 import type { StyleWriterRequest } from "../src/style-writer/style-writer-request.ts";
 import { frictionKinds } from "../src/tracing/friction-values.ts";
@@ -866,6 +870,105 @@ export const fakeMemoryReviewModel = new MockLanguageModelV4({
   },
 });
 
+export type ScriptedGoalReview = (
+  request: GoalReviewRequest
+) => Record<string, unknown> | string;
+
+const goalReviewScript: ScriptedGoalReview[] = [];
+
+export const scriptGoalReview = (reviews: readonly ScriptedGoalReview[]) => {
+  goalReviewScript.splice(0, goalReviewScript.length, ...reviews);
+};
+
+const decodeGoalReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(GoalReviewRequestSchema)
+);
+
+export const goalReviewRequestsOf = () =>
+  fakeGoalReviewModel.doGenerateCalls.map(({ prompt }) =>
+    decodeGoalReviewRequest(lastUserTextOf(prompt))
+  );
+
+export const fakeGoalReviewModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-goal-review-model",
+  doGenerate: ({ prompt }) => {
+    const review = goalReviewScript.shift();
+    const answer =
+      review === undefined
+        ? {}
+        : review(decodeGoalReviewRequest(lastUserTextOf(prompt)));
+    return Promise.resolve({
+      content: [
+        {
+          type: "text",
+          text: typeof answer === "string" ? answer : JSON.stringify(answer),
+        },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: usageOf({}),
+      warnings: [],
+    });
+  },
+});
+
+export type ScriptedReminderCheck =
+  | ((request: ReminderCheckRequest) => Record<string, unknown> | string)
+  | { readonly error: string };
+
+const reminderCheckScript: ScriptedReminderCheck[] = [];
+
+const reminderCheckHold = {
+  released: Promise.resolve() as Promise<undefined>,
+};
+
+export const scriptReminderCheck = (
+  checks: readonly ScriptedReminderCheck[]
+) => {
+  reminderCheckScript.splice(0, reminderCheckScript.length, ...checks);
+};
+
+export const holdReminderCheck = () => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  reminderCheckHold.released = promise;
+  onTestFinished(() => resolve(undefined));
+  return () => resolve(undefined);
+};
+
+const decodeReminderCheckRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(ReminderCheckRequestSchema)
+);
+
+export const reminderCheckRequestsOf = () =>
+  fakeReminderCheckModel.doGenerateCalls.map(({ prompt }) =>
+    decodeReminderCheckRequest(lastUserTextOf(prompt))
+  );
+
+export const fakeReminderCheckModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-reminder-check-model",
+  doGenerate: async ({ prompt }) => {
+    const scripted = reminderCheckScript.shift();
+    await reminderCheckHold.released;
+    if (scripted !== undefined && "error" in scripted) {
+      throw new Error(scripted.error);
+    }
+    const answer =
+      scripted?.(decodeReminderCheckRequest(lastUserTextOf(prompt))) ?? {};
+    return {
+      content: [
+        {
+          type: "text",
+          text: typeof answer === "string" ? answer : JSON.stringify(answer),
+        },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: usageOf({}),
+      warnings: [],
+    };
+  },
+});
+
 export type ScriptedOutcomeReview =
   | {
       readonly message: string;
@@ -1132,6 +1235,11 @@ export const resetFakes = () => {
   memoryReviewScript.length = 0;
   memoryReviewHold.released = Promise.resolve(undefined);
   fakeMemoryReviewModel.doGenerateCalls.length = 0;
+  goalReviewScript.length = 0;
+  fakeGoalReviewModel.doGenerateCalls.length = 0;
+  reminderCheckScript.length = 0;
+  reminderCheckHold.released = Promise.resolve(undefined);
+  fakeReminderCheckModel.doGenerateCalls.length = 0;
   outcomeReviewScript.length = 0;
   outcomeReviewHold.released = Promise.resolve(undefined);
   fakeOutcomeReviewModel.doGenerateCalls.length = 0;

@@ -137,6 +137,7 @@ const previewedWatchIds = async (
             routineIds: [],
             fileIds: [],
             triggerIds: [],
+            goalPlanIds: [],
             ...pick,
             turnEventId: "turn-preview",
             toolCallId: crypto.randomUUID(),

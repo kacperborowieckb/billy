@@ -4,6 +4,8 @@ import { targetArguments } from "../approval/deciding-values.ts";
 import { ownerTurnOnlyReason } from "../approval/tool-gate.ts";
 import { fileRecordsOf } from "../file/file-records.ts";
 import type { Files } from "../file/files.ts";
+import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
+import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
@@ -30,6 +32,8 @@ export const maxPickedRoutines = 20;
 export const maxPickedFiles = 20;
 
 export const maxPickedWatches = 20;
+
+export const maxPickedGoalPlans = 20;
 
 const IdListSchema = (maxLength: number, description: string) =>
   Schema.Array(Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)))).pipe(
@@ -64,6 +68,12 @@ const ForgetPreviewInput = Schema.Struct({
       "Ids of the watches to forget, from the triggers tool: call list with includeStopped true. A watch goes with everything that it stored."
     )
   ),
+  goalPlanIds: Schema.optionalKey(
+    IdListSchema(
+      maxPickedGoalPlans,
+      "Ids of the goal plans to forget, from the goal_plan tool: call list. When the Profile also holds the goal, pick its Profile entry too."
+    )
+  ),
 });
 
 export const nothingPickedMessage =
@@ -93,6 +103,7 @@ export interface ForgetPreviewToolServices extends RecordedToolServices {
   readonly routines: Routines["Service"];
   readonly files: Files["Service"];
   readonly triggers: Triggers["Service"];
+  readonly goalPlans: GoalPlans["Service"];
   readonly inOwnerMessageTurn: boolean;
 }
 
@@ -107,6 +118,7 @@ export const forgetPreviewTool = ({
   routines,
   files,
   triggers,
+  goalPlans,
   inOwnerMessageTurn,
   ...recording
 }: ForgetPreviewToolServices): AgentTool => ({
@@ -114,10 +126,10 @@ export const forgetPreviewTool = ({
     name: forgetPreviewToolName,
     ability: {
       group: "Forget",
-      hint: "Forget for good what the Owner asks you to forget, delete, or erase: Notes, Profile entries, Routines, Files, and watches.",
+      hint: "Forget for good what the Owner asks you to forget, delete, or erase: Notes, Profile entries, Routines, Files, watches, and goal plans.",
     },
     description:
-      "Prepare a Forget of Notes, Profile entries, Routines, Files, and watches that the Owner asked you to delete for good. Code expands the set and adds the copies in the chat history.",
+      "Prepare a Forget of Notes, Profile entries, Routines, Files, watches, and goal plans that the Owner asked you to delete for good. Code expands the set and adds the copies in the chat history.",
     inputSchema: ForgetPreviewInput,
     callClass: "AlwaysAsk",
     ownerTap: "InTheRun",
@@ -127,6 +139,7 @@ export const forgetPreviewTool = ({
       routineIds = [],
       fileIds = [],
       watchIds = [],
+      goalPlanIds = [],
     }) =>
       Effect.all([
         noteRecordsOf(notes),
@@ -134,9 +147,17 @@ export const forgetPreviewTool = ({
         routineRecordsOf(routines),
         fileRecordsOf(files),
         watchRecordsOf(triggers),
+        goalPlanRecordsOf(goalPlans),
       ]).pipe(
         Effect.map(
-          ([noteRecords, profileRecords, routineRecords, kept, watches]) => [
+          ([
+            noteRecords,
+            profileRecords,
+            routineRecords,
+            kept,
+            watches,
+            plans,
+          ]) => [
             ...targetArguments("noteIds", noteIds, noteRecords),
             ...targetArguments(
               "profileEntryIds",
@@ -146,6 +167,7 @@ export const forgetPreviewTool = ({
             ...targetArguments("routineIds", routineIds, routineRecords),
             ...targetArguments("fileIds", fileIds, kept),
             ...targetArguments("watchIds", watchIds, watches),
+            ...targetArguments("goalPlanIds", goalPlanIds, plans),
           ]
         )
       ),
@@ -157,6 +179,7 @@ export const forgetPreviewTool = ({
         routineIds = [],
         fileIds = [],
         watchIds = [],
+        goalPlanIds = [],
       },
       { toolCallId }
     ) =>
@@ -168,6 +191,7 @@ export const forgetPreviewTool = ({
               routineIds,
               fileIds,
               triggerIds: watchIds,
+              goalPlanIds,
               turnEventId: recording.eventId,
               toolCallId,
               trustLevel: "owner",
@@ -181,6 +205,7 @@ export const forgetPreviewTool = ({
                 routines: previewed.routineCount,
                 files: previewed.fileCount,
                 watches: previewed.watchCount,
+                goalPlans: previewed.goalPlanCount,
                 turns: previewed.turnCount,
                 cancelledSchedules: previewed.cancelledScheduleCount,
                 replacedEarlierPreview: previewed.replacedEarlierPlan,

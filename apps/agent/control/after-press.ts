@@ -3,8 +3,10 @@ import { Data, Effect, Schedule } from "effect";
 import { fileFieldsOf } from "./attached-file.ts";
 import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
+import type { FakeModelCall } from "./fake-model-call.ts";
 import { laterMessageTimeout } from "./later-reply.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import { isLookStep, runLookStep } from "./look-step.ts";
 import { MessageNotShown } from "./message-not-shown.ts";
 import { letNightCome, nightStep } from "./night-step.ts";
 import { documentText, pressAnswerReader } from "./press-answer.ts";
@@ -19,6 +21,7 @@ const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
 const waitEditPrefix = "wait-edit: ";
+const waitSecondsPrefix = "wait-seconds: ";
 const waitMessagePrefix = "wait-message: ";
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
@@ -38,7 +41,9 @@ export interface AfterPress {
   };
   readonly ownerId: string;
   readonly fakes: PressAnswerSources & {
+    readonly modelCalls: () => readonly FakeModelCall[];
     readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
+    readonly modelRequestOwnerTexts: () => readonly string[];
     readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
   };
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
@@ -146,6 +151,35 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
           conversationId: String(sampleTelegramUserId),
         })
       );
+      continue;
+    }
+    if (text.startsWith(waitSecondsPrefix)) {
+      const seconds = Number(text.slice(waitSecondsPrefix.length));
+      const requestsBefore = fakes.modelRequestOwnerTexts().length;
+      yield* Effect.sleep(`${seconds} seconds`);
+      const sent = fakes.sentTelegramMessages();
+      const requests = fakes.modelRequestOwnerTexts().slice(requestsBefore);
+      lines.push(
+        `Model requests in ${seconds} s: ${requests.length}`,
+        ...requests.map((request) => `Model request: ${request}`),
+        `Telegram sendMessage calls in ${seconds} s: ${sent.length - shown}`,
+        ...sent.slice(shown).map(sentLine)
+      );
+      shown = sent.length;
+      continue;
+    }
+    if (isLookStep(text)) {
+      lines.push(
+        ...(yield* runLookStep(text, {
+          workerUrl,
+          operatorToken: secrets.OPERATOR_TOKEN,
+          ownerId,
+          modelCalls: fakes.modelCalls,
+        }))
+      );
+      const sent = fakes.sentTelegramMessages();
+      lines.push(...sent.slice(shown).map(sentLine));
+      shown = sent.length;
       continue;
     }
     if (text.startsWith(waitMessagePrefix)) {

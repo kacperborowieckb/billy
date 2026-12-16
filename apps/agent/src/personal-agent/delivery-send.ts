@@ -3,7 +3,10 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import { jobStopOffersOf } from "../background-job/job-stop-offers.ts";
+import {
+  jobStopOffersOf,
+  listedGoalJobStopOffersOf,
+} from "../background-job/job-stop-offers.ts";
 import {
   appChannelName,
   appConversationId,
@@ -19,12 +22,14 @@ import type {
 } from "../channels/channel.ts";
 import { isSettledOffer, textWithUndoneLines } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
+import { briefGoalLinesOf } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { briefClosesLineOf } from "../night-review/brief-closes.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { messageWithReceipt } from "../receipt/receipt.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
 import { undoOffersOf } from "../receipt/undo-offers-of.ts";
+import { briefSkippedReminderLinesOf } from "../reminder-check/brief-skipped-reminders.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { watchStopOffersOf } from "../trigger/watch-stop-offers.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -147,10 +152,11 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const journal = yield* Journal;
   const progress = yield* TurnProgress;
   const receipt = yield* progress.receiptFor(event.eventId);
-  const grantList = grantListOfSteps(
-    yield* progress.completedFor(event.eventId)
-  );
+  const completedSteps = yield* progress.completedFor(event.eventId);
+  const grantList = grantListOfSteps(completedSteps);
   const closesLine = yield* briefClosesLineOf(event.eventId);
+  const goals = yield* briefGoalLinesOf(event.eventId);
+  const skippedReminders = yield* briefSkippedReminderLinesOf(event.eventId);
 
   yield* journal.append({
     _tag: "ReplyPlanned",
@@ -173,7 +179,9 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
         onNone: () => [],
         onSome: ({ offers: closeOffers }) => closeOffers,
       }),
+      ...goals.offers,
       ...(yield* jobStopOffersOf(event.eventId)),
+      ...listedGoalJobStopOffersOf(completedSteps),
       ...(yield* watchStopOffersOf(event)),
       ...Option.match(grantList, {
         onNone: () => [],
@@ -185,6 +193,8 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const sentText = [
     messageWithReceipt(text, receipt).trimEnd(),
     ...Option.toArray(closesLine).map(({ line }) => line),
+    ...skippedReminders,
+    ...goals.lines,
     ...Option.toArray(grantList).map(({ lines }) => lines),
   ]
     .filter((part) => part !== "")

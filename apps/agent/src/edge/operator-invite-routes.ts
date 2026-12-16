@@ -9,7 +9,7 @@ import { Directory } from "../directory/directory.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import {
   AddInviteRequestSchema,
-  CancelInviteRequestSchema,
+  InviteIdRequestSchema,
 } from "./operator-contract.ts";
 import type {
   AddInviteResponse,
@@ -99,7 +99,7 @@ export const handleCancelInvite = Effect.fnUntraced(
       return unauthorized();
     }
     const body = yield* Effect.tryPromise(() => request.json<unknown>()).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(CancelInviteRequestSchema)),
+      Effect.flatMap(Schema.decodeUnknownEffect(InviteIdRequestSchema)),
       Effect.option
     );
     if (Option.isNone(body)) {

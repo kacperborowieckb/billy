@@ -3,6 +3,7 @@ import { Flag, Command } from "effect/cli";
 
 import { scriptedReviewChoices, scriptedReviewOf } from "./fake-reviewer.ts";
 import { requestReply } from "./request.ts";
+import { reminderCheckModes } from "./worker-main.ts";
 
 export const request = Command.make(
   "request",
@@ -105,7 +106,7 @@ export const request = Command.make(
     ),
     afterPress: Flag.String("after-press").pipe(
       Flag.withDescription(
-        "With --approve or --choice, send this message after the press, wait for the reply, and print it with its buttons and the fake MCP server calls. The flag repeats. 'attach: <path>' sends a file; 'wait-message: <text>' waits for a message with this text since the last sent step, for example of a Trigger Turn; 'press: <label>' presses a shown button and prints the edit or the document; 'wait-edit: <seconds>' waits for the next message edit, for example of an Outbox send; 'night' runs the Night Review now, on the Eval Worker. Example: --mcp --choice 'Always for anna@example.com' --after-press 'mcp-send: anna@example.com|see you' --after-press 'wait-edit: 30'."
+        "With --approve or --choice, send this message after the press, wait for the reply, and print it with its buttons and the fake MCP server calls. The flag repeats. 'attach: <path>' sends a file; 'wait-seconds: <number>' waits that long and prints the model requests and the messages that came; 'wait-message: <text>' waits for a message with this text since the last sent step, for example of a Trigger Turn; 'press: <label>' presses a shown button and prints the edit or the document; 'wait-edit: <seconds>' waits for the next message edit, for example of an Outbox send; 'night' runs the Night Review now, on the Eval Worker; 'look' runs a Quiet Look now, 'look after days: <number>' first moves the goal messages and looks that many days into the past, and 'calendar event: <title>' adds an event in 3 days to a fake Google Calendar (these three run on their own Worker, not with 'night'). Example: --mcp --choice 'Always for anna@example.com' --after-press 'mcp-send: anna@example.com|see you' --after-press 'wait-edit: 30'."
       ),
       Flag.atLeast(0)
     ),
@@ -157,6 +158,12 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    reminderCheck: Flag.Literals("reminder-check", reminderCheckModes).pipe(
+      Flag.withDescription(
+        "Start the Worker with a Reminder check 5 seconds before the due time. 'at-cap' also sets the daily cap of the work that Billy starts to 0, so no check runs. Use it with 'remind with check: <text>', which is due in 30 to 90 seconds. 'already done: <words>' answers it, a kept Note gives the help, and a Reminder text that starts with 'model unavailable: ' makes the check fail."
+      ),
+      Flag.optional
+    ),
   },
   ({
     contains,
@@ -174,6 +181,7 @@ export const request = Command.make(
     pairPhone,
     pairPhonePage,
     expireApprovals,
+    reminderCheck,
     remoteBrowser,
     costLimit,
     inputTokens,
@@ -199,6 +207,7 @@ export const request = Command.make(
       pairPhone,
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
       expireApprovals,
+      reminderCheck: Option.getOrUndefined(reminderCheck),
       remoteBrowser,
       costLimit: Option.getOrUndefined(costLimit),
       failures: showFailures,

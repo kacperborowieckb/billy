@@ -12,6 +12,26 @@ export interface FileObject {
   readonly bytes: Uint8Array;
 }
 
+export const deleteObjectsUnder = Effect.fnUntraced(
+  function* deleteObjectsUnder(
+    bucket: Pick<FileBucket, "list" | "delete">,
+    prefix: string
+  ) {
+    let hasMore = true;
+    while (hasMore) {
+      const { objects, truncated } = yield* Effect.tryPromise(() =>
+        bucket.list({ prefix })
+      );
+      if (objects.length > 0) {
+        yield* Effect.tryPromise(() =>
+          bucket.delete(objects.map(({ key }) => key))
+        );
+      }
+      hasMore = truncated;
+    }
+  }
+);
+
 const makeFileObjects = (ownerId: OwnerId, bucket: () => FileBucket) => {
   const put = ({ fileId, version, mediaType, bytes }: FileObject) =>
     Effect.tryPromise(() =>
@@ -34,23 +54,8 @@ const makeFileObjects = (ownerId: OwnerId, bucket: () => FileBucket) => {
     return Option.some(new Uint8Array(buffer));
   });
 
-  const deleteEveryVersion = Effect.fnUntraced(function* deleteEveryVersion(
-    fileId: string
-  ) {
-    const prefix = filePrefixOf(ownerId, fileId);
-    let hasMore = true;
-    while (hasMore) {
-      const { objects, truncated } = yield* Effect.tryPromise(() =>
-        bucket().list({ prefix })
-      );
-      if (objects.length > 0) {
-        yield* Effect.tryPromise(() =>
-          bucket().delete(objects.map(({ key }) => key))
-        );
-      }
-      hasMore = truncated;
-    }
-  });
+  const deleteEveryVersion = (fileId: string) =>
+    deleteObjectsUnder(bucket(), filePrefixOf(ownerId, fileId));
 
   return { put, bytesOf, deleteEveryVersion };
 };

@@ -11,7 +11,7 @@ Two marks show the rules that the owner did not decide:
 - **(chosen in #952)**: the spec chose the rule from the code or an earlier record.
 - **(chosen in this record)**: the spec does not say it, and this record closes the gap.
 
-[Schedules and proactivity](../areas/schedules-and-proactivity.md#night-review) says which parts are built.
+[Schedules and proactivity](../areas/schedules-and-proactivity.md#night-review) says which parts are built. [0118](0118-goal-plans-and-one-self-started-budget.md) adds the step `goals` and changes the rule about the cost Budgets.
 
 It follows these records:
 
@@ -49,7 +49,7 @@ It follows these records:
 - **First run.** The message cursor starts at the deploy, so Billy does not save facts from old chat. The Note cursor starts at the oldest Note, and each run takes a bounded batch, so the backlog is cleaned over some nights (chosen in #952).
 - **No message.** The run sends nothing and needs no Quiet Hours check.
 - **An Owner message goes first.** It stops the run as it stops a Compaction. Nothing of the stopped step is written.
-- **Cost.** The run checks the Owner Cost Limit before each call. At a reached window, it makes no call and moves no cursor. Each call writes Usage under its own Model Task: `memory_review` or `outcome_review`. Both tasks use the `secondary` route. The cost Budgets of 0084 count neither task (chosen in this record: they count only `scheduled_task` and `proactive`).
+- **Cost.** The run checks the Owner Cost Limit before each call. At a reached window, it makes no call and moves no cursor. Each call writes Usage under its own Model Task: `memory_review` or `outcome_review`. Both tasks use the `secondary` route. The cost Budgets of 0084 count neither task (chosen in this record: they count only `scheduled_task` and `proactive`). [0118](0118-goal-plans-and-one-self-started-budget.md) changes this: one daily Budget now counts all work that Billy starts, with both tasks, and stops a step before its call.
 - **Failure.** A failed call, an answer that does not decode, or a refused answer writes nothing, sends no notice, and moves no cursor. The same input fails at most 3 nights. Then the cursor passes it, so one bad input cannot block the run forever (chosen in #952). A stop by an Owner message and a reached cost window are not failures and do not count toward the 3 nights (chosen in this record: else a busy or expensive week skips input that no model read).
 - **One transaction for each step.** All writes of one step, their inverses, their Journal Entries, and the cursor are one transaction. A failure of one step does not undo the other step ([#960](https://github.com/kacperborowieckb/billy/issues/960)).
 

@@ -57,6 +57,9 @@ export const writeBackKindOf = (
   if (action._tag === "NightReview") {
     return "Schedule";
   }
+  if (action._tag === "QuietLook") {
+    return "Goal";
+  }
   if (setBy === "owner") {
     return "Scheduled Task";
   }

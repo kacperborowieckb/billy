@@ -22,6 +22,8 @@ export type ChangeWords =
   | "change to a Stored Script"
   | "new permission"
   | "change to a Routine"
+  | "new Goal Plan"
+  | "change to a Goal Plan"
   | "Routine log"
   | "check-in answer"
   | "undo of a change"

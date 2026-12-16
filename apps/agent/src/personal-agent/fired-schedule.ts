@@ -1,6 +1,7 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { recordGoalsShown } from "../goal-plan/brief-goals.ts";
 import { recordClosesShown } from "../night-review/brief-closes.ts";
 import { runNightReview } from "../night-review/night-review.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
@@ -14,6 +15,7 @@ import {
   decideProactiveMessage,
 } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { recordSkippedRemindersShown } from "../reminder-check/brief-skipped-reminders.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -31,6 +33,7 @@ import {
   recordProactiveMessageSent,
   runProactiveMessage,
 } from "./fired-proactive.ts";
+import { runQuietLook } from "./fired-quiet-look.ts";
 import { deliverReminder, recoverReminderOutcome } from "./fired-reminder.ts";
 import { resumeSkippedScheduledTask } from "./fired-scheduled-task-skip.ts";
 import {
@@ -118,6 +121,8 @@ const recover = Effect.fnUntraced(function* recover({
     const questions = yield* ProfileQuestions;
     yield* questions.recordAsked(event.eventId);
     yield* recordClosesShown(event.eventId);
+    yield* recordGoalsShown(event.eventId);
+    yield* recordSkippedRemindersShown(event.eventId);
   }
   if (hasEndedSending(state)) {
     if (sendsProactiveMessage(schedule.value)) {
@@ -215,6 +220,19 @@ const handleFiredNightReview = Effect.fnUntraced(
 
 const isNightReview = ({ action }: Schedule) => action._tag === "NightReview";
 
+const handleFiredQuietLook = Effect.fnUntraced(function* handleFiredQuietLook(
+  fired: FiredSchedule,
+  schedule: Schedule
+) {
+  if (isStillDue(schedule, fired.event)) {
+    yield* runQuietLook(fired, schedule);
+    return;
+  }
+  yield* (yield* Inbox).markDone([fired.event]);
+});
+
+const isQuietLook = ({ action }: Schedule) => action._tag === "QuietLook";
+
 const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
   { ownerId, behavior, event }: FiredSchedule,
   schedule: Option.Option<Schedule>
@@ -301,6 +319,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
         ownerId,
         behavior,
         event,
+        schedule: schedule.value,
         action,
         session,
       });
@@ -331,7 +350,8 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
         action
       );
     }
-    case "NightReview": {
+    case "NightReview":
+    case "QuietLook": {
       return;
     }
     default: {
@@ -349,9 +369,13 @@ export const handleFiredSchedule = Effect.fnUntraced(
     const schedules = yield* Schedules;
     const schedule = yield* schedules.byId(event.scheduleId);
     const fired = { ownerId, behavior, event };
-    yield* Option.exists(schedule, isNightReview)
-      ? handleFiredNightReview(fired, Option.getOrThrow(schedule))
-      : handleFiredMessage(fired, schedule);
+    if (Option.exists(schedule, isNightReview)) {
+      yield* handleFiredNightReview(fired, Option.getOrThrow(schedule));
+    } else if (Option.exists(schedule, isQuietLook)) {
+      yield* handleFiredQuietLook(fired, Option.getOrThrow(schedule));
+    } else {
+      yield* handleFiredMessage(fired, schedule);
+    }
   },
   inPrimaryChannel
 );

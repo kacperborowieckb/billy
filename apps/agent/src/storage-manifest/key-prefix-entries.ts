@@ -1,4 +1,5 @@
 import { hubKeyPrefixes } from "../mcp/hub-key-prefixes.ts";
+import { personalAgentKeyPrefixes } from "../personal-agent/personal-agent-key-prefixes.ts";
 import {
   exportNone,
   keepBecause,
@@ -38,6 +39,14 @@ const workingRecord =
 export const keyPrefixEntries: readonly StorageEntry[] = [
   agentsLibraryKeys("personal-agent"),
   agentsLibraryKeys("mcp-hub"),
+  keyPrefixEntry("personal-agent", personalAgentKeyPrefixes.access, {
+    scope: { kind: "key-prefix" },
+    content: noOwnerContent("The time when the access of the Owner ended"),
+    forget: keepBecause(
+      "It keeps a removed Owner silent. Forget-me for the account deletes the whole storage"
+    ),
+    export: exportNone("Working state of a removal"),
+  }),
   hubKeys(
     hubKeyPrefixes.pendingOAuth,
     "A pending sign-in with a sealed verifier and sealed client secret",

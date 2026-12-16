@@ -22,6 +22,7 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { setDistantNightReview } from "./distant-night-review.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { alarmSecondsOfReminderDueAt } from "./reminder-alarm.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { onlyTheRetentionAlarm } from "./trace-retention-alarm.ts";
 
@@ -92,7 +93,7 @@ const alarmsOf = async (ownerId: string) =>
   });
 
 const alarmAt = (instant: DateTime.Utc) => [
-  DateTime.toEpochMillis(instant) / 1000,
+  alarmSecondsOfReminderDueAt(instant),
 ];
 
 const toolCallsOf = (ownerId: string) =>

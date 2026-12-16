@@ -8,6 +8,7 @@ import {
   sourceConnectionsOfRows,
 } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { briefGoalsTextForModel } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -26,6 +27,7 @@ import {
 } from "../onboarding/onboarding-state.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
+import { briefSkippedRemindersTextForModel } from "../reminder-check/brief-skipped-reminders.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import {
@@ -282,6 +284,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   const recordedContext = yield* progress.turnContextFor(eventId);
   const receipt = yield* progress.receiptFor(eventId);
   const proposals = yield* waitingProposalsOf(eventId);
+  const goals = yield* briefGoalsTextForModel(eventId);
   yield* conversation.append({
     eventId,
     recordedAs,
@@ -295,12 +298,17 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           tools: yield* run.toolsFor(eventId),
           proposedApprovalLines: proposals.map(approvalLineOf),
           receipt,
-          codeLines: yield* briefClosesTextForModel(eventId),
+          codeLines: [
+            ...(yield* briefClosesTextForModel(eventId)),
+            ...(yield* briefSkippedRemindersTextForModel(eventId)),
+            ...goals.lines,
+          ],
         }),
         trustLevel: leastTrusted([
           trustLevel,
           recordedContext?.startTrustLevel ?? "owner",
           trustLevelOfParts(proposals),
+          goals.trustLevel,
           trustLevelOfContent([turnContext, inputs, steps, text]),
         ]),
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),

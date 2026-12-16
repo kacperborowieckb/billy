@@ -13,6 +13,7 @@ export interface BehaviorConfig {
   readonly endedJobInstanceDeleteDelayMillis: number;
   readonly maxRunningBackgroundJobs: number;
   readonly jobCostCapUsd: number;
+  readonly goalJobCostCapUsd: number;
   readonly jobMaxJobTurns: number;
   readonly jobTimeLimitMillis: number;
   readonly maxStubReplyRetries: number;
@@ -35,10 +36,11 @@ export interface BehaviorConfig {
   readonly browserRunHourCostUsd: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
+  readonly reminderCheckLeadMillis: number;
   readonly scheduledTaskDailyCostBudgetUsd: number;
   readonly maxActiveScheduledTasks: number;
   readonly maxActiveAgentSchedules: number;
-  readonly proactiveDailyCostBudgetUsd: number;
+  readonly selfStartedDailyCostBudgetUsd: number;
   readonly ownerDailyCostLimitUsd: number;
   readonly ownerMonthlyCostLimitUsd: number;
   readonly ownerCostLimitWarningShare: number;
@@ -93,6 +95,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   endedJobInstanceDeleteDelayMillis: 60_000,
   maxRunningBackgroundJobs: 3,
   jobCostCapUsd: 0.5,
+  goalJobCostCapUsd: 0.15,
   jobMaxJobTurns: 30,
   jobTimeLimitMillis: 60 * 60 * 1000,
   maxStubReplyRetries: 2,
@@ -115,10 +118,11 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   browserRunHourCostUsd: 0.09,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
+  reminderCheckLeadMillis: 5 * 60 * 1000,
   scheduledTaskDailyCostBudgetUsd: 1,
   maxActiveScheduledTasks: 10,
   maxActiveAgentSchedules: 20,
-  proactiveDailyCostBudgetUsd: 1,
+  selfStartedDailyCostBudgetUsd: 0.5,
   ownerDailyCostLimitUsd: 3,
   ownerMonthlyCostLimitUsd: 30,
   ownerCostLimitWarningShare: 0.8,

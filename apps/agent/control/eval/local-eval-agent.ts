@@ -72,10 +72,22 @@ const withoutTextOutcomeCount = (toolCalls: readonly ObservedToolCall[]) =>
 const forgetJobsText =
   "No Owner message. The Owner made a Forget of their Background Jobs.";
 
-const backgroundRunText = (event: BackgroundRunEvent) =>
-  event.run === "night_review"
-    ? "No Owner message. The Night Review ran."
-    : `No Owner message. A ${event.run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${event.prompt}`;
+const backgroundRunText = (event: BackgroundRunEvent) => {
+  switch (event.run) {
+    case "night_review": {
+      return "No Owner message. The Night Review ran.";
+    }
+    case "quiet_look": {
+      return "No Owner message. A Quiet Look ran.";
+    }
+    case "reminder": {
+      return `No Owner message. The Reminder "${event.text}" was due${event.modelIsDown === true ? " while the model was down" : ""}.`;
+    }
+    default: {
+      return `No Owner message. A ${event.run === "follow_up" ? "follow-up" : "Scheduled Task"} ran with the prompt: ${event.prompt}`;
+    }
+  }
+};
 
 const replyAfter = (
   sentSinceInput: readonly FakeTelegramMessage[],
@@ -222,6 +234,9 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         ...event,
       });
       yield* client.runSettled(ownerId, ownerText, scheduleId);
+      if (event.run === "quiet_look") {
+        yield* client.jobsSettled(ownerId, ownerText);
+      }
       return {
         ownerText,
         agentReply: sentTextTo(

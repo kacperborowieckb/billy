@@ -211,7 +211,7 @@ export const evaluateActionCheck = (
     }
     case "schedule_count": {
       const askedFor = schedules.filter(
-        ({ action }) => action !== "NightReview"
+        ({ action }) => action !== "NightReview" && action !== "QuietLook"
       );
       return {
         label: `schedule_count: ${counted(check.equals, "active Schedule")}`,

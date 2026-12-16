@@ -10,18 +10,18 @@ After a short onboarding, Billy writes first. It sends a daily plan, keeps remin
 
 The MVP proves one thing: an Owner can mostly forget about Billy, and Billy still makes the Owner's day simpler, because it comes to them first and it is right.
 
-The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)). The work that is left is the removal of an invited friend ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)).
+The base is built: Capture, Recall, Reminders, the Brief, follow-ups, Approvals, Receipts and undo, Proposals, MCP Connections, Web Search, the Identity, and Forget. The production Instance of the repository owner runs now and is in daily use ([#190](https://github.com/kacperborowieckb/billy/issues/190)).
 
 The MVP limits scope, not quality (vision principle 11). Each part in scope is built in its long-term form. "Out of scope" means "not built yet", not "built in a simpler form".
 
 ## User journeys
 
-1. **Invite.** Built, except the removal of a friend ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)). The Operator makes a link in the control CLI. The tester opens it in Telegram, taps `Let's go`, and becomes a new Owner with a separate Personal Agent. Registration stays closed to everyone else ([Invites](../areas/invites.md)).
+1. **Invite.** Built. The Operator makes a link in the control CLI. The tester opens it in Telegram, taps `Let's go`, and becomes a new Owner with a separate Personal Agent. The Operator can remove a tester, undo it for 30 days, and after that code deletes the data of the tester. Registration stays closed to everyone else ([Invites](../areas/invites.md)).
 2. **Onboarding.** Built ([#562](https://github.com/kacperborowieckb/billy/issues/562), spec [#566](https://github.com/kacperborowieckb/billy/issues/566)). In the first conversation, Billy asks short questions about the daily rhythm (time zone, wake time, work hours, Quiet Hours, the time of the Brief) and offers its voice. The next Briefs each end with one question: first about the Owner's goals and the habits to start or stop, then about the services to connect. Billy saves the answers in the Profile and in Owner Preferences and sets its first Schedules. After onboarding, Billy runs on its own.
 3. **Capture.** The Owner sends "buy a gift for Ana before Friday" or a link. Billy acknowledges at once, files Notes, links them, and creates a Reminder when the message asks for one.
 4. **Burst.** The Owner sends three messages in five seconds. Billy answers them as one Turn. A later value replaces an earlier one.
 5. **Recall.** The Owner asks "what was the name of the restaurant Tom liked?" Billy answers from its Notes and names the source and date, or says that it does not know.
-6. **Reminder.** At the set time, Billy sends the Reminder.
+6. **Reminder.** At the set time, Billy sends the Reminder. A short check before it can add one line of help. When the Owner already said that it is done, Billy skips it and says so in the next Brief.
 7. **Brief.** Each morning, outside Quiet Hours, Billy sends a short plan for the day: the events of the day from a connected calendar and the events that overlap, due items, open items, the Check-ins of the day, and what it suggests next.
 8. **Proactive follow-up.** Billy sets its own Schedules. It follows up on an item that stopped about a day later and merges small items into one message. It keeps to the Budget.
 9. **Routine.** The ticket is [#187](https://github.com/kacperborowieckb/billy/issues/187) and the design is [0094](../decisions/0094-routines-trackers-and-coaching.md). The Owner says "help me read 20 minutes a day" or "log my gym sessions", or Billy offers a Routine from the Owner's goals. A Routine that is only for the Owner starts at once with a Receipt line, and the Owner can undo it in words. Billy sends Check-ins with buttons from code, logs entries from a tap or from the Owner's words, and answers questions such as "best bench this year" with numbers that the query engine computes. Fields can change at any time. Billy notices records and trends and offers the next step as a Proposal. A new kind of habit, log, or goal needs no code change.
@@ -43,7 +43,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.
 - Journal: append-only, with Tombstones for Forget.
 - Schedules: Reminders, the Brief, and self-set proactive Schedules.
-- Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and for Proactive Turns, Merge, Outcome records, and Mutes.
+- Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and one for all work that Billy starts, Merge, Outcome records, and Mutes.
 - Routines: repeated personal work such as a habit, a gym log, or a goal, as one Routine of Trackers, Check-ins, Metrics, and coaching, not one feature for each habit ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)).
 - Inbox behavior: Acknowledge within about 1 second, merged Bursts, Owner messages first, and dropped duplicate webhook retries.
 - Identity: the Core Identity, Identity Presets, and Learned Style Rules ([Identity and voice](../areas/identity-and-voice.md)).

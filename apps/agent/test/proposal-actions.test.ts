@@ -409,7 +409,7 @@ const cases: readonly ActionCase[] = [
     line: 'Mute all Open Loops of the kind that Note "buy milk" has at the tap, now "task"',
     undoable: true,
     data: preference("muted_proactive_messages"),
-    changedTo: [['{"openLoopIds":[],"kinds":["task"]}']],
+    changedTo: [['{"openLoopIds":[],"kinds":["task"],"goalPlanIds":[]}']],
   },
   {
     name: "set a Schedule",

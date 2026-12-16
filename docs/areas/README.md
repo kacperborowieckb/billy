@@ -14,6 +14,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Proposals and Choices | [proposals.md](proposals.md) |
 | Receipts and undo | [receipts-and-undo.md](receipts-and-undo.md) |
 | Schedules, the Brief, follow-ups, Proactive Messages, Outcomes, the Night Review | [schedules-and-proactivity.md](schedules-and-proactivity.md) |
+| Goal Plans: the plan for each goal, its lines in the Brief, the question about a reached goal, the three Quiet Looks, the Goal Job, and the back-off | [goals.md](goals.md) |
 | Routines, Trackers, Check-ins, Metrics | [routines.md](routines.md) |
 | Code mode: Scripts, the Script runner, snapshot reads | [code-mode.md](code-mode.md) |
 | Background Jobs: Job Turns, job trust, waits, limits | [background-jobs.md](background-jobs.md) |
@@ -21,7 +22,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
 | The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |
-| Invites: how the Operator adds a friend as a new Owner | [invites.md](invites.md) |
+| Invites: how the Operator adds a friend as a new Owner, removes them, and deletes their data | [invites.md](invites.md) |
 | The Mobile Channel: Pairing, Devices, the device socket | [mobile-channel.md](mobile-channel.md) |
 
 The [decision records](../decisions/README.md) that stay live hold choices of stack, stores, and process. Archived records in [../decisions/archive](../decisions/archive/) keep the full history and reasons. Read them only for a reason that an area doc does not give.

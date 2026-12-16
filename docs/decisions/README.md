@@ -55,3 +55,8 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0114: A Night Review cleans memory in silence, and code applies its changes outside the Call Runner](0114-night-review.md)
 - [0115: The main Conversation loads most tools on demand, each rule has one place, and Compaction counts only the stored history](0115-core-and-deferred-tools.md)
 - [0116: An invited friend is a new Owner on the Operator's Instance and Telegram bot](0116-invited-friends-share-the-instance.md)
+- [0117: The Operator removes an invited friend, and code deletes all their data after 30 days](0117-removal-and-forget-me-for-the-account.md)
+- [0118: A goal of the Owner gets a Goal Plan, and one daily cost Budget covers all work that Billy starts](0118-goal-plans-and-one-self-started-budget.md)
+- [0119: Billy looks at the goals three times a day in silence, brings finished help, and backs off when the Owner ignores it](0119-quiet-looks-and-the-back-off-of-a-goal.md)
+- [0120: A short check before a Reminder adds help, or skips a Reminder that the Owner already did](0120-reminder-check.md)
+- [0121: Billy starts one small research job a day for a goal, and its answer comes in the Brief](0121-goal-job.md)

@@ -1,4 +1,9 @@
-export const nightReviewSteps = ["memory", "outcomes", "habits"] as const;
+export const nightReviewSteps = [
+  "memory",
+  "outcomes",
+  "habits",
+  "goals",
+] as const;
 
 export type NightReviewStepName = (typeof nightReviewSteps)[number];
 
@@ -15,6 +20,7 @@ export const nightReviewResults = [
   "failed",
   "stopped",
   "cost_limit",
+  "cost_budget",
   "changed",
   "no_change",
   "no_input",

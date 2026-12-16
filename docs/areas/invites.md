@@ -1,8 +1,8 @@
 # Invites
 
-The current rules for how the Operator adds a friend as a new Owner. The reasons are in [decision 0116](../decisions/0116-invited-friends-share-the-instance.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `src/directory/invite-directory.ts`, `src/edge/operator-invite-routes.ts`, and `src/edge/telegram-invite.ts` of `apps/agent`.
+The current rules for how the Operator adds a friend as a new Owner, and removes them. The reasons are in [decision 0116](../decisions/0116-invited-friends-share-the-instance.md) and [decision 0117](../decisions/0117-removal-and-forget-me-for-the-account.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `src/directory/invite-directory.ts`, `src/edge/operator-invite-routes.ts`, and `src/edge/telegram-invite.ts` of `apps/agent`. The code of the removal is in `src/directory/removal-directory.ts`, `src/edge/operator-removal-routes.ts`, and `src/owner-removal/`.
 
-Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)). Not built: remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)).
+Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)), and remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)).
 
 ## Why
 
@@ -12,11 +12,11 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 
 ## The Operator
 
-- **Only the control CLI.** `pnpm control invite add`, `invite list`, and `invite cancel` call the Operator routes with the Operator token. Billy's chat has no tool for invites.
+- **Only the control CLI.** `pnpm control invite add`, `invite list`, `invite cancel`, `invite remove`, and `invite undo-removal` call the Operator routes with the Operator token. Billy's chat has no tool for invites or removals.
 - **Make.** `invite add --friend <label> --from <name>` prints the Telegram link. The label is for the Operator. The name is in the welcome that the friend sees. The Worker asks Telegram for the name of the bot (`getMe`). When Telegram does not answer, no invite exists.
 - **The link.** `https://t.me/<bot>?start=<code>`. The code has 256 random bits. The Directory stores only its SHA-256 hash, so the link shows only once. It works once and expires after 7 days.
-- **List.** `invite list` shows the invite id, the label, the state, the expiry, and the Owner Id of a friend who joined. It shows no code and no message text.
-- **States.** `waiting`, `joined`, `cancelled`, or `expired`. Code derives the state from the row and the time.
+- **List.** `invite list` shows the invite id, the label, the state, the Owner Id of a friend who joined, and the expiry. For a removed friend it shows the date of the deletion in place of the expiry. It shows no code and no message text.
+- **States.** `waiting`, `joined`, `removed`, `cancelled`, or `expired`. Code derives the state from the row and the time.
 - **Cancel.** `invite cancel --invite <id>` ends an invite that nobody used. A used invite answers 409 and does not change.
 
 ## The friend
@@ -31,6 +31,17 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 - **A text that Telegram does not take.** Code writes a warning to the log and does not send the text again. The friend can open the link again.
 - **The code stays out of the chat history.** The Edge answers `/start <code>` itself, so the code never reaches a Personal Agent, the Journal, or the model.
 
+## Remove a friend
+
+- **Remove.** `invite remove --invite <id>` shows the label of the friend, the Owner Id, and the deletion date, and asks for confirmation. Enter means no. Only an invite with a friend who joined can be removed, so the Operator cannot remove their own Owner.
+- **At once.** Code sets the Owner to `suspended` in the Directory, stores the time of the end in the Personal Agent, closes the open Device sockets, aborts the work that runs, and stops the Background Jobs. Then the friend gets `{name} ended your access, your data is deleted in 30 days` in Telegram. `{name}` is the name from the invite.
+- **The text goes out once.** The same command again finishes a removal that failed before the end, keeps the first deletion date, and sends no second text. When Telegram does not take the text, the command says so, and code does not send it again.
+- **Silence.** After the removal, Billy sends nothing: no reply, Reminder, Scheduled Task, Brief, Proactive Message, or result of a Background Job. A message from the friend is dropped, and the model gets no request. A paired Device gets a 403 and keeps its pairing.
+- **Undo.** `invite undo-removal --invite <id>` gives the same data, sign-ins, and paired Devices back. It sends no text. A Reminder that became due during the removal arrives after the undo. A stopped Background Job does not start again, and a message that the friend sent during the removal is lost. An undo is possible until the deletion starts. After that, both commands answer 409.
+- **Delete.** Each hour, a cron trigger deletes the data of each Owner whose 30 days are over, in this order: the Devices, the MCP Hub with the stored sign-ins, the Personal Agent with the Workflow instances of its Background Jobs, the R2 prefix `owners/<Owner Id>/`, and the Directory rows with the invite.
+- **A failed deletion.** Code deletes the storage of the Personal Agent, waits until the storage confirms it, and only then stops the object. For a failure, code writes an error to the log, and the next run tries again from the first step. `invite list` shows the due date of each deletion, a deletion that started and did not finish, the number of failed attempts, the last failed step, and its time.
+- **What stays.** The Telegram chat, the data at connected services, and the logs of the providers stay. The sign-ins are deleted, but not revoked at the service ([decision 0117](../decisions/0117-removal-and-forget-me-for-the-account.md#limits)).
+
 ## Deploy
 
-The Directory migration `20261216100521_invites` adds the table `invites`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of this change.
+The Directory migration `20261216100521_invites` adds the table `invites`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of this change. The migration `20261216105428_owner_removals` adds the table `owner_removals`, and it must also be applied first: `invite list` and the cron trigger read it. The deploy adds the cron trigger of `wrangler.jsonc`.

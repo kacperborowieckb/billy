@@ -128,6 +128,10 @@ import m0126 from "./20261213130318_profile_questions/migration.sql";
 import m0127 from "./20261213130319_outcome_labels/migration.sql";
 import m0128 from "./20261213141058_follow_up_habits/migration.sql";
 import m0129 from "./20261213145606_night_closes_in_brief/migration.sql";
+import m0130 from "./20261216115848_goal_plans/migration.sql";
+import m0131 from "./20261216145223_reminder_checks/migration.sql";
+import m0132 from "./20261216145919_quiet_looks/migration.sql";
+import m0133 from "./20261216175219_goal_jobs/migration.sql";
 
 export default {
   migrations: {
@@ -261,5 +265,9 @@ export default {
     "20261213130319_outcome_labels": m0127,
     "20261213141058_follow_up_habits": m0128,
     "20261213145606_night_closes_in_brief": m0129,
+    "20261216115848_goal_plans": m0130,
+    "20261216145223_reminder_checks": m0131,
+    "20261216145919_quiet_looks": m0132,
+    "20261216175219_goal_jobs": m0133,
   },
 };

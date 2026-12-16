@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, inject, it } from "vitest";
 import { Files } from "../src/file/files.ts";
 import { hubKeyPrefixes } from "../src/mcp/hub-key-prefixes.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
+import { personalAgentKeyPrefixes } from "../src/personal-agent/personal-agent-key-prefixes.ts";
 import type {
   Database,
   KeyValueStore,
@@ -116,7 +117,11 @@ const foundStores = async () => {
     ...tableStores("personal-agent", agent.tables),
     ...tableStores("mcp-hub", hub.tables),
     ...tableStores("directory", withoutShadowTables(directory.results)),
-    ...keyPrefixStores("personal-agent", agent.keys, []),
+    ...keyPrefixStores(
+      "personal-agent",
+      agent.keys,
+      Object.values(personalAgentKeyPrefixes)
+    ),
     ...keyPrefixStores("mcp-hub", hub.keys, Object.values(hubKeyPrefixes)),
     ...(await objectStores(ownerId)),
     ...inject("bindingNames").map((name): Store => ({ kind: "binding", name })),

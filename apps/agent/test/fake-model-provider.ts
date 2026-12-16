@@ -3,13 +3,16 @@ import { Layer } from "effect";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import { fakeJobModel } from "./fake-job-model.ts";
+import { fakeLookModel } from "./fake-look-model.ts";
 import {
   fakeExtractorModel,
+  fakeGoalReviewModel,
   fakeMemoryReviewModel,
   fakeModel,
   fakeOutcomeReviewModel,
   fakeModelRoute,
   fakePrices,
+  fakeReminderCheckModel,
   fakeReviewerModel,
   fakeStyleWriterModel,
 } from "./fakes.ts";
@@ -21,11 +24,20 @@ const fakeModelFor = (task: ModelTask) => {
   if (task === "file_extract") {
     return fakeExtractorModel;
   }
-  if (task === "background_job") {
+  if (task === "background_job" || task === "goal_job") {
     return fakeJobModel;
   }
   if (task === "memory_review") {
     return fakeMemoryReviewModel;
+  }
+  if (task === "quiet_look") {
+    return fakeLookModel;
+  }
+  if (task === "goal_planning") {
+    return fakeGoalReviewModel;
+  }
+  if (task === "reminder_check") {
+    return fakeReminderCheckModel;
   }
   if (task === "outcome_review") {
     return fakeOutcomeReviewModel;

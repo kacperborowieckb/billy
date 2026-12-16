@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import { captureNoteToolName } from "../notes/capture-note-tool.ts";
@@ -81,8 +82,8 @@ const preferenceValueText = (key: PreferenceKey, stored: string) => {
     case "muted_proactive_messages": {
       return decodeMutes(stored).pipe(
         Option.map(
-          ({ openLoopIds, kinds }) =>
-            `${countedText(openLoopIds.length, "muted Open Loop", "muted Open Loops")} and ${countedText(kinds.length, "muted kind", "muted kinds")}`
+          ({ openLoopIds, kinds, goalPlanIds }) =>
+            `${countedText(openLoopIds.length, "muted Open Loop", "muted Open Loops")} and ${countedText(kinds.length, "muted kind", "muted kinds")}${goalPlanIds.length === 0 ? "" : ` and ${countedText(goalPlanIds.length, "muted goal", "muted goals")}`}`
         )
       );
     }
@@ -182,6 +183,28 @@ const entryWordsOf = (changes: readonly EntryChange[]): ReversedChangeWords => {
   return { tool: changeRoutineToolName, ...words };
 };
 
+const profileWordsOf = (
+  inverse: Extract<UndoInverse, { readonly _tag: "RestoreProfileEntry" }>
+): ReversedChangeWords => ({
+  tool: updateProfileToolName,
+  change: `A fact was ${inverse.change === "added" ? "added to" : "removed from"} the Profile`,
+  undo:
+    inverse.change === "added"
+      ? "remove the added fact from the Profile"
+      : "put the removed fact back into the Profile",
+});
+
+const goalPlanWordsOf = (
+  inverse: Extract<UndoInverse, { readonly _tag: "RestoreGoalPlan" }>
+): ReversedChangeWords => ({
+  tool: goalPlanToolName,
+  change: `A Goal Plan was started or changed to version ${inverse.version}`,
+  undo:
+    inverse.earlier.state === "ended"
+      ? "end the Goal Plan"
+      : "put the Goal Plan back as it was before the change",
+});
+
 export const reversedChangeWordsOf = (
   inverse: UndoInverse
 ): ReversedChangeWords => {
@@ -216,14 +239,7 @@ export const reversedChangeWordsOf = (
       };
     }
     case "RestoreProfileEntry": {
-      return {
-        tool: updateProfileToolName,
-        change: `A fact was ${inverse.change === "added" ? "added to" : "removed from"} the Profile`,
-        undo:
-          inverse.change === "added"
-            ? "remove the added fact from the Profile"
-            : "put the removed fact back into the Profile",
-      };
+      return profileWordsOf(inverse);
     }
     case "ReopenOpenLoop": {
       return {
@@ -282,6 +298,9 @@ export const reversedChangeWordsOf = (
         change: `A Routine was changed, paused, held, or resumed to version ${inverse.version}`,
         undo: `put the Routine back as it was in version ${inverse.earlier.version}`,
       };
+    }
+    case "RestoreGoalPlan": {
+      return goalPlanWordsOf(inverse);
     }
     case "RestoreStyleRules": {
       return {

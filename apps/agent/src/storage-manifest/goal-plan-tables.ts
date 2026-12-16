@@ -1,0 +1,52 @@
+import {
+  deleteRows,
+  exportRows,
+  keepBecause,
+  noOwnerContent,
+  ownerColumn,
+  ownerContent,
+  perOwnerObject,
+  tableEntry,
+} from "./storage-entry-builders.ts";
+import type { StorageEntry } from "./storage-entry.ts";
+
+export const goalPlanTables: readonly StorageEntry[] = [
+  tableEntry("personal-agent", "goal_plans", {
+    scope: ownerColumn("owner_id"),
+    content: ownerContent("goal", "why", "done_when", "next_step", "billy_can"),
+    forget: deleteRows("goal_plan_id", "profile_entry_ids"),
+    export: exportRows,
+  }),
+  tableEntry("personal-agent", "goal_plan_questions", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "A goal plan id, the id of the message or the Routine that shows the goal reached, the Event id of the Brief that asks, times, and an answer from a closed list"
+    ),
+    forget: deleteRows("goal_plan_id", "evidence_id"),
+    export: exportRows,
+  }),
+  tableEntry("personal-agent", "goal_helps", {
+    scope: perOwnerObject,
+    content: ownerContent("text", "result", "calendar_event"),
+    forget: deleteRows("goal_plan_id", "source_ids"),
+    export: exportRows,
+  }),
+  tableEntry("personal-agent", "quiet_look_subjects", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "The id of a goal plan, a help, a Note, or a calendar event that a Quiet Look saw, its state as a version, a time, or a word from a closed list, and the time of the look"
+    ),
+    forget: deleteRows("subject"),
+    export: exportRows,
+  }),
+  tableEntry("personal-agent", "quiet_looks", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "The Event id and the start time of a Quiet Look, and a result from a closed list"
+    ),
+    forget: keepBecause(
+      "The row holds no id of a record that the Owner can forget"
+    ),
+    export: exportRows,
+  }),
+];

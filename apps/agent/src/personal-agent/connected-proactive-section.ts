@@ -8,6 +8,7 @@ import type { Note } from "../notes/notes.ts";
 import { openLoopForModel, textForModel } from "../notes/recalled-note.ts";
 import type { OwnerTimeZone } from "../notes/recalled-note.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { goalHelpTextForModel } from "../quiet-look/goal-help-lines.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
@@ -47,6 +48,7 @@ export const connectedProactivePreparation = Effect.fnUntraced(
     const timeZone = yield* ownerTimeZone(behavior);
     const questions = yield* ProfileQuestions;
     const askedFact = yield* questions.factAskedIn(connected.eventId);
+    const goals = yield* goalHelpTextForModel(connected.eventId);
     const openLoops = yield* notes.byIds(connected.openLoopIds);
     return {
       situation: [
@@ -56,6 +58,7 @@ export const connectedProactivePreparation = Effect.fnUntraced(
             ? "The text of the Proactive Message is not known."
             : `The Proactive Message said: ${sentTextIsTrusted ? sentText : markUntrustedContent(sentText)}`,
           ...askedProfileFactSection(askedFact),
+          ...goals.lines,
           openLoops.length === 0
             ? "The Proactive Message was about no Open Loops."
             : [

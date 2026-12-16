@@ -8,6 +8,8 @@ import {
   LimitSettingSchema,
 } from "../cost-limit/cost-limit-setting.ts";
 import { LoadedToolsSchema } from "../deferred-tools/loaded-tools.ts";
+import { deletionSteps } from "../directory/deletion-steps.ts";
+import { ownerStatuses } from "../directory/directory-schema.ts";
 import { inviteStates } from "../directory/invite-state.ts";
 import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
 import {
@@ -59,13 +61,22 @@ export const InviteListSchema = Schema.Struct({
       state: Schema.Literals(inviteStates),
       expiresAt: Schema.String,
       ownerId: Schema.NullOr(Schema.String),
+      removal: Schema.NullOr(
+        Schema.Struct({
+          deleteAt: Schema.String,
+          deletionStartedAt: Schema.NullOr(Schema.String),
+          failedAttempts: Schema.Int,
+          lastFailedStep: Schema.NullOr(Schema.Literals(deletionSteps)),
+          lastFailedAt: Schema.NullOr(Schema.String),
+        })
+      ),
     })
   ),
 });
 
 export type InviteList = typeof InviteListSchema.Type;
 
-export const CancelInviteRequestSchema = Schema.Struct({
+export const InviteIdRequestSchema = Schema.Struct({
   inviteId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
 });
 
@@ -74,6 +85,20 @@ export const CancelledInviteSchema = Schema.Struct({
 });
 
 export type CancelledInvite = typeof CancelledInviteSchema.Type;
+
+export const RemovedFriendSchema = Schema.Struct({
+  friendLabel: Schema.String,
+  deleteAt: Schema.String,
+  removalText: Schema.Literals(["sent", "not_sent", "sent_before"]),
+});
+
+export type RemovedFriend = typeof RemovedFriendSchema.Type;
+
+export const RestoredFriendSchema = Schema.Struct({
+  friendLabel: Schema.String,
+});
+
+export type RestoredFriend = typeof RestoredFriendSchema.Type;
 
 export const AddMcpConnectionRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
@@ -134,6 +159,22 @@ export const QueryMissCountsResponseSchema = Schema.Struct({
 });
 
 export type QueryMissCountsResponse = typeof QueryMissCountsResponseSchema.Type;
+
+export const OwnerListSchema = Schema.Struct({
+  owners: Schema.Array(
+    Schema.Struct({
+      ownerId: Schema.String,
+      status: Schema.Literals(ownerStatuses),
+    })
+  ),
+});
+
+export type OwnerList = typeof OwnerListSchema.Type;
+
+export const GoalsReportRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  release: IsoTimeSchema,
+});
 
 export const ReadTraceRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),

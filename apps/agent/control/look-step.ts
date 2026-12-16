@@ -1,0 +1,79 @@
+import { Effect, Schema } from "effect";
+
+import {
+  calendarEventRoute,
+  quietLookRoute,
+  QuietLookReportSchema,
+} from "../look-steps/look-contract.ts";
+import type { FakeModelCall } from "./fake-model-call.ts";
+
+const lookStep = "look";
+const lookLaterPrefix = "look after days: ";
+const calendarEventPrefix = "calendar event: ";
+
+export const workerMainWithLooks = "look-steps/worker.ts";
+
+export const isLookStep = (text: string) =>
+  text === lookStep ||
+  text.startsWith(lookLaterPrefix) ||
+  text.startsWith(calendarEventPrefix);
+
+interface LookOfOwner {
+  readonly workerUrl: URL;
+  readonly operatorToken: string;
+  readonly ownerId: string;
+  readonly modelCalls: () => readonly FakeModelCall[];
+}
+
+const decodeReport = Schema.decodeUnknownSync(QuietLookReportSchema);
+
+const post = (
+  { workerUrl, operatorToken, ownerId }: LookOfOwner,
+  route: string,
+  body: Readonly<Record<string, unknown>>
+) =>
+  Effect.promise(async () => {
+    const response = await fetch(new URL(route, workerUrl), {
+      method: "POST",
+      headers: { authorization: `Bearer ${operatorToken}` },
+      body: JSON.stringify({ ownerId, ...body }),
+    });
+    if (!response.ok) {
+      throw new Error(`${route} answered ${response.status}`);
+    }
+    return response.json();
+  });
+
+const daysLaterOf = (text: string) =>
+  text === lookStep ? 0 : Number(text.slice(lookLaterPrefix.length));
+
+const runLook = Effect.fnUntraced(function* runLook(
+  look: LookOfOwner,
+  daysLater: number
+) {
+  const callsBefore = look.modelCalls().length;
+  const { result, usageRows, calendarCalls, goalJob } = decodeReport(
+    yield* post(look, quietLookRoute, { daysLater })
+  );
+  const modelCalls = look.modelCalls().slice(callsBefore);
+  return [
+    `Quiet Look${daysLater === 0 ? "" : ` ${daysLater} days later`}: ${result ?? "did not start"}`,
+    `  model calls: ${modelCalls.length}, Usage rows: ${usageRows}, tool calls of the model: ${modelCalls.flatMap(({ toolCalls }) => toolCalls).join(", ") || "none"}`,
+    `  calendar server calls in total: ${calendarCalls.join(", ") || "none"}`,
+    goalJob === null
+      ? "  goal job: none"
+      : `  goal job: ${goalJob.status}, Usage rows: ${goalJob.usageRows}, cost: $${goalJob.costUsd.toFixed(4)}`,
+  ];
+});
+
+export const runLookStep = Effect.fnUntraced(function* runLookStep(
+  text: string,
+  look: LookOfOwner
+) {
+  if (!text.startsWith(calendarEventPrefix)) {
+    return yield* runLook(look, daysLaterOf(text));
+  }
+  const title = text.slice(calendarEventPrefix.length);
+  const outcome = yield* post(look, calendarEventRoute, { title });
+  return [`Calendar event in 3 days: "${title}" (connection ${outcome})`];
+});

@@ -35,6 +35,7 @@ export interface PreviewTexts {
   readonly routineNames: readonly string[];
   readonly fileNames: readonly string[];
   readonly watchLabels: readonly string[];
+  readonly goals: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
   readonly checkInCount: number;
@@ -43,7 +44,8 @@ export interface PreviewTexts {
 export const forgetStaysLines = [
   ...channelChats.map(({ forgetStaysLine }) => forgetStaysLine),
   "- Data at a connected service, for example a Notion page or a Calendar event that I wrote earlier. A removal there is a separate step.",
-  "- Logs of the model provider, of the search provider, and of the websites of the pages that I read.",
+  "- Logs of the model provider, and of the websites of the pages that I read.",
+  "- The web searches that I made. The search provider keeps them.",
   "- Copies that hold no id, for example a paraphrase of a deleted Note in another Note, or your own words in a later message.",
 ] as const;
 
@@ -60,6 +62,9 @@ export const forgetCountsLine = (scope: ForgetScope) =>
     ...(scope.triggerIds.length === 0
       ? []
       : [countOf(scope.triggerIds.length, "watch", "watches")]),
+    ...(scope.goalPlanIds.length === 0
+      ? []
+      : [countOf(scope.goalPlanIds.length, "goal plan", "goal plans")]),
     countOf(scope.turnEventIds.length, "Turn", "Turns"),
   ].join(", ");
 
@@ -96,6 +101,7 @@ const previewWith = (
     routineNames,
     fileNames,
     watchLabels,
+    goals,
     reminderTexts,
     taskTexts,
     checkInCount,
@@ -138,6 +144,11 @@ const previewWith = (
       ? []
       : [
           `- ${countOf(scope.triggerIds.length, "watch", "watches")}: ${quotedTitles(watchLabels, titleCharacters)}. ${scope.triggerIds.length === 1 ? "It checks" : "They check"} nothing more, and what ${scope.triggerIds.length === 1 ? "it" : "they"} stored goes.`,
+        ]),
+    ...(scope.goalPlanIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.goalPlanIds.length, "goal plan", "goal plans")}: ${quotedTitles(goals, titleCharacters)}, with my notes, research, and links.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []

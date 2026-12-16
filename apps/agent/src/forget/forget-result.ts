@@ -11,6 +11,7 @@ export const ForgottenResultSchema = Schema.Struct({
   profileEntries: Schema.Int,
   routines: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   watches: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  goalPlans: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   cancelledSchedules: Schema.Int,
   cancelledApprovals: Schema.Int,
   cancelledEvents: Schema.Int,

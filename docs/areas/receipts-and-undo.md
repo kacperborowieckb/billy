@@ -66,6 +66,7 @@ A `saved` item holds in every run:
 - A Routine that Billy set up, because Billy chose details that the Owner did not state, such as the check-in time: "Routine set: <name>, check-in daily <HH:mm>". A repeated call that changed nothing gives no item ([routines.md](routines.md)).
 - A Routine change, pause, hold, resume, or coaching op that ran with no tap: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
 - A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time> for <titles of the Open Loops>", for example 'Follow-up set: Thu 09:00 for "Call the insurer"'. A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
+- A change of a Goal Plan that ran with no tap: "Goal Plan started: <goal>", or "Goal Plan changed", "Goal Plan paused", "Goal Plan continued", "Goal Plan ended", or "Goal reached, plan ended" ([goals.md](goals.md#in-the-chat)).
 
 ### `undone`: a successful undo
 
@@ -94,9 +95,9 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `cancel_schedule`, `change_schedule` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
-| `settings` with op `mutes` | The whole input: op, action, scope, kind, and the set of Open Loops |
+| `settings` with op `mutes` | The whole input: op, action, scope, kind, the set of Open Loops, and the set of Goal Plans |
 | `settings` with each other op | The op, because each has a single stored value |
-| `change_routine` | It creates something new, so any later success fixes a failed try |
+| `change_routine`, `goal_plan` | It creates something new, so any later success fixes a failed try |
 | `call_mcp_tool` | The Connection and the tool |
 
 - A tool also declares when a failure is a miss of its target:
@@ -209,6 +210,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | A coaching op (`change_routine` with `coaching`) | `RestoreCoaching`: for each of `coaching_level` and `muted_coaching_signals` that the call changed, the earlier stored value with its source and the value after the change with its `changedAt` time | "Undone: Coaching put back" | `OwnerPreferenceChanged` with the value `restored` |
 | A write of a connected service whose Reviewed Profile names an inverse ([mcp-connections.md](mcp-connections.md#the-undo-of-a-service-write)), today a new Google Calendar event, a new Notion page (to the trash), and a Notion property change (old values back) | `ReverseServiceChange`: catalog id, the tool of the change, the inverse tool, and its arguments | "Undone: Service change reversed" | `McpToolCalled` |
 | A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Undone: Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
+| A new or changed Goal Plan (`goal_plan`) | `RestoreGoalPlan`: the Goal Plan id, its version after the change, and its earlier content (for a new plan, the same content as an ended plan) | "Undone: Goal Plan ended" for a new plan, else "Undone: Goal Plan put back" | `GoalPlanChanged` with the change `put_back` |
 
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
 - A call of `learn_style` is one undoable change, so a call that made several rule changes is undone as a whole. Its items share one id.
@@ -326,7 +328,7 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Befo
 
 ## The Undo button
 
-The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended.
+The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended. The buttons `Stop`, `Done`, and `Keep going` of a [Goal Plan](goals.md#in-the-brief) in the Brief (item ids `s<plan id>`, `d<question id>`, and `c<question id>`) use them too, and so do `Show me`, `Add to calendar`, `Yes`, `Not now`, and `No` of a [Goal Help](goals.md#goal-help) (item ids `h<help id>`, `a<help id>`, `y<help id>`, `q<help id>`, and `z<help id>`).
 
 - A message that Delivery sends with a Receipt has one button for each `done` or `saved` line that it shows and that has a listed inverse. The lines of one `learn_style` call share one button. An `undone`, `unconfirmed`, or `not_done` line has no button, and the "And <n> more" line has none.
 - With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.

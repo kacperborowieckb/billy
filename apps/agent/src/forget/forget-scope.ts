@@ -1,9 +1,13 @@
 import { sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
+import {
+  goalPlanIdsOfProfileEntries,
+  turnEventIdsOfGoalHelps,
+  turnEventIdsOfGoalPlans,
+} from "../goal-plan/goal-plan-forget.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { pendingApprovalStates } from "../personal-agent/storage-values.ts";
-import type { PendingApprovalState } from "../personal-agent/storage-values.ts";
+import { briefsQuotingTurns } from "../reminder-check/reminder-check-forget.ts";
 import {
   proposalIdsOfWatches,
   triggerIdsNaming,
@@ -20,6 +24,12 @@ import {
   scanForTurns,
 } from "./reference-scan.ts";
 import type { ScannedRow } from "./reference-scan.ts";
+import {
+  finishedApprovals,
+  openApprovals,
+  openEvents,
+  rowIdsInStates,
+} from "./rows-in-states.ts";
 import { withReplacedNotes } from "./with-replaced-notes.ts";
 
 export class ForgetScopeRefused extends Data.TaggedError("ForgetScopeRefused")<{
@@ -32,6 +42,7 @@ export interface ForgetPick {
   readonly routineIds: readonly string[];
   readonly fileIds: readonly string[];
   readonly triggerIds: readonly string[];
+  readonly goalPlanIds: readonly string[];
   readonly previewEventIds: readonly string[];
 }
 
@@ -45,8 +56,20 @@ const idsOf = <Row extends Record<string, unknown>>(
 ) => sorted(rows.map((row) => String(row[column])));
 
 const existingIds = Effect.fnUntraced(function* existingIds(
-  table: "notes" | "profile_entries" | "routines" | "files" | "triggers",
-  column: "note_id" | "entry_id" | "routine_id" | "file_id" | "trigger_id",
+  table:
+    | "notes"
+    | "profile_entries"
+    | "routines"
+    | "files"
+    | "triggers"
+    | "goal_plans",
+  column:
+    | "note_id"
+    | "entry_id"
+    | "routine_id"
+    | "file_id"
+    | "trigger_id"
+    | "goal_plan_id",
   ids: readonly string[]
 ) {
   const { database } = yield* AgentStorage;
@@ -83,6 +106,7 @@ interface PickedSources {
   readonly scheduleIds: readonly string[];
   readonly fileIds: readonly string[];
   readonly triggerIds: readonly string[];
+  readonly goalPlanIds: readonly string[];
 }
 
 const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
@@ -92,6 +116,7 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   scheduleIds,
   fileIds,
   triggerIds,
+  goalPlanIds,
 }: PickedSources) {
   const { database } = yield* AgentStorage;
   const rows = yield* database.all<{ id: string }>(
@@ -107,7 +132,11 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   const answeringRows = yield* database.all<{ id: string }>(
     sql`SELECT json_extract(record, '$.turnEventId') AS id FROM journal_entries WHERE kind = 'AnsweredByTurn' AND event_id IN (SELECT value FROM json_each(${idList(idsOf(fileRows, "id"))}))`
   );
-  return idsOf([...rows, ...fileRows, ...answeringRows], "id");
+  return sorted([
+    ...idsOf([...rows, ...fileRows, ...answeringRows], "id"),
+    ...(yield* turnEventIdsOfGoalPlans(goalPlanIds)),
+    ...(yield* turnEventIdsOfGoalHelps([...goalPlanIds, ...noteIds])),
+  ]);
 });
 
 const schedulesOf = Effect.fnUntraced(function* schedulesOf(
@@ -129,54 +158,6 @@ const schedulesOf = Effect.fnUntraced(function* schedulesOf(
       rows.filter(({ state }) => state === "active").map(({ id }) => id)
     ),
   };
-});
-
-interface RowsInStates {
-  readonly table: "pending_approvals" | "inbox_events";
-  readonly idColumn: "pending_approval_id" | "event_id";
-  readonly states: readonly string[];
-}
-
-const openApprovalStates: readonly PendingApprovalState[] = [
-  "draft",
-  "pending",
-];
-
-const openApprovals: RowsInStates = {
-  table: "pending_approvals",
-  idColumn: "pending_approval_id",
-  states: openApprovalStates,
-};
-
-const finishedApprovals: RowsInStates = {
-  table: "pending_approvals",
-  idColumn: "pending_approval_id",
-  states: pendingApprovalStates.filter(
-    (state) => !openApprovalStates.includes(state)
-  ),
-};
-
-const openEvents: RowsInStates = {
-  table: "inbox_events",
-  idColumn: "event_id",
-  states: ["pending"],
-};
-
-const rowIdsInStates = Effect.fnUntraced(function* rowIdsInStates(
-  { table, idColumn, states }: RowsInStates,
-  rows: readonly ScannedRow[]
-) {
-  const { database } = yield* AgentStorage;
-  const rowIds = rows
-    .filter(({ store }) => store === table)
-    .map(({ rowId }) => rowId);
-  if (rowIds.length === 0) {
-    return [];
-  }
-  const found = yield* database.all<{ id: string }>(
-    sql`SELECT ${sql.raw(idColumn)} AS id FROM ${sql.raw(table)} WHERE rowid IN (SELECT value FROM json_each(${JSON.stringify(rowIds)})) AND state IN (SELECT value FROM json_each(${idList(states)}))`
-  );
-  return idsOf(found, "id");
 });
 
 const storeRowsOf = (rows: readonly ScannedRow[]) => {
@@ -271,13 +252,16 @@ const turnsNamingFinishedApprovalsOf = Effect.fnUntraced(
   }
 );
 
-const copiesWithOneStepOfFinishedApprovalsOf = Effect.fnUntraced(
-  function* copiesWithOneStepOfFinishedApprovalsOf(seed: CopySeed) {
+const copiesWithOneStepOfNamingTurnsOf = Effect.fnUntraced(
+  function* copiesWithOneStepOfNamingTurnsOf(seed: CopySeed) {
     const plan = yield* copiesWithOpenItemsOf(seed);
-    const namingTurns = yield* turnsNamingFinishedApprovalsOf(
-      plan.rows,
-      seed.previewEventIds
-    );
+    const namingTurns = [
+      ...(yield* turnsNamingFinishedApprovalsOf(
+        plan.rows,
+        seed.previewEventIds
+      )),
+      ...(yield* briefsQuotingTurns(plan.turnEventIds)),
+    ];
     if (namingTurns.every((eventId) => plan.turnEventIds.includes(eventId))) {
       return plan;
     }
@@ -294,6 +278,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   routineIds: pickedRoutineIds,
   fileIds: pickedFileIds,
   triggerIds: pickedTriggerIds,
+  goalPlanIds: pickedGoalPlanIds,
   previewEventIds,
 }: ForgetPick) {
   if (
@@ -301,7 +286,8 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
       pickedProfileEntryIds.length +
       pickedRoutineIds.length +
       pickedFileIds.length +
-      pickedTriggerIds.length ===
+      pickedTriggerIds.length +
+      pickedGoalPlanIds.length ===
     0
   ) {
     return yield* new ForgetScopeRefused({ reason: "nothing_picked" });
@@ -323,7 +309,13 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     "trigger_id",
     pickedTriggerIds
   );
+  const storedGoalPlanIds = yield* existingIds(
+    "goal_plans",
+    "goal_plan_id",
+    pickedGoalPlanIds
+  );
   if (
+    storedGoalPlanIds.length !== sorted(pickedGoalPlanIds).length ||
     storedTriggerIds.length !== sorted(pickedTriggerIds).length ||
     storedNoteIds.length !== sorted(pickedNoteIds).length ||
     fileIds.length !== sorted(pickedFileIds).length ||
@@ -340,7 +332,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   const { trackerEntryIds } = derived;
   const picksOneUnsplittableItem =
     storedNoteIds.length + fileIds.length + storedTriggerIds.length === 1 &&
-    profileEntryIds.length + routineIds.length === 0;
+    profileEntryIds.length + routineIds.length + storedGoalPlanIds.length === 0;
   if (!picksOneUnsplittableItem && noteIds.length > maxPlannedNotes) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
@@ -349,6 +341,10 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     [...noteIds, ...profileEntryIds, ...routineIds, ...fileIds],
     derived.scheduleIds
   );
+  const goalPlanIds = sorted([
+    ...storedGoalPlanIds,
+    ...(yield* goalPlanIdsOfProfileEntries(profileEntryIds)),
+  ]);
   const recordIds = [
     ...noteIds,
     ...profileEntryIds,
@@ -357,6 +353,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ...scheduleIds,
     ...fileIds,
     ...trackerEntryIds,
+    ...goalPlanIds,
   ];
   const triggerIds = sorted([
     ...storedTriggerIds,
@@ -374,7 +371,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: yield* profileTextsOf(profileEntryIds),
     previewEventIds,
   });
-  const { turnEventIds, rows } = yield* copiesWithOneStepOfFinishedApprovalsOf({
+  const { turnEventIds, rows } = yield* copiesWithOneStepOfNamingTurnsOf({
     sourceTurns: yield* sourceTurnsOf({
       noteIds,
       profileEntryIds,
@@ -382,6 +379,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
       scheduleIds,
       fileIds,
       triggerIds,
+      goalPlanIds,
     }),
     idCopies: [...copies, ...ownerContextCopies],
     previewEventIds,
@@ -400,6 +398,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     routineIds,
     fileIds,
     triggerIds,
+    goalPlanIds,
     trackerEntryIds,
     scheduleIds,
     cancelledScheduleIds,

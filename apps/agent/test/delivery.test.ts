@@ -13,6 +13,7 @@ import type { BackgroundJobs } from "../src/background-job/background-jobs.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
 import { Channels } from "../src/channels/channels.ts";
+import type { GoalPlans } from "../src/goal-plan/goal-plans.ts";
 import { Journal, JournalRecordSchema } from "../src/journal/journal.ts";
 import type { JournalEntry, JournalRecord } from "../src/journal/journal.ts";
 import type { Notes } from "../src/notes/notes.ts";
@@ -34,8 +35,10 @@ import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-co
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { sendFailureOf } from "../src/personal-agent/turn-failure.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { GoalHelps } from "../src/quiet-look/goal-helps.ts";
 import type { ChangeUndos } from "../src/receipt/change-undos.ts";
 import type { UndoMessages } from "../src/receipt/undo-messages.ts";
+import type { ReminderChecks } from "../src/reminder-check/reminder-checks.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
@@ -287,6 +290,8 @@ const inAgent = async <A, E>(
     | Channel
     | Channels
     | Conversation
+    | GoalPlans
+    | GoalHelps
     | Grants
     | Inbox
     | Journal
@@ -296,6 +301,7 @@ const inAgent = async <A, E>(
     | OwnerChannelConversation
     | PendingApprovals
     | Redactor
+    | ReminderChecks
     | Schedules
     | StoredFormLimits
     | TurnProgress

@@ -9,13 +9,13 @@ import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { callsOfJob, expiredCallsText } from "./job-call-outcomes.ts";
+import type { JobTurnEnd } from "./job-turn-target.ts";
 import {
   FinishJobInput,
   finishJobToolName,
   KeepWorkingInputOf,
   keepWorkingToolName,
 } from "./job-turn-tools.ts";
-import type { JobTurnEnd } from "./job-turn.ts";
 
 export interface JobTurnCommit {
   readonly job: BackgroundJob;

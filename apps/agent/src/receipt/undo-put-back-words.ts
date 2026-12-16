@@ -24,6 +24,8 @@ export const undoPutBackWords = [
   "Routine removed",
   "Routine put back",
   "Coaching put back",
+  "Goal Plan ended",
+  "Goal Plan put back",
   "Service change reversed",
 ] as const;
 
@@ -89,6 +91,11 @@ export const putBackWordsOf = ({
     }
     case "RestoreRoutine": {
       return "Routine put back";
+    }
+    case "RestoreGoalPlan": {
+      return inverse.earlier.state === "ended"
+        ? "Goal Plan ended"
+        : "Goal Plan put back";
     }
     case "RestoreCoaching": {
       return "Coaching put back";

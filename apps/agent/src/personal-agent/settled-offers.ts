@@ -6,10 +6,18 @@ import type { OutboxSend } from "../approval/outbox.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { Channels } from "../channels/channels.ts";
 import {
+  goalPlanIdOfStopOfferId,
   grantIdOfOfferId,
+  helpIdOfAddEventOfferId,
+  helpIdOfNoOfferId,
+  helpIdOfNotNowOfferId,
+  helpIdOfShowOfferId,
+  helpIdOfYesOfferId,
   isSettledOffer,
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
+  questionIdOfKeepGoalOfferId,
+  questionIdOfReachedOfferId,
   sendIdOfOfferId,
   triggerIdOfAcknowledgeOfferId,
   triggerIdOfFixOfferId,
@@ -17,6 +25,8 @@ import {
   triggerIdOfStopOfferId,
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
+import { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import {
   ChangeUndos,
   sequenceOfReceiptItemId,
@@ -85,6 +95,45 @@ const shownSendOfferOf = Effect.fnUntraced(function* shownSendOfferOf(
     : { ...settled, undoAfterSend: true as const };
 });
 
+const isGoalAnswered = Effect.fnUntraced(function* isGoalAnswered(
+  offerId: string
+) {
+  const plans = yield* GoalPlans;
+  const goalPlanId = goalPlanIdOfStopOfferId(offerId);
+  if (Option.isSome(goalPlanId)) {
+    const plan = yield* plans.byId(goalPlanId.value);
+    return Option.some(!Option.exists(plan, ({ state }) => state !== "ended"));
+  }
+  const questionId = Option.orElse(questionIdOfReachedOfferId(offerId), () =>
+    questionIdOfKeepGoalOfferId(offerId)
+  );
+  return Option.isSome(questionId)
+    ? Option.some(
+        Option.isNone(yield* plans.questions.stillOpen(questionId.value))
+      )
+    : Option.none<boolean>();
+});
+
+const helpIdOfferedBy = (offerId: string) =>
+  Option.firstSomeOf([
+    helpIdOfShowOfferId(offerId),
+    helpIdOfAddEventOfferId(offerId),
+    helpIdOfYesOfferId(offerId),
+    helpIdOfNotNowOfferId(offerId),
+    helpIdOfNoOfferId(offerId),
+  ]);
+
+const isHelpAnswered = (helpId: string) =>
+  GoalHelps.pipe(
+    Effect.flatMap((helps) => helps.byId(helpId)),
+    Effect.map((help) =>
+      Option.match(help, {
+        onNone: () => true,
+        onSome: ({ answer }) => answer !== undefined,
+      })
+    )
+  );
+
 export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
   offer: UndoOffer
 ) {
@@ -138,6 +187,18 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
       acknowledgedTriggerId.value,
       "tracker_deleted"
     );
+  }
+  const helpId = helpIdOfferedBy(offer.receiptItemId);
+  if (Option.isSome(helpId)) {
+    return (yield* isHelpAnswered(helpId.value))
+      ? { ...offer, goalAnswered: true as const }
+      : offer;
+  }
+  const goalAnswered = yield* isGoalAnswered(offer.receiptItemId);
+  if (Option.isSome(goalAnswered)) {
+    return goalAnswered.value
+      ? { ...offer, goalAnswered: true as const }
+      : offer;
   }
   const grantId = grantIdOfOfferId(offer.receiptItemId);
   const settled = Option.isSome(grantId)

@@ -6,18 +6,28 @@ import {
   addInvite,
   cancelInvite,
   listInvites,
+  removeFriend,
   renderAddedInvite,
   renderInviteList,
+  renderRemovedFriend,
+  renderRestoredFriend,
+  undoRemoval,
 } from "./invite.ts";
 import {
   localWorkerUrl,
   operatorTokenFor,
   operatorTokenSource,
 } from "./operator.ts";
+import { confirmRemoval } from "./removal-confirmation.ts";
+import { runRemovalFlow } from "./removal-flow.ts";
 
 const urlFlag = Flag.String("url").pipe(
   Flag.withDescription("The Worker URL"),
   Flag.withDefault(localWorkerUrl)
+);
+
+const inviteFlag = Flag.String("invite").pipe(
+  Flag.withDescription("The invite id from invite list")
 );
 
 const inviteAdd = Command.make(
@@ -56,16 +66,14 @@ const inviteList = Command.make("list", { url: urlFlag }, ({ url }) =>
   })
 ).pipe(
   Command.withDescription(
-    `List the invites: the invite id, the label of the friend, the state, the Owner Id of a friend who joined, and the expiry. It shows no link. ${operatorTokenSource}`
+    `List the invites: the invite id, the label of the friend, the state, the Owner Id of a friend who joined, and the expiry. For a removed friend it shows the deletion date and each failed deletion. It shows no link. ${operatorTokenSource}`
   )
 );
 
 const inviteCancel = Command.make(
   "cancel",
   {
-    invite: Flag.String("invite").pipe(
-      Flag.withDescription("The invite id from invite list")
-    ),
+    invite: inviteFlag,
     url: urlFlag,
   },
   ({ invite: inviteId, url }) =>
@@ -83,13 +91,67 @@ const inviteCancel = Command.make(
   )
 );
 
+const inviteRemove = Command.make(
+  "remove",
+  { invite: inviteFlag, url: urlFlag },
+  ({ invite: inviteId, url }) =>
+    Effect.gen(function* inviteRemoveCommand() {
+      const instance = { workerUrl: url, token: yield* operatorTokenFor(url) };
+      if (!(yield* confirmRemoval(instance, inviteId))) {
+        yield* Console.log("Nothing changed.");
+        return;
+      }
+      yield* Console.log(
+        renderRemovedFriend(yield* removeFriend(instance, inviteId))
+      );
+    })
+).pipe(
+  Command.withDescription(
+    `End the access of a friend who joined with an invite, and delete their data after 30 days. It asks for confirmation first. ${operatorTokenSource}`
+  )
+);
+
+const inviteUndoRemoval = Command.make(
+  "undo-removal",
+  { invite: inviteFlag, url: urlFlag },
+  ({ invite: inviteId, url }) =>
+    Effect.gen(function* inviteUndoRemovalCommand() {
+      const instance = { workerUrl: url, token: yield* operatorTokenFor(url) };
+      yield* Console.log(
+        renderRestoredFriend(yield* undoRemoval(instance, inviteId))
+      );
+    })
+).pipe(
+  Command.withDescription(
+    `Give a removed friend the same data and access back, before the deletion starts. ${operatorTokenSource}`
+  )
+);
+
 const inviteFlow = Command.make("flow", {}, () => runInviteFlow).pipe(
   Command.withDescription(
     "Prove invites on a local Worker with temporary storage, a fake Telegram API, and a fake model: invite, open, tap, the first onboarding message, and each refused link. No network."
   )
 );
 
+const inviteRemovalFlow = Command.make(
+  "removal-flow",
+  {},
+  () => runRemovalFlow
+).pipe(
+  Command.withDescription(
+    "Prove a removal on a local Worker with temporary storage, a fake Telegram API, and a fake model: remove, a due Reminder that stays silent, undo, remove again, a failed deletion, and the deletion after 30 days with a check of each store. It waits for a real Reminder, so it takes about two minutes. No network."
+  )
+);
+
 export const invite = Command.make("invite").pipe(
   Command.withDescription("Invite a friend as a new Owner of an Instance"),
-  Command.withSubcommands([inviteAdd, inviteList, inviteCancel, inviteFlow])
+  Command.withSubcommands([
+    inviteAdd,
+    inviteList,
+    inviteCancel,
+    inviteRemove,
+    inviteUndoRemoval,
+    inviteFlow,
+    inviteRemovalFlow,
+  ])
 );

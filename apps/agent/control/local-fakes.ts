@@ -4,7 +4,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { Effect, Queue, Schema } from "effect";
 
-import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
 import {
   AnthropicMessagesBodySchema,
   anthropicMessageOf,
@@ -23,23 +22,23 @@ import {
   toolResultOf,
 } from "./fake-completion.ts";
 import { fakeExtractionMessage } from "./fake-extraction.ts";
-import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
+import { isFailingGoalJob } from "./fake-goal-job.ts";
 import { readBody, sendJson } from "./fake-http.ts";
 import { fakeJudgeMessage } from "./fake-judge.ts";
-import type { FakeJudgeVerdict } from "./fake-judge.ts";
-import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
 import { toolCallNamesOf } from "./fake-model-call.ts";
 import type {
   FakeModelCall,
   FakeModelMessage,
   FakeModelPurpose,
-  FakeModelUsage,
 } from "./fake-model-call.ts";
 import { purposeOf } from "./fake-model-purpose.ts";
-import { fakeOutcomeReviewMessage } from "./fake-outcome-review.ts";
+import { fakeUsageOf } from "./fake-model-usage.ts";
+import type { LocalFakesOptions } from "./fake-model-usage.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
+import { isUnavailableReminderCheck } from "./fake-reminder-check.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
+import { silentWorkAnswerOf } from "./fake-silent-work-answer.ts";
 import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
 import { answerGetMe } from "./fake-telegram-bot.ts";
 import {
@@ -101,29 +100,6 @@ const sendUnavailable = (response: ServerResponse) =>
   sendJson(response, 429, {
     error: { message: "The fake model is unavailable for this message" },
   });
-
-export interface LocalFakesOptions {
-  readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
-  readonly reviewAnswers?: readonly ReviewAnswer[];
-  readonly inputTokens?: number | undefined;
-  readonly summaryTokens?: number | undefined;
-}
-
-const defaultUsage: FakeModelUsage = { inputTokens: 20, outputTokens: 5 };
-
-const usageOf = (
-  purpose: FakeModelPurpose,
-  { inputTokens, summaryTokens }: LocalFakesOptions
-): FakeModelUsage => ({
-  inputTokens:
-    purpose === "turn"
-      ? (inputTokens ?? defaultUsage.inputTokens)
-      : defaultUsage.inputTokens,
-  outputTokens:
-    purpose === "compaction"
-      ? (summaryTokens ?? defaultUsage.outputTokens)
-      : defaultUsage.outputTokens,
-});
 
 const textOfContent = (content: unknown) =>
   typeof content === "string" ? content : JSON.stringify(content);
@@ -209,14 +185,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     if (purpose === "style-writer") {
       return fakeStyleWriterMessage(messages);
     }
-    if (purpose === "memory-review") {
-      return fakeMemoryReviewMessage(messages);
-    }
-    if (purpose === "outcome-review") {
-      return fakeOutcomeReviewMessage(messages);
-    }
-    if (purpose === "habit-review") {
-      return fakeHabitReviewMessage(messages);
+    const silentWorkAnswer = silentWorkAnswerOf(purpose, messages);
+    if (silentWorkAnswer !== undefined) {
+      return silentWorkAnswer;
     }
     if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");
@@ -253,12 +224,16 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     recordAgentModelRequest(completion, modelRequest);
     const ownerText = lastOwnerText(completion.messages);
     modelRequestOwnerTexts.push(ownerText);
-    if (ownerText.startsWith(unavailableModelPrefix)) {
+    if (
+      ownerText.startsWith(unavailableModelPrefix) ||
+      isUnavailableReminderCheck(completion.messages) ||
+      isFailingGoalJob(completion.messages)
+    ) {
       return;
     }
     const purpose = purposeOf(completion);
     const message = answerOf(completion, purpose, body);
-    const usage = usageOf(purpose, options);
+    const usage = fakeUsageOf(purpose, options, completion.messages);
     modelCalls.push({
       model: completion.model,
       gatewayId: headerValue(request, "cf-aig-gateway-id"),
