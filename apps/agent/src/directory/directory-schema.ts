@@ -6,6 +6,7 @@ import {
   integer,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
@@ -99,5 +100,34 @@ export const usedOwnerProofs = sqliteTable(
   (table) => [
     index("used_owner_proofs_owner").on(table.ownerId),
     index("used_owner_proofs_expiry").on(table.expiresAt),
+  ]
+);
+
+export const invites = sqliteTable(
+  "invites",
+  {
+    inviteId: text("invite_id").primaryKey().notNull(),
+    codeHash: text("code_hash").notNull(),
+    friendLabel: text("friend_label").notNull(),
+    inviterName: text("inviter_name").notNull(),
+    createdAt: text("created_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    cancelledAt: text("cancelled_at"),
+    joinedAt: text("joined_at"),
+    ownerId: text("owner_id")
+      .$type<OwnerId>()
+      .references(() => owners.ownerId),
+  },
+  (table) => [
+    uniqueIndex("invites_code_hash").on(table.codeHash),
+    uniqueIndex("invites_owner").on(table.ownerId),
+    check(
+      "invites_joined_check",
+      sql`(${table.ownerId} IS NULL) = (${table.joinedAt} IS NULL)`
+    ),
+    check(
+      "invites_one_end_check",
+      sql`${table.ownerId} IS NULL OR ${table.cancelledAt} IS NULL`
+    ),
   ]
 );

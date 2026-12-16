@@ -19,7 +19,7 @@ Every domain operation runs for exactly one Owner. The Edge resolves the Owner I
 
 A self-host Instance has one Owner, added by setup, and closed Registration. The hosted product adds `apps/platform` for accounts, billing, and open Registration, and uses the same agent code.
 
-The MVP does not build sign-up, billing, hosted onboarding, or a Telegram bot shared by many Owners.
+The MVP does not build sign-up, billing, or hosted onboarding. [0116](0116-invited-friends-share-the-instance.md) supersedes the rest of this sentence, "or a Telegram bot shared by many Owners", and the rule that a self-host Instance has one Owner: the Operator can invite friends to the same Instance and its Telegram bot.
 
 ### Channels
 

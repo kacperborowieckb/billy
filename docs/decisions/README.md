@@ -54,3 +54,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0113: A Grant with bounds covers a typed effect in every run, and a Stored Script runs approved code with no model](0113-standing-permission-over-typed-effects.md)
 - [0114: A Night Review cleans memory in silence, and code applies its changes outside the Call Runner](0114-night-review.md)
 - [0115: The main Conversation loads most tools on demand, each rule has one place, and Compaction counts only the stored history](0115-core-and-deferred-tools.md)
+- [0116: An invited friend is a new Owner on the Operator's Instance and Telegram bot](0116-invited-friends-share-the-instance.md)

@@ -16,6 +16,11 @@ import {
   handleOperatorRevokeDevice,
 } from "./operator-device-routes.ts";
 import {
+  handleAddInvite,
+  handleCancelInvite,
+  handleListInvites,
+} from "./operator-invite-routes.ts";
+import {
   handleAddMcpConnection,
   handleAddOwner,
   handleListFailedTurns,
@@ -43,6 +48,9 @@ const handlers: Record<
 > = {
   "POST /telegram/webhook": handleTelegramUpdate,
   "POST /operator/owners": handleAddOwner,
+  "POST /operator/invites": handleAddInvite,
+  "GET /operator/invites": handleListInvites,
+  "POST /operator/invites/cancel": handleCancelInvite,
   "POST /operator/pairing-codes": handleAddPairingCode,
   "POST /app/pair": handlePairDevice,
   "GET /app/socket": handleDeviceSocket,

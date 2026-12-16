@@ -15,6 +15,7 @@ import {
 } from "./directory-schema.ts";
 import { openDatabase, runBatch, unavailable } from "./directory-session.ts";
 import { DirectoryUnavailable } from "./directory-unavailable.ts";
+import { inviteDirectory } from "./invite-directory.ts";
 
 export const OwnerStatusSchema = Schema.Literals(ownerStatuses);
 
@@ -137,6 +138,7 @@ const makeDirectory = (database: D1Database) => {
     addOwner,
     registrationState,
     ...deviceDirectory(database),
+    ...inviteDirectory(database),
   };
 };
 

@@ -41,6 +41,7 @@ import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
 import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
+import { answerGetMe } from "./fake-telegram-bot.ts";
 import {
   fakeTelegramButtons,
   ReplyMarkupSchema,
@@ -348,7 +349,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
 
   const server = createServer(async (request, response) => {
     try {
-      if (telegramFiles.answer(request, response)) {
+      if (
+        telegramFiles.answer(request, response) ||
+        answerGetMe(request, response)
+      ) {
         return;
       }
       if (await buttons.answer(request, response)) {
