@@ -11,6 +11,7 @@ import {
   fakeOutcomeReviewModel,
   fakeModelRoute,
   fakePrices,
+  fakeReminderCheckModel,
   fakeReviewerModel,
   fakeStyleWriterModel,
 } from "./fakes.ts";
@@ -30,6 +31,9 @@ const fakeModelFor = (task: ModelTask) => {
   }
   if (task === "goal_planning") {
     return fakeGoalReviewModel;
+  }
+  if (task === "reminder_check") {
+    return fakeReminderCheckModel;
   }
   if (task === "outcome_review") {
     return fakeOutcomeReviewModel;

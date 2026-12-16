@@ -6,6 +6,7 @@ import {
   turnEventIdsOfGoalPlans,
 } from "../goal-plan/goal-plan-forget.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { briefsQuotingTurns } from "../reminder-check/reminder-check-forget.ts";
 import {
   proposalIdsOfWatches,
   triggerIdsNaming,
@@ -249,13 +250,16 @@ const turnsNamingFinishedApprovalsOf = Effect.fnUntraced(
   }
 );
 
-const copiesWithOneStepOfFinishedApprovalsOf = Effect.fnUntraced(
-  function* copiesWithOneStepOfFinishedApprovalsOf(seed: CopySeed) {
+const copiesWithOneStepOfNamingTurnsOf = Effect.fnUntraced(
+  function* copiesWithOneStepOfNamingTurnsOf(seed: CopySeed) {
     const plan = yield* copiesWithOpenItemsOf(seed);
-    const namingTurns = yield* turnsNamingFinishedApprovalsOf(
-      plan.rows,
-      seed.previewEventIds
-    );
+    const namingTurns = [
+      ...(yield* turnsNamingFinishedApprovalsOf(
+        plan.rows,
+        seed.previewEventIds
+      )),
+      ...(yield* briefsQuotingTurns(plan.turnEventIds)),
+    ];
     if (namingTurns.every((eventId) => plan.turnEventIds.includes(eventId))) {
       return plan;
     }
@@ -365,7 +369,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ids: yield* profileTextsOf(profileEntryIds),
     previewEventIds,
   });
-  const { turnEventIds, rows } = yield* copiesWithOneStepOfFinishedApprovalsOf({
+  const { turnEventIds, rows } = yield* copiesWithOneStepOfNamingTurnsOf({
     sourceTurns: yield* sourceTurnsOf({
       noteIds,
       profileEntryIds,

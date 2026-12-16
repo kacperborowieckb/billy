@@ -13,6 +13,7 @@ import {
   makeBurstWaitQueries,
 } from "../personal-agent/burst-wait.ts";
 import type { BurstWait } from "../personal-agent/burst-wait.ts";
+import { reminderCheckAlarmAt } from "../reminder-check/reminders-to-check.ts";
 import { nextOccurrence } from "../time/next-occurrence.ts";
 import { traceRetentionAlarmAt } from "../tracing/trace-retention.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
@@ -63,6 +64,7 @@ export interface AlarmLimits {
   readonly burstWait: () => BurstWait;
   readonly traceRetention: () => TraceRetention;
   readonly endedJobDeleteDelayMillis: () => number;
+  readonly reminderCheckLeadMillis: () => number;
 }
 
 const defaultAlarmLimits: AlarmLimits = {
@@ -73,12 +75,18 @@ const defaultAlarmLimits: AlarmLimits = {
   }),
   endedJobDeleteDelayMillis: () =>
     defaultBehaviorConfig.endedJobInstanceDeleteDelayMillis,
+  reminderCheckLeadMillis: () => defaultBehaviorConfig.reminderCheckLeadMillis,
 };
 
 const makeSchedules = Effect.fnUntraced(function* makeSchedules(
   ownerId: OwnerId,
   clock: AlarmClock,
-  { burstWait, traceRetention, endedJobDeleteDelayMillis }: AlarmLimits
+  {
+    burstWait,
+    traceRetention,
+    endedJobDeleteDelayMillis,
+    reminderCheckLeadMillis,
+  }: AlarmLimits
 ) {
   const { database } = yield* AgentStorage;
   const journal = yield* Journal;
@@ -96,6 +104,9 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     Effect.suspend(() => forgetStepsAlarmAt(database)),
     Effect.suspend(() => outboxAlarmAt(database)),
     Effect.suspend(() => triggerAlarmAt(database)),
+    Effect.suspend(() =>
+      reminderCheckAlarmAt(database, reminderCheckLeadMillis())
+    ),
     deleteRetry.retryNotBefore.pipe(
       Effect.flatMap((retryNotBefore) =>
         backgroundJobAlarmAt(

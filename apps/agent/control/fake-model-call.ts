@@ -8,6 +8,7 @@ export type FakeModelPurpose =
   | "outcome-review"
   | "habit-review"
   | "goal-review"
+  | "reminder-check"
   | "judge";
 
 export interface FakeModelMessage {

@@ -9,6 +9,7 @@ import {
   objectEntries,
 } from "./other-stores.ts";
 import { personalAgentTables } from "./personal-agent-tables.ts";
+import { reminderCheckTables } from "./reminder-check-tables.ts";
 import type { StorageEntry } from "./storage-entry.ts";
 import { storedScriptTables } from "./stored-script-tables.ts";
 import { triggerTables } from "./trigger-tables.ts";
@@ -19,6 +20,7 @@ export const storageManifest: readonly StorageEntry[] = [
   ...storedScriptTables,
   ...nightReviewTables,
   ...goalPlanTables,
+  ...reminderCheckTables,
   ...mcpHubTables,
   ...directoryTables,
   ...keyPrefixEntries,

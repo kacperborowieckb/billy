@@ -25,6 +25,10 @@ import { onboardingBriefSection } from "../onboarding/onboarding-sections.ts";
 import type { OnboardingTopic } from "../onboarding/onboarding-topics.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import {
+  briefSkippedRemindersSection,
+  planSkippedRemindersForBrief,
+} from "../reminder-check/brief-skipped-reminders.ts";
 import { briefPrompt } from "../schedule/brief-prompt.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
 import { lateProactiveMessageText } from "../schedule/lateness.ts";
@@ -68,6 +72,7 @@ interface ProactivePreparationInput {
   readonly isBrief: boolean;
   readonly closeCount: number;
   readonly goals: BriefGoals;
+  readonly skippedReminderCount: number;
 }
 
 const briefCoaching = Effect.fnUntraced(function* briefCoaching(
@@ -109,6 +114,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   isBrief,
   closeCount,
   goals,
+  skippedReminderCount,
 }: ProactivePreparationInput) {
   const { notes, preferences, journal } = yield* agentToolServices;
   const proactiveMessages = yield* ProactiveMessages;
@@ -148,6 +154,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
         ? yield* briefQuestionSection(followUpTopic, goals, event.eventId)
         : []),
       ...briefClosesSection(closeCount),
+      ...briefSkippedRemindersSection(skippedReminderCount),
       ...briefGoalsSection(goals),
       proactiveSection(
         inReach.filter((note) => plannedIds.includes(note.noteId)),
@@ -293,6 +300,9 @@ export const runProactiveMessage = Effect.fnUntraced(
           hasAnotherQuestion: followUpTopic !== undefined,
         })
       : noBriefGoals;
+    const skippedReminderCount = isBrief
+      ? yield* planSkippedRemindersForBrief(event.eventId)
+      : 0;
     const leadPrompt = isBrief ? briefPrompt : action.prompt;
     const budget = yield* selfStartedBudgetToday(behavior);
 
@@ -326,6 +336,7 @@ export const runProactiveMessage = Effect.fnUntraced(
           isBrief,
           closeCount,
           goals,
+          skippedReminderCount,
         }),
         tracesSendFailure: true,
         traceOf: (model) =>

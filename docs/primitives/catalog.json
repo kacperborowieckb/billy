@@ -665,7 +665,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching, a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step and its Follow-up Habit step), and goal_planning (its goal step, decision 0118).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step and its Follow-up Habit step), goal_planning (its goal step, decision 0118), and reminder_check (the check before a Reminder, decision 0120).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -1154,7 +1154,7 @@
       "id": "behavior-config",
       "purpose": [
         "The typed Behavior Config defaults: the tool step limit of a Turn, the size limit of the Profile in characters, maxLearnedStyleRules (5, the cap of Learned Style Rules, decision 0068), the three limits of the style writer (styleWriterMaxRunsPerDay 10, styleWriterRecentOwnerMessages 10, and styleWriterTimeoutMillis 45 seconds, decision 0076), and an optional default time zone that the Owner Preference overrides.",
-        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd (1, the daily cost Budget in USD for Scheduled Tasks, decision 0084), selfStartedDailyCostBudgetUsd (0.5, the one daily cost Budget in USD for all work that Billy starts, decision 0118), ownerDailyCostLimitUsd (3), ownerMonthlyCostLimitUsd (30), and ownerCostLimitWarningShare (0.8) of the Owner Cost Limit (decision 0090), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
+        "maxStubReplyRetries (2), the retries after a reply that holds only Stubs, scheduledTaskDailyCostBudgetUsd (1, the daily cost Budget in USD for Scheduled Tasks, decision 0084), selfStartedDailyCostBudgetUsd (0.5, the one daily cost Budget in USD for all work that Billy starts, decision 0118), reminderCheckLeadMillis (5 minutes, the time of the Reminder check before the due time, decision 0120), ownerDailyCostLimitUsd (3), ownerMonthlyCostLimitUsd (30), and ownerCostLimitWarningShare (0.8) of the Owner Cost Limit (decision 0090), unknownCostUsdPerMillionInputTokens, unknownCostUsdPerMillionOutputTokens, and unknownCostUsdForCallWithNoTokens (the charges that count a Usage row with no cost), proactiveResponseWindowMillis (24 hours), the default quietHours (the Brief is at the end), pendingApprovalExpiryMillis (24 hours), the default expiry of a Pending Approval, the four limits of Auto-review (autoReviewRecentOwnerMessages 10, autoReviewTimeoutMillis 45 seconds, autoReviewMaxRefusals 3, and autoReviewDailyTokenBudget 200,000), webSearchDefaultLimit (5) and webSearchTimeoutMillis (15 seconds) of a Web Search, and traceRetentionDays (30), the retention period of Traces and compacted Conversation rows, a branded value that refuses less than the floor of 7 days.",
         "maxReceiptItems (5) caps the lines of a Receipt (decision 0071).",
         "maxListedUndoItems (5) caps the Receipt items that the Turn Context Block lists for undo (decision 0071).",
         "maxUnaskedChangesPerRun (3) is the limit of undoable changes with an Outside value in one run (#689).",
@@ -1609,6 +1609,25 @@
       "docs": [
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
         "docs/areas/goals.md",
+        "docs/areas/schedules-and-proactivity.md"
+      ]
+    },
+    {
+      "id": "reminder-check",
+      "purpose": [
+        "The short check before a Reminder (decision 0120): one line of help below the text of the Owner, or a skip of one due time when the own words of the Owner say that it is done.",
+        "startDueReminderChecks claims the Reminders that are due soon and runs their checks in the background: one model call with no tools, after the Owner Cost Limit and the Self-started Budget.",
+        "checkedReminderOrPlain reads the stored outcome at the due time; each doubt or failure gives the plain Reminder.",
+        "saidDoneByOwner checks in code that the done words are in an own Owner message.",
+        "brief-skipped-reminders.ts gives the Brief one code line for each skip."
+      ],
+      "roots": [
+        "apps/agent/src/reminder-check",
+        "apps/agent/src/personal-agent/skipped-reminder.ts",
+        "apps/agent/control/fake-reminder-check.ts"
+      ],
+      "docs": [
+        "docs/decisions/0120-reminder-check.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
     },

@@ -40,6 +40,7 @@ import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { startDueReminderChecks } from "../reminder-check/run-reminder-checks.ts";
 import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { progressFrame } from "../routine/routine-progress.ts";
 import { Schedules, thenRearm } from "../schedule/schedules.ts";
@@ -49,7 +50,6 @@ import { workerLogs } from "../tracing/worker-logs.ts";
 import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
-import { burstWaitOf } from "./burst-wait.ts";
 import { inChannel, inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryOfOwnerMessage } from "./delivery-of-owner-message.ts";
 import {
@@ -70,6 +70,7 @@ import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
 import { closeForEndedAccess, OwnerAccessPort } from "./owner-access-port.ts";
 import { ownerAccess } from "./owner-access.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
+import type { AgentWork } from "./personal-agent-layer.ts";
 import {
   acknowledgePressAtOnce,
   pressNotAcknowledged,
@@ -131,14 +132,8 @@ export class PersonalAgent extends Agent<Env> {
       workerLogs,
       personalAgentLayer(this.ctx.storage, this.ownerId, {
         clock: this.alarmClock,
-        burstWait: () => burstWaitOf(this.behavior),
-        traceRetention: () => ({
-          days: this.behavior.traceRetentionDays,
-          retryNotBefore: this.traceRetentionRetryNotBefore,
-        }),
-        endedJobDeleteDelayMillis: () =>
-          this.behavior.endedJobInstanceDeleteDelayMillis,
-        storedFormLimits: () => this.behavior,
+        behavior: () => this.behavior,
+        traceRetentionRetryNotBefore: () => this.traceRetentionRetryNotBefore,
         mcpCatalog: () => this.mcpCatalog,
         forgetSteps: () => this.forgetSteps,
         fileBucket: () => this.fileBucket,
@@ -257,13 +252,11 @@ export class PersonalAgent extends Agent<Env> {
       (isNewOwnerMessage || event.channel !== appChannelName) &&
       !dueBurstChannels.includes(event.channel)
     ) {
-      this.ctx.waitUntil(
-        this.runtime.runPromise(
-          showTypingOnce(
-            event.conversationId,
-            this.behavior.typingRepeatMillis
-          ).pipe(inChannel(event.channel), this.withTurnServices)
-        )
+      this.workInBackground(
+        showTypingOnce(
+          event.conversationId,
+          this.behavior.typingRepeatMillis
+        ).pipe(inChannel(event.channel))
       );
     }
     return "stored";
@@ -382,6 +375,9 @@ export class PersonalAgent extends Agent<Env> {
       )
     );
     await this.runtime.runPromise(
+      startDueReminderChecks(this.behavior, this.workInBackground)
+    );
+    await this.runtime.runPromise(
       checkTriggersThenFireSchedules(
         this.behavior,
         Effect.promise(() => this.queueTurnWhenDue()).pipe(Effect.asVoid)
@@ -400,6 +396,11 @@ export class PersonalAgent extends Agent<Env> {
         )
       );
     });
+
+  private readonly workInBackground = (work: AgentWork) =>
+    this.ctx.waitUntil(
+      this.runtime.runPromise(work.pipe(this.withTurnServices))
+    );
 
   private async setAlarmAt(dueAt: Option.Option<DateTime.Utc>): Promise<void> {
     await moveSdkAlarm(dueAt, {

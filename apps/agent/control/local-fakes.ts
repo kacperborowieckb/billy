@@ -36,6 +36,7 @@ import type {
 import { purposeOf } from "./fake-model-purpose.ts";
 import { nightAnswerOf } from "./fake-night-answer.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
+import { isUnavailableReminderCheck } from "./fake-reminder-check.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
 import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
@@ -246,7 +247,10 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     recordAgentModelRequest(completion, modelRequest);
     const ownerText = lastOwnerText(completion.messages);
     modelRequestOwnerTexts.push(ownerText);
-    if (ownerText.startsWith(unavailableModelPrefix)) {
+    if (
+      ownerText.startsWith(unavailableModelPrefix) ||
+      isUnavailableReminderCheck(completion.messages)
+    ) {
       return;
     }
     const purpose = purposeOf(completion);
