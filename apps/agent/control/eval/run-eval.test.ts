@@ -58,6 +58,7 @@ const runFakeEval = (
               memory_review: "primary",
               outcome_review: "primary",
               goal_planning: "primary",
+              reminder_check: "primary",
               background_job: "primary",
               trigger: "primary",
               file_extract: "primary",

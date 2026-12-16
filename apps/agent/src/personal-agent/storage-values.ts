@@ -151,6 +151,7 @@ export const modelTasks = [
   "memory_review",
   "outcome_review",
   "goal_planning",
+  "reminder_check",
   "background_job",
   "trigger",
 ] as const;
@@ -160,6 +161,7 @@ export const selfStartedTasks = [
   "memory_review",
   "outcome_review",
   "goal_planning",
+  "reminder_check",
 ] as const satisfies readonly (typeof modelTasks)[number][];
 
 export const toolCostTasks = [

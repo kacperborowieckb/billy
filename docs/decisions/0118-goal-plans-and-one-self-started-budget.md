@@ -30,7 +30,7 @@ The current rules are in [Goals](../areas/goals.md) and in [Schedules and proact
 ### 3. One Budget for the work that Billy starts
 
 - `selfStartedDailyCostBudgetUsd` is 0.5. It replaces `proactiveDailyCostBudgetUsd` (1).
-- It counts four Model Tasks: `proactive`, `memory_review`, `outcome_review`, and `goal_planning` (on the `secondary` route). It also counts each other cost of the same Event, such as a Web Search in the Brief.
+- It counts four Model Tasks: `proactive`, `memory_review`, `outcome_review`, and `goal_planning` (on the `secondary` route). It also counts each other cost of the same Event, such as a Web Search in the Brief. [0120](0120-reminder-check.md) adds `reminder_check`.
 - At the Budget, no step of the Night Review makes a call, and a follow-up and a coaching message fold into the Brief.
 - The Brief, the Check-ins, and the Reminders still arrive. The cost of the Brief counts.
 - Work that the Owner set or asked for does not count: replies, Scheduled Tasks, watches, and Background Jobs. They keep their own limits.

@@ -27,6 +27,7 @@ import {
 } from "../onboarding/onboarding-state.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
+import { briefSkippedRemindersTextForModel } from "../reminder-check/brief-skipped-reminders.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import {
@@ -298,6 +299,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           receipt,
           codeLines: [
             ...(yield* briefClosesTextForModel(eventId)),
+            ...(yield* briefSkippedRemindersTextForModel(eventId)),
             ...(yield* briefGoalsTextForModel(eventId)),
           ],
         }),

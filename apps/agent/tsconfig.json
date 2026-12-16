@@ -24,6 +24,8 @@
     "control/fake-ai-worker.ts",
     "control/fake-metrics-worker.ts",
     "control/short-approval-expiry-worker.ts",
+    "control/soon-reminder-check-worker.ts",
+    "control/spent-reminder-check-worker.ts",
     "worker-configuration.d.ts"
   ]
 }

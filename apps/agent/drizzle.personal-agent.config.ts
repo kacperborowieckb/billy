@@ -31,6 +31,7 @@ export default defineConfig({
     "./src/stored-script/stored-script-schema.ts",
     "./src/night-review/night-review-schema.ts",
     "./src/goal-plan/goal-plan-schema.ts",
+    "./src/reminder-check/reminder-check-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

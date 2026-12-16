@@ -129,6 +129,7 @@ import m0127 from "./20261213130319_outcome_labels/migration.sql";
 import m0128 from "./20261213141058_follow_up_habits/migration.sql";
 import m0129 from "./20261213145606_night_closes_in_brief/migration.sql";
 import m0130 from "./20261216115848_goal_plans/migration.sql";
+import m0131 from "./20261216145223_reminder_checks/migration.sql";
 
 export default {
   migrations: {
@@ -263,5 +264,6 @@ export default {
     "20261213141058_follow_up_habits": m0128,
     "20261213145606_night_closes_in_brief": m0129,
     "20261216115848_goal_plans": m0130,
+    "20261216145223_reminder_checks": m0131,
   },
 };

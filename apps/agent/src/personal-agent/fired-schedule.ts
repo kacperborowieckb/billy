@@ -15,6 +15,7 @@ import {
   decideProactiveMessage,
 } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { recordSkippedRemindersShown } from "../reminder-check/brief-skipped-reminders.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -120,6 +121,7 @@ const recover = Effect.fnUntraced(function* recover({
     yield* questions.recordAsked(event.eventId);
     yield* recordClosesShown(event.eventId);
     yield* recordGoalsShown(event.eventId);
+    yield* recordSkippedRemindersShown(event.eventId);
   }
   if (hasEndedSending(state)) {
     if (sendsProactiveMessage(schedule.value)) {
@@ -303,6 +305,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
         ownerId,
         behavior,
         event,
+        schedule: schedule.value,
         action,
         session,
       });

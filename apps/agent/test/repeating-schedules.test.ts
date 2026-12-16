@@ -21,6 +21,7 @@ import type { RecurrenceRule } from "../src/time/recurrence-rule.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { setDistantNightReview } from "./distant-night-review.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { alarmSecondsOfReminderDueAt } from "./reminder-alarm.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 type RepeatingServices =
@@ -212,7 +213,7 @@ describe("set_schedule with a repeat rule", () => {
     expect(call?.output).toContain("Monday");
     expect(await journalTagsOf(ownerId)).toContain("ScheduleSet");
     expect(await alarmsOf(ownerId)).toEqual([
-      DateTime.toEpochMillis(DateTime.makeUnsafe(row.next_due_at)) / 1000,
+      alarmSecondsOfReminderDueAt(DateTime.makeUnsafe(row.next_due_at)),
     ]);
   });
 
@@ -370,7 +371,7 @@ describe("delivery of a repeating Reminder", () => {
       )
     ).toBe(true);
     expect(await alarmsOf(ownerId)).toEqual([
-      DateTime.toEpochMillis(next) / 1000,
+      alarmSecondsOfReminderDueAt(next),
     ]);
     expect(await journalTagsOf(ownerId)).toEqual(
       expect.arrayContaining([
@@ -442,8 +443,9 @@ describe("a failed send of a repeating Reminder", () => {
     ).toBe(true);
     expect(await journalTagsOf(ownerId)).toContain("ScheduleRescheduled");
     expect(await alarmsOf(ownerId)).toEqual([
-      DateTime.toEpochMillis(DateTime.makeUnsafe(afterFailure.next_due_at)) /
-        1000,
+      alarmSecondsOfReminderDueAt(
+        DateTime.makeUnsafe(afterFailure.next_due_at)
+      ),
     ]);
 
     fakeTelegram.answerWith("confirm");

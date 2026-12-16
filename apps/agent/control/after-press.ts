@@ -19,6 +19,7 @@ const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
 const waitEditPrefix = "wait-edit: ";
+const waitSecondsPrefix = "wait-seconds: ";
 const waitMessagePrefix = "wait-message: ";
 
 export class PressNotShown extends Data.TaggedError("PressNotShown")<{
@@ -39,6 +40,7 @@ export interface AfterPress {
   readonly ownerId: string;
   readonly fakes: PressAnswerSources & {
     readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
+    readonly modelRequestOwnerTexts: () => readonly string[];
     readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
   };
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
@@ -146,6 +148,21 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
           conversationId: String(sampleTelegramUserId),
         })
       );
+      continue;
+    }
+    if (text.startsWith(waitSecondsPrefix)) {
+      const seconds = Number(text.slice(waitSecondsPrefix.length));
+      const requestsBefore = fakes.modelRequestOwnerTexts().length;
+      yield* Effect.sleep(`${seconds} seconds`);
+      const sent = fakes.sentTelegramMessages();
+      const requests = fakes.modelRequestOwnerTexts().slice(requestsBefore);
+      lines.push(
+        `Model requests in ${seconds} s: ${requests.length}`,
+        ...requests.map((request) => `Model request: ${request}`),
+        `Telegram sendMessage calls in ${seconds} s: ${sent.length - shown}`,
+        ...sent.slice(shown).map(sentLine)
+      );
+      shown = sent.length;
       continue;
     }
     if (text.startsWith(waitMessagePrefix)) {

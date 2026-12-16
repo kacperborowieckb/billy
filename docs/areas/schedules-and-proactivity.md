@@ -18,7 +18,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Alarm and fire
 
-- The Agents SDK is only the alarm ([0003](../decisions/0003-runtime-and-model-stack.md)). The Personal Agent keeps one alarm at the earliest time that any work needs: a due Schedule, the end of an Outcome window, a Pending Approval expiry or its reminder, a Burst wait, or trace retention. It arms the alarm again after each change and each fire. It uses no SDK cron.
+- The Agents SDK is only the alarm ([0003](../decisions/0003-runtime-and-model-stack.md)). The Personal Agent keeps one alarm at the earliest time that any work needs: a due Schedule, the check of a Reminder before its due time, the end of an Outcome window, a Pending Approval expiry or its reminder, a Burst wait, or trace retention. It arms the alarm again after each change and each fire. It uses no SDK cron.
 - When the alarm runs, each active due Schedule with no Inbox Event for its due instant enters the Inbox as a `ScheduleFired` Event. The Inbox key is (Schedule id, due instant), so a repeated alarm writes no second Event. Owner messages go first.
 - **Fired Schedule.** One module handles a `ScheduleFired` Event. When the Schedule is not active or not due at the instant of the Event, it marks the Event done with no Turn. Else `CheckIn` goes to the Check-in rules of the proactive gate and then to a send by code with no model call ([Routines](routines.md)), `Coach` goes to the coaching scan in code, and only when it has something to send to the coaching rules of the gate, the Owner Cost Limit, and a Proactive Turn ([Routines](routines.md#coaching)), `NightReview` goes to the [Night Review](#night-review) with no Turn, `SendText` goes to delivery by code, `RunPrompt` with `setBy: owner` to a Scheduled Task Turn, and `RunPrompt` with `setBy: agent` to the proactive gate and then a Proactive Turn.
 - **Completion.** A one-time Schedule becomes `done`. A repeating Schedule gets the next occurrence after the later of its due instant and now, and appends `ScheduleRescheduled`. So a Schedule that missed several periods sends one message, not one for each period. Completion is keyed by the due instant, so a repeated completion changes nothing.
@@ -53,12 +53,28 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 
 ## Reminders
 
-- The model writes the Reminder text when the Owner sets it. At the due time, code sends the saved text, after the Redactor, with no model call. The message goes to the Owner Channel Conversation of the Primary Channel ([conversation-and-turns.md](conversation-and-turns.md#channels)) with no message to reply to.
+- The model writes the Reminder text when the Owner sets it. At the due time, code sends the saved text, after the Redactor, with no model call. A line of help from the [Reminder check](#reminder-check) can stand below it. The message goes to the Owner Channel Conversation of the Primary Channel ([conversation-and-turns.md](conversation-and-turns.md#channels)) with no message to reply to.
 - A Reminder is not a Proactive Message. Quiet Hours and the Budgets do not apply to it, and it records no Outcome.
 - **At most once.** Code completes the Schedule after the send ends, also after a failed send (`ReplyFailed`) or an unconfirmed send (a reset after `SendStarted`), for a Reminder, a Scheduled Task, and a Proactive Message. A repeating Schedule then fires at its next time. Code never sends a second time for the same due instant. A reset after `SendStarted` and before the confirmation fails the Event, and the Owner can get no message.
 - A Turn that finds a recorded failure with no completed Schedule completes it.
 - A Reminder has a Trace with no model call and an Operator metric of the kind `reminder`.
 - A Reminder, a Scheduled Task, a Proactive Message, a skip notice, and a failure notice each append a Write-back to the Conversation ([conversation-and-turns.md](conversation-and-turns.md)).
+
+## Reminder check
+
+[Decision 0120](../decisions/0120-reminder-check.md) is the design. The code is in `apps/agent/src/reminder-check`, and `startDueReminderChecks` and `checkedReminderOrPlain` are its interface.
+
+- **When.** The alarm runs `reminderCheckLeadMillis` (5 minutes) before the due time of each active `SendText` Schedule that the Owner set. A Reminder that was set or changed later than that has no check. One row in `reminder_checks` for each Schedule and due time gives at most one check, also after a reset.
+- **Beside the delivery.** The check runs in the background, with the due time as its deadline. At the due time, code reads the stored outcome and does not wait. A check that failed, is late, or is not finished gives the plain Reminder.
+- **Input.** The Reminder; the linked Notes and the first 5 Notes that a search for its text finds, only with the Trust Level `owner`; the Profile facts; and the own messages of the Owner since the Reminder was set or changed. For a repeating Reminder, only messages of the local day of the due time count. When a Reminder with the same text fired since then, the check reads no messages. With no Note, no Profile fact, and no message, code makes no call.
+- **No tools.** The check makes one call with the Model Task `reminder_check`. It searches nothing, sends nothing, and changes no data of the Owner.
+- **Cost.** Code checks the Owner Cost Limit and then the [Self-started Budget](#budgets) before the call. At one of them, no check runs.
+- **Help.** One line of at most `maxReminderHelpCharacters` (200), below the unchanged text of the Owner. With nothing useful, there is no line.
+- **Skip.** The model gives the id of a message and the words that say it is done. Code skips only when the id is an own Owner message that the check showed, the words are in it letter by letter, the Owner has an active Brief, and no newer Owner message came after the check. Else the plain Reminder arrives.
+- **What a skip does.** One transaction records the skip, appends `ReminderSkipped`, completes the due time, and ends the Event. A repeating Reminder stays active. The Operator metric `reminder` has the result `skipped`, and there is no Trace.
+- **A newer state wins.** The row holds the change time of the Schedule. After a change or a cancel, the outcome does not fit and code does not use it.
+- **Late.** A late Reminder has no help and is never skipped.
+- **In the Brief.** The next Brief has one code line for each skip: `Skipped your Reminder "<text>" (<local due time>), because you said: "<words>"`. It stays due until a Brief is sent.
 
 ## Scheduled Tasks
 
@@ -161,9 +177,9 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **`settings` with op `message_budget`.** No `sends` reads the value, with its source. `sends` changes it.
 - **Scheduled Task Budget.** `scheduledTaskDailyCostBudgetUsd` counts only the Model Task `scheduled_task`.
 - **Self-started Budget.** `selfStartedDailyCostBudgetUsd` (0.5 USD) is the one daily cap for all work that Billy starts ([decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md)). The module is `personal-agent/self-started-budget.ts`.
-  - It counts the Model Tasks `proactive`, `memory_review`, `outcome_review`, and `goal_planning` (`selfStartedTasks`), and each other Usage row of an Event that has one of them, such as a Web Search of the Brief. The cost of the Brief counts.
+  - It counts the Model Tasks `proactive`, `memory_review`, `outcome_review`, `goal_planning`, and `reminder_check` (`selfStartedTasks`), and each other Usage row of an Event that has one of them, such as a Web Search of the Brief. The cost of the Brief counts.
   - It does not count work that the Owner set or asked for: replies, Scheduled Tasks, watches, and Background Jobs.
-  - At the Budget, a follow-up and a coaching message fold, and the Night Review makes no more calls until the next local day. The Brief, the Check-ins, and the Reminders still arrive.
+  - At the Budget, a follow-up and a coaching message fold, and the Night Review and the [Reminder check](#reminder-check) make no more calls until the next local day. The Brief, the Check-ins, and the Reminders still arrive.
   - New work that Billy starts adds its Model Task to `selfStartedTasks` and reads `selfStartedBudgetToday` before each call.
 - **Owner Cost Limit.** A separate daily and monthly cap on all Turns of an Owner sits outside these Budgets ([conversation-and-turns.md](conversation-and-turns.md#owner-cost-limit)). A Scheduled Task, a Proactive Turn, or the Brief that it stops makes no model call.
 - The default values are first guesses. The Operator can change them in the Behavior Config.
@@ -359,6 +375,7 @@ A Follow-up Habit is a preference for how Billy sets its own follow-ups. The cod
 
 ## Known limits
 
+- Code proves that the done words of a skipped Reminder are from the Owner. The model decides if they are about this Reminder. The line in the Brief shows a wrong skip.
 - A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.
 - Only `settings` with op `time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
 - An Owner message that arrives between the real send of a Proactive Message and the write of its sent instant is not connected to it.
@@ -375,7 +392,7 @@ A Follow-up Habit is a preference for how Billy sets its own follow-ups. The cod
 ## Why
 
 - One Schedule primitive with its own store and one alarm gives exact control of time zones and lateness, and sends each due time at most once. A reset after the send started can lose a send (see Known limits). The model gives local times and never does UTC math ([0013](../decisions/archive/0013-schedules-and-time.md), [0014](../decisions/archive/0014-schedule-actions.md)).
-- Code delivers a Reminder with no model call: cheap, fast, and safe from model errors ([0013](../decisions/archive/0013-schedules-and-time.md)).
+- Code delivers a Reminder with no model call: cheap, fast, and safe from model errors ([0013](../decisions/archive/0013-schedules-and-time.md)). The [Reminder check](#reminder-check) runs before the delivery and not in it, for the same reason ([0120](../decisions/0120-reminder-check.md)).
 - A failure completes the Schedule, because the Inbox key blocks a second fire of the same due instant ([0016](../decisions/archive/0016-scheduled-task-failure-and-lateness.md), [0018](../decisions/archive/0018-reminder-failure-completes-the-schedule.md)).
 - A stored prompt runs with no Owner present, so a daily Budget bounds its cost ([0015](../decisions/archive/0015-scheduled-task-turn.md), [0017](../decisions/archive/0017-scheduled-task-limits.md)).
 - Hard limits in code keep proactivity useful and not annoying. Outcomes are evidence, not stop rules ([0019](../decisions/archive/0019-proactivity.md)).
