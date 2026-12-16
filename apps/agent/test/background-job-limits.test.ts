@@ -14,12 +14,12 @@ import {
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   endedJobPressNotice,
   keptGoingPressNotice,
   stoppedJobPressNotice,
-} from "../src/personal-agent/undo-press.ts";
+} from "../src/personal-agent/job-press.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import {
   fakeJobLimits,

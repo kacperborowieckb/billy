@@ -7,6 +7,7 @@ import { burstWaitOf } from "../personal-agent/burst-wait.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { unlessBurstBecomesDue } from "../personal-agent/owner-goes-first.ts";
+import { selfStartedBudgetToday } from "../personal-agent/self-started-budget.ts";
 import { NightReviewStore } from "./night-review-store.ts";
 import type { NightReviewStepName } from "./night-review-values.ts";
 import type { NightReviewRun, ReviewBatch, ReviewStep } from "./review-step.ts";
@@ -27,6 +28,9 @@ const answerOf = Effect.fnUntraced(function* answerOf(
   const burstIsDue = inbox.burstIsDue(burstWaitOf(behavior));
   if ((yield* reachedCostLimit(behavior)) !== undefined) {
     return yield* new StepEndedEarly({ result: "cost_limit" });
+  }
+  if ((yield* selfStartedBudgetToday(behavior)).isReached) {
+    return yield* new StepEndedEarly({ result: "cost_budget" });
   }
   if (yield* burstIsDue) {
     return yield* new StepEndedEarly({ result: "stopped" });

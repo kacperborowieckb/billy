@@ -1,5 +1,6 @@
 import { Effect, DateTime } from "effect";
 
+import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import type { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import type { Notes } from "../notes/notes.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -15,6 +16,7 @@ export interface InverseServices {
   readonly profile: Profile["Service"];
   readonly routines: Routines["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
+  readonly goalPlans: GoalPlans["Service"];
 }
 
 const openLoopFieldsOf = ({
@@ -59,6 +61,7 @@ export const isInverseStillValid = (
     profile,
     routines,
     followUpHabits,
+    goalPlans,
     isPinnedServiceTool,
   }: InverseServices & ServiceToolPins,
   inverse: UndoInverse
@@ -113,6 +116,9 @@ export const isInverseStillValid = (
       return Effect.forEach(inverse.restores, (restore) =>
         preferences.isUnchangedSince(restore)
       ).pipe(Effect.map((unchanged) => unchanged.every(Boolean)));
+    }
+    case "RestoreGoalPlan": {
+      return goalPlans.isUnchangedSince(inverse);
     }
     case "RestoreRoutine": {
       return routines.isUnchangedSinceChange(inverse);

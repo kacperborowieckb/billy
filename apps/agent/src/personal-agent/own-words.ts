@@ -51,6 +51,19 @@ const newestOwnWords = (database: Database, upTo: SQL, count: number) =>
       Effect.map((rows) => rows.toReversed().map((row) => decodeOwnWords(row)))
     );
 
+export const isSaidInOwnWords = (database: Database, text: string) =>
+  database
+    .select({ eventId: inboxEvents.eventId })
+    .from(inboxEvents)
+    .where(
+      and(
+        isOwnWords,
+        sql`instr(lower(${inboxEvents.text}), lower(${text})) > 0`
+      )
+    )
+    .limit(1)
+    .pipe(Effect.map((rows) => rows.length > 0));
+
 const noOwnerMessageWaitsBefore = (database: Database) =>
   sql`NOT EXISTS ${database
     .select({ waiting: sql`1` })

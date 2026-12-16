@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { recordGoalsShown } from "../goal-plan/brief-goals.ts";
 import { recordClosesShown } from "../night-review/brief-closes.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { deliveryStateOf } from "./delivery.ts";
@@ -27,6 +28,7 @@ export const recordDeliveredProactiveMessage = Effect.fnUntraced(
         responseWindowMillis
       );
       yield* recordClosesShown(eventId);
+      yield* recordGoalsShown(eventId);
     }
   }
 );

@@ -1,0 +1,291 @@
+import type { JSONValue } from "ai";
+import { Effect, Option } from "effect";
+
+import {
+  noDecidingValues,
+  targetArguments,
+  textArgument,
+} from "../approval/deciding-values.ts";
+import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { markUntrustedContent } from "../notes/note.ts";
+import type { TrustLevel } from "../notes/note.ts";
+import { ownerWordsOfBurst } from "../personal-agent/burst.ts";
+import type { Burst } from "../personal-agent/burst.ts";
+import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import type {
+  RecordedToolServices,
+  WorkCall,
+} from "../personal-agent/recorded-tool.ts";
+import type { ChangeUndos } from "../receipt/change-undos.ts";
+import { changing } from "../receipt/tool-change.ts";
+import {
+  changeRoutineToolName,
+  routinesToolName,
+} from "../routine/routine-tool-names.ts";
+import type { Routines } from "../routine/routines.ts";
+import { GoalPlanInput } from "./goal-plan-input.ts";
+import type { GoalPlanCall } from "./goal-plan-input.ts";
+import {
+  changeResultOf,
+  planSavedOf,
+  savedItemsOf,
+} from "./goal-plan-receipt.ts";
+import {
+  approvalSummaryOf,
+  targetLabelOf,
+  targetStateOf,
+} from "./goal-plan-target-words.ts";
+import {
+  failed,
+  targetOfCall,
+  unknownGoalPlanMessage,
+} from "./goal-plan-target.ts";
+import type { GoalPlanTarget } from "./goal-plan-target.ts";
+import { goalPlanToolName } from "./goal-plan-tool-name.ts";
+import { maxPlanTextCharacters } from "./goal-plan-values.ts";
+import { contentOfPlan, stoppedContentOf } from "./goal-plan.ts";
+import type { GoalPlan, GoalPlanContent } from "./goal-plan.ts";
+import type { ChangedGoalPlan, GoalPlans } from "./goal-plans.ts";
+
+export const goalPlanNotChangedMessage =
+  "The Goal Plans did not change. Tell the Owner that you could not do it.";
+
+export const planNeedsOwnerWordsMessage =
+  "Nothing changed. A Goal Plan starts or changes here only in a reply to a message that the Owner wrote.";
+
+export interface GoalPlanToolServices extends Omit<
+  RecordedToolServices,
+  "eventId"
+> {
+  readonly goalPlans: GoalPlans["Service"];
+  readonly routines: Pick<Routines["Service"], "byId">;
+  readonly undos: ChangeUndos["Service"];
+}
+
+const noteForModel = (trustLevel: TrustLevel, note: string) =>
+  trustLevel === "untrusted" ? markUntrustedContent(note) : note;
+
+export const listedPlanOf = (plan: GoalPlan) => ({
+  goalPlanId: plan.goalPlanId,
+  goal: plan.goal,
+  state: plan.state,
+  ...(plan.endReason === undefined ? {} : { endReason: plan.endReason }),
+  why: noteForModel(plan.notesTrustLevel, plan.why),
+  doneWhen: noteForModel(plan.notesTrustLevel, plan.doneWhen),
+  nextStep: noteForModel(plan.notesTrustLevel, plan.nextStep),
+  billyCan: noteForModel(plan.notesTrustLevel, plan.billyCan),
+  routineIds: [...plan.routineIds],
+});
+
+const trustOfNotes = ({
+  ownerApproval,
+  markedUntrusted,
+}: WorkCall): TrustLevel =>
+  ownerApproval?.questionTurn.trustLevel ??
+  (markedUntrusted === true ? "untrusted" : "owner");
+
+const alreadyInStateMessage =
+  "The Goal Plan is already in this state, so nothing changed.";
+
+const workOf = (services: GoalPlanToolServices, eventId: string) => {
+  const { goalPlans, undos } = services;
+
+  const recordUndo = (
+    { toolCallId }: WorkCall,
+    { goalPlanId, version }: GoalPlan,
+    earlier: GoalPlanContent
+  ) =>
+    undos
+      .record({
+        eventId,
+        toolCallId,
+        inverse: { _tag: "RestoreGoalPlan", goalPlanId, version, earlier },
+      })
+      .pipe(Effect.orDie);
+
+  const start = Effect.fnUntraced(function* start(
+    {
+      goal,
+      notes,
+      routineIds,
+    }: Extract<GoalPlanTarget, { readonly op: "start" }>,
+    call: WorkCall
+  ) {
+    const { plan, alreadyPlanned } = yield* goalPlans.start({
+      goal,
+      notes,
+      notesTrustLevel: trustOfNotes(call),
+      routineIds,
+      profileEntryIds: [],
+      sourceEventId: call.ownerApproval?.questionTurn.turnEventId ?? eventId,
+      eventId,
+    });
+    if (alreadyPlanned) {
+      return {
+        changed: false,
+        alreadyPlanned: listedPlanOf(plan),
+        next: "This goal already has a plan. When it is ended or paused and the Owner wants it again, call continue.",
+      };
+    }
+    yield* recordUndo(call, plan, stoppedContentOf(plan));
+    const others = (yield* goalPlans.list).filter(
+      ({ goalPlanId }) => goalPlanId !== plan.goalPlanId
+    );
+    return {
+      started: listedPlanOf(plan),
+      otherGoals: others.map(({ goalPlanId, goal: otherGoal, state }) => ({
+        goalPlanId,
+        goal: otherGoal,
+        state,
+      })),
+      ...planSavedOf(call, plan, "started"),
+    };
+  });
+
+  const edit = Effect.fnUntraced(function* edit(
+    {
+      plan,
+      change,
+      content,
+      writesNotes,
+    }: Extract<GoalPlanTarget, { readonly op: "edit" }>,
+    call: WorkCall
+  ) {
+    if (content.state !== undefined && content.state === plan.state) {
+      return { changed: false, reason: alreadyInStateMessage };
+    }
+    const changed = yield* goalPlans.edit({
+      goalPlanId: plan.goalPlanId,
+      change,
+      content: {
+        ...content,
+        ...(writesNotes && trustOfNotes(call) === "untrusted"
+          ? { notesTrustLevel: "untrusted" as const }
+          : {}),
+      },
+      eventId,
+    });
+    return yield* Option.match(changed, {
+      onNone: () => failed(unknownGoalPlanMessage),
+      onSome: ({ before, plan: after }: ChangedGoalPlan) =>
+        recordUndo(call, after, contentOfPlan(before)).pipe(
+          Effect.as({
+            plan: listedPlanOf(after),
+            ...planSavedOf(call, after, change),
+          })
+        ),
+    });
+  });
+
+  return (
+    target: GoalPlanTarget,
+    call: WorkCall
+  ): Effect.Effect<JSONValue, unknown> => {
+    switch (target.op) {
+      case "list": {
+        return goalPlans.list.pipe(
+          Effect.map((plans) => ({ plans: plans.map(listedPlanOf) }))
+        );
+      }
+      case "start": {
+        return start(target, call);
+      }
+      case "edit": {
+        return edit(target, call);
+      }
+      default: {
+        return target satisfies never;
+      }
+    }
+  };
+};
+
+const ownerValuesOf = ({ op, goal, ownerSaid = "" }: GoalPlanCall) =>
+  op === "start"
+    ? textArgument("values.goal", goal ?? "")
+    : textArgument("values.ownerSaid", ownerSaid);
+
+const planArgumentsOf = (
+  { goalPlans }: GoalPlanToolServices,
+  { goalPlanId }: GoalPlanCall
+) =>
+  goalPlans.list.pipe(
+    Effect.map((plans) =>
+      targetArguments(
+        "values.goalPlanId",
+        [goalPlanId],
+        plans.map((plan) => ({
+          recordId: plan.goalPlanId,
+          labels: [plan.goal],
+        }))
+      )
+    )
+  );
+
+export const goalPlanTool = (
+  services: GoalPlanToolServices,
+  burst: Option.Option<Burst>,
+  eventId: string
+) => {
+  const { progress, redactor } = services;
+  const turnHasOwnerWords = Option.exists(
+    burst,
+    (messages) => ownerWordsOfBurst(messages) !== undefined
+  );
+  const work = workOf(services, eventId);
+  return recordedTool(
+    { eventId, progress, redactor },
+    {
+      name: goalPlanToolName,
+      callClass: "Read",
+      callClassOfInput: ({ op }) => (op === "list" ? "Read" : "Undoable"),
+      undoable: ({ op }) => op !== "list",
+      change: ({ op }) => {
+        if (op === "list") {
+          return;
+        }
+        return changing(
+          op === "start" ? "new Goal Plan" : "change to a Goal Plan"
+        );
+      },
+      resolve: (call) =>
+        targetOfCall(services, call).pipe(
+          Effect.mapError((failure) =>
+            failure instanceof ToolFailed
+              ? failure
+              : new ToolFailed({ message: goalPlanNotChangedMessage })
+          )
+        ),
+      decidingValues: (call) =>
+        call.op === "list"
+          ? noDecidingValues()
+          : planArgumentsOf(services, call).pipe(
+              Effect.map((planArguments) => [
+                ...ownerValuesOf(call),
+                ...planArguments,
+              ])
+            ),
+      ownerValuesNeededOf: (call) =>
+        call.op === "list" ? undefined : Effect.succeed(ownerValuesOf(call)),
+      approvalSummary: approvalSummaryOf,
+      targetState: targetStateOf,
+      targetLabel: targetLabelOf,
+      createsNew: true,
+      savedItemsOf,
+      changeResultOf,
+      ability: {
+        group: "Goals",
+        hint: "Keep one Goal Plan for each goal of the Owner: start one when the Owner names something to reach or keep up over weeks or months, and list, change, pause, continue, or end them.",
+      },
+      description: `Keep the Goal Plans of the Owner. A plan is a note about a goal: why, what done means, the next step, and how you can help. It gives you no permission. list gives every plan, also the paused and ended ones. start makes a plan with no question when the Owner names a goal: call list first, and when the goal already has a plan, start no second one. goal is the part of the Owner's message that names the goal, copied with no change. Write why, doneWhen, nextStep, and billyCan yourself, one short sentence each with at most ${maxPlanTextCharacters} characters, in the language of the Owner, with no invented facts. Do not search the web to write a plan. change, pause, continue, and end take the goalPlanId; change takes only the fields that change. end takes reason reached when the goal is done, else stopped. continue also starts an ended plan again. For each of these, ownerSaid is the exact words of the Owner's message that ask for it. A Routine stays the place that counts: when a Routine is the habit for the goal, give its id in routineIds, copy no numbers into the plan, and read the numbers with ${routinesToolName}. To set up a habit, use ${changeRoutineToolName}. Code adds a Receipt line; do not repeat it.`,
+      inputSchema: GoalPlanInput,
+      failureMessage: goalPlanNotChangedMessage,
+      work: (target: GoalPlanTarget, call: WorkCall) =>
+        target.op !== "list" &&
+        !turnHasOwnerWords &&
+        call.ownerApproval === undefined
+          ? failed(planNeedsOwnerWordsMessage)
+          : work(target, call),
+    }
+  );
+};

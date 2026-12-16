@@ -19,6 +19,7 @@ export const remoteUsageLedger = (
     read: notOutsideTheAgent,
     tokensSpent: () => notOutsideTheAgent,
     costSpentUsd: () => notOutsideTheAgent,
+    selfStartedCostSpentUsd: () => notOutsideTheAgent,
     ownerCostSpentUsd: () => notOutsideTheAgent,
     eventPrefixCostUsd: () => notOutsideTheAgent,
   });

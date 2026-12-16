@@ -51,6 +51,12 @@ export const settleNightReviewAfterForget = Effect.fnUntraced(
       .set({ failedNights: 0, failedInputEnd: null });
     yield* database
       .update(nightReviewStepStates)
+      .set({
+        cursor: sql`json_set(${nightReviewStepStates.cursor}, '$.messages', ${cursor.messages})`,
+      })
+      .where(eq(nightReviewStepStates.step, "goals"));
+    yield* database
+      .update(nightReviewStepStates)
       .set({ cursor })
       .where(eq(nightReviewStepStates.step, "memory"));
   }

@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { callClasses } from "../approval/call-class.ts";
 import { ChannelNameSchema } from "../channels/channel-name.ts";
 import { costLimitWindows } from "../cost-limit/cost-limit-setting.ts";
+import { goalPlanChanges } from "../goal-plan/goal-plan-values.ts";
 import {
   OnboardingOutcomeSchema,
   OnboardingTopicSchema,
@@ -362,6 +363,13 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     topic: OnboardingTopicSchema,
   },
   ProfileQuestionAsked: { eventId: IdText, entryId: IdText },
+  GoalPlanStarted: { eventId: IdText, goalPlanId: IdText },
+  GoalPlanChanged: {
+    eventId: IdText,
+    goalPlanId: IdText,
+    change: Schema.Literals(goalPlanChanges),
+  },
+  GoalPlanQuestionAsked: { eventId: IdText, goalPlanId: IdText },
   Forgotten: {
     eventId: IdText,
     forgetId: IdText,
@@ -380,6 +388,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     scheduleIds: Schema.Array(IdText),
     fileIds: Schema.optionalKey(Schema.Array(IdText)),
     triggerIds: Schema.optionalKey(Schema.Array(IdText)),
+    goalPlanIds: Schema.optionalKey(Schema.Array(IdText)),
     openSteps: Schema.Array(CodeText),
   },
   ForgetStepDone: {

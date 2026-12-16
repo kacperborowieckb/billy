@@ -1,7 +1,5 @@
 import { DateTime, Effect, Option } from "effect";
 
-import { forgottenText } from "../forget/forget-stub.ts";
-import { answeringTurnEventIdOf, Journal } from "../journal/journal.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { Notes } from "../notes/notes.ts";
 import type { Note } from "../notes/notes.ts";
@@ -9,10 +7,6 @@ import {
   defaultSearchLimit,
   maxSearchLimit,
 } from "../notes/search-notes-tool.ts";
-import { Conversation } from "../personal-agent/conversation.ts";
-import { trustLevelOfEvent } from "../personal-agent/event-trust.ts";
-import { Inbox } from "../personal-agent/inbox.ts";
-import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
 import { Profile } from "../profile/profile.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -30,12 +24,13 @@ import type {
 } from "./memory-review-request.ts";
 import { nextNoteComparisons } from "./note-comparisons.ts";
 import type { ComparedNote, NoteRange } from "./note-comparisons.ts";
+import {
+  inReview,
+  newOwnerMessages,
+  ownerReplyBefore,
+} from "./reviewed-messages.ts";
+import type { MessageRange } from "./reviewed-messages.ts";
 import { undoneFacts } from "./undone-facts.ts";
-
-export interface MessageRange {
-  readonly after: number;
-  readonly through: number | undefined;
-}
 
 export interface MemoryInput {
   readonly request: MemoryReviewRequest;
@@ -50,43 +45,6 @@ interface InputLimits {
   readonly timeZone: DateTime.TimeZone;
   readonly tokenLimit: number;
 }
-
-const newMessages = Effect.fnUntraced(function* newMessages({
-  after,
-  through,
-}: MessageRange) {
-  const inbox = yield* Inbox;
-  const ownWords = yield* inbox.settledOwnWordsAfter(after);
-  const inRange = ownWords.filter(
-    ({ sequence }) => through === undefined || sequence <= through
-  );
-  return (yield* inbox.ownerMessagesWithIds(
-    inRange.map(({ eventId }) => eventId)
-  )).filter((event) => trustLevelOfEvent(event) === "owner");
-});
-
-const inReview = Effect.fnUntraced(function* inReview(
-  event: OwnerMessageEvent
-) {
-  const journal = yield* Journal;
-  const entries = yield* journal.readForEvent(event.eventId);
-  return {
-    event,
-    turnEventId: answeringTurnEventIdOf(entries) ?? event.eventId,
-  } satisfies MessageInReview;
-});
-
-const ownerReplyBefore = Effect.fnUntraced(function* ownerReplyBefore(
-  turnEventId: string
-) {
-  const conversation = yield* Conversation;
-  return (yield* conversation.textBeforeTurn(turnEventId)).pipe(
-    Option.filter(
-      ({ text, trustLevel }) => trustLevel === "owner" && text !== forgottenText
-    ),
-    Option.map(({ text }) => text)
-  );
-});
 
 const isOwnerNote = ({ trustLevel }: Note) => trustLevel === "owner";
 
@@ -169,7 +127,7 @@ export const memoryInputOf = Effect.fnUntraced(function* memoryInputOf({
   let tokens = estimatedTokensOf(
     [...openLoops.values()].map(({ text }) => text).join("\n")
   );
-  for (const event of yield* newMessages(range)) {
+  for (const event of yield* newOwnerMessages(range)) {
     const reviewed = yield* inReview(event);
     const earlierReply = turnsRead.has(reviewed.turnEventId)
       ? Option.none<string>()

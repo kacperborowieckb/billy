@@ -106,6 +106,7 @@
         "style_writer": "secondary",
         "memory_review": "secondary",
         "outcome_review": "secondary",
+        "goal_planning": "secondary",
         "background_job": "secondary",
         "trigger": "secondary",
       },

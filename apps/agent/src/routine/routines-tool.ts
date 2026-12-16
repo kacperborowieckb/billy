@@ -5,12 +5,12 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { metricGrammar, MetricSchema } from "./metric.ts";
 import { askedMissKinds, cannotComputeYet } from "./query-miss-kinds.ts";
 import {
-  addDays,
   localPeriodOf,
   loggedPeriodOf,
   PeriodSchema,
 } from "./routine-period.ts";
 import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
+import { routineProgressOf } from "./routine-progress-now.ts";
 import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
@@ -40,42 +40,6 @@ const RoutinesInput = Schema.Struct({
 });
 
 type RoutinesCall = typeof RoutinesInput.Type;
-
-export const shownDays = 14;
-
-const progressOf = Effect.fnUntraced(function* progressOf(
-  { routines, ownerTimeZone }: RoutineToolServices,
-  routine: StoredRoutine
-) {
-  const timeZone = yield* ownerTimeZone;
-  const [tracker] = routine.trackers;
-  if (Option.isNone(timeZone) || tracker === undefined) {
-    return {};
-  }
-  const today = localPeriodOf(yield* DateTime.now, timeZone.value);
-  const ofToday = yield* routines.weekProgress(tracker.trackerId, today);
-  const ofYesterday = yield* routines.weekProgress(
-    tracker.trackerId,
-    addDays(today, -1)
-  );
-  const days = yield* routines.dayStatesOf({
-    routineId: routine.routineId,
-    from: addDays(today, 1 - shownDays),
-    to: today,
-    today,
-    timeZone: timeZone.value,
-  });
-  return {
-    today,
-    streak: Math.max(ofToday.streak, ofYesterday.streak),
-    doneThisWeek: ofToday.doneThisWeek,
-    daysThisWeek: ofToday.daysThisWeek,
-    days: Option.getOrElse(days, () => []).map(({ period, state }) => ({
-      period,
-      state,
-    })),
-  };
-});
 
 const todayOf = Effect.fnUntraced(function* todayOf({
   ownerTimeZone,
@@ -215,7 +179,7 @@ const describeRoutine = Effect.fnUntraced(function* describeRoutine(
   }
   return {
     ...listedRoutineOf(routine.value),
-    ...(yield* progressOf(services, routine.value)),
+    ...(yield* routineProgressOf(services, routine.value)),
     queryGrammar: metricGrammar,
   };
 });

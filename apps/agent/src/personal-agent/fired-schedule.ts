@@ -1,6 +1,7 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { recordGoalsShown } from "../goal-plan/brief-goals.ts";
 import { recordClosesShown } from "../night-review/brief-closes.ts";
 import { runNightReview } from "../night-review/night-review.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
@@ -118,6 +119,7 @@ const recover = Effect.fnUntraced(function* recover({
     const questions = yield* ProfileQuestions;
     yield* questions.recordAsked(event.eventId);
     yield* recordClosesShown(event.eventId);
+    yield* recordGoalsShown(event.eventId);
   }
   if (hasEndedSending(state)) {
     if (sendsProactiveMessage(schedule.value)) {

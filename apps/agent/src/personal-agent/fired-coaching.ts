@@ -35,7 +35,7 @@ import {
   skipProactiveRunAtCostLimit,
 } from "./owner-cost-limit-gate.ts";
 import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
-import { costSpentTodayUsd } from "./scheduled-task-budget.ts";
+import { selfStartedBudgetToday } from "./self-started-budget.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
 import type { SideSession } from "./turn-session.ts";
@@ -106,7 +106,7 @@ const writeCoachingMessage = Effect.fnUntraced(function* writeCoachingMessage(
   const signals = yield* CoachingSignals;
   const proactiveMessages = yield* ProactiveMessages;
   const startedAt = yield* Clock.currentTimeMillis;
-  const costSpentBeforeUsd = yield* costSpentTodayUsd("proactive", behavior);
+  const budget = yield* selfStartedBudgetToday(behavior);
   yield* signals.assign(signalKeysOf(plan), event.eventId);
   yield* proactiveMessages.plan(event.eventId, []);
   const result = yield* runModelTurn({
@@ -125,8 +125,8 @@ const writeCoachingMessage = Effect.fnUntraced(function* writeCoachingMessage(
       traceOf: (model) =>
         proactiveTraceOf({
           event,
-          dailyCostBudgetUsd: behavior.proactiveDailyCostBudgetUsd,
-          costSpentBeforeUsd,
+          dailyCostBudgetUsd: budget.budgetUsd,
+          costSpentBeforeUsd: budget.spentUsd,
           ...model,
         }),
     },

@@ -1,0 +1,73 @@
+import type { JSONValue } from "ai";
+
+import { quoted } from "../approval/approval-summary.ts";
+import { sameTarget, targetTitle } from "../receipt/target-label.ts";
+import type { GoalPlanTarget } from "./goal-plan-target.ts";
+import type { GoalPlanChange } from "./goal-plan-values.ts";
+import type { GoalPlanContent } from "./goal-plan.ts";
+
+const summaryWords = {
+  changed: "Change",
+  paused: "Pause",
+  continued: "Continue",
+  reached: "End as reached",
+  stopped: "End",
+  put_back: "Put back",
+} as const satisfies Record<GoalPlanChange, string>;
+
+const changedLinesOf = ({
+  goal,
+  why,
+  doneWhen,
+  nextStep,
+  billyCan,
+}: Partial<GoalPlanContent>) =>
+  [
+    ["Goal", goal],
+    ["Why", why],
+    ["Done when", doneWhen],
+    ["Next step", nextStep],
+    ["Billy can", billyCan],
+  ].flatMap(([label, text]) =>
+    text === undefined ? [] : [`${label}: ${quoted(text)}`]
+  );
+
+export const approvalSummaryOf = (target: GoalPlanTarget) => {
+  switch (target.op) {
+    case "list": {
+      return "List the Goal Plans";
+    }
+    case "start": {
+      return [
+        "Start a Goal Plan",
+        ...changedLinesOf({ goal: target.goal, ...target.notes }),
+      ].join("\n");
+    }
+    case "edit": {
+      return [
+        `${summaryWords[target.change]} the Goal Plan ${targetTitle(target.plan.goal)}`,
+        ...changedLinesOf(target.content),
+      ].join("\n");
+    }
+    default: {
+      return target satisfies never;
+    }
+  }
+};
+
+export const targetLabelOf = (target: GoalPlanTarget) => {
+  if (target.op === "list") {
+    return {};
+  }
+  return target.op === "start"
+    ? {
+        ran: `Goal Plan ${targetTitle(target.goal)}`,
+        notRun: "new Goal Plan",
+      }
+    : sameTarget(`change to Goal Plan ${targetTitle(target.plan.goal)}`);
+};
+
+export const targetStateOf = (target: GoalPlanTarget): JSONValue | undefined =>
+  target.op === "edit"
+    ? { goalPlanId: target.plan.goalPlanId, version: target.plan.version }
+    : undefined;

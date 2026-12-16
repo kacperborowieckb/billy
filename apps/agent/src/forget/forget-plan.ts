@@ -15,6 +15,9 @@ export const ForgetScopeSchema = Schema.Struct({
   routineIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   fileIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   triggerIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  goalPlanIds: IdsSchema.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
   trackerEntryIds: IdsSchema.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([]))
   ),
@@ -28,12 +31,26 @@ export const ForgetScopeSchema = Schema.Struct({
 
 export type ForgetScope = typeof ForgetScopeSchema.Type;
 
+export const recordIdsOf = (scope: ForgetScope) => [
+  ...scope.noteIds,
+  ...scope.profileEntryIds,
+  ...scope.routineIds,
+  ...scope.scheduleIds,
+  ...scope.fileIds,
+  ...scope.trackerEntryIds,
+  ...scope.triggerIds,
+  ...scope.goalPlanIds,
+];
+
 const ForgetPickedSchema = Schema.Struct({
   noteIds: IdsSchema,
   profileEntryIds: IdsSchema,
   routineIds: IdsSchema,
   fileIds: IdsSchema,
   triggerIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  goalPlanIds: IdsSchema.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
 });
 
 export type ForgetPicked = typeof ForgetPickedSchema.Type;

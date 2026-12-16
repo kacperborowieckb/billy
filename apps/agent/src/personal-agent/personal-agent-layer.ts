@@ -21,6 +21,7 @@ import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
 import { ForgetSteps } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
+import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { Journal } from "../journal/journal.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -167,6 +168,7 @@ export const personalAgentLayer = (
     UndoMessages.layer,
     NightReviewStore.layer.pipe(Layer.provide(ChangeUndos.layer)),
     FollowUpHabits.layer,
+    GoalPlans.layer(ownerId).pipe(Layer.provide(journal)),
     ProfileQuestions.layer.pipe(Layer.provide([journal, profile])),
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),
