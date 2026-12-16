@@ -17,6 +17,10 @@ import {
   handleOperatorRevokeDevice,
 } from "./operator-device-routes.ts";
 import {
+  handleListOwners,
+  handleReadGoalsReport,
+} from "./operator-goals-routes.ts";
+import {
   handleAddInvite,
   handleCancelInvite,
   handleListInvites,
@@ -73,6 +77,8 @@ const handlers: Record<
   "POST /operator/devices/revoke": handleOperatorRevokeDevice,
   "GET /operator/failures": handleListFailedTurns,
   "GET /operator/query-misses": handleReadQueryMisses,
+  "GET /operator/owners": handleListOwners,
+  "GET /operator/goals-report": handleReadGoalsReport,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
   "GET /operator/cost-limits": handleReadCostLimits,

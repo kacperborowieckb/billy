@@ -1,0 +1,102 @@
+import { Schema } from "effect";
+
+export const selfStartedWorkKinds = [
+  "quiet_looks",
+  "reminder_checks",
+  "goal_plans",
+  "briefs",
+  "follow_ups_and_coaching",
+  "night_review",
+] as const;
+
+export type SelfStartedWork = (typeof selfStartedWorkKinds)[number];
+
+export const requestDropResults = [
+  "met",
+  "not_met",
+  "too_early",
+  "baseline_incomplete",
+] as const;
+
+const RequestWeekSchema = Schema.Struct({
+  week: Schema.Int,
+  from: Schema.String,
+  to: Schema.String,
+  ended: Schema.Boolean,
+  requests: Schema.Int,
+  answers: Schema.Int,
+});
+
+export type RequestWeek = typeof RequestWeekSchema.Type;
+
+const RequestComparisonSchema = Schema.Struct({
+  requestsPerWeekBefore: Schema.Number,
+  requestsPerWeekAfter: Schema.NullOr(Schema.Number),
+  dropPercent: Schema.NullOr(Schema.Number),
+  result: Schema.Literals(requestDropResults),
+});
+
+export type RequestComparison = typeof RequestComparisonSchema.Type;
+
+const GoalMessageCountsSchema = Schema.Struct({
+  sent: Schema.Int,
+  useful: Schema.Int,
+  notUseful: Schema.Int,
+  unclear: Schema.Int,
+  notLabelled: Schema.Int,
+  usefulPercent: Schema.NullOr(Schema.Number),
+});
+
+export type GoalMessageCounts = typeof GoalMessageCountsSchema.Type;
+
+const BriefHelpCountsSchema = Schema.Struct({
+  briefs: Schema.Int,
+  results: Schema.Int,
+  questions: Schema.Int,
+  webSearchQuestions: Schema.Int,
+  accepted: Schema.Int,
+  declined: Schema.Int,
+  notAnswered: Schema.Int,
+});
+
+export type BriefHelpCounts = typeof BriefHelpCountsSchema.Type;
+
+const costFields = {
+  modelCalls: Schema.Int,
+  inputTokens: Schema.Int,
+  cachedInputTokens: Schema.Int,
+  outputTokens: Schema.Int,
+  totalUsd: Schema.Number,
+  averageUsdPerDay: Schema.Number,
+  highestUsdPerDay: Schema.Number,
+};
+
+const WorkCostSchema = Schema.Struct({
+  work: Schema.Literals(selfStartedWorkKinds),
+  ...costFields,
+});
+
+export type WorkCost = typeof WorkCostSchema.Type;
+
+const SelfStartedCostSchema = Schema.Struct({
+  days: Schema.Int,
+  byWork: Schema.Array(WorkCostSchema),
+  all: Schema.Struct(costFields),
+  budgetUsd: Schema.Number,
+  daysAtBudget: Schema.Int,
+});
+
+export type SelfStartedCost = typeof SelfStartedCostSchema.Type;
+
+export const GoalsReportSchema = Schema.Struct({
+  release: Schema.String,
+  readAt: Schema.String,
+  firstOwnerMessageAt: Schema.NullOr(Schema.String),
+  weeks: Schema.Array(RequestWeekSchema),
+  comparison: RequestComparisonSchema,
+  goalMessages: GoalMessageCountsSchema,
+  helpInBriefs: BriefHelpCountsSchema,
+  cost: SelfStartedCostSchema,
+});
+
+export type GoalsReport = typeof GoalsReportSchema.Type;

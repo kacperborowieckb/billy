@@ -165,6 +165,20 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/operator/owners",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Lists the Owners of the Instance, oldest first: the Owner Id and the status (active or suspended). It holds no Channel Identity and no text of an Owner.",
+  },
+  {
+    method: "GET",
+    path: "/operator/goals-report",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads the goals report of one Owner (query ownerId, and release as an ISO 8601 time). It gives the requests of the Owner for the 2 weeks before and the 4 weeks after the release, the labels of the goal messages, the Goal Help in Briefs, and the cost of the work that Billy starts. It holds counts, costs, and times, and no text of the Owner.",
+  },
+  {
+    method: "GET",
     path: "/operator/deliveries",
     access: "Operator token as Authorization: Bearer",
     purpose:
