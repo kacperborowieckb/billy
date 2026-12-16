@@ -29,7 +29,7 @@ const { class: className } = Astro.props;
       <span class="glass glass-circle phone-more" set:html={symbol("ellipsis")} />
       <div class="phone-composer" data-composer>
         <span class="glass glass-circle" set:html={symbol("paperclip")} />
-        <span class="glass phone-field" data-field>Message Billy</span>
+        <span class="glass phone-field"><span data-field>Message Billy</span></span>
         <span class="glass glass-circle phone-mic" set:html={symbol("mic")} />
         <span class="phone-send" data-send set:html={symbol("arrowUp")} />
       </div>

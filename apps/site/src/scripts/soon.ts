@@ -8,10 +8,8 @@ import { loops, metric, receipt } from "./markup";
 export const soon: readonly Feature[] = [
   {
     id: "capture",
-    icon: "note",
     title: "Capture without typing",
     line: "A photo, a screenshot or a voice memo is enough.",
-    outfit: "forest",
     soon: true,
     script: [
       { stamp: "Today 16:05" },
@@ -43,10 +41,8 @@ export const soon: readonly Feature[] = [
   },
   {
     id: "browser",
-    icon: "web",
     title: "His own browser",
     line: "Forms, bookings and cancellations, done on the site.",
-    outfit: "office",
     soon: true,
     script: [
       { stamp: "Today 9:10" },
@@ -63,6 +59,7 @@ export const soon: readonly Feature[] = [
       { press: "Approve" },
       { typing: 1100 },
       {
+        completed: true,
         him: {
           text: "Cancelled. The last day is 31 December.",
           rich: receipt([
@@ -82,10 +79,8 @@ export const soon: readonly Feature[] = [
   },
   {
     id: "goals",
-    icon: "brief",
     title: "Goals and habits",
     line: "A weekly look at your progress, before you ask.",
-    outfit: "sports",
     soon: true,
     script: [
       { stamp: "Today 19:00" },
@@ -122,10 +117,8 @@ export const soon: readonly Feature[] = [
   },
   {
     id: "career",
-    icon: "email",
     title: "Career",
     line: "He keeps your long goals in mind at work too.",
-    outfit: "office",
     soon: true,
     script: [
       { stamp: "Today 17:40" },
@@ -164,10 +157,8 @@ export const soon: readonly Feature[] = [
   },
   {
     id: "people",
-    icon: "reminder",
     title: "People",
     line: "He notices who you have not talked to in a while.",
-    outfit: "forest",
     soon: true,
     script: [
       { stamp: "Today 12:30" },

@@ -10,7 +10,7 @@ const questions = [
 ---
 
 <section id="faq" class="wrap section faq" aria-labelledby="faq-title">
-  <h2 id="faq-title" class="display-section">Questions</h2>
+  <h2 id="faq-title" class="display-section" data-appear>Questions</h2>
   <div>
     <div class="with-script">
       <FaqList client:visible questions={questions} />
@@ -33,9 +33,24 @@ const questions = [
 <style>
   .faq {
     display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: var(--space-8);
     align-items: start;
+  }
+
+  .faq > div {
+    padding-block-end: var(--space-5);
+  }
+
+  .faq :global(button) {
+    font: var(--text-body-lg);
+    color: var(--color-forest-ink);
+    padding-block: var(--space-5);
+  }
+
+  .faq :global(p) {
+    color: var(--color-ink-muted);
+    line-height: 1.6;
   }
 
   :global(html:not(.js)) .with-script,

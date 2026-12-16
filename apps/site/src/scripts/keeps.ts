@@ -4,6 +4,7 @@
 // tick and the bar fills. Under reduced motion each rests on its finished
 // picture.
 import { createChat } from "./chat";
+import { startDay } from "./day";
 import { loopRow } from "./markup";
 import { noteLoops } from "./stories";
 import { after, inSequence, repeat, wait } from "./timing";
@@ -86,21 +87,60 @@ const startRows = (rows: HTMLElement) => {
   };
 };
 
-export const startKeeps = () => {
-  const section = document.querySelector<HTMLElement>("[data-keeps]");
-  const notes = section?.querySelector<HTMLElement>("[data-notes]");
-  const rows = section?.querySelector<HTMLElement>("[data-rows]");
-  const list = section?.querySelector<HTMLElement>("[data-brief]");
-  const bar = section?.querySelector<HTMLElement>("[data-bar]");
-  const done = section?.querySelector<HTMLElement>("[data-done]");
-  if (!(section && notes && rows && list && bar && done)) {
-    return;
-  }
-  const notesChat = createChat(notes, false);
-  notesChat.fill(noteLoops[0] ?? []);
-  const rowsTurn = startRows(rows);
+interface Story {
+  play: () => void;
+  stop: () => void;
+  finish?: () => void;
+}
 
-  const resetBrief = (finished: boolean) => {
+interface Rest {
+  settle?: () => void;
+  finish?: () => void;
+}
+
+const looping = (
+  run: (live: () => boolean) => void,
+  { settle, finish }: Rest = {}
+): Story => {
+  let turn = 0;
+  return {
+    play() {
+      turn += 1;
+      const current = turn;
+      run(() => current === turn);
+    },
+    stop() {
+      turn += 1;
+      settle?.();
+    },
+    finish,
+  };
+};
+
+const notesStory = (notes: HTMLElement) => {
+  const chat = createChat(notes, false);
+  const finish = () => chat.showFinished(noteLoops[0] ?? []);
+  finish();
+  return looping(
+    (live) =>
+      repeat(live, (turn) =>
+        chat.play(noteLoops[turn % noteLoops.length] ?? [])
+      ),
+    { settle: () => chat.stop(), finish }
+  );
+};
+
+const rowsStory = (rows: HTMLElement) => {
+  const turn = startRows(rows);
+  return looping((live) => after(1400, () => repeat(live, turn)));
+};
+
+const errandStory = (
+  list: HTMLElement,
+  bar: HTMLElement,
+  done: HTMLElement
+) => {
+  const reset = (finished: boolean) => {
     list.innerHTML = errand;
     for (const item of list.children) {
       item.classList.toggle("is-done", finished);
@@ -108,10 +148,10 @@ export const startKeeps = () => {
     bar.style.setProperty("--progress", finished ? "1" : "0");
     done.classList.toggle("is-on", finished);
   };
-  resetBrief(isReduced());
+  reset(isReduced());
 
-  const briefTurn = async (live: () => boolean) => {
-    resetBrief(false);
+  const turn = async (live: () => boolean) => {
+    reset(false);
     await wait(900);
     const items = [...list.children];
     await inSequence(items, (item, count) => {
@@ -129,23 +169,54 @@ export const startKeeps = () => {
     await wait(2400);
   };
 
-  let loop = 0;
-  whenActive(section, (active) => {
-    loop += 1;
-    if (!active) {
-      notesChat.stop();
-      if (isReduced()) {
-        notesChat.fill(noteLoops[0] ?? []);
-        resetBrief(true);
+  return looping((live) => after(700, () => repeat(live, () => turn(live))), {
+    finish: () => reset(true),
+  });
+};
+
+export const startKeeps = () => {
+  const day = document.querySelector<HTMLElement>("[data-day]");
+  const stage = day?.querySelector<HTMLElement>("[data-stage]");
+  const notes = stage?.querySelector<HTMLElement>("[data-notes]");
+  const rows = stage?.querySelector<HTMLElement>("[data-rows]");
+  const list = stage?.querySelector<HTMLElement>("[data-brief]");
+  const bar = stage?.querySelector<HTMLElement>("[data-bar]");
+  const done = stage?.querySelector<HTMLElement>("[data-done]");
+  if (!(day && stage && notes && rows && list && bar && done)) {
+    return;
+  }
+
+  const stories = [
+    notesStory(notes),
+    rowsStory(rows),
+    errandStory(list, bar, done),
+  ];
+  const playing = new Set<Story>();
+  let isActive = false;
+  let chapter: number | undefined;
+
+  const sync = () => {
+    for (const [index, story] of stories.entries()) {
+      const isOnStage = chapter === undefined || chapter === index;
+      const shouldPlay = isActive && isOnStage;
+      if (shouldPlay && !playing.has(story)) {
+        playing.add(story);
+        story.play();
+      } else if (!shouldPlay && playing.delete(story)) {
+        story.stop();
       }
-      return;
+      if (isReduced()) {
+        story.finish?.();
+      }
     }
-    const id = loop;
-    const live = () => id === loop;
-    repeat(live, (turn) =>
-      notesChat.play(noteLoops[turn % noteLoops.length] ?? [])
-    );
-    after(1400, () => repeat(live, rowsTurn));
-    after(700, () => repeat(live, () => briefTurn(live)));
+  };
+
+  startDay(day, stage, (next) => {
+    chapter = next;
+    sync();
+  });
+  whenActive(stage, (active) => {
+    isActive = active;
+    sync();
   });
 };

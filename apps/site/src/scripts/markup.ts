@@ -38,6 +38,7 @@ export interface Step {
   you?: string;
   typing?: number;
   him?: string | Message;
+  completed?: boolean;
   approval?: Approval;
   press?: string;
   tick?: number;
