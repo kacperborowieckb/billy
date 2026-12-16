@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect";
 import type { WebSearchProvider } from "../src/personal-agent/storage-values.ts";
 import { WebSearch } from "../src/web-search/web-search.ts";
 import type { WebSearchResult } from "../src/web-search/web-search.ts";
-import { vacuumReviews } from "./eval-pages.ts";
+import { swimClubPageUrl, vacuumReviews } from "./eval-pages.ts";
 
 const ferryResults: readonly WebSearchResult[] = [
   {
@@ -32,8 +32,21 @@ const vacuumResults: readonly WebSearchResult[] = [
   },
 ];
 
-const resultsFor = (query: string) =>
-  query.toLowerCase().includes("lumo") ? vacuumResults : ferryResults;
+const swimClubResults: readonly WebSearchResult[] = [
+  {
+    url: swimClubPageUrl,
+    title: "Swim club",
+    description: "A swim club for adults. New places are on the page first.",
+  },
+];
+
+const resultsFor = (query: string) => {
+  const words = query.toLowerCase();
+  if (words.includes("lumo")) {
+    return vacuumResults;
+  }
+  return words.includes("swim") ? swimClubResults : ferryResults;
+};
 
 export const evalWebSearch = (provider: WebSearchProvider) =>
   Layer.succeed(WebSearch, {

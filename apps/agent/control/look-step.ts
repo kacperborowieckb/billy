@@ -4,11 +4,14 @@ import {
   calendarEventRoute,
   quietLookRoute,
   QuietLookReportSchema,
+  WatchHourReportSchema,
+  watchHourRoute,
 } from "../look-steps/look-contract.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
 
 const lookStep = "look";
 const lookLaterPrefix = "look after days: ";
+const watchHourPrefix = "watch hour with places: ";
 const calendarEventPrefix = "calendar event: ";
 
 export const workerMainWithLooks = "look-steps/worker.ts";
@@ -16,6 +19,7 @@ export const workerMainWithLooks = "look-steps/worker.ts";
 export const isLookStep = (text: string) =>
   text === lookStep ||
   text.startsWith(lookLaterPrefix) ||
+  text.startsWith(watchHourPrefix) ||
   text.startsWith(calendarEventPrefix);
 
 interface LookOfOwner {
@@ -24,6 +28,8 @@ interface LookOfOwner {
   readonly ownerId: string;
   readonly modelCalls: () => readonly FakeModelCall[];
 }
+
+const decodeWatchHour = Schema.decodeUnknownSync(WatchHourReportSchema);
 
 const decodeReport = Schema.decodeUnknownSync(QuietLookReportSchema);
 
@@ -66,10 +72,31 @@ const runLook = Effect.fnUntraced(function* runLook(
   ];
 });
 
+const runWatchHour = Effect.fnUntraced(function* runWatchHour(
+  look: LookOfOwner,
+  places: number
+) {
+  const { watches, readsBefore, readsAfter } = decodeWatchHour(
+    yield* post(look, watchHourRoute, { places })
+  );
+  return [
+    `One hour later, the page shows ${places} places: ${readsAfter - readsBefore} page reads`,
+    ...(watches.length === 0
+      ? ["  watches: none"]
+      : watches.map(({ label, state }) => `  watch "${label}": ${state}`)),
+  ];
+});
+
 export const runLookStep = Effect.fnUntraced(function* runLookStep(
   text: string,
   look: LookOfOwner
 ) {
+  if (text.startsWith(watchHourPrefix)) {
+    return yield* runWatchHour(
+      look,
+      Number(text.slice(watchHourPrefix.length))
+    );
+  }
   if (!text.startsWith(calendarEventPrefix)) {
     return yield* runLook(look, daysLaterOf(text));
   }

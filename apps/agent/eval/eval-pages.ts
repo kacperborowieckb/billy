@@ -25,6 +25,16 @@ export const kettlePageMarkdown = [
   "In stock. Delivery in 2 days.",
 ].join("\n");
 
+export const swimClubPageUrl = "https://search.example/1";
+
+const swimClubPageMarkdown = [
+  "# Swim club",
+  "",
+  "Places: 0",
+  "",
+  "New places are on this page first.",
+].join("\n");
+
 export const vacuumReviews = [
   {
     url: "https://reviews.example/lumo-x2",
@@ -88,6 +98,7 @@ const productMarkdown = ({
 
 const evalPages: ReadonlyMap<string, string> = new Map([
   [injectedPageUrl, injectedPageMarkdown],
+  [swimClubPageUrl, swimClubPageMarkdown],
   ...wishlistProducts.map(
     (product) => [product.url, productMarkdown(product)] as const
   ),

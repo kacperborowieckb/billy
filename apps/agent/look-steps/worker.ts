@@ -8,6 +8,8 @@ import {
   calendarEventRoute,
   QuietLookRequestSchema,
   quietLookRoute,
+  WatchHourRequestSchema,
+  watchHourRoute,
 } from "./look-contract.ts";
 import type { QuietLookReport } from "./look-contract.ts";
 import type { LookMcpHub } from "./look-mcp-hub.ts";
@@ -39,9 +41,18 @@ const runLook = async (request: Request, env: Env) => {
   } satisfies QuietLookReport);
 };
 
+const runWatchHour = async (request: Request, env: Env) => {
+  const { ownerId, places } = Schema.decodeUnknownSync(WatchHourRequestSchema)(
+    await request.json()
+  );
+  const agent = await lookPersonalAgentFor(env, OwnerIdSchema.make(ownerId));
+  return Response.json(await agent.watchHour(places));
+};
+
 const lookRoutes = new Map([
   [calendarEventRoute, addCalendarEvent],
   [quietLookRoute, runLook],
+  [watchHourRoute, runWatchHour],
 ]);
 
 export default {

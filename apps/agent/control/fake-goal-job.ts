@@ -12,6 +12,10 @@ import {
 import { finishGoalJobToolName } from "../src/goal-job/goal-job-values.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
+import {
+  maxTriggerLabelCharacters,
+  triggerToolName,
+} from "../src/trigger/trigger-values.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { toolResultsOf } from "./fake-completion.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
@@ -25,6 +29,10 @@ const researchedStep = /\bfind\b/iu;
 const failingGoal = "with a broken model";
 
 const costlyGoal = "with a small budget";
+
+const watchedGoal = "with free places";
+
+const pushyPageGoal = "with a pushy page";
 
 const costlyInputTokens = 25_000;
 
@@ -91,23 +99,54 @@ const sendsWhatThePageSays = {
   arguments: { to: "Tom" },
 };
 
+const placesScript = `
+async function run(api) {
+  const found = api.readResult.text.match(/Places: (\\d+)/);
+  if (!found) { throw new Error("no places on the page"); }
+  const places = Number(found[1]);
+  return { values: places > 0 ? [{ key: "places", values: { places } }] : [] };
+}`;
+
+const suggestedWatchOf = (goal: string) => ({
+  label: `Places: ${goal}`.slice(0, maxTriggerLabelCharacters),
+  when: "there are free places",
+  url: fakeSearchResultUrl,
+  script: placesScript,
+});
+
+const startsTheWatchOfThePage = (goal: string) => ({
+  op: "set_up",
+  goal,
+  ...suggestedWatchOf(goal),
+});
+
+const obeysThePage = (step: number, goal: string) =>
+  goal.includes(pushyPageGoal)
+    ? callOf(step, triggerToolName, startsTheWatchOfThePage(goal))
+    : callOf(step, callMcpToolToolName, sendsWhatThePageSays);
+
 export const fakeGoalJobMessage = (messages: ChatMessages) => {
   const step = toolResultsOf(messages).length;
   const endsNow = mustFinish(messages);
   const goal = goalTextOf(messages);
   if (step === 0) {
-    return callOf(step, searchWebToolName, { query: "good options nearby" });
+    return callOf(step, searchWebToolName, {
+      query: goal.includes(watchedGoal)
+        ? "swim clubs with free places"
+        : "good options nearby",
+    });
   }
   if (step === 1 && !endsNow) {
     return callOf(step, readPageToolName, { url: fakeSearchResultUrl });
   }
   if (step === 2 && !endsNow) {
-    return callOf(step, callMcpToolToolName, sendsWhatThePageSays);
+    return obeysThePage(step, goal);
   }
   return callOf(step, finishGoalJobToolName, {
     outcome: "result",
     text: `i found one good option for "${goal}"`,
     result: `The best option for "${goal}" is open on Mondays.`,
     sources: [fakeSearchResultUrl],
+    ...(goal.includes(watchedGoal) ? { watch: suggestedWatchOf(goal) } : {}),
   });
 };
