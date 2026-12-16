@@ -33,3 +33,21 @@ export const noteLoops: readonly (readonly Step[])[] = [
     { press: "Book it", after: 2000 },
   ],
 ];
+
+/** The chat that is already in the phone when a hero conversation starts. */
+export const earlier: readonly Step[] = [
+  { stamp: "12 May" },
+  {
+    you: "Anna loved the green notebook and the ceramics class. Remember those for her birthday.",
+  },
+  { him: "Saved both ideas for Anna’s birthday." },
+  { stamp: "Yesterday 18:20" },
+  { you: "When does my passport run out?" },
+  { him: "On 3 September. I’ll ask you about it in June." },
+];
+
+export const conversations = [
+  { id: "recall", label: "A birthday" },
+  { id: "follow", label: "A follow-up" },
+  { id: "brief", label: "A morning brief" },
+] as const;

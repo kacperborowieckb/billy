@@ -1,52 +1,32 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
 
+import { conversations } from "../scripts/stories";
 import Phone from "./phone.astro";
-
-// Each word waits its place in the line (`--step`) and, on the second line,
-// the beat after "Tell Billy." (`--beat`); both are motion tokens.
-const words = [
-  { text: "Tell", step: 1, beat: 0 },
-  { text: "Billy.", step: 2, beat: 0, breakAfter: true },
-  { text: "He'll", step: 1, beat: 1 },
-  { text: "do", step: 2, beat: 1 },
-  { text: "it", step: 3, beat: 1 },
-  { text: "all.", step: 4, beat: 1 },
-];
 ---
 
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero" aria-labelledby="hero-title" data-hero>
   <div class="scenery">
-    <img class="river" src="/river.webp" width="1586" height="992" alt="" fetchpriority="high" />
+    <div class="river">
+      <img src="/river.webp" width="1586" height="992" alt="" fetchpriority="high" />
+      <canvas class="living" aria-hidden="true" data-landscape></canvas>
+    </div>
   </div>
   <div class="copy">
-    <h1 id="hero-title" class="display-hero headline">
-      {
-        words.map((word, index) => (
-          <>
-            <span class="word" style={`--step: ${word.step}; --beat: ${word.beat}`}>
-              {word.text}
-            </span>
-            {word.breakAfter ? <br /> : index < words.length - 1 ? " " : ""}
-          </>
-        ))
-      }
-    </h1>
-    <p class="lede rise" style="--steps: 0">Billy writes first. He sees what is coming, does the errand, and asks only for your yes.</p>
-    <div class="actions rise" style="--steps: 2">
-      <a class={buttonVariants({ className: "go" })} href="#self-host">Get Billy<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
-      <a class={buttonVariants({ variant: "secondary" })} href="#keeps">See how it works</a>
+    <h1 id="hero-title" class="display-hero headline">Tell Billy.<br />He’ll do it all.</h1>
+    <p class="lede">Billy writes first. He sees what is coming, does the errand, and asks only for your yes.</p>
+    <div class="actions">
+      <a class={buttonVariants({ size: "lg", className: "go" })} href="#self-host">Get Billy<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
+      <a class={buttonVariants({ size: "lg", variant: "secondary", className: "quiet" })} href="#keeps">See how it works</a>
     </div>
   </div>
 
   <div class="demo" data-hero-demo>
-    <Phone interactive />
+    <Phone />
     <p class="visually-hidden">Billy finds Anna’s birthday gift ideas in a note and sets a reminder for a week before her birthday.</p>
-    <button type="button" class="replay" data-replay aria-label="Replay the chat" hidden>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7" />
-      </svg>
-    </button>
+    <div class="segments segments--scene talks" role="group" aria-label="Play a conversation">
+      {conversations.map(({ id, label }) => <button type="button" data-talk={id}>{label}</button>)}
+    </div>
   </div>
 </section>
 
@@ -59,7 +39,6 @@ const words = [
     align-items: center;
     justify-content: center;
     gap: min(7vw, 96px);
-    margin-block-start: calc(-1 * var(--header-height) - 1px);
     padding: calc(var(--header-height) + var(--space-4)) var(--hero-inset) clamp(56px, 7vw, 112px);
     text-align: start;
     min-block-size: min(100svh, 70vw);
@@ -78,8 +57,6 @@ const words = [
     --overlap: clamp(64px, 10svh, 96px);
     block-size: calc(100% + var(--overlap));
     overflow: clip;
-    view-timeline: --hero block;
-    view-timeline-inset: 0;
     mask-image: linear-gradient(
       var(--color-ink) calc(100% - var(--overlap) - 16%),
       color-mix(in srgb, var(--color-ink) 88%, transparent) calc(100% - var(--overlap) - 8%),
@@ -90,10 +67,15 @@ const words = [
   }
 
   .river {
+    position: relative;
     inline-size: 100%;
     block-size: calc(100% - var(--overlap));
-    --travel: calc((100% + var(--overlap)) * 0.36);
     mask-image: linear-gradient(var(--color-ink) 89%, transparent);
+  }
+
+  .river img {
+    inline-size: 100%;
+    block-size: 100%;
     object-fit: cover;
     object-position: center bottom;
   }
@@ -102,57 +84,31 @@ const words = [
     content: "";
     z-index: -1;
     background:
-      linear-gradient(color-mix(in srgb, var(--color-surface) 44%, transparent), transparent 40%),
+      linear-gradient(var(--color-sky), color-mix(in srgb, var(--color-sky) 60%, transparent) 12%, transparent 40%),
       radial-gradient(ellipse 60% 51% at 28% 44%, var(--color-surface) 5%, color-mix(in srgb, var(--color-surface) 83%, transparent) 40%, transparent 88%);
   }
 
-  @keyframes river-scroll {
-    to {
-      translate: 0 var(--travel);
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .river {
-      translate: 0 calc(var(--travel) * var(--river-progress, 0));
-    }
-
-    @supports (animation-timeline: view()) and (animation-range: exit-crossing 0% exit-crossing 100%) {
-      .river {
-        animation: river-scroll linear both;
-        animation-timeline: --hero;
-        animation-range: exit-crossing 0% exit-crossing 100%;
-      }
-    }
-  }
-
   .demo {
+    display: grid;
+    justify-items: center;
     justify-self: center;
+    gap: var(--space-5);
   }
 
   .demo :global(.phone) {
-    --pw: clamp(224px, min(29vw, 36svh), 336px);
+    --pw: clamp(224px, min(27vw, 33svh), 320px);
     --phone-scale: calc(var(--pw) / 381px);
   }
 
-  .replay {
-    position: absolute;
-    inset-inline-end: var(--space-4);
-    inset-block-end: var(--space-4);
-    inline-size: var(--size-touch);
-    block-size: var(--size-touch);
-    background: var(--color-surface);
-    border-radius: var(--radius-round);
-    cursor: pointer;
-    box-shadow: var(--shadow-float);
+  .talks {
+    --segments-ground: var(--color-surface);
+    --segments-marker: var(--color-forest);
+    --segments-text: var(--color-forest-ink);
+    --segments-picked: var(--color-on-forest);
   }
 
-  .replay svg {
-    margin: auto;
-  }
-
-  .replay:active {
-    scale: 0.97;
+  :global(html:not(.js)) .talks {
+    display: none;
   }
 
   .copy {
@@ -181,19 +137,11 @@ const words = [
       --pw: min(72vw, 308px);
     }
 
-    .demo {
-      position: relative;
-    }
-
-    .replay {
-      inset-inline-end: 0;
-      inset-block-end: auto;
-      inset-block-start: calc(100% + var(--space-2));
-    }
 
     .hero::before {
       background: linear-gradient(
-        color-mix(in srgb, var(--color-surface) 38%, transparent),
+        var(--color-sky),
+        color-mix(in srgb, var(--color-surface) 46%, transparent) 10%,
         color-mix(in srgb, var(--color-surface) 82%, transparent) 20%,
         transparent 66%
       );
@@ -206,11 +154,22 @@ const words = [
   }
 
   .copy .lede {
-    max-inline-size: 39ch;
-    text-wrap: balance;
+    max-inline-size: 36ch;
+    color: var(--color-forest-ink);
     margin-block-start: var(--space-4);
-    font-size: clamp(16px, 1.25vw, 18px);
+    font-size: clamp(17px, 1.4vw, 20px);
     line-height: 1.55;
+  }
+
+  .actions :global(.quiet) {
+    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    backdrop-filter: blur(10px);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .actions :global(.quiet:hover) {
+      background: var(--color-surface);
+    }
   }
 
   .actions {
@@ -220,38 +179,4 @@ const words = [
     gap: var(--space-3);
     margin-block-start: var(--space-5);
   }
-
-  .word {
-    display: inline-block;
-  }
-
-  @keyframes word-in {
-    from {
-      opacity: 0;
-      filter: blur(10px);
-      transform: translateY(0.18em);
-    }
-  }
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      filter: blur(4px);
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .word {
-      animation: word-in var(--duration-word) var(--easing-standard) both;
-      animation-delay: calc(var(--duration-word-step) * var(--step, 0) + var(--duration-word-beat) * var(--beat, 0));
-    }
-
-    .rise {
-      animation: rise var(--duration-enter) var(--easing-standard) both;
-      /* After the second line has landed: the beat, one word's entrance,
-         then a step apart. */
-      animation-delay: calc(var(--duration-word-beat) + var(--duration-enter) + var(--duration-word-step) * var(--steps, 0));
-    }
-  }
-
 </style>

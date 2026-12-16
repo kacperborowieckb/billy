@@ -48,6 +48,21 @@ test("every image has an alt attribute and a file in the build", () => {
   }
 });
 
+test("every painting the landscape shader loads has its picture and its map", () => {
+  const source = readFileSync(
+    new URL("../src/landscape/paintings.ts", import.meta.url),
+    "utf-8"
+  );
+  const names = [...source.matchAll(/\bname: "(?<name>\w+)"/gu)].map(
+    (match) => match.groups.name
+  );
+  assert.ok(names.length > 0);
+  for (const name of names) {
+    assert.ok(existsSync(new URL(`${name}.webp`, dist)), name);
+    assert.ok(existsSync(new URL(`maps/${name}.webp`, dist)), `maps/${name}`);
+  }
+});
+
 const idsOf = (html) =>
   new Set(
     [...html.matchAll(/\bid="(?<id>[^"]+)"/gu)].map((match) => match.groups.id)

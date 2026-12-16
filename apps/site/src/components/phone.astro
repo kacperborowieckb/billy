@@ -8,13 +8,12 @@ import { symbol } from "../scripts/symbols";
 
 interface Props {
   class?: string;
-  interactive?: boolean;
 }
 
-const { interactive, class: className } = Astro.props;
+const { class: className } = Astro.props;
 ---
 
-<div class:list={["phone", className]} aria-hidden={interactive ? undefined : "true"}>
+<div class:list={["phone", className]} aria-hidden="true">
   <div class="phone-screen">
     <div class="phone-status">
       <span>9:41</span>
@@ -30,12 +29,7 @@ const { interactive, class: className } = Astro.props;
       <span class="glass glass-circle phone-more" set:html={symbol("ellipsis")} />
       <div class="phone-composer" data-composer>
         <span class="glass glass-circle" set:html={symbol("paperclip")} />
-        <span class="glass phone-field"><span data-field>{interactive ? "Try a conversation" : "Message Billy"}</span>{interactive && <select aria-label="Try a Billy conversation" data-scenario>
-          <option value="" disabled selected>Pick a demo</option>
-          <option value="recall">Remember a birthday</option>
-          <option value="follow">Follow up with Tom</option>
-          <option value="brief">See my morning brief</option>
-        </select>}</span>
+        <span class="glass phone-field"><span data-field>Message Billy</span></span>
         <span class="glass glass-circle phone-mic" set:html={symbol("mic")} />
         <span class="phone-send" data-send set:html={symbol("arrowUp")} />
       </div>

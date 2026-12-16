@@ -17,7 +17,7 @@ import Base from "../layouts/base.astro";
 
 <style>
   .sky {
-    min-block-size: 100svh;
+    min-block-size: 100lvh;
     background:
       linear-gradient(var(--color-sky), color-mix(in srgb, var(--color-surface) 86%, transparent) 40%, transparent 76%),
       url("/river.webp") center bottom / cover;
@@ -28,7 +28,7 @@ import Base from "../layouts/base.astro";
     flex-direction: column;
     align-items: center;
     gap: var(--space-5);
-    padding-block-start: calc(64px + var(--space-7));
+    padding-block-start: calc(var(--header-height) + 64px);
     text-align: center;
   }
 

@@ -1,15 +1,12 @@
 // The app explorer's features (src/components/explorer.astro). Every name,
 // time and price is an example of the kind of thing Billy does.
-import type { IconName, Outfit } from "../art";
 import { brief } from "./markup";
 import type { Step } from "./markup";
 
 export interface Feature {
   id: string;
-  icon: IconName;
   title: string;
   line: string;
-  outfit: Outfit;
   soon?: boolean;
   script: readonly Step[];
 }
@@ -18,10 +15,8 @@ export interface Feature {
 export const today: readonly Feature[] = [
   {
     id: "recall",
-    icon: "search",
     title: "Recall",
     line: "Ask, and he finds it, naming the Note.",
-    outfit: "forest",
     script: [
       { you: "What did Anna want for her birthday?" },
       { typing: 900 },
@@ -52,10 +47,8 @@ export const today: readonly Feature[] = [
   },
   {
     id: "follow",
-    icon: "email",
     title: "Follow-ups",
     line: "He notices what is still open and asks.",
-    outfit: "office",
     script: [
       { stamp: "Today 10:15" },
       {
@@ -88,10 +81,8 @@ export const today: readonly Feature[] = [
   },
   {
     id: "brief",
-    icon: "brief",
     title: "Morning Brief",
     line: "Your day in one message, at 8:00.",
-    outfit: "sports",
     script: [
       { stamp: "Today 8:00" },
       {

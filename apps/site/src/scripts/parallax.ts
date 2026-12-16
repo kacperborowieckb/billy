@@ -7,9 +7,8 @@ export const startParallaxFallback = () => {
     return;
   }
 
-  const river = document.querySelector<HTMLElement>(".hero .river");
   const panels = [...document.querySelectorAll<HTMLElement>(".landscape")];
-  if (!(river || panels.length)) {
+  if (panels.length === 0) {
     return;
   }
 
@@ -18,16 +17,11 @@ export const startParallaxFallback = () => {
   const update = () => {
     frame = 0;
     const viewport = window.innerHeight;
-    const height = river?.parentElement?.offsetHeight;
     const offsets = panels.map((panel) => {
       const rect = panel.getBoundingClientRect();
       const progress = (viewport - rect.top) / (viewport + rect.height);
       return Math.max(-1, Math.min(1, (progress - 0.5) / 0.35));
     });
-    if (river && height) {
-      const progress = Math.max(0, Math.min(1, window.scrollY / height));
-      river.style.setProperty("--river-progress", String(progress));
-    }
     for (const [index, panel] of panels.entries()) {
       panel.style.setProperty("--landscape-offset", String(offsets[index]));
     }

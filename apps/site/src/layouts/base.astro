@@ -6,6 +6,7 @@ import "../styles/site.css";
 import "../styles/chat.css";
 import "../styles/wisp.css";
 import "../styles/playful.css";
+import "../styles/motion.css";
 
 interface Props {
   title: string;
@@ -19,7 +20,7 @@ const { title, description } = Astro.props;
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={wispIcon} />

@@ -1,24 +1,28 @@
-import "./playful";
+import "./ripples";
+import { startBillys } from "../billy/billy";
 import { startExplorer } from "./explorer";
+import { startGather } from "./gather";
 import { startHero } from "./hero";
 import { startKeeps } from "./keeps";
+import { startMasthead } from "./masthead";
+import { startNight } from "./night";
 import { startParallaxFallback } from "./parallax";
-import { whenActive } from "./watch";
+import { startReveals } from "./reveal";
+import { startSelfHost } from "./self-host";
+import { startYes } from "./yes";
 
-// The header turns into a material once the page scrolls under it.
-const masthead = document.querySelector<HTMLElement>("[data-masthead]");
-if (masthead) {
-  const update = () =>
-    masthead.classList.toggle("is-scrolled", window.scrollY > 8);
-  window.addEventListener("scroll", update, { passive: true });
-  update();
-}
-
+startMasthead();
 startParallaxFallback();
+startBillys();
 startHero();
-const footer = document.querySelector<HTMLElement>("footer.night");
-if (footer) {
-  whenActive(footer);
-}
+startGather();
 startKeeps();
 startExplorer();
+startYes();
+startSelfHost();
+startNight();
+startReveals();
+
+if (window.location.hash) {
+  document.querySelector(window.location.hash)?.scrollIntoView();
+}

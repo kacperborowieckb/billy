@@ -292,33 +292,37 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     dots = null;
   };
 
-  return {
-    showFinished(script: readonly Step[]) {
-      clear();
-      thread.classList.add("is-still");
-      for (const step of script) {
-        drawStill(step);
-      }
-    },
+  const showStill = (script: readonly Step[]) => {
+    clear();
+    thread.classList.add("is-still");
+    for (const step of script) {
+      drawStill(step);
+    }
+  };
 
-    async play(script: readonly Step[]) {
+  return {
+    showFinished: showStill,
+
+    async play(script: readonly Step[], earlier: readonly Step[] = []) {
       run += 1;
       const id = run;
       const live = () => id === run;
       resetComposer();
       if (isReduced()) {
-        this.showFinished(script);
+        showStill([...earlier, ...script]);
         return;
       }
-      if (thread.children.length > 0) {
+      if (thread.children.length > earlier.length) {
+        thread.classList.remove("is-still");
         thread.classList.add("is-clearing");
         await wait(200);
       }
       if (!live()) {
         return;
       }
+      showStill(earlier);
+      await frame();
       thread.classList.remove("is-clearing", "is-still");
-      clear();
       await inSequence(script, (step) => play(step, live));
     },
 

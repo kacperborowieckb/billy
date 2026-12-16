@@ -14,7 +14,8 @@ const columns = [
 ];
 ---
 
-<footer class="night landscape" aria-labelledby="close-title">
+<footer class="night landscape" aria-labelledby="close-title" data-night>
+  <canvas class="living" aria-hidden="true" data-landscape></canvas>
   <div class="wrap">
     <div class="cta">
       <div>
@@ -23,11 +24,10 @@ const columns = [
       </div>
       <a class={buttonVariants({ className: "go light" })} href="/#self-host">Get Billy<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
     </div>
-    <p class="word" aria-hidden="true">Tell Billy.</p>
+    <p class="word" aria-hidden="true" data-letters>{["Tell", "Billy."].map((word) => <span class="tumble">{[...word].map((letter) => <span class="letter" data-letter>{letter}</span>)}</span>)}</p>
     <div class="columns">
       <div>
-        <a class="brand" href="/"><Fragment set:html={wisp(32)} />
-Billy</a>
+        <a class="brand" href="/"><span data-billy="asleep"><Fragment set:html={wisp(48)} /></span>Billy</a>
         <p class="lede-night">A personal agent you text like a colleague.</p>
       </div>
       {
@@ -53,7 +53,8 @@ Billy</a>
   .night {
     position: relative;
     overflow: hidden;
-    padding-block: var(--space-9) clamp(170px, 22vw, 380px);
+    margin-block-start: calc(-1 * var(--night-rise));
+    padding-block: calc(var(--space-8) + var(--night-rise)) clamp(170px, 22vw, 340px);
     --landscape: url("/night.webp");
     --framing: 75% bottom;
     background: var(--color-night);
@@ -93,15 +94,29 @@ Billy</a>
   }
 
   .cta :global(.light) {
-    margin-inline-end: 8vw;
     background: var(--color-on-night);
     color: var(--color-night);
   }
 
   .word {
-    margin-block: 56px 72px;
-    font: 400 clamp(72px, 13vw, 180px) / 1.02 var(--font-display);
+    margin-block: var(--space-7) var(--space-8);
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.24em;
+    font: 400 clamp(56px, 7.2vw, 100px) / 1.02 var(--font-display);
     letter-spacing: -0.035em;
+    cursor: default;
+    user-select: none;
+  }
+
+  .tumble {
+    display: inline-flex;
+  }
+
+  .letter {
+    display: inline-block;
+    transform-origin: 50% 80%;
+    will-change: transform;
   }
 
   .columns {
@@ -172,12 +187,9 @@ Billy</a>
 
   @media (max-width: 760px) {
     .night {
-      padding-block-start: var(--space-8);
+      padding-block-start: calc(var(--space-8) + var(--night-rise));
       --framing: 70% bottom;
     }
 
-    .cta :global(.light) {
-      margin-inline-end: 0;
-    }
   }
 </style>

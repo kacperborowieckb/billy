@@ -1,0 +1,145 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+import { wisp } from "../wisp";
+---
+
+<section id="yes" class="yes" aria-labelledby="yes-title" data-yes>
+  <div class="golden landscape" aria-hidden="true" data-yes-scene></div>
+  <div class="wrap inner">
+    <h2 id="yes-title" class="display-section" data-appear>Nothing happens without your yes.</h2>
+    <div class="moment">
+      <span class="billy" aria-hidden="true" data-billy data-yes-billy><Fragment set:html={wisp(112)} /></span>
+      <p class="says" aria-live="polite" data-yes-ask>I found a table for four on Friday at 19:30. Shall I book it?</p>
+    </div>
+    <div class="answer">
+      <button type="button" class:list={[buttonVariants({ size: "lg" }), "hold"]} data-hold>
+        <span class="fill" aria-hidden="true" data-hold-fill></span>
+        <span class="label" data-hold-label>Hold to say yes</span>
+      </button>
+    </div>
+    <p class="note">Anything with your money or your name waits for you. Changed your mind? Undo it.</p>
+  </div>
+</section>
+
+<style>
+  .yes {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: center;
+    min-block-size: min(100svh, 900px);
+    padding-block: var(--space-9);
+    overflow: clip;
+  }
+
+  .golden {
+    --landscape: url("/meadow.webp");
+    --framing: center bottom;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    clip-path: circle(0 at 50% 50%);
+    mask-image: linear-gradient(transparent, var(--color-ink) 18%, var(--color-ink) 84%, transparent);
+  }
+
+  .inner {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-5);
+    text-align: center;
+    color: var(--color-forest-ink);
+  }
+
+  .moment {
+    display: grid;
+    grid-template-columns: auto minmax(0, 300px);
+    align-items: end;
+    gap: var(--space-4);
+    margin-block: var(--space-4) var(--space-2);
+  }
+
+  .billy {
+    display: block;
+    inline-size: 112px;
+    block-size: 112px;
+  }
+
+  h2 {
+    max-inline-size: 13ch;
+    font-size: clamp(40px, min(5.4vw, 9svh), 76px);
+    line-height: 1.02;
+  }
+
+  .says {
+    display: grid;
+    align-items: center;
+    min-block-size: 76px;
+    margin-block-end: var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-tail);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-soft);
+    color: var(--color-ink);
+    font-size: 17px;
+    line-height: 1.45;
+    text-align: start;
+    transform-origin: 0 100%;
+  }
+
+  .answer {
+    position: relative;
+  }
+
+  :global(html:not(.js)) .answer {
+    display: none;
+  }
+
+  .hold {
+    position: relative;
+    min-inline-size: 232px;
+    overflow: hidden;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+  }
+
+  .hold:hover {
+    background: var(--color-forest);
+  }
+
+  .fill {
+    position: absolute;
+    inset: 0;
+    background: var(--color-forest-ink);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  .label {
+    position: relative;
+    color: var(--color-on-forest);
+  }
+
+  @media (max-width: 480px) {
+    .moment {
+      gap: var(--space-2);
+    }
+
+    .billy {
+      inline-size: 84px;
+      block-size: 84px;
+    }
+
+    .billy :global(.wisp) {
+      inline-size: 100%;
+      block-size: 100%;
+    }
+  }
+
+  .note {
+    max-inline-size: 44ch;
+    color: var(--color-forest-ink);
+    font-size: 15px;
+  }
+</style>
