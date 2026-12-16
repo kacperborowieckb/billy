@@ -129,11 +129,12 @@ export const answerInvite = Effect.fnUntraced(function* answerInvite(
     return;
   }
   if (
-    yield* isOverLimit(
+    Option.isNone(owner) &&
+    (yield* isOverLimit(
       env.PAIRING_RATE_LIMIT,
       `invite:${update.senderId}`,
       startedAt
-    )
+    ))
   ) {
     return;
   }

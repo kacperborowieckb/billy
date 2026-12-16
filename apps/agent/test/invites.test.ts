@@ -15,6 +15,7 @@ import { sha256Hex } from "../src/sha256-hex.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { itInOneLimitWindow } from "./limit-window.ts";
 import {
   addOwner,
   pressUpdate,
@@ -80,6 +81,9 @@ const cancelStatus = async (inviteId: string) => {
 
 const open = (fromUserId: number, code: string) =>
   telegramWebhook(textUpdate({ fromUserId, text: `/start ${code}` }));
+
+const openElevenTimes = (fromUserId: number) =>
+  Promise.all(Array.from({ length: 11 }, () => open(fromUserId, "wrong")));
 
 const tap = (fromUserId: number, code: string) =>
   telegramWebhook(
@@ -358,6 +362,26 @@ describe("A friend opens an invite link", () => {
     expect(fakeTelegram.sent).toEqual([]);
     expect(await ownersIn()).toEqual(before);
   });
+});
+
+describe("The limit of invite answers", () => {
+  itInOneLimitWindow(
+    "stops after 10 answers a minute for a stranger and never for an Owner",
+    "PAIRING_RATE_LIMIT",
+    async () => {
+      await addOwner(201_014);
+
+      await openElevenTimes(201_013);
+      await openElevenTimes(201_014);
+
+      expect(sentTo(201_013)).toEqual(
+        Array.from({ length: 10 }, () => refusedText)
+      );
+      expect(sentTo(201_014)).toEqual(
+        Array.from({ length: 11 }, () => alreadyInText)
+      );
+    }
+  );
 });
 
 describe("The Operator cancels an invite", () => {

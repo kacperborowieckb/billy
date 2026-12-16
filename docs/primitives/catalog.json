@@ -1193,7 +1193,8 @@
         "device chat pairs a Device on a local Worker with fakes, or with --url and --owner on a running Instance, sends each text over the device socket as the app does (twice with one client message id with --send-twice), and prints Billy's answer and the newest page of the Display transcript.",
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer.",
         "device show pairs a Device on a running Instance and prints the newest page of the Display transcript with no new Owner text; with --press, --details, or --approve it first presses a message button, shows the Approval details, or approves the newest card.",
-        "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device."
+        "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device.",
+        "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes."
       ],
       "roots": ["apps/agent/control"],
       "docs": [

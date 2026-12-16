@@ -68,9 +68,11 @@ export const bindingEntries: readonly StorageEntry[] = [
     ),
   }),
   bindingEntry("PAIRING_RATE_LIMIT", {
-    scope: globalBecause("One rate limit for all pairing attempts"),
+    scope: globalBecause(
+      "One rate limit for all pairing attempts and invite answers"
+    ),
     content: noOwnerContent(
-      "Counters for an IP address or a code hash that Cloudflare keeps for 60 seconds"
+      "Counters for an IP address, a code hash, an Owner Id, or a Telegram user id that Cloudflare keeps for 60 seconds"
     ),
     forget: keepBecause("A counter ends after 60 seconds"),
     export: exportNone("Cloudflare has no read path for the counters"),

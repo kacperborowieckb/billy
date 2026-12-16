@@ -4,6 +4,12 @@ The current rules for how the Operator adds a friend as a new Owner. The reasons
 
 Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)). Not built: remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)).
 
+## Why
+
+- A friend shares the Instance of the Operator, so only the Operator can add one ([decision 0116](../decisions/0116-invited-friends-share-the-instance.md)). Billy's chat gets no such power.
+- The Operator pays for each new Owner, so each one starts with the default [Owner Cost Limit](../decisions/0090-owner-cost-limit.md).
+- A stranger can find the bot, so a person with no link gets no answer, and a link costs no model request before the tap.
+
 ## The Operator
 
 - **Only the control CLI.** `pnpm control invite add`, `invite list`, and `invite cancel` call the Operator routes with the Operator token. Billy's chat has no tool for invites.
@@ -21,7 +27,8 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 - **A link that does not work.** An expired, used, cancelled, or wrong link gets `this link doesn't work, ask for a new one` and adds nothing. Each `/start` with a code counts as a link.
 - **Already an Owner.** An active Owner who opens any link gets `you're already in, just text me`. The invite stays unused. A suspended Owner gets no answer.
 - **No link.** A person who is not an Owner and writes without a link gets no answer.
-- **Rate limit.** One person gets at most 10 invite answers in a minute. Above that, code sends nothing.
+- **Rate limit.** A person who is not an Owner gets at most 10 invite answers in a minute. Above that, code sends nothing. An Owner has no such limit, so a repeated Telegram update after the join always starts a lost onboarding.
+- **A text that Telegram does not take.** Code writes a warning to the log and does not send the text again. The friend can open the link again.
 - **The code stays out of the chat history.** The Edge answers `/start <code>` itself, so the code never reaches a Personal Agent, the Journal, or the model.
 
 ## Deploy

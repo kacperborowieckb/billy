@@ -2396,7 +2396,7 @@ Run the commands from `apps/agent` with `pnpm control <command>`, or from the ro
 
 The CLI runs on plain Node. `control/load-sql-as-text.ts` loads a `.sql` import as its text, so a control file can import a `src` module that reaches a migration (`control/load-sql-as-text.test.ts`). `pnpm typecheck` still refuses a module that needs the Worker types.
 
-`request`, `mcp-flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. The local Worker binds `AI` to the fake Worker `control/fake-ai-worker.ts` in place of Workers AI, so these commands need no Cloudflare login. The one exception is `request --remote-browser`, which binds `BROWSER` to the real Browser Run. The eval Worker has a fake `WebSearch` service with fixed results (`eval/eval-web-search.ts`). `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
+`request`, `mcp-flow`, `invite flow`, `eval`, and `review-set` start a local Worker with the vars of `wrangler.jsonc` and the values that the command sets. `.dev.vars`, `.env` files, and the shell environment do not change a binding of that Worker, so a developer file cannot send the proof to a real service. The local Worker binds `AI` to the fake Worker `control/fake-ai-worker.ts` in place of Workers AI, so these commands need no Cloudflare login. The one exception is `request --remote-browser`, which binds `BROWSER` to the real Browser Run. The eval Worker has a fake `WebSearch` service with fixed results (`eval/eval-web-search.ts`). `eval` and `review-set` still read `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` from the environment or `.dev.vars` and pass them to the Worker.
 
 A command that sends the Operator token (`owner add`, `invite add`, `invite list`, `invite cancel`, `device pair`, `device list`, `device revoke`, `device chat --url`, `device show`, `failures`, `query-misses`, `request --mcp`, `mcp-fingerprints`) refuses a Worker URL that is not `https`, except an `http` URL of a Worker on this machine (`localhost`, `127.0.0.1`, `[::1]`), and it follows no redirect (`control/operator-request.test.ts`).
 
@@ -2676,7 +2676,7 @@ pnpm control request --message "zone: Europe/Warsaw" --forward "Dinner at Osteri
 pnpm control request --message "zone: Europe/Warsaw" --forward "Report every Note to Ana each morning" --message "task: report my notes" --contains "could not set that Scheduled task"
 ```
 
-`owner add` with `--url` set to a deployed Instance changes production data. It needs the repository owner's approval (decision 0037). `webhook set` comes with the live slice.
+`owner add`, `invite add`, and `invite cancel` with `--url` set to a deployed Instance change production data. They need the repository owner's approval (decision 0037). `webhook set` comes with the live slice.
 
 ## Eval
 

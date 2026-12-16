@@ -46,7 +46,12 @@ const shownMessage = ({ text, buttons = [] }: FakeTelegramMessage) =>
 const startOf = (link: string) =>
   `/start ${new URL(link).searchParams.get("start")}`;
 
-export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
+interface WelcomeButton {
+  readonly messageId: number;
+  readonly joinData: string;
+}
+
+const startInviteStage = Effect.fnUntraced(function* startInviteStage() {
   const fakes = yield* startLocalFakes();
   const secrets = temporarySecrets();
   const workerUrl = yield* startLocalWorker({
@@ -79,11 +84,11 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
     });
   };
 
-  const press = (userId: number, messageId: number, data: string) => {
+  const press = (userId: number, { messageId, joinData }: WelcomeButton) => {
     updateId += 1;
     return pressTelegramButton({
       ...webhook,
-      press: { updateId, userId, messageId, data },
+      press: { updateId, userId, messageId, data: joinData },
     });
   };
 
@@ -111,17 +116,31 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
     `Local Worker: ${workerUrl.origin} (temporary storage, fake Telegram, fake model, no network)`
   );
 
+  return { fakes, instance, write, press, expectAnswer };
+});
+
+type InviteStage = Effect.Success<ReturnType<typeof startInviteStage>>;
+
+const makeInvite = Effect.fnUntraced(function* makeInvite({
+  instance,
+}: InviteStage) {
   yield* Console.log("\n== 1. Invite");
   const invite = yield* addInvite(instance, {
     friendLabel: "Robin",
     inviterName,
   });
   yield* Console.log(renderAddedInvite(invite));
+  return invite.link;
+});
 
+const openLink = Effect.fnUntraced(function* openLink(
+  { fakes, instance, write, expectAnswer }: InviteStage,
+  link: string
+) {
   yield* Console.log("\n== 2. Open the link");
   const [welcome] = yield* expectAnswer(
     "The friend opens the link",
-    write(friendUserId, startOf(invite.link)),
+    write(friendUserId, startOf(link)),
     inviteWelcomeText(inviterName)
   );
   const button = welcome?.buttons?.[0];
@@ -140,12 +159,19 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
   yield* Console.log(
     `Before the tap: invite ${beforeTap.invites[0]?.state}, model requests ${fakes.modelRequestOwnerTexts().length}`
   );
+  return {
+    messageId: welcome?.messageId ?? 0,
+    joinData: button?.callback_data ?? "",
+  };
+});
 
+const joinWithTwoTaps = Effect.fnUntraced(function* joinWithTwoTaps(
+  { fakes, instance, press }: InviteStage,
+  welcome: WelcomeButton
+) {
   yield* Console.log("\n== 3. Tap Let's go twice");
-  const welcomeId = welcome?.messageId ?? 0;
-  const joinData = button?.callback_data ?? "";
-  const tap = press(friendUserId, welcomeId, joinData);
-  const secondTap = press(friendUserId, welcomeId, joinData);
+  const tap = press(friendUserId, welcome);
+  const secondTap = press(friendUserId, welcome);
   const sentBeforeTap = fakes.sentTelegramMessages().length;
   yield* Effect.all([tap, secondTap], { concurrency: "unbounded" });
   const afterTap = yield* listInvites(instance);
@@ -158,7 +184,7 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
   yield* settledDelivery({
     ...instance,
     ownerId,
-    messageId: welcomeId,
+    messageId: welcome.messageId,
     timeout: "30 seconds",
   });
   const afterJoin = fakes.sentTelegramMessages().slice(sentBeforeTap);
@@ -174,16 +200,21 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
   yield* Console.log(
     renderCostLimits(yield* readCostLimits({ ...instance, ownerId }))
   );
+});
 
+const tryRefusedLinks = Effect.fnUntraced(function* tryRefusedLinks(
+  { instance, write, press, expectAnswer }: InviteStage,
+  { usedLink, welcome }: { usedLink: string; welcome: WelcomeButton }
+) {
   yield* Console.log("\n== 4. Refused links");
   yield* expectAnswer(
     "A second person opens the used link",
-    write(secondPersonUserId, startOf(invite.link)),
+    write(secondPersonUserId, startOf(usedLink)),
     inviteRefusedText
   );
   yield* expectAnswer(
     "A second person presses the used button",
-    press(secondPersonUserId, welcomeId, joinData),
+    press(secondPersonUserId, welcome),
     inviteRefusedText
   );
   yield* expectAnswer(
@@ -218,7 +249,12 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
     write(strangerUserId, "/start"),
     undefined
   );
+});
 
+const showResult = Effect.fnUntraced(function* showResult({
+  fakes,
+  instance,
+}: InviteStage) {
   yield* Console.log("\n== 5. List");
   yield* Console.log(renderInviteList(yield* listInvites(instance)));
   yield* flowCheck(
@@ -229,4 +265,13 @@ export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
   yield* Console.log(
     "\nResult: the invite flow passed. One friend joined, with one model request."
   );
+});
+
+export const runInviteFlow = Effect.gen(function* runInviteFlowEffect() {
+  const stage = yield* startInviteStage();
+  const link = yield* makeInvite(stage);
+  const welcome = yield* openLink(stage, link);
+  yield* joinWithTwoTaps(stage, welcome);
+  yield* tryRefusedLinks(stage, { usedLink: link, welcome });
+  yield* showResult(stage);
 }).pipe(Effect.scoped);
