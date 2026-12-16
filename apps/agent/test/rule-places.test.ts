@@ -4,7 +4,10 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { mainConversationInstructions } from "../src/personal-agent/main-conversation-instructions.ts";
+import { proactiveInstructions } from "../src/personal-agent/proactive-section.ts";
+import { scheduledTaskInstructions } from "../src/personal-agent/scheduled-task-section.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
+import { triggerInstructions } from "../src/personal-agent/trigger-section.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 
 interface RulePlaces {
@@ -272,6 +275,25 @@ describe("The rule for when to write a Script", () => {
 
     expect(systemTextWith(ownerMessage)).toContain(scriptUseRule);
     expect(systemTextWith(proactive)).not.toContain(scriptUseRule);
+  });
+});
+
+describe("The rule that a run with no Owner message offers no new Note", () => {
+  const rule = "cannot offer to keep a new Note";
+  const otherOffer = "Offer the other change without the Note";
+
+  it.each([
+    ["a Scheduled Task", scheduledTaskInstructions],
+    ["a Proactive Turn", proactiveInstructions],
+    ["a Trigger Turn", triggerInstructions],
+  ])("is one time in the instructions of %s", (_run, instructions) => {
+    expect(instructions.split(rule)).toHaveLength(2);
+    expect(instructions.split(otherOffer)).toHaveLength(2);
+  });
+
+  it("is in no description and not in the system text of an Owner message", () => {
+    expect(descriptionsWith(rule)).toStrictEqual([]);
+    expect(systemText).not.toContain(rule);
   });
 });
 
