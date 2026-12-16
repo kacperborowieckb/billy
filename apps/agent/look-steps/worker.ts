@@ -27,22 +27,21 @@ const addCalendarEvent = async (request: Request, env: Env) => {
   return Response.json(await hubOf(env, ownerId).addCalendarEvent(title));
 };
 
-const look = async (request: Request, env: Env) => {
+const runLook = async (request: Request, env: Env) => {
   const { ownerId, daysLater } = Schema.decodeUnknownSync(
     QuietLookRequestSchema
   )(await request.json());
   const agent = await lookPersonalAgentFor(env, OwnerIdSchema.make(ownerId));
-  const { result, usageRows } = await agent.lookAfter(daysLater);
+  const look = await agent.lookAfter(daysLater);
   return Response.json({
-    result,
-    usageRows,
+    ...look,
     calendarCalls: await hubOf(env, ownerId).calendarCalls(),
   } satisfies QuietLookReport);
 };
 
 const lookRoutes = new Map([
   [calendarEventRoute, addCalendarEvent],
-  [quietLookRoute, look],
+  [quietLookRoute, runLook],
 ]);
 
 export default {

@@ -199,8 +199,18 @@ export const helpIdOfNoOfferId = idAfterPrefix(helpNoOfferPrefix);
 export const helpNoOfferOf = (helpId: string, goal: string) =>
   goalOfferOf(helpNoOfferPrefix, helpId, goal);
 
+const addHelpEventOfferPrefix = "a";
+
+export const helpIdOfAddEventOfferId = idAfterPrefix(addHelpEventOfferPrefix);
+
+export const addHelpEventOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(addHelpEventOfferPrefix, helpId, goal);
+
 const showsHelp = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(helpIdOfShowOfferId(receiptItemId));
+
+const addsHelpEvent = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfAddEventOfferId(receiptItemId));
 
 const saysYesToHelp = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(helpIdOfYesOfferId(receiptItemId));
@@ -294,6 +304,9 @@ const verbOf = (offer: UndoOffer) => {
   }
   if (showsHelp(offer)) {
     return "Show me";
+  }
+  if (addsHelpEvent(offer)) {
+    return "Add to calendar";
   }
   if (saysYesToHelp(offer)) {
     return "Yes";

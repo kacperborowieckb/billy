@@ -33,4 +33,8 @@ export const goalWebSearchRules = [
 
 export type GoalWebSearchRule = (typeof goalWebSearchRules)[number];
 
+export const goalResearchNotes = ["retry", "nothing_useful", "failed"] as const;
+
+export type GoalResearchNote = (typeof goalResearchNotes)[number];
+
 export const maxPlanTextCharacters = 200;

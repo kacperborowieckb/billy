@@ -27,6 +27,7 @@ export const backgroundJobs = sqliteTable(
     status: text("status", { enum: jobStatuses }).notNull(),
     workflowInstanceId: text("workflow_instance_id").notNull(),
     startEventId: text("start_event_id").notNull(),
+    goalPlanId: text("goal_plan_id"),
     startContext: text("start_context"),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sourceConnections: text("source_connections").notNull(),
@@ -53,6 +54,7 @@ export const backgroundJobs = sqliteTable(
   },
   (table) => [
     index("background_jobs_status").on(table.status),
+    index("background_jobs_goal_plan").on(table.goalPlanId),
     check("background_jobs_origin_check", valueIn(table.origin, jobOrigins)),
     check("background_jobs_status_check", valueIn(table.status, jobStatuses)),
     check(

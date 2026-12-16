@@ -26,8 +26,10 @@ export const seedGoals = Effect.fnUntraced(function* seedGoals(
   const goalPlans = yield* GoalPlans;
   yield* Effect.forEach(
     goals,
-    ({ goal, notes }) =>
-      goalPlans.start({
+    Effect.fnUntraced(function* seedGoal({ goal, notes, paused }) {
+      const {
+        plan: { goalPlanId },
+      } = yield* goalPlans.start({
         goal,
         notes,
         notesTrustLevel: "owner",
@@ -35,7 +37,16 @@ export const seedGoals = Effect.fnUntraced(function* seedGoals(
         profileEntryIds: [],
         sourceEventId: eventId,
         eventId,
-      }),
+      });
+      if (paused === true) {
+        yield* goalPlans.edit({
+          goalPlanId,
+          content: { state: "paused" },
+          change: "paused",
+          eventId,
+        });
+      }
+    }),
     { discard: true }
   );
 });

@@ -19,6 +19,9 @@ export const jobEndedMessage =
 export const jobNotFoundMessage =
   "No Background Job has this id. Tell the Owner that you could not find the job and that nothing changed.";
 
+export const jobOfBillyMessage =
+  "Billy started this Background Job for a goal of the Owner, so it takes no words. Nothing changed. Tell the Owner that they can stop it, or ask you for the same work in their own words.";
+
 export const noRunningJobMessage =
   "No Background Job runs now. Tell the Owner plainly that there is no running job to pass this to and that nothing changed.";
 
@@ -47,6 +50,7 @@ interface MessageJobServices extends Omit<RecordedToolServices, "eventId"> {
 const refusalOf: Record<Exclude<JobSteeringOutcome, "Steered">, string> = {
   Ended: jobEndedMessage,
   NotFound: jobNotFoundMessage,
+  StartedByBilly: jobOfBillyMessage,
 };
 
 const jobIdOf = (
@@ -55,7 +59,11 @@ const jobIdOf = (
 ) =>
   jobId === undefined
     ? backgroundJobs.running.pipe(
-        Effect.map((running) => running.map((job) => job.jobId)),
+        Effect.map((running) =>
+          running
+            .filter(({ origin }) => origin === "owner_message")
+            .map((job) => job.jobId)
+        ),
         Effect.mapError(
           () => new ToolFailed({ message: jobNotSteeredMessage })
         ),

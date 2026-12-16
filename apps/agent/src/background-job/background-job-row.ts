@@ -18,6 +18,7 @@ export interface BackgroundJob {
   readonly status: JobStatus;
   readonly workflowInstanceId: string;
   readonly startEventId: string;
+  readonly goalPlanId: string | null;
   readonly startContext: Option.Option<JobStartContext>;
   readonly trust: JobTrust;
   readonly notepad: string | null;
@@ -33,6 +34,7 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
   status: row.status,
   workflowInstanceId: row.workflowInstanceId,
   startEventId: row.startEventId,
+  goalPlanId: row.goalPlanId,
   startContext: Option.fromNullishOr(row.startContext).pipe(
     Option.map(decodeStartContext)
   ),

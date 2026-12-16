@@ -56,7 +56,7 @@ export const forgetReplyText = ({
     ...(goalPlans === 0
       ? []
       : [
-          `I deleted ${countOf(goalPlans, "goal plan", "goal plans")}, with my notes and links.`,
+          `I deleted ${countOf(goalPlans, "goal plan", "goal plans")}, with my notes, research, and links.`,
         ]),
     ...(cancelledSchedules + cancelledApprovals + cancelledEvents === 0
       ? []

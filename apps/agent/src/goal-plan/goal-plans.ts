@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
+import { stopGoalJobsOf } from "../goal-job/goal-job-rows.ts";
 import { Journal } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -21,6 +22,7 @@ import { contentOfPlan } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 import { makeGoalQuestions } from "./goal-questions.ts";
 import {
+  mayUseWebSearch,
   webSearchAfterEdit,
   webSearchAfterPutBack,
 } from "./goal-web-search.ts";
@@ -71,6 +73,9 @@ const toGoalPlan = (row: typeof goalPlans.$inferSelect): GoalPlan => ({
   version: row.version,
   createdAt: row.createdAt,
   changedAt: row.changedAt,
+  ...(row.researchNote === null || row.researchNotedAt === null
+    ? {}
+    : { research: { note: row.researchNote, notedAt: row.researchNotedAt } }),
 });
 
 const contentAfter = (
@@ -104,6 +109,9 @@ const changesWhatDoneMeans = (
   before: GoalPlanContent,
   after: GoalPlanContent
 ) => before.goal !== after.goal || before.doneWhen !== after.doneWhen;
+
+const changesResearch = (before: GoalPlanContent, after: GoalPlanContent) =>
+  before.goal !== after.goal || before.nextStep !== after.nextStep;
 
 const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
   ownerId: OwnerId
@@ -158,6 +166,8 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
       briefEventId: null,
       shownAt: null,
       webSearch: null,
+      researchNote: null,
+      researchNotedAt: null,
     };
     yield* database.insert(goalPlans).values(row);
     yield* journal.append({
@@ -201,6 +211,9 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
             ...after,
             endReason: after.endReason ?? null,
             webSearch: after.webSearch ?? null,
+            ...(changesResearch(before.value, after)
+              ? { researchNote: null, researchNotedAt: null }
+              : {}),
             version: before.value.version + 1,
             changedAt: DateTime.formatIso(yield* DateTime.now),
           })
@@ -216,6 +229,9 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
         }
         if (after.state === "active") {
           yield* dropWaitingPauseLines(database, goalPlanId);
+        }
+        if (after.state !== "active" || !mayUseWebSearch(after.webSearch)) {
+          yield* stopGoalJobsOf(database, goalPlanId);
         }
         yield* journal.append({
           _tag: "GoalPlanChanged",

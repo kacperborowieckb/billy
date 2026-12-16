@@ -4,6 +4,7 @@ import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { Note } from "../notes/notes.ts";
 import { localTimeOf } from "../time/local-time.ts";
+import { startOfLocalDay } from "../time/start-of-local-day.ts";
 import type { CalendarEvent } from "./calendar-events.ts";
 import type { GoalHelp } from "./goal-help.ts";
 import {
@@ -47,6 +48,28 @@ const planNews = (plan: GoalPlan): LookNews => ({
   text: "Billy has not looked at this goal as it is now.",
   trustLevel: "owner",
 });
+
+const retryNews = (
+  { goalPlanId, research }: GoalPlan,
+  { now, timeZone }: LookSources
+): readonly LookNews[] =>
+  research?.note === "retry" &&
+  DateTime.isLessThan(
+    DateTime.makeUnsafe(research.notedAt),
+    startOfLocalDay(now, timeZone)
+  )
+    ? [
+        {
+          subject: `research:${goalPlanId}`,
+          state: research.notedAt,
+          about: "goal",
+          goalPlanId,
+          sourceId: goalPlanId,
+          text: "The research of Billy for this goal failed on an earlier day. Billy can try it once more.",
+          trustLevel: "owner",
+        },
+      ]
+    : [];
 
 const answerNews = ({
   helpId,
@@ -141,6 +164,7 @@ export const lookNewsOf = (sources: LookSources): readonly LookNews[] => {
   }
   const planIds = new Set(plans.map(({ goalPlanId }) => goalPlanId));
   return [
+    ...plans.flatMap((plan) => retryNews(plan, sources)),
     ...plans.map(planNews),
     ...helps
       .filter(

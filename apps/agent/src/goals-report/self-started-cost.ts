@@ -24,6 +24,7 @@ interface DatedUsage extends UsageRow {
 
 const workOfTask = {
   quiet_look: "quiet_looks",
+  goal_job: "goal_jobs",
   reminder_check: "reminder_checks",
   goal_planning: "goal_plans",
   memory_review: "night_review",

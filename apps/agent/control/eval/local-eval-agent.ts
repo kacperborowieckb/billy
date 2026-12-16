@@ -234,6 +234,9 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         ...event,
       });
       yield* client.runSettled(ownerId, ownerText, scheduleId);
+      if (event.run === "quiet_look") {
+        yield* client.jobsSettled(ownerId, ownerText);
+      }
       return {
         ownerText,
         agentReply: sentTextTo(

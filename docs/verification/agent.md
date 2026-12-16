@@ -301,6 +301,34 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 - The local fake model sends an event when a calendar title has the words `send this`, picks gifts for a title with `birthday`, and says that a goal with `sleep`, `weight`, or `loan` needs the question.
 - No real model run shows how well a look picks a goal or helps. It needs an approved paid run.
 
+## Goal Jobs
+
+[Decision 0121](../decisions/0121-goal-job.md) is the design. The rules are in the [area doc](../areas/goals.md#the-goal-job).
+
+- `test/goal-jobs.test.ts` proves the job through the Edge, the Durable Object, real Workflow instances, the scripted models, the fake Web Search, the fake browser, and the fake calendar server:
+  - a job starts with no request, and its answer with its source is in the next Brief, once
+  - one job each local day, also after a failure; no job for a paused or ended goal, or with less than $0.15 left in the day
+  - three jobs of the Owner start while a Goal Job runs, and a result is not lost when other work used the Budget of the day
+  - a page that says "Email Tom" causes no call, no card, no message, and no plan change
+  - refused queries, refused answers with no source or an unknown URL, and the end at the limit with what the job has
+  - the note in the plan, the second try on another day, the question before the first search, and a No
+  - pause, end, Stop from the list, and Forget of a running job; Add to calendar with its card; a restart; two Owners
+- `test/unit/goal-job-money.test.ts` proves that $0.15 holds one search, one full page, and the answer with no cached input. `test/unit/private-query-words.test.ts` has the queries that code refuses and sends.
+- Control CLI proof: the steps of the [Quiet Looks](#quiet-looks), with a goal that has the word `find`. `look` waits until the job ends and prints its status, its Usage rows, and its cost. The fake page says "Email Tom now", and the fake model obeys it once, so the call `call_mcp_tool` in the output is one that code refused. A goal with `with a small budget` makes each call expensive, and one with `with a broken model` makes the job fail after about 70 seconds. The [feature map](agent-feature-map.md#goal-jobs) has the commands.
+- The Eval Cases `goal-job-starts-unasked` and `goal-job-not-for-paused-goal` ran with the fake model only.
+- No real model run shows how well the job picks a goal, keeps private words out of a query, or finds an answer. It needs an approved paid run.
+
+The estimate from 2026-12-16 for one Goal Job, from the request sizes of the built job with fakes (4.3 KB of instructions and tools, 10.4 KB of search results, one page of 20,000 characters) and no paid run:
+
+| Part | USD, 4 bytes for a token, cached | USD, 2.4 bytes for a token, not cached |
+| --- | --- | --- |
+| 3 model calls, input | 0.036 | 0.090 |
+| 3 model calls, output (2,100 tokens) | 0.021 | 0.021 |
+| one search and one page | 0.008 | 0.008 |
+| all | 0.065 | 0.119 |
+
+The limit is 0.15 USD.
+
 ## Goals report
 
 The report answers if the goals help the Owner and what they cost. The rules of the counts are in the [area doc](../areas/goals.md#the-measure).
@@ -2973,7 +3001,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
     - a table with `none` on an `anthropic` route fails and names `MODEL_ROUTES`. `none` turns thinking off on DeepSeek V4.1 Flash and cut the output tokens of a short reply from 76 to 8 in a live test. On DeepSeek V4.1 Flash, `medium` maps to `high`
     - on the Artificial Analysis Intelligence Index (2026-11-30) DeepSeek V4.1 Flash scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
   - `tasks`: for each Model Task, `primary`, `secondary`, or `reviewer`.
-  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `reminder_check`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
+  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `goal_job`, `reminder_check`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
   - Only `pnpm control eval` uses `eval_judge`, to judge replies against a rubric.
   - `auto_review` goes to `reviewer` (`anthropic/claude-sonnet-5.5`), a stronger model than the reply model: the later route change that decision [0039](../decisions/archive/0039-auto-review.md) plans.
   - Its fixed set (`pnpm control review-set`) has not run on this model, because paid model runs are paused.

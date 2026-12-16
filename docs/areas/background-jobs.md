@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs run at once. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
+A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for run at once. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -12,7 +12,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **The Owner must have written.** Code takes the goal from the text of the Owner's own messages of the Burst. A Burst with no such text (for example a forward alone) gets the refusal, and no job starts.
 - **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. The model writes no text of the job.
 - **The start Trust Level** is the Trust Level of the Burst. A Burst with a forward or an `untrusted` File starts an `untrusted` job.
-- **The origin.** The start function takes an origin. The only origin is `owner_message`.
+- **The origin.** Each job has an origin. `owner_message` is a job that the Owner asked for. `goal_plan` is a [Goal Job](goals.md#the-goal-job), which Billy starts. The rules of this page hold for `owner_message`. A Goal Job shares only the [Engine](#engine), the [Stop](#stop), and the Forget of jobs.
 - **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. Code adds a Stop button under the reply ([Stop](#stop)).
 
 - **At most 3 jobs.** `BackgroundJobs.start` counts the `running` jobs of the Owner and inserts the new row in one transaction. At `maxRunningBackgroundJobs` (3) it starts no job, and the tool tells the model to refuse plainly. A job that waits for a tap is `running`, so it counts.
@@ -23,13 +23,14 @@ Each ticket of #768 adds here the rules that it builds.
 - **What Stop does.** In one transaction, code marks the job `stopped` (it clears the start context and the notepad), drops its messages that wait, deletes the drafts of its steps, and withdraws each open card of its steps (`ApprovalWithdrawn` in the Journal). Then code edits each withdrawn card to show that it was withdrawn, wakes the Workflow, and arms the alarm.
 - **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
 - **The Stop button.** The reply of the Turn that started a job carries a Stop button while the job runs. It uses the buttons of Receipt lines (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
-- **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap.
+- **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap. A job has `startedBy`: `owner` or `billy`. Under a reply that listed a Goal Job, code adds its Stop button.
 
 ## Steering
 
 - **The steering tool.** `message_background_job` is a tool of the Owner message Turn only. Its call class is `Read`: it changes only job state ([0108](../decisions/0108-background-job.md) section 5).
 - **The Owner's own words.** Code takes the text from the Owner's own messages of the Burst, as for the start. The model writes no text of the steering. A Burst with no such text gets a refusal, and nothing changes. A forward or a File of the steering Burst does not reach the job.
 - **One job.** The input is the job id, from the start call or from `list_background_jobs`. With no id, code takes the only running job; with no running job or more than one, the model gets a plain answer, and nothing changes.
+- **A Goal Job** takes no steering. With no id, code does not count it as a running job.
 - **An ended job** (`done`, `failed`, `stopped`, or `forgotten`) gets a plain answer, and nothing changes.
 - **Storage.** Each steering message is a row of `background_job_steering` (job id, Event id of the Turn, text, time). The Event id keys the row, so a replayed call adds no second row.
 - **The next Job Turn reads it.** The fixed context lists every steering message of the job, oldest first, after the goal, as the Owner's words with the Trust Level `owner`: they have no Untrusted Content marks. They do not change the Trust Level of the job, so an `untrusted` job stays `untrusted`. A Job Turn that runs when the message arrives does not see it; the next one does. A job that waits for a tap reads it after the tap.
@@ -53,7 +54,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **The model runs in the Workflow step.** The Personal Agent serves the job through one `RpcTarget` (`backgroundJobs()`). `openJobTurn` gives the fixed context, the [Tool Host](approvals-and-trust.md#the-tool-host) of the Job Turn, and a target that records Usage and finishes the Job Turn. Each tool call runs in the Personal Agent.
 - **A checkpoint for each step number.** Code saves the notepad or the result of a step once. A retried step whose checkpoint is saved runs no model call again.
 - **An ended job gets nothing.** The Tool Host of a job that ended or was forgotten gives no tools and refuses each call. Only the Usage row of a model call that already ran is still recorded.
-- **The engine does not know the tools.** `jobTurnToolsOf` gives the Job Turn tool set.
+- **The engine does not know the tools.** `jobTurnToolsOf` gives the Job Turn tool set. `background-job/job-by-origin.ts` opens the Job Turn of the origin.
 
 ## Job Turn
 
