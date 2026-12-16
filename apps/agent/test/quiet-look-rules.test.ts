@@ -51,20 +51,23 @@ describe("a repeating event of the calendar", () => {
     changedAt: "2026-12-01T10:00:00Z",
   };
   const eventNewsSeen = (seenAt: string) =>
-    lookNewsOf({
-      plans: [plan],
-      helps: [],
-      openLoops: [],
-      events,
-      seen: new Map([
-        [
-          "event:birthday",
-          { subject: "event:birthday", state: "repeats", seenAt },
-        ],
-      ]),
-      now,
-      timeZone,
-    }).filter(({ about }) => about === "event");
+    lookNewsOf(
+      {
+        plans: [plan],
+        helps: [],
+        openLoops: [],
+        events,
+        seen: new Map([
+          [
+            "event:birthday",
+            { subject: "event:birthday", state: "repeats", seenAt },
+          ],
+        ]),
+        now,
+        timeZone,
+      },
+      { mayStartJob: true }
+    ).filter(({ about }) => about === "event");
 
   it("is one entry, new each year and not each week", () => {
     expect(events).toHaveLength(1);

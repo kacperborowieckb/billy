@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import {
+  addHelpEventOfferOf,
   helpNoOfferOf,
   helpNotNowOfferOf,
   helpYesOfferOf,
@@ -17,12 +18,17 @@ import { GoalHelps } from "./goal-helps.ts";
 import type { GoalHelpKind } from "./quiet-look-values.ts";
 
 const offersOf = (
-  { helpId, kind }: GoalHelp,
+  { helpId, kind, calendarEvent }: GoalHelp,
   goal: string
 ): readonly UndoOffer[] => {
   switch (kind) {
     case "result": {
-      return [showHelpOfferOf(helpId, goal), helpNotNowOfferOf(helpId, goal)];
+      return [
+        calendarEvent === undefined
+          ? showHelpOfferOf(helpId, goal)
+          : addHelpEventOfferOf(helpId, goal),
+        helpNotNowOfferOf(helpId, goal),
+      ];
     }
     case "question": {
       return [helpYesOfferOf(helpId, goal), helpNotNowOfferOf(helpId, goal)];
@@ -69,9 +75,12 @@ const buttonsOf: Readonly<Record<GoalHelpKind, string>> = {
   plan_paused: "Code paused this Goal Plan. It has no button.",
 };
 
+const calendarButtonsText =
+  "The buttons are Add to calendar, which shows the event on a card that the Owner approves first, and Not now.";
+
 const helpForModel = (help: GoalHelp) =>
   [
-    `(Goal message that code wrote about the Goal Plan ${help.goalPlanId}. ${buttonsOf[help.kind]} It says:)`,
+    `(Goal message that code wrote about the Goal Plan ${help.goalPlanId}. ${help.calendarEvent === undefined ? buttonsOf[help.kind] : calendarButtonsText} It says:)`,
     textForModel(help),
   ].join("\n");
 

@@ -12,18 +12,28 @@ export interface JobSteering {
   readonly text: string;
 }
 
-export type JobSteeringOutcome = "Steered" | "Ended" | "NotFound";
+export type JobSteeringOutcome =
+  | "Steered"
+  | "Ended"
+  | "NotFound"
+  | "StartedByBilly";
 
 export const jobSteeringStore = (database: EffectSQLiteDoDatabase) => {
   const steer = (jobId: string, { eventId, text }: JobSteering) =>
     database.transaction(() =>
       Effect.gen(function* steerEffect() {
         const [job] = yield* database
-          .select({ status: backgroundJobs.status })
+          .select({
+            status: backgroundJobs.status,
+            origin: backgroundJobs.origin,
+          })
           .from(backgroundJobs)
           .where(eq(backgroundJobs.jobId, jobId));
         if (job === undefined) {
           return "NotFound" satisfies JobSteeringOutcome;
+        }
+        if (job.origin === "goal_plan") {
+          return "StartedByBilly" satisfies JobSteeringOutcome;
         }
         if (job.status !== "running") {
           return "Ended" satisfies JobSteeringOutcome;

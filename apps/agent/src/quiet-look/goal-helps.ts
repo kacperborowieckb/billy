@@ -17,12 +17,14 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
 
   const add = Effect.fnUntraced(function* add({
     result,
+    calendarEvent,
     ...help
   }: NewGoalHelp) {
     const row = {
       ...help,
       helpId: crypto.randomUUID(),
       result: result ?? null,
+      calendarEvent: calendarEvent ?? null,
       createdAt: DateTime.formatIso(yield* DateTime.now),
       messageEventId: null,
       toldAt: null,

@@ -1,4 +1,5 @@
 import type { TrustLevel } from "../notes/note.ts";
+import type { HelpCalendarEvent } from "./help-calendar-event.ts";
 import type { goalHelps } from "./quiet-look-schema.ts";
 import type {
   GoalHelpAnswer,
@@ -12,6 +13,7 @@ export interface NewGoalHelp {
   readonly kind: GoalHelpKind;
   readonly text: string;
   readonly result?: string;
+  readonly calendarEvent?: HelpCalendarEvent;
   readonly trustLevel: TrustLevel;
   readonly sourceIds: readonly string[];
   readonly urgent: boolean;
@@ -30,6 +32,7 @@ export interface GoalHelp extends NewGoalHelp {
 
 export const goalHelpOfRow = ({
   result,
+  calendarEvent,
   messageEventId,
   toldAt,
   answer,
@@ -40,6 +43,7 @@ export const goalHelpOfRow = ({
 }: typeof goalHelps.$inferSelect): GoalHelp => ({
   ...row,
   ...(result === null ? {} : { result }),
+  ...(calendarEvent === null ? {} : { calendarEvent }),
   ...(messageEventId === null ? {} : { messageEventId }),
   ...(toldAt === null ? {} : { toldAt }),
   ...(answer === null ? {} : { answer }),

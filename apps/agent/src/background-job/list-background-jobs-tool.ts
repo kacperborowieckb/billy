@@ -16,12 +16,14 @@ interface ListJobsServices extends RecordedToolServices {
 
 const listedJobOf = ({
   jobId,
+  origin,
   goal,
   startedAt,
   stepsDone,
   waitsForOwner,
 }: RunningJob) => ({
   jobId,
+  startedBy: origin === "goal_plan" ? "billy" : "owner",
   goal,
   startedAt,
   stepsDone,
@@ -43,7 +45,7 @@ export const listBackgroundJobsTool = ({
         hint: "List what runs in the background.",
       },
       description:
-        "List the Background Jobs of the Owner that still run: the goal in the Owner's words, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card. An empty list means that no job runs. Each job stops with the Stop button under the reply that started it.",
+        "List the Background Jobs that still run, also when the Owner asks what you are doing now: the goal in the Owner's words, who started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card. A job with startedBy billy is research that you started with no request for that goal: say so. An empty list means that no job runs. A job of the Owner stops with the Stop button under the reply that started it. For a job that you started, code adds a Stop button under this reply.",
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: jobsNotListedMessage,

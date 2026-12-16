@@ -52,7 +52,7 @@ const runLook = Effect.fnUntraced(function* runLook(
   daysLater: number
 ) {
   const callsBefore = look.modelCalls().length;
-  const { result, usageRows, calendarCalls } = decodeReport(
+  const { result, usageRows, calendarCalls, goalJob } = decodeReport(
     yield* post(look, quietLookRoute, { daysLater })
   );
   const modelCalls = look.modelCalls().slice(callsBefore);
@@ -60,6 +60,9 @@ const runLook = Effect.fnUntraced(function* runLook(
     `Quiet Look${daysLater === 0 ? "" : ` ${daysLater} days later`}: ${result ?? "did not start"}`,
     `  model calls: ${modelCalls.length}, Usage rows: ${usageRows}, tool calls of the model: ${modelCalls.flatMap(({ toolCalls }) => toolCalls).join(", ") || "none"}`,
     `  calendar server calls in total: ${calendarCalls.join(", ") || "none"}`,
+    goalJob === null
+      ? "  goal job: none"
+      : `  goal job: ${goalJob.status}, Usage rows: ${goalJob.usageRows}, cost: $${goalJob.costUsd.toFixed(4)}`,
   ];
 });
 

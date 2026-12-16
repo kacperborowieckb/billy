@@ -34,6 +34,7 @@ export const fakeJobLimits = { ...defaultJobLimits };
 
 export const resetJobModel = () => {
   jobScript.length = 0;
+  fakeJobModel.doGenerateCalls.length = 0;
   jobModelHold = Promise.resolve();
   Object.assign(fakeJobLimits, defaultJobLimits);
 };

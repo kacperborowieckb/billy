@@ -1,8 +1,12 @@
 import { Cause, DateTime, Effect, Option } from "effect";
 
+import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { failGoalJob } from "../goal-job/goal-job-end.ts";
+import { goalJobsNotBegun, insertGoalJob } from "../goal-job/goal-job-rows.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -11,8 +15,9 @@ import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { isOwnMessage } from "../quiet-look/goal-help.ts";
 import type { GoalHelp, NewGoalHelp } from "../quiet-look/goal-help.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
+import type { QuietLookRun } from "../quiet-look/look-model.ts";
 import { lookForHelp, subjectsSeen } from "../quiet-look/look-work.ts";
-import type { LookOutcome, QuietLookRun } from "../quiet-look/look-work.ts";
+import type { LookOutcome } from "../quiet-look/look-work.ts";
 import { quietLookSlots } from "../quiet-look/quiet-look-values.ts";
 import type { QuietLookResult } from "../quiet-look/quiet-look-values.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
@@ -104,7 +109,49 @@ const planAfterLook = Effect.fnUntraced(function* planAfterLook(
   });
 });
 
+const keepGoalJob = Effect.fnUntraced(function* keepGoalJob(
+  ownerId: OwnerId,
+  startEventId: string,
+  { job, lookedAt }: LookOutcome
+) {
+  if (job === undefined || lookedAt === undefined) {
+    return false;
+  }
+  const { database } = yield* AgentStorage;
+  const plan = yield* (yield* GoalPlans).byId(job.goalPlanId);
+  const mayStart = Option.exists(
+    plan,
+    ({ state, version, webSearch }) =>
+      state === "active" &&
+      version === lookedAt.version &&
+      mayUseWebSearch(webSearch)
+  );
+  if (mayStart) {
+    yield* insertGoalJob(database, { ownerId, startEventId, job });
+  }
+  return mayStart;
+});
+
+const beginGoalJobsOf = Effect.fnUntraced(function* beginGoalJobsOf(
+  startEventId: string
+) {
+  const { database } = yield* AgentStorage;
+  const jobs = yield* BackgroundJobs;
+  for (const jobId of yield* goalJobsNotBegun(database, startEventId)) {
+    yield* jobs
+      .beginGoalJob(jobId)
+      .pipe(
+        Effect.catchTag("JobWorkflowFailed", ({ cause }) =>
+          Effect.logWarning("A goal job did not start", { jobId, cause }).pipe(
+            Effect.andThen(failGoalJob(jobId))
+          )
+        )
+      );
+  }
+});
+
 const keepOutcome = Effect.fnUntraced(function* keepOutcome(
+  ownerId: OwnerId,
   { behavior, event }: QuietLookRun,
   outcome: LookOutcome
 ) {
@@ -124,18 +171,27 @@ const keepOutcome = Effect.fnUntraced(function* keepOutcome(
           yield* helps.tellIn(helpId, eventId);
         }
       }
-      yield* looks.finish(eventId, outcome.result);
+      const started =
+        outcome.job !== undefined &&
+        (yield* keepGoalJob(ownerId, eventId, outcome));
+      yield* looks.finish(
+        eventId,
+        outcome.job === undefined || started ? outcome.result : "silent"
+      );
     })
   );
 });
 
-const lookOnce = Effect.fnUntraced(function* lookOnce(run: QuietLookRun) {
+const lookOnce = Effect.fnUntraced(function* lookOnce(
+  ownerId: OwnerId,
+  run: QuietLookRun
+) {
   const looks = yield* QuietLooks;
   const { eventId } = run.event;
   yield* looks.start(eventId);
   const endWith = (result: QuietLookResult) => looks.finish(eventId, result);
   yield* lookForHelp(run).pipe(
-    Effect.flatMap((outcome) => keepOutcome(run, outcome)),
+    Effect.flatMap((outcome) => keepOutcome(ownerId, run, outcome)),
     Effect.catchTag("SelfStartedCallEnded", ({ result }) => endWith(result)),
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
@@ -240,9 +296,14 @@ export const runQuietLook = Effect.fnUntraced(function* runQuietLook(
   } else if (Option.isSome(timeZone)) {
     yield* settleGoalHelps(behavior, event.eventId);
     if (yield* mayLook(fired, timeZone.value)) {
-      yield* lookOnce({ behavior, event, timeZone: timeZone.value });
+      yield* lookOnce(fired.ownerId, {
+        behavior,
+        event,
+        timeZone: timeZone.value,
+      });
     }
   }
+  yield* beginGoalJobsOf(event.eventId);
   yield* deliverOwnMessage(fired, schedule);
   yield* settleLook(event);
 });

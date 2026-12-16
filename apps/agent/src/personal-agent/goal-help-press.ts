@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import {
+  helpIdOfAddEventOfferId,
   helpIdOfNoOfferId,
   helpIdOfNotNowOfferId,
   helpIdOfShowOfferId,
@@ -18,6 +19,7 @@ import type { GoalHelpAnswer } from "../quiet-look/quiet-look-values.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { Conversation } from "./conversation.ts";
 import { deliveryStateOf, mayHaveReachedOwner, send } from "./delivery.ts";
+import { sendHelpEventCard } from "./help-event-card.ts";
 import type { UndoPressedEvent } from "./inbox.ts";
 import { recordOutcomeMetric } from "./outcome-records.ts";
 import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
@@ -28,6 +30,11 @@ export const helpNotSentPressNotice =
   "I could not send it. Tap again to retry.";
 
 export const acceptedHelpPressNotice = "OK, I go on with it";
+
+export const eventCardPressNotice = "Check the event and approve it";
+
+export const eventNotOfferedPressNotice =
+  "I cannot make this event now. Ask me for it in a message.";
 
 export const putOffHelpPressNotice = "OK, not now";
 
@@ -130,6 +137,35 @@ const pressShow = Effect.fnUntraced(function* pressShow(
   return shownHelpPressNotice;
 });
 
+const pressAddEvent = Effect.fnUntraced(function* pressAddEvent(
+  press: HelpPress,
+  help: GoalHelp
+) {
+  const { behavior, event } = press;
+  if (help.calendarEvent === undefined || !(yield* takesAnswer(help))) {
+    return closedHelpPressNotice;
+  }
+  if ((yield* deliveryStateOf(event.eventId))._tag === "Unsent") {
+    const offered = yield* sendHelpEventCard({
+      behavior,
+      event,
+      trustLevel: help.trustLevel,
+      calendarEvent: help.calendarEvent,
+    });
+    if (!offered) {
+      return eventNotOfferedPressNotice;
+    }
+  }
+  if (!mayHaveReachedOwner(yield* deliveryStateOf(event.eventId))) {
+    return helpNotSentPressNotice;
+  }
+  yield* recordAnswer(press, help, {
+    answer: "yes",
+    content: `(The Owner tapped Add to calendar for the Goal Plan ${help.goalPlanId}. Code sent a card with the event. The event is in the calendar only after the Owner approves the card.)`,
+  });
+  return eventCardPressNotice;
+});
+
 const answerWebSearch = Effect.fnUntraced(function* answerWebSearch(
   press: HelpPress,
   help: GoalHelp,
@@ -209,6 +245,11 @@ export const goalHelpPressOf = (press: HelpPress) => {
   const { receiptItemId } = press.event;
   return helpIdOfShowOfferId(receiptItemId).pipe(
     Option.map((helpId) => pressHelp(helpId, (help) => pressShow(press, help))),
+    Option.orElse(() =>
+      Option.map(helpIdOfAddEventOfferId(receiptItemId), (helpId) =>
+        pressHelp(helpId, (help) => pressAddEvent(press, help))
+      )
+    ),
     Option.orElse(() =>
       Option.map(helpIdOfYesOfferId(receiptItemId), (helpId) =>
         pressHelp(helpId, (help) => inTransaction(pressYes(press, help)))

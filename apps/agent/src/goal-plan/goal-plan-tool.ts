@@ -50,6 +50,7 @@ import { maxPlanTextCharacters } from "./goal-plan-values.ts";
 import { contentOfPlan, stoppedContentOf } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent } from "./goal-plan.ts";
 import type { ChangedGoalPlan, GoalPlans } from "./goal-plans.ts";
+import { researchNoteText } from "./research-note-text.ts";
 
 export const goalPlanNotChangedMessage =
   "The Goal Plans did not change. Tell the Owner that you could not do it.";
@@ -81,6 +82,9 @@ export const listedPlanOf = (plan: GoalPlan) => ({
   billyCan: noteForModel(plan.notesTrustLevel, plan.billyCan),
   routineIds: [...plan.routineIds],
   ...(plan.webSearch === undefined ? {} : { webSearch: plan.webSearch }),
+  ...(plan.research === undefined
+    ? {}
+    : { research: researchNoteText[plan.research.note] }),
 });
 
 const listedHelpOf = ({ kind, text, result, trustLevel }: GoalHelp) => ({

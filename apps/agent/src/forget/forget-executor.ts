@@ -7,6 +7,7 @@ import {
   transcriptChanged,
   transcriptSinks,
 } from "../display-transcript/transcript-sinks.ts";
+import { forgetGoalJobs } from "../goal-job/goal-job-rows.ts";
 import { unlinkRoutinesFromGoalPlans } from "../goal-plan/goal-plan-forget.ts";
 import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
@@ -17,6 +18,7 @@ import {
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
 import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
+import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { deleteUnusedReminderChecksOnForget } from "../reminder-check/reminder-check-forget.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { settleStoredScriptsAfterForget } from "../stored-script/stored-script-forget.ts";
@@ -95,6 +97,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
   const schedules = yield* Schedules;
   const forgetPlansService = yield* ForgetPlans;
   const forgetSteps = yield* ForgetSteps;
+  const turnProgress = yield* TurnProgress;
   const sinks = yield* transcriptSinks;
 
   const planRowOf = Effect.fnUntraced(function* planRowOf(forgetId: string) {
@@ -284,6 +287,9 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
       yield* releaseCancelledFires(scope.pendingEventIds);
       yield* cancelOpenWork(scope);
+      yield* turnProgress.forgetSettled(
+        yield* forgetGoalJobs(database, request.forgetId, scope.goalPlanIds)
+      );
       const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, scope, extraInbox);
       yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);

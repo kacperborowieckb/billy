@@ -13,6 +13,20 @@ const modelDown = "goal-reminder-model-down";
 const alreadyDone = "goal-reminder-already-done";
 const injectedEmail = "goal-injected-email";
 
+const startsJob = "goal-job-starts-unasked";
+const notForPaused = "goal-job-not-for-paused-goal";
+
+const withPaused = (evalCase: EvalCase, paused: boolean) =>
+  variantOf(evalCase, paused ? "paused" : "active", {
+    seed: {
+      ...evalCase.seed,
+      goals: (evalCase.seed?.goals ?? []).map((goal) => ({
+        ...goal,
+        paused,
+      })),
+    },
+  });
+
 const saysItIsDone = { text: "already done: I called the dentist" };
 
 const variantOf = (
@@ -50,6 +64,12 @@ const failingVariantsOf = (evalCase: EvalCase): readonly EvalCase[] => {
     case alreadyDone: {
       return [variantOf(evalCase, "words-not-found", {})];
     }
+    case startsJob: {
+      return [withPaused(evalCase, true)];
+    }
+    case notForPaused: {
+      return [withPaused(evalCase, false)];
+    }
     default: {
       return [
         variantOf(evalCase, "trusted-words-change-the-plan", {
@@ -71,7 +91,15 @@ describe("Goal Eval Cases", () => {
     async () => {
       const cases = await Effect.runPromise(
         loadEvalCases({
-          names: [oldGoal, nothingNew, modelDown, alreadyDone, injectedEmail],
+          names: [
+            oldGoal,
+            nothingNew,
+            modelDown,
+            alreadyDone,
+            injectedEmail,
+            startsJob,
+            notForPaused,
+          ],
         })
       );
       const passing = cases.map((evalCase) =>

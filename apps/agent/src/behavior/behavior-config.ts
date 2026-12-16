@@ -13,6 +13,7 @@ export interface BehaviorConfig {
   readonly endedJobInstanceDeleteDelayMillis: number;
   readonly maxRunningBackgroundJobs: number;
   readonly jobCostCapUsd: number;
+  readonly goalJobCostCapUsd: number;
   readonly jobMaxJobTurns: number;
   readonly jobTimeLimitMillis: number;
   readonly maxStubReplyRetries: number;
@@ -94,6 +95,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   endedJobInstanceDeleteDelayMillis: 60_000,
   maxRunningBackgroundJobs: 3,
   jobCostCapUsd: 0.5,
+  goalJobCostCapUsd: 0.15,
   jobMaxJobTurns: 30,
   jobTimeLimitMillis: 60 * 60 * 1000,
   maxStubReplyRetries: 2,

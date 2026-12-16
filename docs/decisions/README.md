@@ -59,3 +59,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0118: A goal of the Owner gets a Goal Plan, and one daily cost Budget covers all work that Billy starts](0118-goal-plans-and-one-self-started-budget.md)
 - [0119: Billy looks at the goals three times a day in silence, brings finished help, and backs off when the Owner ignores it](0119-quiet-looks-and-the-back-off-of-a-goal.md)
 - [0120: A short check before a Reminder adds help, or skips a Reminder that the Owner already did](0120-reminder-check.md)
+- [0121: Billy starts one small research job a day for a goal, and its answer comes in the Brief](0121-goal-job.md)

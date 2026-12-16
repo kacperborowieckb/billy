@@ -178,9 +178,10 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **`settings` with op `message_budget`.** No `sends` reads the value, with its source. `sends` changes it.
 - **Scheduled Task Budget.** `scheduledTaskDailyCostBudgetUsd` counts only the Model Task `scheduled_task`.
 - **Self-started Budget.** `selfStartedDailyCostBudgetUsd` (0.5 USD) is the one daily cap for all work that Billy starts ([decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md)). The module is `personal-agent/self-started-budget.ts`.
-  - It counts the Model Tasks `proactive`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, and `reminder_check` (`selfStartedTasks`), and each other Usage row of an Event that has one of them, such as a Web Search of the Brief. The cost of the Brief counts.
+  - It counts the Model Tasks `proactive`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `goal_job`, and `reminder_check` (`selfStartedTasks`), and each other Usage row of an Event that has one of them, such as a Web Search of the Brief. The cost of the Brief counts.
   - It does not count work that the Owner set or asked for: replies, Scheduled Tasks, watches, and Background Jobs.
   - At the Budget, a follow-up and a coaching message fold, and the Night Review, the Quiet Looks, and the [Reminder check](#reminder-check) make no more calls until the next local day. The Brief, the Check-ins, and the Reminders still arrive.
+  - A [Goal Job](goals.md#the-goal-job) starts only when its full 0.15 USD is left. After its start, the Budget does not stop it.
   - New work that Billy starts adds its Model Task to `selfStartedTasks` and reads `selfStartedBudgetToday` before each call.
 - **Owner Cost Limit.** A separate daily and monthly cap on all Turns of an Owner sits outside these Budgets ([conversation-and-turns.md](conversation-and-turns.md#owner-cost-limit)). A Scheduled Task, a Proactive Turn, or the Brief that it stops makes no model call.
 - The default values are first guesses. The Operator can change them in the Behavior Config.

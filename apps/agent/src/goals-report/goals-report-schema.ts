@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 export const selfStartedWorkKinds = [
   "quiet_looks",
+  "goal_jobs",
   "reminder_checks",
   "goal_plans",
   "briefs",

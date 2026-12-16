@@ -3,6 +3,8 @@ import { textForModel } from "../notes/recalled-note.ts";
 import type { GoalHelp } from "./goal-help.ts";
 import type { LookNews } from "./look-news.ts";
 
+export const goalIdOf = (index: number) => `g${index + 1}`;
+
 export const goalForModel = (id: string, plan: GoalPlan) => {
   const note = (text: string) =>
     textForModel({ text, trustLevel: plan.notesTrustLevel });

@@ -9,6 +9,7 @@ import {
 
 import { valueIn } from "../check-values.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
+import type { HelpCalendarEvent } from "./help-calendar-event.ts";
 import {
   goalHelpAnswers,
   goalHelpKinds,
@@ -47,6 +48,9 @@ export const goalHelps = sqliteTable(
     kind: text("kind", { enum: goalHelpKinds }).notNull(),
     text: text("text").notNull(),
     result: text("result"),
+    calendarEvent: text("calendar_event", {
+      mode: "json",
+    }).$type<HelpCalendarEvent>(),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sourceIds: text("source_ids", { mode: "json" })
       .$type<readonly string[]>()

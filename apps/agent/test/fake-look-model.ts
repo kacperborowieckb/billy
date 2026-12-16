@@ -1,6 +1,8 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { Schema } from "effect";
 
+import { researchPickMarker } from "../src/goal-job/goal-job-instructions.ts";
+import { ResearchPickRequestSchema } from "../src/goal-job/goal-job-request.ts";
 import {
   topicMarker,
   weighMarker,
@@ -19,13 +21,34 @@ export type ScriptedLookStep =
 
 const lookScript: ScriptedLookStep[] = [];
 
+const researchPickScript: ScriptedLookStep[] = [];
+
 export const scriptLook = (steps: readonly ScriptedLookStep[]) => {
   lookScript.splice(0, lookScript.length, ...steps);
 };
 
+export const scriptResearchPick = (steps: readonly ScriptedLookStep[]) => {
+  researchPickScript.splice(0, researchPickScript.length, ...steps);
+};
+
+const pickNoResearch = { answer: { goal: null, privateWords: [] } };
+
 export const pickNoGoal = { answer: { goal: null, news: [] } };
 
 type LookPrompt = MockLanguageModelV4["doGenerateCalls"][number]["prompt"];
+
+const systemTextOf = (prompt: LookPrompt) =>
+  prompt.flatMap(({ role, content }) =>
+    role === "system" ? [content] : []
+  )[0] ?? "";
+
+const isResearchPick = (prompt: LookPrompt) =>
+  systemTextOf(prompt).startsWith(researchPickMarker);
+
+const nextStepFor = (prompt: LookPrompt) =>
+  isResearchPick(prompt)
+    ? (researchPickScript.shift() ?? pickNoResearch)
+    : (lookScript.shift() ?? pickNoGoal);
 
 const usage = {
   inputTokens: { total: 120, noCache: 120, cacheRead: 0, cacheWrite: 0 },
@@ -35,8 +58,8 @@ const usage = {
 export const fakeLookModel = new MockLanguageModelV4({
   provider: "fake",
   modelId: "fake-look-model",
-  doGenerate: () => {
-    const step = lookScript.shift() ?? pickNoGoal;
+  doGenerate: ({ prompt }) => {
+    const step = nextStepFor(prompt);
     if ("error" in step) {
       return Promise.reject(new Error(step.error));
     }
@@ -71,13 +94,9 @@ export const fakeLookModel = new MockLanguageModelV4({
 
 export const resetLookModel = () => {
   lookScript.length = 0;
+  researchPickScript.length = 0;
   fakeLookModel.doGenerateCalls.length = 0;
 };
-
-const systemTextOf = (prompt: LookPrompt) =>
-  prompt.flatMap(({ role, content }) =>
-    role === "system" ? [content] : []
-  )[0] ?? "";
 
 const lastUserTextOf = (prompt: LookPrompt) =>
   prompt
@@ -100,6 +119,17 @@ const decodeWeighRequest = Schema.decodeUnknownSync(
 const decodeWorkRequest = Schema.decodeUnknownSync(
   Schema.fromJsonString(WorkRequestSchema)
 );
+
+const decodeResearchPickRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(ResearchPickRequestSchema)
+);
+
+export const researchPickRequestsOf = () =>
+  requestsOf(researchPickMarker).map((text) => decodeResearchPickRequest(text));
+
+export const lookCallsWithoutResearchPick = () =>
+  fakeLookModel.doGenerateCalls.filter(({ prompt }) => !isResearchPick(prompt))
+    .length;
 
 export const weighRequestsOf = () =>
   requestsOf(weighMarker).map((text) => decodeWeighRequest(text));

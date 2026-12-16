@@ -106,6 +106,7 @@ const verdictOf = ({ result, dropPercent }: RequestComparison) => {
 
 const workNames: Readonly<Record<SelfStartedWork, string>> = {
   quiet_looks: "Quiet Looks",
+  goal_jobs: "goal jobs",
   reminder_checks: "Reminder checks",
   goal_plans: "plans",
   briefs: "Brief",

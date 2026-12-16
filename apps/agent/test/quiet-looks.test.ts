@@ -1,4 +1,4 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { DateTime } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -6,9 +6,7 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
-import { daysLaterStatements } from "../look-steps/days-later.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { closedHelpPressNotice } from "../src/personal-agent/goal-help-press.ts";
@@ -18,33 +16,43 @@ import { settingsToolName } from "../src/settings/settings-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
-  fakeLookModel,
   lastLookPrompt,
+  lookCallsWithoutResearchPick,
   pickNoGoal,
   resetLookModel,
-  scriptLook,
   toolsOfLastLookCall,
   topicRequestsOf,
   weighRequestsOf,
   workRequestsOf,
 } from "./fake-look-model.ts";
-import type { ScriptedLookStep } from "./fake-look-model.ts";
-import {
-  fakeMcpServer,
-  fakeTelegram,
-  fakeTelegramMessageIdAt,
-  fakeWebSearch,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeMcpServer, fakeTelegram, fakeWebSearch } from "./fakes.ts";
 import {
   agentOf,
   everyStoreText,
   execute,
   keepNote,
   rowsOf,
-  tapApprove,
-  waitForReplies,
 } from "./forget-test-agent.ts";
+import {
+  brings,
+  changesGoal,
+  connectCalendar,
+  daysPass,
+  forgetsGoal,
+  goal,
+  labelsOfLast,
+  lastSent,
+  look,
+  looksOf,
+  notes,
+  otherTopic,
+  ownerWithGoal,
+  picks,
+  planRow,
+  resultsOf,
+  startGoal,
+  taps,
+} from "./goal-looks.ts";
 import {
   brief,
   briefEnds,
@@ -54,79 +62,6 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
-import {
-  pressUpdate,
-  telegramWebhook,
-  textUpdate,
-} from "./telegram-requests.ts";
-
-const goal = "run a marathon";
-
-const notes = {
-  why: "It is good for you.",
-  doneWhen: "You did it once.",
-  nextStep: "Pick a first day.",
-  billyCan: "Remind you.",
-};
-
-const startGoal = (words: string) => [
-  {
-    callTool: goalPlanToolName,
-    input: { op: "start", goal: words, ...notes },
-  },
-  { say: "Nice goal." },
-];
-
-const otherTopic = { answer: { topic: "other" } };
-
-const picks = (news: readonly string[] = ["n1"], picked = "g1") => ({
-  answer: { goal: picked, news },
-});
-
-const brings = (text: string, extra: Record<string, unknown> = {}) => ({
-  answer: {
-    outcome: "result",
-    text,
-    result: `The finished thing: ${text}`,
-    urgent: true,
-    ...extra,
-  },
-});
-
-const ownerWithGoal = async (userId: number, words = goal) => {
-  const ownerId = await ownerWithBrief(userId);
-  await says(userId, `I want to ${words}`, startGoal(words));
-  await briefEnds(ownerId);
-  return ownerId;
-};
-
-type LookRow = Record<"event_id" | "result", string>;
-
-const looksOf = (ownerId: string) =>
-  rowsOf<LookRow>(
-    ownerId,
-    "SELECT event_id, result FROM quiet_looks ORDER BY started_at, rowid"
-  );
-
-const resultsOf = async (ownerId: string) => {
-  const looks = await looksOf(ownerId);
-  return looks.map(({ result }) => result);
-};
-
-const look = async (
-  ownerId: string,
-  slot: "first" | "second" | "third",
-  steps: readonly ScriptedLookStep[] = []
-) => {
-  await briefEnds(ownerId);
-  scriptLook(steps);
-  await makeDue(ownerId, `action = 'quiet_look' AND text = '${slot}'`);
-  await fireDue(ownerId);
-  await briefEnds(ownerId);
-};
-
-const daysPass = (ownerId: string, days: number) =>
-  execute(ownerId, daysLaterStatements(days));
 
 const ignoresIt = async (ownerId: string) => {
   await daysPass(ownerId, 2);
@@ -135,62 +70,8 @@ const ignoresIt = async (ownerId: string) => {
   ]);
 };
 
-const changesGoal = (ownerId: string) =>
-  execute(ownerId, ["UPDATE goal_plans SET version = version + 1"]);
-
-const lastSent = () => {
-  const index = fakeTelegram.sent.length - 1;
-  const body = fakeTelegram.sent[index]?.body;
-  return {
-    text: body?.text ?? "",
-    buttons: body?.reply_markup?.inline_keyboard.flat() ?? [],
-    messageId: fakeTelegramMessageIdAt(index),
-  };
-};
-
-const labelsOfLast = () => lastSent().buttons.map(({ text }) => text);
-
-const taps = async (
-  userId: number,
-  ownerId: string,
-  {
-    label,
-    on = lastSent(),
-  }: { label: string; on?: ReturnType<typeof lastSent> }
-) => {
-  const { buttons, messageId } = on;
-  const button = buttons.find(({ text }) => text.startsWith(label));
-  await telegramWebhook(
-    pressUpdate({
-      fromUserId: userId,
-      messageId,
-      data: button?.callback_data ?? "",
-    })
-  );
-  await briefEnds(ownerId);
-};
-
-const planRow = async (ownerId: string) => {
-  const [plan] = await rowsOf<{
-    goal_plan_id: string;
-    state: string;
-    web_search: string | null;
-    next_step: string;
-  }>(
-    ownerId,
-    "SELECT goal_plan_id, state, web_search, next_step FROM goal_plans"
-  );
-  return plan;
-};
-
 const lookCosts = (ownerId: string) =>
   rowsOf(ownerId, "SELECT event_id FROM model_usage WHERE task = 'quiet_look'");
-
-const connectCalendar = (ownerId: string) =>
-  env.MCP_HUB.getByName(ownerId).addConnection(
-    calendarCatalogEntry.catalogId,
-    defaultBehaviorConfig.mcpConnectTimeoutMillis
-  );
 
 const inDays = (days: number) =>
   DateTime.formatIso(DateTime.add(DateTime.nowUnsafe(), { days })).slice(0, 10);
@@ -211,7 +92,7 @@ const calendarHolds = (
       : answerCalendarTool(name, args, params)
   );
 
-const calls = () => fakeLookModel.doGenerateCalls.length;
+const calls = lookCallsWithoutResearchPick;
 
 useFakeClock();
 
@@ -256,7 +137,7 @@ describe("the three Quiet Looks of a day", { timeout: 60_000 }, () => {
     expect(await resultsOf(ownerId)).toEqual(["silent", "nothing_new"]);
     expect(calls()).toBe(1);
     expect(fakeTelegram.sent).toHaveLength(sent);
-    expect(await lookCosts(ownerId)).toHaveLength(1);
+    expect(await lookCosts(ownerId)).toHaveLength(2);
   });
 
   it("stay three when an alarm comes late or again", async () => {
@@ -811,33 +692,7 @@ describe("a Forget of a goal", { timeout: 60_000 }, () => {
     const text = "your marathon shoes are picked";
     await look(ownerId, "first", [picks(), otherTopic, brings(text)]);
     await taps(userId, ownerId, { label: "Show me" });
-    const plan = await planRow(ownerId);
-    const goalPlanId = plan?.goal_plan_id ?? "";
-
-    const sent = fakeTelegram.sent.length;
-    scriptModel([
-      {
-        callTool: forgetPreviewToolName,
-        input: { noteIds: [], profileEntryIds: [], goalPlanIds: [goalPlanId] },
-      },
-      { say: "Tap Approve to delete it." },
-    ]);
-    await telegramWebhook(
-      textUpdate({ fromUserId: userId, text: "Forget it" })
-    );
-    await waitForReplies(sent + 2);
-    const [approval] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
-    );
-    await tapApprove(userId, {
-      pendingApprovalId: approval?.pending_approval_id ?? "",
-      messageId: Number(approval?.channel_message_id),
-    });
-    await briefEnds(ownerId);
+    const { goalPlanId } = await forgetsGoal(userId, ownerId);
 
     const stored = await everyStoreText(ownerId);
     expect(

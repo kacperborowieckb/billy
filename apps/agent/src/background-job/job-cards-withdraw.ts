@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { editApprovalMessage } from "../personal-agent/approval-message-edit.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
-import { jobTurnEventIdsUpTo } from "./running-jobs.ts";
+import { jobTurnEventIdsUpTo } from "./job-turn-event-id.ts";
 
 type EndedJob = Pick<BackgroundJob, "jobId" | "stepsDone">;
 

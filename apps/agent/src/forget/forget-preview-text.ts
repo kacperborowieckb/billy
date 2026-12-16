@@ -44,7 +44,8 @@ export interface PreviewTexts {
 export const forgetStaysLines = [
   ...channelChats.map(({ forgetStaysLine }) => forgetStaysLine),
   "- Data at a connected service, for example a Notion page or a Calendar event that I wrote earlier. A removal there is a separate step.",
-  "- Logs of the model provider, of the search provider, and of the websites of the pages that I read.",
+  "- Logs of the model provider, and of the websites of the pages that I read.",
+  "- The web searches that I made. The search provider keeps them.",
   "- Copies that hold no id, for example a paraphrase of a deleted Note in another Note, or your own words in a later message.",
 ] as const;
 
@@ -147,7 +148,7 @@ const previewWith = (
     ...(scope.goalPlanIds.length === 0
       ? []
       : [
-          `- ${countOf(scope.goalPlanIds.length, "goal plan", "goal plans")}: ${quotedTitles(goals, titleCharacters)}, with my notes and links.`,
+          `- ${countOf(scope.goalPlanIds.length, "goal plan", "goal plans")}: ${quotedTitles(goals, titleCharacters)}, with my notes, research, and links.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []

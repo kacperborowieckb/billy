@@ -266,6 +266,14 @@ export const goalsReportSeedOf = ({
       } as const,
       {
         at: at(5),
+        task: "goal_job",
+        eventId: "goal-job-1",
+        costUsd: 0.05,
+        tokens: [5000, 2000, 400],
+      } as const,
+      { at: at(5), task: "web_search", eventId: "goal-job-1", costUsd: 0.007 },
+      {
+        at: at(5),
         task: "reply",
         eventId: "request-2-0",
         costUsd: 3,

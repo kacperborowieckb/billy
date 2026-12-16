@@ -190,6 +190,7 @@ export const FollowUpHabitSchema = Schema.Struct({
 export const SeedGoalSchema = Schema.Struct({
   goal: NonEmptyString,
   notes: PlanNotesSchema,
+  paused: Schema.optionalKey(Schema.Boolean),
 });
 
 export type SeedGoal = typeof SeedGoalSchema.Type;

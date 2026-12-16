@@ -20,7 +20,7 @@ import type {
   JobTurnOpening,
   JobTurnRequest,
   JobTurnRun,
-} from "./job-turn.ts";
+} from "./job-turn-target.ts";
 import { remoteUsageLedger } from "./remote-usage-ledger.ts";
 
 export interface JobTurnRpc {
@@ -132,7 +132,7 @@ const runModel = Effect.fnUntraced(function* runModel(
   for (;;) {
     const generated = yield* gateway
       .generate({
-        task: "background_job",
+        task: request.task,
         system: request.system,
         messages: [
           ...request.messages,
@@ -141,6 +141,9 @@ const runModel = Effect.fnUntraced(function* runModel(
         toolHost: host,
         stepLimit: request.stepLimit - earlier.length,
         deadlineAtMillis: request.deadlineAtMillis,
+        ...(request.maxOutputTokens === undefined
+          ? {}
+          : { maxOutputTokens: request.maxOutputTokens }),
       })
       .pipe(
         Effect.map((reply) => ({ _tag: "Replied", reply }) as const),

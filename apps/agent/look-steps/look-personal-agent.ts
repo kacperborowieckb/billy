@@ -1,16 +1,19 @@
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Layer } from "effect";
 
 import { ownerZone } from "../eval/owner-clock.ts";
 import { moveQuietHoursAwayFromNow } from "../eval/quiet-hours-away.ts";
+import type { JobStatus } from "../src/background-job/background-job-values.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import {
   PersonalAgent,
   personalAgentFor,
 } from "../src/personal-agent/personal-agent.ts";
+import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
 import type { QuietLookResult } from "../src/quiet-look/quiet-look-values.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { daysLaterStatements } from "./days-later.ts";
 import { lookCatalogFor } from "./look-mcp-hub.ts";
+import { lookPageReader } from "./look-page-reader.ts";
 
 const controlEventId = "look-step";
 const pollMillis = 50;
@@ -28,8 +31,13 @@ const dueLook = Effect.gen(function* dueLookEffect() {
   return schedule.scheduleId;
 });
 
+const lookTurnServices = (env: Env, ownerId: OwnerId) =>
+  Layer.mergeAll(liveTurnServices(env, ownerId), lookPageReader);
+
 export class LookPersonalAgent extends PersonalAgent {
   protected override readonly mcpCatalog = lookCatalogFor(this.env);
+
+  protected override readonly turnServices = lookTurnServices;
 
   async lookAfter(daysLater: number) {
     for (const statement of daysLaterStatements(daysLater)) {
@@ -38,13 +46,15 @@ export class LookPersonalAgent extends PersonalAgent {
     const usageBefore = this.lookUsageRows();
     const looksBefore = this.looks().length;
     const scheduleId = await this.runtime.runPromise(dueLook);
-    while (this.stillRuns(scheduleId)) {
+    const jobsBefore = this.goalJobs().length;
+    while (this.stillRuns(scheduleId) || this.goalJobRuns()) {
       // oxlint-disable-next-line no-await-in-loop
       await scheduler.wait(pollMillis);
     }
     return {
       result: this.looks().slice(looksBefore).at(-1)?.result ?? null,
       usageRows: this.lookUsageRows() - usageBefore,
+      goalJob: this.goalJobs().slice(jobsBefore).at(-1) ?? null,
     };
   }
 
@@ -57,6 +67,18 @@ export class LookPersonalAgent extends PersonalAgent {
         )
         .toArray().length > 0
     );
+  }
+
+  private goalJobs() {
+    return this.ctx.storage.sql
+      .exec<{ status: JobStatus; usageRows: number; costUsd: number }>(
+        "SELECT status, (SELECT count(*) FROM model_usage WHERE instr(event_id, job_id) = 1) AS usageRows, (SELECT coalesce(sum(cost_usd), 0) FROM model_usage WHERE instr(event_id, job_id) = 1) AS costUsd FROM background_jobs WHERE origin = 'goal_plan' ORDER BY started_at"
+      )
+      .toArray();
+  }
+
+  private goalJobRuns() {
+    return this.goalJobs().some(({ status }) => status === "running");
   }
 
   private looks() {
