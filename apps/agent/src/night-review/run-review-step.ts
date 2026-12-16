@@ -7,7 +7,9 @@ import { burstWaitOf } from "../personal-agent/burst-wait.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { unlessBurstBecomesDue } from "../personal-agent/owner-goes-first.ts";
+import { selfStartedBudgetToday } from "../personal-agent/self-started-budget.ts";
 import { NightReviewStore } from "./night-review-store.ts";
+import type { StepState } from "./night-review-store.ts";
 import type { NightReviewStepName } from "./night-review-values.ts";
 import type { NightReviewRun, ReviewBatch, ReviewStep } from "./review-step.ts";
 import { StepEndedEarly } from "./step-ended-early.ts";
@@ -27,6 +29,9 @@ const answerOf = Effect.fnUntraced(function* answerOf(
   const burstIsDue = inbox.burstIsDue(burstWaitOf(behavior));
   if ((yield* reachedCostLimit(behavior)) !== undefined) {
     return yield* new StepEndedEarly({ result: "cost_limit" });
+  }
+  if ((yield* selfStartedBudgetToday(behavior)).isReached) {
+    return yield* new StepEndedEarly({ result: "cost_budget" });
   }
   if (yield* burstIsDue) {
     return yield* new StepEndedEarly({ result: "stopped" });
@@ -123,6 +128,28 @@ const orWhenFailed =
       )
     );
 
+const nextBatchOf = Effect.fnUntraced(function* nextBatchOf<
+  ReadError,
+  ReadServices,
+  ApplyError,
+  ApplyServices,
+>(
+  run: NightReviewRun,
+  step: ReviewStep<ReadError, ReadServices, ApplyError, ApplyServices>,
+  { cursor, failedInputEnd }: Pick<StepState, "cursor" | "failedInputEnd">
+) {
+  const batch = yield* step.nextBatch(run, {
+    cursor,
+    through: failedInputEnd,
+  });
+  if (Option.isSome(batch) || failedInputEnd === undefined) {
+    return batch;
+  }
+  const store = yield* NightReviewStore;
+  yield* store.clearFailedInput(step.name);
+  return yield* step.nextBatch(run, { cursor, through: undefined });
+});
+
 export const runReviewStep = Effect.fnUntraced(function* runReviewStep<
   ReadError,
   ReadServices,
@@ -145,10 +172,7 @@ export const runReviewStep = Effect.fnUntraced(function* runReviewStep<
       .pipe(Effect.as(outcome));
   };
   const reviewNextBatch = Effect.gen(function* reviewNextBatchEffect() {
-    const batch = yield* step.nextBatch(run, {
-      cursor: state.cursor,
-      through: state.failedInputEnd,
-    });
+    const batch = yield* nextBatchOf(run, step, state);
     if (Option.isNone(batch)) {
       return yield* endWithNoBatch("no_input");
     }

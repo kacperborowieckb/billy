@@ -6,6 +6,12 @@ import { briefCoachingFor } from "../coaching/coaching-plan.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { briefCoachingSection } from "../coaching/coaching-words.ts";
 import {
+  briefGoalsSection,
+  noBriefGoals,
+  planGoalsForBrief,
+} from "../goal-plan/brief-goals.ts";
+import type { BriefGoals } from "../goal-plan/brief-goals.ts";
+import {
   briefClosesSection,
   planClosesForBrief,
 } from "../night-review/brief-closes.ts";
@@ -44,7 +50,7 @@ import {
   proactiveInstructions,
   proactiveSection,
 } from "./proactive-section.ts";
-import { costSpentTodayUsd } from "./scheduled-task-budget.ts";
+import { selfStartedBudgetToday } from "./self-started-budget.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
@@ -61,6 +67,7 @@ interface ProactivePreparationInput {
   readonly followUpTopic: OnboardingTopic | undefined;
   readonly isBrief: boolean;
   readonly closeCount: number;
+  readonly goals: BriefGoals;
 }
 
 const briefCoaching = Effect.fnUntraced(function* briefCoaching(
@@ -81,10 +88,14 @@ const briefCoaching = Effect.fnUntraced(function* briefCoaching(
 
 const briefQuestionSection = Effect.fnUntraced(function* briefQuestionSection(
   followUpTopic: OnboardingTopic | undefined,
+  { asksIfReached }: BriefGoals,
   eventId: string
 ) {
   if (followUpTopic !== undefined) {
     return onboardingBriefSection(followUpTopic);
+  }
+  if (asksIfReached) {
+    return [];
   }
   const questions = yield* ProfileQuestions;
   return profileQuestionSection(yield* questions.planForBrief(eventId));
@@ -97,6 +108,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   followUpTopic,
   isBrief,
   closeCount,
+  goals,
 }: ProactivePreparationInput) {
   const { notes, preferences, journal } = yield* agentToolServices;
   const proactiveMessages = yield* ProactiveMessages;
@@ -133,9 +145,10 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   return {
     situation: [
       ...(isBrief
-        ? yield* briefQuestionSection(followUpTopic, event.eventId)
+        ? yield* briefQuestionSection(followUpTopic, goals, event.eventId)
         : []),
       ...briefClosesSection(closeCount),
+      ...briefGoalsSection(goals),
       proactiveSection(
         inReach.filter((note) => plannedIds.includes(note.noteId)),
         timeZone,
@@ -275,8 +288,13 @@ export const runProactiveMessage = Effect.fnUntraced(
     const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
     const isBrief = Option.contains(briefId, schedule.scheduleId);
     const closeCount = isBrief ? yield* planClosesForBrief(event.eventId) : 0;
+    const goals = isBrief
+      ? yield* planGoalsForBrief(event.eventId, {
+          hasAnotherQuestion: followUpTopic !== undefined,
+        })
+      : noBriefGoals;
     const leadPrompt = isBrief ? briefPrompt : action.prompt;
-    const costSpentBeforeUsd = yield* costSpentTodayUsd("proactive", behavior);
+    const budget = yield* selfStartedBudgetToday(behavior);
 
     const result = yield* runModelTurn({
       ownerId,
@@ -307,13 +325,14 @@ export const runProactiveMessage = Effect.fnUntraced(
           followUpTopic,
           isBrief,
           closeCount,
+          goals,
         }),
         tracesSendFailure: true,
         traceOf: (model) =>
           proactiveTraceOf({
             event,
-            dailyCostBudgetUsd: behavior.proactiveDailyCostBudgetUsd,
-            costSpentBeforeUsd,
+            dailyCostBudgetUsd: budget.budgetUsd,
+            costSpentBeforeUsd: budget.spentUsd,
             ...model,
           }),
       },

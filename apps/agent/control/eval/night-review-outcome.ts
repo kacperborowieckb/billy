@@ -5,6 +5,7 @@ import type { CheckOutcome } from "./check-outcome.ts";
 const unfinishedResults: ReadonlySet<NightReviewResult> = new Set([
   "failed",
   "stopped",
+  "cost_budget",
   "cost_limit",
 ]);
 

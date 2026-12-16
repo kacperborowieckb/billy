@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { isPinnedStoredTool } from "../mcp/mcp-stored-pin.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
@@ -50,6 +51,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     profile: yield* Profile,
     routines: yield* Routines,
     followUpHabits: yield* FollowUpHabits,
+    goalPlans: yield* GoalPlans,
   };
   const validOf = (recorded: readonly RecordedUndo[]) =>
     Effect.all(

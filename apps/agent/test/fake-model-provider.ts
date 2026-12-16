@@ -5,6 +5,7 @@ import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import { fakeJobModel } from "./fake-job-model.ts";
 import {
   fakeExtractorModel,
+  fakeGoalReviewModel,
   fakeMemoryReviewModel,
   fakeModel,
   fakeOutcomeReviewModel,
@@ -26,6 +27,9 @@ const fakeModelFor = (task: ModelTask) => {
   }
   if (task === "memory_review") {
     return fakeMemoryReviewModel;
+  }
+  if (task === "goal_planning") {
+    return fakeGoalReviewModel;
   }
   if (task === "outcome_review") {
     return fakeOutcomeReviewModel;

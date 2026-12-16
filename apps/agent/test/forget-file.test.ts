@@ -101,6 +101,7 @@ const planFor = async (ownerId: string, noteIds: string[], fileIds: string[]) =>
             routineIds: [],
             fileIds,
             triggerIds: [],
+            goalPlanIds: [],
             turnEventId: "turn-preview",
             toolCallId: "call",
             trustLevel: "owner",

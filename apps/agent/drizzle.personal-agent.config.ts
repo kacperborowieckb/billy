@@ -30,6 +30,7 @@ export default defineConfig({
     "./src/trigger/trigger-schema.ts",
     "./src/stored-script/stored-script-schema.ts",
     "./src/night-review/night-review-schema.ts",
+    "./src/goal-plan/goal-plan-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

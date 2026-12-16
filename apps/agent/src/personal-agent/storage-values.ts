@@ -150,9 +150,17 @@ export const modelTasks = [
   "style_writer",
   "memory_review",
   "outcome_review",
+  "goal_planning",
   "background_job",
   "trigger",
 ] as const;
+
+export const selfStartedTasks = [
+  "proactive",
+  "memory_review",
+  "outcome_review",
+  "goal_planning",
+] as const satisfies readonly (typeof modelTasks)[number][];
 
 export const toolCostTasks = [
   "script_run",

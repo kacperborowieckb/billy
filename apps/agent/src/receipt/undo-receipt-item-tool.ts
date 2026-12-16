@@ -244,6 +244,9 @@ const runLocalInverse = (
     case "RestoreRoutine": {
       return services.routines.restoreIfUnchanged({ ...inverse, eventId });
     }
+    case "RestoreGoalPlan": {
+      return services.goalPlans.restoreIfUnchanged({ ...inverse, eventId });
+    }
     case "RestoreCoaching": {
       return restoreCoaching(services, inverse, eventId);
     }

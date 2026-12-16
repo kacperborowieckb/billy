@@ -175,6 +175,9 @@ const labelOfInverse = (
     case "RestoreRoutine": {
       return Effect.succeed(targetTitle(inverse.earlier.name));
     }
+    case "RestoreGoalPlan": {
+      return Effect.succeed(targetTitle(inverse.earlier.goal));
+    }
     case "RestoreStyleRules": {
       return services.profile.read.pipe(
         Effect.map((entries) => {

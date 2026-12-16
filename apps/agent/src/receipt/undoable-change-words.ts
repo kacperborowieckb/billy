@@ -15,6 +15,8 @@ export const undoableChangeWords = {
   ReopenOpenLoop: "a closed Open Loop",
   DeleteRoutine: "a new Routine",
   RestoreRoutine: "a changed, paused, held, or resumed Routine",
+  RestoreGoalPlan:
+    "a new, changed, paused, continued, or ended Goal Plan of a chat",
   RestoreEntries: "a log, correction, delete, or confirm of a Routine entry",
   RestoreCoaching: "a coaching change",
   RestoreProfileEntry: "a Profile fact",

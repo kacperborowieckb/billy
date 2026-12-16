@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { GoalPlanContentSchema } from "../goal-plan/goal-plan.ts";
 import {
   followUpGroups,
   followUpHabitKinds,
@@ -133,6 +134,11 @@ export const UndoInverseSchema = Schema.Union([
       trackerVersion: Schema.Int,
     }),
     timeZone: Schema.String,
+  }),
+  Schema.TaggedStruct("RestoreGoalPlan", {
+    goalPlanId: Schema.String,
+    version: Schema.Int,
+    earlier: GoalPlanContentSchema,
   }),
   Schema.TaggedStruct("ReverseServiceChange", {
     catalogId: Schema.String,

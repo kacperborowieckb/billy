@@ -1,4 +1,5 @@
 import { directoryTables } from "./directory-tables.ts";
+import { goalPlanTables } from "./goal-plan-tables.ts";
 import { keyPrefixEntries } from "./key-prefix-entries.ts";
 import { mcpHubTables } from "./mcp-hub-tables.ts";
 import { nightReviewTables } from "./night-review-tables.ts";
@@ -17,6 +18,7 @@ export const storageManifest: readonly StorageEntry[] = [
   ...triggerTables,
   ...storedScriptTables,
   ...nightReviewTables,
+  ...goalPlanTables,
   ...mcpHubTables,
   ...directoryTables,
   ...keyPrefixEntries,

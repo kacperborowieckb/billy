@@ -1,7 +1,11 @@
 import type { Effect } from "effect";
 
 import type { DecidingArguments } from "../approval/deciding-values.ts";
-import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
+import type {
+  GateDecision,
+  GatedTool,
+  RunOfOwnerValues,
+} from "../approval/tool-gate.ts";
 import { inputCheckOf } from "./input-check.ts";
 import type { InputCheck } from "./input-check.ts";
 import type { OwnerApproval } from "./tool-call.ts";
@@ -9,7 +13,8 @@ import type { OwnerApproval } from "./tool-call.ts";
 export interface InputOwnerValuesNeeded<Input> {
   readonly isInput: (value: unknown) => value is Input;
   readonly of: (
-    input: Input
+    input: Input,
+    run: RunOfOwnerValues
   ) => Effect.Effect<DecidingArguments, unknown> | undefined;
 }
 
@@ -17,9 +22,9 @@ export const ownerValuesNeededCheckOf =
   <Input>(
     needed: InputOwnerValuesNeeded<Input> | undefined
   ): GatedTool["ownerValuesNeededOf"] =>
-  (input) =>
+  (input, run) =>
     needed !== undefined && needed.isInput(input)
-      ? needed.of(input)
+      ? needed.of(input, run)
       : undefined;
 
 export const ownerWordsOfDecision = (decision: GateDecision) =>

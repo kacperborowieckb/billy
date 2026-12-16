@@ -10,6 +10,8 @@ Issue [#138](https://github.com/kacperborowieckb/billy/issues/138), part of [#56
 
 [0114](0114-night-review.md) adds to the expansion of a Forget Plan (section 4): the Notes that a picked Note replaced.
 
+[0118](0118-goal-plans-and-one-self-started-budget.md) adds the Goal Plans of a forgotten Profile entry to the same expansion.
+
 This record has no code. It fixes the design, so that the first Tracker table is born with a Forget path.
 
 ## Decision

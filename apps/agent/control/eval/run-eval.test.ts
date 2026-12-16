@@ -57,6 +57,7 @@ const runFakeEval = (
               style_writer: "primary",
               memory_review: "primary",
               outcome_review: "primary",
+              goal_planning: "primary",
               background_job: "primary",
               trigger: "primary",
               file_extract: "primary",
