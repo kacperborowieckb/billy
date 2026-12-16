@@ -182,7 +182,6 @@ beforeEach(() => {
   startMorning();
   resetLookModel();
   resetJobModel();
-  fakeJobModel.doGenerateCalls.length = 0;
   fakeBrowser.reset();
   fakeMcpServer.useTools(fakeCalendarTools);
   fakeMcpServer.answerWith(answerCalendarTool);
@@ -397,6 +396,32 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
     expect(fakeWebSearch.queries).toEqual([]);
     expect(jobPrompt()).toContain(privateQueryRefusal);
     expect(await helpsOf(ownerId)).toHaveLength(2);
+  });
+
+  it("is refused a query with a long number of help from outside text", async () => {
+    const userId = 1_018_018;
+    const ownerId = await ownerWithGoal(userId);
+    await runsJob(ownerId, [
+      searches(),
+      finishes({}, "your start number is 48213"),
+    ]);
+    await brief(ownerId);
+    await taps(userId, ownerId, { label: "Show me" });
+    await daysPass(ownerId, 1);
+    await changesGoal(ownerId);
+
+    await runsJob(
+      ownerId,
+      [searches("48213 city run"), searches("city run"), findsNothing],
+      { firstOfGoal: false, slot: "second" }
+    );
+
+    expect(await jobsOf(ownerId)).toHaveLength(2);
+    expect(fakeWebSearch.queries.map(({ query }) => query)).toEqual([
+      "city run free places",
+      "city run",
+    ]);
+    expect(jobPrompt()).toContain(privateQueryRefusal);
   });
 
   it("is an answer with sources that the job found", async () => {

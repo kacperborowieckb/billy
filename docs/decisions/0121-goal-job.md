@@ -83,7 +83,7 @@ A Goal Job is a Background Job that Billy starts for an active Goal Plan, with n
 
 ## Known limits
 
-- **What code cannot see in a query.** A name of a person that the choice call did not mark as private, a private word in another grammatical form (such as a Polish case), and a detail that points to a person only together with others. The instructions forbid them, and code cannot prove it.
+- **What code cannot see in a query.** A name of a person that the choice call did not mark as private, a private word in another grammatical form (such as a Polish case), a detail that points to a person only together with others, and a name that is only in earlier help from outside text, because the choice call does not see that text. The instructions forbid them, and code cannot prove it.
 - **How far one step can pass the $0.15.** Code estimates the tokens from the bytes (2.4 bytes for each token). Text with more tokens, such as long tables of numbers, can cost more. At 2 bytes for each token, the last call can pass the limit by at most about $0.024. A model call that a restart cut can be paid and not counted.
 - **The cap of the day.** The job reserves no money. When a look, a Reminder check, or the Brief runs at the same time as the job, the day can end above $0.50 by the part of the $0.15 that they used.
 - A read page is data of the page owner. The search provider keeps the searches, and a Forget in Billy cannot delete them. The Forget preview says so.

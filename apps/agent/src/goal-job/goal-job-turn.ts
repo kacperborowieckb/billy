@@ -186,7 +186,10 @@ const continueGoalJob = Effect.fnUntraced(function* continueGoalJob(
             eventId,
             stepNumber,
             trust,
-            known: { privateWords: work.privateWords, knownText: work.request },
+            known: {
+              privateWords: work.privateWords,
+              knownText: [work.request, ...work.hiddenHelp].join("\n"),
+            },
             deadlineAtMillis: turn.deadlineAtMillis,
             bytesLeftFor: (toolName) =>
               bytesLeftFor(

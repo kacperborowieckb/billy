@@ -130,7 +130,7 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 - **Three tools.** `search_web`, `read_page`, and `finish_goal_job`. Code refuses each other call, with no card.
 - **What it knows.** The goal, its notes, the earlier help of the goal, and the time. It does not get the Profile, the Notes, or a Connection.
-- **Queries.** Code refuses a query with an email address, a phone number, a private word of the goal or of its earlier help, or a long number from the input (`goal-job/private-query-words.ts`). Code cannot see a name that the choice call did not mark, or a marked name in another grammatical form. Only the instructions cover these.
+- **Queries.** Code refuses a query with an email address, a phone number, a private word of the goal or of its earlier help, or a long number from the input (`goal-job/private-query-words.ts`). Code cannot see a name that the choice call did not mark, a marked name in another grammatical form, or a name that is only in earlier help from outside text. Only the instructions cover these.
 - **Pages are data.** Text on a page starts no job, changes no plan, and gives no permission.
 
 ### The money
