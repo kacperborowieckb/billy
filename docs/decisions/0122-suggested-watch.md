@@ -58,7 +58,7 @@ A Forget of the goal deletes the suggestion and the watch that came from it. The
 
 - [0109](0109-trigger.md) section 4: "Only the Owner message Turn can set up" gets this one exception, and the tap is on the Brief and not on an Approval card. Each change of a watch still needs the Owner's words and a card.
 - [0121](0121-goal-job.md) sections 2 and 5: the job still has three tools. Its end can also leave one suggestion.
-- [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md): Goal Help gets the kind `watch`.
+- [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md): Goal Help gets the kind `watch`. One message can now bring an answer and a suggestion, so the back-off counts messages and not pieces of help.
 
 ## Why
 

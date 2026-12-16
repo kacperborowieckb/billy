@@ -239,7 +239,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
   2. `muted`: a `ProactiveMuteChanged` entry with the change `muted`.
   3. `replied`: else.
 - Accepted silence records the Outcome in the transaction of the silence.
-- A tap on a Proposal of a Proactive Message also records an Outcome, and an Approve can change `replied` to `acted` ([proposals.md](proposals.md)). A tap under a Goal Help does the same: Show me and Yes are `acted`, and Not now and No are `replied`.
+- A tap on a Proposal of a Proactive Message also records an Outcome, and an Approve can change `replied` to `acted` ([proposals.md](proposals.md)). A tap under a Goal Help does the same: Show me, Yes, and Start are `acted`, and Not now and No are `replied`.
 - **`ignored`.** The alarm is armed one millisecond after the earliest window end of a sent message with no Outcome and no connected message. When the alarm runs, code records `ignored` for each such message whose window ended, before the due Schedules fire, with no model call.
 - **Once.** An update that needs `outcome IS NULL` (or an Outcome that the rule replaces) and the `ProactiveMessageOutcome` Journal Entry are in one transaction. So a second alarm run, a recovery, or a repeat writes nothing.
 - **Recovery.** Code settles a connected Event that left the Inbox with no Outcome at the start of each Turn run and when the alarm runs. While one exists, the alarm stays armed: at once when the Event left the Inbox, and one minute ahead while it is pending.

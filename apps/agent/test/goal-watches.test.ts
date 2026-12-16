@@ -23,6 +23,7 @@ import {
   reads,
   runsJob,
   searches,
+  statusesOf,
 } from "./goal-job-flow.ts";
 import {
   daysPass,
@@ -285,6 +286,29 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     ]);
   });
 });
+
+describe(
+  "an ignored Brief with an answer and a suggestion",
+  {
+    timeout: 60_000,
+  },
+  () => {
+    it("counts as one ignored message, so the goal is not quiet yet", async () => {
+      const ownerId = await ownerWithGoal(1_019_007);
+      await suggestedInBrief(ownerId);
+
+      await laterJobSuggests(ownerId, { days: 2 });
+
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT outcome FROM goal_helps WHERE outcome IS NOT NULL"
+        )
+      ).toEqual([{ outcome: "ignored" }, { outcome: "ignored" }]);
+      expect(await statusesOf(ownerId)).toEqual(["done", "done"]);
+    });
+  }
+);
 
 describe("no watch is suggested", { timeout: 60_000 }, () => {
   it.each([

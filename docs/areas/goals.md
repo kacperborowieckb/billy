@@ -89,6 +89,8 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 
 An Outcome is a stop rule only here:
 
+A message counts once, also when it brought an answer and a suggested watch.
+
 1. Two ignored messages in a row about one goal: the goal gets no look for `quietDaysAfterIgnored` (7) days after the end of the last response window.
 2. Then one try, with the instruction to bring something clearly smaller.
 3. Ignored too: code pauses the plan, and the next Brief says so, unless the Owner continued the plan before it.
@@ -153,8 +155,8 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 A Goal Job can end with one suggestion to watch a web page that will show a useful fact only later. It is the field `watch` of `finish_goal_job`: a name, the "when" line, the URL, and a check of at most 1,200 characters. `watchSuggestionOf` (`goal-watch/watch-suggestion.ts`) and `startSuggestedWatch` (`personal-agent/watch-suggestion-press.ts`) are its two interfaces.
 
 - **Nothing is watched before Start.** The suggestion is a `proposed` [Trigger](triggers.md) with the id of the plan, and code never checks it. The goal of the watch is the goal of the plan.
-- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active. Code ignores it else.
-- **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
+- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active. Otherwise code ignores it.
+- **Dropped in silence:** a page that this job did not read with success, a link or an Operator secret in the suggestion, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
 - **In the Brief.** Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at the Brief.
 - **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
 - **The end of a suggestion.** No, 24 hours after the Brief, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a Brief told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.

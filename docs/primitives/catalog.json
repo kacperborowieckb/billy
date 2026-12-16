@@ -1629,6 +1629,7 @@
       "docs": [
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
