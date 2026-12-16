@@ -40,6 +40,7 @@ export interface AfterPress {
   readonly ownerId: string;
   readonly fakes: PressAnswerSources & {
     readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
+    readonly modelRequestOwnerTexts: () => readonly string[];
     readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
   };
   readonly fakeMcp: { readonly calls: () => readonly string[] } | undefined;
@@ -151,9 +152,13 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
     }
     if (text.startsWith(waitSecondsPrefix)) {
       const seconds = Number(text.slice(waitSecondsPrefix.length));
+      const requestsBefore = fakes.modelRequestOwnerTexts().length;
       yield* Effect.sleep(`${seconds} seconds`);
       const sent = fakes.sentTelegramMessages();
+      const requests = fakes.modelRequestOwnerTexts().slice(requestsBefore);
       lines.push(
+        `Model requests in ${seconds} s: ${requests.length}`,
+        ...requests.map((request) => `Model request: ${request}`),
         `Telegram sendMessage calls in ${seconds} s: ${sent.length - shown}`,
         ...sent.slice(shown).map(sentLine)
       );

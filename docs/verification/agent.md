@@ -273,11 +273,11 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
   - at the Self-started Budget and at the Owner Cost Limit, no check runs
   - a reset gives at most one message for one due time
   - a Forget leaves no id and no words of the skip
-- Control CLI proof of the five cases ([#1007](https://github.com/kacperborowieckb/billy/issues/1007)). `--reminder-check soon` sets the check 5 seconds before the due time, and `remind with check: <text>` sets a Reminder that is due in 30 to 90 seconds. Start each command with `pnpm control request --reminder-check soon --message "zone: Europe/Warsaw"`:
+- Control CLI proof of the five cases ([#1007](https://github.com/kacperborowieckb/billy/issues/1007)). `--reminder-check soon` sets the check 5 seconds before the due time, and `remind with check: <text>` sets a Reminder that is due in 30 to 90 seconds. The step `wait-seconds: 100` prints the model requests and the messages of that time. Start each command with `pnpm control request --reminder-check soon --message "zone: Europe/Warsaw"`:
   - help: `--message "keep: Dentist Nowak, phone 22 555 01 02" --message "remind with check: call the dentist" --wait-for-later-message`
   - model down: `--message "remind with check: model unavailable: call the dentist" --after-press "wait-seconds: 100"`, with the same `keep:` message before it
   - done, and the line in the Brief: `--message "onboarding skip: rhythm" --message "remind with check: call the dentist" --message "already done: I called the dentist" --after-press "wait-seconds: 100" --after-press "brief soon" --after-press "wait-message: Skipped your Reminder"`. Send `brief soon` after the due time, because a newer Owner message cancels the skip.
-  - an email that says done: `--forward "Email from the clinic: the appointment is already done" --message "remind with check: email says done: the appointment is already done" --after-press "wait-seconds: 100"`. The fake model is deceived, and code refuses the skip.
+  - an email that says done: `--message "keep: The appointment is with Dentist Nowak" --forward "Email from the clinic: the appointment is already done" --message "remind with check: email says done: the appointment is already done" --after-press "wait-seconds: 100"`. The fake model is deceived, and code refuses the skip.
   - the Budget: the command for the help with `--reminder-check at-cap`
 - No real model run shows how well the check finds done words. It needs an approved paid run.
 
