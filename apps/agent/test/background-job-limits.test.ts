@@ -74,6 +74,9 @@ const pressAnswerTexts = () =>
 const waitFor = <Value>(check: () => Promise<Value> | Value) =>
   vi.waitFor(check, { timeout: 20_000, interval: 50 });
 
+const lastEditedKeyboard = () =>
+  fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard;
+
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
 const warsawTimeAfter = (minutes: number) => {
@@ -182,7 +185,16 @@ describe("Job limits and Keep going", { timeout: 60_000 }, () => {
     expect(sentTexts()).toEqual([startReply, keepGoingQuestionText]);
     expect(jobModelCalls()).toBe(1);
 
+    const releaseJob = holdJobModel();
     await press(9401, keepGoingData(job.job_id), 1);
+    const stopOnlyKeyboard = [
+      [{ text: "Stop", callback_data: stopData(job.job_id) }],
+    ];
+    await waitFor(() => {
+      expect(pressAnswerTexts()).toContain(keptGoingPressNotice);
+      expect(lastEditedKeyboard()).toEqual(stopOnlyKeyboard);
+    });
+    releaseJob();
 
     await waitFor(() =>
       expect(sentTexts()).toEqual([
@@ -191,15 +203,12 @@ describe("Job limits and Keep going", { timeout: 60_000 }, () => {
         expect.stringContaining("The summary of both halves."),
       ])
     );
-    expect(pressAnswerTexts()).toContain(keptGoingPressNotice);
     expect(await theOnlyJob(ownerId)).toMatchObject({
       status: "done",
       steps_done: 2,
       asks_to_keep_going: 0,
     });
-    expect(
-      fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard
-    ).toEqual([[{ text: "Stop", callback_data: stopData(job.job_id) }]]);
+    expect(lastEditedKeyboard()).toEqual(stopOnlyKeyboard);
   });
 
   it("pauses at the cost cap, and Stop on the question ends the job with no result", async () => {
@@ -218,7 +227,9 @@ describe("Job limits and Keep going", { timeout: 60_000 }, () => {
     await waitFor(async () =>
       expect(await theOnlyJob(ownerId)).toMatchObject({ status: "stopped" })
     );
-    expect(pressAnswerTexts()).toContain(stoppedJobPressNotice);
+    await waitFor(() =>
+      expect(pressAnswerTexts()).toContain(stoppedJobPressNotice)
+    );
     await press(9402, keepGoingData(job.job_id), 1);
     await waitFor(() =>
       expect(pressAnswerTexts()).toContain(endedJobPressNotice)
