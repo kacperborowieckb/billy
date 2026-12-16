@@ -18,6 +18,11 @@ const ListedPlansSchema = Schema.fromJsonString(
         goal: Schema.String,
         state: Schema.String,
         nextStep: Schema.String,
+        learned: Schema.optionalKey(
+          Schema.Array(
+            Schema.Struct({ kind: Schema.String, reason: Schema.String })
+          )
+        ),
       })
     ),
   })
@@ -113,9 +118,10 @@ export const fakeGoalMessage = (
       plans.length === 0
         ? "You have no goals."
         : plans
-            .map(
-              ({ goal, state, nextStep }) => `${goal} (${state}): ${nextStep}`
-            )
+            .flatMap(({ goal, state, nextStep, learned = [] }) => [
+              `${goal} (${state}): ${nextStep}`,
+              ...learned.map(({ kind, reason }) => `- ${kind}: ${reason}`),
+            ])
             .join("\n")
     );
   }

@@ -4,12 +4,17 @@ import { DateTime, Effect, Option } from "effect";
 import { encodeConnections } from "../background-job/background-job-row.ts";
 import { backgroundJobs } from "../background-job/background-job-schema.ts";
 import { atStep, endedContent } from "../background-job/job-rows.ts";
-import { encodeStartContext } from "../background-job/job-start-context.ts";
+import {
+  decodeStartContext,
+  encodeStartContext,
+} from "../background-job/job-start-context.ts";
 import { jobTurnEventIdsUpTo } from "../background-job/job-turn-event-id.ts";
+import type { SelfStartedKind } from "../goal-lesson/goal-lesson-values.ts";
 import { goalPlans } from "../goal-plan/goal-plan-schema.ts";
 import type { GoalResearchNote } from "../goal-plan/goal-plan-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { kindOfGoalWork } from "./goal-work.ts";
 import type { GoalWork } from "./goal-work.ts";
 
 type Database = AgentStorage["Service"]["database"];
@@ -86,6 +91,46 @@ export const stopGoalJobsOf = Effect.fnUntraced(function* stopGoalJobsOf(
       )
     );
 });
+
+const kindOfStoredJob = (startContext: string) => {
+  const { goalWork } = decodeStartContext(startContext);
+  return goalWork === undefined ? undefined : kindOfGoalWork(goalWork);
+};
+
+export const stopGoalJobsOfKinds = Effect.fnUntraced(
+  function* stopGoalJobsOfKinds(
+    database: Database,
+    goalPlanId: string,
+    kinds: readonly SelfStartedKind[]
+  ) {
+    const running = yield* database
+      .select({
+        jobId: backgroundJobs.jobId,
+        startContext: backgroundJobs.startContext,
+      })
+      .from(backgroundJobs)
+      .where(
+        and(
+          eq(backgroundJobs.goalPlanId, goalPlanId),
+          eq(backgroundJobs.status, "running")
+        )
+      );
+    const stopped = running.filter(
+      ({ startContext }) =>
+        startContext !== null &&
+        kinds.some((kind) => kind === kindOfStoredJob(startContext))
+    );
+    yield* database
+      .update(backgroundJobs)
+      .set({ ...endedContent, status: "stopped", endedAt: yield* nowIso })
+      .where(
+        inArray(
+          backgroundJobs.jobId,
+          stopped.map(({ jobId }) => jobId)
+        )
+      );
+  }
+);
 
 export const markGoalJobDone = Effect.fnUntraced(function* markGoalJobDone(
   database: Database,

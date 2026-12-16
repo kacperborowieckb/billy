@@ -1,6 +1,8 @@
 import type { JSONValue } from "ai";
 
 import { quoted } from "../approval/approval-summary.ts";
+import { helpKindWords } from "../goal-lesson/help-kind-words.ts";
+import { helpRuleOf } from "../goal-lesson/help-rule.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import type { GoalPlanTarget } from "./goal-plan-target.ts";
 import type { GoalPlanChange } from "./goal-plan-values.ts";
@@ -16,6 +18,14 @@ const summaryWords = {
   noted: "Update",
 } as const satisfies Record<GoalPlanChange, string>;
 
+const helpRuleLinesOf = (
+  helpRules: GoalPlanContent["helpRules"] = []
+): readonly (readonly [string, string])[] =>
+  helpRules.map(({ kind, rule }) => [
+    helpKindWords[kind],
+    rule === "stopped" ? "stopped" : "starts again",
+  ]);
+
 const changedLinesOf = ({
   goal,
   why,
@@ -23,6 +33,7 @@ const changedLinesOf = ({
   nextStep,
   billyCan,
   webSearch,
+  helpRules,
 }: Partial<GoalPlanContent>) =>
   [
     ["Goal", goal],
@@ -31,9 +42,19 @@ const changedLinesOf = ({
     ["Next step", nextStep],
     ["Billy can", billyCan],
     ["Web search", webSearch],
+    ...helpRuleLinesOf(helpRules),
   ].flatMap(([label, text]) =>
     text === undefined ? [] : [`${label}: ${quoted(text)}`]
   );
+
+const changedHelpRulesOf = ({
+  plan,
+  content,
+}: Extract<GoalPlanTarget, { readonly op: "edit" }>) => ({
+  helpRules: (content.helpRules ?? []).filter(
+    ({ kind, at }) => helpRuleOf(plan.helpRules, kind)?.at !== at
+  ),
+});
 
 export const approvalSummaryOf = (target: GoalPlanTarget) => {
   switch (target.op) {
@@ -49,7 +70,10 @@ export const approvalSummaryOf = (target: GoalPlanTarget) => {
     case "edit": {
       return [
         `${summaryWords[target.change]} the Goal Plan ${targetTitle(target.plan.goal)}`,
-        ...changedLinesOf(target.content),
+        ...changedLinesOf({
+          ...target.content,
+          ...changedHelpRulesOf(target),
+        }),
       ].join("\n");
     }
     default: {

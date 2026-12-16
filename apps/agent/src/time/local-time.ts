@@ -15,13 +15,23 @@ const weekdayNames = [
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
+export const localDayOf = (
+  instant: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => {
+  const { year, month, day, weekDay } = DateTime.toParts(
+    DateTime.setZone(instant, timeZone)
+  );
+  return `${weekdayNames[weekDay]} ${year}-${twoDigits(month)}-${twoDigits(day)}`;
+};
+
 export const localTimeOf = (
   instant: DateTime.Utc,
   timeZone: DateTime.TimeZone
 ) => {
   const local = DateTime.setZone(instant, timeZone);
-  const { year, month, day, hour, minute, weekDay } = DateTime.toParts(local);
-  return `${weekdayNames[weekDay]} ${year}-${twoDigits(month)}-${twoDigits(day)}, ${twoDigits(hour)}:${twoDigits(minute)}`;
+  const { hour, minute } = DateTime.toParts(local);
+  return `${localDayOf(instant, timeZone)}, ${twoDigits(hour)}:${twoDigits(minute)}`;
 };
 
 export const shortLocalTimeOf = (

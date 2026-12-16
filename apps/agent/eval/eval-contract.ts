@@ -6,6 +6,7 @@ import {
   LastingCardAnswerSchema,
 } from "../src/auto-review/reviewer.ts";
 import { jobStatuses } from "../src/background-job/background-job-values.ts";
+import { selfStartedKinds } from "../src/goal-lesson/goal-lesson-values.ts";
 import { goalPlanStates } from "../src/goal-plan/goal-plan-values.ts";
 import { PlanNotesSchema } from "../src/goal-plan/goal-plan.ts";
 import { scriptReadStatuses } from "../src/model-gateway/script-read.ts";
@@ -191,6 +192,9 @@ export const SeedGoalSchema = Schema.Struct({
   goal: NonEmptyString,
   notes: PlanNotesSchema,
   paused: Schema.optionalKey(Schema.Boolean),
+  rejectedHelp: Schema.optionalKey(
+    Schema.Array(Schema.Literals(selfStartedKinds))
+  ),
 });
 
 export type SeedGoal = typeof SeedGoalSchema.Type;

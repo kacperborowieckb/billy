@@ -6,6 +6,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   CalendarEventRequestSchema,
   calendarEventRoute,
+  nightRoute,
   QuietLookRequestSchema,
   quietLookRoute,
   WatchHourRequestSchema,
@@ -41,6 +42,14 @@ const runLook = async (request: Request, env: Env) => {
   } satisfies QuietLookReport);
 };
 
+const runNight = async (request: Request, env: Env) => {
+  const { ownerId, daysLater } = Schema.decodeUnknownSync(
+    QuietLookRequestSchema
+  )(await request.json());
+  const agent = await lookPersonalAgentFor(env, OwnerIdSchema.make(ownerId));
+  return Response.json(await agent.nightAfter(daysLater));
+};
+
 const runWatchHour = async (request: Request, env: Env) => {
   const { ownerId, places } = Schema.decodeUnknownSync(WatchHourRequestSchema)(
     await request.json()
@@ -51,6 +60,7 @@ const runWatchHour = async (request: Request, env: Env) => {
 
 const lookRoutes = new Map([
   [calendarEventRoute, addCalendarEvent],
+  [nightRoute, runNight],
   [quietLookRoute, runLook],
   [watchHourRoute, runWatchHour],
 ]);

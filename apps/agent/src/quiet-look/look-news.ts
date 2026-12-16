@@ -1,5 +1,7 @@
 import { DateTime } from "effect";
 
+import { goalJobKinds } from "../goal-lesson/goal-lesson-values.ts";
+import { openHelpKindsOf } from "../goal-lesson/goal-lesson.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { Note } from "../notes/notes.ts";
@@ -49,15 +51,22 @@ const planNews = (plan: GoalPlan): LookNews => ({
   trustLevel: "owner",
 });
 
+const mayGetAJob = (plan: GoalPlan, { helps, now }: LookSources) => {
+  const open = openHelpKindsOf(plan, { helps, now });
+  return goalJobKinds.some((kind) => open.includes(kind));
+};
+
 const retryNews = (
-  { goalPlanId, research }: GoalPlan,
-  { now, timeZone }: LookSources
-): readonly LookNews[] =>
-  research?.note === "retry" &&
-  DateTime.isLessThan(
-    DateTime.makeUnsafe(research.notedAt),
-    startOfLocalDay(now, timeZone)
-  )
+  plan: GoalPlan,
+  sources: LookSources
+): readonly LookNews[] => {
+  const { goalPlanId, research } = plan;
+  return research?.note === "retry" &&
+    mayGetAJob(plan, sources) &&
+    DateTime.isLessThan(
+      DateTime.makeUnsafe(research.notedAt),
+      startOfLocalDay(sources.now, sources.timeZone)
+    )
     ? [
         {
           subject: `research:${goalPlanId}`,
@@ -70,6 +79,7 @@ const retryNews = (
         },
       ]
     : [];
+};
 
 const answerNews = ({
   helpId,

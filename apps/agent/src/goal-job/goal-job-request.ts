@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { goalJobKinds } from "../goal-lesson/goal-lesson-values.ts";
+
 const GoalOfRequestSchema = Schema.Struct({
   id: Schema.String,
   goal: Schema.String,
@@ -17,7 +19,12 @@ const EarlierHelpSchema = Schema.Struct({
 
 export const ResearchPickRequestSchema = Schema.Struct({
   now: Schema.String,
-  goals: Schema.Array(GoalOfRequestSchema),
+  goals: Schema.Array(
+    Schema.Struct({
+      ...GoalOfRequestSchema.fields,
+      mayGet: Schema.Array(Schema.Literals(goalJobKinds)),
+    })
+  ),
   news: Schema.Array(
     Schema.Struct({ goal: Schema.String, text: Schema.String })
   ),
@@ -46,6 +53,7 @@ export const decodeResearchPickAnswer = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
       goal: Schema.NullOr(Schema.String),
+      help: Schema.optionalKey(Schema.NullOr(Schema.Literals(goalJobKinds))),
       privateWords: Schema.Array(Schema.String),
     })
   )

@@ -3,6 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { urlsInText } from "../approval/found-urls.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
+import type { GoalJobKind } from "../goal-lesson/goal-lesson-values.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import type { NewGoalHelp } from "../quiet-look/goal-help.ts";
@@ -15,7 +16,7 @@ export const incompleteAnswerRefusal =
   "The answer was not taken. A result needs text and result, in the fixed form. Finish again with both, or with the outcome nothing_useful.";
 
 export const sourceNeededRefusal =
-  "The answer was not taken. Name in sources at least one URL of a search result or a page of this job, exactly as the tool gave it.";
+  "The answer was not taken. Name in sources at least one URL of a search result or a page of this job, exactly as the tool gave it. With no such URL, finish with the outcome nothing_useful.";
 
 export const unknownUrlRefusal =
   "The answer was not taken. It holds a URL that no search result and no page of this job gave. Finish again without it.";
@@ -31,7 +32,7 @@ interface GoalJobAnswer {
   readonly lookEventId: string;
   readonly timeZone: string;
   readonly trust: TurnTrust;
-  readonly usedTheWeb: boolean;
+  readonly kind: GoalJobKind;
 }
 
 const refused = (reason: string): GoalJobEnding => ({
@@ -80,7 +81,7 @@ const withSources = (text: string, sources: readonly string[]) =>
 
 export const goalJobEndingOf = Effect.fnUntraced(function* goalJobEndingOf(
   services: OwnerMessageToolServices,
-  { input, goalPlanId, lookEventId, timeZone, trust, usedTheWeb }: GoalJobAnswer
+  { input, goalPlanId, lookEventId, timeZone, trust, kind }: GoalJobAnswer
 ) {
   const decoded = decodeFinishGoalJob(input);
   if (Option.isNone(decoded)) {
@@ -99,7 +100,7 @@ export const goalJobEndingOf = Effect.fnUntraced(function* goalJobEndingOf(
       (answer.sources ?? []).map((url) => unmarkUntrustedContent(url).trim())
     ),
   ];
-  if (usedTheWeb && sources.length === 0) {
+  if (kind === "research" && sources.length === 0) {
     return refused(sourceNeededRefusal);
   }
   if (
@@ -117,12 +118,13 @@ export const goalJobEndingOf = Effect.fnUntraced(function* goalJobEndingOf(
     goalPlanId,
     lookEventId,
     kind: "result",
+    selfStartedKind: kind,
     text: withSources(text, sources),
     result: withSources(result, sources),
     ...(calendarEvent === undefined ? {} : { calendarEvent }),
     trustLevel: trust.current(),
     sourceIds: [goalPlanId],
-    urgent: false,
+    urgent: answer.urgent ?? false,
   };
   const earlier = (yield* services.goalHelps.all).filter(
     (told) => told.goalPlanId === goalPlanId

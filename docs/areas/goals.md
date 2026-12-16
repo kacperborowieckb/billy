@@ -1,6 +1,6 @@
 # Goals
 
-The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job, and [decision 0122](../decisions/0122-suggested-watch.md) is for the suggested watch. The code is in `goal-plan`, `quiet-look`, `goal-job`, and `goal-watch` of `apps/agent/src`.
+The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job, [decision 0122](../decisions/0122-suggested-watch.md) is for the suggested watch, and [decision 0123](../decisions/0123-lessons-from-self-started-help.md) is for what Billy learns. The code is in `goal-plan`, `quiet-look`, `goal-job`, `goal-watch`, and `goal-lesson` of `apps/agent/src`.
 
 ## The plan
 
@@ -18,12 +18,12 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
 - **The tool.** `goal_plan` has the ops `list`, `start`, `change`, `pause`, `continue`, and `end`. It is a Deferred tool of the main Conversation, in each Channel. `list` is `Read`, and each other op is `Undoable`.
 - **Start.** When the Owner names a goal, the model starts a plan with no question. Code refuses a `goal` that is not in an own message or a Profile fact of the Owner.
 - **Owner words.** A start or a change runs only in a reply to a message that the Owner wrote, or after a tap of the Owner. The goal of a start, and the `ownerSaid` of a change (the words that ask for it), must be in that message. A forward has no Owner words.
-- **After outside text.** When the run read outside text, such as a web page or an email, a change, a pause, a continue, or an end also needs the goal in the Owner's message. Else it waits for a tap. So outside text cannot order a change of a plan.
+- **After outside text.** When the run read outside text, such as a web page or an email, a change, a pause, a continue, or an end also needs the goal in the Owner's message. Else it waits for a tap. One change needs only the words of the Owner: a [stop or a new start of a kind of help](#what-billy-learns) with no other field. So outside text cannot order a change of a plan.
 - **Receipt and undo.** Each change that ran with no tap has a Receipt line and an Undo button ([receipts-and-undo.md](receipts-and-undo.md#saved-a-change-that-billy-made-by-itself)). The undo of a start ends the plan.
 
 ## The goal step
 
-The Night Review has the step `goals` with the Model Task `goal_planning`. It follows the rules of [the nightly run](schedules-and-proactivity.md#the-nightly-run). It runs after the steps `memory`, `outcomes`, and `habits`.
+The Night Review has the step `goals` with the Model Task `goal_planning`. It follows the rules of [the nightly run](schedules-and-proactivity.md#the-nightly-run). It runs after the steps `memory`, `outcomes`, `goal_help`, and `habits`.
 
 - **Input.** Only records with the Trust Level `owner`: the Profile facts that no plan links to, the new own messages of the Owner with the reply before each one, all plans, and the Routines. A linked Routine of an active plan has its streak and its numbers of the week, unless it was the evidence of an earlier question.
 - **Goals from before this feature.** The fact cursor starts at the oldest Profile fact, so the first nights read them all, about `maxUnaskedChangesPerRun` (3) facts each night. The message cursor starts at the newest message of the migration.
@@ -78,10 +78,10 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 | `watch` | [The suggestion of one watch](#the-suggested-watch) | Start, Details, No |
 | `plan_paused` | The line that says that code paused the plan | None |
 
-- **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
+- **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted, when the help of a Goal Job has [earned it](#what-billy-learns), and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
 - **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the onboarding topic, the reached goal, the oldest question of a look or a Goal Job, the Profile fact. A suggested watch is such a question.
 - **Once.** Code plans the help into its message before the send, and marks it as told when the message may have reached the Owner. A send that surely failed leaves it for the Brief. Help with the same text or the same result as earlier help of the goal is dropped, and so is help that the fourth call finds in earlier help. Help that waits for a Brief longer than `daysHelpWaitsForBrief` (7) days is dropped.
-- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it.
+- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it. It also gives [what Billy learned](#what-billy-learns) for each goal.
 - **The Outcome of a tap.** Show me, Yes, and Start record `acted` for the message, and Not now and No record `replied`.
 - **A tap is an answer, not a permission.** Yes lets the next look go on. Sending, booking, and paying stay with the gate of the chat.
 
@@ -111,6 +111,7 @@ A plan has the field `webSearch`:
 | `asked` | A Brief asked, and there is no answer | No |
 | `allowed`, `refused` | The Owner answered, with a tap or in words | Yes, no |
 
+- When the Owner stopped `research` for the goal ([what Billy learns](#what-billy-learns)), no look searches, whatever the value is.
 - The topic call sees only the words of the goal. When it is not sure, its instruction says not to answer `other`.
 - Code opens the question only when the work call answers `needs_web_search`, and at most once for each goal. An answer counts for that goal only.
 - A change of the goal itself clears the value. An undo does not bring back an earlier yes.
@@ -121,15 +122,15 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 ### The start
 
-- **A Quiet Look picks the goal.** Before its usual calls, a look makes one small call with the Model Task `quiet_look`. It picks at most one goal whose next step can move with facts from the web or with a draft, and names the private words of that goal and of its earlier help.
-- **No call when no job can start.** The call runs only when no job started today, the [Self-started Budget](schedules-and-proactivity.md#budgets) has the full `goalJobCostCapUsd` (0.15 USD) left, and an active goal has news that code or the Owner wrote. A goal with `untrusted` notes, with `webSearch` `refused` or `asked`, with help that waits for the Owner, or in its quiet week gets no job.
-- **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) and starts no job.
+- **A Quiet Look picks the goal.** Before its usual calls, a look makes one small call with the Model Task `quiet_look`. It picks at most one goal whose next step can move with facts from the web or with a draft, says which of the two kinds it is, and names the private words of that goal and of its earlier help.
+- **No call when no job can start.** The call runs only when no job started today, the [Self-started Budget](schedules-and-proactivity.md#budgets) has the full `goalJobCostCapUsd` (0.15 USD) left, and an active goal has news that code or the Owner wrote. A goal with `untrusted` notes, with `webSearch` `refused` or `asked`, with help that waits for the Owner, in its quiet week, or with [both kinds stopped](#what-billy-learns) gets no job. The call sees the kinds that are open for each goal, and code refuses another one.
+- **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) when the choice is research, and starts no job. When the choice is a draft, it also starts no job, and goes on with its usual work. After that, only `research` is open for such a goal until the Owner answers Yes.
 - **Once a day.** The look ends as `job_started`. A failed or stopped job counts. A look that starts a job does no other work.
 - **The end of the goal.** A pause, an end, and a Forget of the plan stop its running job in the same transaction. A change of the goal text or of "done when" stops it too, because the answer would be for the old goal.
 
 ### What it can do
 
-- **Three tools.** `search_web`, `read_page`, and `finish_goal_job`. Code refuses each other call, with no card.
+- **Two kinds.** A `research` job has three tools: `search_web`, `read_page`, and `finish_goal_job`. A `draft` job has only `finish_goal_job`, so it searches nothing. Code refuses each other call, with no card.
 - **What it knows.** The goal, its notes, the earlier help of the goal, and the time. It does not get the Profile, the Notes, or a Connection.
 - **Queries.** Code refuses a query with an email address, a phone number, a private word of the goal or of its earlier help, or a long number from the input (`goal-job/private-query-words.ts`). Code cannot see a name that the choice call did not mark, a marked name in another grammatical form, or a name that is only in earlier help from outside text. Only the instructions cover these.
 - **Pages are data.** Text on a page starts no job, changes no plan, and gives no permission.
@@ -143,8 +144,8 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 ### The result
 
-- `finish_goal_job` has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search and no page of this job gave. After a search or a page read that ran, also one that found nothing, a result needs a source.
-- **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. It is never its own message.
+- `finish_goal_job` has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search and no page of this job gave. A research result needs a source. A draft has none.
+- **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. Only an urgent result of a kind that [earned it](#what-billy-learns) is a message of its own. It goes out as the message of the look that started the job, so a job sends at most one: in the transaction of the end of the job, code sets the done Inbox Event of the look to `pending` again, and the next run of the Inbox sends the message with no model call.
 - **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
 - **The note in the plan** (`research_note`): `nothing_useful`, `retry` after a first failure, and `failed` after a second one. `retry` is news for a look on a later day when a job can start, so a look with no money for a job does not use it up. A result, and a change of the goal or of `nextStep`, clear the note. `goal_plan` with op `list` gives it.
 
@@ -153,16 +154,32 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 A Goal Job can end with one suggestion to watch a web page that will show a useful fact only later. It is the field `watch` of `finish_goal_job`: a name, the "when" line, the URL, and a check of at most 1,200 characters. `watchSuggestionOf` (`goal-watch/watch-suggestion.ts`) and `startSuggestedWatch` (`personal-agent/watch-suggestion-press.ts`) are its two interfaces.
 
 - **Nothing is watched before Start.** The suggestion is a `proposed` [Trigger](triggers.md) with the id of the plan, and code never checks it. The goal of the watch is the goal of the plan.
-- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active. Otherwise code ignores it.
+- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active, and when the Owner or a lesson did not [stop the suggestions](#what-billy-learns) for the goal. Otherwise code ignores it.
 - **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, an Operator secret in any field, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
-- **In the Brief.** Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at the Brief.
+- **In the Brief**, or in a message of its own as for a result. Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at that message.
 - **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
-- **The end of a suggestion.** No, 24 hours after the Brief, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a Brief told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.
+- **The end of a suggestion.** No, 24 hours after the message, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a message told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.
 - **The money.** The dry run is part of the 0.15 USD of the job. While a suggestion is possible, code keeps its price and 500 more output tokens free.
+
+## What Billy learns
+
+Self-started help is the help of a Goal Job. It has one of three kinds: `research`, `draft`, and `watch` (a suggested watch). `lessonOf` (`goal-lesson/goal-lesson.ts`) has the rules, and `goalHelpReview` (`night-review/goal-help-review.ts`) gives the labels.
+
+- **The labels.** The Night Review gives each told piece one label after the response window of its message: `useful`, `not_useful`, or `unclear` ([the step](schedules-and-proactivity.md#the-goal-help-step)). It is next to the Outcome Label of the message, also in a Brief.
+- **New.** A kind that is new for a goal comes in the Brief only.
+- **Its own message.** After one `useful` label, a later piece of this kind for this goal can be a message of its own when its time matters. The rules for [its own message](#goal-help) still decide.
+- **The stop.** `notUsefulBeforeStop` (3) labels `not_useful` in a row stop this kind for this goal for `daysKindStops` (30) days from the last one. A label `unclear` and a piece with no label do not count and do not break the row. Other kinds and other goals go on. After the stop, the kind is new again.
+- **What a stop does.** Code drops the kind before the choice call, so a goal with no open kind brings no call and no search for a job. Code also stops a running job of the kind and drops its help that waits for a Brief.
+- **Only these two things.** A lesson never changes the number of jobs, watches, or messages, an amount of money, a tool, or the answer about the [Web Search](#the-question-before-a-web-search).
+- **Nothing is stored.** Code computes the lesson from the labels and from the rules of the Owner each time.
+- **The words of the Owner win.** `goal_plan` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt line and an Undo.
+- **A stop of `research` by the Owner** also ends the Web Search of the looks for the goal, and drops a question about it that still waits for a Brief. A learned stop does neither.
+- **The Owner asks.** `goal_plan` with op `list` gives `learned`: each lesson by goal and kind with its reason, for example "The Owner did not want 3 results of this kind in a row".
+- **Page text is never a lesson.** The label call sees one piece, inside the Untrusted Content marker, and can change only its label.
 
 ## The cost
 
-The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job that started goes on to its own limit. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count. When the work call reaches the Budget and the call that compares the help with earlier help must still run, the look ends with no help, and its news stays for the next look.
+The goal step, the Quiet Looks, the Goal Job, and the labels of its help are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job that started goes on to its own limit. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count. When the work call reaches the Budget and the call that compares the help with earlier help must still run, the look ends with no help, and its news stays for the next look.
 
 ## The measure
 
@@ -176,6 +193,9 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 - **The weeks.** Weeks of 7 days that start at the release time: two before it and four after it. The target is met when the average of the four weeks is at least 25% lower than the average of the two.
 - **The useful share.** The goal messages with the Outcome Label `useful`, divided by all goal messages that have a label. `unclear` messages are in the divisor, and the report shows their number.
 - **Goal Help in a Brief** has its own counts, because the Outcome belongs to the whole Brief.
+- **Used.** The share of self-started help that the Owner used, by kind, in the 28 days after the release. The divisor is each piece that a Brief or a message told. A piece is used when its label is `useful`, or when the Owner tapped Show me, Add to calendar, or Start and its label is not `not_useful`. A piece with no answer is not used and stays in the divisor. The target is half or more.
+- **Messages a day.** All Proactive Messages of the 14 days before the release and of the 28 days after it, for each day. The target is no more than before. When the 14 days before are not complete, there is no verdict.
+- **The jobs next to the cap.** The cost a day of the Goal Jobs, next to the 0.5 USD for all work that Billy starts.
 - **The cost** uses the same Usage rows and prices as the [Self-started Budget](schedules-and-proactivity.md#budgets), in local days of the Owner.
 - The report has counts, costs, and times, and no Owner text.
 
@@ -189,7 +209,9 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 - A Forget of a Profile fact finds a plan by its link or by the words of the goal in the fact. The tool text tells the model to pick a plan in other words too.
 - Code compares words. The model decides if two goals in other words or languages are the same.
 - The goal step sees the streak and the numbers of the week of a Routine, and no other Metric.
-- The Outcome belongs to the whole Brief. So an answer to a Brief with help for two goals ends the back-off of both.
+- The Outcome belongs to the whole Brief. So an answer to a Brief with help for two goals ends the back-off of both. The [labels](#what-billy-learns) belong to one piece.
+- The help of the usual work of a look has no kind and no lesson. So a look can bring help for a goal whose `research` is stopped.
+- A suggested watch comes from a research job. So a stop of `research` also ends new suggestions for the goal.
 - A reply in words after the response window does not end the back-off. A late tap does, and so does a change of the plan.
 - Two looks can find the same help in other words. A model compares them, and it can be wrong.
 - When the look after a Yes picks no goal, the Yes is used up and no later look goes on with it.
@@ -201,7 +223,7 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 - A goal that a look picks for a job gets the job only. The other news of that look stays for the next look.
 - Code compares a suggested watch with the others by page and by name only. It does not see that another watch covers the same fact.
 - A tap on Details alone is no answer, so a Brief with no other tap or reply can count as ignored.
-- No real model has run the goal step, the tool, a Quiet Look, a Goal Job, or a suggested watch. Only the scripted model proves the rules.
+- No real model has run the goal step, the tool, a Quiet Look, a Goal Job, a suggested watch, or the labels of the help. Only the scripted model proves the rules.
 
 ## Why
 

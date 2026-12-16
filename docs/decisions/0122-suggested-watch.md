@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0123](0123-lessons-from-self-started-help.md): section 4: after one useful suggestion for a goal, an urgent one can be a message of its own. Three that did not help stop the suggestions for that goal for 30 days.
+
 Date: 2026-12-16
 
 Issue [#1019](https://github.com/kacperborowieckb/billy/issues/1019), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004). The repository owner approved the spec on 2026-12-16. Terms follow [CONTEXT.md](../../CONTEXT.md).

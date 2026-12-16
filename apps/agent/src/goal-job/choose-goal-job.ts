@@ -1,5 +1,8 @@
 import { DateTime, Effect, Option } from "effect";
 
+import { goalJobKinds } from "../goal-lesson/goal-lesson-values.ts";
+import type { GoalJobKind } from "../goal-lesson/goal-lesson-values.ts";
+import { openHelpKindsOf } from "../goal-lesson/goal-lesson.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { researchNoteText } from "../goal-plan/research-note-text.ts";
@@ -28,6 +31,7 @@ import type { NewGoalJob } from "./goal-job-rows.ts";
 import { privateWordsIn } from "./private-query-words.ts";
 
 export interface GoalJobChoice {
+  readonly kind: GoalJobKind;
   readonly plan: GoalPlan;
   readonly news: readonly LookNews[];
   readonly job: NewGoalJob;
@@ -61,7 +65,19 @@ const goalWithResearch = (id: string, plan: GoalPlan) => ({
     : { research: researchNoteText[plan.research.note] }),
 });
 
-const mayBeResearched = (
+export const openJobKindsOf = (
+  plan: GoalPlan,
+  { helps, now }: Pick<LookSources, "helps" | "now">
+): readonly GoalJobKind[] => {
+  const open = openHelpKindsOf(plan, { helps, now });
+  return goalJobKinds.filter(
+    (kind) =>
+      open.includes(kind) &&
+      (kind === "research" || plan.webSearch !== "ask_first")
+  );
+};
+
+const mayBeWorkedOn = (
   { webSearch, notesTrustLevel }: GoalPlan,
   newsOfGoal: readonly LookNews[]
 ) =>
@@ -81,10 +97,15 @@ const trustedNewsOf = (
 const planTextOf = ({ goal, why, doneWhen, nextStep, billyCan }: GoalPlan) =>
   [goal, why, doneWhen, nextStep, billyCan].join("\n");
 
+interface JobPick {
+  readonly kind: GoalJobKind;
+  readonly privateWords: readonly string[];
+}
+
 const newJobFor = (
   plan: GoalPlan,
   { helps, now, timeZone }: LookSources,
-  privateWords: readonly string[]
+  { kind, privateWords }: JobPick
 ): NewGoalJob => {
   const earlier = helpsOfGoal(helps, plan);
   const shown = earlier.filter(isShownAsEarlierHelp);
@@ -93,6 +114,7 @@ const newJobFor = (
     goalPlanId: plan.goalPlanId,
     goal: plan.goal,
     work: {
+      kind,
       request: encodeGoalJobRequest({
         now: localTimeOf(now, timeZone),
         timeZone: zone,
@@ -118,8 +140,10 @@ export const chooseGoalJob = Effect.fnUntraced(function* chooseGoalJob(
   news: readonly LookNews[]
 ) {
   const { plans, helps, now, timeZone } = sources;
-  const goals = plans.filter((plan) =>
-    mayBeResearched(plan, trustedNewsOf(news, plan))
+  const goals = plans.filter(
+    (plan) =>
+      mayBeWorkedOn(plan, trustedNewsOf(news, plan)) &&
+      openJobKindsOf(plan, sources).length > 0
   );
   if (goals.length === 0) {
     return Option.none<GoalJobChoice>();
@@ -129,9 +153,10 @@ export const chooseGoalJob = Effect.fnUntraced(function* chooseGoalJob(
     researchPickInstructions,
     encodeResearchPickRequest({
       now: localTimeOf(now, timeZone),
-      goals: goals.map((plan, index) =>
-        goalWithResearch(goalIdOf(index), plan)
-      ),
+      goals: goals.map((plan, index) => ({
+        ...goalWithResearch(goalIdOf(index), plan),
+        mayGet: openJobKindsOf(plan, sources),
+      })),
       news: goals.flatMap((plan, index) =>
         trustedNewsOf(news, plan).map(({ text }) => ({
           goal: goalIdOf(index),
@@ -153,14 +178,16 @@ export const chooseGoalJob = Effect.fnUntraced(function* chooseGoalJob(
   if (Option.isNone(answer)) {
     return Option.none<GoalJobChoice>();
   }
-  const { goal, privateWords } = answer.value;
+  const { goal, help, privateWords } = answer.value;
+  const kind = help ?? "research";
   const plan = goals.find((_plan, index) => goalIdOf(index) === goal);
-  return plan === undefined
+  return plan === undefined || !openJobKindsOf(plan, sources).includes(kind)
     ? Option.none<GoalJobChoice>()
     : Option.some<GoalJobChoice>({
+        kind,
         plan,
         news: trustedNewsOf(news, plan),
-        job: newJobFor(plan, sources, privateWords),
+        job: newJobFor(plan, sources, { kind, privateWords }),
       });
 });
 

@@ -1,4 +1,6 @@
+import type { SelfStartedKind } from "../goal-lesson/goal-lesson-values.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import type { OutcomeLabel } from "../personal-agent/storage-values.ts";
 import type { HelpCalendarEvent } from "./help-calendar-event.ts";
 import type { goalHelps } from "./quiet-look-schema.ts";
 import type {
@@ -11,6 +13,7 @@ export interface NewGoalHelp {
   readonly goalPlanId: string;
   readonly lookEventId: string;
   readonly kind: GoalHelpKind;
+  readonly selfStartedKind?: SelfStartedKind;
   readonly text: string;
   readonly result?: string;
   readonly calendarEvent?: HelpCalendarEvent;
@@ -29,6 +32,8 @@ export interface GoalHelp extends NewGoalHelp {
   readonly answerEventId?: string;
   readonly outcome?: GoalHelpOutcome;
   readonly settledAt?: string;
+  readonly label?: OutcomeLabel;
+  readonly labelledAt?: string;
 }
 
 export const goalHelpOfRow = ({
@@ -41,6 +46,9 @@ export const goalHelpOfRow = ({
   answerEventId,
   outcome,
   settledAt,
+  selfStartedKind,
+  label,
+  labelledAt,
   ...row
 }: typeof goalHelps.$inferSelect): GoalHelp => ({
   ...row,
@@ -53,6 +61,9 @@ export const goalHelpOfRow = ({
   ...(answerEventId === null ? {} : { answerEventId }),
   ...(outcome === null ? {} : { outcome }),
   ...(settledAt === null ? {} : { settledAt }),
+  ...(selfStartedKind === null ? {} : { selfStartedKind }),
+  ...(label === null ? {} : { label }),
+  ...(labelledAt === null ? {} : { labelledAt }),
 });
 
 export const isOwnMessage = ({ kind, messageEventId, lookEventId }: GoalHelp) =>

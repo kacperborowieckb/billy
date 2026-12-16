@@ -10,7 +10,7 @@ import {
 import type { StorageEntry } from "./storage-entry.ts";
 
 const stepStateReason =
-  "Inbox sequence numbers, the Event id and the time of the last judged Proactive Message, the time and the id of the last reviewed Note (a Forget of the Note clears the id), the time of the last reviewed Profile fact, a hash of Routine numbers, the Event id of the last run, its result, and counts";
+  "Inbox sequence numbers, the Event id and the time of the last judged Proactive Message, the id and the end of the response window of the last judged Goal Help, the time and the id of the last reviewed Note (a Forget of the Note clears the id), the time of the last reviewed Profile fact, a hash of Routine numbers, the Event id of the last run, its result, and counts";
 
 export const nightReviewTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "night_review_steps", {

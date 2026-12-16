@@ -56,6 +56,12 @@ const waitingHelp = {
   settled_at: null,
 };
 
+const notLabelled = {
+  self_started_kind: null,
+  label: null,
+  labelled_at: null,
+};
+
 const valueOf = (value: string | number | null) =>
   typeof value === "string" ? `'${value}'` : String(value);
 
@@ -138,8 +144,8 @@ describe("the migration for suggested watches", () => {
 
     expect(result).toEqual({
       helps: [
-        { ...toldHelp, trigger_id: null },
-        { ...waitingHelp, trigger_id: null },
+        { ...toldHelp, trigger_id: null, ...notLabelled },
+        { ...waitingHelp, trigger_id: null, ...notLabelled },
       ],
       watches: [
         { trigger_id: "watch-old", state: "active", goal_plan_id: null },

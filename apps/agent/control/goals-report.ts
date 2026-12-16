@@ -4,9 +4,12 @@ import { OwnerListSchema } from "../src/edge/operator-contract.ts";
 import { GoalsReportSchema } from "../src/goals-report/goals-report-schema.ts";
 import type {
   GoalsReport,
+  MessagesADay,
   RequestComparison,
   RequestWeek,
   SelfStartedCost,
+  SelfStartedHelp,
+  SelfStartedHelpCounts,
   SelfStartedWork,
 } from "../src/goals-report/goals-report-schema.ts";
 import { operatorGet } from "./operator-request.ts";
@@ -120,6 +123,36 @@ const renderCost = (
 ) =>
   `  ${label}: ${usd(cost.averageUsdPerDay)} a day, highest ${usd(cost.highestUsdPerDay)}, ${cost.modelCalls} model calls, ${cost.inputTokens} input tokens (${cost.cachedInputTokens} cached), ${cost.outputTokens} output tokens`;
 
+const renderHelp = (
+  label: string,
+  {
+    told,
+    used,
+    usedPercent,
+    useful,
+    notUseful,
+    unclear,
+    notLabelled,
+    ownMessages,
+  }: SelfStartedHelpCounts
+) =>
+  `  ${label}: ${used} of ${told} used${usedPercent === null ? "" : ` (${usedPercent}%)`}, labels: ${useful} useful, ${notUseful} not useful, ${unclear} unclear, ${notLabelled} with no label yet; ${ownMessages} in a message of its own`;
+
+const usedVerdicts: Readonly<Record<SelfStartedHelp["result"], string>> = {
+  met: "the target is met: at least half was used",
+  not_met: "the target is not met: less than half was used",
+  too_early: "no verdict: the 28 days after the release are not over",
+  no_results: "no verdict: Billy told no such help in these days",
+};
+
+const messageVerdicts: Readonly<Record<MessagesADay["result"], string>> = {
+  met: "the target is met: not more messages a day than before",
+  not_met: "the target is not met: more messages a day than before",
+  too_early: "no verdict: the 28 days after the release are not over",
+  baseline_incomplete:
+    "no verdict: the two weeks before the release are not complete",
+};
+
 export const renderGoalsReport = (
   ownerId: string,
   {
@@ -130,6 +163,8 @@ export const renderGoalsReport = (
     comparison,
     goalMessages,
     helpInBriefs,
+    selfStartedHelp,
+    messagesADay,
     cost,
   }: GoalsReport
 ) =>
@@ -145,10 +180,24 @@ export const renderGoalsReport = (
       : `  ${goalMessages.sent} sent, ${goalMessages.usefulPercent}% useful: ${goalMessages.useful} useful, ${goalMessages.notUseful} not useful, ${goalMessages.unclear} unclear, ${goalMessages.notLabelled} with no label yet`,
     "Goal Help in Briefs (not in the share above):",
     `  ${helpInBriefs.results} results, ${helpInBriefs.questions} questions, ${helpInBriefs.webSearchQuestions} Web Search questions, and ${helpInBriefs.suggestedWatches} suggested watches in ${helpInBriefs.briefs} Briefs: ${helpInBriefs.accepted} accepted, ${helpInBriefs.declined} declined, ${helpInBriefs.notAnswered} with no tap`,
+    "Help that Billy started alone, told in a Brief or in its own message:",
+    ...selfStartedHelp.byKind.map(({ kind, ...counts }) =>
+      renderHelp(kind, counts)
+    ),
+    renderHelp("all", selfStartedHelp.all),
+    `  ${usedVerdicts[selfStartedHelp.result]}`,
+    "Proactive Messages a day, all kinds:",
+    `  before ${messagesADay.perDayBefore} (${messagesADay.sentBefore} in 14 days), after ${messagesADay.perDayAfter ?? "no full day yet"} (${messagesADay.sentAfter} in ${messagesADay.daysAfter} days), ${messageVerdicts[messagesADay.result]}`,
     `Cost of the work that Billy starts, ${cost.days} days:`,
     ...cost.byWork.map(({ work, ...workCost }) =>
       renderCost(workNames[work], workCost)
     ),
     renderCost("all", cost.all),
+    ...cost.byWork
+      .filter(({ work }) => work === "goal_jobs")
+      .map(
+        ({ averageUsdPerDay, highestUsdPerDay }) =>
+          `  goal jobs next to the cap: ${usd(averageUsdPerDay)} a day, highest ${usd(highestUsdPerDay)}, of ${usd(cost.budgetUsd)} a day for all work that Billy starts`
+      ),
     `  days at the Budget of ${usd(cost.budgetUsd)}: ${cost.daysAtBudget}`,
   ].join("\n");
