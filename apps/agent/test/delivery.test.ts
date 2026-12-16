@@ -35,6 +35,7 @@ import { OwnerChannelConversation } from "../src/personal-agent/owner-channel-co
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { sendFailureOf } from "../src/personal-agent/turn-failure.ts";
 import type { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { GoalHelps } from "../src/quiet-look/goal-helps.ts";
 import type { ChangeUndos } from "../src/receipt/change-undos.ts";
 import type { UndoMessages } from "../src/receipt/undo-messages.ts";
 import type { ReminderChecks } from "../src/reminder-check/reminder-checks.ts";
@@ -290,6 +291,7 @@ const inAgent = async <A, E>(
     | Channels
     | Conversation
     | GoalPlans
+    | GoalHelps
     | Grants
     | Inbox
     | Journal

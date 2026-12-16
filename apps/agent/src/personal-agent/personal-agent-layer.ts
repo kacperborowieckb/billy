@@ -39,6 +39,8 @@ import { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
+import { GoalHelps } from "../quiet-look/goal-helps.ts";
+import { QuietLooks } from "../quiet-look/quiet-looks.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
 import { ReminderChecks } from "../reminder-check/reminder-checks.ts";
@@ -174,6 +176,8 @@ export const personalAgentLayer = (
     FollowUpHabits.layer,
     ReminderChecks.layer,
     GoalPlans.layer(ownerId).pipe(Layer.provide(journal)),
+    GoalHelps.layer,
+    QuietLooks.layer,
     ProfileQuestions.layer.pipe(Layer.provide([journal, profile])),
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),

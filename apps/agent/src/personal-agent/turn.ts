@@ -13,6 +13,7 @@ import {
 } from "../pairing/connect-phone-tool.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
+import { ensureQuietLookSchedulesWithoutFailing } from "../quiet-look/quiet-look-schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { checkWokenTriggers } from "../trigger/trigger-checks.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
@@ -339,6 +340,7 @@ export const takeTurn = (
       }
     }
     yield* ensureNightReviewScheduleWithoutFailing(behavior);
+    yield* ensureQuietLookSchedulesWithoutFailing(behavior);
     yield* schedules.rearmWithoutFailing;
     const untaken =
       !newBurstIsDue ||

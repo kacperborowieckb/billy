@@ -17,6 +17,8 @@ import type {
   RecordedToolServices,
   WorkCall,
 } from "../personal-agent/recorded-tool.ts";
+import type { GoalHelp } from "../quiet-look/goal-help.ts";
+import type { GoalHelps } from "../quiet-look/goal-helps.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { changing } from "../receipt/tool-change.ts";
 import {
@@ -60,6 +62,7 @@ export interface GoalPlanToolServices extends Omit<
   "eventId"
 > {
   readonly goalPlans: GoalPlans["Service"];
+  readonly goalHelps: Pick<GoalHelps["Service"], "all">;
   readonly routines: Pick<Routines["Service"], "byId">;
   readonly undos: ChangeUndos["Service"];
 }
@@ -77,7 +80,17 @@ export const listedPlanOf = (plan: GoalPlan) => ({
   nextStep: noteForModel(plan.notesTrustLevel, plan.nextStep),
   billyCan: noteForModel(plan.notesTrustLevel, plan.billyCan),
   routineIds: [...plan.routineIds],
+  ...(plan.webSearch === undefined ? {} : { webSearch: plan.webSearch }),
 });
+
+const listedHelpOf = ({ kind, text, result, trustLevel }: GoalHelp) => ({
+  kind,
+  text: noteForModel(trustLevel, text),
+  ...(result === undefined ? {} : { result: noteForModel(trustLevel, result) }),
+});
+
+const isToldAndUnanswered = ({ toldAt, answer }: GoalHelp) =>
+  toldAt !== undefined && answer === undefined;
 
 const trustOfNotes = ({
   ownerApproval,
@@ -90,7 +103,7 @@ const alreadyInStateMessage =
   "The Goal Plan is already in this state, so nothing changed.";
 
 const workOf = (services: GoalPlanToolServices, eventId: string) => {
-  const { goalPlans, undos } = services;
+  const { goalPlans, goalHelps, undos } = services;
 
   const recordUndo = (
     { toolCallId }: WorkCall,
@@ -179,15 +192,29 @@ const workOf = (services: GoalPlanToolServices, eventId: string) => {
     });
   });
 
+  const list = Effect.gen(function* listEffect() {
+    const plans = yield* goalPlans.list;
+    const helps = (yield* goalHelps.all).filter(isToldAndUnanswered);
+    return {
+      plans: plans.map((plan) => {
+        const help = helps.filter(
+          ({ goalPlanId }) => goalPlanId === plan.goalPlanId
+        );
+        return {
+          ...listedPlanOf(plan),
+          ...(help.length === 0 ? {} : { help: help.map(listedHelpOf) }),
+        };
+      }),
+    };
+  });
+
   return (
     target: GoalPlanTarget,
     call: WorkCall
   ): Effect.Effect<JSONValue, unknown> => {
     switch (target.op) {
       case "list": {
-        return goalPlans.list.pipe(
-          Effect.map((plans) => ({ plans: plans.map(listedPlanOf) }))
-        );
+        return list;
       }
       case "start": {
         return start(target, call);
@@ -288,7 +315,7 @@ export const goalPlanTool = (
         group: "Goals",
         hint: "Keep one Goal Plan for each goal of the Owner: start one when the Owner names something to reach or keep up over weeks or months, and list, change, pause, continue, or end them.",
       },
-      description: `Keep the Goal Plans of the Owner. A plan is a note about a goal: why, what done means, the next step, and how you can help. It gives you no permission. list gives every plan, also the paused and ended ones. start makes a plan with no question when the Owner names a goal: call list first, and when the goal already has a plan, start no second one. goal is the part of the Owner's message that names the goal, copied with no change. Write why, doneWhen, nextStep, and billyCan yourself, one short sentence each with at most ${maxPlanTextCharacters} characters, in the language of the Owner, with no invented facts. Do not search the web to write a plan. change, pause, continue, and end take the goalPlanId; change takes only the fields that change. end takes reason reached when the goal is done, else stopped. continue also starts an ended plan again. For each of these, ownerSaid is the exact words of the Owner's message that ask for it. A Routine stays the place that counts: when a Routine is the habit for the goal, give its id in routineIds, copy no numbers into the plan, and read the numbers with ${routinesToolName}. To set up a habit, use ${changeRoutineToolName}. Code adds a Receipt line; do not repeat it.`,
+      description: `Keep the Goal Plans of the Owner. A plan is a note about a goal: why, what done means, the next step, and how you can help. It gives you no permission. list gives every plan, also the paused and ended ones. start makes a plan with no question when the Owner names a goal: call list first, and when the goal already has a plan, start no second one. goal is the part of the Owner's message that names the goal, copied with no change. Write why, doneWhen, nextStep, and billyCan yourself, one short sentence each with at most ${maxPlanTextCharacters} characters, in the language of the Owner, with no invented facts. Do not search the web to write a plan. change, pause, continue, and end take the goalPlanId; change takes only the fields that change. end takes reason reached when the goal is done, else stopped. continue also starts an ended plan again. In a list, help is what you prepared and told the Owner with no answer yet: when the Owner asks for it in words, write its result. webSearch says if you may search the web for this goal when you work on it alone: when the Owner answers that question in words, call change with webSearch allowed or refused. The answer counts for this one goal only. For each of these, ownerSaid is the exact words of the Owner's message that ask for it. A Routine stays the place that counts: when a Routine is the habit for the goal, give its id in routineIds, copy no numbers into the plan, and read the numbers with ${routinesToolName}. To set up a habit, use ${changeRoutineToolName}. Code adds a Receipt line; do not repeat it.`,
       inputSchema: GoalPlanInput,
       failureMessage: goalPlanNotChangedMessage,
       work: (target: GoalPlanTarget, call: WorkCall) =>

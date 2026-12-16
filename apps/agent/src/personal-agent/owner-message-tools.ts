@@ -126,6 +126,7 @@ const callToolsOf = (
     nightReview: _nightReview,
     followUpHabits,
     goalPlans,
+    goalHelps,
     ...noteServices
   }: OwnerMessageToolServices
 ) => {
@@ -189,6 +190,8 @@ const callToolsOf = (
         schedules,
         journal,
         notes: noteServices.notes,
+        goalPlans,
+        goalHelps,
         behavior,
         undos,
         progress,

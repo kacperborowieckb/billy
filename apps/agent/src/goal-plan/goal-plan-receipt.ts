@@ -29,6 +29,7 @@ const changeWords = {
   reached: "Goal reached, plan ended",
   stopped: "Goal Plan ended",
   put_back: "Goal Plan put back",
+  noted: "Goal Plan updated",
 } as const satisfies Record<GoalPlanChange | "started", string>;
 
 export const planSavedOf = (

@@ -3,6 +3,7 @@ import { Layer } from "effect";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import { fakeJobModel } from "./fake-job-model.ts";
+import { fakeLookModel } from "./fake-look-model.ts";
 import {
   fakeExtractorModel,
   fakeGoalReviewModel,
@@ -28,6 +29,9 @@ const fakeModelFor = (task: ModelTask) => {
   }
   if (task === "memory_review") {
     return fakeMemoryReviewModel;
+  }
+  if (task === "quiet_look") {
+    return fakeLookModel;
   }
   if (task === "goal_planning") {
     return fakeGoalReviewModel;

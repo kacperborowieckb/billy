@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 
-import { goalPlanEndReasons } from "./goal-plan-values.ts";
+import {
+  goalPlanEndReasons,
+  goalWebSearchAnswers,
+} from "./goal-plan-values.ts";
 import { PlanNotesSchema, PlanTextSchema } from "./goal-plan.ts";
 
 export const GoalPlanInput = Schema.Struct({
@@ -13,6 +16,7 @@ export const GoalPlanInput = Schema.Struct({
   billyCan: Schema.optionalKey(PlanNotesSchema.fields.billyCan),
   routineIds: Schema.optionalKey(Schema.Array(Schema.String)),
   reason: Schema.optionalKey(Schema.Literals(goalPlanEndReasons)),
+  webSearch: Schema.optionalKey(Schema.Literals(goalWebSearchAnswers)),
   ownerSaid: Schema.optionalKey(Schema.String),
 });
 

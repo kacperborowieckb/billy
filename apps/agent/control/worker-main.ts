@@ -1,3 +1,4 @@
+import { isLookStep, workerMainWithLooks } from "./look-step.ts";
 import { nightStep, workerMainWithNight } from "./night-step.ts";
 
 export const reminderCheckModes = ["soon", "at-cap"] as const;
@@ -19,6 +20,9 @@ export const workerMainOf = (
   }
   if (expireApprovals === true) {
     return { main: "control/short-approval-expiry-worker.ts" };
+  }
+  if (afterPress.some(isLookStep)) {
+    return { main: workerMainWithLooks };
   }
   return afterPress.includes(nightStep) ? { main: workerMainWithNight } : {};
 };

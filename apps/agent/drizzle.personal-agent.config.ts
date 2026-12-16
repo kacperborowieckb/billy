@@ -32,6 +32,7 @@ export default defineConfig({
     "./src/night-review/night-review-schema.ts",
     "./src/goal-plan/goal-plan-schema.ts",
     "./src/reminder-check/reminder-check-schema.ts",
+    "./src/quiet-look/quiet-look-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

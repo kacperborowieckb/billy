@@ -62,6 +62,7 @@ export const writeBackKinds = [
   "Check-in",
   "Coaching",
   "Trigger",
+  "Goal",
 ] as const;
 
 export type WriteBackKind = (typeof writeBackKinds)[number];
@@ -131,6 +132,7 @@ export const scheduleActions = [
   "coach",
   "night_review",
   "run_stored_script",
+  "quiet_look",
 ] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;
@@ -152,6 +154,7 @@ export const modelTasks = [
   "outcome_review",
   "goal_planning",
   "reminder_check",
+  "quiet_look",
   "background_job",
   "trigger",
 ] as const;
@@ -162,6 +165,7 @@ export const selfStartedTasks = [
   "outcome_review",
   "goal_planning",
   "reminder_check",
+  "quiet_look",
 ] as const satisfies readonly (typeof modelTasks)[number][];
 
 export const toolCostTasks = [
@@ -241,6 +245,7 @@ export const proactiveMessageKinds = [
   "follow_up",
   "check_in",
   "coaching",
+  "goal",
 ] as const;
 
 export type ProactiveMessageKind = (typeof proactiveMessageKinds)[number];

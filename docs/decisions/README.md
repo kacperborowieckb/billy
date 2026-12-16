@@ -57,4 +57,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0116: An invited friend is a new Owner on the Operator's Instance and Telegram bot](0116-invited-friends-share-the-instance.md)
 - [0117: The Operator removes an invited friend, and code deletes all their data after 30 days](0117-removal-and-forget-me-for-the-account.md)
 - [0118: A goal of the Owner gets a Goal Plan, and one daily cost Budget covers all work that Billy starts](0118-goal-plans-and-one-self-started-budget.md)
+- [0119: Billy looks at the goals three times a day in silence, brings finished help, and backs off when the Owner ignores it](0119-quiet-looks-and-the-back-off-of-a-goal.md)
 - [0120: A short check before a Reminder adds help, or skips a Reminder that the Owner already did](0120-reminder-check.md)

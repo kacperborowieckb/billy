@@ -1,6 +1,6 @@
 # Goals
 
-The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md), spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/goal-plan`.
+The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/goal-plan` and `apps/agent/src/quiet-look`.
 
 ## The plan
 
@@ -31,7 +31,7 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 - **Answer.** `newPlans`, `sameGoals` (a fact that names the goal of a plan), and `reached`. Code checks each entry alone and drops only the one that fails.
 - **Checks.** The goal must be a part of its source, letter by letter. A goal that a plan has gets only the link to the fact. Code drops a text that holds an Operator secret.
 - **A refused plan.** When code refuses a new plan and nothing else of the answer was used, the step counts as failed and reads the same input again, at most 3 nights. When a part was used, the fact cursor stays, so the next night reads the other facts again. The message cursor moves, so a refused goal that only a message names is not planned at night.
-- **No tools.** The step and the tool make no Web Search. The question before the first Web Search for a health, money, or relationship goal is not built. It comes with the first work that searches for a goal ([#1006](https://github.com/kacperborowieckb/billy/issues/1006)).
+- **No tools.** The step and the tool make no Web Search. A [Quiet Look](#the-question-before-a-web-search) can.
 
 ## In the Brief
 
@@ -47,13 +47,80 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 - **Done** ends the plan with the reason `reached`. **Keep going** and no answer keep the plan active.
 - The same evidence never opens a second question. A change of the goal or of `doneWhen` deletes the questions of the plan, because "done" means something else then.
 
+## The Quiet Looks
+
+A Quiet Look is a silent run in which Billy asks: what is new, and can I do something about a goal now? `runQuietLook` (`personal-agent/fired-quiet-look.ts`) is its interface.
+
+- **When.** Three Daily Schedules with the Action `QuietLook` and the slots `first`, `second`, and `third`, at 1/6, 3/6, and 5/6 of the time between two Quiet Hours (10:20, 15:00, and 19:40 with the default). Code sets them at the end of a run of the Inbox when the time zone is known and a plan is active, and moves them when the Quiet Hours or the time zone change. The Schedule tools do not change them.
+- **At most three.** A look starts only on the local day on which it was due, outside Quiet Hours, and when fewer than three looks started that day. When several looks are late together, only the last one runs. The table `quiet_looks` has one row for each started look. A look whose row exists makes no second model call: it ends as `interrupted`, or only finishes its send.
+- **What is new.** Code compares each source with `quiet_look_subjects`, the state that an earlier look saw:
+  - an active plan with a new version, or one that no look worked on for `daysBetweenLooksAtAnUnchangedGoal` (7) days
+  - a Yes of the Owner under a question of an earlier look
+  - an event of Google Calendar in the next `daysOfCalendarAhead` (7) days, once when it appears and once in its last 24 hours; a repeating event once every `daysBetweenLooksAtARepeatingEvent` (30) days, so a yearly birthday is new each year and a weekly meeting is not new each week
+  - an Open Loop that is not muted, once when it appears and once in the 24 hours before its due time
+- **Which goals.** Only an active plan, with no help that waits for the Owner, and not in its quiet week. A paused or ended plan gets no look and no message.
+- **Nothing new, no model call.** The look ends with the result `nothing_new`. It also makes no call when no goal can get help.
+- **No calendar.** When Google Calendar is not connected, or the read fails, the look uses the plans and the Open Loops. The Owner gets no message about it.
+- **The calls.** All use the Model Task `quiet_look`. The first call picks at most one goal and the news that help it. The second names the topic of a goal that has no Web Search rule. The third does the work. A fourth call runs only when the Owner got earlier help with outside text for the goal, and says if the new help repeats it. An answer that code cannot read ends the look as `failed`, sends nothing, and leaves the news for the next look. Only the topic call differs: then the look goes on with no Web Search.
+- **Tools.** Only the work call has tools, and they only read: `search_notes`, `list_linked_notes`, `list_open_loops`, the read tools of the Connections, and `search_web` and `read_page` when the plan permits them. Code refuses each call whose call class is not `Read`, with no Approval card. Calendar text and Connection text make the run `untrusted`, so it changes no plan and gets no Web Search. When the look starts with such text, the web tools are not in its set. The text of earlier help with outside text is not in the work call, so it does not take the Web Search and the plan updates from later looks. One case differs: the look after a Yes gets the text of that question, because it must go on with it.
+- **Plan updates.** The work call can give a new `nextStep` and `billyCan`. Code writes them as the change `noted`, with no Receipt line.
+- **Records.** A look writes its result, its Usage, and its help. It has no Turn Trace.
+
+### Goal Help
+
+Goal Help is what a look brings. The table `goal_helps` keeps it.
+
+| Kind | What the Owner sees | Buttons |
+| --- | --- | --- |
+| `result` | One sentence that says what is ready | Show me sends the stored result. Not now |
+| `question` | One decision that Billy needs | Yes is news for the next look. Not now |
+| `web_search` | The question before the first Web Search | Yes, No |
+| `plan_paused` | The line that says that code paused the plan | None |
+
+- **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
+- **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the onboarding topic, the reached goal, the question of a look, the Profile fact.
+- **Once.** Code plans the help into its message before the send, and marks it as told when the message may have reached the Owner. A send that surely failed leaves it for the Brief. Help with the same text or the same result as earlier help of the goal is dropped, and so is help that the fourth call finds in earlier help. Help that waits for a Brief longer than `daysHelpWaitsForBrief` (7) days is dropped.
+- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words.
+- **The Outcome of a tap.** Show me and Yes record `acted` for the message, and Not now and No record `replied`.
+- **A tap is an answer, not a permission.** Yes lets the next look go on. Sending, booking, and paying stay with the gate of the chat.
+
+### The back-off
+
+An Outcome is a stop rule only here:
+
+1. Two ignored messages in a row about one goal: the goal gets no look for `quietDaysAfterIgnored` (7) days after the end of the last response window.
+2. Then one try, with the instruction to bring something clearly smaller.
+3. Ignored too: code pauses the plan, and the next Brief says so, unless the Owner continued the plan before it.
+
+Help in a Brief counts with the Outcome of that Brief. A tap, a reply, "less of this", and a change or a continue of the plan in words end the back-off.
+
+### Less of this goal
+
+"Less of this" after a goal message mutes the goal ([less of this](schedules-and-proactivity.md#less-of-this)). Its help then comes only in the Brief. The Owner can take the Mute back in words.
+
+### The question before a Web Search
+
+A plan has the field `webSearch`:
+
+| Value | Meaning | May a look search? |
+| --- | --- | --- |
+| none | No look worked on the goal yet, or the topic answer was not readable | No |
+| `open` | The topic is not health, money, or a relationship | Yes |
+| `ask_first` | The topic is one of the three, and the Owner was not asked | No |
+| `asked` | A Brief asked, and there is no answer | No |
+| `allowed`, `refused` | The Owner answered, with a tap or in words | Yes, no |
+
+- The topic call sees only the words of the goal. When it is not sure, its instruction says not to answer `other`.
+- Code opens the question only when the work call answers `needs_web_search`, and at most once for each goal. An answer counts for that goal only.
+- A change of the goal itself clears the value. An undo does not bring back an earlier yes.
+
 ## The cost
 
-The goal step is work that Billy starts, so it counts toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day and stops there. The chat and its `goal_plan` calls are part of a reply and do not count.
+The goal step and the Quiet Looks are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day and stop there. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count.
 
 ## Forget
 
-`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. The rules are in [storage-and-forget.md](storage-and-forget.md).
+`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. A forgotten plan takes its Goal Help, and a forgotten Note takes the help that used it. The rules are in [storage-and-forget.md](storage-and-forget.md).
 
 ## Known limits
 
@@ -61,10 +128,18 @@ The goal step is work that Billy starts, so it counts toward the [Self-started B
 - A Forget of a Profile fact finds a plan by its link or by the words of the goal in the fact. The tool text tells the model to pick a plan in other words too.
 - Code compares words. The model decides if two goals in other words or languages are the same.
 - The goal step sees the streak and the numbers of the week of a Routine, and no other Metric.
-- No real model has run the goal step or the tool. Only the scripted model proves the rules.
+- The Outcome belongs to the whole Brief. So an answer to a Brief with help for two goals ends the back-off of both.
+- A reply in words after the response window does not end the back-off. A late tap does, and so does a change of the plan.
+- Two looks can find the same help in other words. A model compares them, and it can be wrong.
+- When the look after a Yes picks no goal, the Yes is used up and no later look goes on with it.
+- News is seen for all goals at the same time. A look for one goal can use up an event or a task that would help a goal that waits or is quiet.
+- A look that starts with outside text cannot search the web and changes no plan. That is a look about a calendar event, an `untrusted` Note, or a Yes under a question with outside text, and each look at a plan with `untrusted` notes.
+- No real model has run the goal step, the tool, or a Quiet Look. Only the scripted model proves the rules.
 
 ## Why
 
 - The goal stays in the words of the Owner, so that Billy cannot change what they want.
 - A plan needs no tap to start, because it changes nothing outside, the Owner sees it in the next Brief, and Stop or an undo ends it.
+- A look compares in code first, so a day with nothing new costs nothing.
+- A goal has no due time, so without a stop in code the messages about an ignored goal would never end.
 - An ended plan stays, because a deleted one would come back from the same Profile fact.

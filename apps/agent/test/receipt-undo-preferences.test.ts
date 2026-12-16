@@ -181,8 +181,9 @@ const preferenceCases: readonly PreferenceCase[] = [
       action: "undo",
       openLoopIds: [noteId],
     }),
-    storedFirst: (noteId) => `{"openLoopIds":["${noteId}"],"kinds":[]}`,
-    storedSecond: () => '{"openLoopIds":[],"kinds":[]}',
+    storedFirst: (noteId) =>
+      `{"openLoopIds":["${noteId}"],"kinds":[],"goalPlanIds":[]}`,
+    storedSecond: () => '{"openLoopIds":[],"kinds":[],"goalPlanIds":[]}',
   },
 ];
 

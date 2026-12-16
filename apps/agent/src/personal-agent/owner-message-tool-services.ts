@@ -19,6 +19,7 @@ import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { Profile } from "../profile/profile.ts";
+import type { GoalHelps } from "../quiet-look/goal-helps.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { StoredScripts } from "../stored-script/stored-scripts.ts";
@@ -33,6 +34,7 @@ export interface OwnerMessageToolServices
   readonly nightReview: NightReviewStore["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
+  readonly goalHelps: GoalHelps["Service"];
   readonly grants: Grants["Service"];
   readonly outbox: Outbox["Service"];
   readonly forgetPlans: ForgetPlans["Service"];

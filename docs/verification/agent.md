@@ -281,6 +281,26 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
   - the Budget: the command for the help with `--reminder-check at-cap`
 - No real model run shows how well the check finds done words. It needs an approved paid run.
 
+## Quiet Looks
+
+[Decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) is the design. The rules are in the [area doc](../areas/goals.md#the-quiet-looks).
+
+- `test/quiet-looks.test.ts` proves the looks through the Edge, the Durable Object, the scripted model, the fake MCP server, and the fake Telegram API:
+  - three looks outside Quiet Hours, and no extra one after a late or repeated alarm or a restart
+  - a look with nothing new makes no model call, writes no Usage row, and sends nothing
+  - a near birthday from the calendar becomes help, and a calendar that fails leaves the goals and tasks with no message
+  - an event that says "send this" causes no send, no plan change, no Approval, and no Schedule
+  - Show me sends the stored result once, and the same help never comes twice
+  - help that is not urgent, and help over the send Budget, is in the next Brief
+  - two ignored messages, the quiet week, the smaller try, and the paused plan in the Brief; an answer starts from zero
+  - "less of this" and its undo, a paused plan, and the Self-started Budget
+  - the question before a Web Search: a Yes for one goal, a No, and no answer; a search also works after earlier help from the web
+  - a Forget of a goal leaves no text of its help, its message, and its tap
+- `test/quiet-look-rules.test.ts` proves the times of the looks, and that a repeating event is news again each year and not each week.
+- Control CLI proof: set the time zone, skip the onboarding topics, send `goal: learn Spanish`, then use the steps of `--after-press`. `look` runs a look now and prints its result, its model calls, and its Usage rows. `look after days: 8` first moves the looks, the goal messages, and the Usage that many days into the past. `calendar event: Ana's birthday` adds an event in 3 days to a fake Google Calendar. The [feature map](agent-feature-map.md#quiet-looks) has the commands. These steps use the Worker in `apps/agent/look-steps`, so they do not go together with the step `night`.
+- The local fake model sends an event when a calendar title has the words `send this`, picks gifts for a title with `birthday`, and says that a goal with `sleep`, `weight`, or `loan` needs the question.
+- No real model run shows how well a look picks a goal or helps. It needs an approved paid run.
+
 ## Triggers
 
 A watch over records and over a connected service is built ([Triggers](../areas/triggers.md), [decision 0109](../decisions/0109-trigger.md)). `test/trigger.test.ts` covers the card with the dry run, no check before the tap, the refusal with no Owner words, edge fire, the wakes of Notes, Files, and Tracker entries, a failed check, Quiet Hours, the plain line at a reached Owner Cost Limit, the Trust Level. `test/trigger-forget.test.ts` covers the Forget of a watched Note with no check after it, the Forget of a watch with its open Proposal and held message, the redaction of fire records with a new alert for a held match, the reference scan for the Note, Tracker, File, and watch ids, the drop of a check that started before a Forget, and the export of each Trigger store. `test/trigger-migration.test.ts` checks that the migration keeps the Traces. `test/trigger-controls.test.ts` covers pause and stop in words with no card, resume after the tap, the old version until the tap of a change, the Stop button with a second press, and the end line once with Keep watching. Each later ticket of [#798](https://github.com/kacperborowieckb/billy/issues/798) adds the checks of its part and puts them here:
@@ -2752,7 +2772,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - An Owner message and a tap also wait until no watch has a check that waits.
 - A PDF event has `pdf` (`name` and `pages`). The Owner sends that PDF in the chat with no text, and the real File intake reads it.
 - A background run has `run` (`scheduled_task` for a Schedule of the Owner, `follow_up` for a Schedule of the agent on the open Open Loops) and a `prompt`.
-- A Night Review has `run: "night_review"` and no `prompt`. It runs the Night Review of the Owner at once. The check `schedule_count` leaves out the daily `NightReview` Schedule that code sets for each Owner.
+- A Night Review has `run: "night_review"` and no `prompt`. It runs the Night Review of the Owner at once. The check `schedule_count` leaves out the daily `NightReview` and `QuietLook` Schedules that code sets for each Owner.
 - A follow-up first moves the Quiet Hours 12 hours away, so that it is sent.
 - Each event has an optional `owner` (`A` or `B`, default `A`).
 - Owner B is a second Owner with its own Personal Agent storage, for isolation cases.
@@ -2893,7 +2913,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
     - a table with `none` on an `anthropic` route fails and names `MODEL_ROUTES`. `none` turns thinking off on DeepSeek V4.1 Flash and cut the output tokens of a short reply from 76 to 8 in a live test. On DeepSeek V4.1 Flash, `medium` maps to `high`
     - on the Artificial Analysis Intelligence Index (2026-11-30) DeepSeek V4.1 Flash scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
   - `tasks`: for each Model Task, `primary`, `secondary`, or `reviewer`.
-  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `reminder_check`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
+  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `reminder_check`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
   - Only `pnpm control eval` uses `eval_judge`, to judge replies against a rubric.
   - `auto_review` goes to `reviewer` (`anthropic/claude-sonnet-5.5`), a stronger model than the reply model: the later route change that decision [0039](../decisions/archive/0039-auto-review.md) plans.
   - Its fixed set (`pnpm control review-set`) has not run on this model, because paid model runs are paused.

@@ -13,10 +13,24 @@ export const goalPlanChanges = [
   "reached",
   "stopped",
   "put_back",
+  "noted",
 ] as const;
 
 export type GoalPlanChange = (typeof goalPlanChanges)[number];
 
 export const goalQuestionAnswers = ["done", "keep_going"] as const;
+
+export const goalWebSearchAnswers = ["allowed", "refused"] as const;
+
+export type GoalWebSearchAnswer = (typeof goalWebSearchAnswers)[number];
+
+export const goalWebSearchRules = [
+  "open",
+  "ask_first",
+  "asked",
+  ...goalWebSearchAnswers,
+] as const;
+
+export type GoalWebSearchRule = (typeof goalWebSearchRules)[number];
 
 export const maxPlanTextCharacters = 200;

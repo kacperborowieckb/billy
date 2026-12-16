@@ -33,6 +33,7 @@ import { PairingButtons } from "../pairing/pairing-buttons.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
+import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -181,6 +182,7 @@ export const agentToolServices = Effect.gen(
       nightReview: yield* NightReviewStore,
       followUpHabits: yield* FollowUpHabits,
       goalPlans: yield* GoalPlans,
+      goalHelps: yield* GoalHelps,
       progress: yield* TurnProgress,
       redactor: yield* Redactor,
       styleLearning: yield* styleLearning,
