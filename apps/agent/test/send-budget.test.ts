@@ -309,7 +309,11 @@ describe("a muted follow-up", () => {
           preferences.changeProactiveMutes(
             {
               change: "muted",
-              targets: { openLoopIds: [note.noteId], kinds: [] },
+              targets: {
+                openLoopIds: [note.noteId],
+                kinds: [],
+                goalPlanIds: [],
+              },
             },
             "test-mute"
           )

@@ -27,6 +27,7 @@ const everyFieldRefused = {
   scope: refused,
   openLoopIds: refused,
   kind: refused,
+  goalPlanIds: refused,
 } satisfies Record<keyof typeof valueFields, typeof refused>;
 
 export const SettingsInputSchema = Schema.Union([

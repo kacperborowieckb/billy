@@ -324,6 +324,7 @@ export const ObservedScheduleSchema = Schema.Struct({
     "CheckIn",
     "Coach",
     "NightReview",
+    "QuietLook",
     "RunStoredScript",
   ]),
   text: Schema.String,

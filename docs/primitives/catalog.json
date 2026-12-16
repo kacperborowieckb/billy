@@ -540,7 +540,8 @@
         "A follow-up that a Turn that can ask the Owner stores is the fixed template plus an optional Focus (set_schedule input focus, followUpFocusMaxCharacters); the origin is model_text with a Focus and code without (decision 0077).",
         "The set_schedule tool declares followUp for the gate and gives its saved item (Follow-up set: <weekday> <time>).",
         "A CheckIn { routineId } Action (stored as check_in) is the daily Check-in of a Routine: code sends it through the proactive gate with no model call, and the Schedule tools refuse to change or cancel it.",
-        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it."
+        "A Coach Action (stored as coach) is the daily coaching scan of the Routines, set with the first Routine; the Schedule tools refuse to change or cancel it.",
+        "A QuietLook { slot } Action (stored as quiet_look) is one of the three daily Quiet Looks, set while a Goal Plan is active; the Schedule tools refuse to change or cancel it."
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
@@ -613,7 +614,7 @@
         "The op message_budget of the settings tool reads or changes it.",
         "The preferences coaching_level (off, light, active, strong; default active) and muted_coaching_signals (a list of signal kinds) hold the coaching of the Routines; change_routine op coaching changes them.",
         "The gate counts the Proactive Messages with a sent instant in the local day of the Owner against it.",
-        "The third preference is muted_proactive_messages, the Open Loop ids and the normalized kinds that the Owner asked for less of.",
+        "The third preference is muted_proactive_messages, the Open Loop ids, the normalized kinds, and the Goal Plan ids that the Owner asked for less of.",
         "The op mutes of the settings tool mutes, undoes, and lists it, and appends a ProactiveMuteChanged Journal Entry.",
         "The preference identity_preset is chill, sharp, or cheeky, with chill and the source default when no value is stored (decision 0068).",
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
@@ -665,7 +666,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching, a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step and its Follow-up Habit step), goal_planning (its goal step, decision 0118), and reminder_check (the check before a Reminder, decision 0120).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), and reminder_check (the check before a Reminder, decision 0120).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -1595,9 +1596,10 @@
         "GoalPlans is the store: list, byId, start (no second plan for the same goal), edit, end, the undo with a version check, the links to Profile facts, the lines of the Brief, and the questions about a reached goal.",
         "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
         "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message.",
-        "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, and Done and Keep going for one question; goal-press.ts handles the taps.",
+        "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction, and it gives no permission.",
-        "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call."
+        "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call.",
+        "selfStartedReplyOf is the call path that checks the Budget for a run with no Turn."
       ],
       "roots": [
         "apps/agent/src/goal-plan",
@@ -1607,6 +1609,7 @@
         "apps/agent/control/fake-goal-review.ts"
       ],
       "docs": [
+        "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
@@ -1645,6 +1648,34 @@
       "docs": [
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0115-core-and-deferred-tools.md"
+      ]
+    },
+    {
+      "id": "quiet-look",
+      "purpose": [
+        "Quiet Looks (decision 0119): three silent runs a day that bring finished help for an active Goal Plan.",
+        "runQuietLook handles the fired Schedule: at most three looks in a local day, none in Quiet Hours, and no second model call after a restart.",
+        "look-news compares the plans, the Google Calendar events, and the Open Loops with what an earlier look saw, so a look with nothing new makes no model call.",
+        "look-tools gives the work call a fixed set of tools, and code refuses each call that does not read.",
+        "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
+        "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
+        "The webSearch field of a Goal Plan holds the one answer of the Owner before a Web Search about a health, money, or relationship goal.",
+        "The steps look, look after days, and calendar event of pnpm control request run looks with fakes."
+      ],
+      "roots": [
+        "apps/agent/src/quiet-look",
+        "apps/agent/src/goal-plan/goal-web-search.ts",
+        "apps/agent/src/personal-agent/fired-quiet-look.ts",
+        "apps/agent/src/personal-agent/goal-help-press.ts",
+        "apps/agent/src/personal-agent/self-started-call.ts",
+        "apps/agent/look-steps",
+        "apps/agent/control/fake-quiet-look.ts",
+        "apps/agent/control/look-step.ts"
+      ],
+      "docs": [
+        "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
+        "docs/areas/goals.md",
+        "docs/areas/schedules-and-proactivity.md"
       ]
     }
   ]

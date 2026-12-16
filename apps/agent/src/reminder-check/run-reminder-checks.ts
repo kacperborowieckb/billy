@@ -1,9 +1,10 @@
-import { Cause, Clock, Data, DateTime, Effect, Option } from "effect";
+import { Cause, Clock, DateTime, Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import { AnswerCutOff } from "../personal-agent/answer-cut-off.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { selfStartedBudgetToday } from "../personal-agent/self-started-budget.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -23,8 +24,6 @@ import type {
   ReminderCheckOutcome,
 } from "./reminder-checks.ts";
 import { saidDoneByOwner } from "./reminder-done-words.ts";
-
-class AnswerCutOff extends Data.TaggedError("AnswerCutOff") {}
 
 const answerOf = Effect.fnUntraced(function* answerOf(
   behavior: BehaviorConfig,

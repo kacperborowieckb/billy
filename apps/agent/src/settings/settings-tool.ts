@@ -69,12 +69,12 @@ const settingOf = (
   }
 };
 
-const description = `Change one setting of the Owner: op time_zone with timeZone, quiet_hours with start and end as HH:mm, message_budget with sends, identity_preset with preset, or mutes with action and, when needed, scope, openLoopIds, or kind. Give no input of another op. Only quiet_hours, message_budget, and mutes can also read: you see the time zone and the Identity Preset in every Turn. The result says whether the setting changed.
+const description = `Change one setting of the Owner: op time_zone with timeZone, quiet_hours with start and end as HH:mm, message_budget with sends, identity_preset with preset, or mutes with action and, when needed, scope, openLoopIds, kind, or goalPlanIds. Give no input of another op. Only quiet_hours, message_budget, and mutes can also read: you see the time zone and the Identity Preset in every Turn. The result says whether the setting changed.
 time_zone: it decides the local date and time that you see in every Turn. A name that is not an IANA time zone name changes nothing.
 quiet_hours: the local time when you send no Proactive Message. With no start and no end it returns the Quiet Hours and their source (owner or default). The start must differ from the end. A Brief that was at the old end moves to the new end.
 message_budget: the most Proactive Messages that you send in one local day. With no sends it returns the Budget and its source. The Brief still comes.
 identity_preset: the voice of every message that you write. ${voiceList} Write your reply after the change in the returned voice.
-mutes: fewer follow-ups for an Open Loop or for a kind of Open Loop. The default scope is open_loops. An undo with scope kind also removes the Open Loop mutes of those kinds.`;
+mutes: fewer follow-ups for an Open Loop, for a kind of Open Loop, or for a goal. A muted goal gets its help only in the Brief. The default scope is open_loops. An undo with scope kind also removes the Open Loop mutes of those kinds.`;
 
 export const settingsTool = (services: SettingsToolServices) =>
   recordedTool(services, {

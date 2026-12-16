@@ -6,6 +6,7 @@ import { briefCoachingFor } from "../coaching/coaching-plan.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { briefCoachingSection } from "../coaching/coaching-words.ts";
 import {
+  asksOwnerAboutGoal,
   briefGoalsSection,
   noBriefGoals,
   planGoalsForBrief,
@@ -25,6 +26,7 @@ import { onboardingBriefSection } from "../onboarding/onboarding-sections.ts";
 import type { OnboardingTopic } from "../onboarding/onboarding-topics.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import { settleGoalHelps } from "../quiet-look/settle-goal-helps.ts";
 import {
   briefSkippedRemindersSection,
   planSkippedRemindersForBrief,
@@ -93,13 +95,13 @@ const briefCoaching = Effect.fnUntraced(function* briefCoaching(
 
 const briefQuestionSection = Effect.fnUntraced(function* briefQuestionSection(
   followUpTopic: OnboardingTopic | undefined,
-  { asksIfReached }: BriefGoals,
+  goals: BriefGoals,
   eventId: string
 ) {
   if (followUpTopic !== undefined) {
     return onboardingBriefSection(followUpTopic);
   }
-  if (asksIfReached) {
+  if (asksOwnerAboutGoal(goals)) {
     return [];
   }
   const questions = yield* ProfileQuestions;
@@ -295,6 +297,9 @@ export const runProactiveMessage = Effect.fnUntraced(
     const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
     const isBrief = Option.contains(briefId, schedule.scheduleId);
     const closeCount = isBrief ? yield* planClosesForBrief(event.eventId) : 0;
+    if (isBrief) {
+      yield* settleGoalHelps(behavior, event.eventId);
+    }
     const goals = isBrief
       ? yield* planGoalsForBrief(event.eventId, {
           hasAnotherQuestion: followUpTopic !== undefined,

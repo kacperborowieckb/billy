@@ -4,26 +4,28 @@ import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
 import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
 import { fakeOutcomeReviewMessage } from "./fake-outcome-review.ts";
+import { fakeQuietLookMessage } from "./fake-quiet-look.ts";
 import { fakeReminderCheckMessage } from "./fake-reminder-check.ts";
 
 type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
-interface NightAnswer {
+interface SilentWorkAnswer {
   readonly role: string;
-  readonly content: string;
+  readonly content: string | null;
 }
 
-const nightAnswers: Partial<
-  Record<FakeModelPurpose, (messages: ChatMessages) => NightAnswer>
+const silentWorkAnswers: Partial<
+  Record<FakeModelPurpose, (messages: ChatMessages) => SilentWorkAnswer>
 > = {
   "memory-review": fakeMemoryReviewMessage,
   "outcome-review": fakeOutcomeReviewMessage,
   "habit-review": fakeHabitReviewMessage,
   "goal-review": fakeGoalReviewMessage,
+  "quiet-look": fakeQuietLookMessage,
   "reminder-check": fakeReminderCheckMessage,
 };
 
-export const nightAnswerOf = (
+export const silentWorkAnswerOf = (
   purpose: FakeModelPurpose,
   messages: ChatMessages
-) => nightAnswers[purpose]?.(messages);
+) => silentWorkAnswers[purpose]?.(messages);

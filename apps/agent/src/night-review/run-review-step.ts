@@ -1,63 +1,29 @@
-import { Cause, Clock, Data, Effect, Option } from "effect";
+import { Cause, Effect, Option } from "effect";
 
-import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelTask } from "../model-gateway/model-provider.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { burstWaitOf } from "../personal-agent/burst-wait.ts";
-import { Inbox } from "../personal-agent/inbox.ts";
-import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
-import { unlessBurstBecomesDue } from "../personal-agent/owner-goes-first.ts";
-import { selfStartedBudgetToday } from "../personal-agent/self-started-budget.ts";
+import { selfStartedReplyOf } from "../personal-agent/self-started-call.ts";
 import { NightReviewStore } from "./night-review-store.ts";
 import type { StepState } from "./night-review-store.ts";
 import type { NightReviewStepName } from "./night-review-values.ts";
 import type { NightReviewRun, ReviewBatch, ReviewStep } from "./review-step.ts";
-import { StepEndedEarly } from "./step-ended-early.ts";
 import { changeCountOf, outcomeWithoutChanges } from "./step-outcome.ts";
 import type { StepOutcome } from "./step-outcome.ts";
 
-class AnswerCutOff extends Data.TaggedError("AnswerCutOff")<
-  Record<never, never>
-> {}
-
-const answerOf = Effect.fnUntraced(function* answerOf(
+const answerOf = (
   { behavior, event }: NightReviewRun,
   task: ModelTask,
   { system, request }: { readonly system: string; readonly request: string }
-) {
-  const inbox = yield* Inbox;
-  const burstIsDue = inbox.burstIsDue(burstWaitOf(behavior));
-  if ((yield* reachedCostLimit(behavior)) !== undefined) {
-    return yield* new StepEndedEarly({ result: "cost_limit" });
-  }
-  if ((yield* selfStartedBudgetToday(behavior)).isReached) {
-    return yield* new StepEndedEarly({ result: "cost_budget" });
-  }
-  if (yield* burstIsDue) {
-    return yield* new StepEndedEarly({ result: "stopped" });
-  }
-  const gateway = yield* ModelGateway;
-  const startedAt = yield* Clock.currentTimeMillis;
-  const reply = yield* unlessBurstBecomesDue(
-    behavior,
-    "Night Review",
-    gateway.generate({
+) =>
+  selfStartedReplyOf(
+    { behavior, eventId: event.eventId, name: "Night Review" },
+    {
       task,
-      eventId: event.eventId,
       system,
       messages: [{ role: "user", content: request }],
       stepLimit: 1,
-      deadlineAtMillis: startedAt + behavior.turnTimeLimitMillis,
-    })
-  );
-  if (Option.isSome(reply) && reply.value.reachedOutputLimit) {
-    return yield* new AnswerCutOff();
-  }
-  if (Option.isNone(reply) || (yield* burstIsDue)) {
-    return yield* new StepEndedEarly({ result: "stopped" });
-  }
-  return reply.value.text;
-});
+    }
+  ).pipe(Effect.map(({ text }) => text));
 
 const reviewBatch = Effect.fnUntraced(function* reviewBatch<E, R>(
   run: NightReviewRun,
@@ -70,7 +36,9 @@ const reviewBatch = Effect.fnUntraced(function* reviewBatch<E, R>(
   const answers = yield* Effect.forEach(batch.requests, (request) =>
     answerOf(run, step.task, { system: batch.system, request })
   ).pipe(
-    Effect.catchTag("StepEndedEarly", ({ result }) => Effect.succeed(result))
+    Effect.catchTag("SelfStartedCallEnded", ({ result }) =>
+      Effect.succeed(result)
+    )
   );
   if (typeof answers === "string") {
     const outcome = outcomeWithoutChanges(answers, batch.inputs);

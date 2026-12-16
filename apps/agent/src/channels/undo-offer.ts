@@ -171,6 +171,46 @@ export const questionIdOfKeepGoalOfferId = idAfterPrefix(keepGoalOfferPrefix);
 export const keepGoalOfferOf = (questionId: string) =>
   goalOfferOf(keepGoalOfferPrefix, questionId);
 
+const showHelpOfferPrefix = "h";
+
+export const helpIdOfShowOfferId = idAfterPrefix(showHelpOfferPrefix);
+
+export const showHelpOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(showHelpOfferPrefix, helpId, goal);
+
+const helpYesOfferPrefix = "y";
+
+export const helpIdOfYesOfferId = idAfterPrefix(helpYesOfferPrefix);
+
+export const helpYesOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(helpYesOfferPrefix, helpId, goal);
+
+const helpNotNowOfferPrefix = "q";
+
+export const helpIdOfNotNowOfferId = idAfterPrefix(helpNotNowOfferPrefix);
+
+export const helpNotNowOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(helpNotNowOfferPrefix, helpId, goal);
+
+const helpNoOfferPrefix = "z";
+
+export const helpIdOfNoOfferId = idAfterPrefix(helpNoOfferPrefix);
+
+export const helpNoOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(helpNoOfferPrefix, helpId, goal);
+
+const showsHelp = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfShowOfferId(receiptItemId));
+
+const saysYesToHelp = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfYesOfferId(receiptItemId));
+
+const putsHelpOff = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfNotNowOfferId(receiptItemId));
+
+const saysNoToHelp = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfNoOfferId(receiptItemId));
+
 const stopsGoal = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(goalPlanIdOfStopOfferId(receiptItemId));
 
@@ -251,6 +291,18 @@ const verbOf = (offer: UndoOffer) => {
   }
   if (saysGoalReached(offer)) {
     return "Done";
+  }
+  if (showsHelp(offer)) {
+    return "Show me";
+  }
+  if (saysYesToHelp(offer)) {
+    return "Yes";
+  }
+  if (putsHelpOff(offer)) {
+    return "Not now";
+  }
+  if (saysNoToHelp(offer)) {
+    return "No";
   }
   if (stopsJob(offer) || stopsWatch(offer) || stopsGoal(offer)) {
     return "Stop";

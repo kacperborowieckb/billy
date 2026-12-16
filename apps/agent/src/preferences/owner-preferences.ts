@@ -353,6 +353,9 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
       change: change.change,
       openLoopIds: change.targets.openLoopIds,
       kinds: change.targets.kinds,
+      ...(change.targets.goalPlanIds.length === 0
+        ? {}
+        : { goalPlanIds: change.targets.goalPlanIds }),
     });
     return { mutes: next, changed } satisfies ProactiveMutesChange;
   });

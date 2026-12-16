@@ -34,11 +34,11 @@ import type {
   FakeModelUsage,
 } from "./fake-model-call.ts";
 import { purposeOf } from "./fake-model-purpose.ts";
-import { nightAnswerOf } from "./fake-night-answer.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { isUnavailableReminderCheck } from "./fake-reminder-check.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
+import { silentWorkAnswerOf } from "./fake-silent-work-answer.ts";
 import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
 import { answerGetMe } from "./fake-telegram-bot.ts";
 import {
@@ -208,9 +208,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     if (purpose === "style-writer") {
       return fakeStyleWriterMessage(messages);
     }
-    const nightAnswer = nightAnswerOf(purpose, messages);
-    if (nightAnswer !== undefined) {
-      return nightAnswer;
+    const silentWorkAnswer = silentWorkAnswerOf(purpose, messages);
+    if (silentWorkAnswer !== undefined) {
+      return silentWorkAnswer;
     }
     if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");

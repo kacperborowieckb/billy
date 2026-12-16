@@ -1,10 +1,12 @@
 import { Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { Notes } from "../notes/notes.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
+import type { GoalHelps } from "../quiet-look/goal-helps.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import { settingsToolName } from "../settings/settings-names.ts";
@@ -19,6 +21,8 @@ interface PreferenceToolsServices {
   readonly schedules: Schedules["Service"];
   readonly journal: Journal["Service"];
   readonly notes: Notes["Service"];
+  readonly goalPlans: GoalPlans["Service"];
+  readonly goalHelps: GoalHelps["Service"];
   readonly behavior: BehaviorConfig;
   readonly undos: ChangeUndos["Service"];
   readonly progress: TurnProgress["Service"];
@@ -37,6 +41,8 @@ export const preferenceToolsOf = (
     schedules,
     journal,
     notes,
+    goalPlans,
+    goalHelps,
     behavior,
     undos,
     progress,
@@ -51,6 +57,8 @@ export const preferenceToolsOf = (
     schedules,
     journal,
     notes,
+    goalPlans,
+    goalHelps,
     undos,
     progress,
     redactor,

@@ -3,8 +3,10 @@ import { Data, Effect, Schedule } from "effect";
 import { fileFieldsOf } from "./attached-file.ts";
 import { settledDelivery } from "./delivery.ts";
 import { EditNotShown } from "./edit-not-shown.ts";
+import type { FakeModelCall } from "./fake-model-call.ts";
 import { laterMessageTimeout } from "./later-reply.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import { isLookStep, runLookStep } from "./look-step.ts";
 import { MessageNotShown } from "./message-not-shown.ts";
 import { letNightCome, nightStep } from "./night-step.ts";
 import { documentText, pressAnswerReader } from "./press-answer.ts";
@@ -39,6 +41,7 @@ export interface AfterPress {
   };
   readonly ownerId: string;
   readonly fakes: PressAnswerSources & {
+    readonly modelCalls: () => readonly FakeModelCall[];
     readonly sentTelegramMessages: () => readonly FakeTelegramMessage[];
     readonly modelRequestOwnerTexts: () => readonly string[];
     readonly keepTelegramFile: (fileId: string, bytes: Buffer) => void;
@@ -162,6 +165,20 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
         `Telegram sendMessage calls in ${seconds} s: ${sent.length - shown}`,
         ...sent.slice(shown).map(sentLine)
       );
+      shown = sent.length;
+      continue;
+    }
+    if (isLookStep(text)) {
+      lines.push(
+        ...(yield* runLookStep(text, {
+          workerUrl,
+          operatorToken: secrets.OPERATOR_TOKEN,
+          ownerId,
+          modelCalls: fakes.modelCalls,
+        }))
+      );
+      const sent = fakes.sentTelegramMessages();
+      lines.push(...sent.slice(shown).map(sentLine));
       shown = sent.length;
       continue;
     }

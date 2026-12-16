@@ -3,7 +3,10 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { mcpTargetLabelOf } from "../mcp/mcp-target-label.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
-import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
+import {
+  noProactiveMutes,
+  ProactiveMutesSchema,
+} from "../proactive/proactive-mutes.ts";
 import { routineIdsOfEntryChanges } from "../routine/entry-state.ts";
 import { actionOfColumns } from "../schedule/schedule-action.ts";
 import type { ScheduleFields } from "../schedule/schedule-edits.ts";
@@ -91,7 +94,7 @@ const decodeMutes = Schema.decodeUnknownOption(
 );
 
 const mutesOf = (stored: string | undefined) =>
-  Option.getOrElse(decodeMutes(stored), () => ({ openLoopIds: [], kinds: [] }));
+  Option.getOrElse(decodeMutes(stored), () => noProactiveMutes);
 
 const inOnlyOne = (
   first: readonly string[],
@@ -102,7 +105,7 @@ const inOnlyOne = (
 ];
 
 const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
-  { notes }: UndoLabelServices,
+  { notes, goalPlans }: UndoLabelServices,
   { earlier, after }: Extract<UndoInverse, { _tag: "RestorePreference" }>
 ) {
   const before = mutesOf(earlier?.value);
@@ -110,7 +113,12 @@ const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
   const loops = yield* notes.byIds(
     inOnlyOne(before.openLoopIds, changed.openLoopIds)
   );
+  const goalPlanIds = inOnlyOne(before.goalPlanIds, changed.goalPlanIds);
+  const goals = (yield* goalPlans.list).filter(({ goalPlanId }) =>
+    goalPlanIds.includes(goalPlanId)
+  );
   const named = [
+    ...goals.map(({ goal }) => `messages about the goal ${targetTitle(goal)}`),
     ...loops.map(({ text }) => targetTitle(text)),
     ...inOnlyOne(before.kinds, changed.kinds).map(
       (kind) => `all Open Loops of kind ${targetTitle(kind)}`

@@ -304,12 +304,14 @@ describe("The Deferred tools of the main Conversation", () => {
       "with that number as sends too",
       "the preset that fits best as preset (chill, sharp, cheeky)",
       "settings with op mutes, action mute, scope kind, and the openLoopIds",
+      "a goal goes in goalPlanIds",
     ]) {
       expect(text).toContain(named);
     }
     expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
       "action",
       "end",
+      "goalPlanIds",
       "kind",
       "op",
       "openLoopIds",

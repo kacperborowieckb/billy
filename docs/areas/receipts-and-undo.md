@@ -95,7 +95,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `cancel_schedule`, `change_schedule` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
-| `settings` with op `mutes` | The whole input: op, action, scope, kind, and the set of Open Loops |
+| `settings` with op `mutes` | The whole input: op, action, scope, kind, the set of Open Loops, and the set of Goal Plans |
 | `settings` with each other op | The op, because each has a single stored value |
 | `change_routine`, `goal_plan` | It creates something new, so any later success fixes a failed try |
 | `call_mcp_tool` | The Connection and the tool |
@@ -328,7 +328,7 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Befo
 
 ## The Undo button
 
-The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended. The buttons `Stop`, `Done`, and `Keep going` of a [Goal Plan](goals.md#in-the-brief) in the Brief (item ids `s<plan id>`, `d<question id>`, and `c<question id>`) use them too.
+The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended. The buttons `Stop`, `Done`, and `Keep going` of a [Goal Plan](goals.md#in-the-brief) in the Brief (item ids `s<plan id>`, `d<question id>`, and `c<question id>`) use them too, and so do `Show me`, `Yes`, `Not now`, and `No` of a [Goal Help](goals.md#goal-help) (item ids `h<help id>`, `y<help id>`, `q<help id>`, and `z<help id>`).
 
 - A message that Delivery sends with a Receipt has one button for each `done` or `saved` line that it shows and that has a listed inverse. The lines of one `learn_style` call share one button. An `undone`, `unconfirmed`, or `not_done` line has no button, and the "And <n> more" line has none.
 - With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.

@@ -37,6 +37,20 @@ const events = [
   },
 ] as const;
 
+const dayIn = (days: number) =>
+  new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+export const fakeListedEvents = (titles: readonly string[], days: number) =>
+  textResult(
+    JSON.stringify({
+      events: titles.map((summary) => ({
+        id: fakeCalendarCreatedId(summary),
+        summary,
+        start: { date: dayIn(days) },
+      })),
+    })
+  );
+
 export const fakeCalendarCreatedId = (summary: unknown) =>
   `new-${String(summary)
     .toLowerCase()

@@ -17,6 +17,9 @@ export const proactiveMessageKindOf = (
   if (action._tag === "Coach") {
     return "coaching";
   }
+  if (action._tag === "QuietLook") {
+    return "goal";
+  }
   if (action._tag !== "RunPrompt" || setBy !== "agent") {
     return undefined;
   }
