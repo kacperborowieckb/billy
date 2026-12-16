@@ -48,6 +48,21 @@ test("every image has an alt attribute and a file in the build", () => {
   }
 });
 
+test("every painting the landscape shader loads has its picture and its map", () => {
+  const source = readFileSync(
+    new URL("../src/landscape/paintings.ts", import.meta.url),
+    "utf-8"
+  );
+  const names = [...source.matchAll(/\bname: "(?<name>\w+)"/gu)].map(
+    (match) => match.groups.name
+  );
+  assert.ok(names.length > 0);
+  for (const name of names) {
+    assert.ok(existsSync(new URL(`${name}.webp`, dist)), name);
+    assert.ok(existsSync(new URL(`maps/${name}.webp`, dist)), `maps/${name}`);
+  }
+});
+
 const idsOf = (html) =>
   new Set(
     [...html.matchAll(/\bid="(?<id>[^"]+)"/gu)].map((match) => match.groups.id)
@@ -113,12 +128,12 @@ test("no color is written by hand: colors come from @repo/tokens", () => {
   }
 });
 
-test("the sun or moon is a named button that switches day and night", () => {
-  const html = read("index.html");
-  const toggle = html.match(/<button\b[^>]*data-theme-toggle[^>]*>/u)?.[0];
-  assert.ok(toggle, "no theme toggle");
-  assert.match(toggle, /aria-label="Switch to (?:night|day)"/u);
-  assert.match(toggle, /type="button"/u);
+test("both pages use the light palette without a theme switch", () => {
+  for (const page of pages) {
+    const html = read(page);
+    assert.match(html, /<html[^>]+data-theme="light"/u);
+    assert.doesNotMatch(html, /data-theme-toggle|billy-theme/u);
+  }
 });
 
 // Walks CSS blocks and returns every declaration with a looping animation

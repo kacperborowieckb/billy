@@ -1,8 +1,6 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
-import Billy from "../components/billy.astro";
 import Header from "../components/header.astro";
-import MiniWorld from "../components/mini-world.astro";
 import Base from "../layouts/base.astro";
 ---
 
@@ -14,17 +12,15 @@ import Base from "../layouts/base.astro";
       <p class="lede">This page does not exist. The home page does.</p>
       <a class={buttonVariants()} href="/">Go home</a>
     </main>
-    <div class="ground">
-      <MiniWorld />
-      <Billy class="billy" size={256} />
-    </div>
   </div>
 </Base>
 
 <style>
   .sky {
-    min-block-size: 100vh;
-    background: var(--color-sky);
+    min-block-size: 100lvh;
+    background:
+      linear-gradient(var(--color-sky), color-mix(in srgb, var(--color-surface) 86%, transparent) 40%, transparent 76%),
+      url("/river.webp") center bottom / cover;
   }
 
   .lost {
@@ -32,7 +28,7 @@ import Base from "../layouts/base.astro";
     flex-direction: column;
     align-items: center;
     gap: var(--space-5);
-    padding-block-start: calc(64px + var(--space-7));
+    padding-block-start: calc(var(--header-height) + 64px);
     text-align: center;
   }
 
@@ -40,14 +36,4 @@ import Base from "../layouts/base.astro";
     color: var(--color-forest-ink);
   }
 
-  .ground {
-    position: relative;
-    block-size: 340px;
-  }
-
-  .ground :global(.billy) {
-    position: absolute;
-    inset-block-end: 26px;
-    inset-inline-start: calc(50% - 120px);
-  }
 </style>

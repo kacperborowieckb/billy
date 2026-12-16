@@ -1,0 +1,44 @@
+.chevron {
+  inline-size: 12px;
+  block-size: 12px;
+  margin-inline-end: -2px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.is-rigged {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .go .chevron {
+    transition: translate 220ms var(--easing-standard);
+  }
+
+  .go:focus-visible .chevron {
+    translate: 3px 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .go:hover .chevron {
+      translate: 3px 0;
+    }
+  }
+}
+
+.water-ring {
+  position: absolute;
+  pointer-events: none;
+  width: 108px;
+  height: 24px;
+  margin: -12px 0 0 -54px;
+  border: 2px solid var(--color-on-night);
+  border-radius: 50%;
+  box-shadow: 0 2px 2px color-mix(in srgb, var(--color-forest) 27%, transparent);
+}
+body:has(.water-ring) {
+  overflow-x: clip;
+}
