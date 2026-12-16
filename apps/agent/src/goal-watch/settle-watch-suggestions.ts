@@ -7,7 +7,7 @@ import { hasPageWatchRoom } from "../trigger/page-watch-limit.ts";
 import { isPageWatchRead } from "../trigger/trigger-read.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import type { StoredTrigger } from "../trigger/triggers.ts";
-import { dropWatchSuggestion } from "./goal-watch-rows.ts";
+import { dropHelp } from "./goal-watch-rows.ts";
 import { isSuggestionExpired, proposedTriggerOf } from "./open-suggestion.ts";
 import type { SuggestionExpiry } from "./open-suggestion.ts";
 import { isWatchedAlready } from "./watched-already.ts";
@@ -48,7 +48,7 @@ export const settleWatchSuggestions = Effect.fnUntraced(
         Option.isSome(trigger) &&
         !(yield* staysOpen(help, trigger.value, behavior))
       ) {
-        yield* dropWatchSuggestion(database, help);
+        yield* dropHelp(database, help);
       }
     }
   }

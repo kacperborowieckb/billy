@@ -344,7 +344,15 @@ export const mainConversationTools = (
     ...runScriptToolOf(scope.eventId, services),
     ...triggersToolOf(scope, services),
     ...storedScriptsToolOf(scope, services),
-    [goalPlanToolName]: goalPlanTool(services, scope.burst, scope.eventId),
+    [goalPlanToolName]: goalPlanTool(
+      {
+        ...services,
+        ownerTimeZone: scheduleToolServicesOf(services, "owner-message")
+          .ownerTimeZone,
+      },
+      scope.burst,
+      scope.eventId
+    ),
     [listMemoryChangesToolName]: memoryChangesToolOf(scope.eventId, services),
     [listGrantsToolName]: listGrantsTool({
       grants: services.grants,

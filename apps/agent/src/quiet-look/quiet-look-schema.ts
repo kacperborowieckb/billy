@@ -8,7 +8,11 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
-import { trustLevels } from "../personal-agent/storage-values.ts";
+import { selfStartedKinds } from "../goal-lesson/goal-lesson-values.ts";
+import {
+  outcomeLabels,
+  trustLevels,
+} from "../personal-agent/storage-values.ts";
 import type { HelpCalendarEvent } from "./help-calendar-event.ts";
 import {
   goalHelpAnswers,
@@ -65,6 +69,9 @@ export const goalHelps = sqliteTable(
     answerEventId: text("answer_event_id"),
     outcome: text("outcome", { enum: goalHelpOutcomes }),
     settledAt: text("settled_at"),
+    selfStartedKind: text("self_started_kind", { enum: selfStartedKinds }),
+    label: text("label", { enum: outcomeLabels }),
+    labelledAt: text("labelled_at"),
   },
   (table) => [
     check("goal_helps_kind_check", valueIn(table.kind, goalHelpKinds)),
@@ -79,6 +86,18 @@ export const goalHelps = sqliteTable(
     check(
       "goal_helps_outcome_check",
       sql`${table.outcome} IS NULL OR ${valueIn(table.outcome, goalHelpOutcomes)}`
+    ),
+    check(
+      "goal_helps_self_started_kind_check",
+      sql`${table.selfStartedKind} IS NULL OR ${valueIn(table.selfStartedKind, selfStartedKinds)}`
+    ),
+    check(
+      "goal_helps_label_check",
+      sql`${table.label} IS NULL OR ${valueIn(table.label, outcomeLabels)}`
+    ),
+    check(
+      "goal_helps_labelled_at_check",
+      sql`(${table.label} IS NULL) = (${table.labelledAt} IS NULL)`
     ),
     index("goal_helps_goal_plan").on(table.goalPlanId),
     index("goal_helps_message").on(table.messageEventId),

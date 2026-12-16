@@ -6,6 +6,7 @@ import { Inbox } from "../personal-agent/inbox.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
+import { goalHelpReview } from "./goal-help-review.ts";
 import { habitReview } from "./habit-review.ts";
 import { memoryReview } from "./memory-review.ts";
 import { nightReviewResults } from "./night-review-values.ts";
@@ -76,6 +77,7 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
   const steps: readonly FinishedReviewStep[] = [
     { step: "memory", ...(yield* runReviewStep(run, memoryReview)) },
     { step: "outcomes", ...(yield* runReviewStep(run, outcomeReview)) },
+    { step: "goal_help", ...(yield* runReviewStep(run, goalHelpReview)) },
     { step: "habits", ...(yield* runReviewStep(run, habitReview)) },
     { step: "goals", ...(yield* runReviewStep(run, goalReview)) },
   ];
@@ -89,7 +91,8 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
       changesOfStep(steps, "memory") +
       changesOfStep(steps, "habits") +
       changesOfStep(steps, "goals"),
-    labels: changesOfStep(steps, "outcomes"),
+    labels:
+      changesOfStep(steps, "outcomes") + changesOfStep(steps, "goal_help"),
     dropped: totalOf(steps, ({ dropped }) => dropped),
     inputs: totalOf(steps, ({ inputs }) => inputs),
   });

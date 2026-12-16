@@ -93,6 +93,7 @@ describe("the Night Review migration", () => {
 
     expect(result).toEqual({
       cursor: [
+        { step: "goal_help", cursor: '{"windowEndsAt":"","helpId":""}' },
         {
           step: "goals",
           cursor:

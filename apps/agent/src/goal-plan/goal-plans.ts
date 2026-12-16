@@ -2,6 +2,9 @@ import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { stopGoalJobsOf } from "../goal-job/goal-job-rows.ts";
+import { kindsStoppedBy } from "../goal-lesson/help-rule.ts";
+import type { HelpRule } from "../goal-lesson/help-rule.ts";
+import { stopHelpOfKinds } from "../goal-lesson/stop-help.ts";
 import { dropWatchSuggestionsOf } from "../goal-watch/goal-watch-rows.ts";
 import { Journal } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -13,6 +16,7 @@ import {
   dropWaitingPauseLines,
   endGoalBackOff,
 } from "../quiet-look/goal-back-off.ts";
+import { toGoalPlan } from "./goal-plan-row.ts";
 import { goalPlanQuestions, goalPlans } from "./goal-plan-schema.ts";
 import type {
   GoalPlanChange,
@@ -57,27 +61,6 @@ export interface GoalPlanRestore {
   readonly earlier: GoalPlanContent;
   readonly eventId: string;
 }
-
-const toGoalPlan = (row: typeof goalPlans.$inferSelect): GoalPlan => ({
-  goalPlanId: row.goalPlanId,
-  goal: row.goal,
-  why: row.why,
-  doneWhen: row.doneWhen,
-  nextStep: row.nextStep,
-  billyCan: row.billyCan,
-  notesTrustLevel: row.notesTrustLevel,
-  routineIds: row.routineIds,
-  profileEntryIds: row.profileEntryIds,
-  state: row.state,
-  ...(row.endReason === null ? {} : { endReason: row.endReason }),
-  ...(row.webSearch === null ? {} : { webSearch: row.webSearch }),
-  version: row.version,
-  createdAt: row.createdAt,
-  changedAt: row.changedAt,
-  ...(row.researchNote === null || row.researchNotedAt === null
-    ? {}
-    : { research: { note: row.researchNote, notedAt: row.researchNotedAt } }),
-});
 
 const contentAfter = (
   before: GoalPlanContent,
@@ -169,6 +152,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
       webSearch: null,
       researchNote: null,
       researchNotedAt: null,
+      helpRules: [],
     };
     yield* database.insert(goalPlans).values(row);
     yield* journal.append({
@@ -193,7 +177,8 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
 
   const writeEdit = (
     { goalPlanId, content, change, eventId }: GoalPlanEdit,
-    webSearchAfter: (before: GoalPlan) => GoalWebSearchRule | undefined
+    webSearchAfter: (before: GoalPlan) => GoalWebSearchRule | undefined,
+    helpRules: readonly HelpRule[] | undefined
   ) =>
     database.transaction(() =>
       Effect.gen(function* writeEditEffect() {
@@ -212,6 +197,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
             ...after,
             endReason: after.endReason ?? null,
             webSearch: after.webSearch ?? null,
+            ...(helpRules === undefined ? {} : { helpRules }),
             ...(changesResearch(before.value, after)
               ? { researchNote: null, researchNotedAt: null }
               : {}),
@@ -239,6 +225,11 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           yield* stopGoalJobsOf(database, goalPlanId);
           yield* dropWatchSuggestionsOf(database, goalPlanId);
         }
+        yield* stopHelpOfKinds(
+          database,
+          goalPlanId,
+          kindsStoppedBy(before.value.helpRules, helpRules)
+        );
         yield* journal.append({
           _tag: "GoalPlanChanged",
           eventId,
@@ -253,7 +244,11 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
     );
 
   const edit = (request: GoalPlanEdit) =>
-    writeEdit(request, (before) => webSearchAfterEdit(before, request.content));
+    writeEdit(
+      request,
+      (before) => webSearchAfterEdit(before, request.content),
+      request.content.helpRules
+    );
 
   const recordWebSearchRule = (
     { goalPlanId, goal }: Pick<GoalPlan, "goalPlanId" | "goal">,
@@ -306,7 +301,8 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
             change: "put_back",
             eventId,
           },
-          (before) => webSearchAfterPutBack(before, earlier)
+          (before) => webSearchAfterPutBack(before, earlier),
+          earlier.helpRules ?? []
         )
       )
     );

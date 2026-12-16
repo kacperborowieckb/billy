@@ -36,6 +36,7 @@ import {
 import { everyStoreText, execute, rowsOf } from "./forget-test-agent.ts";
 import {
   answerText,
+  drafts,
   findsNothing,
   finishes,
   foundUrl,
@@ -165,7 +166,8 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
 
     await daysPass(ownerId, 1);
     await changesGoal(ownerId);
-    await runsJob(ownerId, [finishes({ sources: [] })], {
+    await runsJob(ownerId, [drafts()], {
+      help: "draft",
       firstOfGoal: false,
       slot: "third",
     });
@@ -199,7 +201,7 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
   it("keeps its finished answer when other work used the cap of the day", async () => {
     const ownerId = await ownerWithGoal(1_018_005);
     const release = holdJobModel();
-    await startsJob(ownerId, [finishes({ sources: [] })]);
+    await startsJob(ownerId, [drafts()], { help: "draft" });
     await spends(ownerId, 0.5, otherWork);
     release();
     await jobsEnd(ownerId);
@@ -300,9 +302,9 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
   it("is refused a query with a private word of the earlier help", async () => {
     const userId = 1_018_017;
     const ownerId = await ownerWithGoal(userId);
-    await runsJob(ownerId, [
-      finishes({ sources: [] }, "ask anna kowalska for her plan"),
-    ]);
+    await runsJob(ownerId, [drafts("ask anna kowalska for her plan")], {
+      help: "draft",
+    });
     await brief(ownerId);
     await taps(userId, ownerId, { label: "Show me" });
     await daysPass(ownerId, 1);
@@ -312,7 +314,8 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
       ownerId,
       [
         searches("plan of anna kowalska"),
-        finishes({ sources: [] }, "a plan for the first week"),
+        reads(),
+        finishes({}, "a plan for the first week"),
       ],
       { privateWords: ["anna kowalska"], firstOfGoal: false, slot: "second" }
     );
@@ -532,7 +535,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
       const ownerId = await ownerWithGoal(userId);
       const plan = await planRow(ownerId);
       const release = holdJobModel();
-      await startsJob(ownerId, [finishes({ sources: [] })]);
+      await startsJob(ownerId, [drafts()], { help: "draft" });
 
       const words = `Please ${op} the marathon`;
       await says(userId, words, [
@@ -555,7 +558,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     const userId = 1_018_043;
     const ownerId = await ownerWithGoal(userId);
     const release = holdJobModel();
-    await startsJob(ownerId, [finishes({ sources: [] })]);
+    await startsJob(ownerId, [drafts()], { help: "draft" });
 
     await says(userId, "What are you doing now?", [
       { callTool: listBackgroundJobsToolName, input: {} },
@@ -578,7 +581,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     const ownerId = await ownerWithGoal(userId);
     const plan = await planRow(ownerId);
     const release = holdJobModel();
-    await startsJob(ownerId, [finishes({ sources: [] })]);
+    await startsJob(ownerId, [drafts()], { help: "draft" });
 
     const words = "My goal is now to run a half marathon";
     await says(userId, words, [
@@ -607,7 +610,8 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     await daysPass(ownerId, 1);
     await changesGoal(ownerId);
     const release = holdJobModel();
-    await startsJob(ownerId, [finishes({ sources: [] }, "a second answer")], {
+    await startsJob(ownerId, [drafts("a second answer")], {
+      help: "draft",
       firstOfGoal: false,
       slot: "second",
     });
@@ -665,7 +669,7 @@ describe("a restart", { timeout: 60_000 }, () => {
   it("after the start was stored starts the same job, and no second one", async () => {
     const ownerId = await ownerWithGoal(1_018_061);
     await using workflows = await introspectWorkflow(env.BACKGROUND_JOBS);
-    await runsJob(ownerId, [finishes({ sources: [] })]);
+    await runsJob(ownerId, [drafts()], { help: "draft" });
     const [{ started_by: eventId } = { started_by: "" }] = await rowsOf<{
       started_by: string;
     }>(ownerId, "SELECT start_event_id AS started_by FROM background_jobs");
@@ -685,7 +689,7 @@ describe("the goal jobs of two Owners", { timeout: 60_000 }, () => {
   it("stay apart", async () => {
     const first = await ownerWithGoal(1_018_071);
     const second = await ownerWithGoal(1_018_072, "learn to sail");
-    await runsJob(first, [finishes({ sources: [] })]);
+    await runsJob(first, [drafts()], { help: "draft" });
 
     expect(await jobsOf(second)).toEqual([]);
     expect(await helpsOf(second)).toEqual([]);

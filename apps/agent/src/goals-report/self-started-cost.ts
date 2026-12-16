@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { DateTime, Duration, Effect, Option } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { selfStartedUsageIn } from "../model-gateway/self-started-usage.ts";
@@ -13,6 +13,7 @@ import type {
   SelfStartedCost,
   SelfStartedWork,
 } from "./goals-report-schema.ts";
+import { daysIn, periodUntil } from "./report-period.ts";
 import type { ReportPeriod } from "./report-period.ts";
 
 type UsageRow = Effect.Success<ReturnType<typeof selfStartedUsageIn>>[number];
@@ -56,12 +57,6 @@ const workByEventOf = (
     )
   );
 
-const daysIn = ({ from, before }: ReportPeriod) =>
-  Math.max(
-    0,
-    Math.round(Duration.toDays(DateTime.distance(from, before)) * 10) / 10
-  );
-
 const roundedToMicroUsd = (usd: number) => Math.round(usd * 1e6) / 1e6;
 
 const usdByDayOf = (rows: readonly DatedUsage[]) => {
@@ -88,13 +83,10 @@ const costOf = (rows: readonly DatedUsage[], days: number) => {
 };
 
 export const selfStartedCostIn = Effect.fnUntraced(function* selfStartedCostIn(
-  { from, before }: ReportPeriod,
+  measured: ReportPeriod,
   behavior: SelfStartedBudgetBehavior
 ) {
-  const period = {
-    from,
-    before: DateTime.min(before, yield* DateTime.now),
-  };
+  const period = periodUntil(measured, yield* DateTime.now);
   const rows = yield* selfStartedUsageIn(period, behavior);
   const timeZone = (yield* ownerTimeZone(behavior)).pipe(
     Option.getOrElse(() => DateTime.zoneMakeOffset(0))

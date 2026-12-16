@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
+import type { HelpRule } from "../goal-lesson/help-rule.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 import {
   goalPlanEndReasons,
@@ -46,6 +47,10 @@ export const goalPlans = sqliteTable(
     webSearch: text("web_search", { enum: goalWebSearchRules }),
     researchNote: text("research_note", { enum: goalResearchNotes }),
     researchNotedAt: text("research_noted_at"),
+    helpRules: text("help_rules", { mode: "json" })
+      .$type<readonly HelpRule[]>()
+      .notNull()
+      .default([]),
   },
   (table) => [
     check("goal_plans_state_check", valueIn(table.state, goalPlanStates)),

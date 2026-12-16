@@ -3,7 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
-import { dropWatchSuggestion } from "../goal-watch/goal-watch-rows.ts";
+import { dropHelp } from "../goal-watch/goal-watch-rows.ts";
 import {
   isSuggestionExpired,
   proposedTriggerOf,
@@ -51,7 +51,7 @@ export const openSuggestionOf = Effect.fnUntraced(function* openSuggestionOf(
   ) {
     return trigger;
   }
-  yield* dropWatchSuggestion((yield* AgentStorage).database, help);
+  yield* dropHelp((yield* AgentStorage).database, help);
   return Option.none<StoredTrigger>();
 });
 

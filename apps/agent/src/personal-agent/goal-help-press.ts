@@ -12,7 +12,7 @@ import {
 } from "../channels/undo-offer.ts";
 import type { GoalWebSearchAnswer } from "../goal-plan/goal-plan-values.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
-import { dropWatchSuggestion } from "../goal-watch/goal-watch-rows.ts";
+import { dropHelp } from "../goal-watch/goal-watch-rows.ts";
 import { Journal } from "../journal/journal.ts";
 import { textForModel } from "../notes/recalled-note.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
@@ -242,7 +242,7 @@ const refuseWatch = Effect.fnUntraced(function* refuseWatch(
     answer: "no",
     content: `(The Owner tapped No under a suggested watch for the Goal Plan ${help.goalPlanId}. Nothing is watched.)`,
   });
-  yield* dropWatchSuggestion((yield* AgentStorage).database, help);
+  yield* dropHelp((yield* AgentStorage).database, help);
   return refusedWatchPressNotice;
 });
 

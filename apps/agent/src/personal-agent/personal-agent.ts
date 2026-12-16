@@ -335,6 +335,7 @@ export class PersonalAgent extends Agent<Env> {
         this.runtime.runPromise(effect.pipe(thenRearm, this.withTurnServices)),
       behavior: this.behavior,
       mayMessageOwner: () => !this.access.hasEnded(),
+      queueTurnWhenDue: () => this.queueTurnWhenDue(),
       waitUntil: (work) => this.ctx.waitUntil(work),
     });
   }

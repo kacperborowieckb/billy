@@ -72,7 +72,7 @@ const habitsStepOf = async (ownerId: string) => {
     "SELECT record FROM turn_traces WHERE result LIKE 'night_review%' ORDER BY sequence DESC LIMIT 1"
   );
   return (JSON.parse(row?.record ?? "{}") as { reviewSteps: unknown[] })
-    .reviewSteps[2];
+    .reviewSteps[3];
 };
 
 const newerFollowUp: SeedLabelledFollowUp = {

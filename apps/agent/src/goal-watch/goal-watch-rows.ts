@@ -82,12 +82,12 @@ const passUntoldHelp = Effect.fnUntraced(function* passUntoldHelp(
     .where(and(eq(goalHelps.helpId, helpId), isNull(goalHelps.toldAt)));
 });
 
-export const dropWatchSuggestion = (
+export const dropHelp = (
   database: Database,
   { helpId, triggerId }: SuggestionRow
 ) =>
   database.transaction(() =>
-    Effect.gen(function* dropWatchSuggestionEffect() {
+    Effect.gen(function* dropHelpEffect() {
       if (triggerId !== undefined) {
         yield* deleteProposedTrigger(database, triggerId);
       }
@@ -110,7 +110,7 @@ export const dropWatchSuggestionsOf = Effect.fnUntraced(
     yield* Effect.forEach(
       suggestions,
       ({ helpId, triggerId }) =>
-        dropWatchSuggestion(database, {
+        dropHelp(database, {
           helpId,
           ...(triggerId === null ? {} : { triggerId }),
         }),

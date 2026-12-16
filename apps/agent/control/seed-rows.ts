@@ -1,4 +1,6 @@
+import type { SelfStartedKind } from "../src/goal-lesson/goal-lesson-values.ts";
 import type { JournalRecord } from "../src/journal/journal-record.ts";
+import type { OutcomeLabel } from "../src/personal-agent/storage-values.ts";
 
 export interface SeedRow {
   readonly table: string;
@@ -35,6 +37,8 @@ interface SeededHelp {
   readonly messageEventId: string;
   readonly at: string;
   readonly answer: string | null;
+  readonly selfStartedKind?: SelfStartedKind;
+  readonly label?: OutcomeLabel;
 }
 
 export interface SeededUsage {
@@ -149,6 +153,8 @@ export const helpRow = ({
   messageEventId,
   at,
   answer,
+  selfStartedKind,
+  label,
 }: SeededHelp): SeedRow => ({
   table: "goal_helps",
   values: {
@@ -164,6 +170,9 @@ export const helpRow = ({
     message_event_id: messageEventId,
     told_at: at,
     answer,
+    self_started_kind: selfStartedKind ?? null,
+    label: label ?? null,
+    labelled_at: label === undefined ? null : at,
   },
 });
 

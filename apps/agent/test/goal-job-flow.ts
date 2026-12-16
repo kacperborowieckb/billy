@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 
 import { finishGoalJobToolName } from "../src/goal-job/goal-job-values.ts";
+import type { GoalJobKind } from "../src/goal-lesson/goal-lesson-values.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil } from "./fake-clock.ts";
@@ -38,6 +39,8 @@ export const finishes = (
   },
 });
 
+export const drafts = (text = answerText) => finishes({ sources: [] }, text);
+
 export const findsNothing: ScriptedJobStep = {
   callTool: finishGoalJobToolName,
   input: { outcome: "nothing_useful" },
@@ -45,9 +48,10 @@ export const findsNothing: ScriptedJobStep = {
 
 export const researches = (
   privateWords: readonly string[] = [],
-  goal = "g1"
+  goal = "g1",
+  help: GoalJobKind = "research"
 ) => ({
-  answer: { goal, privateWords },
+  answer: { goal, help, privateWords },
 });
 
 interface JobRow extends Record<string, SqlStorageValue> {
@@ -79,13 +83,15 @@ export const startsJob = async (
     privateWords = [],
     firstOfGoal = true,
     slot = "first",
+    help = "research",
   }: {
     privateWords?: readonly string[];
     firstOfGoal?: boolean;
     slot?: "first" | "second" | "third";
+    help?: GoalJobKind;
   } = {}
 ) => {
-  scriptResearchPick([researches(privateWords)]);
+  scriptResearchPick([researches(privateWords, "g1", help)]);
   scriptJobModel(jobSteps);
   await look(ownerId, slot, firstOfGoal ? [otherTopic] : []);
 };

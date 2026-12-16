@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { HelpRuleSchema } from "../goal-lesson/help-rule.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 import {
   goalPlanEndReasons,
@@ -36,6 +37,7 @@ export const GoalPlanContentSchema = Schema.Struct({
   state: Schema.Literals(goalPlanStates),
   endReason: Schema.optionalKey(Schema.Literals(goalPlanEndReasons)),
   webSearch: Schema.optionalKey(Schema.Literals(goalWebSearchRules)),
+  helpRules: Schema.optionalKey(Schema.Array(HelpRuleSchema)),
 });
 
 export type GoalPlanContent = typeof GoalPlanContentSchema.Type;
@@ -63,6 +65,7 @@ export const contentOfPlan = ({
   state,
   endReason,
   webSearch,
+  helpRules,
 }: GoalPlanContent): GoalPlanContent => ({
   goal,
   why,
@@ -74,6 +77,7 @@ export const contentOfPlan = ({
   state,
   ...(endReason === undefined ? {} : { endReason }),
   ...(webSearch === undefined ? {} : { webSearch }),
+  ...(helpRules === undefined ? {} : { helpRules }),
 });
 
 export const stoppedContentOf = (

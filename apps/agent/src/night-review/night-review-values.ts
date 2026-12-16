@@ -1,6 +1,7 @@
 export const nightReviewSteps = [
   "memory",
   "outcomes",
+  "goal_help",
   "habits",
   "goals",
 ] as const;

@@ -8,6 +8,7 @@ import {
 } from "../goal-watch/goal-watch-rows.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { proactiveMessages } from "../proactive/proactive-schema.ts";
+import { makeGoalHelpLabels } from "./goal-help-labels.ts";
 import { asksOwner, goalHelpOfRow } from "./goal-help.ts";
 import type { GoalHelp, NewGoalHelp } from "./goal-help.ts";
 import { goalHelps } from "./quiet-look-schema.ts";
@@ -23,6 +24,7 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
     result,
     calendarEvent,
     triggerId,
+    selfStartedKind,
     ...help
   }: NewGoalHelp) {
     const row = {
@@ -38,6 +40,9 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
       answerEventId: null,
       outcome: null,
       settledAt: null,
+      selfStartedKind: selfStartedKind ?? null,
+      label: null,
+      labelledAt: null,
     };
     yield* database.insert(goalHelps).values(row);
     if (help.kind === "watch") {
@@ -283,6 +288,7 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
     untoldMessageEventIds,
     answer,
     settleOutcomes,
+    ...makeGoalHelpLabels(database),
   };
 });
 
