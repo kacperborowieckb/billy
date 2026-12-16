@@ -36,6 +36,7 @@ import {
 } from "./feature-map.ts";
 import { readFrictionCounts } from "./friction-counts.ts";
 import { readHitRate } from "./hit-rate.ts";
+import { invite } from "./invite-command.ts";
 import { mcpFingerprints } from "./mcp-fingerprints-command.ts";
 import { runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
 import { migrations } from "./migrations/migrations-command.ts";
@@ -390,6 +391,7 @@ const control = Command.make("control").pipe(
     doctor,
     dev,
     owner,
+    invite,
     device,
     failures,
     queryMisses,

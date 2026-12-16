@@ -62,6 +62,14 @@ export const directoryTables: readonly StorageEntry[] = [
     },
     export: exportNone("A used login proof that ends after 11 minutes"),
   }),
+  tableEntry("directory", "invites", {
+    scope: ownerColumn("owner_id"),
+    content: ownerContent("friend_label", "inviter_name"),
+    forget: keepBecause(
+      "The Operator's record of who joined with which invite. A Forget of picked items has no id in these rows, and Forget-me for the account is out of scope of decision 0089"
+    ),
+    export: exportNone("An Operator record, with the hash of a used code"),
+  }),
   tableEntry("directory", "registration", {
     scope: globalBecause("One row that says if registration is open"),
     content: noOwnerContent("A singleton key and a state code"),

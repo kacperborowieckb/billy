@@ -1,5 +1,6 @@
 import { Clock, Effect, Option } from "effect";
 
+import { inviteUpdateFrom } from "../channels/telegram/invite-update.ts";
 import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
 import { downloadedTelegramFile } from "../channels/telegram/telegram-file.ts";
 import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
@@ -21,6 +22,7 @@ import type { Event, OwnerMessage } from "../event.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { recordRefusal } from "./refusal-metric.ts";
 import { matchesSecret } from "./secret.ts";
+import { answerInvite } from "./telegram-invite.ts";
 
 const telegramSecretHeader = "X-Telegram-Bot-Api-Secret-Token";
 
@@ -108,6 +110,11 @@ export const handleTelegramUpdate = (request: Request, env: Env) =>
       return new Response(null, { status: 401 });
     }
     const body = yield* readJson(request);
+    const inviteUpdate = body.pipe(Option.flatMap(inviteUpdateFrom));
+    if (Option.isSome(inviteUpdate)) {
+      yield* answerInvite(inviteUpdate.value, env, startedAt);
+      return accepted();
+    }
     const telegramEvent = body.pipe(Option.flatMap(telegramEventFrom));
     if (Option.isNone(telegramEvent)) {
       return accepted();

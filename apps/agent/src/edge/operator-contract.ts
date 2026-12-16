@@ -8,6 +8,7 @@ import {
   LimitSettingSchema,
 } from "../cost-limit/cost-limit-setting.ts";
 import { LoadedToolsSchema } from "../deferred-tools/loaded-tools.ts";
+import { inviteStates } from "../directory/invite-state.ts";
 import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
 import {
   failedTurnKinds,
@@ -31,6 +32,48 @@ export const AddOwnerResponseSchema = Schema.Struct({
 });
 
 export type AddOwnerResponse = typeof AddOwnerResponseSchema.Type;
+
+const InviteNameSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isMinLength(1), Schema.isMaxLength(64))
+);
+
+export const AddInviteRequestSchema = Schema.Struct({
+  friendLabel: InviteNameSchema,
+  inviterName: InviteNameSchema,
+});
+
+export const AddInviteResponseSchema = Schema.Struct({
+  inviteId: Schema.String,
+  friendLabel: Schema.String,
+  link: Schema.String,
+  expiresAt: Schema.String,
+});
+
+export type AddInviteResponse = typeof AddInviteResponseSchema.Type;
+
+export const InviteListSchema = Schema.Struct({
+  invites: Schema.Array(
+    Schema.Struct({
+      inviteId: Schema.String,
+      friendLabel: Schema.String,
+      state: Schema.Literals(inviteStates),
+      expiresAt: Schema.String,
+      ownerId: Schema.NullOr(Schema.String),
+    })
+  ),
+});
+
+export type InviteList = typeof InviteListSchema.Type;
+
+export const CancelInviteRequestSchema = Schema.Struct({
+  inviteId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+});
+
+export const CancelledInviteSchema = Schema.Struct({
+  cancelled: Schema.String,
+});
+
+export type CancelledInvite = typeof CancelledInviteSchema.Type;
 
 export const AddMcpConnectionRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),

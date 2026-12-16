@@ -4,7 +4,7 @@ export const edgeRoutes = [
     path: "/telegram/webhook",
     access: "Telegram secret token in X-Telegram-Bot-Api-Secret-Token",
     purpose:
-      "Receives a Telegram update, finds the Owner through the Directory, and stores the Event in the Owner's Personal Agent before it answers 200.",
+      "Receives a Telegram update, finds the Owner through the Directory, and stores the Event in the Owner's Personal Agent before it answers 200. For an invite link, it sends a fixed text, and the press of Let's go adds the Owner and starts the first Turn.",
   },
   {
     method: "POST",
@@ -12,6 +12,27 @@ export const edgeRoutes = [
     access: "Operator token as Authorization: Bearer",
     purpose:
       "Adds an Owner with a Telegram Channel Identity through the Directory. Registration stays closed.",
+  },
+  {
+    method: "POST",
+    path: "/operator/invites",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Makes an invite for one friend (JSON body friendLabel and inviterName) and answers with its Telegram link, which works once for 7 days. The Directory stores only the hash of the code in the link. It adds no Owner.",
+  },
+  {
+    method: "GET",
+    path: "/operator/invites",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Lists the invites: the invite id, the label of the friend, the state (waiting, joined, cancelled, or expired), the expiry, and the Owner Id of a friend who joined. It holds no code, no hash, and no text of an Owner.",
+  },
+  {
+    method: "POST",
+    path: "/operator/invites/cancel",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Cancels one invite that nobody used (JSON body inviteId). An invite that a friend used answers 409 and stays as it is.",
   },
   {
     method: "POST",

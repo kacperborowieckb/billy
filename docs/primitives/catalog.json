@@ -40,7 +40,8 @@
         "It also serves the Connect your phone page (/app/connect): it checks the Telegram login of an Owner proof link, and its POST makes one pairing code for each login and shows the pairing link as a QR code and an Open in Billy link, with rate limits for each IP address and each Owner.",
         "It also serves the Owner proof token route (/app/owner-proof-token): it checks the device secret like the socket route and signs a token with OWNER_PROOF_TOKEN_KEY for the Device and one Owner proof page, valid for 2 minutes.",
         "The Owner proof pages (/mcp/connect and /app/connect) take a Telegram login or an app Owner proof token, never both, through one Owner proof check (owner-proof.ts); a token is refused when it is expired, signed for another Device or page, or of a Device that is no longer in the Directory, and the page uses up the token like a login.",
-        "It serves device management (device-management.ts, your-devices-page.ts, operator-device-routes.ts): the app lists the Devices of its own Owner and revokes one with its device secret, the Your devices page (/app/your-devices) revokes one Device for each Owner proof, and the Operator lists and revokes Devices; each revoke deletes the Device only for its own Owner and asks the Personal Agent to close the sockets of that Device. forgetDevicesAndCloseSockets runs Directory.forgetDevices and closes every device socket of the Owner."
+        "It serves device management (device-management.ts, your-devices-page.ts, operator-device-routes.ts): the app lists the Devices of its own Owner and revokes one with its device secret, the Your devices page (/app/your-devices) revokes one Device for each Owner proof, and the Operator lists and revokes Devices; each revoke deletes the Device only for its own Owner and asks the Personal Agent to close the sockets of that Device. forgetDevicesAndCloseSockets runs Directory.forgetDevices and closes every device socket of the Owner.",
+        "It serves invites (operator-invite-routes.ts, telegram-invite.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message."
       ],
       "roots": [
         "apps/agent/src/index.ts",
@@ -54,6 +55,8 @@
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0006-directory-store.md",
+        "docs/decisions/0116-invited-friends-share-the-instance.md",
+        "docs/areas/invites.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/decisions/0008-workers-paid-plan.md",
         "docs/areas/mcp-connections.md",
@@ -77,12 +80,15 @@
         "It lists the Devices of an Owner and revokes one Device of an Owner (the Device row and its app: identity, only when both belong to that Owner); revokeDeviceForProof does the same in one batch with the record of a used Owner proof, so one proof revokes at most one Device.",
         "For an Owner proof, one batch adds a pairing code only for an active Owner whose Telegram login proof hash is not in used_owner_proofs, and records that hash, so one login gives at most one code.",
         "It pairs a Device only with a stored, unexpired code of an active Owner.",
-        "It finds the Owner of a Channel Identity in the primary database for the Owner proof check."
+        "It finds the Owner of a Channel Identity in the primary database for the Owner proof check.",
+        "It holds the invites with the hash of each code: it adds, lists, and cancels an invite, finds a usable one, and joins a friend in one batch that adds the Owner and the Channel Identity and uses the invite, so one invite adds at most one Owner (invite-directory.ts)."
       ],
       "roots": ["apps/agent/src/directory"],
       "docs": [
         "docs/decisions/0004-owners-and-channels.md",
         "docs/decisions/0006-directory-store.md",
+        "docs/decisions/0116-invited-friends-share-the-instance.md",
+        "docs/areas/invites.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
@@ -1187,7 +1193,8 @@
         "device chat pairs a Device on a local Worker with fakes, or with --url and --owner on a running Instance, sends each text over the device socket as the app does (twice with one client message id with --send-twice), and prints Billy's answer and the newest page of the Display transcript.",
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer.",
         "device show pairs a Device on a running Instance and prints the newest page of the Display transcript with no new Owner text; with --press, --details, or --approve it first presses a message button, shows the Approval details, or approves the newest card.",
-        "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device."
+        "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device.",
+        "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes."
       ],
       "roots": ["apps/agent/control"],
       "docs": [

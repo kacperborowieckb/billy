@@ -84,7 +84,7 @@ const TelegramDocumentSchema = Schema.Struct({
   file_size: Schema.optionalKey(Schema.Int),
 });
 
-const TelegramUpdateSchema = Schema.Struct({
+export const TelegramUpdateSchema = Schema.Struct({
   update_id: Schema.Int,
   message: Schema.optionalKey(
     Schema.Struct({

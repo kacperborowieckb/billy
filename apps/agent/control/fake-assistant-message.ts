@@ -41,6 +41,8 @@ import { fakeNoteEditMessage, isFakeNoteEdit } from "./fake-note-edits.ts";
 import { fakeOfferMessage, isFakeOffer } from "./fake-offer.ts";
 import {
   fakeOnboardingSkipMessage,
+  fakeOnboardingQuestionMessage,
+  isFakeFirstOnboardingTurn,
   isFakeOnboardingSkip,
 } from "./fake-onboarding.ts";
 import {
@@ -306,6 +308,9 @@ const fakeConversationMessage = (
   systemText: string
 ) => {
   const request = withoutBurstLabel(ownerText);
+  if (isFakeFirstOnboardingTurn(request, systemText)) {
+    return fakeOnboardingQuestionMessage;
+  }
   if (isFakeNotionMessage(request)) {
     return fakeNotionMessage(request, toolResult);
   }

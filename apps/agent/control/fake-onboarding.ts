@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { letsGoLabel } from "../src/channels/telegram/invite-texts.ts";
+
 export const fakeOnboardingSkipPrefix = "onboarding skip: ";
 
 const EndedTopicSchema = Schema.fromJsonString(
@@ -42,4 +44,19 @@ export const fakeOnboardingSkipMessage = (
         ? `Onboarding topic skipped: ${ended.value.topic}`
         : "Sorry, I could not skip that onboarding topic.",
   };
+};
+
+export const fakeOnboardingQuestion = "Where do you live?";
+
+const onboardingMarker =
+  "Onboarding: the Owner has not set up these topics with you yet: rhythm";
+
+export const isFakeFirstOnboardingTurn = (
+  ownerText: string,
+  systemText: string
+) => ownerText === letsGoLabel && systemText.includes(onboardingMarker);
+
+export const fakeOnboardingQuestionMessage = {
+  role: "assistant",
+  content: fakeOnboardingQuestion,
 };

@@ -77,7 +77,7 @@ export const noLinkPreview = {
   link_preview_options: { is_disabled: true },
 } as const;
 
-interface TelegramPart extends OutgoingMessage {
+export interface TelegramPart extends OutgoingMessage {
   readonly keyboard?: InlineKeyboard;
   readonly withoutLinkPreview?: true;
 }
@@ -130,7 +130,7 @@ const deliveryFrom = (response: Response) =>
     )
   );
 
-const sendPart = (config: TelegramConfig, message: TelegramPart) =>
+export const sendPart = (config: TelegramConfig, message: TelegramPart) =>
   Effect.tryPromise(() =>
     (config.fetch ?? fetch)(sendMessageRequest(config, message))
   ).pipe(
