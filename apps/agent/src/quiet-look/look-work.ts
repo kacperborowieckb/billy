@@ -3,7 +3,11 @@ import { Clock, Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
-import { chooseGoalJob, mayStartGoalJob } from "../goal-job/choose-goal-job.ts";
+import {
+  chooseGoalJob,
+  mayStartGoalJob,
+  mayStartGoalJobToday,
+} from "../goal-job/choose-goal-job.ts";
 import type { NewGoalJob } from "../goal-job/goal-job-rows.ts";
 import type { GoalPlan, GoalPlanContent } from "../goal-plan/goal-plan.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
@@ -45,6 +49,7 @@ import type { WebSearchAccess } from "./look-request-schema.ts";
 import {
   earlierHelpForModel,
   goalForModel,
+  goalIdOf,
   newsForModel,
 } from "./look-request.ts";
 import { helpsOfGoal, lookSourcesOf } from "./look-sources.ts";
@@ -72,8 +77,6 @@ interface PickedGoal {
   readonly plan: GoalPlan;
   readonly news: readonly LookNews[];
 }
-
-const goalIdOf = (index: number) => `g${index + 1}`;
 
 const newsIdOf = (index: number) => `n${index + 1}`;
 
@@ -368,11 +371,14 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
     run.event.eventId,
     run.timeZone
   );
-  const news = lookNewsOf(sources);
+  const mayStartJob = yield* mayStartGoalJobToday(run, sources);
+  const news = lookNewsOf(sources, { mayStartJob });
   if (news.length === 0) {
     return { result: "nothing_new", seen: [] } satisfies LookOutcome;
   }
-  const research = yield* startResearch(run, services, { sources, news });
+  const research = mayStartJob
+    ? yield* startResearch(run, services, { sources, news })
+    : Option.none<LookOutcome>();
   if (Option.isSome(research)) {
     return research.value;
   }

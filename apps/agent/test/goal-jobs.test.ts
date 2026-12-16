@@ -230,7 +230,7 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
     );
   });
 
-  it("is the only one of the day, also when it failed or the Owner stopped it", async () => {
+  it("is the only one of the day, also when it found nothing", async () => {
     const ownerId = await ownerWithGoal(1_018_002);
     await runsJob(ownerId, [findsNothing]);
     await changesGoal(ownerId);
@@ -396,6 +396,20 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
     ]);
   });
 
+  it("needs a source also after a search that found nothing", async () => {
+    const ownerId = await ownerWithGoal(1_018_016);
+    fakeWebSearch.answerWith([]);
+
+    await runsJob(ownerId, [
+      searches(),
+      finishes({ sources: [] }),
+      findsNothing,
+    ]);
+
+    expect(jobPrompt()).toContain(sourceNeededRefusal);
+    expect(await helpsOf(ownerId)).toEqual([]);
+  });
+
   it("has the money for one long search, one full page, and the answer", async () => {
     const ownerId = await ownerWithGoal(1_018_015);
     fakeWebSearch.answerWith(
@@ -463,8 +477,17 @@ describe("a goal job with no result", { timeout: 60_000 }, () => {
     expect(await statusesOf(ownerId)).toEqual(["failed"]);
     expect(await researchNoteOf(ownerId)).toBe("retry");
 
-    await look(ownerId, "second", [pickNoGoal]);
+    await look(ownerId, "second");
     expect(await jobsOf(ownerId)).toHaveLength(1);
+
+    await daysPass(ownerId, 1);
+    await spends(ownerId, 0.36, otherWork);
+    await look(ownerId, "first");
+    expect(await resultsOf(ownerId)).toEqual([
+      "job_started",
+      "nothing_new",
+      "nothing_new",
+    ]);
 
     await daysPass(ownerId, 1);
     await runsJob(ownerId, [], { firstOfGoal: false, slot: "third" });
@@ -564,6 +587,37 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     ]);
     expect(labelsOfLast()).toEqual([expect.stringContaining("Stop")]);
     await taps(userId, ownerId, { label: "Stop" });
+    expect(await statusesOf(ownerId)).toEqual(["stopped"]);
+    release();
+    await brief(ownerId);
+    expect(await helpsOf(ownerId)).toEqual([]);
+
+    await changesGoal(ownerId);
+    await look(ownerId, "second", [pickNoGoal]);
+    expect(await jobsOf(ownerId)).toHaveLength(1);
+  });
+
+  it("stops when the Owner changes the goal", async () => {
+    const userId = 1_018_045;
+    const ownerId = await ownerWithGoal(userId);
+    const plan = await planRow(ownerId);
+    const release = holdJobModel();
+    await startsJob(ownerId, [finishes({ sources: [] })]);
+
+    const words = "My goal is now to run a half marathon";
+    await says(userId, words, [
+      {
+        callTool: goalPlanToolName,
+        input: {
+          op: "change",
+          goalPlanId: plan?.goal_plan_id,
+          goal: "run a half marathon",
+          ownerSaid: words,
+        },
+      },
+      { say: "Ok." },
+    ]);
+
     expect(await statusesOf(ownerId)).toEqual(["stopped"]);
     release();
     await brief(ownerId);

@@ -12,6 +12,7 @@ import type { LookNews, LookSources } from "../quiet-look/look-news.ts";
 import {
   earlierHelpForModel,
   goalForModel,
+  goalIdOf,
 } from "../quiet-look/look-request.ts";
 import { helpsOfGoal } from "../quiet-look/look-sources.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
@@ -40,18 +41,18 @@ const hasBudgetForJob = ({ behavior }: QuietLookRun) =>
     )
   );
 
-const mayStartToday = Effect.fnUntraced(function* mayStartToday(
-  run: QuietLookRun,
-  { now, timeZone }: LookSources
-) {
-  const looks = yield* QuietLooks;
-  return (
-    !(yield* looks.startedJobSince(startOfLocalDay(now, timeZone))) &&
-    (yield* hasBudgetForJob(run))
-  );
-});
-
-const goalIdOf = (index: number) => `g${index + 1}`;
+export const mayStartGoalJobToday = Effect.fnUntraced(
+  function* mayStartGoalJobToday(
+    run: QuietLookRun,
+    { now, timeZone }: LookSources
+  ) {
+    const looks = yield* QuietLooks;
+    return (
+      !(yield* looks.startedJobSince(startOfLocalDay(now, timeZone))) &&
+      (yield* hasBudgetForJob(run))
+    );
+  }
+);
 
 const goalWithResearch = (id: string, plan: GoalPlan) => ({
   ...goalForModel(id, plan),
@@ -102,7 +103,10 @@ const newJobFor = (
         earlierHelp: shown.map(earlierHelpForModel),
         smallerTry: goalBackOffOf(earlier)._tag === "QuietUntil",
       }),
-      privateWords: privateWordsIn(privateWords, planTextOf(plan)),
+      privateWords: privateWordsIn(
+        privateWords,
+        [planTextOf(plan), ...shown.map(({ text }) => text)].join("\n")
+      ),
       hiddenHelp: shown
         .filter(({ trustLevel }) => trustLevel === "untrusted")
         .map(({ text }) => text),
@@ -120,7 +124,7 @@ export const chooseGoalJob = Effect.fnUntraced(function* chooseGoalJob(
   const goals = plans.filter((plan) =>
     mayBeResearched(plan, trustedNewsOf(news, plan))
   );
-  if (goals.length === 0 || !(yield* mayStartToday(run, sources))) {
+  if (goals.length === 0) {
     return Option.none<GoalJobChoice>();
   }
   const answer = yield* askWithoutTools(

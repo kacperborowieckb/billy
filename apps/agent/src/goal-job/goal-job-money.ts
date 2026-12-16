@@ -14,7 +14,8 @@ export interface GoalJobMoney {
   readonly prices: ModelPrices;
 }
 
-const bytesOfText = (text: string) => new TextEncoder().encode(text).length;
+export const bytesOfText = (text: string) =>
+  new TextEncoder().encode(text).length;
 
 export const modelBytesOf = (value: unknown) =>
   bytesOfText(

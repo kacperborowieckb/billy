@@ -157,14 +157,17 @@ const isNews = (news: LookNews, sources: LookSources) => {
   );
 };
 
-export const lookNewsOf = (sources: LookSources): readonly LookNews[] => {
+export const lookNewsOf = (
+  sources: LookSources,
+  { mayStartJob }: { readonly mayStartJob: boolean }
+): readonly LookNews[] => {
   const { plans, helps, openLoops, events } = sources;
   if (plans.length === 0) {
     return [];
   }
   const planIds = new Set(plans.map(({ goalPlanId }) => goalPlanId));
   return [
-    ...plans.flatMap((plan) => retryNews(plan, sources)),
+    ...(mayStartJob ? plans.flatMap((plan) => retryNews(plan, sources)) : []),
     ...plans.map(planNews),
     ...helps
       .filter(

@@ -19,7 +19,7 @@ A Goal Job is a Background Job that Billy starts for an active Goal Plan, with n
 - **A Quiet Look starts it.** Before its usual work, a look asks in one small model call: can facts from the web or a draft move the next step of a goal now? When yes, the look starts the job and does no other work. A look that starts no job goes on as before.
 - **At most one in each local day.** The look that starts a job has the result `job_started`, and code starts no job when a look of the day has it. So a job that failed or was stopped counts too.
 - **The start survives a restart.** The job row and the result of the look are one transaction. After it, code starts the Workflow with the job id as its instance id, so a second start is the same job.
-- **An active goal only.** A pause, an end, or a Forget of the plan stops the running job in the same transaction, and the job brings nothing.
+- **An active goal only.** A pause, an end, or a Forget of the plan stops the running job in the same transaction, and the job brings nothing. A change of the goal text or of "done when" stops it too (chosen in this record), because the answer would be for the old goal.
 
 ### 2. The consent rule
 
@@ -33,7 +33,7 @@ A Goal Job is a Background Job that Billy starts for an active Goal Plan, with n
 ### 3. What leaves Billy
 
 - A query goes to the search provider, and a read of a page goes to the page. The job knows the goal, its notes, and the earlier help of the goal. It does not get the Profile (chosen in this record), so it cannot leak it.
-- Code refuses a query that has an email address, a phone number, a private word of the goal, or a number with five or more digits that is in the input of the job. The call that picks the goal names the private words. Code keeps only words that are in the plan.
+- Code refuses a query that has an email address, a phone number, a private word of the goal or of its earlier help, or a number with five or more digits that is in the input of the job. The call that picks the goal names the private words. Code keeps only words that are in the plan or in the earlier help that the job gets.
 - The question of [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md) section 5 holds for the job too. The topic call runs before the first job of a goal. For health, money, and relationship, the Brief asks once, and no search runs before the Yes. An answer from a look counts for the job, and the other way round.
 
 ### 4. The money

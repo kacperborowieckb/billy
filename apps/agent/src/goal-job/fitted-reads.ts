@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import type { PageReader } from "../page-read/page-reader.ts";
 import type { WebSearch, WebSearchResult } from "../web-search/web-search.ts";
+import { bytesOfText } from "./goal-job-money.ts";
 
 export const cutReadMark = " [cut here]";
 
@@ -17,8 +18,6 @@ export const textWithinBytes = (text: string, maxBytes: number) => {
   return `${kept}${cutReadMark}`;
 };
 
-const bytesOf = (text: string) => new TextEncoder().encode(text).length;
-
 const resultWithin = (
   { url, title, description }: WebSearchResult,
   maxBytes: number
@@ -27,7 +26,7 @@ const resultWithin = (
   title,
   description: textWithinBytes(
     description,
-    maxBytes - bytesOf(url) - bytesOf(title)
+    maxBytes - bytesOfText(url) - bytesOfText(title)
   ),
 });
 

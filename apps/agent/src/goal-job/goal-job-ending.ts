@@ -31,7 +31,7 @@ interface GoalJobAnswer {
   readonly lookEventId: string;
   readonly timeZone: string;
   readonly trust: TurnTrust;
-  readonly readTheWeb: boolean;
+  readonly triedTheWeb: boolean;
 }
 
 const refused = (reason: string): GoalJobEnding => ({
@@ -80,7 +80,14 @@ const withSources = (text: string, sources: readonly string[]) =>
 
 export const goalJobEndingOf = Effect.fnUntraced(function* goalJobEndingOf(
   services: OwnerMessageToolServices,
-  { input, goalPlanId, lookEventId, timeZone, trust, readTheWeb }: GoalJobAnswer
+  {
+    input,
+    goalPlanId,
+    lookEventId,
+    timeZone,
+    trust,
+    triedTheWeb,
+  }: GoalJobAnswer
 ) {
   const decoded = decodeFinishGoalJob(input);
   if (Option.isNone(decoded)) {
@@ -99,7 +106,7 @@ export const goalJobEndingOf = Effect.fnUntraced(function* goalJobEndingOf(
       (answer.sources ?? []).map((url) => unmarkUntrustedContent(url).trim())
     ),
   ];
-  if (readTheWeb && sources.length === 0) {
+  if (triedTheWeb && sources.length === 0) {
     return refused(sourceNeededRefusal);
   }
   if (

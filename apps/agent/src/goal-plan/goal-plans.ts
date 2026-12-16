@@ -230,7 +230,11 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
         if (after.state === "active") {
           yield* dropWaitingPauseLines(database, goalPlanId);
         }
-        if (after.state !== "active" || !mayUseWebSearch(after.webSearch)) {
+        if (
+          after.state !== "active" ||
+          !mayUseWebSearch(after.webSearch) ||
+          changesWhatDoneMeans(before.value, after)
+        ) {
           yield* stopGoalJobsOf(database, goalPlanId);
         }
         yield* journal.append({
