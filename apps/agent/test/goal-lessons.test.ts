@@ -417,6 +417,22 @@ describe(
       expect(await kindsOffered(ownerId)).toEqual([[["research", "draft"]]]);
     });
 
+    it("drop the question about a web search that waits for the Brief", async () => {
+      const userId = 1_020_034;
+      const ownerId = await ownerWithGoal(userId, "sleep better");
+      scriptResearchPick([researches()]);
+      await look(ownerId, "first", [{ answer: { topic: "health" } }]);
+      expect(await waitingHelps(ownerId)).toHaveLength(1);
+
+      await changesHelp({ userId, ownerId }, "stop researching this", {
+        stopHelp: ["research"],
+      });
+      await brief(ownerId);
+
+      expect(await waitingHelps(ownerId)).toEqual([]);
+      expect(lastSent().text).not.toContain("I want to search the web");
+    });
+
     it("drop help of this kind that waits for the Brief, and keep the answer about web search", async () => {
       const userId = 1_020_032;
       const ownerId = await ownerWithGoal(userId);

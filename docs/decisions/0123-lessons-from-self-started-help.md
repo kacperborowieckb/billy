@@ -35,7 +35,7 @@ Code counts the labels by goal and kind. The model never sees the numbers and wr
 
 - "Stop researching this" and "you can look again" write a rule in the Goal Plan (`help_rules`): the kind, `stopped` or `start_again`, and the time. `stopped` has no end. `start_again` ends each stop, and labels from before it do not count again. So an undone lesson does not come back from the same labels.
 - The two fields `stopHelp` and `startHelpAgain` of `goal_plan` need the words of the Owner in their message. A call that changes only these fields runs at once, also after outside text (chosen in this record), because it only changes how much Billy does by itself. It has a Receipt with Undo.
-- A stop of `research` in the words of the Owner also ends the Web Search of the Quiet Looks for the goal (chosen in this record). A learned stop does not: it is about the jobs.
+- A stop of `research` in the words of the Owner also ends the Web Search of the Quiet Looks for the goal (chosen in this record). It also drops a question about the Web Search that still waits for a Brief. A learned stop does neither: it is about the jobs.
 - `goal_plan` with op `list` gives each lesson with its kind and its reason in plain words.
 
 ### 4. Research and drafts are two kinds of job
@@ -58,7 +58,7 @@ Page text is never a lesson. The label call has the text of one piece inside the
 - [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md), section 2: help of a job can now also be a message of its own, after the first lesson. Section 4: the back-off stays. It is about silence, and these lessons are about a no.
 - [0121](0121-goal-job.md), section 2: a draft job has one tool. Section 5: a result is not always in the Brief.
 - [0122](0122-suggested-watch.md), section 4: a suggested watch can be a message of its own, after the first lesson.
-- [0118](0118-goal-plans-and-one-self-started-budget.md), section 3: nothing changes. The label calls count toward the Self-started Budget.
+- [0118](0118-goal-plans-and-one-self-started-budget.md), section 1: after outside text, a change of only `stopHelp` or `startHelpAgain` needs no goal in the message. Section 3: nothing changes. The label calls count toward the Self-started Budget.
 
 ## Why
 

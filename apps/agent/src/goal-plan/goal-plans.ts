@@ -4,7 +4,7 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 import { stopGoalJobsOf } from "../goal-job/goal-job-rows.ts";
 import { kindsStoppedBy } from "../goal-lesson/help-rule.ts";
 import type { HelpRule } from "../goal-lesson/help-rule.ts";
-import { stopHelpOfKinds } from "../goal-lesson/stop-help.ts";
+import { stopHelpByOwner } from "../goal-lesson/stop-help.ts";
 import { dropWatchSuggestionsOf } from "../goal-watch/goal-watch-rows.ts";
 import { Journal } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -225,7 +225,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           yield* stopGoalJobsOf(database, goalPlanId);
           yield* dropWatchSuggestionsOf(database, goalPlanId);
         }
-        yield* stopHelpOfKinds(
+        yield* stopHelpByOwner(
           database,
           goalPlanId,
           kindsStoppedBy(before.value.helpRules, helpRules)

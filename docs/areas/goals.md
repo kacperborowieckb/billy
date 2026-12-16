@@ -111,6 +111,7 @@ A plan has the field `webSearch`:
 | `asked` | A Brief asked, and there is no answer | No |
 | `allowed`, `refused` | The Owner answered, with a tap or in words | Yes, no |
 
+- When the Owner stopped `research` for the goal ([what Billy learns](#what-billy-learns)), no look searches, whatever the value is.
 - The topic call sees only the words of the goal. When it is not sure, its instruction says not to answer `other`.
 - Code opens the question only when the work call answers `needs_web_search`, and at most once for each goal. An answer counts for that goal only.
 - A change of the goal itself clears the value. An undo does not bring back an earlier yes.
@@ -123,7 +124,7 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 - **A Quiet Look picks the goal.** Before its usual calls, a look makes one small call with the Model Task `quiet_look`. It picks at most one goal whose next step can move with facts from the web or with a draft, says which of the two kinds it is, and names the private words of that goal and of its earlier help.
 - **No call when no job can start.** The call runs only when no job started today, the [Self-started Budget](schedules-and-proactivity.md#budgets) has the full `goalJobCostCapUsd` (0.15 USD) left, and an active goal has news that code or the Owner wrote. A goal with `untrusted` notes, with `webSearch` `refused` or `asked`, with help that waits for the Owner, in its quiet week, or with [both kinds stopped](#what-billy-learns) gets no job. The call sees the kinds that are open for each goal, and code refuses another one.
-- **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) and starts no job.
+- **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) when the choice is research, and starts no job. When the choice is a draft, it also starts no job, and goes on with its usual work. After that, only `research` is open for such a goal until the Owner answers Yes.
 - **Once a day.** The look ends as `job_started`. A failed or stopped job counts. A look that starts a job does no other work.
 - **The end of the goal.** A pause, an end, and a Forget of the plan stop its running job in the same transaction. A change of the goal text or of "done when" stops it too, because the answer would be for the old goal.
 
@@ -144,7 +145,7 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 ### The result
 
 - `finish_goal_job` has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search and no page of this job gave. A research result needs a source. A draft has none.
-- **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. Only an urgent result of a kind that [earned it](#what-billy-learns) is a message of its own. It goes out as the message of the look that started the job, so a job sends at most one.
+- **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. Only an urgent result of a kind that [earned it](#what-billy-learns) is a message of its own. It goes out as the message of the look that started the job, so a job sends at most one: in the transaction of the end of the job, code sets the done Inbox Event of the look to `pending` again, and the next run of the Inbox sends the message with no model call.
 - **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
 - **The note in the plan** (`research_note`): `nothing_useful`, `retry` after a first failure, and `failed` after a second one. `retry` is news for a look on a later day when a job can start, so a look with no money for a job does not use it up. A result, and a change of the goal or of `nextStep`, clear the note. `goal_plan` with op `list` gives it.
 
@@ -172,7 +173,7 @@ Self-started help is the help of a Goal Job. It has one of three kinds: `researc
 - **Only these two things.** A lesson never changes the number of jobs, watches, or messages, an amount of money, a tool, or the answer about the [Web Search](#the-question-before-a-web-search).
 - **Nothing is stored.** Code computes the lesson from the labels and from the rules of the Owner each time.
 - **The words of the Owner win.** `goal_plan` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt line and an Undo.
-- **A stop of `research` by the Owner** also ends the Web Search of the looks for the goal. A learned stop does not.
+- **A stop of `research` by the Owner** also ends the Web Search of the looks for the goal, and drops a question about it that still waits for a Brief. A learned stop does neither.
 - **The Owner asks.** `goal_plan` with op `list` gives `learned`: each lesson by goal and kind with its reason, for example "The Owner did not want 3 results of this kind in a row".
 - **Page text is never a lesson.** The label call sees one piece, inside the Untrusted Content marker, and can change only its label.
 
