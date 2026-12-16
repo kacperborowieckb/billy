@@ -27,6 +27,7 @@ import {
   missesNeededText,
   noTextForNeededReplyReason,
 } from "./needed-text-reply.ts";
+import { withTextOfOffer } from "./offer-text.ts";
 import {
   defaultReactionAllowed,
   outcomeWhileApprovalWaitsMessage,
@@ -234,7 +235,10 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
           }));
         return reactionInstead
           ? replied(steps, "reaction", { emoji: defaultReaction })
-          : replied(steps, "reply");
+          : repliedWith(records, {
+              ...withTextOfOffer({ reply, steps }, drafts),
+              kind: "reply",
+            });
       }
       const outsideChanges = yield* callReview.outsideChanges;
       const refusals: readonly (string | undefined)[] = yield* Effect.all(
