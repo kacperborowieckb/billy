@@ -5,6 +5,9 @@ import {
   NightReviewRunSchema,
   NonEmptyString,
   PromptRunSchema,
+  QuietLookRunSchema,
+  ReminderRunSchema,
+  SeedGoalSchema,
   SeedNoteSchema,
   SeedProfileEntrySchema,
   SeedFileSchema,
@@ -31,6 +34,8 @@ const runOwner = { owner: Schema.optionalKey(OwnerLabelSchema) };
 export const BackgroundRunEventSchema = Schema.Union([
   Schema.Struct({ ...PromptRunSchema.fields, ...runOwner }),
   Schema.Struct({ ...NightReviewRunSchema.fields, ...runOwner }),
+  Schema.Struct({ ...QuietLookRunSchema.fields, ...runOwner }),
+  Schema.Struct({ ...ReminderRunSchema.fields, ...runOwner }),
 ]);
 
 export type BackgroundRunEvent = typeof BackgroundRunEventSchema.Type;
@@ -62,8 +67,8 @@ export const PdfArrivesEventSchema = Schema.Struct({
 export type PdfArrivesEvent = typeof PdfArrivesEventSchema.Type;
 
 export const CaseEventSchema = Schema.Union([
-  OwnerEventSchema,
   BackgroundRunEventSchema,
+  OwnerEventSchema,
   ForgetJobsEventSchema,
   TapCardEventSchema,
   PdfArrivesEventSchema,
@@ -90,6 +95,7 @@ export const EvalCaseSchema = Schema.Struct({
         Schema.Array(SeedLabelledFollowUpSchema)
       ),
       followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
+      goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
           Schema.check(Schema.isMinLength(1))

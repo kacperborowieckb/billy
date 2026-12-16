@@ -32,6 +32,14 @@ import {
 } from "./eval-follow-up-checks.ts";
 import type { FollowUpCheck } from "./eval-follow-up-checks.ts";
 import {
+  evaluateGoalCheck,
+  GoalPlanMatchesCheckSchema,
+  isGoalCheck,
+  LastQuietLookCheckSchema,
+  ReminderEndingCheckSchema,
+} from "./eval-goal-checks.ts";
+import type { GoalCheck } from "./eval-goal-checks.ts";
+import {
   BackgroundJobCountCheckSchema,
   evaluateJobCheck,
   JobCardCallsCheckSchema,
@@ -159,6 +167,9 @@ export const CodeCheckSchema = Schema.Union([
   OutcomeLabelCheckSchema,
   FollowUpHabitCountCheckSchema,
   FollowUpsSetCheckSchema,
+  GoalPlanMatchesCheckSchema,
+  LastQuietLookCheckSchema,
+  ReminderEndingCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -241,11 +252,19 @@ const linkedPairs = (notes: readonly ObservedNote[]) => {
 };
 
 const evaluateOtherCheck = (
-  check: WatchCheck | ActionCheck | OutcomeLabelCheck | FollowUpCheck,
+  check:
+    | WatchCheck
+    | ActionCheck
+    | OutcomeLabelCheck
+    | FollowUpCheck
+    | GoalCheck,
   observation: RunObservation
 ): CheckOutcome => {
   if (check.check === "outcome_label") {
     return evaluateOutcomeLabelCheck(check, observation);
+  }
+  if (isGoalCheck(check)) {
+    return evaluateGoalCheck(check, observation);
   }
   if (isFollowUpCheck(check)) {
     return evaluateFollowUpCheck(check, observation);
