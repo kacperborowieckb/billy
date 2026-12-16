@@ -13,6 +13,7 @@ import type { BackgroundJobs } from "../src/background-job/background-jobs.ts";
 import { Channel } from "../src/channels/channel.ts";
 import type { Delivery } from "../src/channels/channel.ts";
 import { Channels } from "../src/channels/channels.ts";
+import type { GoalPlans } from "../src/goal-plan/goal-plans.ts";
 import { Journal, JournalRecordSchema } from "../src/journal/journal.ts";
 import type { JournalEntry, JournalRecord } from "../src/journal/journal.ts";
 import type { Notes } from "../src/notes/notes.ts";
@@ -287,6 +288,7 @@ const inAgent = async <A, E>(
     | Channel
     | Channels
     | Conversation
+    | GoalPlans
     | Grants
     | Inbox
     | Journal

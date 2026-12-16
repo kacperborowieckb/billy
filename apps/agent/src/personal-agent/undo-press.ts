@@ -4,9 +4,6 @@ import { Effect, Option } from "effect";
 import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import type { OutboxSend } from "../approval/outbox.ts";
-import { keepBackgroundJobGoing } from "../background-job/job-limits.ts";
-import type { KeepGoing } from "../background-job/job-limits.ts";
-import { stopBackgroundJob } from "../background-job/job-stop.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
 import {
@@ -37,8 +34,10 @@ import { agentToolServices } from "./agent-tool-services.ts";
 import { channelAnswerTimeoutMillis } from "./approval-message-edit.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
+import { goalPressOf } from "./goal-press.ts";
 import { Inbox } from "./inbox.ts";
 import type { UndoPressedEvent } from "./inbox.ts";
+import { pressKeepGoing, pressStopJob } from "./job-press.ts";
 import { mainConversationTools } from "./owner-message-tools.ts";
 import { showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -69,14 +68,6 @@ export const notSentPressNotice = "Not sent";
 export const alreadySentPressNotice = "Already sent";
 
 export const failedSendPressNotice = "This was not sent: it failed";
-
-export const stoppedJobPressNotice = "Stopped";
-
-export const endedJobPressNotice = "This work already ended";
-
-export const keptGoingPressNotice = "Going on";
-
-export const alreadyGoingOnPressNotice = "This work already goes on";
 
 const noticeOfFailure: Readonly<Record<string, string>> = {
   [alreadyUndoneMessage]: alreadyUndonePressNotice,
@@ -297,66 +288,6 @@ const pressSendOrItsUndo = Effect.fnUntraced(function* pressSendOrItsUndo(
   );
 });
 
-const stoppedJobRow: ConversationRow = {
-  kind: "receipt",
-  message: {
-    role: "assistant",
-    content:
-      "(The Owner tapped Stop. Code stopped the Background Job: it sends no result, and its open cards are cancelled.)",
-  },
-  trustLevel: "owner",
-  sourceConnections: [],
-};
-
-const pressStopJob = Effect.fnUntraced(function* pressStopJob(
-  eventId: string,
-  jobId: string
-) {
-  const stop = yield* stopBackgroundJob(jobId, eventId);
-  if (stop === "NotRunning") {
-    return endedJobPressNotice;
-  }
-  yield* (yield* Conversation).append({
-    eventId,
-    recordedAs: `${eventId}:stop`,
-    rows: [stoppedJobRow],
-  });
-  return stoppedJobPressNotice;
-});
-
-const keptGoingRow: ConversationRow = {
-  kind: "receipt",
-  message: {
-    role: "assistant",
-    content:
-      "(The Owner tapped Keep going. The Background Job goes on with one more allowance of the same size.)",
-  },
-  trustLevel: "owner",
-  sourceConnections: [],
-};
-
-const noticeOfKeepGoing: Readonly<Record<KeepGoing, string>> = {
-  KeptGoing: keptGoingPressNotice,
-  NotAsked: alreadyGoingOnPressNotice,
-  NotRunning: endedJobPressNotice,
-};
-
-const pressKeepGoing = Effect.fnUntraced(function* pressKeepGoing(
-  behavior: BehaviorConfig,
-  eventId: string,
-  jobId: string
-) {
-  const kept = yield* keepBackgroundJobGoing(jobId, behavior);
-  if (kept === "KeptGoing") {
-    yield* (yield* Conversation).append({
-      eventId,
-      recordedAs: `${eventId}:keep-going`,
-      rows: [keptGoingRow],
-    });
-  }
-  return noticeOfKeepGoing[kept];
-});
-
 const answerPress = (pressId: string, notice: string) =>
   Channel.pipe(
     Effect.flatMap((channel) => channel.answerPress({ pressId, notice })),
@@ -397,8 +328,11 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
 
   const fixedTriggerId = triggerIdOfFixOfferId(receiptItemId);
   const acknowledgedTriggerId = triggerIdOfAcknowledgeOfferId(receiptItemId);
+  const goalPress = goalPressOf(eventId, receiptItemId);
 
-  if (Option.isSome(fixedTriggerId)) {
+  if (Option.isSome(goalPress)) {
+    yield* answerPress(pressId, yield* goalPress.value);
+  } else if (Option.isSome(fixedTriggerId)) {
     yield* answerPress(
       pressId,
       yield* pressFixWatch(eventId, event.conversationId, fixedTriggerId.value)

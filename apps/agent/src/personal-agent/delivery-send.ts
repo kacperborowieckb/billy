@@ -19,6 +19,7 @@ import type {
 } from "../channels/channel.ts";
 import { isSettledOffer, textWithUndoneLines } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
+import { briefGoalLinesOf } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { briefClosesLineOf } from "../night-review/brief-closes.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
@@ -151,6 +152,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     yield* progress.completedFor(event.eventId)
   );
   const closesLine = yield* briefClosesLineOf(event.eventId);
+  const goals = yield* briefGoalLinesOf(event.eventId);
 
   yield* journal.append({
     _tag: "ReplyPlanned",
@@ -173,6 +175,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
         onNone: () => [],
         onSome: ({ offers: closeOffers }) => closeOffers,
       }),
+      ...goals.offers,
       ...(yield* jobStopOffersOf(event.eventId)),
       ...(yield* watchStopOffersOf(event)),
       ...Option.match(grantList, {
@@ -185,6 +188,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const sentText = [
     messageWithReceipt(text, receipt).trimEnd(),
     ...Option.toArray(closesLine).map(({ line }) => line),
+    ...goals.lines,
     ...Option.toArray(grantList).map(({ lines }) => lines),
   ]
     .filter((part) => part !== "")

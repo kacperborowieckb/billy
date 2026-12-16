@@ -21,6 +21,7 @@ import {
   fakeRecallOrForgetMessage,
   isFakeRecallOrForget,
 } from "./fake-forget.ts";
+import { fakeGoalMessage, isFakeGoalMessage } from "./fake-goal.ts";
 import {
   fakeListGrantsMessage,
   isFakeListGrantsRequest,
@@ -269,6 +270,7 @@ const fakeRecallForgetOrFileMessage = (
 const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeWatchRequest(request) ||
   isFakeRoutineMessage(request) ||
+  isFakeGoalMessage(request) ||
   isFakeRecallForgetOrFile(request);
 
 const fakeRoutineRecallOrForgetMessage = (
@@ -278,6 +280,9 @@ const fakeRoutineRecallOrForgetMessage = (
 ) => {
   if (isFakeWatchRequest(request)) {
     return fakeWatchMessage(request, toolResult, systemText);
+  }
+  if (isFakeGoalMessage(request)) {
+    return fakeGoalMessage(request, toolResult);
   }
   return isFakeRoutineMessage(request)
     ? fakeRoutineMessage(request, toolResult, systemText)

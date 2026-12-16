@@ -24,8 +24,13 @@ export interface GatedTool extends CallClassified {
   readonly followUpOf: (input: unknown) => Option.Option<FollowUpCall>;
   readonly ownerTurnOnly?: true;
   readonly ownerValuesNeededOf: (
-    input: unknown
+    input: unknown,
+    run: RunOfOwnerValues
   ) => Effect.Effect<DecidingArguments, unknown> | undefined;
+}
+
+export interface RunOfOwnerValues {
+  readonly readOutsideText: boolean;
 }
 
 export interface FollowUpCall {
@@ -248,12 +253,12 @@ const lastingChangeDecision = ({ approvalMode }: GatedCall): GateDecision => {
 };
 
 const changeDecision = (call: GatedCall): GateDecision => {
-  const { tool, input, ownerWords } = call;
+  const { tool, input, ownerWords, readOutsideText } = call;
   const followUp = tool.followUpOf(input);
   if (Option.isSome(followUp)) {
     return followUpDecision(followUp.value, ownerWords);
   }
-  if (tool.ownerValuesNeededOf(input) !== undefined) {
+  if (tool.ownerValuesNeededOf(input, { readOutsideText }) !== undefined) {
     return ownerWordsNeededDecision(call);
   }
   if (

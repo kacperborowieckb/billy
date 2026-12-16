@@ -13,6 +13,7 @@ import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Files } from "../file/files.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
 import { ForgetPlans } from "../forget/forget-plans.ts";
+import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { runContainerReads } from "../mcp/mcp-container-reads.ts";
@@ -179,6 +180,7 @@ export const agentToolServices = Effect.gen(
       undos: yield* ChangeUndos,
       nightReview: yield* NightReviewStore,
       followUpHabits: yield* FollowUpHabits,
+      goalPlans: yield* GoalPlans,
       progress: yield* TurnProgress,
       redactor: yield* Redactor,
       styleLearning: yield* styleLearning,

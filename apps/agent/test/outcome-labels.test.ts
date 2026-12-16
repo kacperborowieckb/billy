@@ -250,7 +250,7 @@ describe("the Outcome Labels of a night", { timeout: 60_000 }, () => {
       fakeMetrics.dataPoints
         .filter(({ blobs }) => blobs?.[0] === "night_review")
         .map(({ doubles }) => doubles)
-    ).toEqual([[0, 0, 5, 3]]);
+    ).toEqual([[0, 0, 7, 3]]);
 
     await night(ownerId);
 

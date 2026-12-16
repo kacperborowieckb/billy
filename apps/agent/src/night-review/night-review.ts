@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { goalReview } from "../goal-plan/goal-review.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -76,6 +77,7 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
     { step: "memory", ...(yield* runReviewStep(run, memoryReview)) },
     { step: "outcomes", ...(yield* runReviewStep(run, outcomeReview)) },
     { step: "habits", ...(yield* runReviewStep(run, habitReview)) },
+    { step: "goals", ...(yield* runReviewStep(run, goalReview)) },
   ];
   yield* settleRun(run, steps);
   yield* metrics.record({
@@ -83,7 +85,10 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
     ownerId: run.ownerId,
     eventId: run.event.eventId,
     result: resultOfRun(steps),
-    changes: changesOfStep(steps, "memory") + changesOfStep(steps, "habits"),
+    changes:
+      changesOfStep(steps, "memory") +
+      changesOfStep(steps, "habits") +
+      changesOfStep(steps, "goals"),
     labels: changesOfStep(steps, "outcomes"),
     dropped: totalOf(steps, ({ dropped }) => dropped),
     inputs: totalOf(steps, ({ inputs }) => inputs),

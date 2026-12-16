@@ -43,7 +43,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Memory: Notes in the Personal Agent's SQLite with keyword search, metadata on each Note, Open Loops, and a Profile in every Turn.
 - Journal: append-only, with Tombstones for Forget.
 - Schedules: Reminders, the Brief, and self-set proactive Schedules.
-- Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and for Proactive Turns, Merge, Outcome records, and Mutes.
+- Proactivity: Quiet Hours, a daily message Budget, a daily cost Budget in USD for Scheduled Tasks and one for all work that Billy starts, Merge, Outcome records, and Mutes.
 - Routines: repeated personal work such as a habit, a gym log, or a goal, as one Routine of Trackers, Check-ins, Metrics, and coaching, not one feature for each habit ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)).
 - Inbox behavior: Acknowledge within about 1 second, merged Bursts, Owner messages first, and dropped duplicate webhook retries.
 - Identity: the Core Identity, Identity Presets, and Learned Style Rules ([Identity and voice](../areas/identity-and-voice.md)).

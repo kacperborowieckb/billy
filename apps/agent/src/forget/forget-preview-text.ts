@@ -35,6 +35,7 @@ export interface PreviewTexts {
   readonly routineNames: readonly string[];
   readonly fileNames: readonly string[];
   readonly watchLabels: readonly string[];
+  readonly goals: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
   readonly checkInCount: number;
@@ -60,6 +61,9 @@ export const forgetCountsLine = (scope: ForgetScope) =>
     ...(scope.triggerIds.length === 0
       ? []
       : [countOf(scope.triggerIds.length, "watch", "watches")]),
+    ...(scope.goalPlanIds.length === 0
+      ? []
+      : [countOf(scope.goalPlanIds.length, "goal plan", "goal plans")]),
     countOf(scope.turnEventIds.length, "Turn", "Turns"),
   ].join(", ");
 
@@ -96,6 +100,7 @@ const previewWith = (
     routineNames,
     fileNames,
     watchLabels,
+    goals,
     reminderTexts,
     taskTexts,
     checkInCount,
@@ -138,6 +143,11 @@ const previewWith = (
       ? []
       : [
           `- ${countOf(scope.triggerIds.length, "watch", "watches")}: ${quotedTitles(watchLabels, titleCharacters)}. ${scope.triggerIds.length === 1 ? "It checks" : "They check"} nothing more, and what ${scope.triggerIds.length === 1 ? "it" : "they"} stored goes.`,
+        ]),
+    ...(scope.goalPlanIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.goalPlanIds.length, "goal plan", "goal plans")}: ${quotedTitles(goals, titleCharacters)}, with my notes and links.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []

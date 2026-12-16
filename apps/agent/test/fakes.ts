@@ -8,6 +8,8 @@ import type { ReviewRequest } from "../src/auto-review/review-request.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { FileBucket } from "../src/file/file-objects.ts";
 import type { ForgetStep } from "../src/forget/forget-steps.ts";
+import { GoalReviewRequestSchema } from "../src/goal-plan/goal-review-request.ts";
+import type { GoalReviewRequest } from "../src/goal-plan/goal-review-request.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
 import { habitReviewMarker } from "../src/night-review/habit-review-marker.ts";
 import { HabitReviewRequestSchema } from "../src/night-review/habit-review-request.ts";
@@ -866,6 +868,48 @@ export const fakeMemoryReviewModel = new MockLanguageModelV4({
   },
 });
 
+export type ScriptedGoalReview = (
+  request: GoalReviewRequest
+) => Record<string, unknown> | string;
+
+const goalReviewScript: ScriptedGoalReview[] = [];
+
+export const scriptGoalReview = (reviews: readonly ScriptedGoalReview[]) => {
+  goalReviewScript.splice(0, goalReviewScript.length, ...reviews);
+};
+
+const decodeGoalReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(GoalReviewRequestSchema)
+);
+
+export const goalReviewRequestsOf = () =>
+  fakeGoalReviewModel.doGenerateCalls.map(({ prompt }) =>
+    decodeGoalReviewRequest(lastUserTextOf(prompt))
+  );
+
+export const fakeGoalReviewModel = new MockLanguageModelV4({
+  provider: "fake",
+  modelId: "fake-goal-review-model",
+  doGenerate: ({ prompt }) => {
+    const review = goalReviewScript.shift();
+    const answer =
+      review === undefined
+        ? {}
+        : review(decodeGoalReviewRequest(lastUserTextOf(prompt)));
+    return Promise.resolve({
+      content: [
+        {
+          type: "text",
+          text: typeof answer === "string" ? answer : JSON.stringify(answer),
+        },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: usageOf({}),
+      warnings: [],
+    });
+  },
+});
+
 export type ScriptedOutcomeReview =
   | {
       readonly message: string;
@@ -1132,6 +1176,8 @@ export const resetFakes = () => {
   memoryReviewScript.length = 0;
   memoryReviewHold.released = Promise.resolve(undefined);
   fakeMemoryReviewModel.doGenerateCalls.length = 0;
+  goalReviewScript.length = 0;
+  fakeGoalReviewModel.doGenerateCalls.length = 0;
   outcomeReviewScript.length = 0;
   outcomeReviewHold.released = Promise.resolve(undefined);
   fakeOutcomeReviewModel.doGenerateCalls.length = 0;

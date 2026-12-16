@@ -108,6 +108,9 @@ const stopsChange = (
   { callReview }: TurnGate
 ) => callReview?.stopsTurn() === true && changesWithoutTap(tool, input);
 
+const hasReadOutsideText = ({ trust }: TurnGate) =>
+  trust.current() === "untrusted";
+
 const runGateOf = (
   tool: AgentTool,
   input: unknown,
@@ -118,7 +121,7 @@ const runGateOf = (
     : gateDecisionOf({
         tool,
         input,
-        readOutsideText: turnGate.trust.current() === "untrusted",
+        readOutsideText: hasReadOutsideText(turnGate),
         sourceConnections: turnGate.trust.sourceConnections(),
         isFoundUrl: turnGate.trust.isFoundUrl,
         approvalMode: turnGate.approvalMode,
@@ -174,11 +177,18 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   changesWithoutTap(tool, input);
 
 const ownerWordsDecisionOf = (
-  tool: AgentTool,
-  input: unknown,
+  {
+    tool,
+    call: { input },
+    turnGate,
+  }: Pick<DecidedCall, "tool" | "call" | "turnGate">,
   ownerWords: string
 ) =>
-  (tool.ownerValuesNeededOf(input) ?? Effect.succeed([])).pipe(
+  (
+    tool.ownerValuesNeededOf(input, {
+      readOutsideText: hasReadOutsideText(turnGate),
+    }) ?? Effect.succeed([])
+  ).pipe(
     Effect.map((needed) =>
       tracedValueSourcesOf(needed, ownerWords).every(
         ({ source }) => source === "OwnerWords"
@@ -303,7 +313,10 @@ const ungrantedDecisionOf = Effect.fnUntraced(function* ungrantedDecisionOf(
     return changeLimitDecisionOf(turnGate);
   }
   if (decision._tag === "CheckOwnerWords") {
-    return yield* ownerWordsDecisionOf(tool, call.input, decision.ownerWords);
+    return yield* ownerWordsDecisionOf(
+      { tool, call, turnGate },
+      decision.ownerWords
+    );
   }
   if (decision._tag === "AskReviewer") {
     return decisionAfterReview(yield* callReview.lastingCardVerdictOf(call));

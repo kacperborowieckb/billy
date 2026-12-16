@@ -8,6 +8,7 @@ import {
   sourceConnectionsOfRows,
 } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { briefGoalsTextForModel } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -295,7 +296,10 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           tools: yield* run.toolsFor(eventId),
           proposedApprovalLines: proposals.map(approvalLineOf),
           receipt,
-          codeLines: yield* briefClosesTextForModel(eventId),
+          codeLines: [
+            ...(yield* briefClosesTextForModel(eventId)),
+            ...(yield* briefGoalsTextForModel(eventId)),
+          ],
         }),
         trustLevel: leastTrusted([
           trustLevel,

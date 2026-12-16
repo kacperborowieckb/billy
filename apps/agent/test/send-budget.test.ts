@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -332,7 +333,7 @@ describe("a muted follow-up", () => {
   });
 });
 
-describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
+describe("a follow-up over selfStartedDailyCostBudgetUsd", () => {
   it("folds with no model call and leaves the Scheduled Task Budget alone", async () => {
     const ownerId = await ownerWithBrief(100_485);
     await seedProactiveCost(ownerId, 1);
@@ -349,7 +350,7 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
       {
         result: "proactive_message_folded",
         reason: "cost_budget",
-        budget: 1,
+        budget: defaultBehaviorConfig.selfStartedDailyCostBudgetUsd,
         used: 1,
       },
     ]);
@@ -372,7 +373,11 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
     );
     expect(modelCalls()).toBe(callsBefore);
     expect(await foldTraces(ownerId)).toMatchObject([
-      { reason: "cost_budget", budget: 1, used: 1 },
+      {
+        reason: "cost_budget",
+        budget: defaultBehaviorConfig.selfStartedDailyCostBudgetUsd,
+        used: 1,
+      },
     ]);
   });
 
@@ -396,7 +401,11 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
     );
     expect(modelCalls()).toBe(callsBefore);
     expect(await foldTraces(ownerId)).toMatchObject([
-      { reason: "cost_budget", budget: 1, used: 1 },
+      {
+        reason: "cost_budget",
+        budget: defaultBehaviorConfig.selfStartedDailyCostBudgetUsd,
+        used: 1,
+      },
     ]);
   });
 
@@ -421,7 +430,11 @@ describe("a follow-up over proactiveDailyCostBudgetUsd", () => {
     );
     expect(modelCalls()).toBe(callsBefore);
     expect(await foldTraces(ownerId)).toMatchObject([
-      { reason: "cost_budget", budget: 1, used: 1 },
+      {
+        reason: "cost_budget",
+        budget: defaultBehaviorConfig.selfStartedDailyCostBudgetUsd,
+        used: 1,
+      },
     ]);
   });
 
@@ -482,7 +495,11 @@ describe("the Budget as an Owner Preference", () => {
 
     await vi.waitFor(async () =>
       expect(await foldTraces(ownerId)).toMatchObject([
-        { reason: "message_budget", budget: 1, used: 1 },
+        {
+          reason: "message_budget",
+          budget: 1,
+          used: 1,
+        },
       ])
     );
   });

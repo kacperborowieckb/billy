@@ -7,6 +7,7 @@ import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import type { Files } from "../file/files.ts";
 import type { ForgetExecutor } from "../forget/forget-executor.ts";
 import type { ForgetPlans } from "../forget/forget-plans.ts";
+import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
@@ -31,6 +32,7 @@ export interface OwnerMessageToolServices
   readonly journal: Journal["Service"];
   readonly nightReview: NightReviewStore["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
+  readonly goalPlans: GoalPlans["Service"];
   readonly grants: Grants["Service"];
   readonly outbox: Outbox["Service"];
   readonly forgetPlans: ForgetPlans["Service"];

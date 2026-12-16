@@ -1,12 +1,28 @@
-import { and, asc, eq, gte, like, ne, sql, sum } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  like,
+  ne,
+  or,
+  sql,
+  sum,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { modelUsage } from "../personal-agent/storage-schema.ts";
-import { usageTasks } from "../personal-agent/storage-values.ts";
+import {
+  selfStartedTasks,
+  usageTasks,
+} from "../personal-agent/storage-values.ts";
 import type { ToolCostTask } from "../personal-agent/storage-values.ts";
 import type { ModelTask } from "./model-provider.ts";
 
@@ -70,6 +86,8 @@ export interface ToolCost {
 }
 
 export type RecordToolCost = (cost: ToolCost) => Effect.Effect<void>;
+
+const usageOfSameEvent = alias(modelUsage, "usage_of_same_event");
 
 const toUsageRecord = (row: typeof modelUsage.$inferSelect): UsageRecord => ({
   ownerId: row.ownerId,
@@ -196,6 +214,26 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       prices: UnknownCostPrices
     ) => costSpentWhere(eq(modelUsage.task, task), since, prices);
 
+    const isSelfStarted = or(
+      inArray(modelUsage.task, selfStartedTasks),
+      exists(
+        database
+          .select({ found: sql`1` })
+          .from(usageOfSameEvent)
+          .where(
+            and(
+              eq(usageOfSameEvent.eventId, modelUsage.eventId),
+              inArray(usageOfSameEvent.task, selfStartedTasks)
+            )
+          )
+      )
+    );
+
+    const selfStartedCostSpentUsd = (
+      since: DateTime.Utc,
+      prices: UnknownCostPrices
+    ) => costSpentWhere(isSelfStarted, since, prices);
+
     const ownerCostSpentUsd = (
       since: DateTime.Utc,
       prices: UnknownCostPrices
@@ -224,6 +262,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       read,
       tokensSpent,
       costSpentUsd,
+      selfStartedCostSpentUsd,
       ownerCostSpentUsd,
       eventPrefixCostUsd,
     };

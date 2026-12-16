@@ -18,6 +18,7 @@ export interface ShownUndoOffer extends UndoOffer {
   readonly watchStopped?: true;
   readonly keepWatchingAnswered?: true;
   readonly watchFailureAnswered?: true;
+  readonly goalAnswered?: true;
   readonly sendSettledAs?: SettledSendState;
   readonly undoAfterSend?: true;
 }
@@ -134,6 +135,51 @@ export const acknowledgeOfferOf = (triggerId: string): UndoOffer => ({
   lines: [],
 });
 
+const goalOfferOf = (
+  prefix: string,
+  id: string,
+  buttonTarget?: string
+): UndoOffer => ({
+  receiptItemId: `${prefix}${id}`,
+  lines: [],
+  ...(buttonTarget === undefined ? {} : { buttonTarget }),
+});
+
+const idAfterPrefix = (prefix: string) => (offerId: string) =>
+  offerId.startsWith(prefix)
+    ? Option.some(offerId.slice(prefix.length))
+    : Option.none<string>();
+
+const goalStopOfferPrefix = "s";
+
+export const goalPlanIdOfStopOfferId = idAfterPrefix(goalStopOfferPrefix);
+
+export const goalStopOfferOf = (goalPlanId: string, goal: string) =>
+  goalOfferOf(goalStopOfferPrefix, goalPlanId, goal);
+
+const goalReachedOfferPrefix = "d";
+
+export const questionIdOfReachedOfferId = idAfterPrefix(goalReachedOfferPrefix);
+
+export const goalReachedOfferOf = (questionId: string) =>
+  goalOfferOf(goalReachedOfferPrefix, questionId);
+
+const keepGoalOfferPrefix = "c";
+
+export const questionIdOfKeepGoalOfferId = idAfterPrefix(keepGoalOfferPrefix);
+
+export const keepGoalOfferOf = (questionId: string) =>
+  goalOfferOf(keepGoalOfferPrefix, questionId);
+
+const stopsGoal = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(goalPlanIdOfStopOfferId(receiptItemId));
+
+const saysGoalReached = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(questionIdOfReachedOfferId(receiptItemId));
+
+const keepsGoal = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(questionIdOfKeepGoalOfferId(receiptItemId));
+
 const fixesWatch = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(triggerIdOfFixOfferId(receiptItemId));
 
@@ -179,6 +225,7 @@ export const isSettledOffer = (offer: ShownUndoOffer) =>
   offer.watchStopped === true ||
   offer.keepWatchingAnswered === true ||
   offer.watchFailureAnswered === true ||
+  offer.goalAnswered === true ||
   (offer.sendSettledAs !== undefined && offer.undoAfterSend !== true);
 
 const showsSettledLine = (offer: ShownUndoOffer) =>
@@ -202,10 +249,13 @@ const verbOf = (offer: UndoOffer) => {
   if (acknowledges(offer)) {
     return "OK";
   }
-  if (stopsJob(offer) || stopsWatch(offer)) {
+  if (saysGoalReached(offer)) {
+    return "Done";
+  }
+  if (stopsJob(offer) || stopsWatch(offer) || stopsGoal(offer)) {
     return "Stop";
   }
-  if (keepsJobGoing(offer)) {
+  if (keepsJobGoing(offer) || keepsGoal(offer)) {
     return "Keep going";
   }
   return revokesGrant(offer) ? "Revoke" : "Undo";

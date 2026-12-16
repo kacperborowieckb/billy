@@ -7,6 +7,7 @@ import {
   transcriptChanged,
   transcriptSinks,
 } from "../display-transcript/transcript-sinks.ts";
+import { unlinkRoutinesFromGoalPlans } from "../goal-plan/goal-plan-forget.ts";
 import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import {
@@ -24,7 +25,12 @@ import {
 } from "../trigger/trigger-forget.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
-import { decodeForgetPlan, pickedOf, sameForgetScope } from "./forget-plan.ts";
+import {
+  decodeForgetPlan,
+  pickedOf,
+  recordIdsOf,
+  sameForgetScope,
+} from "./forget-plan.ts";
 import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import { ForgetPlans } from "./forget-plans.ts";
 import type { ForgetResult } from "./forget-result.ts";
@@ -152,16 +158,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       inbox.add(rowId);
     }
     byStore.set("inbox_events", inbox);
-    const forgottenIds = [
-      ...scope.noteIds,
-      ...scope.profileEntryIds,
-      ...scope.routineIds,
-      ...scope.scheduleIds,
-      ...scope.fileIds,
-      ...scope.trackerEntryIds,
-      ...scope.pendingApprovalIds,
-      ...scope.triggerIds,
-    ];
+    const forgottenIds = [...recordIdsOf(scope), ...scope.pendingApprovalIds];
     const counts: StoreCount[] = [];
     for (const store of applyOrderOf([...byStore.keys()])) {
       const treated = treatmentFor(store);
@@ -206,15 +203,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
     scope: ForgetScope
   ) {
     const noteIds = JSON.stringify(scope.noteIds);
-    const planIds = JSON.stringify([
-      ...scope.noteIds,
-      ...scope.profileEntryIds,
-      ...scope.routineIds,
-      ...scope.scheduleIds,
-      ...scope.fileIds,
-      ...scope.trackerEntryIds,
-      ...scope.triggerIds,
-    ]);
+    const planIds = JSON.stringify(recordIdsOf(scope));
     const stalePlans = sql`forget_id = ${forgetId} OR EXISTS (SELECT 1 FROM json_each(${planIds}) AS id WHERE instr(forget_plans.plan, id.value) > 0)`;
     const staleApprovals = yield* database.all<{ rowId: number }>(
       sql`SELECT rowid AS rowId FROM pending_approvals WHERE pending_approval_id IN (SELECT pending_approval_id FROM forget_plans WHERE ${stalePlans})`
@@ -269,6 +258,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       scheduleIds: scope.scheduleIds,
       fileIds: scope.fileIds,
       triggerIds: scope.triggerIds,
+      goalPlanIds: scope.goalPlanIds,
       openSteps,
     });
     for (const step of openSteps) {
@@ -298,6 +288,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();
+      yield* unlinkRoutinesFromGoalPlans(scope.routineIds);
       yield* settleNightReviewAfterForget();
       yield* deleteUndoneSavesOnForget();
       yield* breakMainConversationPrefix(database, "stub_in_turn_before");
@@ -394,6 +385,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
             profileEntries: plan.scope.profileEntryIds.length,
             routines: plan.scope.routineIds.length,
             watches: plan.scope.triggerIds.length,
+            goalPlans: plan.scope.goalPlanIds.length,
             cancelledSchedules: plan.scope.cancelledScheduleIds.length,
             cancelledApprovals: plan.scope.pendingApprovalIds.length,
             cancelledEvents: plan.scope.pendingEventIds.length,

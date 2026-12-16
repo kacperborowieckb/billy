@@ -118,6 +118,13 @@ const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
       .where(eq(nightReviewStepStates.step, step))
       .pipe(Effect.asVoid);
 
+  const clearFailedInput = (step: NightReviewStepName) =>
+    database
+      .update(nightReviewStepStates)
+      .set({ failedNights: 0, failedInputEnd: null })
+      .where(eq(nightReviewStepStates.step, step))
+      .pipe(Effect.asVoid);
+
   const recordPassed = ({ cursor, ...finished }: PassedStep) =>
     moveCursor(finished.step, cursor).pipe(
       Effect.andThen(recordOutcome(finished))
@@ -199,6 +206,7 @@ const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
     stateOf,
     moveCursor,
     recordOutcome,
+    clearFailedInput,
     recordPassed,
     recordFailed,
     recordChange,

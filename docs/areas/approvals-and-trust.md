@@ -153,7 +153,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 
 ### Changes that need the Owner words
 
-- A tool can declare, for an input, the values that a change needs from the Owner words (`ownerValuesNeededOf`). Such a change runs with no card only when the Turn has Owner words and each needed value is `OwnerWords` ([Value source](#value-source)). Else it waits for the Owner. In `Unavailable` mode with no Owner words it is denied. An empty list of values needs only the Owner words.
+- A tool can declare, for an input, the values that a change needs from the Owner words (`ownerValuesNeededOf`). Such a change runs with no card only when the Turn has Owner words and each needed value is `OwnerWords` ([Value source](#value-source)). The declaration also gets whether the run read outside text, so a tool can need more values then: [`goal_plan`](goals.md#in-the-chat) also needs the goal. Else it waits for the Owner. In `Unavailable` mode with no Owner words it is denied. An empty list of values needs only the Owner words.
 - `change_routine` declares an empty list for `set_up`, `change`, `pause`, `hold`, `resume`, and `coaching`, and the new Tracker values for `correct`. Its `delete_entry` and `confirm` have the Owner tap `BeforeEveryRun` ([routines.md](routines.md#owner-words)).
 - A Routine log runs like each other `Undoable` call. With Owner words, in an `untrusted` Turn, code writes each entry whose values it finds in the words as `confirmed` with the Trust Level `owner`, and each other entry as a `draft`. With no Owner words, each entry is a `draft`. A tap of "Log this?" confirms a draft and keeps its Trust Level.
 - The card of a setup, change, pause, hold, resume, or coaching op is one line with no header and the buttons [Start] (or the verb of the op), [Details], and [No]; [Details] sends the full manifest.
@@ -162,8 +162,9 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 
 - The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
 - Each tool declares, for an input, whether the call stores a Standing Instruction, and which texts it stores (`storesStandingInstruction`). The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
-- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `update_profile`, `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
+- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `update_profile`, `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), `goal_plan` (each op but `list`), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
+- `goal_plan` stores no Standing Instruction, because a [Goal Plan](goals.md) is data. The tool itself refuses a start or a change in a Turn with no Owner words and no tap of the Owner.
 - The other ops of `change_routine` also store an inverse ([receipts-and-undo.md](receipts-and-undo.md)). They are not in this list, because they need the Owner words or a tap.
 - Two local changes cannot be undone by design: `disconnect_mcp_connection` (`AlwaysAsk`) and `undo_receipt_item` (`Lasting`) ([receipts-and-undo.md](receipts-and-undo.md)).
 

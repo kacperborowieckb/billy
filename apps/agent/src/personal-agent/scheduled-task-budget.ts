@@ -12,25 +12,22 @@ export const tokensSpentToday = Effect.fnUntraced(function* tokensSpentToday(
   return yield* ledger.tokensSpent(task, yield* startOfOwnerDay(behavior));
 });
 
-export const costSpentTodayUsd = Effect.fnUntraced(function* costSpentTodayUsd(
-  task: "scheduled_task" | "proactive",
-  behavior: Pick<
-    BehaviorConfig,
-    | "defaultTimeZone"
-    | "unknownCostUsdPerMillionInputTokens"
-    | "unknownCostUsdPerMillionCachedInputTokens"
-    | "unknownCostUsdPerMillionOutputTokens"
-    | "unknownCostUsdForCallWithNoTokens"
-  >
-) {
-  const ledger = yield* UsageLedger;
-  return yield* ledger.costSpentUsd(
-    task,
-    yield* startOfOwnerDay(behavior),
-    behavior
-  );
-});
-
-export const scheduledTaskCostSpentTodayUsd = (
-  behavior: Parameters<typeof costSpentTodayUsd>[1]
-) => costSpentTodayUsd("scheduled_task", behavior);
+export const scheduledTaskCostSpentTodayUsd = Effect.fnUntraced(
+  function* scheduledTaskCostSpentTodayUsd(
+    behavior: Pick<
+      BehaviorConfig,
+      | "defaultTimeZone"
+      | "unknownCostUsdPerMillionInputTokens"
+      | "unknownCostUsdPerMillionCachedInputTokens"
+      | "unknownCostUsdPerMillionOutputTokens"
+      | "unknownCostUsdForCallWithNoTokens"
+    >
+  ) {
+    const ledger = yield* UsageLedger;
+    return yield* ledger.costSpentUsd(
+      "scheduled_task",
+      yield* startOfOwnerDay(behavior),
+      behavior
+    );
+  }
+);
