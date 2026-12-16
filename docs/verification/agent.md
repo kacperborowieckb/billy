@@ -337,7 +337,7 @@ With the field for a [suggested watch](#suggested-watches) (5.9 KB of instructio
 
 - `test/goal-watches.test.ts` proves the suggestion through the Edge, the Durable Object, real Workflow instances, the scripted models, and the fake browser:
   - the question in the Brief, no read of the page before the tap, Details, Start, a fire after a change of the page, and Stop
-  - a second press sends one line; a watch is stopped in words after Start and not before
+  - a second press sends one line; a watch is paused, listed, and stopped in words after Start, and not stopped before
   - one in 7 days after a No and after no answer, and one question for each Brief
   - no suggestion for a page that the job did not read, a check that fails, a page that asks for a watch, a page that is already watched, and 10 active page watches; the answer of the job still comes
   - a tap after the expiry, over the cap, and after a pause, an end, a change, or a No to Web Search

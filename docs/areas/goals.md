@@ -81,7 +81,7 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 - **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
 - **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the onboarding topic, the reached goal, the oldest question of a look or a Goal Job, the Profile fact. A suggested watch is such a question.
 - **Once.** Code plans the help into its message before the send, and marks it as told when the message may have reached the Owner. A send that surely failed leaves it for the Brief. Help with the same text or the same result as earlier help of the goal is dropped, and so is help that the fourth call finds in earlier help. Help that waits for a Brief longer than `daysHelpWaitsForBrief` (7) days is dropped.
-- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words.
+- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it.
 - **The Outcome of a tap.** Show me, Yes, and Start record `acted` for the message, and Not now and No record `replied`.
 - **A tap is an answer, not a permission.** Yes lets the next look go on. Sending, booking, and paying stay with the gate of the chat.
 
@@ -157,7 +157,7 @@ A Goal Job can end with one suggestion to watch a web page that will show a usef
 - **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
 - **In the Brief.** Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at the Brief.
 - **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
-- **The end of a suggestion.** No, 24 hours after the Brief, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. A later tap gets a notice and starts nothing.
+- **The end of a suggestion.** No, 24 hours after the Brief, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a Brief told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.
 - **The money.** The dry run is part of the 0.15 USD of the job. While a suggestion is possible, code keeps its price and 500 more output tokens free.
 
 ## The cost

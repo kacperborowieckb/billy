@@ -24,7 +24,7 @@ export const startedWatchPressNotice = "I watch it now";
 export const refusedWatchPressNotice = "OK, I do not watch it";
 
 export const closedWatchPressNotice =
-  "This suggestion is no longer open, so nothing is watched";
+  "This suggestion is closed, so this tap changes nothing";
 
 export const fullWatchPressNotice = `You already have ${maxActivePageWatches} page watches. Stop one, then tap Start again.`;
 

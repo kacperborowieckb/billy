@@ -29,7 +29,7 @@ The current rules are in [Goals](../areas/goals.md#the-suggested-watch).
 
 ### 3. What code checks
 
-The answer of the job never depends on the suggestion. A suggestion that fails a check is dropped in silence, with a warning in the log.
+The answer of the job never depends on the suggestion. A suggestion that fails a check is dropped in silence. Only an unexpected error writes a warning in the log.
 
 - The page is one that this job read with success. So a URL that only a page or the model names is not enough.
 - The name and the "when" line have no link and no Operator secret.
@@ -43,6 +43,7 @@ The answer of the job never depends on the suggestion. A suggestion that fails a
 - The last day is 30 days after the Brief that told it (chosen in this record).
 - It stays open for 24 hours after the Brief, as an Approval does (chosen in this record).
 - Start checks again: the goal is active, its Web Search rule allows it, and there is room for one more page watch. With no room, a plain line says so, and the suggestion stays open (chosen in this record).
+- Before the Brief tells it, code checks the cap and the other watches again, and drops it when it no longer fits (chosen in this record).
 - A pause, an end, and a change of the goal or of "done when", or a No to Web Search, delete the open suggestion in the same transaction.
 
 ### 5. The money

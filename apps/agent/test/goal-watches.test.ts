@@ -9,7 +9,7 @@ import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { resetJobModel } from "./fake-job-model.ts";
 import { resetLookModel } from "./fake-look-model.ts";
-import { fakeBrowser, fakeTelegram, scriptModel } from "./fakes.ts";
+import { fakeBrowser, fakeModel, fakeTelegram, scriptModel } from "./fakes.ts";
 import {
   everyStoreText,
   execute,
@@ -172,7 +172,7 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     expect(await statesOf(ownerId)).toEqual(["stopped"]);
   });
 
-  it("can be listed and stopped in words after Start, and not before", async () => {
+  it("can be paused, listed, and stopped in words after Start, and not before", async () => {
     const userId = 1_019_002;
     const ownerId = await ownerWithGoal(userId);
     await suggestedInBrief(ownerId);
@@ -190,6 +190,18 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     await stops();
     expect(await statesOf(ownerId)).toEqual(["proposed"]);
     await taps(userId, ownerId, { label: "Start", on: inBrief });
+    await says(userId, "Pause that watch", [
+      {
+        callTool: triggerToolName,
+        input: { op: "pause", watchId: watch?.trigger_id },
+      },
+      { callTool: triggerToolName, input: { op: "list" } },
+      { say: "Paused." },
+    ]);
+    expect(await statesOf(ownerId)).toEqual(["paused"]);
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      watchLabel
+    );
     await stops();
     expect(await statesOf(ownerId)).toEqual(["stopped"]);
   });
@@ -261,15 +273,15 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
       ownerId,
       "SELECT job_id FROM background_jobs"
     );
-    const usage = await rowsOf<{ task: string; cost: number }>(
+    const usage = await rowsOf<{ task: string; rows: number }>(
       ownerId,
-      `SELECT task, count(*) AS cost FROM model_usage WHERE instr(event_id, '${job?.job_id}:') = 1 GROUP BY task ORDER BY task`
+      `SELECT task, count(*) AS rows FROM model_usage WHERE instr(event_id, '${job?.job_id}:') = 1 GROUP BY task ORDER BY task`
     );
     expect(usage).toEqual([
-      { task: "goal_job", cost: 3 },
-      { task: "page_read", cost: 2 },
-      { task: "script_run", cost: 1 },
-      { task: "web_search", cost: 1 },
+      { task: "goal_job", rows: 3 },
+      { task: "page_read", rows: 2 },
+      { task: "script_run", rows: 1 },
+      { task: "web_search", rows: 1 },
     ]);
   });
 });

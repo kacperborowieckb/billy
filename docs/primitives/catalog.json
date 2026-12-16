@@ -1531,6 +1531,7 @@
       "roots": ["apps/agent/src/trigger"],
       "docs": [
         "docs/decisions/0109-trigger.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/triggers.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/code-mode.md",
@@ -1700,6 +1701,7 @@
       ],
       "docs": [
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
@@ -1724,6 +1726,7 @@
       ],
       "docs": [
         "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/background-jobs.md"
       ]
