@@ -60,7 +60,7 @@ const outcomeOfAnswer = Effect.fnUntraced(function* outcomeOfAnswer(
     return { result: "done", done: done.value };
   }
   return decodeHelp(answer.help).pipe(
-    Option.map((help) => help.trim()),
+    Option.map((help) => help.trim().replaceAll(/\s+/gu, " ")),
     Option.filter((help) => !holdsOperatorSecret(redactor, help)),
     Option.match({
       onNone: (): ReminderCheckOutcome => ({ result: "nothing" }),

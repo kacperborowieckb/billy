@@ -254,6 +254,20 @@ describe("help below a Reminder", { timeout: 60_000 }, () => {
     expect(fakeTelegram.sent).toHaveLength(sent);
   });
 
+  it("is one line, also when the model writes more than one", async () => {
+    const ownerId = await ownerWithBrief(971_006);
+    await keepNote(ownerId, dentistNote, "dentist-note");
+    const reminder = await remind(ownerId);
+
+    await checked(ownerId, reminder, () => ({
+      help: "Bring the card.\n\nCall 555 0100.",
+    }));
+
+    expect(await textsAtDueTime(ownerId, reminder)).toEqual([
+      `${dentist}\n\nBring the card. Call 555 0100.`,
+    ]);
+  });
+
   it("comes from a Profile fact when there is no Note", async () => {
     const ownerId = await ownerWithBrief(971_005);
     const fact = "The dentist has the number 555 0100";

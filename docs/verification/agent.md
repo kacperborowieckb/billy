@@ -55,7 +55,7 @@
    - A `RunPrompt` Schedule is a Scheduled Task.
    - Its Turn runs the Model Task `scheduled_task` with read tools and Proposals. It cannot change local data directly ([schedules and proactivity](../areas/schedules-and-proactivity.md), decision [0015](../decisions/archive/0015-scheduled-task-turn.md)).
    - For a `ScheduleFired` Event of a `SendText` Schedule the Turn makes no model call.
-   - It sends the saved Reminder text to the Owner Channel Conversation through the same `ReplyPlanned`, `SendStarted`, and `ReplySent` or `ReplyFailed` steps, marks a one-time Schedule `done` only after a confirmed send (a repeating Schedule stays `active` and gets its next due instant, see the repeating Reminders entry), writes one Trace with the result `reminder_delivered` or `reminder_delivery_failed`, and writes one Operator metric of the kind `reminder`.
+   - It sends the saved Reminder text to the Owner Channel Conversation through the same `ReplyPlanned`, `SendStarted`, and `ReplySent` or `ReplyFailed` steps, marks a one-time Schedule `done` only after a confirmed send (a repeating Schedule stays `active` and gets its next due instant, see the repeating Reminders entry), writes one Trace with the result `reminder_delivered` or `reminder_delivery_failed`, and writes one Operator metric of the kind `reminder`. The [Reminder check](#reminder-check) can add a line of help below the text, or skip the send. A skip writes no Trace.
 
 ## Files
 
@@ -2893,7 +2893,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
     - a table with `none` on an `anthropic` route fails and names `MODEL_ROUTES`. `none` turns thinking off on DeepSeek V4.1 Flash and cut the output tokens of a short reply from 76 to 8 in a live test. On DeepSeek V4.1 Flash, `medium` maps to `high`
     - on the Artificial Analysis Intelligence Index (2026-11-30) DeepSeek V4.1 Flash scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
   - `tasks`: for each Model Task, `primary`, `secondary`, or `reviewer`.
-  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
+  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `reminder_check`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
   - Only `pnpm control eval` uses `eval_judge`, to judge replies against a rubric.
   - `auto_review` goes to `reviewer` (`anthropic/claude-sonnet-5.5`), a stronger model than the reply model: the later route change that decision [0039](../decisions/archive/0039-auto-review.md) plans.
   - Its fixed set (`pnpm control review-set`) has not run on this model, because paid model runs are paused.
