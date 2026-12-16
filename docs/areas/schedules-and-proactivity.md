@@ -204,7 +204,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - `settings` with op `time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
 - A second time zone change creates no second Brief. A cancelled Brief is not created again.
 - The Owner moves, changes, and cancels the Brief with the Schedule tools.
-- **Goals.** Code adds a line with a Stop button for each new Goal Plan, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons.
+- **Goals.** Code adds a line with a Stop button for each new Goal Plan, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons. One kind is the question to start a [suggested watch](goals.md#the-suggested-watch).
 - The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
 - **Expired Approvals.** Only the Run block of the Brief lists the cards that expired with no answer in its period: each kind of Pending Approval, Proposals and Server Questions included, but no Check-in card.
   - An entry is the line of the Summary open items: id, tool, and local expiry time. It holds no summary, input, or service text, so it adds no Untrusted Content.

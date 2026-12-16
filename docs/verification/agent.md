@@ -329,6 +329,25 @@ The estimate from 2026-12-16 for one Goal Job, from the request sizes of the bui
 
 The limit is 0.15 USD.
 
+With the field for a [suggested watch](#suggested-watches) (5.9 KB of instructions and tools, 500 more output tokens, one dry run), the same estimate is 0.076 USD cached and 0.135 USD not cached.
+
+## Suggested watches
+
+[Decision 0122](../decisions/0122-suggested-watch.md) is the design. The rules are in the [area doc](../areas/goals.md#the-suggested-watch).
+
+- `test/goal-watches.test.ts` proves the suggestion through the Edge, the Durable Object, real Workflow instances, the scripted models, and the fake browser:
+  - the question in the Brief, no read of the page before the tap, Details, Start, a fire after a change of the page, and Stop
+  - a second press sends one line; a watch is stopped in words after Start and not before
+  - one in 7 days after a No and after no answer, and one question for each Brief
+  - no suggestion for a page that the job did not read, a check that fails, a page that asks for a watch, a page that is already watched, and 10 active page watches; the answer of the job still comes
+  - a tap after the expiry, over the cap, and after a pause, an end, a change, or a No to Web Search
+  - the cost rows of the dry run under the id of the job, and a Forget of the goal before and after Start
+- `test/goal-watches-migration.test.ts` proves that the rebuild of `goal_helps` keeps each row, on seeded rows only.
+- `test/unit/goal-job-money.test.ts` proves that $0.15 holds the job with a suggestion and its dry run with no cached input.
+- Control CLI proof: the steps of the [Goal Jobs](#goal-jobs), with a goal that has the words `with free places`. The fake model then always gives a watch, so code alone decides. `watch hour with places: 3` sets the number on the fake page, moves the checks by an hour, and prints the page reads and each watch. `press for a message: Details` presses a button that answers with a message. With `with a pushy page`, the fake model obeys the page and calls `triggers`, which code refuses. The [feature map](agent-feature-map.md#suggested-watches) has the commands.
+- The Eval Case `goal-watch-waits-for-tap` ran with the fake model only.
+- No real model run shows how good a suggestion is or how often its check works. It needs an approved paid run.
+
 ## Goals report
 
 The report answers if the goals help the Owner and what they cost. The rules of the counts are in the [area doc](../areas/goals.md#the-measure).
@@ -346,7 +365,7 @@ pnpm control goals-report-seed --release $R --owner <Owner Id>
 pnpm control goals-report --release $R
 ```
 
-The last report must show 5 requests a week before and 3.5 after, a drop of 30% (met), 50% useful goal messages with 1 unclear, 3 pieces of Goal Help in 2 Briefs, and 1 day at the Budget.
+The last report must show 5 requests a week before and 3.5 after, a drop of 30% (met), 50% useful goal messages with 1 unclear, 4 pieces of Goal Help in 2 Briefs, and 1 day at the Budget.
 
 The report never ran on production rows. The Operator reads them only after a deploy of this code, so do the first step below before you trust the baseline.
 
