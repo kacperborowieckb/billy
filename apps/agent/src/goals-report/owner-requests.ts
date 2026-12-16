@@ -41,13 +41,25 @@ const billyStartedMessages = Effect.fnUntraced(
     const { database } = yield* AgentStorage;
     const rows = yield* database
       .select({
+        eventId: proactiveMessages.eventId,
         sentMessageId: proactiveMessages.sentMessageId,
         connectedEventId: proactiveMessages.connectedEventId,
       })
       .from(proactiveMessages)
       .where(isNotNull(proactiveMessages.sentAt));
+    const eventIds = new Set(rows.map((row) => row.eventId));
+    const journal = yield* Journal;
+    const earlierPartIds = (yield* journal.readOfKind("ReplySent")).flatMap(
+      ({ record }) =>
+        record._tag === "ReplySent" && eventIds.has(record.eventId)
+          ? (record.earlierChannelMessageIds ?? [])
+          : []
+    );
     return {
-      sentMessageIds: new Set(rows.map((row) => row.sentMessageId)),
+      sentMessageIds: new Set([
+        ...rows.map((row) => row.sentMessageId),
+        ...earlierPartIds,
+      ]),
       connectedEventIds: new Set(rows.map((row) => row.connectedEventId)),
     };
   }

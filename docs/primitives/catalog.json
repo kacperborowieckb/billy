@@ -1640,7 +1640,7 @@
         "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, and the cost a day of the work that Billy starts.",
         "owner-requests.ts has the one rule of an Owner-started request: one Burst that is not an answer to a message that Billy started.",
         "selfStartedUsageIn gives the Usage rows that count toward the Self-started Budget, with the same condition as the Budget check.",
-        "OperatorReportsPort is the one RPC object of the Personal Agent for the reads of the Operator, so a new read is a method there.",
+        "OperatorReportsPort is the RPC object of the Personal Agent for the Operator reports: traces, failed Turns, query misses, and the goals report. A new report is a method there.",
         "The control commands goals-report and goals-report-seed show the report and write known rows to a local Owner to prove it."
       ],
       "roots": [

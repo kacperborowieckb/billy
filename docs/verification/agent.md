@@ -2830,7 +2830,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - A Quiet Look has `run: "quiet_look"` and no `prompt`. It runs a look at once, as the local control steps do.
 - A Reminder run has `run: "reminder"` and the `text` of the Reminder. The Reminder is due in 20 seconds, and its check runs before it. The runner first makes sure that a Brief exists, because a skip needs one. `modelIsDown: true` gives the check a gateway that does not answer, so the case has no model cost for it.
 - A seeded `goals` item is a Goal Plan of the Owner.
-- The check `goal_plan_matches` finds a plan by the words of its goal. `last_quiet_look` reads the result of the newest look, the number of looks, and if it sent a message. `reminder_ending` says if the Reminder came plain, came with help, or was skipped.
+- The check `goal_plan_matches` finds a plan by the words of its goal. `last_quiet_look` reads the result of the newest look, the number of looks, and if it sent a message. `reminder_ending` reads if the Reminder was `delivered`, `skipped`, or `not_sent`, and the result of its check (`checkResult`).
 - A follow-up first moves the Quiet Hours 12 hours away, so that it is sent.
 - Each event has an optional `owner` (`A` or `B`, default `A`).
 - Owner B is a second Owner with its own Personal Agent storage, for isolation cases.

@@ -65,7 +65,7 @@ describe("the goals report Operator route", () => {
       { week: -1, requests: 4, answers: 1, ended: true },
       { week: 1, requests: 3, answers: 1, ended: true },
       { week: 2, requests: 4, answers: 1, ended: true },
-      { week: 3, requests: 3, answers: 0, ended: true },
+      { week: 3, requests: 3, answers: 1, ended: true },
       { week: 4, requests: 4, answers: 0, ended: true },
     ]);
     expect(report.comparison).toStrictEqual({

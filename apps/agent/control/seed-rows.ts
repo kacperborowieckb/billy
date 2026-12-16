@@ -1,9 +1,17 @@
+import type { JournalRecord } from "../src/journal/journal-record.ts";
+
 export interface SeedRow {
   readonly table: string;
   readonly values: Readonly<Record<string, string | number | null>>;
 }
 
 export const seededOwnerText = "Seeded words of the Owner";
+
+interface SeededSchedule {
+  readonly scheduleId: string;
+  readonly action: string;
+  readonly text: string;
+}
 
 interface SeededOwnerMessage {
   readonly eventId: string;
@@ -39,19 +47,19 @@ export interface SeededUsage {
 
 export const scheduleRow = (
   ownerId: string,
-  { scheduleId, action, text }: Readonly<Record<string, string>>
+  { scheduleId, action, text }: SeededSchedule
 ): SeedRow => ({
   table: "schedules",
   values: {
-    schedule_id: scheduleId ?? "",
+    schedule_id: scheduleId,
     owner_id: ownerId,
-    action: action ?? "",
+    action,
     set_by: "agent",
-    text: text ?? "",
+    text,
     next_due_at: "2026-01-01T00:00:00.000Z",
     state: "done",
-    source_event_id: scheduleId ?? "",
-    request_key: scheduleId ?? "",
+    source_event_id: scheduleId,
+    request_key: scheduleId,
     created_at: "2026-01-01T00:00:00.000Z",
     changed_at: "2026-01-01T00:00:00.000Z",
   },
@@ -97,14 +105,14 @@ const firedRow = (
 export const journalRow = (
   ownerId: string,
   at: string,
-  record: Readonly<Record<string, string>>
+  record: JournalRecord & { readonly eventId: string }
 ): SeedRow => ({
   table: "journal_entries",
   values: {
     owner_id: ownerId,
     recorded_at: at,
-    kind: record._tag ?? "",
-    event_id: record.eventId ?? "",
+    kind: record._tag,
+    event_id: record.eventId,
     record: JSON.stringify(record),
   },
 });

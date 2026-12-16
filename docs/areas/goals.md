@@ -116,7 +116,7 @@ A plan has the field `webSearch`:
 
 ## The cost
 
-The goal step and the Quiet Looks are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day and stop there. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count.
+The goal step and the Quiet Looks are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day and stop there. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count. When the work call reaches the Budget and the call that compares the help with earlier help must still run, the look ends with no help, and its news stays for the next look.
 
 ## The measure
 
@@ -124,7 +124,7 @@ The goal step and the Quiet Looks are work that Billy starts, so they count towa
 
 - **A request that the Owner started.** One Burst of the Owner that is not an answer to a message that Billy started. The rule is the same before and after the release.
   - A Burst counts once, however many messages it has, in the week of its first message.
-  - A Burst is an answer when one of its messages is the first Owner message inside the response window of a Proactive Message, or a Channel reply to one.
+  - A Burst is an answer when one of its messages is the first Owner message inside the response window of a Proactive Message, or a Channel reply to any part of one.
   - A Proactive Message is a message that Billy started: the Brief, a follow-up, coaching, a Check-in, or a goal message. A Reminder, a Scheduled Task, and a watch are not, because the Owner asked for them. So the text after a Reminder is a request.
   - A tap is not a message and never counts.
 - **The weeks.** Weeks of 7 days that start at the release time: two before it and four after it. The target is met when the average of the four weeks is at least 25% lower than the average of the two.

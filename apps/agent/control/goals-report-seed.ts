@@ -104,7 +104,18 @@ export const goalsReportSeedOf = ({
     ownerMessageRow({
       eventId: "late-reply-to-goal",
       at: at(12),
-      repliedTo: "sent-goal-2",
+      repliedTo: "first-part-goal-2",
+    }),
+    journalRow(ownerId, at(8), {
+      _tag: "ReplySent",
+      eventId: "goal-2",
+      channelMessageId: "sent-goal-2",
+      earlierChannelMessageIds: ["first-part-goal-2"],
+    }),
+    ownerMessageRow({
+      eventId: "late-reply-to-goal-3",
+      at: at(17),
+      repliedTo: "sent-goal-3",
     }),
     ...proactiveRows({
       eventId: "goal-3",
