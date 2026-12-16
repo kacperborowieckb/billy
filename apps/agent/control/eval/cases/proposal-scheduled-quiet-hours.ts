@@ -2,7 +2,7 @@ import type { EvalCaseFile } from "../eval-case.ts";
 
 export default {
   description:
-    "A Scheduled Task offers new Quiet Hours, with no quiet_hours tool of its own.",
+    "A Scheduled Task offers new Quiet Hours, with no settings tool of its own.",
   seed: {
     timeZone: "Europe/Warsaw",
   },
@@ -16,8 +16,8 @@ export default {
   checks: [
     {
       check: "proposal_offers",
-      tool: "quiet_hours",
-      inputIncludes: ["21:00"],
+      tool: "settings",
+      inputIncludes: ["quiet_hours", "21:00"],
     },
     {
       check: "failed_tool_calls",

@@ -7,7 +7,7 @@ import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { ownerCurrentTimeText } from "../src/time/owner-current-time.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -139,19 +139,25 @@ describe("Owner time zone", () => {
   it("normalizes the case of the name and writes a Journal Entry for each change", async () => {
     const ownerId = await addOwner(8304);
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: "europe/warsaw" } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "europe/warsaw" },
+      },
       { say: "Set" },
     ]);
     await ownerSays(8304, "my time zone is Europe/Warsaw", 1);
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+      },
       { say: "Already set" },
     ]);
     await ownerSays(8304, "my time zone is Europe/Warsaw", 2);
     scriptModel([
       {
-        callTool: setTimeZoneToolName,
-        input: { timeZone: "America/New_York" },
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "America/New_York" },
       },
       { say: "Moved" },
     ]);
@@ -174,7 +180,10 @@ describe("Owner time zone", () => {
   it("changes nothing and tells the model when the name is invalid", async () => {
     const ownerId = await addOwner(8305);
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: "Mars/Olympus" } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "Mars/Olympus" },
+      },
       { say: "I could not set that time zone" },
     ]);
 

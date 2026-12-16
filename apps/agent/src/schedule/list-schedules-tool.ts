@@ -2,7 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
+import { setTimeZoneCall } from "../settings/settings-names.ts";
 import { listedScheduleOf } from "./schedule-presentation.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
@@ -11,7 +11,7 @@ export const listSchedulesToolName = "list_schedules";
 export const schedulesNotListedMessage =
   "The Schedules could not be listed. Tell the Owner that you could not look at their Schedules.";
 
-export const noTimeZoneForListMessage = `The time zone of the Owner is not known, so the Schedules cannot be shown in local time. Ask the Owner where they live or for their time zone, call ${setTimeZoneToolName}, and then list the Schedules.`;
+export const noTimeZoneForListMessage = `The time zone of the Owner is not known, so the Schedules cannot be shown in local time. Ask the Owner where they live or for their time zone, call ${setTimeZoneCall}, and then list the Schedules.`;
 
 export const listSchedulesTool = (
   { schedules, ownerTimeZone, progress, redactor }: ScheduleToolServices,

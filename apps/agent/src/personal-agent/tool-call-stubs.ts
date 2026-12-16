@@ -12,21 +12,17 @@ import {
 } from "../mcp/mcp-tool-names.ts";
 import { removedInputStub } from "../model-gateway/stored-input.ts";
 import { trustLevelOfContent } from "../notes/note.ts";
-import { muteProactiveMessageToolName } from "../proactive/proactive-tool-names.ts";
+import { isSettingsCallOf } from "../settings/settings-names.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import {
   fileIdsOf,
   noteIdsOf,
-  storedToolNameOf,
+  storedCallNameOf,
   toolCallStatusOf,
 } from "./tool-steps.ts";
 import type { ToolOutput } from "./tool-steps.ts";
 
 export { removedInputStub };
-
-const toolsWithStubbedResult: ReadonlySet<string> = new Set([
-  muteProactiveMessageToolName,
-]);
 
 export interface StubSource {
   readonly turnEventId: string;
@@ -87,7 +83,7 @@ const foundConnectionsText = (
 };
 
 const subjectOf = ({ call, output }: StubbedCall, catalog: McpCatalog) => {
-  const name = storedToolNameOf(call.toolName);
+  const name = storedCallNameOf(call);
   if (!mcpToolNames.has(call.toolName)) {
     return name;
   }
@@ -165,11 +161,11 @@ const factsOf = ({ call, output }: StubbedCall) => {
 };
 
 export const isKeptInFull = (
-  { toolName }: Pick<ToolCallPart, "toolName">,
+  call: Pick<ToolCallPart, "toolName" | "input">,
   output: ToolOutput | undefined,
   maxCharacters: number
 ) =>
-  !toolsWithStubbedResult.has(toolName) &&
+  !isSettingsCallOf("mutes", call) &&
   output !== undefined &&
   (output.type === "json" || output.type === "text") &&
   statusOf(output) === "done" &&

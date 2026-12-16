@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { settingsToolName } from "../src/settings/settings-names.ts";
+
 export const fakeZonePrefix = "zone: ";
 export const fakeTimeQuestion = "time?";
 
@@ -35,8 +37,9 @@ export const fakeTimeZoneMessage = (
           id: "call-zone-1",
           type: "function",
           function: {
-            name: "set_time_zone",
+            name: settingsToolName,
             arguments: JSON.stringify({
+              op: "time_zone",
               timeZone: ownerText.slice(fakeZonePrefix.length),
             }),
           },

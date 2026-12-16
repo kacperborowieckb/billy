@@ -15,7 +15,7 @@ import type { Conversation } from "../src/personal-agent/conversation.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import type { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
@@ -379,7 +379,7 @@ describe("A Turn answers a burst of Owner messages", () => {
       );
     });
     scriptModel([
-      { callTool: muteProactiveMessageToolName, input: { action: "mute" } },
+      { callTool: settingsToolName, input: { op: "mutes", action: "mute" } },
       { say: "Muted" },
     ]);
 

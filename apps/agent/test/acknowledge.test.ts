@@ -7,9 +7,9 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeReplyPrefix,
@@ -153,7 +153,10 @@ describe("Acknowledge: typing while the agent works", () => {
   it("shows no typing for a fired Reminder, Scheduled Task, or Proactive Message", async () => {
     const ownerId = await addOwner(12_105);
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: warsawName } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: warsawName },
+      },
       { say: "Done" },
     ]);
     await telegramWebhook(

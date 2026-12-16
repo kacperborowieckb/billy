@@ -9,9 +9,9 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -195,7 +195,10 @@ describe(
     it("records the follow-up path for a follow-up of an untrusted Side Session", async () => {
       const ownerId = await addOwner(9907);
       scriptModel([
-        { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+        {
+          callTool: settingsToolName,
+          input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+        },
         { say: "Done" },
       ]);
       await telegramWebhook(
@@ -373,6 +376,27 @@ describe("Operator metric of an Approval answer", manyTurnsTimeout, () => {
 });
 
 describe("Operator metric of a tool call with an invalid input", () => {
+  it("names the op of a settings call", async () => {
+    await ownerInWarsaw(9931);
+    scriptModel([
+      {
+        callTool: "settings",
+        input: { op: "quiet_hours", start: "PRIVATE-VALUE" },
+        refusedInput: true,
+      },
+      { say: "Not changed" },
+    ]);
+
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9931, text: "Quiet from nine" })
+    );
+    await waitForSends(1);
+
+    expect(await waitForPoints("invalid_tool_input", 1)).toMatchObject([
+      { tool: "settings.quiet_hours" },
+    ]);
+  });
+
   it("counts the call with its tool name and no value", async () => {
     const ownerId = await ownerInWarsaw(9930);
     scriptModel([

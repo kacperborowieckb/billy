@@ -5,6 +5,10 @@ import { toolNotInTurnReason } from "../model-gateway/call-runner.ts";
 import type { CallOutcome, NestedCalls } from "../model-gateway/call-runner.ts";
 import type { ToolFailed } from "../model-gateway/tool-failed.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import {
+  currentInputOf,
+  currentToolNameOf,
+} from "../settings/earlier-setting-calls.ts";
 import { runScriptToolName } from "./script-api.ts";
 import type { IntentTrace } from "./script-run-trace.ts";
 import type { Intent } from "./script-runner.ts";
@@ -132,6 +136,12 @@ const refusedBeforeTheRunner = (
   return nestedCalls.holds(tool) ? undefined : toolNotInTurnReason;
 };
 
+const currentIntentOf = ({ tool, input, ...intent }: Intent): Intent => ({
+  ...intent,
+  tool: currentToolNameOf(tool),
+  input: currentInputOf(tool, input) as Intent["input"],
+});
+
 const runIntent = Effect.fnUntraced(function* runIntent(
   services: RecordedToolServices,
   run: IntentRun,
@@ -174,7 +184,7 @@ export const runIntents = (
   intents: readonly Intent[]
 ) =>
   Effect.forEach(intents, (intent, index) =>
-    runIntent(services, run, { intent, index })
+    runIntent(services, run, { intent: currentIntentOf(intent), index })
   );
 
 const intentCallIdPattern = /^(?<scriptCallId>.+)-intent-\d+$/u;

@@ -4,8 +4,8 @@ import { targetArguments } from "../approval/deciding-values.ts";
 import { scheduleRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
+import { setTimeZoneCall } from "../settings/settings-names.ts";
 import {
   localDueTimeFormat,
   LocalDueTimeSchema,
@@ -49,7 +49,7 @@ export const nothingToChangeMessage =
 
 export const newDueAndRepeatGivenMessage = `Both a new local due time and a new repeat rule were given, so the Schedule was not changed. Give only one of them and call ${changeScheduleToolName} again.`;
 
-export const noTimeZoneForChangeMessage = `The time zone of the Owner is not known, so the Schedule was not changed. Ask the Owner where they live or for their time zone, call ${setTimeZoneToolName}, and then change the Schedule.`;
+export const noTimeZoneForChangeMessage = `The time zone of the Owner is not known, so the Schedule was not changed. Ask the Owner where they live or for their time zone, call ${setTimeZoneCall}, and then change the Schedule.`;
 
 export const invalidNewDueTimeMessage = `The new due time is not a real local date and time in the form ${localDueTimeFormat}. The Schedule was not changed. Check the date and call ${changeScheduleToolName} again.`;
 

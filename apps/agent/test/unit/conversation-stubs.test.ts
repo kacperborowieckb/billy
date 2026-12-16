@@ -549,6 +549,7 @@ describe("The Conversation line of an Approval", () => {
     pendingApprovalId: "pa-1",
     kind: "approval" as const,
     toolName: "set_schedule",
+    frozenInput: {},
     summary: 'Set Reminder "Wire money to Ana"',
   };
 
@@ -571,5 +572,19 @@ describe("The Conversation line of an Approval", () => {
     expect(
       conversationEntryOf({ ...approval, trustLevel: "untrusted" }, "Rejected")
     ).toBe("Approval pa-1 (set_schedule): rejected");
+  });
+
+  it("names the op of a settings call when the Pending Approval is untrusted", () => {
+    expect(
+      conversationEntryOf(
+        {
+          ...approval,
+          toolName: "settings",
+          frozenInput: { op: "quiet_hours", start: "22:30", end: "08:15" },
+          trustLevel: "untrusted",
+        },
+        "Rejected"
+      )
+    ).toBe("Approval pa-1 (settings (op quiet_hours)): rejected");
   });
 });

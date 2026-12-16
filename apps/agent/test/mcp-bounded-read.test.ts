@@ -18,9 +18,9 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { markUntrustedContent } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeUntappedTools,
   fakeMcpServer,
@@ -88,7 +88,10 @@ const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
 const ownerInWarsawWith = async (telegramUserId: number, catalogId: string) => {
   const ownerId = await ownerWithConnection(telegramUserId, catalogId);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     { say: "Done" },
   ]);
   await say(telegramUserId, "I live in Warsaw", 0);

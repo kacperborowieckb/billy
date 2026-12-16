@@ -20,12 +20,12 @@ import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-event
 import type { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { localTimeOf } from "../src/time/local-time.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -124,7 +124,10 @@ const localClock = (instant: DateTime.Utc) => {
 const ownerInWarsaw = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     { say: "Done" },
   ]);
   await ownerSays(telegramUserId, "I live in Warsaw", 1);
@@ -514,6 +517,6 @@ describe("The request of a Side Session", { timeout: 30_000 }, () => {
       "Owner: I live in Warsaw\nAgent: Done\nOwner: what is open?\nAgent: Nothing is open."
     );
     expect(bytesOf(messages)).not.toContain(listOpenLoopsToolName);
-    expect(bytesOf(messages)).not.toContain(setTimeZoneToolName);
+    expect(bytesOf(messages)).not.toContain(settingsToolName);
   });
 });

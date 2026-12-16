@@ -5,6 +5,7 @@ import {
   identityPresetKeys,
   identityPresetTexts,
 } from "../src/preferences/identity-preset.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 
 export const fakeVoicePrefix = "voice: ";
 export const fakeVoiceQuestion = "voice?";
@@ -47,7 +48,9 @@ const identityOf = (instructionsAndContext: string) =>
 
 const presetChoices = identityPresetKeys.map((preset) => ({
   name: identityPresetTexts[preset].title,
-  actions: [{ tool: "set_identity_preset", input: { preset } }],
+  actions: [
+    { tool: settingsToolName, input: { op: "identity_preset", preset } },
+  ],
 }));
 
 export const fakeIdentityMessage = (
@@ -64,7 +67,8 @@ export const fakeIdentityMessage = (
       : say("Pick how I sound, tap a button.");
   }
   if (toolResult === undefined) {
-    return toolCall("set_identity_preset", {
+    return toolCall(settingsToolName, {
+      op: "identity_preset",
       preset: ownerText.slice(fakeVoicePrefix.length),
     });
   }

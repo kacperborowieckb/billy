@@ -15,11 +15,11 @@ import { Inbox } from "../src/personal-agent/inbox.ts";
 import type { OwnerChannelConversation } from "../src/personal-agent/owner-channel-conversation.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
@@ -117,7 +117,7 @@ const ownerSetsTimeZone = async (
   sentSoFar: number
 ) => {
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone } },
+    { callTool: settingsToolName, input: { op: "time_zone", timeZone } },
     { say: "Done" },
   ]);
   await telegramWebhook(

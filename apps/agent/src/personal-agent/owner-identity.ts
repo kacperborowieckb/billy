@@ -1,9 +1,19 @@
 import { Effect } from "effect";
 
+import type { OfferedAction } from "../approval/offered-actions.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { IdentityPreset } from "../preferences/identity-preset.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
-import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
+import { isSettingsCallOf } from "../settings/settings-names.ts";
+import type { SettingOp } from "../settings/settings-names.ts";
+
+const identityPresetOp: SettingOp = "identity_preset";
+
+const presetOffer: OfferedAction = {
+  storedText: identityPresetOp,
+  isOffered: ({ toolName, frozenInput }) =>
+    isSettingsCallOf(identityPresetOp, { toolName, input: frozenInput }),
+};
 
 export interface OwnerIdentity {
   readonly preset: IdentityPreset;
@@ -22,9 +32,7 @@ export const identityWithOfferWhenDue = Effect.gen(
     const { preset, source } = yield* (yield* OwnerPreferences).identityPreset;
     const offerDue =
       source === "default" &&
-      !(yield* (yield* PendingApprovals).hasProposalWithAction(
-        setIdentityPresetToolName
-      ));
+      !(yield* (yield* PendingApprovals).hasProposalWithAction(presetOffer));
     return { preset, offerDue } satisfies OwnerIdentity;
   }
 );

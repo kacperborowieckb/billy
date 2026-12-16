@@ -5,8 +5,8 @@ import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
 import { grantTextReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
@@ -235,7 +235,10 @@ describe("a Grant from an Always press", { timeout: 60_000 }, () => {
           covered(1),
           covered(2),
           covered(3),
-          { tool: quietHoursToolName, input: { start: "00:00", end: "06:30" } },
+          {
+            tool: settingsToolName,
+            input: { op: "quiet_hours", start: "00:00", end: "06:30" },
+          },
         ],
       },
       { say: "Answered." },

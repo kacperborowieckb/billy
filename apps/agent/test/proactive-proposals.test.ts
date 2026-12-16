@@ -12,12 +12,11 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
-import { muteProactiveMessageToolName } from "../src/proactive/mute-proactive-message-tool.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeMcpServer,
   fakeMetrics,
@@ -103,7 +102,7 @@ const sqlIn = async <Row extends Record<string, SqlStorageValue>>(
 const ownerWithBrief = async (telegramUserId: number) => {
   const ownerId = await ownerWithConnection(telegramUserId);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone } },
+    { callTool: settingsToolName, input: { op: "time_zone", timeZone } },
     { say: "Done" },
   ]);
   await say(telegramUserId, "I live in Warsaw", 0);
@@ -661,7 +660,7 @@ describe("an Owner message after a tap on a Proposal", multiTurnTimeout, () => {
       );
       await handledPresses(ownerId, 1);
       scriptModel([
-        { callTool: muteProactiveMessageToolName, input: { action: "mute" } },
+        { callTool: settingsToolName, input: { op: "mutes", action: "mute" } },
         { say: "I will do this less." },
       ]);
 

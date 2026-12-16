@@ -11,6 +11,7 @@ import type {
   ModelTurnTask,
   RequestPartKind,
 } from "../personal-agent/storage-values.ts";
+import { withCurrentCalls } from "../settings/earlier-setting-calls.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { traceRequestParts } from "./trace-storage-schema.ts";
 import { messagesHashOf } from "./traced-request.ts";
@@ -105,13 +106,16 @@ const checkedRows = Effect.fnUntraced(function* checkedRows(
   if (rows.length === 0 && sent.hash !== (yield* messagesHashOf([]))) {
     return problemWith<readonly ModelMessage[]>("conversation_rows", "missing");
   }
-  if (
-    Option.isNone(messages) ||
-    (yield* messagesHashOf(messages.value)) !== sent.hash
-  ) {
-    return problemWith<readonly ModelMessage[]>("conversation_rows", "changed");
+  const sentForms = messages.pipe(
+    Option.map((stored) => [stored, stored.map(withCurrentCalls)]),
+    Option.getOrElse(() => [])
+  );
+  for (const form of sentForms) {
+    if ((yield* messagesHashOf(form)) === sent.hash) {
+      return found(form);
+    }
   }
-  return found(messages.value);
+  return problemWith<readonly ModelMessage[]>("conversation_rows", "changed");
 });
 
 const replayPointedRequest = Effect.fnUntraced(function* replayPointedRequest(

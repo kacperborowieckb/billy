@@ -4,9 +4,9 @@ import { expect, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { localPeriodOf } from "../src/routine/routine-period.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { fakeModel, fakeTelegram, scriptModel } from "./fakes.ts";
 import { agentOf, press, say } from "./mcp-approval-flow.ts";
 import { addOwner } from "./telegram-requests.ts";
@@ -64,7 +64,7 @@ export const lastSentText = () => fakeTelegram.sent.at(-1)?.body.text ?? "";
 export const ownerInWarsaw = async (userId: number) => {
   const ownerId = await addOwner(userId);
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone } },
+    { callTool: settingsToolName, input: { op: "time_zone", timeZone } },
     { say: "Done" },
   ]);
   await say(userId, "I live in Warsaw", 0);

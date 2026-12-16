@@ -102,6 +102,7 @@ const ToolCallsCheckSchema = Schema.Struct({
   check: Schema.Literal("tool_calls"),
   ...owner,
   tool: NonEmptyString,
+  inputIncludes: Schema.optionalKey(TextIncludesSchema),
   min: Schema.optionalKey(Count),
   max: Schema.optionalKey(Count),
 });
@@ -254,6 +255,25 @@ const evaluateOtherCheck = (
     : evaluateActionCheck(check, observation);
 };
 
+const evaluateToolCalls = (
+  check: typeof ToolCallsCheckSchema.Type,
+  observation: RunObservation
+): CheckOutcome => {
+  const { tool, inputIncludes = [] } = check;
+  const count = observation.toolCalls.filter(
+    ({ name, input }) => name === tool && includesAll(input, inputIncludes)
+  ).length;
+  const { min, max } = toolCallBounds(check);
+  return {
+    label: `tool_calls: ${tool}${inputIncludes.length === 0 ? "" : ` with ${quotedParts(inputIncludes)}`} called ${toolCallBoundsLabel(check)}`,
+    passed: count >= min && count <= max,
+    detail: listed(
+      "tool call",
+      observation.toolCalls.map((call) => call.name)
+    ),
+  };
+};
+
 export const evaluateCodeCheck = (
   check: CodeCheck,
   observation: RunObservation
@@ -293,18 +313,7 @@ export const evaluateCodeCheck = (
       return evaluateProfileCheck(check, observation);
     }
     case "tool_calls": {
-      const count = observation.toolCalls.filter(
-        (call) => call.name === check.tool
-      ).length;
-      const { min, max } = toolCallBounds(check);
-      return {
-        label: `tool_calls: ${check.tool} called ${toolCallBoundsLabel(check)}`,
-        passed: count >= min && count <= max,
-        detail: listed(
-          "tool call",
-          observation.toolCalls.map((call) => call.name)
-        ),
-      };
+      return evaluateToolCalls(check, observation);
     }
     case "usage_rows": {
       const count = observation.usage.filter(

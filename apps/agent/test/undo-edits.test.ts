@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import {
@@ -9,6 +8,7 @@ import {
 } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeUntappedTools,
@@ -86,8 +86,8 @@ const editTo = (scheduleId: string, text: string): ScriptedToolCall => ({
 });
 
 const moveTo = (timeZone: string): ScriptedToolCall => ({
-  tool: setTimeZoneToolName,
-  input: { timeZone },
+  tool: settingsToolName,
+  input: { op: "time_zone", timeZone },
 });
 
 const addFact: ScriptedToolCall = {

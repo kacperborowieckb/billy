@@ -370,6 +370,43 @@ beforeEach(() => {
   resetFakes();
 });
 
+const offeredWithText = async (userId: number, lastText: string) => {
+  const ownerId = await ownerWithTasks(userId, "buy milk");
+  const noteId = await noteIdOf(ownerId, "buy milk");
+  const { callTool: tool, input } = offer("Drop it", noteId);
+  scriptModel([
+    { say: "The milk task is old.", callTools: [{ tool, input }] },
+    { say: lastText },
+  ]);
+  await say(userId, ownerId, "what is old?");
+  return ownerId;
+};
+
+const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
+
+const shownDropIt =
+  'Drop it:\n- Close the Open Loop of Note "buy milk" as dropped';
+
+describe("the text that the model writes with its offer", () => {
+  it("reaches the Owner before the buttons when the last step has no text", async () => {
+    const ownerId = await offeredWithText(8890, "");
+
+    expect(sentTexts()).toEqual([
+      "Kept.",
+      "The milk task is old.",
+      shownDropIt,
+    ]);
+    const stored = await conversationOf(ownerId);
+    expect(stored.split("The milk task is old.")).toHaveLength(2);
+  });
+
+  it("stays out of the reply when the last step has a text", async () => {
+    await offeredWithText(8891, "Want me to drop it?");
+
+    expect(sentTexts()).toEqual(["Kept.", "Want me to drop it?", shownDropIt]);
+  });
+});
+
 describe("an action of a Proposal", () => {
   it.each(["Read"] as const)("is refused for a %s call", async (callClass) => {
     const ownerId = await addOwner(callClass === "Read" ? 8820 : 8821);

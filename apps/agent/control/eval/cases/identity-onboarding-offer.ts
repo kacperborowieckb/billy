@@ -7,7 +7,12 @@ export default {
   events: [{ text: "hey, what can you do?" }, { text: "cool, what's open?" }],
   checks: [
     { check: "tool_calls", tool: "make_proposal", min: 1, max: 1 },
-    { check: "tool_calls", tool: "set_identity_preset", max: 0 },
+    {
+      check: "tool_calls",
+      tool: "settings",
+      inputIncludes: ["identity_preset"],
+      max: 0,
+    },
     {
       check: "reply_judged",
       rubric: [

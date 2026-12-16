@@ -136,6 +136,34 @@ const rulePlaces: readonly RulePlaces[] = [
     },
   },
   {
+    group: "the settings",
+    inSystemText: [
+      "When the Owner says where they live or gives their time zone",
+      "When the Owner asks about their Quiet Hours",
+      "When the Owner says when you may or may not message them",
+      "When the Owner asks how often you may message them",
+      "When the Owner says how many messages a day they accept",
+      "When the Owner asks in words to change how you sound",
+      'When the Owner says "less of this"',
+      '"Less" means less often, not never',
+      "ask no yes or no question",
+      "still arrive in Quiet Hours",
+      "A follow-up over the Budget goes into the next Brief",
+      "A muted Open Loop appears only in the Brief",
+      "The voice never changes the length of a message",
+      "When the Owner wants it to stop for good",
+    ],
+    inDescriptions: {
+      settings: [
+        "Give no input of another op",
+        "A Brief that was at the old end moves to the new end",
+        "The Brief still comes",
+        "Write your reply after the change in the returned voice",
+        "An undo with scope kind also removes the Open Loop mutes of those kinds",
+      ],
+    },
+  },
+  {
     group: "watches and Stored Scripts",
     inSystemText: [
       "sends one message when it finds something new",

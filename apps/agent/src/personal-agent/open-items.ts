@@ -4,7 +4,7 @@ import { openApprovals } from "../approval/open-approvals.ts";
 import {
   isBatch,
   isChoiceProposal,
-  toolNamesOf,
+  callNamesOf,
 } from "../approval/pending-approval.ts";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -80,13 +80,13 @@ const scheduleLine = (schedule: Schedule, timeZone: OwnerTimeZone) =>
   ].join(", ");
 
 const pendingCallText = (approval: PendingApproval) => {
-  const toolNames = toolNamesOf(approval).join(", ");
+  const callNames = callNamesOf(approval).join(", ");
   if (isBatch(approval)) {
-    return `a Batch with ${toolNames}`;
+    return `a Batch with ${callNames}`;
   }
   return isChoiceProposal(approval)
-    ? `your Proposal with ${toolNames}`
-    : toolNames;
+    ? `your Proposal with ${callNames}`
+    : callNames;
 };
 
 export const approvalItemLine = (

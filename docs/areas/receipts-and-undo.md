@@ -16,7 +16,7 @@ The design of the [Night Review](schedules-and-proactivity.md#night-review) is [
 - A **change** is a call that its tool declares as a change. The tool also gives the words for it.
 - The words come from a fixed list in `receipt/tool-change.ts`, for example "new Note", "change to Quiet Hours", "undo of a change", and "change in a connected service".
 - A read is no change. An offer of `make_proposal` is no change.
-- A tool can read for some inputs, for example `quiet_hours`, `proactive_message_budget`, and `mute_proactive_message` with `action: list`. Only an input that the tool can decode and that it declares as a read is a read. A call with an input that the tool cannot read is a change.
+- A tool can read for some inputs, for example `settings` with op `quiet_hours` and no time, or with op `mutes` and `action: list`. Only an input that the tool can decode and that it declares as a read is a read. A call with an input that the tool cannot read is a change.
 - `call_mcp_tool` is the exception, because only its input names the tool of the service. Code takes the tool kind from the MCP Catalog and the tool copy, also when the Connection is not ready. With no tool copy, code cannot know the class, so the call is no change.
 
 ## The cases
@@ -93,10 +93,9 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | `update_note` | The Note id |
 | `cancel_schedule`, `change_schedule` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id |
-| `set_time_zone` | Always the same, because it has a single stored value |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
-| `mute_proactive_message` | The whole input: action, scope, kind, and the set of Open Loops |
-| `quiet_hours`, `proactive_message_budget`, `set_identity_preset` | Always the same, because each has a single stored value |
+| `settings` with op `mutes` | The whole input: op, action, scope, kind, and the set of Open Loops |
+| `settings` with each other op | The op, because each has a single stored value |
 | `change_routine` | It creates something new, so any later success fixes a failed try |
 | `call_mcp_tool` | The Connection and the tool |
 
@@ -197,7 +196,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Undone: Schedule cancelled" | `ScheduleCancelled` |
 | A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Undone: Reminder put back", "Undone: Scheduled Task put back" | `ScheduleChanged` |
 | A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Undone: Schedule put back" | `ScheduleChanged` |
-| The time zone (`set_time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
+| The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
 | A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A new Note (`capture_note`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Undone: Note removed" | `NoteUpdated` with the change `removed` |
 | A log, a correction, a delete, or a confirm of Routine entries (`change_routine` with `log`, `correct`, `delete_entry`, or `confirm`) | `RestoreEntries`: for each entry, the stored entry with its revisions and Check-in answers before the change and after it (absent when no entry existed) | "Undone: Log removed", "Undone: Correction removed", "Undone: Entry put back", "Undone: Log back to draft" | None |
@@ -352,8 +351,8 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
-- The undo of the time zone computes the next occurrence of a moved Schedule that fired after the move, as `set_time_zone` does. So a Schedule can fire a second time on the same local day.
-- A `set_time_zone` call that only moves Schedules, with the stored zone as it was, does not change the `changedAt` time of the zone. So an earlier undo of the zone is still accepted, and it leaves the Schedules that the later call moved.
+- The undo of the time zone computes the next occurrence of a moved Schedule that fired after the move, as `settings` with op `time_zone` does. So a Schedule can fire a second time on the same local day.
+- A call of `settings` with op `time_zone` that only moves Schedules, with the stored zone as it was, does not change the `changedAt` time of the zone. So an earlier undo of the zone is still accepted, and it leaves the Schedules that the later call moved.
 - The undo line of a changed repeating Schedule names the earlier due time, also when that time has passed.
 - The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.

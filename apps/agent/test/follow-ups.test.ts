@@ -8,12 +8,12 @@ import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import type { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   fakeModel,
@@ -105,8 +105,8 @@ const ownerWithWarsawTimeZone = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
     {
-      callTool: setTimeZoneToolName,
-      input: { timeZone: "Europe/Warsaw" },
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
     { say: "Done" },
   ]);

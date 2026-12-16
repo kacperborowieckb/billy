@@ -58,28 +58,28 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 | `cheeky` | Cheeky | Opinions, gentle teasing, beaver puns, all lowercase. | dam right you're calling her, 9 tmrw, no wriggling out |
 
 - The Owner Preference key is `identity_preset`. With no stored value, the preset is `chill`.
-- The [abilities list](conversation-and-turns.md#the-abilities-list) names the three presets. A rule after it says that a preset changes the voice, never the length.
+- The [abilities list](conversation-and-turns.md#the-abilities-list) names the three presets. The system text says that the voice never changes the length of a message.
 
-### set_identity_preset
+### The op identity_preset
 
-- `set_identity_preset` takes one `preset`. Its call class is `Undoable`.
-- Its description lists the three voices. It returns the preset, its voice, and whether it changed. The model writes the reply after the change in the returned voice.
+- The op `identity_preset` of the tool `settings` ([the tool](schedules-and-proactivity.md#the-tool-settings)) takes one `preset`. Its call class is `Undoable`.
+- The description of the tool lists the three voices. It returns the preset, its voice, and whether it changed. The model writes the reply after the change in the returned voice.
 - A call with the preset that is already stored changes nothing and returns `changed: false`. A call when no value is stored always writes the value, also for `chill`.
 - The change is undoable. The Owner can undo it in words ([receipts-and-undo.md](receipts-and-undo.md)). The gate treats it as an undoable local change ([approvals-and-trust.md](approvals-and-trust.md)).
 - It can be an action of a Choice. Its Approval line is "Set the Identity Preset to <Title>, for example "<sample>"". So each button of an offer has a sample that code wrote, also when the model writes none ([proposals.md](proposals.md)).
 - An offer of presets has only quick actions, so it shows one button for each preset and no Reject or Details ([proposals.md](proposals.md)).
-- **Prompt rule.** When the Owner asks in words to change how Billy sounds, for example "be more serious" or "switch to Cheeky", the model calls `set_identity_preset` with the preset that fits best.
+- **Prompt rule.** When the Owner asks in words to change how Billy sounds, for example "be more serious" or "switch to Cheeky", the model calls `settings` with op `identity_preset` and the preset that fits best.
 - **Prompt rule.** A correction about one detail of the style, such as "no emoji", is a style rule, not a new preset. The model calls `learn_style` for it.
 
 ### Onboarding offer
 
 - The Owner Context Block holds the line "The Owner has not picked an Identity." only when all of these are true:
   - no Identity Preset is stored;
-  - no Choice Proposal with an action of `set_identity_preset` exists, in any state;
+  - no Choice Proposal with an action of `settings` with op `identity_preset` exists, in any state. An offer from before the tool `settings` counts too;
   - the Turn is in the main Conversation: an Owner message Turn or a reply Turn after a tap. A Side Session never gets the line.
-- **Prompt rule.** With that line, the model offers the presets in a reply where the offer fits, such as its first reply. It calls `make_proposal` with one Choice for each preset, named Chill, Sharp, and Cheeky, each with one action of `set_identity_preset`. It answers the Owner as usual and adds one short sentence that asks the Owner to pick. It writes no sample, because code writes one with each button.
+- **Prompt rule.** With that line, the model offers the presets in a reply where the offer fits, such as its first reply. It calls `make_proposal` with one Choice for each preset, named Chill, Sharp, and Cheeky, each with one action of `settings` with op `identity_preset`. It answers the Owner as usual and adds one short sentence that asks the Owner to pick. It writes no sample, because code writes one with each button.
 - This offer is the voice part of Onboarding. It has no topic of its own, and the other answers are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
-- **Prompt rule.** The model makes no offer in a Turn in which `set_identity_preset` succeeded. The Owner Context Block of that Turn was written before the change.
+- **Prompt rule.** The model makes no offer in a Turn in which it changed the Identity Preset. The Owner Context Block of that Turn was written before the change.
 - A stored Proposal with a preset action stops the offer for good: also when the Owner ignores it, rejects it, or lets it expire.
 - Code deletes the draft of a Proposal whose message was not sent, so that offer does not count. A Proposal of an unconfirmed send stays and counts, also when the Owner did not get it.
 - No stored flag records the offer. The stored Proposals are the record.

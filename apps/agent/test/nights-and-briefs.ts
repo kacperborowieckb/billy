@@ -3,7 +3,7 @@ import { DateTime } from "effect";
 import { expect, vi } from "vitest";
 
 import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-topic-tool.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil } from "./fake-clock.ts";
 import {
   fakeModel,
@@ -57,7 +57,10 @@ export const ownerWithBrief = async (
 ) => {
   const ownerId = await addOwner(userId);
   await says(userId, "I am in Warsaw", [
-    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     ...endedTopics.map(endTopic),
     { say: "Done." },
   ]);

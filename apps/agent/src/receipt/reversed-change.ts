@@ -6,12 +6,7 @@ import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
-import { proactiveMessageBudgetToolName } from "../preferences/proactive-message-budget-tool.ts";
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
-import { quietHoursToolName } from "../preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../preferences/set-identity-preset-tool.ts";
-import { setTimeZoneToolName } from "../preferences/set-time-zone-tool.ts";
-import { muteProactiveMessageToolName } from "../proactive/mute-proactive-message-tool.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
@@ -19,6 +14,8 @@ import type { EntryChange } from "../routine/entry-state.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
+import { meteredSettingOf } from "../settings/settings-names.ts";
+import type { SettingOp } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
@@ -34,12 +31,12 @@ export interface ReversedChangeWords {
   readonly undo: string;
 }
 
-const preferenceTools = {
-  quiet_hours: quietHoursToolName,
-  proactive_message_budget: proactiveMessageBudgetToolName,
-  identity_preset: setIdentityPresetToolName,
-  muted_proactive_messages: muteProactiveMessageToolName,
-} as const satisfies Record<PreferenceKey, string>;
+const settingOps = {
+  quiet_hours: "quiet_hours",
+  proactive_message_budget: "message_budget",
+  identity_preset: "identity_preset",
+  muted_proactive_messages: "mutes",
+} as const satisfies Record<PreferenceKey, SettingOp>;
 
 const preferenceLabels = {
   quiet_hours: "Quiet Hours",
@@ -129,7 +126,7 @@ const preferenceWordsOf = (inverse: PreferenceInverse): ReversedChangeWords => {
   );
   const earlierText = earlierPreferenceText(inverse);
   return {
-    tool: preferenceTools[key],
+    tool: meteredSettingOf(settingOps[key]),
     change: `${label} changed from ${earlierText} to ${afterText}`,
     undo: `${label} ${afterText} → ${earlierText}`,
   };
@@ -213,7 +210,7 @@ export const reversedChangeWordsOf = (
     case "RestoreTimeZone": {
       const earlierText = earlierTimeZoneText(inverse);
       return {
-        tool: setTimeZoneToolName,
+        tool: meteredSettingOf("time_zone"),
         change: `The time zone changed from ${earlierText} to ${inverse.timeZone}`,
         undo: `time zone ${inverse.timeZone} → ${earlierText}`,
       };

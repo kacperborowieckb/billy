@@ -163,10 +163,10 @@ describe("the Identity Preset in the Owner Context Block", () => {
   it("tells the model to use the voice, to change it with the tool, and to offer it", () => {
     for (const rule of [
       "Write every message in the voice of the Identity Preset that the Owner Context Block names. A style rule in the Profile wins over that voice. The voice never changes the length of a message.",
-      "call set_identity_preset with the preset that fits best",
+      "call settings with op identity_preset and the preset that fits best as preset (chill, sharp, cheeky)",
       `When the Owner Context Block says "${identityNotPickedLine}", offer the Identity Presets in a reply where the offer fits`,
-      "call make_proposal with one Choice for each preset, named Chill, Sharp, Cheeky, each with one action of set_identity_preset",
-      "Make no offer in a Turn in which set_identity_preset succeeded.",
+      "call make_proposal with one Choice for each preset, named Chill, Sharp, Cheeky, each with one action of settings with op identity_preset and its preset as preset",
+      "Make no offer in a Turn in which you changed the Identity Preset.",
       "A Reminder is fixed text that code sends later unchanged, also after the Owner picks another Identity Preset. So when you set or reword one, write its text as the plain thing to remember, with no joke, opinion, pun, or emoji of your voice.",
     ]) {
       expect(prompt).toContain(rule);

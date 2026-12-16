@@ -12,6 +12,7 @@ import { withdrawProposalToolName } from "../approval/proposal-tool-names.ts";
 import { isWithdrawable } from "../approval/proposal-withdrawal.ts";
 import { batchIdentitiesOf } from "../approval/proposal.ts";
 import { markUntrustedContent } from "../notes/note.ts";
+import { storedCallNameOf } from "../settings/settings-names.ts";
 import { openProposalsRule } from "./open-proposals-rule.ts";
 
 const proposalSourceLabel = "your Proposal";
@@ -28,9 +29,10 @@ const sourceOf = (approval: PendingApproval) => {
   if (approval.kind === "server_question") {
     return `${approval.toolName}, a question of the service`;
   }
+  const callName = storedCallNameOf(approval);
   return isProposal(approval)
-    ? `${proposalSourceLabel}, ${approval.toolName}`
-    : approval.toolName;
+    ? `${proposalSourceLabel}, ${callName}`
+    : callName;
 };
 
 const openApprovalLine = (approval: PendingApproval) => {

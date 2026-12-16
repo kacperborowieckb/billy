@@ -13,6 +13,7 @@ import { ReceiptSchema } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { decodeStoredMessage } from "./stored-message.ts";
 import { dropGrantedCalls, grantedCallsIn } from "./turn-granted-calls.ts";
 import {
   turnContextBlocks,
@@ -27,7 +28,6 @@ import {
 import type { WriteBackMarker } from "./write-back.ts";
 
 const encodeMessage = Schema.encodeSync(ModelMessageJsonSchema);
-const decodeMessage = Schema.decodeUnknownEffect(ModelMessageJsonSchema);
 const checkMessage = Schema.decodeUnknownEffect(ModelMessageSchema);
 const decodeStoredInput = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Json)
@@ -96,7 +96,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       .orderBy(asc(turnProgress.sequence))
       .pipe(
         Effect.flatMap((rows) =>
-          Effect.all(rows.map((row) => decodeMessage(row.message))).pipe(
+          Effect.all(rows.map((row) => decodeStoredMessage(row.message))).pipe(
             Effect.orDie
           )
         )

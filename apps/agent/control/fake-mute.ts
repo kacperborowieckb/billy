@@ -1,4 +1,4 @@
-import { muteProactiveMessageToolName } from "../src/proactive/proactive-tool-names.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 
 const fakeMuteKindPrefix = "mute kind: ";
 const fakeUnmuteKindPrefix = "unmute kind: ";
@@ -10,11 +10,13 @@ export const isFakeMuteMessage = (ownerText: string) =>
 const muteInputOf = (ownerText: string) =>
   ownerText.startsWith(fakeUnmuteKindPrefix)
     ? {
+        op: "mutes",
         action: "undo",
         scope: "kind",
         kind: ownerText.slice(fakeUnmuteKindPrefix.length),
       }
     : {
+        op: "mutes",
         action: "mute",
         scope: "kind",
         kind: ownerText.slice(fakeMuteKindPrefix.length),
@@ -33,7 +35,7 @@ export const fakeMuteMessage = (
             id: "call-mute-1",
             type: "function",
             function: {
-              name: muteProactiveMessageToolName,
+              name: settingsToolName,
               arguments: JSON.stringify(muteInputOf(ownerText)),
             },
           },

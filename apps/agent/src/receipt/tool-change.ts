@@ -12,6 +12,7 @@ export type ChangeWords =
   | "change to the Identity Preset"
   | "change to coaching"
   | "change to a mute"
+  | "change to a setting"
   | "new Schedule"
   | "change to a Schedule"
   | "new Routine"
@@ -42,6 +43,10 @@ export interface ToolChange {
 
 export type DeclaredChange<Input> =
   | (ToolChange & { readonly reads?: (input: Input) => boolean })
+  | {
+      readonly wordsOf: (input: unknown) => ChangeWords;
+      readonly reads: (input: Input) => boolean;
+    }
   | ((input: Input) => ToolChange | undefined);
 
 export const changing = (words: ChangeWords): ToolChange => ({ words });
@@ -135,8 +140,14 @@ export const changeOfDeclared =
     if (typeof declared === "function") {
       return isInput(input) ? declared(input) : undefined;
     }
-    const { words, reads } = declared;
-    return reads !== undefined && isInput(input) && reads(input)
-      ? undefined
-      : { words };
+    if (
+      declared.reads !== undefined &&
+      isInput(input) &&
+      declared.reads(input)
+    ) {
+      return undefined;
+    }
+    return "wordsOf" in declared
+      ? { words: declared.wordsOf(input) }
+      : { words: declared.words };
   };

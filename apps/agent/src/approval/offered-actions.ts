@@ -4,11 +4,17 @@ import { Effect } from "effect";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { decodePendingApproval, isChoiceProposal } from "./pending-approval.ts";
 import { pendingApprovals } from "./pending-approvals-schema.ts";
-import { toolNamesOfOffer } from "./proposal.ts";
+import { actionsOfOffer } from "./proposal.ts";
+import type { ProposedAction } from "./proposal.ts";
+
+export interface OfferedAction {
+  readonly storedText: string;
+  readonly isOffered: (action: ProposedAction) => boolean;
+}
 
 export const proposalWithActionExists = (
   database: AgentStorage["Service"]["database"],
-  toolName: string
+  { storedText, isOffered }: OfferedAction
 ) =>
   database
     .select()
@@ -16,7 +22,7 @@ export const proposalWithActionExists = (
     .where(
       and(
         eq(pendingApprovals.kind, "choice_proposal"),
-        like(pendingApprovals.proposal, `%${toolName}%`)
+        like(pendingApprovals.proposal, `%${storedText}%`)
       )
     )
     .pipe(
@@ -26,7 +32,7 @@ export const proposalWithActionExists = (
           .some(
             (row) =>
               isChoiceProposal(row) &&
-              toolNamesOfOffer(row.proposal).includes(toolName)
+              actionsOfOffer(row.proposal).some(isOffered)
           )
       )
     );

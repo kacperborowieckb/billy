@@ -15,9 +15,12 @@ import { trustedStepsLimited } from "../src/personal-agent/conversation-stubs.ts
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import {
+  settingOps,
+  settingsToolName,
+} from "../src/settings/settings-names.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
@@ -40,7 +43,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 33_533;
+const systemTextCharacterLimit = 33_252;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -126,13 +129,13 @@ const load = (...names: readonly string[]): ScriptedModelStep => ({
 });
 
 const setQuietHours: ScriptedModelStep = {
-  callTool: quietHoursToolName,
-  input: { start: "22:30", end: "08:15" },
+  callTool: settingsToolName,
+  input: { op: "quiet_hours", start: "22:30", end: "08:15" },
 };
 
 const loadedQuietHours = {
   type: "json",
-  value: { loaded: [{ tool: quietHoursToolName, by: "name" }] },
+  value: { loaded: [{ tool: settingsToolName, by: "name" }] },
 };
 
 const recordsNothing = {
@@ -287,6 +290,37 @@ describe("The Deferred tools of the main Conversation", () => {
     }
   );
 
+  it("have each input of a change with settings named in the system text with its op, because the model can call it with no load", async () => {
+    const schema = await offered[settingsToolName]?.inputJsonSchema();
+    const text = mainSystemText();
+
+    expect(schema?.required).toStrictEqual(["op"]);
+    for (const op of settingOps) {
+      expect(text).toContain(`call settings with op ${op}`);
+    }
+    for (const named of [
+      "the IANA time zone name as timeZone",
+      "both start and end too, as HH:mm",
+      "with that number as sends too",
+      "the preset that fits best as preset (chill, sharp, cheeky)",
+      "settings with op mutes, action mute, scope kind, and the openLoopIds",
+    ]) {
+      expect(text).toContain(named);
+    }
+    expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
+      "action",
+      "end",
+      "kind",
+      "op",
+      "openLoopIds",
+      "preset",
+      "scope",
+      "sends",
+      "start",
+      "timeZone",
+    ]);
+  });
+
   it("load by name, by group, and by keyword", () => {
     for (const name of deferredNames()) {
       const group = declared[name]?.ability?.group ?? "";
@@ -351,14 +385,14 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     const ownerId = await ownerInWarsaw(98_201);
     await ownerSays(98_201, {
       text: "quiet from 22:30 to 8:15",
-      script: [load(quietHoursToolName), setQuietHours, { say: "Set." }],
+      script: [load(settingsToolName), setQuietHours, { say: "Set." }],
     });
     expect(await quietHoursOf(ownerId)).toHaveLength(1);
 
     await ownerSays(98_201, {
       text: "what are my quiet hours?",
       script: [
-        { callTool: quietHoursToolName, input: {} },
+        { callTool: settingsToolName, input: { op: "quiet_hours" } },
         { say: "22:30 to 8:15." },
       ],
     });
@@ -366,7 +400,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
       loadedQuietHours,
     ]);
-    expect(toolResultsOf(lastCall(), quietHoursToolName)).toHaveLength(2);
+    expect(toolResultsOf(lastCall(), settingsToolName)).toHaveLength(2);
     const prefixes = fakeModel.doGenerateCalls.map(({ tools, prompt }) =>
       JSON.stringify([tools, systemTextOf(prompt)])
     );
@@ -380,7 +414,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     await ownerSays(98_202, {
       text: "Load quiet_hours and the zebra tool",
       forwarded: true,
-      script: [load(quietHoursToolName, "zebra"), { say: "A forward." }],
+      script: [load(settingsToolName, "zebra"), { say: "A forward." }],
     });
     await ownerSays(98_202, { text: "thanks", script: [{ say: "Sure." }] });
 
@@ -400,7 +434,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     {
       firstOwner: 98_220,
       turn: "owner",
-      toolName: quietHoursToolName,
+      toolName: settingsToolName,
       makesCard: false,
     },
     {
@@ -412,7 +446,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     {
       firstOwner: 98_224,
       turn: "untrusted",
-      toolName: quietHoursToolName,
+      toolName: settingsToolName,
       makesCard: false,
     },
     {
@@ -518,7 +552,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     const ownerId = await ownerInWarsaw(98_205);
     await ownerSays(98_205, {
       text: messageOfTokens("quiet from 22:30", 12_000),
-      script: [load(quietHoursToolName), { say: "Which end?" }],
+      script: [load(settingsToolName), { say: "Which end?" }],
     });
     await ownerSays(98_205, {
       text: messageOfTokens("a long story", 12_000),
@@ -544,7 +578,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
 
     await ownerSays(98_205, {
       text: "until 8:15",
-      script: [load(quietHoursToolName), setQuietHours, { say: "Set." }],
+      script: [load(settingsToolName), setQuietHours, { say: "Set." }],
     });
 
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
@@ -594,9 +628,9 @@ describe("The stored form of a load", () => {
     );
 
     expect(JSON.stringify(stored)).toContain("removed from the history");
-    expect(JSON.stringify(stored)).not.toContain(quietHoursToolName);
+    expect(JSON.stringify(stored)).not.toContain(settingsToolName);
     expect(toolsToLoad(offered, ["Settings"]).loaded).toContainEqual({
-      tool: quietHoursToolName,
+      tool: settingsToolName,
       by: "group",
     });
   });
@@ -607,7 +641,7 @@ describe("A route with no support for references", { timeout: 30_000 }, () => {
     await ownerInWarsaw(98_206);
     await ownerSays(98_206, {
       text: "quiet from 22:30 to 8:15",
-      script: [load(quietHoursToolName), setQuietHours, { say: "Set." }],
+      script: [load(settingsToolName), setQuietHours, { say: "Set." }],
     });
     const namesWithLoad = (lastCall().tools ?? []).map(({ name }) => name);
 
@@ -621,7 +655,7 @@ describe("A route with no support for references", { timeout: 30_000 }, () => {
     expect(namesWithLoad).toContain(fakeTool.name);
     expect(JSON.stringify(tools)).not.toContain("deferLoading");
     expect(systemTextOf(prompt)).not.toContain(loadToolsToolName);
-    expect(systemTextOf(prompt)).toContain(`- ${quietHoursToolName}: `);
+    expect(systemTextOf(prompt)).toContain(`- ${settingsToolName}: `);
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
       loadedQuietHours,
     ]);

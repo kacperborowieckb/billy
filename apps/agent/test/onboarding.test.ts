@@ -7,11 +7,8 @@ import { endOnboardingTopicToolName } from "../src/onboarding/end-onboarding-top
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
@@ -54,7 +51,10 @@ const endTopic = (topic: string, outcome: string) => ({
 
 const ownerSetsTimeZone = async (userId: number) => {
   scriptModel([
-    { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+    {
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+    },
     { say: "Done" },
   ]);
   await say(userId, "I live in Warsaw");
@@ -212,8 +212,14 @@ describe("onboarding answers", () => {
   it("saves each answer in the store that fits it, through the real tools", async () => {
     const ownerId = await addOwner(100_907);
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
-      { callTool: quietHoursToolName, input: { start: "23:00", end: "07:00" } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+      },
+      {
+        callTool: settingsToolName,
+        input: { op: "quiet_hours", start: "23:00", end: "07:00" },
+      },
       {
         callTool: updateProfileToolName,
         input: { action: "add", kind: "fact", text: "Goal: run twice a week" },
@@ -230,8 +236,11 @@ describe("onboarding answers", () => {
         callTool: updateProfileToolName,
         input: { action: "add", kind: "fact", text: "Wants Billy strict" },
       },
-      { callTool: proactiveMessageBudgetToolName, input: { sends: 5 } },
-      { callTool: setIdentityPresetToolName, input: { preset: "sharp" } },
+      { callTool: settingsToolName, input: { op: "message_budget", sends: 5 } },
+      {
+        callTool: settingsToolName,
+        input: { op: "identity_preset", preset: "sharp" },
+      },
       endTopic("rhythm", "answered"),
       { say: "Saved" },
     ]);

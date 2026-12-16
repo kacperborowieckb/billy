@@ -11,8 +11,8 @@ import {
 } from "../control/mcp-flow/fake-calendar.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeBurstWait,
   fakeMcpServer,
@@ -302,7 +302,10 @@ describe("The Proposal line of a calendar change", { timeout: 40_000 }, () => {
       calendarCatalogEntry.catalogId
     );
     scriptModel([
-      { callTool: setTimeZoneToolName, input: { timeZone: "Europe/Warsaw" } },
+      {
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+      },
       {
         callTool: setScheduleToolName,
         input: {

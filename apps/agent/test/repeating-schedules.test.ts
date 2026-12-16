@@ -7,7 +7,6 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import type { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -16,6 +15,7 @@ import {
   noDueGivenMessage,
   setScheduleToolName,
 } from "../src/schedule/set-schedule-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { nextOccurrence } from "../src/time/next-occurrence.ts";
 import type { RecurrenceRule } from "../src/time/recurrence-rule.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
@@ -494,8 +494,8 @@ describe("a changed time zone", () => {
     );
     scriptModel([
       {
-        callTool: setTimeZoneToolName,
-        input: { timeZone: "America/New_York" },
+        callTool: settingsToolName,
+        input: { op: "time_zone", timeZone: "America/New_York" },
       },
       { say: "Moved" },
     ]);

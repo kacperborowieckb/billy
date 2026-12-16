@@ -12,9 +12,8 @@ import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-event
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -117,8 +116,8 @@ const ownerWithBrief = async (telegramUserId: number) => {
   const ownerId = await addOwner(telegramUserId);
   scriptModel([
     {
-      callTool: setTimeZoneToolName,
-      input: { timeZone: "Europe/Warsaw" },
+      callTool: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
     { say: "Done" },
   ]);
@@ -314,7 +313,10 @@ const ownerSetsQuietHours = async (
   input: Record<string, unknown>,
   sentSoFar: number
 ) => {
-  scriptModel([{ callTool: quietHoursToolName, input }, { say: "Done" }]);
+  scriptModel([
+    { callTool: settingsToolName, input: { op: "quiet_hours", ...input } },
+    { say: "Done" },
+  ]);
   await telegramWebhook(
     textUpdate({ fromUserId: telegramUserId, text: "quiet hours" })
   );

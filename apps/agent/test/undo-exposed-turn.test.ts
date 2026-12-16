@@ -6,8 +6,8 @@ import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
@@ -205,8 +205,8 @@ describe(
 );
 
 const setQuietHoursOf = (start: string, end: string) => ({
-  tool: quietHoursToolName,
-  input: { start, end },
+  tool: settingsToolName,
+  input: { op: "quiet_hours", start, end },
 });
 
 const ownerSetsQuietHoursTwice = async (userId: number) => {

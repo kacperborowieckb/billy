@@ -34,14 +34,6 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import { identityPresetTexts } from "../src/preferences/identity-preset.ts";
-import { proactiveMessageBudgetToolName } from "../src/preferences/proactive-message-budget-tool.ts";
-import { quietHoursToolName } from "../src/preferences/quiet-hours-tool.ts";
-import { setIdentityPresetToolName } from "../src/preferences/set-identity-preset-tool.ts";
-import { setTimeZoneToolName } from "../src/preferences/set-time-zone-tool.ts";
-import {
-  muteProactiveMessageToolName,
-  nothingToMuteMessage,
-} from "../src/proactive/mute-proactive-message-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { ChangeUndos } from "../src/receipt/change-undos.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
@@ -49,6 +41,8 @@ import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts"
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";
 import { fixedFollowUpPrompt } from "../src/schedule/fixed-follow-up-prompt.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { nothingToMuteMessage } from "../src/settings/mutes-setting.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
 import { Redactor } from "../src/tracing/redactor.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
@@ -251,8 +245,8 @@ const actionRunsOf = (ownerId: string) =>
   );
 
 const warsaw = {
-  tool: setTimeZoneToolName,
-  input: { timeZone: "Europe/Warsaw" },
+  tool: settingsToolName,
+  input: { op: "time_zone", timeZone: "Europe/Warsaw" },
 };
 
 const task = (text: string) => ({
@@ -364,9 +358,9 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "set the time zone",
-    tool: setTimeZoneToolName,
+    tool: settingsToolName,
     seed: [],
-    input: () => ({ timeZone: "Europe/Warsaw" }),
+    input: () => ({ op: "time_zone", timeZone: "Europe/Warsaw" }),
     line: "Set the time zone to Europe/Warsaw",
     undoable: true,
     data: preference("time_zone"),
@@ -374,9 +368,9 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "change the Quiet Hours",
-    tool: quietHoursToolName,
+    tool: settingsToolName,
     seed: [],
-    input: () => ({ start: "21:00", end: "07:00" }),
+    input: () => ({ op: "quiet_hours", start: "21:00", end: "07:00" }),
     line: "Set the Quiet Hours from 21:00 to 07:00",
     undoable: true,
     data: preference("quiet_hours"),
@@ -384,9 +378,9 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "change the Budget",
-    tool: proactiveMessageBudgetToolName,
+    tool: settingsToolName,
     seed: [],
-    input: () => ({ sends: 1 }),
+    input: () => ({ op: "message_budget", sends: 1 }),
     line: "Set the Budget of Proactive Messages to 1 message a day",
     undoable: true,
     data: preference("proactive_message_budget"),
@@ -394,9 +388,9 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "set the Identity Preset",
-    tool: setIdentityPresetToolName,
+    tool: settingsToolName,
     seed: [],
-    input: () => ({ preset: "sharp" }),
+    input: () => ({ op: "identity_preset", preset: "sharp" }),
     line: `Set the Identity Preset to Sharp, for example "${identityPresetTexts.sharp.sample}"`,
     undoable: true,
     data: preference("identity_preset"),
@@ -404,9 +398,10 @@ const cases: readonly ActionCase[] = [
   },
   {
     name: "mute the kind of an Open Loop",
-    tool: muteProactiveMessageToolName,
+    tool: settingsToolName,
     seed: [task("buy milk")],
     input: ({ noteId }) => ({
+      op: "mutes",
       action: "mute",
       scope: "kind",
       openLoopIds: [noteId("buy milk")],
@@ -614,8 +609,8 @@ describe("each local change as an action", multiTurnTimeout, () => {
       await dataOf(ownerId, "SELECT catalog_id FROM mcp_connections")
     ).toEqual([[testMcpCatalogId]]);
     const refused: readonly (readonly [string, unknown, string])[] = [
-      [quietHoursToolName, {}, unchangingActionRefusal],
-      [proactiveMessageBudgetToolName, {}, unchangingActionRefusal],
+      [settingsToolName, { op: "quiet_hours" }, unchangingActionRefusal],
+      [settingsToolName, { op: "message_budget" }, unchangingActionRefusal],
       [listOpenLoopsToolName, {}, unchangingActionRefusal],
       [findMcpToolsToolName, { query: "pages" }, unchangingActionRefusal],
       [
@@ -654,7 +649,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
     const userId = 9155;
     const ownerId = await ownerWith(userId, []);
     scriptModel([
-      offerOf("Mute it", muteProactiveMessageToolName, { action: "mute" }),
+      offerOf("Mute it", settingsToolName, { op: "mutes", action: "mute" }),
       { say: "No offer." },
     ]);
 

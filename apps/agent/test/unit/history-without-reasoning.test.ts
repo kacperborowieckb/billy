@@ -2,6 +2,7 @@ import type { ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { historyWithoutReasoning } from "../../src/personal-agent/history-without-reasoning.ts";
+import { settingsToolName } from "../../src/settings/settings-names.ts";
 
 const signed = { anthropic: { signature: "signed-for-an-older-prefix" } };
 
@@ -17,8 +18,8 @@ const thinkingThenCall: ModelMessage = {
     {
       type: "tool-call",
       toolCallId: "call-1",
-      toolName: "set_time_zone",
-      input: { timeZone: "Europe/Warsaw" },
+      toolName: settingsToolName,
+      input: { op: "time_zone", timeZone: "Europe/Warsaw" },
     },
   ],
 };
@@ -47,8 +48,8 @@ describe("historyWithoutReasoning", () => {
           {
             type: "tool-call",
             toolCallId: "call-1",
-            toolName: "set_time_zone",
-            input: { timeZone: "Europe/Warsaw" },
+            toolName: settingsToolName,
+            input: { op: "time_zone", timeZone: "Europe/Warsaw" },
           },
         ],
       },
