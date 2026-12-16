@@ -206,6 +206,30 @@ export const helpIdOfAddEventOfferId = idAfterPrefix(addHelpEventOfferPrefix);
 export const addHelpEventOfferOf = (helpId: string, goal: string) =>
   goalOfferOf(addHelpEventOfferPrefix, helpId, goal);
 
+const startSuggestedWatchOfferPrefix = "w";
+
+export const helpIdOfStartWatchOfferId = idAfterPrefix(
+  startSuggestedWatchOfferPrefix
+);
+
+export const startSuggestedWatchOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(startSuggestedWatchOfferPrefix, helpId, goal);
+
+const watchDetailsOfferPrefix = "i";
+
+export const helpIdOfWatchDetailsOfferId = idAfterPrefix(
+  watchDetailsOfferPrefix
+);
+
+export const watchDetailsOfferOf = (helpId: string, goal: string) =>
+  goalOfferOf(watchDetailsOfferPrefix, helpId, goal);
+
+const startsSuggestedWatch = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfStartWatchOfferId(receiptItemId));
+
+const showsWatchDetails = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(helpIdOfWatchDetailsOfferId(receiptItemId));
+
 const showsHelp = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(helpIdOfShowOfferId(receiptItemId));
 
@@ -304,6 +328,12 @@ const verbOf = (offer: UndoOffer) => {
   }
   if (showsHelp(offer)) {
     return "Show me";
+  }
+  if (startsSuggestedWatch(offer)) {
+    return "Start";
+  }
+  if (showsWatchDetails(offer)) {
+    return "Details";
   }
   if (addsHelpEvent(offer)) {
     return "Add to calendar";

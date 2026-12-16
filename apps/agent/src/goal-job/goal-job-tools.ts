@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { SuggestedWatchSchema } from "../goal-watch/suggested-watch-input.ts";
 import { effectInputSchema } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
@@ -54,6 +55,16 @@ export const FinishGoalJobInput = Schema.Struct({
   event: Schema.optionalKey(FoundEventSchema),
 });
 
+const FinishWithWatchInput = Schema.Struct({
+  ...FinishGoalJobInput.fields,
+  watch: Schema.optionalKey(SuggestedWatchSchema),
+});
+
+const FinishWithUncheckedWatchInput = Schema.Struct({
+  ...FinishGoalJobInput.fields,
+  watch: Schema.optionalKey(Schema.Unknown),
+});
+
 export type FinishGoalJob = typeof FinishGoalJobInput.Type;
 
 export const decodeFinishGoalJob = Schema.decodeUnknownOption(
@@ -92,12 +103,15 @@ const askedForOnly = (tools: AgentTools): AgentTools =>
 
 export const goalJobToolsForModel = (
   services: OwnerMessageToolServices,
-  eventId: string
+  eventId: string,
+  { offersWatch }: { readonly offersWatch: boolean }
 ): AgentTools => ({
   ...askedForOnly(goalJobReadToolsOf(services, eventId, 0)),
   [finishGoalJobToolName]: outcomeTool({
     description:
       "End the job with one answer or one draft for the goal, or say that you found nothing useful. An answer needs text and result.",
-    inputSchema: effectInputSchema(FinishGoalJobInput),
+    inputSchema: offersWatch
+      ? effectInputSchema(FinishWithUncheckedWatchInput, FinishWithWatchInput)
+      : effectInputSchema(FinishGoalJobInput),
   }),
 });

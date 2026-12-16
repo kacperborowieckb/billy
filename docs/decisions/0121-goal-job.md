@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0122](0122-suggested-watch.md): section 5: the end of the job can also suggest one watch, which starts only after a tap.
+
 Date: 2026-12-16
 
 Issue [#1018](https://github.com/kacperborowieckb/billy/issues/1018), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004). The repository owner approved the spec, the cap of $0.50 a day for all work that Billy starts, the limit of $0.15 for one job, and the one question before a Web Search about a health, money, or relationship goal on 2026-12-16. Terms follow [CONTEXT.md](../../CONTEXT.md).

@@ -21,6 +21,7 @@ export const goalHelpKinds = [
   "question",
   "web_search",
   "plan_paused",
+  "watch",
 ] as const;
 
 export type GoalHelpKind = (typeof goalHelpKinds)[number];
@@ -42,6 +43,8 @@ export const daysBetweenLooksAtARepeatingEvent = 30;
 export const quietDaysAfterIgnored = 7;
 
 export const daysHelpWaitsForBrief = 7;
+
+export const daysBetweenWatchSuggestions = 7;
 
 export const daysOfCalendarAhead = 7;
 

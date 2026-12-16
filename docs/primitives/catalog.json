@@ -1531,6 +1531,7 @@
       "roots": ["apps/agent/src/trigger"],
       "docs": [
         "docs/decisions/0109-trigger.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/triggers.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/code-mode.md",
@@ -1628,6 +1629,7 @@
       "docs": [
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
@@ -1700,6 +1702,7 @@
       ],
       "docs": [
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
@@ -1724,8 +1727,28 @@
       ],
       "docs": [
         "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/background-jobs.md"
+      ]
+    },
+    {
+      "id": "goal-watch",
+      "purpose": [
+        "The suggested watch (decision 0122): a Goal Job can offer one page watch for its Goal Plan, at most one in 7 days, and only a tap on Start in the Brief starts it.",
+        "maySuggestWatch says if a suggestion can be made now, and watchSuggestionOf checks the suggestion of the model, runs its dry run, and gives a proposed Trigger and its Goal Help, or nothing.",
+        "goal-watch-rows.ts keeps the 7 days on the row of the Quiet Look, and drops an open suggestion with its Trigger in the transaction of the change of the plan.",
+        "watch-suggestion-press.ts starts exactly the stored Trigger version that Details shows, after it checks the goal, the expiry, and the cap again.",
+        "The step watch hour with places of pnpm control request moves the page checks by an hour with fakes."
+      ],
+      "roots": [
+        "apps/agent/src/goal-watch",
+        "apps/agent/src/personal-agent/watch-suggestion-press.ts"
+      ],
+      "docs": [
+        "docs/decisions/0122-suggested-watch.md",
+        "docs/areas/goals.md",
+        "docs/areas/triggers.md"
       ]
     }
   ]

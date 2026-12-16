@@ -20,6 +20,7 @@ const firstMessageId = 2000;
 const replyTimeout = "30 seconds";
 const pollInterval = "100 millis";
 const pressPrefix = "press: ";
+const pressForMessagePrefix = "press for a message: ";
 const waitEditPrefix = "wait-edit: ";
 const waitSecondsPrefix = "wait-seconds: ";
 const waitMessagePrefix = "wait-message: ";
@@ -52,16 +53,39 @@ export interface AfterPress {
 const sentLine = ({ text, buttons = [] }: FakeTelegramMessage) =>
   `Telegram sendMessage: "${text}"${buttons.map((button) => ` [${button.text}]`).join("")}`;
 
+const waitForNewMessage = Effect.fnUntraced(function* waitForNewMessage(
+  label: string,
+  sentBefore: number,
+  { sentTelegramMessages }: AfterPress["fakes"]
+) {
+  const sent = yield* Effect.sync(() =>
+    sentTelegramMessages().slice(sentBefore)
+  ).pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(pollInterval),
+      until: (messages) => messages.length > 0,
+    }),
+    Effect.timeout(replyTimeout)
+  );
+  return [`Press of [${label}]`, ...sent.map(sentLine)];
+});
+
 const pressShownButton = Effect.fnUntraced(function* pressShownButton(
   label: string,
   index: number,
-  { workerUrl, secrets, fakes }: AfterPress
+  {
+    workerUrl,
+    secrets,
+    fakes,
+    answersWith = "edit",
+  }: AfterPress & { readonly answersWith?: "edit" | "message" }
 ) {
   const message = fakes
     .sentTelegramMessages()
     .findLast(({ buttons = [] }) => buttons.some(({ text }) => text === label));
   const button = message?.buttons?.find(({ text }) => text === label);
   const readAnswer = pressAnswerReader(fakes);
+  const sentBefore = fakes.sentTelegramMessages().length;
   if (message === undefined || button === undefined) {
     return yield* new PressNotShown({ label });
   }
@@ -75,6 +99,9 @@ const pressShownButton = Effect.fnUntraced(function* pressShownButton(
       data: button.callback_data ?? "",
     },
   });
+  if (answersWith === "message") {
+    return yield* waitForNewMessage(label, sentBefore, fakes);
+  }
   const answer = yield* Effect.sync(readAnswer).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(pollInterval),
@@ -198,6 +225,17 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
           afterPress
         ))
       );
+      continue;
+    }
+    if (text.startsWith(pressForMessagePrefix)) {
+      lines.push(
+        ...(yield* pressShownButton(
+          text.slice(pressForMessagePrefix.length),
+          index,
+          { ...afterPress, answersWith: "message" }
+        ))
+      );
+      shown = fakes.sentTelegramMessages().length;
       continue;
     }
     if (text.startsWith(pressPrefix)) {

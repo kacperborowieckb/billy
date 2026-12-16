@@ -132,6 +132,7 @@ import m0130 from "./20261216115848_goal_plans/migration.sql";
 import m0131 from "./20261216145223_reminder_checks/migration.sql";
 import m0132 from "./20261216145919_quiet_looks/migration.sql";
 import m0133 from "./20261216175219_goal_jobs/migration.sql";
+import m0134 from "./20261216194416_goal_watches/migration.sql";
 
 export default {
   migrations: {
@@ -269,5 +270,6 @@ export default {
     "20261216145223_reminder_checks": m0131,
     "20261216145919_quiet_looks": m0132,
     "20261216175219_goal_jobs": m0133,
+    "20261216194416_goal_watches": m0134,
   },
 };

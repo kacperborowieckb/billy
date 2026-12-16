@@ -3,7 +3,6 @@ import {
   fewestBytesOfRead,
   fewestOutputTokensOfCall,
   modelBytesPerToken,
-  outputTokensKeptForFinish,
 } from "./goal-job-values.ts";
 
 const tokensPerMillion = 1_000_000;
@@ -12,6 +11,7 @@ export interface GoalJobMoney {
   readonly limitUsd: number;
   readonly spentUsd: number;
   readonly prices: ModelPrices;
+  readonly outputTokensKept: number;
 }
 
 export const bytesOfText = (text: string) =>
@@ -46,7 +46,7 @@ export const bytesLeftForRead = (
   Math.floor(
     (leftUsd(money) -
       readCostUsd -
-      outputTokensKeptForFinish * usdPerOutputToken(money.prices)) /
+      money.outputTokensKept * usdPerOutputToken(money.prices)) /
       usdPerInputByte(money.prices)
   ) - inputBytes;
 
@@ -83,7 +83,7 @@ export const outputTokensOfCall = (
   if (left < fewestOutputTokensOfCall) {
     return undefined;
   }
-  return left >= 2 * outputTokensKeptForFinish
-    ? left - outputTokensKeptForFinish
+  return left >= 2 * money.outputTokensKept
+    ? left - money.outputTokensKept
     : left;
 };

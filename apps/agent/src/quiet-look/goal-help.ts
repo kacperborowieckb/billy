@@ -14,6 +14,7 @@ export interface NewGoalHelp {
   readonly text: string;
   readonly result?: string;
   readonly calendarEvent?: HelpCalendarEvent;
+  readonly triggerId?: string;
   readonly trustLevel: TrustLevel;
   readonly sourceIds: readonly string[];
   readonly urgent: boolean;
@@ -33,6 +34,7 @@ export interface GoalHelp extends NewGoalHelp {
 export const goalHelpOfRow = ({
   result,
   calendarEvent,
+  triggerId,
   messageEventId,
   toldAt,
   answer,
@@ -44,6 +46,7 @@ export const goalHelpOfRow = ({
   ...row,
   ...(result === null ? {} : { result }),
   ...(calendarEvent === null ? {} : { calendarEvent }),
+  ...(triggerId === null ? {} : { triggerId }),
   ...(messageEventId === null ? {} : { messageEventId }),
   ...(toldAt === null ? {} : { toldAt }),
   ...(answer === null ? {} : { answer }),
@@ -56,7 +59,10 @@ export const isOwnMessage = ({ kind, messageEventId, lookEventId }: GoalHelp) =>
   kind !== "plan_paused" && messageEventId === lookEventId;
 
 export const asksOwner = ({ kind }: Pick<GoalHelp, "kind">) =>
-  kind === "question" || kind === "web_search";
+  kind === "question" || kind === "web_search" || kind === "watch";
+
+export const isShownAsEarlierHelp = ({ kind }: Pick<GoalHelp, "kind">) =>
+  kind === "result" || kind === "question" || kind === "watch";
 
 export const waitsForOwner = ({ kind, outcome }: GoalHelp) =>
   kind !== "plan_paused" && outcome === undefined;

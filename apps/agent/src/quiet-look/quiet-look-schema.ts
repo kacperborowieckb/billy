@@ -23,6 +23,7 @@ export const quietLooks = sqliteTable(
     eventId: text("event_id").primaryKey(),
     startedAt: text("started_at").notNull(),
     result: text("result", { enum: quietLookResults }),
+    watchSuggestedAt: text("watch_suggested_at"),
   },
   (table) => [
     check(
@@ -51,6 +52,7 @@ export const goalHelps = sqliteTable(
     calendarEvent: text("calendar_event", {
       mode: "json",
     }).$type<HelpCalendarEvent>(),
+    triggerId: text("trigger_id"),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sourceIds: text("source_ids", { mode: "json" })
       .$type<readonly string[]>()

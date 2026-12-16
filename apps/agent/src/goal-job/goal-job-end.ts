@@ -1,8 +1,10 @@
 import { Effect, Option } from "effect";
 
+import type { WatchSuggestion } from "../goal-watch/watch-suggestion.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { NewGoalHelp } from "../quiet-look/goal-help.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
+import { Triggers } from "../trigger/triggers.ts";
 import {
   keepFailedResearchNote,
   keepResearchNote,
@@ -15,6 +17,7 @@ export interface FinishedGoalJob {
   readonly stepNumber: number;
   readonly goalPlanId: string;
   readonly help: NewGoalHelp | undefined;
+  readonly suggestion: Option.Option<WatchSuggestion>;
 }
 
 export const finishGoalJob = Effect.fnUntraced(function* finishGoalJob({
@@ -22,9 +25,11 @@ export const finishGoalJob = Effect.fnUntraced(function* finishGoalJob({
   stepNumber,
   goalPlanId,
   help,
+  suggestion,
 }: FinishedGoalJob) {
   const { database } = yield* AgentStorage;
   const helps = yield* GoalHelps;
+  const triggers = yield* Triggers;
   return yield* database.transaction(() =>
     Effect.gen(function* finishGoalJobEffect() {
       if (!(yield* markGoalJobDone(database, jobId, stepNumber))) {
@@ -37,6 +42,10 @@ export const finishGoalJob = Effect.fnUntraced(function* finishGoalJob({
       );
       if (help !== undefined) {
         yield* helps.add(help);
+      }
+      if (Option.isSome(suggestion)) {
+        yield* triggers.propose(suggestion.value.trigger);
+        yield* helps.add(suggestion.value.help);
       }
       return true;
     })

@@ -67,14 +67,17 @@ export const turnEventIdsOfGoalHelps = Effect.fnUntraced(
       .select({
         goalPlanId: goalHelps.goalPlanId,
         sourceIds: goalHelps.sourceIds,
+        triggerId: goalHelps.triggerId,
         messageEventId: goalHelps.messageEventId,
         toldAt: goalHelps.toldAt,
         answerEventId: goalHelps.answerEventId,
       })
       .from(goalHelps);
     return helps
-      .filter(({ goalPlanId, sourceIds }) =>
-        [goalPlanId, ...sourceIds].some((id) => recordIds.includes(id))
+      .filter(({ goalPlanId, sourceIds, triggerId }) =>
+        [goalPlanId, triggerId, ...sourceIds].some(
+          (id) => id !== null && recordIds.includes(id)
+        )
       )
       .flatMap(({ messageEventId, toldAt, answerEventId }) =>
         [toldAt === null ? null : messageEventId, answerEventId].filter(

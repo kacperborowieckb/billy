@@ -19,13 +19,7 @@ import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
-import {
-  fakeJobModel,
-  holdJobModel,
-  resetJobModel,
-  scriptJobModel,
-} from "./fake-job-model.ts";
-import type { ScriptedJobStep } from "./fake-job-model.ts";
+import { fakeJobModel, holdJobModel, resetJobModel } from "./fake-job-model.ts";
 import {
   lookCallsWithoutResearchPick,
   pickNoGoal,
@@ -41,6 +35,20 @@ import {
 } from "./fakes.ts";
 import { everyStoreText, execute, rowsOf } from "./forget-test-agent.ts";
 import {
+  answerText,
+  findsNothing,
+  finishes,
+  foundUrl,
+  jobsEnd,
+  jobsOf,
+  reads,
+  researches,
+  runsJob,
+  searches,
+  startsJob,
+  statusesOf,
+} from "./goal-job-flow.ts";
+import {
   changesGoal,
   connectCalendar,
   daysPass,
@@ -49,7 +57,6 @@ import {
   lastSent,
   look,
   notes,
-  otherTopic,
   ownerWithGoal,
   planRow,
   resultsOf,
@@ -62,65 +69,6 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
-
-const foundUrl = "https://found.example/1";
-
-const answerText = "the first city run with free places is on 2 may";
-
-const searches = (query = "city run free places"): ScriptedJobStep => ({
-  callTool: searchWebToolName,
-  input: { query },
-});
-
-const reads = (url = foundUrl): ScriptedJobStep => ({
-  callTool: readPageToolName,
-  input: { url },
-});
-
-const finishes = (
-  extra: Record<string, unknown> = {},
-  text = answerText
-): ScriptedJobStep => ({
-  callTool: finishGoalJobToolName,
-  input: {
-    outcome: "result",
-    text,
-    result: `All that i found: ${text}`,
-    sources: [foundUrl],
-    ...extra,
-  },
-});
-
-const findsNothing: ScriptedJobStep = {
-  callTool: finishGoalJobToolName,
-  input: { outcome: "nothing_useful" },
-};
-
-const researches = (privateWords: readonly string[] = [], goal = "g1") => ({
-  answer: { goal, privateWords },
-});
-
-interface JobRow extends Record<string, SqlStorageValue> {
-  job_id: string;
-  origin: string;
-  status: string;
-  steps_done: number;
-  notepad: string | null;
-  start_context: string | null;
-}
-
-const jobsOf = (ownerId: string) =>
-  rowsOf<JobRow>(ownerId, "SELECT * FROM background_jobs ORDER BY rowid");
-
-const statusesOf = async (ownerId: string) => {
-  const jobs = await jobsOf(ownerId);
-  return jobs.map(({ status }) => status);
-};
-
-const jobsEnd = (ownerId: string) =>
-  advanceUntil(async () =>
-    expect(await statusesOf(ownerId)).not.toContain("running")
-  );
 
 const helpsOf = (ownerId: string) =>
   rowsOf<{ text: string; result: string; calendar_event: string | null }>(
@@ -152,29 +100,6 @@ const createdEvents = () =>
 
 const jobPrompt = () =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt ?? []);
-
-const startsJob = async (
-  ownerId: string,
-  jobSteps: readonly ScriptedJobStep[],
-  {
-    privateWords = [],
-    firstOfGoal = true,
-    slot = "first",
-  }: {
-    privateWords?: readonly string[];
-    firstOfGoal?: boolean;
-    slot?: "first" | "second" | "third";
-  } = {}
-) => {
-  scriptResearchPick([researches(privateWords)]);
-  scriptJobModel(jobSteps);
-  await look(ownerId, slot, firstOfGoal ? [otherTopic] : []);
-};
-
-const runsJob = async (...start: Parameters<typeof startsJob>) => {
-  await startsJob(...start);
-  await jobsEnd(start[0]);
-};
 
 useFakeClock();
 

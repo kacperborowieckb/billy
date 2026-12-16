@@ -41,15 +41,28 @@ export interface GoalJobReads {
   readonly bytesLeftFor: (toolName: string) => Effect.Effect<number>;
 }
 
-export const mostExpensiveReadUsd = ({
-  webSearchCostUsd,
+type ReadPrices = Pick<
+  OwnerMessageToolServices["behavior"],
+  | "webSearchCostUsd"
+  | "browserRunHourCostUsd"
+  | "pageReadTimeoutMillis"
+  | "scriptRunCostUsd"
+>;
+
+const mostExpensivePageReadUsd = ({
   browserRunHourCostUsd,
   pageReadTimeoutMillis,
-}: OwnerMessageToolServices["behavior"]) =>
+}: ReadPrices) =>
+  (pageReadTimeoutMillis / millisPerHour) * browserRunHourCostUsd;
+
+export const mostExpensiveReadUsd = (prices: ReadPrices) =>
   Math.max(
-    ...Object.values(webSearchCostUsd),
-    (pageReadTimeoutMillis / millisPerHour) * browserRunHourCostUsd
+    ...Object.values(prices.webSearchCostUsd),
+    mostExpensivePageReadUsd(prices)
   );
+
+export const mostExpensiveDryRunUsd = (prices: ReadPrices) =>
+  mostExpensivePageReadUsd(prices) + prices.scriptRunCostUsd;
 
 const refusedResult = (
   call: PendingToolCall,

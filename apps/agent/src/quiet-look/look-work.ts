@@ -22,6 +22,7 @@ import { ownerContextOf } from "../personal-agent/turn-session.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { goalBackOffOf } from "./goal-back-off.ts";
+import { isShownAsEarlierHelp } from "./goal-help.ts";
 import type { GoalHelp, NewGoalHelp } from "./goal-help.ts";
 import {
   decodeRepeatAnswer,
@@ -273,7 +274,7 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
           newsForModel(newsIdOf(index), entry, undefined)
         ),
         earlierHelp: earlier
-          .filter(({ kind }) => kind === "result" || kind === "question")
+          .filter(isShownAsEarlierHelp)
           .map(earlierHelpForModel),
         webSearch: access,
         smallerTry: goalBackOffOf(earlier)._tag === "QuietUntil",
