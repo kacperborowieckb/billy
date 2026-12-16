@@ -1,8 +1,11 @@
 ---
+import wispIcon from "../../art/wisp.svg?url";
+import { wispGradients } from "../wisp";
 import "../styles/ui.css";
 import "../styles/site.css";
 import "../styles/chat.css";
-import { billy } from "../art";
+import "../styles/wisp.css";
+import "../styles/playful.css";
 
 interface Props {
   title: string;
@@ -19,13 +22,14 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="icon" type="image/png" href={billy.portrait} />
+    <link rel="icon" type="image/svg+xml" href={wispIcon} />
     <script is:inline>
       document.documentElement.classList.add("js");
     </script>
   </head>
   <body>
     <a class="skip visually-hidden" href="#main">Skip to content</a>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" set:html={wispGradients} />
     <slot />
     <script>
       import "../scripts/site.ts";

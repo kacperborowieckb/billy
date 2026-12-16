@@ -63,6 +63,7 @@ export const soon: readonly Feature[] = [
       { press: "Approve" },
       { typing: 1100 },
       {
+        completed: true,
         him: {
           text: "Cancelled. The last day is 31 December.",
           rich: receipt([

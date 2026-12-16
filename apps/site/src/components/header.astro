@@ -1,5 +1,5 @@
 ---
-import { billy } from "../art";
+import { wisp } from "../wisp";
 import { MobileNav } from "./mobile-nav";
 import { navLinks } from "./nav-links";
 import { buttonVariants } from "./ui/button";
@@ -8,7 +8,8 @@ import { buttonVariants } from "./ui/button";
 <div class="masthead" data-masthead>
   <header class="wrap bar">
     <a class="brand" href="/">
-      <img class="px" src={billy.portrait} alt="" width="32" height="32" />
+      <Fragment set:html={wisp(32)} />
+
       <span>Billy</span>
     </a>
     <nav aria-label="Main" class="links">

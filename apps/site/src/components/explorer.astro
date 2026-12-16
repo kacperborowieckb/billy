@@ -1,7 +1,8 @@
 ---
+import { wisp } from "../wisp";
 // "See it in the app": what Billy does today, then what is coming, as a
 // tablist; the phone plays the picked one (src/scripts/explorer.ts).
-import { icons, outfits, billy } from "../art";
+import { icons } from "../art";
 import { today } from "../scripts/features";
 import { soon } from "../scripts/soon";
 import Phone from "./phone.astro";
@@ -53,8 +54,8 @@ const groups = [
       <button class:list={["replay"]} type="button" data-replay>Play again</button>
       <span class="caption" aria-hidden="true" data-caption>{first?.title}</span>
       <span class="mascot side" aria-hidden="true">
-        <img class="px" src={billy.base} alt="" width="128" height="128" />
-        <img class="px" src={outfits[first?.outfit ?? "forest"]} alt="" width="128" height="128" data-outfit />
+        <Fragment set:html={wisp(4)} />
+
       </span>
       <Phone class="show-phone" />
     </div>

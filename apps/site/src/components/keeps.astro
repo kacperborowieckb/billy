@@ -1,8 +1,9 @@
 ---
+import { wisp } from "../wisp";
 // "What Billy keeps": three live windows
 // (src/scripts/keeps.ts): something you only mentioned comes back when it
 // matters, open loops land as they appear, and an errand ticks off its steps.
-import { billy, icons } from "../art";
+import { icons } from "../art";
 ---
 
 <section id="keeps" class="wrap section keeps" aria-labelledby="keeps-title" data-keeps>
@@ -14,7 +15,8 @@ import { billy, icons } from "../art";
     <article>
       <div class="vis landscape lake" aria-hidden="true">
         <div class="win">
-          <p class="win-head"><img class="px" src={billy.portrait} alt="" width="20" height="20" />Billy<small>Notes</small></p>
+          <p class="win-head"><Fragment set:html={wisp(20)} />
+Billy<small>Notes</small></p>
           <div class="chat-thread mini" data-notes></div>
         </div>
       </div>
@@ -37,7 +39,8 @@ import { billy, icons } from "../art";
           <p class="win-head"><img class="px" src={icons.web} alt="" width="16" height="16" />Dinner for four<small>Fri 19:30</small></p>
           <span class="bar"><i data-bar></i></span>
           <div class="steps" data-brief></div>
-          <p class="done" data-done><img class="px" src={billy.portrait} alt="" width="20" height="20" />Booked. I put it in your calendar.</p>
+          <p class="done" data-done><Fragment set:html={wisp(20)} />
+Booked. I put it in your calendar.</p>
         </div>
       </div>
       <h3>Does the errand, after your yes</h3>

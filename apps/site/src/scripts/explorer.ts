@@ -1,4 +1,3 @@
-import { outfits } from "../art";
 import { createChat } from "./chat";
 import { today } from "./features";
 import { soon } from "./soon";
@@ -13,23 +12,12 @@ export const startExplorer = () => {
   const thread = section?.querySelector<HTMLElement>("[data-thread]");
   const panel = section?.querySelector<HTMLElement>("[data-panel]");
   const caption = section?.querySelector<HTMLElement>("[data-caption]");
-  const outfit = section?.querySelector<HTMLImageElement>("[data-outfit]");
+
   const replay = section?.querySelector<HTMLButtonElement>("[data-replay]");
   const tabs = [
     ...(list?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? []),
   ];
-  if (
-    !(
-      section &&
-      list &&
-      marker &&
-      thread &&
-      panel &&
-      caption &&
-      outfit &&
-      replay
-    )
-  ) {
+  if (!(section && list && marker && thread && panel && caption && replay)) {
     return;
   }
   const chat = createChat(thread);
@@ -68,7 +56,7 @@ export const startExplorer = () => {
     }
     panel.setAttribute("aria-labelledby", tab.id);
     caption.textContent = feature.title;
-    outfit.src = outfits[feature.outfit];
+
     place();
     // Playback starts only while the section is active; otherwise the phone
     // shows the feature finished.

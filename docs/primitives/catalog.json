@@ -1241,7 +1241,7 @@
       "purpose": [
         "The static marketing site: an Astro project whose home page shows a phone demo over a river illustration, the chat (Bubble and Card contracts), the Brief, actions, privacy, self-hosting, and questions, plus a 404 page.",
         "It builds plain HTML and CSS from @repo/tokens and @repo/mascot, with shadcn/ui controls (Button, Accordion, Sheet) mapped to the tokens and hydrated as React islands only where needed.",
-        "Both pages use a light palette. CSS view timelines move the landscapes on scroll, with a script fallback for browsers without timeline support. One script plays the chats. The header is transparent over the river until scroll. The hero plays Recall once and has a replay button. The feature tabs switch from a column to a horizontal row on narrow screens. Reduced motion shows the finished chats."
+        "Both pages use a light palette. CSS view timelines move the landscapes on scroll, with a script fallback for browsers without timeline support. One script plays the chats. The header is transparent over the river until scroll. The hero starts with Recall. Visitors can choose and replay a conversation. River Wisp reacts to the chat and greets visitors. The feature tabs switch from a column to a horizontal row on narrow screens. Reduced motion shows the finished chats."
       ],
       "roots": ["apps/site"],
       "docs": [

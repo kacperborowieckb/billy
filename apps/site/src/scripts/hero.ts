@@ -12,7 +12,7 @@ export const startHero = () => {
   }
 
   const chat = createChat(thread);
-  const script = [
+  const birthday = [
     { stamp: "12 May" },
     {
       you: "Anna loved the green notebook and the ceramics class. Remember those for her birthday.",
@@ -22,6 +22,7 @@ export const startHero = () => {
     { stamp: "Today 9:41" },
     ...recall.script,
   ];
+  let script: typeof recall.script = birthday;
   let timer: number | undefined;
   let played = false;
   const play = () => {
@@ -31,6 +32,17 @@ export const startHero = () => {
     chat.play(script);
   };
 
+  const picker = demo.querySelector<HTMLSelectElement>("[data-scenario]");
+  picker?.addEventListener("focus", () => window.clearTimeout(timer));
+  picker?.addEventListener("change", () => {
+    const feature = today.find((item) => item.id === picker.value);
+    if (!feature) {
+      return;
+    }
+    script = feature.id === "recall" ? birthday : feature.script;
+    picker.value = "";
+    play();
+  });
   replay.addEventListener("click", play);
   chat.showFinished(script);
   whenActive(demo, (active) => {

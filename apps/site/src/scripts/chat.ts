@@ -4,7 +4,8 @@
 // follows a new message. Presses, ticks and opened Receipts move the way the
 // app's set cards, Open Loops and Receipts do. Every script can also be drawn
 // at once, finished, so the page reads whole before (or without) any motion.
-import { billy } from "../art";
+
+import { wisp } from "../wisp";
 import {
   approvalStack,
   choose,
@@ -53,7 +54,8 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
   const send = screen?.querySelector<HTMLElement>("[data-send]");
   const placeholder = field?.textContent ?? "";
   const portrait = avatar
-    ? `<span class="chat-avatar"><img class="px" src="${billy.portrait}" alt="" width="36" height="36"></span>`
+    ? `<span class="chat-avatar">${wisp(36)}
+</span>`
     : "";
   let run = 0;
   let last: HTMLElement | null = null;
@@ -155,6 +157,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       "chat-row chat-row--him is-dots",
       typingStack(portrait)
     );
+    element.style.setProperty("--thinking-time", `${ms}ms`);
     element.classList.add("is-fading");
     await add(element);
     element.classList.remove("is-fading");
@@ -217,7 +220,11 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       await typing(step.typing);
     }
     if (step.him && live()) {
-      await add(row("him", messageOf(step.him)));
+      const reply = row("him", messageOf(step.him));
+      if (step.completed) {
+        reply.classList.add("completed");
+      }
+      await add(reply);
       await wait(step.after ?? 900);
     }
     if (step.approval && live()) {

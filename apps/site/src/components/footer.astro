@@ -1,9 +1,9 @@
 ---
+import { wisp } from "../wisp";
 // The footer is Billy's world at night: a last call to set him up, "Tell
 // Billy." set large, and the links, above the night hills.
 import { buttonVariants } from "@/components/ui/button";
 
-import { billy } from "../art";
 import { sourceUrl } from "./nav-links";
 
 const columns = [
@@ -26,7 +26,8 @@ const columns = [
     <p class="word" aria-hidden="true">Tell Billy.</p>
     <div class="columns">
       <div>
-        <a class="brand" href="/"><img class="px" src={billy.portrait} alt="" width="32" height="32" />Billy</a>
+        <a class="brand" href="/"><Fragment set:html={wisp(32)} />
+Billy</a>
         <p class="lede-night">A personal agent you text like a colleague.</p>
       </div>
       {

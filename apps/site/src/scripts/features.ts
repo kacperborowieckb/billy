@@ -38,6 +38,7 @@ export const today: readonly Feature[] = [
       { press: "Remind me a week before" },
       { typing: 700 },
       {
+        completed: true,
         him: {
           text: "Done. I'll remind you on 7 June.",
           item: {
@@ -73,6 +74,7 @@ export const today: readonly Feature[] = [
       { press: "Nudge Tom" },
       { typing: 800 },
       {
+        completed: true,
         him: {
           text: "Done. I'll message Tom at 9:00 tomorrow.",
           item: {
@@ -118,7 +120,10 @@ export const today: readonly Feature[] = [
       { press: "Move" },
       { tick: 700 },
       { typing: 700 },
-      { him: "Both done, and lunch is at 13:30. Enjoy your evening." },
+      {
+        completed: true,
+        him: "Both done, and lunch is at 13:30. Enjoy your evening.",
+      },
     ],
   },
 ];
