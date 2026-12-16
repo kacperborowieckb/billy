@@ -89,13 +89,11 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 
 An Outcome is a stop rule only here:
 
-A message counts once, also when it brought an answer and a suggested watch.
-
 1. Two ignored messages in a row about one goal: the goal gets no look for `quietDaysAfterIgnored` (7) days after the end of the last response window.
 2. Then one try, with the instruction to bring something clearly smaller.
 3. Ignored too: code pauses the plan, and the next Brief says so, unless the Owner continued the plan before it.
 
-Help in a Brief counts with the Outcome of that Brief. A tap, a reply, "less of this", and a change or a continue of the plan in words end the back-off.
+Help in a Brief counts with the Outcome of that Brief. A message counts once, also when it brought an answer and a suggested watch, and an answer to one of them counts for both. A tap, a reply, "less of this", and a change or a continue of the plan in words end the back-off.
 
 ### Less of this goal
 
@@ -156,7 +154,7 @@ A Goal Job can end with one suggestion to watch a web page that will show a usef
 
 - **Nothing is watched before Start.** The suggestion is a `proposed` [Trigger](triggers.md) with the id of the plan, and code never checks it. The goal of the watch is the goal of the plan.
 - **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active. Otherwise code ignores it.
-- **Dropped in silence:** a page that this job did not read with success, a link or an Operator secret in the suggestion, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
+- **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, an Operator secret in any field, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
 - **In the Brief.** Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at the Brief.
 - **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
 - **The end of a suggestion.** No, 24 hours after the Brief, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a Brief told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.
@@ -173,7 +171,7 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 - **A request that the Owner started.** One Burst of the Owner that is not an answer to a message that Billy started. The rule is the same before and after the release.
   - A Burst counts once, however many messages it has, in the week of its first message.
   - A Burst is an answer when one of its messages is the first Owner message inside the response window of a Proactive Message, or a Channel reply to any part of one.
-  - A Proactive Message is a message that Billy started: the Brief, a follow-up, coaching, a Check-in, or a goal message. A Reminder, a Scheduled Task, and a watch are not, because the Owner asked for them. So the text after a Reminder is a request.
+  - A Proactive Message is a message that Billy started: the Brief, a follow-up, coaching, a Check-in, or a goal message. A Reminder, a Scheduled Task, and a watch are not, because the Owner asked for them or started them with a tap. So the text after a Reminder is a request.
   - A tap is not a message and never counts.
 - **The weeks.** Weeks of 7 days that start at the release time: two before it and four after it. The target is met when the average of the four weeks is at least 25% lower than the average of the two.
 - **The useful share.** The goal messages with the Outcome Label `useful`, divided by all goal messages that have a label. `unclear` messages are in the divisor, and the report shows their number.

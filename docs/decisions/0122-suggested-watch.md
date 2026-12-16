@@ -32,7 +32,7 @@ The current rules are in [Goals](../areas/goals.md#the-suggested-watch).
 The answer of the job never depends on the suggestion. A suggestion that fails a check is dropped in silence. Only an unexpected error writes a warning in the log.
 
 - The page is one that this job read with success. So a URL that only a page or the model names is not enough.
-- The name and the "when" line have no link and no Operator secret.
+- The name and the "when" line have no link, and no field has an Operator secret.
 - The Owner has no watch with the same page or the same name, also not one that ended or that they stopped (chosen in this record).
 - The dry run on the page works.
 
