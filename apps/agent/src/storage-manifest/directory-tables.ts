@@ -16,7 +16,7 @@ export const directoryTables: readonly StorageEntry[] = [
     scope: ownerColumn("owner_id"),
     content: noOwnerContent("An Owner id, a status code, and a time"),
     forget: keepBecause(
-      "The Directory routes messages to Owners. Forget-me for the account is out of scope of decision 0089"
+      "The Directory routes messages to Owners, so a Forget of picked items keeps the row. Forget-me for the account deletes it (Directory deleteRemovedOwner)"
     ),
     export: exportRows,
   }),
@@ -24,7 +24,7 @@ export const directoryTables: readonly StorageEntry[] = [
     scope: ownerColumn("owner_id"),
     content: noOwnerContent("A channel identity of the Owner and an Owner id"),
     forget: keepBecause(
-      "The Directory routes messages to Owners. Forget-me for the account is out of scope of decision 0089"
+      "The Directory routes messages to Owners, so a Forget of picked items keeps the row. Forget-me for the account deletes it (Directory deleteRemovedOwner)"
     ),
     export: exportRows,
   }),
@@ -66,9 +66,19 @@ export const directoryTables: readonly StorageEntry[] = [
     scope: ownerColumn("owner_id"),
     content: ownerContent("friend_label", "inviter_name"),
     forget: keepBecause(
-      "The Operator's record of who joined with which invite. A Forget of picked items has no id in these rows, and Forget-me for the account is out of scope of decision 0089"
+      "The Operator's record of who joined with which invite. A Forget of picked items has no id in these rows. Forget-me for the account deletes the invite of the Owner (Directory deleteRemovedOwner)"
     ),
     export: exportNone("An Operator record, with the hash of a used code"),
+  }),
+  tableEntry("directory", "owner_removals", {
+    scope: ownerColumn("owner_id"),
+    content: noOwnerContent(
+      "An Owner id, the times of the removal and the deletion, and the count and step code of failed attempts"
+    ),
+    forget: keepBecause(
+      "The state of a removal. Forget-me for the account deletes the row in its last step (Directory deleteRemovedOwner)"
+    ),
+    export: exportNone("Working state of a removal"),
   }),
   tableEntry("directory", "registration", {
     scope: globalBecause("One row that says if registration is open"),

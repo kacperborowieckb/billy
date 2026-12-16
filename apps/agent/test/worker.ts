@@ -26,7 +26,7 @@ import { toolHostTargetOf } from "../src/model-gateway/tool-host-rpc.ts";
 import { ToolPlacement } from "../src/model-gateway/tool-host.ts";
 import type { OwnerId } from "../src/owner-id.ts";
 import { PersonalAgent as LivePersonalAgent } from "../src/personal-agent/personal-agent.ts";
-import type { TurnServices } from "../src/personal-agent/personal-agent.ts";
+import type { TurnServices } from "../src/personal-agent/turn-services-type.ts";
 import { changing } from "../src/receipt/tool-change.ts";
 import { OperatorMetrics } from "../src/tracing/operator-metrics.ts";
 import { Redactor } from "../src/tracing/redactor.ts";

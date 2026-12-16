@@ -25,7 +25,7 @@ export const edgeRoutes = [
     path: "/operator/invites",
     access: "Operator token as Authorization: Bearer",
     purpose:
-      "Lists the invites: the invite id, the label of the friend, the state (waiting, joined, cancelled, or expired), the expiry, and the Owner Id of a friend who joined. It holds no code, no hash, and no text of an Owner.",
+      "Lists the invites: the invite id, the label of the friend, the state (waiting, joined, removed, cancelled, or expired), the expiry, and the Owner Id of a friend who joined. For a removed friend it gives the deletion date and, after a failed deletion, the count of failed attempts, the step, and the time. It holds no code, no hash, and no text of an Owner.",
   },
   {
     method: "POST",
@@ -33,6 +33,20 @@ export const edgeRoutes = [
     access: "Operator token as Authorization: Bearer",
     purpose:
       "Cancels one invite that nobody used (JSON body inviteId). An invite that a friend used answers 409 and stays as it is.",
+  },
+  {
+    method: "POST",
+    path: "/operator/invites/remove",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Removes the friend who joined with one invite (JSON body inviteId). It suspends the Owner, stops the Personal Agent, closes the device sockets, sends the friend one fixed text, and sets the deletion of all data for 30 days later. An Owner with no invite, such as the Operator, cannot be removed. After a failure, the same request goes on with what is left.",
+  },
+  {
+    method: "POST",
+    path: "/operator/invites/undo-removal",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Undoes the removal of one friend (JSON body inviteId) until the deletion starts. The Owner is active again with the same data and Devices. It sends no text.",
   },
   {
     method: "POST",

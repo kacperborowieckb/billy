@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import { runOpenForgetSteps } from "../forget/forget-steps.ts";
@@ -10,6 +11,7 @@ import {
   withdrawOpenCardsOf,
 } from "./job-cards-withdraw.ts";
 import { backgroundJobsStepName } from "./job-forget-step.ts";
+import { JobsNotDeleted } from "./jobs-not-deleted.ts";
 
 export const forgetEveryBackgroundJob = Effect.gen(
   function* forgetEveryBackgroundJobEffect() {
@@ -47,5 +49,20 @@ export const forgetEveryBackgroundJob = Effect.gen(
       yield* (yield* Schedules).rearmWithoutFailing;
     }
     return forgotten.jobIds;
+  }
+);
+
+export const deleteEveryBackgroundJob = Effect.gen(
+  function* deleteEveryBackgroundJobEffect() {
+    const { database } = yield* AgentStorage;
+    yield* forgetEveryBackgroundJob;
+    yield* runOpenForgetSteps();
+    const stillOpen = yield* database
+      .select({ forgetId: forgetRuns.forgetId })
+      .from(forgetRuns)
+      .where(eq(forgetRuns.step, backgroundJobsStepName));
+    if (stillOpen.length > 0) {
+      return yield* new JobsNotDeleted({ openSteps: stillOpen.length });
+    }
   }
 );

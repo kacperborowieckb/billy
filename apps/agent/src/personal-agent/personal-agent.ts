@@ -4,13 +4,12 @@ import type { DateTime } from "effect";
 import { Effect, Layer, ManagedRuntime, Option } from "effect";
 
 import { grantsFrame, revokeGrant } from "../approval/grant-views.ts";
-import type { Reviewer } from "../auto-review/reviewer.ts";
 import { BackgroundJobsPort } from "../background-job/background-jobs-port.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { appChannelName } from "../channels/app/mobile-channel.ts";
-import type { Channels } from "../channels/channels.ts";
+import { withSilentChannels } from "../channels/silent-channels.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
 import { scriptSandboxOf } from "../code-mode/script-sandbox.ts";
 import type {
@@ -21,17 +20,13 @@ import {
   ownerCostLimitStatus,
   setOwnerCostLimit,
 } from "../cost-limit/cost-limit-status.ts";
-import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
-import type { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import type { ApprovalAnswered, Event } from "../event.ts";
-import type { FileExtractor } from "../file/file-extractor.ts";
 import type { FileBucket } from "../file/file-objects.ts";
 import type { ReceivedFile } from "../file/received-file.ts";
-import { runOpenForgetSteps } from "../forget/forget-steps.ts";
+import { runOpenForgetStepsAtAlarm } from "../forget/forget-steps.ts";
 import type { ForgetStep } from "../forget/forget-steps.ts";
 import { mcpCatalogFor } from "../mcp/mcp-catalog-for-env.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
-import type { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import { operatorClientOf } from "../mcp/mcp-operator-clients.ts";
 import type { McpToolCopy } from "../mcp/mcp-tool-copy.ts";
 import { mcpToolDefinitionsOf } from "../mcp/mcp-tool-definitions.ts";
@@ -43,20 +38,14 @@ import {
 import type { McpConnectedCopy } from "../mcp/receive-mcp-copy.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import type { ModelGateway } from "../model-gateway/model-gateway.ts";
-import type { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
-import type { PageReader } from "../page-read/page-reader.ts";
 import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { progressFrame } from "../routine/routine-progress.ts";
 import { Schedules, thenRearm } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
-import type { OperatorMetrics } from "../tracing/operator-metrics.ts";
-import type { Redactor } from "../tracing/redactor.ts";
 import { retryNotBeforeAfterRetention } from "../tracing/trace-retention.ts";
 import { workerLogs } from "../tracing/worker-logs.ts";
-import type { WebSearch } from "../web-search/web-search.ts";
 import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
@@ -78,8 +67,13 @@ import { failedTurnsSince } from "./failed-turns.ts";
 import { showPickedLines } from "./line-selection-press.ts";
 import type { LineSelectionPress } from "./line-selection-press.ts";
 import { recordOutcomesDueAtAlarm } from "./outcome-records.ts";
+import { closeForEndedAccess, OwnerAccessPort } from "./owner-access-port.ts";
+import { ownerAccess } from "./owner-access.ts";
 import { personalAgentLayer } from "./personal-agent-layer.ts";
-import { acknowledgePressAtOnce } from "./press-acknowledgement.ts";
+import {
+  acknowledgePressAtOnce,
+  pressNotAcknowledged,
+} from "./press-acknowledgement.ts";
 import { receiveMessage } from "./receive-file-message.ts";
 import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
 import type { McpConnectionState } from "./storage-values.ts";
@@ -88,24 +82,11 @@ import {
   newestTraceSkeletons,
   traceSkeletonFor,
 } from "./trace-skeleton-read.ts";
+import type { TurnServices } from "./turn-services-type.ts";
 import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn, unshapedTools } from "./turn.ts";
 
-export type TurnServices = Layer.Layer<
-  | Channels
-  | FileExtractor
-  | McpHubPort
-  | ModelGateway
-  | OperatorMetrics
-  | Redactor
-  | Reviewer
-  | WebSearch
-  | PageReader,
-  unknown,
-  UsageLedger | DisplayTranscript | DeviceSockets
->;
-
-export type StoreConfirmation = "stored";
+export type StoreConfirmation = "stored" | "access_ended";
 
 export class PersonalAgent extends Agent<Env> {
   readonly ownerId = OwnerIdSchema.make(this.name);
@@ -170,24 +151,17 @@ export class PersonalAgent extends Agent<Env> {
     )
   );
 
+  private readonly access = ownerAccess(this.ctx.storage);
+
   private turnsRunning = 0;
   private readonly acknowledgedPresses = new Set<string>();
 
-  private async acknowledgePress(
-    event: Pick<
-      ApprovalAnswered,
-      "pressId" | "pendingApprovalId" | "channel" | "lineSelection"
-    >
-  ) {
+  private async acknowledgePress(event: ApprovalAnswered) {
     const acknowledged = await this.runtime.runPromise(
       acknowledgePressAtOnce(event).pipe(
         inChannel(event.channel),
         this.withTurnServices,
-        Effect.catchCause((cause) =>
-          Effect.logWarning("The press was not acknowledged", cause).pipe(
-            Effect.as(false)
-          )
-        )
+        Effect.catchCause(pressNotAcknowledged)
       )
     );
     if (acknowledged) {
@@ -214,12 +188,20 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   override async onConnect(connection: Connection, context: ConnectionContext) {
+    if (this.access.hasEnded()) {
+      closeForEndedAccess(connection);
+      return;
+    }
     await this.runtime.runPromise(
       openDeviceSocket(connection, context.request)
     );
   }
 
   override async onMessage(connection: Connection, message: WSMessage) {
+    if (this.access.hasEnded()) {
+      closeForEndedAccess(connection);
+      return;
+    }
     const frame = deviceFrameOf(connection, message);
     if (Option.isNone(frame)) {
       return;
@@ -239,7 +221,27 @@ export class PersonalAgent extends Agent<Env> {
     closeRevokedSockets((tag) => this.getConnections(tag), revoked);
   }
 
+  ownerAccess() {
+    return new OwnerAccessPort({
+      access: this.access,
+      connections: () => this.getConnections(),
+      backgroundJobs: () => this.backgroundJobs(),
+      startAgain: () => this.rearmSchedules().then(() => this.queueTurn()),
+      deleteStorage: () => this.destroy().then(() => this.ctx.storage.sync()),
+      abort: (reason) => this.ctx.abort(reason),
+    });
+  }
+
+  private async rearmSchedules(): Promise<void> {
+    await this.runtime.runPromise(
+      Schedules.pipe(Effect.flatMap((schedules) => schedules.rearm))
+    );
+  }
+
   async receive(event: Event, file?: ReceivedFile): Promise<StoreConfirmation> {
+    if (this.access.hasEnded()) {
+      return "access_ended";
+    }
     const isNewOwnerMessage = await this.runtime.runPromise(
       receiveMessage(this.ownerId, event, file)
     );
@@ -247,9 +249,7 @@ export class PersonalAgent extends Agent<Env> {
       this.ctx.waitUntil(this.acknowledgePress(event));
     }
     if (event._tag === "OwnerMessage") {
-      await this.runtime.runPromise(
-        Schedules.pipe(Effect.flatMap((schedules) => schedules.rearm))
-      );
+      await this.rearmSchedules();
     }
     const { dueBurstChannels } = await this.queueTurnWhenDue();
     if (
@@ -355,30 +355,22 @@ export class PersonalAgent extends Agent<Env> {
       run: (effect) =>
         this.runtime.runPromise(effect.pipe(thenRearm, this.withTurnServices)),
       behavior: this.behavior,
+      mayMessageOwner: () => !this.access.hasEnded(),
       waitUntil: (work) => this.ctx.waitUntil(work),
     });
   }
 
   async fireDueSchedules(): Promise<void> {
-    await this.runtime.runPromise(
+    if (this.access.hasEnded()) {
+      return;
+    }
+    this.traceRetentionRetryNotBefore = await this.runtime.runPromise(
       retryNotBeforeAfterRetention({
         days: this.behavior.traceRetentionDays,
         retryNotBefore: this.traceRetentionRetryNotBefore,
-      }).pipe(
-        Effect.flatMap((retryNotBefore) =>
-          Effect.sync(() => {
-            this.traceRetentionRetryNotBefore = retryNotBefore;
-          })
-        )
-      )
+      })
     );
-    await this.runtime.runPromise(
-      runOpenForgetSteps().pipe(
-        Effect.catchCause((cause) =>
-          Effect.logError("The open Forget steps did not run", cause)
-        )
-      )
-    );
+    await this.runtime.runPromise(runOpenForgetStepsAtAlarm);
     await this.runtime.runPromise(
       tendApprovals(this.ownerId, this.behavior).pipe(this.withTurnServices)
     );
@@ -399,7 +391,15 @@ export class PersonalAgent extends Agent<Env> {
 
   private readonly withTurnServices = <A, E, R>(
     effect: Effect.Effect<A, E, R>
-  ) => effect.pipe(Effect.provide(this.turnServices(this.env, this.ownerId)));
+  ) =>
+    Effect.suspend(() => {
+      const services = this.turnServices(this.env, this.ownerId);
+      return effect.pipe(
+        Effect.provide(
+          this.access.hasEnded() ? withSilentChannels(services) : services
+        )
+      );
+    });
 
   private async setAlarmAt(dueAt: Option.Option<DateTime.Utc>): Promise<void> {
     await moveSdkAlarm(dueAt, {
@@ -425,6 +425,9 @@ export class PersonalAgent extends Agent<Env> {
   }
 
   async runTurn(): Promise<void> {
+    if (this.access.hasEnded()) {
+      return;
+    }
     this.turnsRunning += 1;
     const { nextBurstIsDue } = await this.runtime
       .runPromise(

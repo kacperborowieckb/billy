@@ -127,3 +127,9 @@ export const runOpenForgetSteps = Effect.fnUntraced(
     }
   }
 );
+
+export const runOpenForgetStepsAtAlarm = runOpenForgetSteps().pipe(
+  Effect.catchCause((cause) =>
+    Effect.logError("The open Forget steps did not run", cause)
+  )
+);

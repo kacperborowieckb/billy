@@ -34,6 +34,23 @@ export interface LocalWorkerOptions {
   readonly secrets: LocalWorkerSecrets;
 }
 
+interface LocalDirectoryStatement {
+  readonly bind: (...values: readonly string[]) => LocalDirectoryStatement;
+  readonly all: () => Promise<{ readonly results: readonly unknown[] }>;
+  readonly run: () => Promise<unknown>;
+}
+
+export interface LocalBindings {
+  readonly DIRECTORY: {
+    readonly prepare: (sql: string) => LocalDirectoryStatement;
+  };
+  readonly FILES: {
+    readonly list: (options: { readonly prefix: string }) => Promise<{
+      readonly objects: readonly { readonly key: string }[];
+    }>;
+  };
+}
+
 const fakeAiWorkerName = "fake-ai";
 const fakeMetricsWorkerName = "fake-metrics";
 
@@ -117,7 +134,7 @@ const workerInputsOf = ({
   ];
 };
 
-export const startLocalWorker = (options: LocalWorkerOptions) =>
+export const startInspectableWorker = (options: LocalWorkerOptions) =>
   Effect.acquireRelease(
     Effect.promise(async () => {
       const harness = createTestHarness({
@@ -125,8 +142,19 @@ export const startLocalWorker = (options: LocalWorkerOptions) =>
         workers: workerInputsOf(options),
       });
       const { url } = await harness.listen();
-      await harness.getWorker().applyD1Migrations("DIRECTORY");
-      return { harness, url };
+      const worker = harness.getWorker();
+      await worker.applyD1Migrations("DIRECTORY");
+      return { harness, worker, url };
     }),
     ({ harness }) => Effect.promise(() => harness.close())
-  ).pipe(Effect.map(({ url }) => url));
+  );
+
+export type InspectableWorker = Effect.Success<
+  ReturnType<typeof startInspectableWorker>
+>["worker"];
+
+export const localBindingsOf = async (worker: InspectableWorker) =>
+  (await worker.getEnv()) as unknown as LocalBindings;
+
+export const startLocalWorker = (options: LocalWorkerOptions) =>
+  startInspectableWorker(options).pipe(Effect.map(({ url }) => url));

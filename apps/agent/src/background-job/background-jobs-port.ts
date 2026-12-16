@@ -3,9 +3,13 @@ import type { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { failBackgroundJob, tendBackgroundJobs } from "./job-end.ts";
-import { forgetEveryBackgroundJob } from "./job-forget.ts";
+import {
+  deleteEveryBackgroundJob,
+  forgetEveryBackgroundJob,
+} from "./job-forget.ts";
 import { keepGoingWaitOf } from "./job-limits.ts";
 import { ownerWaitOf } from "./job-owner-wait.ts";
+import { stopEveryBackgroundJob } from "./job-stop.ts";
 import { openJobTurn } from "./job-turn.ts";
 
 type PortEffect =
@@ -14,6 +18,8 @@ type PortEffect =
   | ReturnType<typeof ownerWaitOf>
   | ReturnType<typeof keepGoingWaitOf>
   | ReturnType<typeof tendBackgroundJobs>
+  | ReturnType<typeof stopEveryBackgroundJob>
+  | typeof deleteEveryBackgroundJob
   | typeof forgetEveryBackgroundJob;
 
 export type RunInAgent = <Value, Failure>(
@@ -23,6 +29,7 @@ export type RunInAgent = <Value, Failure>(
 export interface PortHost {
   readonly run: RunInAgent;
   readonly behavior: BehaviorConfig;
+  readonly mayMessageOwner: () => boolean;
   readonly waitUntil: (work: Promise<unknown>) => void;
 }
 
@@ -65,8 +72,18 @@ export class BackgroundJobsPort extends RpcTarget {
     return this.host.run(forgetEveryBackgroundJob);
   }
 
-  tend() {
-    return this.host.run(tendBackgroundJobs(this.host.behavior));
+  stopEveryJob() {
+    return this.host.run(stopEveryBackgroundJob());
+  }
+
+  deleteEveryJob() {
+    return this.host.run(deleteEveryBackgroundJob);
+  }
+
+  async tend() {
+    if (this.host.mayMessageOwner()) {
+      await this.host.run(tendBackgroundJobs(this.host.behavior));
+    }
   }
 
   private tendSoon() {

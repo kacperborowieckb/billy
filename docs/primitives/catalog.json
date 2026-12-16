@@ -41,14 +41,16 @@
         "It also serves the Owner proof token route (/app/owner-proof-token): it checks the device secret like the socket route and signs a token with OWNER_PROOF_TOKEN_KEY for the Device and one Owner proof page, valid for 2 minutes.",
         "The Owner proof pages (/mcp/connect and /app/connect) take a Telegram login or an app Owner proof token, never both, through one Owner proof check (owner-proof.ts); a token is refused when it is expired, signed for another Device or page, or of a Device that is no longer in the Directory, and the page uses up the token like a login.",
         "It serves device management (device-management.ts, your-devices-page.ts, operator-device-routes.ts): the app lists the Devices of its own Owner and revokes one with its device secret, the Your devices page (/app/your-devices) revokes one Device for each Owner proof, and the Operator lists and revokes Devices; each revoke deletes the Device only for its own Owner and asks the Personal Agent to close the sockets of that Device. forgetDevicesAndCloseSockets runs Directory.forgetDevices and closes every device socket of the Owner.",
-        "It serves invites (operator-invite-routes.ts, telegram-invite.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message."
+        "It serves invites (operator-invite-routes.ts, telegram-invite.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message.",
+        "It serves the removal of a friend (operator-removal-routes.ts): the Operator ends the access of an Owner who joined with an invite and undoes it, and the hourly scheduled handler deletes the data of each Owner whose 30 days are over, in steps that can run again (owner-removal/, decision 0117)."
       ],
       "roots": [
         "apps/agent/src/index.ts",
         "apps/agent/src/edge",
         "apps/agent/wrangler.jsonc",
         "apps/agent/drizzle.directory.config.ts",
-        "apps/agent/drizzle.personal-agent.config.ts"
+        "apps/agent/drizzle.personal-agent.config.ts",
+        "apps/agent/src/owner-removal"
       ],
       "docs": [
         "docs/decisions/0001-repository-foundation.md",
@@ -66,7 +68,8 @@
         "docs/decisions/0106-file-intake.md",
         "docs/areas/routines.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -81,7 +84,8 @@
         "For an Owner proof, one batch adds a pairing code only for an active Owner whose Telegram login proof hash is not in used_owner_proofs, and records that hash, so one login gives at most one code.",
         "It pairs a Device only with a stored, unexpired code of an active Owner.",
         "It finds the Owner of a Channel Identity in the primary database for the Owner proof check.",
-        "It holds the invites with the hash of each code: it adds, lists, and cancels an invite, finds a usable one, and joins a friend in one batch that adds the Owner and the Channel Identity and uses the invite, so one invite adds at most one Owner (invite-directory.ts)."
+        "It holds the invites with the hash of each code: it adds, lists, and cancels an invite, finds a usable one, and joins a friend in one batch that adds the Owner and the Channel Identity and uses the invite, so one invite adds at most one Owner (invite-directory.ts).",
+        "It holds the removals of friends: it suspends and restores an Owner who joined with an invite, claims the one Telegram text, gives the removals that are due, records a failed deletion, and deletes the rows of the Owner at the end (removal-directory.ts)."
       ],
       "roots": ["apps/agent/src/directory"],
       "docs": [
@@ -92,7 +96,8 @@
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/areas/conversation-and-turns.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/areas/mobile-channel.md"
+        "docs/areas/mobile-channel.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -232,7 +237,8 @@
         "It accepts the device socket that the Edge forwards (hibernating WebSockets of the Agents SDK): it tags the socket with its Device, sends no SDK protocol message, keeps the socket read-only for SDK state, and answers the frames of the device socket contract.",
         "It answers the frames of the device socket: SendText becomes an OwnerMessage Event of the Channel app with the client message id as its channelUpdateId and its repliedToChannelMessageId as the replied-to id of the Event, the read frames answer with a Page of the Display transcript, and ReadDocument answers with the Document (file name and text) or NoDocument.",
         "closeRevokedDeviceSockets sends DeviceRevoked to each open socket of the revoked Devices (or of every Device for Forget) and closes it with code 4403. The show_devices tool (call class Read) asks code to send a Your devices Owner proof link after a confirmed outcome (devices_button_requests); no tool revokes a Device.",
-        "receiveEvent stores each new Owner message of any Channel in the Display transcript in the transaction of its Inbox Event, and recordSend marks each item of a Delivery with the Event id of its Turn."
+        "receiveEvent stores each new Owner message of any Channel in the Display transcript in the transaction of its Inbox Event, and recordSend marks each item of a Delivery with the Event id of its Turn.",
+        "ownerAccess ends and restores the access of a removed Owner: the stop mark in its storage ends Turns, Schedules, job messages, and Device sockets and makes the Channels silent, and deleteOwnerData deletes the Workflow instances of the jobs and destroys the object (owner-access-port.ts, decision 0117)."
       ],
       "roots": [
         "apps/agent/src/personal-agent",
@@ -265,7 +271,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0115-core-and-deferred-tools.md"
+        "docs/decisions/0115-core-and-deferred-tools.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -385,7 +392,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -1101,7 +1109,8 @@
         "A single Choice whose actions are all quick shows only its button; a single other one adds a row with Reject and Details; several Choices that are not all quick add Details.",
         "The app adapter stores an Owner proof link as a BillyOwnerProofLink item (label and edge path) and shows Owner proof links, so an app Turn offers connect_phone; the Telegram adapter records its confirmed Owner proof links as the same item kind.",
         "A Channel contract test suite runs every function of the Channel interface on the Telegram adapter and the app adapter; its table is typed by the keys of the interface, so a new function needs a contract that both adapters pass.",
-        "The app upload (channels/app/app-upload) turns upload metadata and bytes into an app Owner message and a ReceivedFile."
+        "The app upload (channels/app/app-upload) turns upload metadata and bytes into an app Owner message and a ReceivedFile.",
+        "withSilentChannels replaces each adapter with one that sends nothing, for an Owner whose access ended."
       ],
       "roots": ["apps/agent/src/channels"],
       "docs": [
@@ -1114,7 +1123,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/decisions/0106-file-intake.md"
+        "docs/decisions/0106-file-intake.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -1194,7 +1204,8 @@
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer.",
         "device show pairs a Device on a running Instance and prints the newest page of the Display transcript with no new Owner text; with --press, --details, or --approve it first presses a message button, shows the Approval details, or approves the newest card.",
         "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device.",
-        "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes."
+        "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes.",
+        "invite remove asks for confirmation with the name of the friend and the deletion date and ends their access, and invite undo-removal gives it back (decision 0117); invite removal-flow proves the removal, the undo, and the deletion with a moved clock and a check of each store."
       ],
       "roots": ["apps/agent/control"],
       "docs": [
@@ -1210,7 +1221,8 @@
         "docs/areas/schedules-and-proactivity.md",
         "docs/decisions/0092-mobile-channel.md",
         "docs/areas/mobile-channel.md",
-        "docs/areas/routines.md"
+        "docs/areas/routines.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {
@@ -1483,7 +1495,8 @@
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
         "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a job when maxRunningBackgroundJobs (3) jobs of the Owner run, parked jobs included.",
-        "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time."
+        "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
+        "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."
       ],
       "roots": ["apps/agent/src/background-job"],
       "docs": [
@@ -1492,7 +1505,8 @@
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0117-removal-and-forget-me-for-the-account.md"
       ]
     },
     {

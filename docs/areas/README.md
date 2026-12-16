@@ -21,7 +21,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
 | The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |
-| Invites: how the Operator adds a friend as a new Owner | [invites.md](invites.md) |
+| Invites: how the Operator adds a friend as a new Owner, removes them, and deletes their data | [invites.md](invites.md) |
 | The Mobile Channel: Pairing, Devices, the device socket | [mobile-channel.md](mobile-channel.md) |
 
 The [decision records](../decisions/README.md) that stay live hold choices of stack, stores, and process. Archived records in [../decisions/archive](../decisions/archive/) keep the full history and reasons. Read them only for a reason that an area doc does not give.

@@ -4,10 +4,14 @@ import {
   AddInviteResponseSchema,
   CancelledInviteSchema,
   InviteListSchema,
+  RemovedFriendSchema,
+  RestoredFriendSchema,
 } from "../src/edge/operator-contract.ts";
 import type {
   AddInviteResponse,
   InviteList,
+  RemovedFriend,
+  RestoredFriend,
 } from "../src/edge/operator-contract.ts";
 import { operatorGet, operatorPost } from "./operator-request.ts";
 
@@ -81,6 +85,34 @@ export const cancelInvite = Effect.fnUntraced(function* cancelInvite(
   );
 });
 
+export const removeFriend = Effect.fnUntraced(function* removeFriend(
+  instance: OperatorInstance,
+  inviteId: string
+) {
+  const response = yield* operatorPost({
+    ...instance,
+    path: "/operator/invites/remove",
+    body: { inviteId },
+  });
+  return Schema.decodeUnknownSync(Schema.fromJsonString(RemovedFriendSchema))(
+    yield* bodyOrRefusal(response)
+  );
+});
+
+export const undoRemoval = Effect.fnUntraced(function* undoRemoval(
+  instance: OperatorInstance,
+  inviteId: string
+) {
+  const response = yield* operatorPost({
+    ...instance,
+    path: "/operator/invites/undo-removal",
+    body: { inviteId },
+  });
+  return Schema.decodeUnknownSync(Schema.fromJsonString(RestoredFriendSchema))(
+    yield* bodyOrRefusal(response)
+  );
+});
+
 export const renderAddedInvite = ({
   inviteId,
   friendLabel,
@@ -93,12 +125,54 @@ export const renderAddedInvite = ({
     `Works once, until ${expiresAt}`,
   ].join("\n");
 
+type ListedInvite = InviteList["invites"][number];
+
+const renderRemoval = ({
+  deleteAt,
+  failedAttempts,
+  lastFailedStep,
+  lastFailedAt,
+}: NonNullable<ListedInvite["removal"]>) =>
+  [
+    `  data deleted on ${deleteAt}`,
+    failedAttempts === 0
+      ? ""
+      : `  deletion failed (attempts: ${failedAttempts}, last step: ${lastFailedStep}, last time: ${lastFailedAt}), the next run tries again`,
+  ].join("");
+
+const renderInvite = ({
+  inviteId,
+  friendLabel,
+  state,
+  expiresAt,
+  ownerId,
+  removal,
+}: ListedInvite) =>
+  [
+    `${inviteId}  ${friendLabel}  ${state}`,
+    ownerId === null ? "" : ` as Owner ${ownerId}`,
+    removal === null ? `  expires ${expiresAt}` : renderRemoval(removal),
+  ].join("");
+
 export const renderInviteList = ({ invites }: InviteList) =>
-  invites.length === 0
-    ? "No invites."
-    : invites
-        .map(
-          ({ inviteId, friendLabel, state, expiresAt, ownerId }) =>
-            `${inviteId}  ${friendLabel}  ${state}${ownerId === null ? "" : ` as Owner ${ownerId}`}  expires ${expiresAt}`
-        )
-        .join("\n");
+  invites.length === 0 ? "No invites." : invites.map(renderInvite).join("\n");
+
+const removalTextLines = {
+  sent: "Telegram text: sent.",
+  not_sent: "Telegram text: not sent. Tell the friend yourself.",
+  sent_before: "Telegram text: not sent again, this removal already sent it.",
+} as const satisfies Record<RemovedFriend["removalText"], string>;
+
+export const renderRemovedFriend = ({
+  friendLabel,
+  deleteAt,
+  removalText,
+}: RemovedFriend) =>
+  [
+    `Removed ${friendLabel}. Their data is deleted on ${deleteAt}.`,
+    removalTextLines[removalText],
+    "Undo before that date: invite undo-removal",
+  ].join("\n");
+
+export const renderRestoredFriend = ({ friendLabel }: RestoredFriend) =>
+  `${friendLabel} has the same data and access again.`;

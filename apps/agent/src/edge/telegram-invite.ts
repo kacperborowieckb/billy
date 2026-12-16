@@ -16,22 +16,14 @@ import { answerPress } from "../channels/telegram/telegram-approval-answer.ts";
 import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
 import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import { sendPart } from "../channels/telegram/telegram-send.ts";
-import type {
-  TelegramConfig,
-  TelegramPart,
-} from "../channels/telegram/telegram-send.ts";
+import type { TelegramPart } from "../channels/telegram/telegram-send.ts";
 import { Directory } from "../directory/directory.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 import { isOverLimit } from "./client-limits.ts";
 import { recordRefusal } from "./refusal-metric.ts";
-
-const telegramConfigOf = (env: Env): TelegramConfig => ({
-  apiUrl: env.TELEGRAM_API_URL,
-  botToken: env.TELEGRAM_BOT_TOKEN,
-  edgeUrl: env.EDGE_PUBLIC_URL,
-});
+import { telegramConfigOf } from "./telegram-config.ts";
 
 const sendFixedText = Effect.fnUntraced(function* sendFixedText(
   env: Env,

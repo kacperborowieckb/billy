@@ -4,7 +4,13 @@ import { Effect, Option } from "effect";
 import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { ChannelIdentity } from "./channel-identity.ts";
-import { channelIdentities, invites, owners } from "./directory-schema.ts";
+import type { DeletionStep } from "./deletion-steps.ts";
+import {
+  channelIdentities,
+  invites,
+  ownerRemovals,
+  owners,
+} from "./directory-schema.ts";
 import { openDatabase, runBatch, unavailable } from "./directory-session.ts";
 import { inviteStateAt } from "./invite-state.ts";
 import type { InviteState } from "./invite-state.ts";
@@ -18,12 +24,21 @@ export interface NewInvite {
   readonly expiresAt: string;
 }
 
+export interface ListedRemoval {
+  readonly deleteAt: string;
+  readonly deletionStartedAt: string | null;
+  readonly failedAttempts: number;
+  readonly lastFailedStep: DeletionStep | null;
+  readonly lastFailedAt: string | null;
+}
+
 export interface ListedInvite {
   readonly inviteId: string;
   readonly friendLabel: string;
   readonly state: InviteState;
   readonly expiresAt: string;
   readonly ownerId: OwnerId | null;
+  readonly removal: ListedRemoval | null;
 }
 
 export interface InviteJoin {
@@ -153,13 +168,22 @@ export const inviteDirectory = (database: D1Database) => {
         expiresAt: invites.expiresAt,
         ownerId: invites.ownerId,
         cancelledAt: invites.cancelledAt,
+        removedAt: ownerRemovals.removedAt,
+        removal: {
+          deleteAt: ownerRemovals.deleteAt,
+          deletionStartedAt: ownerRemovals.deletionStartedAt,
+          failedAttempts: ownerRemovals.failedAttempts,
+          lastFailedStep: ownerRemovals.lastFailedStep,
+          lastFailedAt: ownerRemovals.lastFailedAt,
+        },
       })
       .from(invites)
+      .leftJoin(ownerRemovals, eq(ownerRemovals.ownerId, invites.ownerId))
       .orderBy(asc(invites.createdAt), asc(invites.inviteId))
       .pipe(Effect.mapError(unavailable));
-    return rows.map(({ cancelledAt, ...invite }): ListedInvite => ({
+    return rows.map(({ cancelledAt, removedAt, ...invite }): ListedInvite => ({
       ...invite,
-      state: inviteStateAt({ ...invite, cancelledAt }, now),
+      state: inviteStateAt({ ...invite, cancelledAt, removedAt }, now),
     }));
   });
 
