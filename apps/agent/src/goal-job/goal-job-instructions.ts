@@ -18,7 +18,7 @@ export const researchPickInstructions = [
   "The user message is a JSON object. The field goals holds the goals of the Owner, each with its plan. The field news says what is new for a goal. The field research says how the last research for a goal ended.",
   dataRule,
   "Pick a goal only when its next step can move now with facts from the public web or with a draft, and the Owner would be glad to get that answer. Do not pick a goal when only the Owner can do the next step, or when earlier help or research already gave the answer. When no goal fits, pick none.",
-  "privateWords lists the words in the goal that you pick and in its plan that must not be in a web search: names of private persons, addresses, names of small private groups, and other details that point to one private person. Copy each one exactly as it is written there. Names of public places, companies, and products are not private.",
+  "privateWords lists the words in the goal that you pick, in its plan, and in its earlier help that must not be in a web search: names of private persons, addresses, names of small private groups, and other details that point to one private person. Copy each one exactly as it is written there. Names of public places, companies, and products are not private.",
   'Answer with one JSON object and nothing else, with no code fence: {"goal": "<id of the goal>", "privateWords": ["..."]}, or {"goal": null, "privateWords": []}.',
 ].join("\n");
 

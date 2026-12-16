@@ -14,7 +14,7 @@ import { holdsPrivateText } from "./private-query-words.ts";
 import type { KnownPrivateText } from "./private-query-words.ts";
 
 export const privateQueryRefusal =
-  "Code did not send this query, because it holds an email address, a phone number, or private words of the goal. Search again with general words only.";
+  "Code did not send this query, because it holds an email address, a phone number, or private words from the request. Search again with general words only.";
 
 export const callNotInJobRefusal =
   "This job can only search the web, read pages, and write an answer. Code refused this call.";

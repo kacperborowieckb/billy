@@ -91,13 +91,15 @@ const endedIn = (turn: Pick<OpenGoalJobTurn, "onMessageWaits">): JobTurnEnd => {
   return { _tag: "Ended" };
 };
 
-const triesTheWeb = (messages: readonly ModelMessage[]) =>
+const usedTheWeb = (messages: readonly ModelMessage[]) =>
   messages.some(
     (message) =>
       message.role === "tool" &&
       message.content.some(
         (part) =>
-          part.type === "tool-result" && part.toolName !== finishGoalJobToolName
+          part.type === "tool-result" &&
+          part.toolName !== finishGoalJobToolName &&
+          part.output.type !== "error-text"
       )
   );
 
@@ -253,7 +255,7 @@ const endGoalJob = Effect.fnUntraced(function* endGoalJob(
     lookEventId: job.startEventId,
     timeZone: work.timeZone,
     trust,
-    triedTheWeb: triesTheWeb(turn.earlier),
+    usedTheWeb: usedTheWeb(turn.earlier),
   });
   if (ending._tag === "Refused") {
     return yield* continueGoalJob(turn, run, { call, reason: ending.reason });

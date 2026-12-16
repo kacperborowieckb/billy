@@ -373,6 +373,32 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
     );
   });
 
+  it("is refused a query with a private word of the earlier help", async () => {
+    const userId = 1_018_017;
+    const ownerId = await ownerWithGoal(userId);
+    await runsJob(ownerId, [
+      finishes({ sources: [] }, "ask anna kowalska for her plan"),
+    ]);
+    await brief(ownerId);
+    await taps(userId, ownerId, { label: "Show me" });
+    await daysPass(ownerId, 1);
+    await changesGoal(ownerId);
+
+    await runsJob(
+      ownerId,
+      [
+        searches("plan of anna kowalska"),
+        finishes({ sources: [] }, "a plan for the first week"),
+      ],
+      { privateWords: ["anna kowalska"], firstOfGoal: false, slot: "second" }
+    );
+
+    expect(await jobsOf(ownerId)).toHaveLength(2);
+    expect(fakeWebSearch.queries).toEqual([]);
+    expect(jobPrompt()).toContain(privateQueryRefusal);
+    expect(await helpsOf(ownerId)).toHaveLength(2);
+  });
+
   it("is an answer with sources that the job found", async () => {
     const ownerId = await ownerWithGoal(1_018_013);
     await runsJob(ownerId, [

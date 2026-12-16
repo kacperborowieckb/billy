@@ -120,11 +120,11 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 ### The start
 
-- **A Quiet Look picks the goal.** Before its usual calls, a look makes one small call with the Model Task `quiet_look`. It picks at most one goal whose next step can move with facts from the web or with a draft, and names the private words of that goal.
+- **A Quiet Look picks the goal.** Before its usual calls, a look makes one small call with the Model Task `quiet_look`. It picks at most one goal whose next step can move with facts from the web or with a draft, and names the private words of that goal and of its earlier help.
 - **No call when no job can start.** The call runs only when no job started today, the [Self-started Budget](schedules-and-proactivity.md#budgets) has the full `goalJobCostCapUsd` (0.15 USD) left, and an active goal has news that code or the Owner wrote. A goal with `untrusted` notes, with `webSearch` `refused` or `asked`, with help that waits for the Owner, or in its quiet week gets no job.
 - **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) and starts no job.
 - **Once a day.** The look ends as `job_started`. A failed or stopped job counts. A look that starts a job does no other work.
-- **The end of the goal.** A pause, an end, and a Forget of the plan stop its running job in the same transaction.
+- **The end of the goal.** A pause, an end, and a Forget of the plan stop its running job in the same transaction. A change of the goal text or of "done when" stops it too, because the answer would be for the old goal.
 
 ### What it can do
 
@@ -142,10 +142,10 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 ### The result
 
-- `finish_goal_job` has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search and no page of this job gave. After a search, a result needs a source.
+- `finish_goal_job` has the outcome `result` or `nothing_useful`. A result has one sentence for the Brief, the full answer, and at most 3 sources. Code refuses a URL that no search and no page of this job gave. After a search or a page read that ran, also one that found nothing, a result needs a source.
 - **In the Brief.** The result is a [Goal Help](#goal-help) of the kind `result` and waits for the next Brief. It is never its own message.
 - **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
-- **The note in the plan** (`research_note`): `nothing_useful`, `retry` after a first failure, and `failed` after a second one. `retry` is news for a look on a later day. A result, and a change of the goal or of `nextStep`, clear the note. `goal_plan` with op `list` gives it.
+- **The note in the plan** (`research_note`): `nothing_useful`, `retry` after a first failure, and `failed` after a second one. `retry` is news for a look on a later day when a job can start, so a look with no money for a job does not use it up. A result, and a change of the goal or of `nextStep`, clear the note. `goal_plan` with op `list` gives it.
 
 ## The cost
 

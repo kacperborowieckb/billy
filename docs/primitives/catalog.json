@@ -1712,7 +1712,7 @@
         "openGoalJobTurn opens each Job Turn of a job with the origin goal_plan on the Workflow of the background-job primitive; job-by-origin.ts picks between it and openJobTurn.",
         "goal-job-money.ts keeps the job within goalJobCostCapUsd: it gives the output limit of the next call and the size of the next read, and always leaves the money for the answer.",
         "goal-job-tools.ts gives the job search_web, read_page, and finish_goal_job, and code refuses each other call with no card.",
-        "private-query-words.ts refuses a query with an email address, a phone number, or private words of the goal.",
+        "private-query-words.ts refuses a query with an email address, a phone number, or private words of the goal or of its earlier help.",
         "The end of a job is a Goal Help for the Brief, a research note in the plan, or a quiet failure with one more try on another day.",
         "stopGoalJobsOf and forgetGoalJobs stop and forget the jobs of a plan in the transaction of the change."
       ],
