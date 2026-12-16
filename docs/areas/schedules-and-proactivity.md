@@ -204,7 +204,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - `settings` with op `time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
 - A second time zone change creates no second Brief. A cancelled Brief is not created again.
 - The Owner moves, changes, and cancels the Brief with the Schedule tools.
-- **Goals.** Code adds a line with a Stop button for each new Goal Plan, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons.
+- **Goals.** Code adds a line with a Stop button for each new Goal Plan, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons. One kind is the question to start a [suggested watch](goals.md#the-suggested-watch).
 - The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
 - **Expired Approvals.** Only the Run block of the Brief lists the cards that expired with no answer in its period: each kind of Pending Approval, Proposals and Server Questions included, but no Check-in card.
   - An entry is the line of the Summary open items: id, tool, and local expiry time. It holds no summary, input, or service text, so it adds no Untrusted Content.
@@ -239,7 +239,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
   2. `muted`: a `ProactiveMuteChanged` entry with the change `muted`.
   3. `replied`: else.
 - Accepted silence records the Outcome in the transaction of the silence.
-- A tap on a Proposal of a Proactive Message also records an Outcome, and an Approve can change `replied` to `acted` ([proposals.md](proposals.md)). A tap under a Goal Help does the same: Show me and Yes are `acted`, and Not now and No are `replied`.
+- A tap on a Proposal of a Proactive Message also records an Outcome, and an Approve can change `replied` to `acted` ([proposals.md](proposals.md)). A tap under a Goal Help does the same: Show me, Yes, and Start are `acted`, and Not now and No are `replied`.
 - **`ignored`.** The alarm is armed one millisecond after the earliest window end of a sent message with no Outcome and no connected message. When the alarm runs, code records `ignored` for each such message whose window ended, before the due Schedules fire, with no model call.
 - **Once.** An update that needs `outcome IS NULL` (or an Outcome that the rule replaces) and the `ProactiveMessageOutcome` Journal Entry are in one transaction. So a second alarm run, a recovery, or a repeat writes nothing.
 - **Recovery.** Code settles a connected Event that left the Inbox with no Outcome at the start of each Turn run and when the alarm runs. While one exists, the alarm stays armed: at once when the Event left the Inbox, and one minute ahead while it is pending.

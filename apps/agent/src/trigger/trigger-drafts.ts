@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
@@ -35,6 +35,7 @@ export interface ProposedTrigger {
   readonly dryRunMatches: readonly TriggerMatch[];
   readonly endsAt: string;
   readonly fireAction: FireAction | undefined;
+  readonly goalPlanId?: string;
 }
 
 export type ProposedVersion = Pick<
@@ -75,20 +76,26 @@ const versionIs = (triggerId: string, version: number) =>
     eq(triggerVersions.version, version)
   );
 
+export const deleteTriggerRows = (
+  database: Database,
+  triggerIds: readonly string[]
+) =>
+  Effect.all(
+    [
+      triggerFires,
+      triggerFireKeys,
+      triggerNotices,
+      triggerVersions,
+      triggers,
+    ].map((table) =>
+      database.delete(table).where(inArray(table.triggerId, [...triggerIds]))
+    ),
+    { discard: true }
+  );
+
 export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
   const deleteRows = (triggerIds: readonly string[]) =>
-    Effect.all(
-      [
-        triggerFires,
-        triggerFireKeys,
-        triggerNotices,
-        triggerVersions,
-        triggers,
-      ].map((table) =>
-        database.delete(table).where(inArray(table.triggerId, [...triggerIds]))
-      ),
-      { discard: true }
-    );
+    deleteTriggerRows(database, triggerIds);
 
   const dropProposedBefore = Effect.fnUntraced(function* dropProposedBefore(
     createdBefore: string
@@ -99,6 +106,7 @@ export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
       .where(
         and(
           eq(triggers.state, "proposed"),
+          isNull(triggers.goalPlanId),
           lt(triggers.createdAt, createdBefore)
         )
       );
@@ -156,6 +164,7 @@ export const makeTriggerDrafts = (database: Database, ownerId: OwnerId) => {
           trustLevel: proposed.trustLevel,
           sourceEventId: proposed.sourceEventId,
           createdAt,
+          goalPlanId: proposed.goalPlanId ?? null,
           ...watchedColumnsOf(sources),
         });
         yield* insertVersion(proposed, 1, createdAt);

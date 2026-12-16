@@ -15,9 +15,9 @@ export const triggerTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "triggers", {
     scope: ownerColumn("owner_id"),
     content: noOwnerContent(
-      "State, version, Trust Level, ids of the watched Trackers, counters, and times"
+      "State, version, Trust Level, ids of the watched Trackers and of the Goal Plan that the watch came from, counters, and times"
     ),
-    forget: deleteRows("trigger_id", "watched_tracker_ids"),
+    forget: deleteRows("trigger_id", "watched_tracker_ids", "goal_plan_id"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "trigger_versions", {

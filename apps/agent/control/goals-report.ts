@@ -144,7 +144,7 @@ export const renderGoalsReport = (
       ? `  ${goalMessages.sent} sent, no label yet`
       : `  ${goalMessages.sent} sent, ${goalMessages.usefulPercent}% useful: ${goalMessages.useful} useful, ${goalMessages.notUseful} not useful, ${goalMessages.unclear} unclear, ${goalMessages.notLabelled} with no label yet`,
     "Goal Help in Briefs (not in the share above):",
-    `  ${helpInBriefs.results} results, ${helpInBriefs.questions} questions, and ${helpInBriefs.webSearchQuestions} Web Search questions in ${helpInBriefs.briefs} Briefs: ${helpInBriefs.accepted} accepted, ${helpInBriefs.declined} declined, ${helpInBriefs.notAnswered} with no tap`,
+    `  ${helpInBriefs.results} results, ${helpInBriefs.questions} questions, ${helpInBriefs.webSearchQuestions} Web Search questions, and ${helpInBriefs.suggestedWatches} suggested watches in ${helpInBriefs.briefs} Briefs: ${helpInBriefs.accepted} accepted, ${helpInBriefs.declined} declined, ${helpInBriefs.notAnswered} with no tap`,
     `Cost of the work that Billy starts, ${cost.days} days:`,
     ...cost.byWork.map(({ work, ...workCost }) =>
       renderCost(workNames[work], workCost)

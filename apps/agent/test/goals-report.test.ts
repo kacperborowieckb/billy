@@ -95,7 +95,8 @@ describe("the goals report Operator route", () => {
       results: 1,
       questions: 1,
       webSearchQuestions: 1,
-      accepted: 1,
+      suggestedWatches: 1,
+      accepted: 2,
       declined: 1,
       notAnswered: 1,
     });

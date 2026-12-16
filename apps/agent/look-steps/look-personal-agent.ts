@@ -11,12 +11,16 @@ import {
 import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
 import type { QuietLookResult } from "../src/quiet-look/quiet-look-values.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
+import type { TriggerState } from "../src/trigger/trigger-values.ts";
 import { daysLaterStatements } from "./days-later.ts";
+import type { WatchHourReport } from "./look-contract.ts";
 import { lookCatalogFor } from "./look-mcp-hub.ts";
-import { lookPageReader } from "./look-page-reader.ts";
+import { lookPageReader, pageReads, showPlaces } from "./look-page-reader.ts";
 
 const controlEventId = "look-step";
 const pollMillis = 50;
+
+const isoTime = "%Y-%m-%dT%H:%M:%fZ";
 
 const dueLook = Effect.gen(function* dueLookEffect() {
   yield* ownerZone;
@@ -56,6 +60,36 @@ export class LookPersonalAgent extends PersonalAgent {
       usageRows: this.lookUsageRows() - usageBefore,
       goalJob: this.goalJobs().slice(jobsBefore).at(-1) ?? null,
     };
+  }
+
+  async watchHour(places: number): Promise<WatchHourReport> {
+    showPlaces(places);
+    const readsBefore = pageReads();
+    this.ctx.storage.sql.exec(
+      `UPDATE triggers SET next_poll_at = strftime('${isoTime}', next_poll_at, '-65 minutes')`
+    );
+    await this.fireDueSchedules();
+    while (this.dueWatches() > 0) {
+      // oxlint-disable-next-line no-await-in-loop
+      await scheduler.wait(pollMillis);
+    }
+    return {
+      watches: this.ctx.storage.sql
+        .exec<{ label: string; state: TriggerState }>(
+          "SELECT v.label, t.state FROM triggers t JOIN trigger_versions v ON v.trigger_id = t.trigger_id AND v.version = t.version ORDER BY t.rowid"
+        )
+        .toArray(),
+      readsBefore,
+      readsAfter: pageReads(),
+    };
+  }
+
+  private dueWatches() {
+    return this.ctx.storage.sql
+      .exec(
+        `SELECT trigger_id FROM triggers WHERE state = 'active' AND next_poll_at <= strftime('${isoTime}', 'now')`
+      )
+      .toArray().length;
   }
 
   private stillRuns(scheduleId: string) {

@@ -6,6 +6,8 @@ import {
   helpNotNowOfferOf,
   helpYesOfferOf,
   showHelpOfferOf,
+  startSuggestedWatchOfferOf,
+  watchDetailsOfferOf,
 } from "../channels/undo-offer.ts";
 import type { UndoOffer } from "../channels/undo-offer.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
@@ -35,6 +37,13 @@ const offersOf = (
     }
     case "web_search": {
       return [helpYesOfferOf(helpId, goal), helpNoOfferOf(helpId, goal)];
+    }
+    case "watch": {
+      return [
+        startSuggestedWatchOfferOf(helpId, goal),
+        watchDetailsOfferOf(helpId, goal),
+        helpNoOfferOf(helpId, goal),
+      ];
     }
     case "plan_paused": {
       return [];
@@ -72,6 +81,8 @@ const buttonsOf: Readonly<Record<GoalHelpKind, string>> = {
   question: "The buttons are Yes and Not now.",
   web_search:
     "The buttons are Yes and No. The answer is about web searches for this goal only.",
+  watch:
+    "It suggests a watch over a web page. The buttons are Start, which starts the watch, Details, which shows the page and the last day, and No. Nothing is watched before the tap on Start. When the Owner says yes in words, ask the Owner to tap Start.",
   plan_paused: "Code paused this Goal Plan. It has no button.",
 };
 

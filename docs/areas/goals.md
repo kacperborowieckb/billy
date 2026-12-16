@@ -1,6 +1,6 @@
 # Goals
 
-The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job. The code is in `apps/agent/src/goal-plan`, `apps/agent/src/quiet-look`, and `apps/agent/src/goal-job`.
+The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job, and [decision 0122](../decisions/0122-suggested-watch.md) is for the suggested watch. The code is in `goal-plan`, `quiet-look`, `goal-job`, and `goal-watch` of `apps/agent/src`.
 
 ## The plan
 
@@ -75,13 +75,14 @@ Goal Help is what a look brings. The table `goal_helps` keeps it.
 | `result` | One sentence that says what is ready | Show me sends the stored result, or Add to calendar. Not now |
 | `question` | One decision that Billy needs | Yes is news for the next look. Not now |
 | `web_search` | The question before the first Web Search | Yes, No |
+| `watch` | [The suggestion of one watch](#the-suggested-watch) | Start, Details, No |
 | `plan_paused` | The line that says that code paused the plan | None |
 
 - **Its own message.** Only help that loses its use before the next Brief, when the goal is not muted and the rules for a Check-in give `Send`: no Quiet Hours now, and room in the send Budget. A send after a restart checks both again. It is a Proactive Message, so it counts toward the send Budget and records an Outcome.
-- **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the onboarding topic, the reached goal, the question of a look, the Profile fact.
+- **In the Brief.** All other help is in the next Brief with its buttons. One Brief has one question. The order is: the onboarding topic, the reached goal, the oldest question of a look or a Goal Job, the Profile fact. A suggested watch is such a question.
 - **Once.** Code plans the help into its message before the send, and marks it as told when the message may have reached the Owner. A send that surely failed leaves it for the Brief. Help with the same text or the same result as earlier help of the goal is dropped, and so is help that the fourth call finds in earlier help. Help that waits for a Brief longer than `daysHelpWaitsForBrief` (7) days is dropped.
-- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words.
-- **The Outcome of a tap.** Show me and Yes record `acted` for the message, and Not now and No record `replied`.
+- **In words.** `goal_plan` with op `list` gives the told help that has no answer, with its result, so the Owner can ask for it in words. It leaves out a suggested watch, because only the tap on Start can start it.
+- **The Outcome of a tap.** Show me, Yes, and Start record `acted` for the message, and Not now and No record `replied`.
 - **A tap is an answer, not a permission.** Yes lets the next look go on. Sending, booking, and paying stay with the gate of the chat.
 
 ### The back-off
@@ -92,7 +93,7 @@ An Outcome is a stop rule only here:
 2. Then one try, with the instruction to bring something clearly smaller.
 3. Ignored too: code pauses the plan, and the next Brief says so, unless the Owner continued the plan before it.
 
-Help in a Brief counts with the Outcome of that Brief. A tap, a reply, "less of this", and a change or a continue of the plan in words end the back-off.
+Help in a Brief counts with the Outcome of that Brief. A message counts once, also when it brought an answer and a suggested watch, and an answer to one of them counts for both. A tap, a reply, "less of this", and a change or a continue of the plan in words end the back-off.
 
 ### Less of this goal
 
@@ -147,6 +148,18 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 - **Add to calendar.** When the answer is one event in the future and Google Calendar is connected, this button comes in place of Show me. A tap sends an Approval card with the exact event. Nothing is added before the Approve.
 - **The note in the plan** (`research_note`): `nothing_useful`, `retry` after a first failure, and `failed` after a second one. `retry` is news for a look on a later day when a job can start, so a look with no money for a job does not use it up. A result, and a change of the goal or of `nextStep`, clear the note. `goal_plan` with op `list` gives it.
 
+## The suggested watch
+
+A Goal Job can end with one suggestion to watch a web page that will show a useful fact only later. It is the field `watch` of `finish_goal_job`: a name, the "when" line, the URL, and a check of at most 1,200 characters. `watchSuggestionOf` (`goal-watch/watch-suggestion.ts`) and `startSuggestedWatch` (`personal-agent/watch-suggestion-press.ts`) are its two interfaces.
+
+- **Nothing is watched before Start.** The suggestion is a `proposed` [Trigger](triggers.md) with the id of the plan, and code never checks it. The goal of the watch is the goal of the plan.
+- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active. Otherwise code ignores it.
+- **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, an Operator secret in any field, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
+- **In the Brief.** Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at the Brief.
+- **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
+- **The end of a suggestion.** No, 24 hours after the Brief, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a Brief told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.
+- **The money.** The dry run is part of the 0.15 USD of the job. While a suggestion is possible, code keeps its price and 500 more output tokens free.
+
 ## The cost
 
 The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job that started goes on to its own limit. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The chat and its `goal_plan` calls are part of a reply and do not count. When the work call reaches the Budget and the call that compares the help with earlier help must still run, the look ends with no help, and its news stays for the next look.
@@ -158,7 +171,7 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 - **A request that the Owner started.** One Burst of the Owner that is not an answer to a message that Billy started. The rule is the same before and after the release.
   - A Burst counts once, however many messages it has, in the week of its first message.
   - A Burst is an answer when one of its messages is the first Owner message inside the response window of a Proactive Message, or a Channel reply to any part of one.
-  - A Proactive Message is a message that Billy started: the Brief, a follow-up, coaching, a Check-in, or a goal message. A Reminder, a Scheduled Task, and a watch are not, because the Owner asked for them. So the text after a Reminder is a request.
+  - A Proactive Message is a message that Billy started: the Brief, a follow-up, coaching, a Check-in, or a goal message. A Reminder, a Scheduled Task, and a watch are not, because the Owner asked for them or started them with a tap. So the text after a Reminder is a request.
   - A tap is not a message and never counts.
 - **The weeks.** Weeks of 7 days that start at the release time: two before it and four after it. The target is met when the average of the four weeks is at least 25% lower than the average of the two.
 - **The useful share.** The goal messages with the Outcome Label `useful`, divided by all goal messages that have a label. `unclear` messages are in the divisor, and the report shows their number.
@@ -168,7 +181,7 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 
 ## Forget
 
-`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. A forgotten plan takes its Goal Help and its Goal Jobs, and a forgotten Note takes the help that used it. The rules are in [storage-and-forget.md](storage-and-forget.md).
+`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. A forgotten plan takes its Goal Help, its Goal Jobs, its suggested watch, and the watch that came from it, which the preview names, and a forgotten Note takes the help that used it. The rules are in [storage-and-forget.md](storage-and-forget.md).
 
 ## Known limits
 
@@ -186,7 +199,9 @@ The goal step, the Quiet Looks, and the Goal Job are work that Billy starts, so 
 - A Forget deletes goal messages and Goal Help, so the report no longer counts them, and an answer to a deleted message counts as a request.
 - The choice call for a Goal Job runs in each look with news until a job starts that day, also when it picks no goal.
 - A goal that a look picks for a job gets the job only. The other news of that look stays for the next look.
-- No real model has run the goal step, the tool, a Quiet Look, or a Goal Job. Only the scripted model proves the rules.
+- Code compares a suggested watch with the others by page and by name only. It does not see that another watch covers the same fact.
+- A tap on Details alone is no answer, so a Brief with no other tap or reply can count as ignored.
+- No real model has run the goal step, the tool, a Quiet Look, a Goal Job, or a suggested watch. Only the scripted model proves the rules.
 
 ## Why
 

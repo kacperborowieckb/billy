@@ -8,6 +8,8 @@ export const modelBytesPerToken = 2.4;
 
 export const outputTokensKeptForFinish = 3000;
 
+export const outputTokensKeptForWatch = 500;
+
 export const fewestOutputTokensOfCall = 1000;
 
 export const fewestBytesOfRead = 2000;

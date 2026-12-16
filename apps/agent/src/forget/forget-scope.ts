@@ -132,10 +132,11 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   const answeringRows = yield* database.all<{ id: string }>(
     sql`SELECT json_extract(record, '$.turnEventId') AS id FROM journal_entries WHERE kind = 'AnsweredByTurn' AND event_id IN (SELECT value FROM json_each(${idList(idsOf(fileRows, "id"))}))`
   );
+  const helpSourceIds = [...goalPlanIds, ...noteIds, ...triggerIds];
   return sorted([
     ...idsOf([...rows, ...fileRows, ...answeringRows], "id"),
     ...(yield* turnEventIdsOfGoalPlans(goalPlanIds)),
-    ...(yield* turnEventIdsOfGoalHelps([...goalPlanIds, ...noteIds])),
+    ...(yield* turnEventIdsOfGoalHelps(helpSourceIds)),
   ]);
 });
 

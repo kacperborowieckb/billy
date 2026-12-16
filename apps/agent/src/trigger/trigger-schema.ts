@@ -46,6 +46,7 @@ export const triggers = sqliteTable(
     toldUnchecked: integer("told_unchecked", { mode: "boolean" })
       .notNull()
       .default(false),
+    goalPlanId: text("goal_plan_id"),
   },
   (table) => [
     index("triggers_state").on(table.state),

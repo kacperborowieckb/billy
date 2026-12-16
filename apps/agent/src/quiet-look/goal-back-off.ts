@@ -17,12 +17,24 @@ export type GoalBackOff =
 const isCounted = ({ kind, outcome }: GoalHelp) =>
   kind !== "plan_paused" && (outcome === "answered" || outcome === "ignored");
 
+const messageOf = ({ messageEventId, helpId }: GoalHelp) =>
+  messageEventId ?? helpId;
+
+const lastOfEachMessage = (oldestFirst: readonly GoalHelp[]) => [
+  ...new Map(oldestFirst.map((help) => [messageOf(help), help])).values(),
+];
+
 const ignoredSinceLastAnswer = (oldestFirst: readonly GoalHelp[]) => {
   const counted = oldestFirst.filter(isCounted);
   const lastAnswer = counted.findLastIndex(
     ({ outcome }) => outcome === "answered"
   );
-  return counted.slice(lastAnswer + 1);
+  const answeredMessages = new Set(
+    counted.filter(({ outcome }) => outcome === "answered").map(messageOf)
+  );
+  return lastOfEachMessage(counted.slice(lastAnswer + 1)).filter(
+    (help) => !answeredMessages.has(messageOf(help))
+  );
 };
 
 export const goalBackOffOf = (

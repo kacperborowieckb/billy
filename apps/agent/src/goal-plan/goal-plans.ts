@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { stopGoalJobsOf } from "../goal-job/goal-job-rows.ts";
+import { dropWatchSuggestionsOf } from "../goal-watch/goal-watch-rows.ts";
 import { Journal } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -236,6 +237,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           changesWhatDoneMeans(before.value, after)
         ) {
           yield* stopGoalJobsOf(database, goalPlanId);
+          yield* dropWatchSuggestionsOf(database, goalPlanId);
         }
         yield* journal.append({
           _tag: "GoalPlanChanged",

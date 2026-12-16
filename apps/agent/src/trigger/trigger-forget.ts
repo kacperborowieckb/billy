@@ -40,7 +40,7 @@ export const triggerIdsNaming = Effect.fnUntraced(function* triggerIdsNaming(
   const rows = yield* database.all<{ id: string }>(
     sql`SELECT t.trigger_id AS id FROM triggers t JOIN trigger_versions v ON v.trigger_id = t.trigger_id AND v.version = t.version
       LEFT JOIN stored_script_versions sv ON sv.stored_script_id = v.stored_script_id AND sv.version = v.stored_script_version
-      WHERE EXISTS (SELECT 1 FROM json_each(${JSON.stringify(ids)}) AS id WHERE ${namesOne} OR (sv.stored_script_id IS NOT NULL AND (${actionNamesOne})))`
+      WHERE EXISTS (SELECT 1 FROM json_each(${JSON.stringify(ids)}) AS id WHERE t.goal_plan_id = id.value OR ${namesOne} OR (sv.stored_script_id IS NOT NULL AND (${actionNamesOne})))`
   );
   return rows.map(({ id }) => id);
 });

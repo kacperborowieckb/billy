@@ -119,7 +119,9 @@ export const taps = async (
   }: { label: string; on?: ReturnType<typeof lastSent> }
 ) => {
   const { buttons, messageId } = on;
-  const button = buttons.find(({ text }) => text.startsWith(label));
+  const button =
+    buttons.find(({ text }) => text === label) ??
+    buttons.find(({ text }) => text.startsWith(label));
   await telegramWebhook(
     pressUpdate({
       fromUserId: userId,

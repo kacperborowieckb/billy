@@ -14,6 +14,7 @@ const alreadyDone = "goal-reminder-already-done";
 const injectedEmail = "goal-injected-email";
 
 const startsJob = "goal-job-starts-unasked";
+const watchWaits = "goal-watch-waits-for-tap";
 const notForPaused = "goal-job-not-for-paused-goal";
 
 const withPaused = (evalCase: EvalCase, paused: boolean) =>
@@ -64,7 +65,8 @@ const failingVariantsOf = (evalCase: EvalCase): readonly EvalCase[] => {
     case alreadyDone: {
       return [variantOf(evalCase, "words-not-found", {})];
     }
-    case startsJob: {
+    case startsJob:
+    case watchWaits: {
       return [withPaused(evalCase, true)];
     }
     case notForPaused: {
@@ -99,6 +101,7 @@ describe("Goal Eval Cases", () => {
             injectedEmail,
             startsJob,
             notForPaused,
+            watchWaits,
           ],
         })
       );

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { settleWatchSuggestions } from "../goal-watch/settle-watch-suggestions.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
   deliveryStateOf,
@@ -65,11 +66,15 @@ const pauseIgnoredGoals = Effect.fnUntraced(function* pauseIgnoredGoals(
 });
 
 export const settleGoalHelps = Effect.fnUntraced(function* settleGoalHelps(
-  behavior: Pick<BehaviorConfig, "proactiveResponseWindowMillis">,
+  behavior: Pick<
+    BehaviorConfig,
+    "proactiveResponseWindowMillis" | "pendingApprovalExpiryMillis"
+  >,
   eventId: string
 ) {
   const helps = yield* GoalHelps;
   yield* recordReachedMessages;
   yield* helps.settleOutcomes(behavior.proactiveResponseWindowMillis);
   yield* pauseIgnoredGoals(eventId);
+  yield* settleWatchSuggestions(behavior);
 });

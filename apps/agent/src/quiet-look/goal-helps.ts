@@ -2,6 +2,10 @@ import { and, asc, eq, isNull, lt, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { goalPlans } from "../goal-plan/goal-plan-schema.ts";
+import {
+  endSuggestedWatchFromNow,
+  markWatchSuggested,
+} from "../goal-watch/goal-watch-rows.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { proactiveMessages } from "../proactive/proactive-schema.ts";
 import { asksOwner, goalHelpOfRow } from "./goal-help.ts";
@@ -18,6 +22,7 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
   const add = Effect.fnUntraced(function* add({
     result,
     calendarEvent,
+    triggerId,
     ...help
   }: NewGoalHelp) {
     const row = {
@@ -25,6 +30,7 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
       helpId: crypto.randomUUID(),
       result: result ?? null,
       calendarEvent: calendarEvent ?? null,
+      triggerId: triggerId ?? null,
       createdAt: DateTime.formatIso(yield* DateTime.now),
       messageEventId: null,
       toldAt: null,
@@ -34,6 +40,9 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
       settledAt: null,
     };
     yield* database.insert(goalHelps).values(row);
+    if (help.kind === "watch") {
+      yield* markWatchSuggested(database, help.lookEventId);
+    }
     return goalHelpOfRow(row);
   });
 
@@ -97,9 +106,12 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
     const told = waiting.filter(
       (help) => !asksOwner(help) || help === question
     );
-    yield* Effect.forEach(told, ({ helpId }) => tellIn(helpId, briefEventId), {
-      discard: true,
-    });
+    for (const { helpId, triggerId } of told) {
+      yield* tellIn(helpId, briefEventId);
+      if (triggerId !== undefined) {
+        yield* endSuggestedWatchFromNow(database, triggerId);
+      }
+    }
     return told;
   });
 
@@ -126,10 +138,17 @@ const makeGoalHelps = Effect.gen(function* makeGoalHelpsEffect() {
           isNull(goalHelps.toldAt)
         )
       )
-      .returning({ kind: goalHelps.kind, goalPlanId: goalHelps.goalPlanId });
-    for (const { kind, goalPlanId } of told) {
+      .returning({
+        kind: goalHelps.kind,
+        goalPlanId: goalHelps.goalPlanId,
+        lookEventId: goalHelps.lookEventId,
+      });
+    for (const { kind, goalPlanId, lookEventId } of told) {
       if (kind === "web_search") {
         yield* recordWebSearchAsked(goalPlanId);
+      }
+      if (kind === "watch") {
+        yield* markWatchSuggested(database, lookEventId);
       }
     }
   });
