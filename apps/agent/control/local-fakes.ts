@@ -23,11 +23,9 @@ import {
   toolResultOf,
 } from "./fake-completion.ts";
 import { fakeExtractionMessage } from "./fake-extraction.ts";
-import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
 import { readBody, sendJson } from "./fake-http.ts";
 import { fakeJudgeMessage } from "./fake-judge.ts";
 import type { FakeJudgeVerdict } from "./fake-judge.ts";
-import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
 import { toolCallNamesOf } from "./fake-model-call.ts";
 import type {
   FakeModelCall,
@@ -36,7 +34,7 @@ import type {
   FakeModelUsage,
 } from "./fake-model-call.ts";
 import { purposeOf } from "./fake-model-purpose.ts";
-import { fakeOutcomeReviewMessage } from "./fake-outcome-review.ts";
+import { nightAnswerOf } from "./fake-night-answer.ts";
 import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
@@ -209,14 +207,9 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     if (purpose === "style-writer") {
       return fakeStyleWriterMessage(messages);
     }
-    if (purpose === "memory-review") {
-      return fakeMemoryReviewMessage(messages);
-    }
-    if (purpose === "outcome-review") {
-      return fakeOutcomeReviewMessage(messages);
-    }
-    if (purpose === "habit-review") {
-      return fakeHabitReviewMessage(messages);
+    const nightAnswer = nightAnswerOf(purpose, messages);
+    if (nightAnswer !== undefined) {
+      return nightAnswer;
     }
     if (purpose === "judge") {
       return fakeJudgeMessage(pendingJudgeVerdicts.shift() ?? "pass");

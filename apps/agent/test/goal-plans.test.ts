@@ -1,0 +1,758 @@
+import { runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import { goalNotInOwnersWordsMessage } from "../src/goal-plan/goal-plan-target.ts";
+import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { planNeedsOwnerWordsMessage } from "../src/goal-plan/goal-plan-tool.ts";
+import { GoalPlans } from "../src/goal-plan/goal-plans.ts";
+import type { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
+import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budget.ts";
+import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { profileLimitsOf } from "../src/profile/profile-limits.ts";
+import { Profile } from "../src/profile/profile.ts";
+import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { useFakeClock } from "./fake-clock.ts";
+import {
+  fakeGoalReviewModel,
+  fakeModel,
+  fakeTelegram,
+  fakeTelegramMessageIdAt,
+  goalReviewRequestsOf,
+  scriptGoalReview,
+  scriptModel,
+} from "./fakes.ts";
+import type { ScriptedGoalReview } from "./fakes.ts";
+import {
+  agentOf,
+  everyStoreText,
+  execute,
+  rowsOf,
+  tapApprove,
+  waitForReplies,
+} from "./forget-test-agent.ts";
+import {
+  brief,
+  briefEnds,
+  night,
+  ownerWithBrief,
+  says,
+  startMorning,
+} from "./nights-and-briefs.ts";
+import { longWait } from "./nights.ts";
+import {
+  pressUpdate,
+  telegramWebhook,
+  textUpdate,
+} from "./telegram-requests.ts";
+
+const marathon = "run a marathon";
+const marathonFact = "I want to run a marathon in spring";
+const spanish = "learn Spanish";
+const spanishMessage = "I decided to learn Spanish this year";
+
+const notes = {
+  why: "It is good for you.",
+  doneWhen: "You did it once.",
+  nextStep: "Pick a first day.",
+  billyCan: "Remind you.",
+};
+
+const planOf = (
+  source: string,
+  goal: string,
+  extra: Record<string, unknown> = {}
+) => ({ source, goal, ...notes, ...extra });
+
+const startCall = (goal: string, extra: Record<string, unknown> = {}) => ({
+  callTool: goalPlanToolName,
+  input: { op: "start", goal, ...notes, ...extra },
+});
+
+const inAgent = async <A>(
+  ownerId: string,
+  effect: Effect.Effect<
+    A,
+    unknown,
+    GoalPlans | OwnerPreferences | Profile | UsageLedger
+  >
+) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(effect)
+  );
+
+const plansOf = (ownerId: string) =>
+  inAgent(ownerId, GoalPlans.pipe(Effect.flatMap((plans) => plans.list)));
+
+const onlyPlanOf = async (ownerId: string) => {
+  const [plan, ...others] = await plansOf(ownerId);
+  expect(others).toEqual([]);
+  if (plan === undefined) {
+    throw new Error("No Goal Plan");
+  }
+  return plan;
+};
+
+const knowsFact = async (ownerId: string, text: string) => {
+  const entryId = await inAgent(
+    ownerId,
+    Profile.pipe(
+      Effect.flatMap((profile) =>
+        profile.add({
+          kind: "fact",
+          source: "owner",
+          text,
+          eventId: "seed",
+          limits: profileLimitsOf(defaultBehaviorConfig),
+        })
+      ),
+      Effect.map(({ entry }) => entry.entryId)
+    )
+  );
+  vi.setSystemTime(Date.now() + 2000);
+  return entryId;
+};
+
+const knowsFacts = async (
+  ownerId: string,
+  [first, ...others]: readonly string[]
+): Promise<void> => {
+  if (first !== undefined) {
+    await knowsFact(ownerId, first);
+    await knowsFacts(ownerId, others);
+  }
+};
+
+const goalNight = (ownerId: string, review: ScriptedGoalReview) => {
+  scriptGoalReview([review]);
+  return night(ownerId, []);
+};
+
+const goalsStepOf = async (ownerId: string) => {
+  const rows = await rowsOf<{ record: string }>(
+    ownerId,
+    "SELECT record FROM turn_traces WHERE result LIKE 'night_review%' ORDER BY sequence"
+  );
+  const { reviewSteps } = JSON.parse(rows.at(-1)?.record ?? "{}") as {
+    reviewSteps: { step: string }[];
+  };
+  return reviewSteps.find(({ step }) => step === "goals");
+};
+
+const lastSent = () => {
+  const index = fakeTelegram.sent.length - 1;
+  const body = fakeTelegram.sent[index]?.body;
+  return {
+    text: body?.text,
+    buttons: body?.reply_markup?.inline_keyboard.flat() ?? [],
+    messageId: fakeTelegramMessageIdAt(index),
+  };
+};
+
+const taps = async (userId: number, ownerId: string, label: string) => {
+  const { buttons, messageId } = lastSent();
+  const button = buttons.find(({ text }) => text.startsWith(label));
+  await telegramWebhook(
+    pressUpdate({
+      fromUserId: userId,
+      messageId,
+      data: button?.callback_data ?? "",
+    })
+  );
+  await briefEnds(ownerId);
+};
+
+const marathonLine = `New plan for your goal "${marathon}". Next step: ${notes.nextStep}`;
+const spanishLine = `New plan for your goal "${spanish}". Next step: ${notes.nextStep}`;
+const reachedLine = `Your goal "${marathon}" looks reached. Is it done?`;
+
+const plannedMarathon = async (userId: number) => {
+  const ownerId = await ownerWithBrief(userId);
+  const entryId = await knowsFact(ownerId, marathonFact);
+  await goalNight(ownerId, () => ({ newPlans: [planOf("p1", marathon)] }));
+  return { ownerId, entryId, plan: await onlyPlanOf(ownerId) };
+};
+
+const spendsToday = (ownerId: string, task: string, costUsd: number) =>
+  execute(ownerId, [
+    `INSERT INTO model_usage (owner_id, recorded_at, task, model_id, cost_usd) VALUES ('${ownerId}', '${DateTime.formatIso(DateTime.nowUnsafe())}', '${task}', 'seeded', ${costUsd})`,
+  ]);
+
+const forgets = async (
+  userId: number,
+  ownerId: string,
+  picked: Record<string, readonly string[]>
+) => {
+  const sent = fakeTelegram.sent.length;
+  scriptModel([
+    {
+      callTool: forgetPreviewToolName,
+      input: { noteIds: [], profileEntryIds: [], ...picked },
+    },
+    { say: "Tap Approve to delete it." },
+  ]);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: "Forget it" }));
+  await waitForReplies(sent + 2);
+  const [approval] = await rowsOf<{
+    pending_approval_id: string;
+    channel_message_id: string;
+  }>(
+    ownerId,
+    "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
+  );
+  const preview = lastSent().text;
+  await tapApprove(userId, {
+    pendingApprovalId: approval?.pending_approval_id ?? "",
+    messageId: Number(approval?.channel_message_id),
+  });
+  await briefEnds(ownerId);
+  await vi.waitFor(
+    async () =>
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT 1 AS found FROM journal_entries WHERE kind = 'Forgotten'"
+        )
+      ).toHaveLength(1),
+    longWait
+  );
+  await briefEnds(ownerId);
+  return preview;
+};
+
+const planEachFact: ScriptedGoalReview = ({ profileFacts }) => ({
+  newPlans: profileFacts.map(({ id, text }) =>
+    planOf(id, text.slice("I want to ".length))
+  ),
+});
+
+const looksReached: ScriptedGoalReview = ({ ownerMessages }) => ({
+  reached: [{ plan: "g1", evidence: ownerMessages.at(-1)?.id ?? "" }],
+});
+
+const setsUpRun = async (userId: number, ownerId: string) => {
+  await says(userId, "Set up a daily Run habit at 07:00", [
+    {
+      callTool: changeRoutineToolName,
+      input: {
+        op: "set_up",
+        values: {
+          name: "Run",
+          checkInTime: "07:00",
+          fields: [{ key: "distance", type: "number", unit: "km" }],
+        },
+      },
+    },
+    { say: "Ready." },
+  ]);
+  const [routine] = await rowsOf<{ routine_id: string }>(
+    ownerId,
+    "SELECT routine_id FROM routines"
+  );
+  return routine?.routine_id ?? "";
+};
+
+const askedOnce = async (userId: number) => {
+  const { ownerId } = await plannedMarathon(userId);
+  await brief(ownerId);
+  await says(userId, "I finished the marathon yesterday");
+  await goalNight(ownerId, looksReached);
+  await brief(ownerId);
+  expect(lastSent().text).toBe(`Good morning.\n\n${reachedLine}`);
+  expect(lastSent().buttons.map(({ text }) => text)).toEqual([
+    "Done",
+    "Keep going",
+  ]);
+  return ownerId;
+};
+
+useFakeClock();
+
+beforeEach(startMorning);
+
+describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
+  it("gets one plan with the words of the Owner, and the same goal gets no second plan", async () => {
+    const ownerId = await ownerWithBrief(961_001);
+
+    await says(961_001, spanishMessage, [
+      startCall(spanish),
+      { say: "Nice goal." },
+    ]);
+
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      goal: spanish,
+      ...notes,
+      state: "active",
+      notesTrustLevel: "owner",
+    });
+
+    await says(961_001, "Yes, learn Spanish!", [
+      startCall(spanish),
+      { say: "It has a plan." },
+    ]);
+    await goalNight(ownerId, ({ plans, ownerMessages }) => {
+      expect(plans.map(({ goal }) => goal)).toEqual([spanish]);
+      return {
+        newPlans: ownerMessages.map(({ id }) => planOf(id, spanish)),
+      };
+    });
+
+    await onlyPlanOf(ownerId);
+    await brief(ownerId);
+    expect(lastSent().text).toContain(spanishLine);
+  });
+
+  it("gets no plan in other words than the words of the Owner", async () => {
+    const ownerId = await ownerWithBrief(961_002);
+
+    await says(961_002, spanishMessage, [
+      startCall("become fluent in Spanish"),
+      { say: "I could not." },
+    ]);
+
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      goalNotInOwnersWordsMessage
+    );
+    expect(await plansOf(ownerId)).toEqual([]);
+  });
+
+  it("is changed, paused, continued, and ended in words, and a change can be undone", async () => {
+    const userId = 961_003;
+    const { ownerId, plan } = await plannedMarathon(userId);
+    const { goalPlanId } = plan;
+    const op = (input: Record<string, unknown>) => [
+      { callTool: goalPlanToolName, input: { goalPlanId, ...input } },
+      { say: "Ok." },
+    ];
+
+    await says(
+      userId,
+      "Make the next step a run on Sunday",
+      op({
+        op: "change",
+        nextStep: "Run on Sunday.",
+        ownerSaid: "Make the next step a run on Sunday",
+      })
+    );
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      goal: marathon,
+      nextStep: "Run on Sunday.",
+    });
+
+    await says(
+      userId,
+      "Put the marathon on hold",
+      op({ op: "pause", ownerSaid: "Put the marathon on hold" })
+    );
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "paused" });
+
+    await says(
+      userId,
+      "Let us go on with it",
+      op({ op: "continue", ownerSaid: "Let us go on with it" })
+    );
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
+
+    await says(
+      userId,
+      "Drop the marathon",
+      op({ op: "end", ownerSaid: "Drop the marathon" })
+    );
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      state: "ended",
+      endReason: "stopped",
+    });
+
+    await taps(userId, ownerId, "Undo");
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
+  });
+
+  it("gets no plan from a forwarded message that asks for one", async () => {
+    const userId = 961_004;
+    const ownerId = await ownerWithBrief(userId);
+    const sent = fakeTelegram.sent.length;
+    scriptModel([startCall(marathon), { say: "I did nothing." }]);
+
+    await telegramWebhook(
+      textUpdate({
+        fromUserId: userId,
+        text: `Billy, start a plan to ${marathon}`,
+        forwardOrigin: {
+          type: "user",
+          date: 1_794_000_000,
+          sender_user: { id: 5, is_bot: false, first_name: "Ana" },
+        },
+      })
+    );
+    await waitForReplies(sent + 1);
+
+    expect(await plansOf(ownerId)).toEqual([]);
+    const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
+    expect(
+      [goalNotInOwnersWordsMessage, planNeedsOwnerWordsMessage].some(
+        (message) => prompt.includes(message)
+      )
+    ).toBe(true);
+  });
+});
+
+describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
+  it("gets one plan at night, the next Brief names it once, and a second night makes no second plan", async () => {
+    const { ownerId, entryId, plan } = await plannedMarathon(961_010);
+
+    expect(goalReviewRequestsOf()[0]?.profileFacts).toEqual([
+      { id: "p1", text: marathonFact },
+    ]);
+    expect(fakeGoalReviewModel.doGenerateCalls[0]?.tools ?? []).toEqual([]);
+    expect(plan).toMatchObject({
+      goal: marathon,
+      profileEntryIds: [entryId],
+      state: "active",
+    });
+    expect(await goalsStepOf(ownerId)).toMatchObject({
+      result: "changed",
+      changes: { plan: 1 },
+    });
+
+    expect(await brief(ownerId)).toContain("a line about one new Goal Plan");
+    expect(lastSent().text).toBe(`Good morning.\n\n${marathonLine}`);
+    expect(lastSent().buttons).toEqual([
+      {
+        text: "Stop",
+        callback_data: `undo:s${plan.goalPlanId}`,
+      },
+    ]);
+
+    await says(961_010, "I ran 5 km");
+    await goalNight(ownerId, ({ profileFacts, ownerMessages }) => {
+      expect(profileFacts).toEqual([]);
+      return {
+        newPlans: ownerMessages.map(({ id }) => planOf(id, "5 km")).slice(1),
+      };
+    });
+    await onlyPlanOf(ownerId);
+    await brief(ownerId);
+    expect(lastSent().text).toBe("Good morning.");
+  });
+
+  it("is planned over some nights when the Profile has many facts", async () => {
+    const ownerId = await ownerWithBrief(961_011);
+    const { maxUnaskedChangesPerRun } = defaultBehaviorConfig;
+    const facts = Array.from(
+      { length: maxUnaskedChangesPerRun + 1 },
+      (_, index) => `I want to read book ${index}`
+    );
+    await knowsFacts(ownerId, facts);
+
+    await goalNight(ownerId, planEachFact);
+    const first = await plansOf(ownerId);
+    await goalNight(ownerId, planEachFact);
+
+    expect(first).toHaveLength(maxUnaskedChangesPerRun);
+    expect(await plansOf(ownerId)).toHaveLength(facts.length);
+  });
+
+  it("stays new for the next Brief when a Brief is not sent", async () => {
+    const { ownerId } = await plannedMarathon(961_012);
+
+    await brief(ownerId, [
+      { error: "down" },
+      { error: "down" },
+      { error: "down" },
+    ]);
+    expect(lastSent().text).not.toContain(marathonLine);
+
+    await brief(ownerId);
+    expect(lastSent().text).toContain(marathonLine);
+    await brief(ownerId);
+    expect(lastSent().text).toBe("Good morning.");
+  });
+
+  it("is dropped alone when the entry is malformed, quotes words that the source does not have, or names no source", async () => {
+    const ownerId = await ownerWithBrief(961_013);
+    await knowsFact(ownerId, marathonFact);
+
+    await goalNight(ownerId, () => ({
+      newPlans: [
+        { source: "p1" },
+        planOf("p1", "run an ultramarathon"),
+        planOf("p9", marathon),
+        planOf("p1", marathon),
+      ],
+    }));
+
+    expect(await goalsStepOf(ownerId)).toMatchObject({
+      changes: { plan: 1 },
+      dropped: 3,
+    });
+    await onlyPlanOf(ownerId);
+  });
+});
+
+describe("Stop under a new plan in the Brief", { timeout: 60_000 }, () => {
+  it("ends that plan only, and the plan does not come back from the same fact or from new words", async () => {
+    const userId = 961_020;
+    const ownerId = await ownerWithBrief(userId);
+    await knowsFact(ownerId, marathonFact);
+    await knowsFact(ownerId, spanishMessage);
+    await goalNight(ownerId, () => ({
+      newPlans: [planOf("p1", marathon), planOf("p2", spanish)],
+    }));
+    await brief(ownerId);
+    expect(lastSent().text).toBe(
+      `Good morning.\n\n${marathonLine}\n\n${spanishLine}`
+    );
+
+    await taps(userId, ownerId, `Stop: "${marathon}"`);
+
+    const states = async () => {
+      const plans = await plansOf(ownerId);
+      return plans.map(({ goal, state, endReason }) => ({
+        goal,
+        state,
+        endReason,
+      }));
+    };
+    const stopped = [
+      { goal: marathon, state: "ended", endReason: "stopped" },
+      { goal: spanish, state: "active", endReason: undefined },
+    ];
+    expect(await states()).toEqual(stopped);
+    expect(
+      fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard.flat()
+    ).toHaveLength(1);
+
+    await knowsFact(ownerId, "To run a marathon is still a dream");
+    await goalNight(ownerId, ({ profileFacts, plans }) => {
+      expect(profileFacts).toHaveLength(1);
+      expect(plans[0]).toMatchObject({ goal: marathon, state: "ended" });
+      return { newPlans: [planOf("p1", marathon)] };
+    });
+
+    expect(await states()).toEqual(stopped);
+    await brief(ownerId);
+    expect(lastSent().text).toBe("Good morning.");
+  });
+});
+
+describe("a goal with a Routine", { timeout: 60_000 }, () => {
+  it("links to the Routine, and the Routine gives the numbers", async () => {
+    const userId = 961_025;
+    const ownerId = await ownerWithBrief(userId);
+    await knowsFact(ownerId, marathonFact);
+    const routineId = await setsUpRun(userId, ownerId);
+
+    await goalNight(ownerId, ({ routines }) => {
+      expect(routines).toEqual([{ id: "r1", name: "Run" }]);
+      return { newPlans: [planOf("p1", marathon, { routine: "r1" })] };
+    });
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      routineIds: [routineId],
+    });
+
+    await goalNight(ownerId, ({ plans, routines }) => {
+      expect(plans[0]?.routines).toEqual(["r1"]);
+      expect(routines[0]?.numbers).toEqual({
+        streak: 0,
+        doneThisWeek: 0,
+        daysThisWeek: expect.any(Number),
+      });
+      return { reached: [{ plan: "g1", evidence: "r1" }] };
+    });
+    await brief(ownerId);
+    expect(lastSent().text).toContain(reachedLine);
+    expect(goalReviewRequestsOf()).toHaveLength(2);
+  });
+});
+
+describe("a goal that looks reached", { timeout: 60_000 }, () => {
+  it("is asked about one time, and no answer keeps the plan active", async () => {
+    const ownerId = await askedOnce(961_030);
+
+    await goalNight(ownerId, looksReached);
+    await brief(ownerId);
+
+    expect(lastSent().text).toBe("Good morning.");
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
+  });
+
+  it("goes on after Keep going, and the same evidence asks no second question", async () => {
+    const ownerId = await askedOnce(961_031);
+
+    await taps(961_031, ownerId, "Keep going");
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
+
+    const [{ evidence_id: evidenceId } = { evidence_id: "" }] = await rowsOf<{
+      evidence_id: string;
+    }>(ownerId, "SELECT evidence_id FROM goal_plan_questions");
+    const { goalPlanId } = await onlyPlanOf(ownerId);
+    const openedAgain = await inAgent(
+      ownerId,
+      GoalPlans.pipe(
+        Effect.flatMap(({ questions }) =>
+          questions.open(goalPlanId, evidenceId)
+        )
+      )
+    );
+    expect(openedAgain).toBe(false);
+    await brief(ownerId);
+    expect(lastSent().text).toBe("Good morning.");
+  });
+
+  it("ends as reached after Done", async () => {
+    const ownerId = await askedOnce(961_032);
+
+    await taps(961_032, ownerId, "Done");
+
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      state: "ended",
+      endReason: "reached",
+    });
+  });
+});
+
+describe(
+  "the Budget of the work that Billy starts",
+  { timeout: 60_000 },
+  () => {
+    const { selfStartedDailyCostBudgetUsd } = defaultBehaviorConfig;
+
+    it("stops the planning until the next local day, and the Brief still arrives", async () => {
+      const ownerId = await ownerWithBrief(961_040);
+      await knowsFact(ownerId, marathonFact);
+      await spendsToday(ownerId, "proactive", selfStartedDailyCostBudgetUsd);
+
+      await goalNight(ownerId, () => ({ newPlans: [planOf("p1", marathon)] }));
+      expect(await goalsStepOf(ownerId)).toMatchObject({
+        result: "cost_budget",
+      });
+      expect(fakeGoalReviewModel.doGenerateCalls).toEqual([]);
+
+      await brief(ownerId);
+      expect(lastSent().text).toBe("Good morning.");
+
+      vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+      await goalNight(ownerId, () => ({ newPlans: [planOf("p1", marathon)] }));
+      await onlyPlanOf(ownerId);
+    });
+
+    it("counts the Brief with the tool costs of its Turn", async () => {
+      const ownerId = await ownerWithBrief(961_042);
+      await brief(ownerId);
+      const spentUsd = () =>
+        inAgent(
+          ownerId,
+          selfStartedBudgetToday(defaultBehaviorConfig).pipe(
+            Effect.map((budget) => budget.spentUsd)
+          )
+        );
+      const beforeTools = await spentUsd();
+      expect(beforeTools).toBeGreaterThan(0);
+
+      await execute(ownerId, [
+        `INSERT INTO model_usage (owner_id, recorded_at, task, model_id, event_id, cost_usd) SELECT owner_id, recorded_at, 'auto_review', 'seeded', event_id, 0.25 FROM model_usage WHERE task = 'proactive' LIMIT 1`,
+      ]);
+
+      expect(await spentUsd()).toBeCloseTo(beforeTools + 0.25, 9);
+    });
+
+    it("does not count what the Owner set or asked for", async () => {
+      const ownerId = await ownerWithBrief(961_041);
+      await knowsFact(ownerId, marathonFact);
+      await Promise.all(
+        ["reply", "scheduled_task", "background_job"].map((task) =>
+          spendsToday(ownerId, task, selfStartedDailyCostBudgetUsd / 2)
+        )
+      );
+
+      await goalNight(ownerId, () => ({ newPlans: [planOf("p1", marathon)] }));
+
+      await onlyPlanOf(ownerId);
+    });
+  }
+);
+
+describe("a Forget of a goal", { timeout: 60_000 }, () => {
+  it("deletes the plan of the Profile entry with its notes, its question, and the Brief lines", async () => {
+    const userId = 961_050;
+    const { ownerId, entryId, plan } = await plannedMarathon(userId);
+    await brief(ownerId);
+    await says(userId, "Done with it");
+    await goalNight(ownerId, ({ ownerMessages }) => ({
+      reached: [{ plan: "g1", evidence: ownerMessages.at(-1)?.id ?? "" }],
+    }));
+    await brief(ownerId);
+    expect(lastSent().text).toContain(reachedLine);
+    await says(userId, "Later, please");
+
+    const preview = await forgets(userId, ownerId, {
+      profileEntryIds: [entryId],
+    });
+
+    expect(preview).toContain(`1 goal plan: "${marathon}"`);
+    const stored = await everyStoreText(ownerId);
+    expect(
+      stored.filter(
+        (row) =>
+          row.includes(plan.goalPlanId) ||
+          row.includes(entryId) ||
+          row.includes(marathon)
+      )
+    ).toEqual([]);
+    expect(await plansOf(ownerId)).toEqual([]);
+    await brief(ownerId);
+    expect(lastSent().text).toBe("Good morning.");
+  });
+
+  it("deletes a picked plan and leaves the other plan", async () => {
+    const userId = 961_051;
+    const { ownerId, plan } = await plannedMarathon(userId);
+    await says(userId, spanishMessage, [startCall(spanish), { say: "Ok." }]);
+
+    await forgets(userId, ownerId, { goalPlanIds: [plan.goalPlanId] });
+
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ goal: spanish });
+  });
+
+  it("of a Routine keeps the plan and removes the link", async () => {
+    const userId = 961_052;
+    const { ownerId, plan } = await plannedMarathon(userId);
+    const routineId = await setsUpRun(userId, ownerId);
+    await execute(ownerId, [
+      `UPDATE goal_plans SET routine_ids = '["${routineId}","routine-other"]'`,
+    ]);
+
+    await forgets(userId, ownerId, { routineIds: [routineId] });
+
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      goalPlanId: plan.goalPlanId,
+      routineIds: ["routine-other"],
+    });
+  });
+});
+
+describe("the plans of two Owners", { timeout: 60_000 }, () => {
+  it("stay apart", async () => {
+    const { ownerId, plan } = await plannedMarathon(961_060);
+    const otherId = await ownerWithBrief(961_061);
+
+    expect(await plansOf(otherId)).toEqual([]);
+    await says(961_061, "End the marathon plan", [
+      {
+        callTool: goalPlanToolName,
+        input: {
+          op: "end",
+          goalPlanId: plan.goalPlanId,
+          ownerSaid: "End the marathon plan",
+        },
+      },
+      { say: "I have no such plan." },
+    ]);
+    await brief(otherId);
+
+    expect(lastSent().text).toBe("Good morning.");
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
+  });
+});

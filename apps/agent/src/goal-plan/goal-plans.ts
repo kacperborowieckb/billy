@@ -87,7 +87,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
     .select()
     .from(goalPlans)
     .where(eq(goalPlans.ownerId, ownerId))
-    .orderBy(asc(goalPlans.createdAt), asc(goalPlans.goalPlanId))
+    .orderBy(asc(goalPlans.createdAt), asc(sql`rowid`))
     .pipe(Effect.map((rows) => rows.map(toGoalPlan)));
 
   const byId = Effect.fnUntraced(function* byId(goalPlanId: string) {
@@ -287,7 +287,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           ne(goalPlans.state, "ended")
         )
       )
-      .orderBy(asc(goalPlans.createdAt), asc(goalPlans.goalPlanId))
+      .orderBy(asc(goalPlans.createdAt), asc(sql`rowid`))
       .pipe(Effect.map((rows) => rows.map(toGoalPlan)));
 
   const recordShown = Effect.fnUntraced(function* recordShown(

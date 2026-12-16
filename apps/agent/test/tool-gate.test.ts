@@ -509,6 +509,13 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
     },
   ],
   learn_style: [{ input: {}, reversal: "RestoreStyleRules" }],
+  goal_plan: [
+    { input: { op: "start" }, reversal: "RestoreGoalPlan" },
+    {
+      input: { op: "change", goalPlanId: "a" },
+      reversal: "RestoreGoalPlan",
+    },
+  ],
   change_routine: routineOps.map((op) => ({
     input: { op, values: {} },
     reversal: routineReversals[op],

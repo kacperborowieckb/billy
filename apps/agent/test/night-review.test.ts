@@ -187,7 +187,7 @@ describe("a night", { timeout: 60_000 }, () => {
       {
         indexes: [ownerId],
         blobs: ["night_review", "changed", "", "", expect.any(String)],
-        doubles: [1, 0, 1, 0],
+        doubles: [1, 0, 2, 0],
       },
     ]);
     const changes = await rowsOf<{ change_id: string; kind: string }>(

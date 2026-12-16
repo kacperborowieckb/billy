@@ -43,7 +43,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 33_252;
+const systemTextCharacterLimit = 33_590;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -363,6 +363,7 @@ describe("The Deferred tools of the main Conversation", () => {
         "Files",
         "Schedules",
         "Routines",
+        "Goals",
         "Watches",
         "Scripts",
         "Profile",
