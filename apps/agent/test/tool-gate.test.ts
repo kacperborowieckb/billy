@@ -358,7 +358,10 @@ describe("The gate by the kind of a write", () => {
       if (tool?.ownerTapOf(input) === "BeforeEveryRun") {
         return "tap";
       }
-      if (tool?.ownerValuesNeededOf(input) !== undefined) {
+      if (
+        tool?.ownerValuesNeededOf(input, { readOutsideText: false }) !==
+        undefined
+      ) {
         return "needs_owner_words";
       }
       return tool?.storesStandingInstruction(input) === undefined

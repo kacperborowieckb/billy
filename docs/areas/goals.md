@@ -17,7 +17,8 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
 
 - **The tool.** `goal_plan` has the ops `list`, `start`, `change`, `pause`, `continue`, and `end`. It is a Deferred tool of the main Conversation, in each Channel. `list` is `Read`, and each other op is `Undoable`.
 - **Start.** When the Owner names a goal, the model starts a plan with no question. Code refuses a `goal` that is not in an own message or a Profile fact of the Owner.
-- **Owner words.** A start or a change runs only in a reply to a message that the Owner wrote, or after a tap of the Owner. So a forwarded message, a web page, an email, or a calendar text cannot start, change, or end a plan. `ownerSaid` names the words that ask for a change.
+- **Owner words.** A start or a change runs only in a reply to a message that the Owner wrote, or after a tap of the Owner. The goal of a start, and the `ownerSaid` of a change (the words that ask for it), must be in that message. A forward has no Owner words.
+- **After outside text.** When the run read outside text, such as a web page or an email, a change, a pause, a continue, or an end also needs the goal in the Owner's message. Else it waits for a tap. So outside text cannot order a change of a plan.
 - **Receipt and undo.** Each change that ran with no tap has a Receipt line and an Undo button ([receipts-and-undo.md](receipts-and-undo.md#saved-a-change-that-billy-made-by-itself)). The undo of a start ends the plan.
 
 ## The goal step
@@ -29,6 +30,7 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 - **No new input, no call.** A night with no new fact, no new message, and no changed number of a linked Routine makes no call.
 - **Answer.** `newPlans`, `sameGoals` (a fact that names the goal of a plan), and `reached`. Code checks each entry alone and drops only the one that fails.
 - **Checks.** The goal must be a part of its source, letter by letter. A goal that a plan has gets only the link to the fact. Code drops a text that holds an Operator secret.
+- **A refused plan.** When code refuses a new plan and nothing else of the answer was used, the step counts as failed and reads the same input again, at most 3 nights. When a part was used, the fact cursor stays, so the next night reads the other facts again.
 - **No tools.** The step and the tool make no Web Search. The question before the first Web Search for a health, money, or relationship goal is not built. It comes with the first work that searches for a goal ([#1006](https://github.com/kacperborowieckb/billy/issues/1006)).
 
 ## In the Brief
@@ -51,7 +53,7 @@ The goal step is work that Billy starts, so it counts toward the [Self-started B
 
 ## Forget
 
-`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it. The rules are in [storage-and-forget.md](storage-and-forget.md).
+`forget_preview` takes `goalPlanIds`. A forgotten Profile fact takes the plans that link to it and the plans whose goal is in its text. The preview names each one. The rules are in [storage-and-forget.md](storage-and-forget.md).
 
 ## Known limits
 

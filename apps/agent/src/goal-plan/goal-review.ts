@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Effect, Option, Schema } from "effect";
+import { Array as Arr, Data, DateTime, Effect, Option, Schema } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
@@ -20,7 +20,7 @@ import type {
   SameGoal,
 } from "./goal-review-answer.ts";
 import { goalInputOf } from "./goal-review-input.ts";
-import type { GoalsInReview } from "./goal-review-input.ts";
+import type { GoalInput, GoalsInReview } from "./goal-review-input.ts";
 import { goalReviewInstructions } from "./goal-review-instructions.ts";
 import { GoalReviewRequestSchema } from "./goal-review-request.ts";
 import { namesSameGoal } from "./same-goal.ts";
@@ -67,11 +67,13 @@ const linkFacts = Effect.fnUntraced(function* linkFacts(
   }
 });
 
+type ProposedPlanResult = "started" | "already_planned" | "refused";
+
 const startPlan = Effect.fnUntraced(function* startPlan(
   { event }: NightReviewRun,
   goals: GoalsInReview,
   { source: sourceId, goal: quoted, routine, ...notes }: ProposedPlan
-) {
+): Effect.fn.Return<ProposedPlanResult, unknown, GoalPlans | Redactor> {
   const plans = yield* GoalPlans;
   const redactor = yield* Redactor;
   const goal = quoted.trim();
@@ -82,14 +84,14 @@ const startPlan = Effect.fnUntraced(function* startPlan(
     Object.values(notes).some((note) => holdsOperatorSecret(redactor, note)) ||
     holdsOperatorSecret(redactor, goal)
   ) {
-    return false;
+    return "refused";
   }
   const planned = (yield* plans.list).find((plan) =>
     namesSameGoal(plan.goal, goal)
   );
   if (planned !== undefined) {
     yield* linkFacts(planned.goalPlanId, source.value);
-    return false;
+    return "already_planned";
   }
   const linkedRoutine =
     routine === undefined ? routine : goals.routines.get(routine);
@@ -102,7 +104,7 @@ const startPlan = Effect.fnUntraced(function* startPlan(
     sourceEventId: source.value.eventId,
     eventId: event.eventId,
   });
-  return true;
+  return "started";
 });
 
 const keepSameGoal = Effect.fnUntraced(function* keepSameGoal(
@@ -152,9 +154,11 @@ const reachedGoalsOf = decodedWith(decodeReachedGoal);
 const countTrue = (results: readonly boolean[]) =>
   results.filter(Boolean).length;
 
+class EachPlanRefused extends Data.TaggedError("EachPlanRefused") {}
+
 const applyGoalAnswer = Effect.fnUntraced(function* applyGoalAnswer(
   run: NightReviewRun,
-  goals: GoalsInReview,
+  { goals, start, end }: Pick<GoalInput, "goals" | "start" | "end">,
   text: string
 ) {
   const answer = yield* decodeGoalReviewAnswer(closingObjectOf(text));
@@ -170,15 +174,26 @@ const applyGoalAnswer = Effect.fnUntraced(function* applyGoalAnswer(
   const asked = yield* Effect.forEach(reached.decoded, (entry) =>
     askIfReached(goals, entry)
   );
-  const results = [...linked, ...started, ...asked];
+  const countOf = (result: ProposedPlanResult) =>
+    started.filter((other) => other === result).length;
+  const refused = countOf("refused") + proposed.malformed;
+  if (refused > 0 && countTrue(linked) + countOf("started") === 0) {
+    return yield* new EachPlanRefused();
+  }
+  const checked = [...linked, ...asked];
   return {
-    changes: { plan: countTrue(started), question: countTrue(asked) },
+    changes: { plan: countOf("started"), question: countTrue(asked) },
     dropped:
-      results.length -
-      countTrue(results) +
+      refused +
+      countOf("already_planned") +
+      checked.length -
+      countTrue(checked) +
       same.malformed +
-      proposed.malformed +
       reached.malformed,
+    cursor:
+      refused === 0
+        ? { ...end }
+        : { ...end, factsAddedThrough: start.factsAddedThrough },
   };
 });
 
@@ -186,11 +201,12 @@ const nextGoalBatch = Effect.fnUntraced(function* nextGoalBatch(
   run: NightReviewRun,
   range: ReviewRange
 ) {
-  const { request, goals, inputs, end } = yield* goalInputOf(
+  const input = yield* goalInputOf(
     run.behavior,
     run.schedule.repeat?.timeZone ?? DateTime.zoneMakeOffset(0),
     range
   );
+  const { request, inputs, end } = input;
   return inputs === 0
     ? Option.none()
     : Option.some({
@@ -199,7 +215,7 @@ const nextGoalBatch = Effect.fnUntraced(function* nextGoalBatch(
         system: goalReviewInstructions,
         requests: Arr.of(encodeRequest(request)),
         apply: ([answer]: Arr.NonEmptyReadonlyArray<string>) =>
-          applyGoalAnswer(run, goals, answer),
+          applyGoalAnswer(run, input, answer),
       });
 });
 

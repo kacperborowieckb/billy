@@ -8,7 +8,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { isSaidInOwnWords } from "../personal-agent/own-words.ts";
 import { profileEntries } from "../personal-agent/storage-schema.ts";
 import { goalPlanQuestions, goalPlans } from "./goal-plan-schema.ts";
-import type { GoalPlanChange } from "./goal-plan-values.ts";
+import type { GoalPlanChange, GoalPlanEndReason } from "./goal-plan-values.ts";
 import { contentOfPlan } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 import { makeGoalQuestions } from "./goal-questions.ts";
@@ -189,7 +189,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
 
   const end = Effect.fnUntraced(function* end(
     goalPlanId: string,
-    endReason: "reached" | "stopped",
+    endReason: GoalPlanEndReason,
     eventId: string
   ) {
     const plan = yield* byId(goalPlanId);

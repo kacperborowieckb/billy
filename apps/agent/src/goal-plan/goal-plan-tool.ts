@@ -6,6 +6,7 @@ import {
   targetArguments,
   textArgument,
 } from "../approval/deciding-values.ts";
+import type { RunOfOwnerValues } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -30,6 +31,7 @@ import {
   planSavedOf,
   savedItemsOf,
 } from "./goal-plan-receipt.ts";
+import { goalPlanRecordsOf } from "./goal-plan-records.ts";
 import {
   approvalSummaryOf,
   targetLabelOf,
@@ -209,18 +211,27 @@ const planArgumentsOf = (
   { goalPlans }: GoalPlanToolServices,
   { goalPlanId }: GoalPlanCall
 ) =>
-  goalPlans.list.pipe(
-    Effect.map((plans) =>
-      targetArguments(
-        "values.goalPlanId",
-        [goalPlanId],
-        plans.map((plan) => ({
-          recordId: plan.goalPlanId,
-          labels: [plan.goal],
-        }))
-      )
+  goalPlanRecordsOf(goalPlans).pipe(
+    Effect.map((records) =>
+      targetArguments("values.goalPlanId", [goalPlanId], records)
     )
   );
+
+const ownerValuesNeededOf = (
+  services: GoalPlanToolServices,
+  call: GoalPlanCall,
+  { readOutsideText }: RunOfOwnerValues
+) => {
+  if (call.op === "list") {
+    return;
+  }
+  const said = ownerValuesOf(call);
+  return readOutsideText && call.op !== "start"
+    ? planArgumentsOf(services, call).pipe(
+        Effect.map((plan) => [...said, ...plan])
+      )
+    : Effect.succeed(said);
+};
 
 export const goalPlanTool = (
   services: GoalPlanToolServices,
@@ -265,8 +276,8 @@ export const goalPlanTool = (
                 ...planArguments,
               ])
             ),
-      ownerValuesNeededOf: (call) =>
-        call.op === "list" ? undefined : Effect.succeed(ownerValuesOf(call)),
+      ownerValuesNeededOf: (call, run) =>
+        ownerValuesNeededOf(services, call, run),
       approvalSummary: approvalSummaryOf,
       targetState: targetStateOf,
       targetLabel: targetLabelOf,

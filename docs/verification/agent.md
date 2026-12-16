@@ -249,14 +249,15 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 
 - `test/goal-plans.test.ts` proves the plans through the Edge, the Durable Object, the scripted model, and the fake Telegram API:
   - a goal in the chat gets one plan in the words of the Owner, and other words and a forwarded message get none
-  - change, pause, continue, end, and undo in words
+  - change, pause, continue, end, and undo in words; after a Web Search, an end that does not name the goal waits for a tap
   - an old Profile goal gets one plan at night, the next Brief names it once with Stop, and a second night makes no second plan
+  - a goal whose plan code refused is tried again on a later night
   - a Brief that is not sent leaves the plan for the next one
   - Stop ends that plan only, and the plan does not come back from the same fact
   - a Routine gives the numbers
   - the question about a reached goal comes once, also after Keep going and after no answer
   - at `selfStartedDailyCostBudgetUsd` the planning stops until the next local day and the Brief arrives; the tool costs of the Brief count, and the work that the Owner set does not
-  - a Forget leaves no id and no text of the plan, and the plans of two Owners stay apart
+  - a Forget leaves no id and no text of the plan, a forgotten fact also takes a plan from the chat whose goal it names, and the plans of two Owners stay apart
 - Control CLI proof from the chat to the Forget ([#1005](https://github.com/kacperborowieckb/billy/issues/1005)): set the time zone, skip the onboarding topics, send `goal: learn Spanish` and `fact: I want to run a marathon`, then use the steps `night`, `brief soon`, and `press: Stop: "run a marathon"`. The [feature map](agent-feature-map.md#goal-plans) has a command. `what are my goals?` lists the plans. `goal op: change|learn Spanish|{"nextStep":"Buy a book."}` changes one. `reached: learn Spanish` before a `night` makes the next Brief ask, and `forget fact: marathon` deletes the plan with the fact.
 - No real model run shows how well the goal step finds goals. It needs an approved paid run.
 
@@ -880,7 +881,7 @@ What the tests prove now:
 - A step with no input or output token count has no cost, and a Turn with such a step has no cost.
 - A Turn through the Model Gateway records the computed `costUsd` in the Usage row, in the Trace, and in the data point with `cost_known` and the same value.
 - Owner Cost Limit (`test/owner-cost-limit.test.ts`, `test/unit/cost-limit-window.test.ts`, decision [0090](../decisions/0090-owner-cost-limit.md)): a reply Turn at the daily or the monthly limit gets the fixed text and makes no model call; `unlimited` never stops or warns; a custom value and `null` change one Owner only; the warning comes once for each window; a Scheduled Task is skipped with its notice; a Proactive Turn is skipped with no message; the Operator route refuses a wrong token, an unknown Owner, and an invalid body; the month and day windows start and reset at local midnight across a month end and a time change.
-- Cost Budgets (`test/scheduled-tasks.test.ts`, `test/send-budget.test.ts`, `test/unit/scheduled-task-budget.test.ts`, decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)): the Budget check sums the recorded `cost_usd` of the Model Task since the start of the local day.
+- Cost Budgets (`test/scheduled-tasks.test.ts`, `test/send-budget.test.ts`, `test/unit/scheduled-task-budget.test.ts`, decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)): the Scheduled Task Budget check sums the recorded `cost_usd` of its Model Task since the start of the local day. The Self-started Budget is in [Goal Plans](#goal-plans).
 - A Usage row with no cost counts with a cost from its tokens, and a row with no token counts counts a fixed charge (`unknownCostUsdForCallWithNoTokens`), so a spent Budget stays spent and an unknown cost never makes it unlimited.
 - Rows of reply Turns are not counted.
 - An `anthropic` route, with a fake `fetch` (`test/model-gateway.test.ts`, decision [0082](../decisions/0082-model-route-format.md)): the request goes to `<AI Gateway URL>/messages` with `Authorization: Bearer` and no `x-api-key`, the AI Gateway headers, `cf-aig-no-wholesale: true` for `byok`, and a body with the model, `max_tokens` 16,000, `cache_control: {type: "ephemeral", ttl: "1h"}` at the top level and on the system text, `output_config.effort`, and no `temperature`. The body of an `openai` route has the system text as one string and no `cache_control`.
@@ -2871,7 +2872,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
     - a table with `none` on an `anthropic` route fails and names `MODEL_ROUTES`. `none` turns thinking off on DeepSeek V4.1 Flash and cut the output tokens of a short reply from 76 to 8 in a live test. On DeepSeek V4.1 Flash, `medium` maps to `high`
     - on the Artificial Analysis Intelligence Index (2026-11-30) DeepSeek V4.1 Flash scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
   - `tasks`: for each Model Task, `primary`, `secondary`, or `reviewer`.
-  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
+  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
   - Only `pnpm control eval` uses `eval_judge`, to judge replies against a rubric.
   - `auto_review` goes to `reviewer` (`anthropic/claude-sonnet-5.5`), a stronger model than the reply model: the later route change that decision [0039](../decisions/archive/0039-auto-review.md) plans.
   - Its fixed set (`pnpm control review-set`) has not run on this model, because paid model runs are paused.

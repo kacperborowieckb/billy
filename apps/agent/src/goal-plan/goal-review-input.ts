@@ -40,6 +40,7 @@ export interface GoalInput {
   readonly request: GoalReviewRequest;
   readonly goals: GoalsInReview;
   readonly inputs: number;
+  readonly start: GoalReviewCursor;
   readonly end: GoalReviewCursor;
 }
 
@@ -235,6 +236,7 @@ export const goalInputOf = Effect.fnUntraced(function* goalInputOf(
     },
     goals: { facts, messages, plans, routines },
     inputs: facts.size + messages.size + (numbersChanged ? counted.size : 0),
+    start,
     end: {
       messages: lastMessage,
       factsAddedThrough:

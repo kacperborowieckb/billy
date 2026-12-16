@@ -14,6 +14,7 @@ import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeGoalReviewModel,
@@ -369,6 +370,38 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
     expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
   });
 
+  it("is not ended by outside text when the Owner did not name the goal", async () => {
+    const userId = 961_005;
+    const { ownerId, plan } = await plannedMarathon(userId);
+    const endAfterSearch = (ownerSaid: string) => [
+      { callTool: searchWebToolName, input: { query: "weather" } },
+      {
+        callTool: goalPlanToolName,
+        input: { op: "end", goalPlanId: plan.goalPlanId, ownerSaid },
+      },
+      { say: "Ok." },
+    ];
+
+    const sent = fakeTelegram.sent.length;
+    scriptModel(endAfterSearch("How is the weather?"));
+    await telegramWebhook(
+      textUpdate({ fromUserId: userId, text: "How is the weather?" })
+    );
+    await waitForReplies(sent + 2);
+    await briefEnds(ownerId);
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
+    expect(
+      await rowsOf(
+        ownerId,
+        `SELECT 1 AS found FROM pending_approvals WHERE tool_name = '${goalPlanToolName}' AND state = 'pending'`
+      )
+    ).toHaveLength(1);
+
+    const named = `Check the weather and end my plan to ${marathon}`;
+    await says(userId, named, endAfterSearch(named));
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "ended" });
+  });
+
   it("gets no plan from a forwarded message that asks for one", async () => {
     const userId = 961_004;
     const ownerId = await ownerWithBrief(userId);
@@ -488,6 +521,31 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
       dropped: 3,
     });
     await onlyPlanOf(ownerId);
+  });
+
+  it("is planned on a later night when code refused its first plan", async () => {
+    const ownerId = await ownerWithBrief(961_014);
+    await knowsFact(ownerId, marathonFact);
+    await knowsFact(ownerId, spanishMessage);
+
+    await goalNight(ownerId, () => ({
+      newPlans: [planOf("p1", "run an ultramarathon")],
+    }));
+    expect(await goalsStepOf(ownerId)).toMatchObject({ result: "failed" });
+
+    await goalNight(ownerId, () => ({
+      newPlans: [
+        planOf("p1", marathon),
+        planOf("p2", spanish, { why: "w".repeat(201) }),
+      ],
+    }));
+    await onlyPlanOf(ownerId);
+
+    await goalNight(ownerId, () => ({ newPlans: [planOf("p1", spanish)] }));
+    expect(await plansOf(ownerId)).toMatchObject([
+      { goal: marathon },
+      { goal: spanish },
+    ]);
   });
 });
 
@@ -704,6 +762,18 @@ describe("a Forget of a goal", { timeout: 60_000 }, () => {
     expect(await plansOf(ownerId)).toEqual([]);
     await brief(ownerId);
     expect(lastSent().text).toBe("Good morning.");
+  });
+
+  it("deletes the plan from the chat when the forgotten Profile entry names its goal", async () => {
+    const userId = 961_053;
+    const ownerId = await ownerWithBrief(userId);
+    await says(userId, spanishMessage, [startCall(spanish), { say: "Ok." }]);
+    const entryId = await knowsFact(ownerId, "Wants to Learn Spanish.");
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ profileEntryIds: [] });
+
+    await forgets(userId, ownerId, { profileEntryIds: [entryId] });
+
+    expect(await plansOf(ownerId)).toEqual([]);
   });
 
   it("deletes a picked plan and leaves the other plan", async () => {

@@ -337,7 +337,7 @@
         "A plan also takes the Notes that a Note of the plan replaced, as a whole chain (with-replaced-notes.ts).",
         "The plan has a cap of 50 Notes and 200 Turns (not for a plan of one Note, one File, or one watch alone), expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
         "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps.",
-        "A picked Profile entry also takes the Goal Plans that link to it, and a forgotten Routine only loses its links from Goal Plans."
+        "A picked Profile entry also takes the Goal Plans that link to it or whose goal is in its text, and a forgotten Routine only loses its links from Goal Plans."
       ],
       "roots": ["apps/agent/src/forget"],
       "docs": [
@@ -1594,7 +1594,7 @@
         "Goal Plans (decision 0118): one plan for each goal of the Owner, with the goal in the words of the Owner and four short notes of Billy.",
         "GoalPlans is the store: list, byId, start (no second plan for the same goal), edit, end, the undo with a version check, the links to Profile facts, the lines of the Brief, and the questions about a reached goal.",
         "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
-        "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner.",
+        "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message.",
         "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, and Done and Keep going for one question; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction, and it gives no permission.",
         "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call."
