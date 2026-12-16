@@ -49,6 +49,14 @@ const deleteOwner = (env: Env, ownerId: OwnerId, now: string) =>
             Effect.andThen(
               Directory.use((directory) =>
                 directory.recordFailedDeletion({ ownerId, step, now })
+              ).pipe(
+                Effect.tapCause((notRecorded) =>
+                  Effect.logError(
+                    "The failed deletion is not in the invite list",
+                    { ownerId, step },
+                    notRecorded
+                  )
+                )
               )
             )
           )

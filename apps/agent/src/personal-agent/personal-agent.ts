@@ -227,7 +227,7 @@ export class PersonalAgent extends Agent<Env> {
       connections: () => this.getConnections(),
       backgroundJobs: () => this.backgroundJobs(),
       startAgain: () => this.rearmSchedules().then(() => this.queueTurn()),
-      deleteStorage: () => this.destroy().then(() => this.ctx.storage.sync()),
+      storage: this.ctx.storage,
       abort: (reason) => this.ctx.abort(reason),
     });
   }

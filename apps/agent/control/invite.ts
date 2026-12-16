@@ -125,16 +125,20 @@ export const renderAddedInvite = ({
     `Works once, until ${expiresAt}`,
   ].join("\n");
 
-type ListedInvite = InviteList["invites"][number];
+export type ListedInvite = InviteList["invites"][number];
 
 const renderRemoval = ({
   deleteAt,
+  deletionStartedAt,
   failedAttempts,
   lastFailedStep,
   lastFailedAt,
 }: NonNullable<ListedInvite["removal"]>) =>
   [
-    `  data deleted on ${deleteAt}`,
+    `  deletion due on ${deleteAt}`,
+    deletionStartedAt === null
+      ? ""
+      : `  started on ${deletionStartedAt}, not finished`,
     failedAttempts === 0
       ? ""
       : `  deletion failed (attempts: ${failedAttempts}, last step: ${lastFailedStep}, last time: ${lastFailedAt}), the next run tries again`,
@@ -160,7 +164,7 @@ export const renderInviteList = ({ invites }: InviteList) =>
 const removalTextLines = {
   sent: "Telegram text: sent.",
   not_sent: "Telegram text: not sent. Tell the friend yourself.",
-  sent_before: "Telegram text: not sent again, this removal already sent it.",
+  sent_before: "Telegram text: not sent again. Each removal tries it once.",
 } as const satisfies Record<RemovedFriend["removalText"], string>;
 
 export const renderRemovedFriend = ({

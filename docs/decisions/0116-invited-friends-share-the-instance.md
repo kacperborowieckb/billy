@@ -15,7 +15,7 @@ It changes two sentences of [0004](0004-owners-and-channels.md): "A self-host In
 - **The link is a Telegram start link** with a random 256-bit code. The Directory stores only its SHA-256 hash. One link adds one Owner and expires after 7 days.
 - **The tap adds the Owner, not the link.** Opening the link sends a fixed text with one button. Only the press uses the invite, in one D1 batch that also adds the Owner and the Channel Identity.
 - **The press is the first message of the new Owner.** The Personal Agent gets "Let's go" as an Owner message, so the existing onboarding starts with no second path.
-- **The invite row stays after the join.** It says which friend is which Owner, and it keeps the name that the friend saw as the inviter.
+- **The invite row stays after the join.** It says which friend is which Owner, and it keeps the name that the friend saw as the inviter. Only the deletion of a removed friend deletes it ([0117](0117-removal-and-forget-me-for-the-account.md)).
 
 The current rules are in [Invites](../areas/invites.md).
 

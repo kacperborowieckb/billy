@@ -1,6 +1,6 @@
 import { DateTime, Duration } from "effect";
 
-const removalPeriodDays = 30;
+export const removalPeriodDays = 30;
 
 export const deletionDateAfterRemoval = (removedAt: DateTime.Utc) =>
   DateTime.addDuration(removedAt, Duration.days(removalPeriodDays));
