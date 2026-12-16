@@ -192,6 +192,14 @@ export const goalsReportSeedOf = ({
       answer: null,
     }),
     helpRow({
+      helpId: "brief-watch",
+      kind: "watch",
+      lookEventId: "quiet-look",
+      messageEventId: "brief-2",
+      at: at(5),
+      answer: "yes",
+    }),
+    helpRow({
       helpId: "brief-plan-paused",
       kind: "plan_paused",
       lookEventId: "quiet-look",

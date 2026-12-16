@@ -87,6 +87,7 @@ export const helpInBriefsIn = Effect.fnUntraced(function* helpInBriefsIn({
     results: countWhere(({ kind }) => kind === "result"),
     questions: countWhere(({ kind }) => kind === "question"),
     webSearchQuestions: countWhere(({ kind }) => kind === "web_search"),
+    suggestedWatches: countWhere(({ kind }) => kind === "watch"),
     accepted: countWhere(
       ({ answer }) => answer === "shown" || answer === "yes"
     ),

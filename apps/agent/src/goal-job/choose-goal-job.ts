@@ -5,7 +5,7 @@ import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { researchNoteText } from "../goal-plan/research-note-text.ts";
 import { selfStartedBudgetToday } from "../personal-agent/self-started-budget.ts";
 import { goalBackOffOf } from "../quiet-look/goal-back-off.ts";
-import type { GoalHelp } from "../quiet-look/goal-help.ts";
+import { isShownAsEarlierHelp } from "../quiet-look/goal-help.ts";
 import { askWithoutTools } from "../quiet-look/look-model.ts";
 import type { QuietLookRun } from "../quiet-look/look-model.ts";
 import type { LookNews, LookSources } from "../quiet-look/look-news.ts";
@@ -61,9 +61,6 @@ const goalWithResearch = (id: string, plan: GoalPlan) => ({
     : { research: researchNoteText[plan.research.note] }),
 });
 
-const isShownHelp = ({ kind }: GoalHelp) =>
-  kind === "result" || kind === "question";
-
 const mayBeResearched = (
   { webSearch, notesTrustLevel }: GoalPlan,
   newsOfGoal: readonly LookNews[]
@@ -90,7 +87,7 @@ const newJobFor = (
   privateWords: readonly string[]
 ): NewGoalJob => {
   const earlier = helpsOfGoal(helps, plan);
-  const shown = earlier.filter(isShownHelp);
+  const shown = earlier.filter(isShownAsEarlierHelp);
   const zone = DateTime.zoneToString(timeZone);
   return {
     goalPlanId: plan.goalPlanId,
@@ -143,7 +140,7 @@ export const chooseGoalJob = Effect.fnUntraced(function* chooseGoalJob(
       ),
       earlierHelp: goals.flatMap((plan, index) =>
         helpsOfGoal(helps, plan)
-          .filter(isShownHelp)
+          .filter(isShownAsEarlierHelp)
           .map((help) => ({
             goal: goalIdOf(index),
             ...earlierHelpForModel(help),

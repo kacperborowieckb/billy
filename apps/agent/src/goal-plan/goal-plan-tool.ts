@@ -93,8 +93,8 @@ const listedHelpOf = ({ kind, text, result, trustLevel }: GoalHelp) => ({
   ...(result === undefined ? {} : { result: noteForModel(trustLevel, result) }),
 });
 
-const isToldAndUnanswered = ({ toldAt, answer }: GoalHelp) =>
-  toldAt !== undefined && answer === undefined;
+const isToldAndUnanswered = ({ kind, toldAt, answer }: GoalHelp) =>
+  kind !== "watch" && toldAt !== undefined && answer === undefined;
 
 const trustOfNotes = ({
   ownerApproval,

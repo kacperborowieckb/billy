@@ -5,10 +5,7 @@ import { turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
-import {
-  jobTurnEventIdOf,
-  jobTurnEventIdPrefixOf,
-} from "../background-job/job-turn-event-id.ts";
+import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
 import { JobTurnTarget } from "../background-job/job-turn-target.ts";
 import type {
   JobTurnEnd,
@@ -16,8 +13,11 @@ import type {
   JobTurnRun,
   JobTurnStart,
 } from "../background-job/job-turn-target.ts";
+import {
+  maySuggestWatch,
+  watchSuggestionOf,
+} from "../goal-watch/watch-suggestion.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
-import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { PendingToolCall } from "../model-gateway/model-step.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
@@ -34,12 +34,13 @@ import {
 } from "../personal-agent/step-closing.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { GoalHelps } from "../quiet-look/goal-helps.ts";
+import type { Triggers } from "../trigger/triggers.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { failGoalJob, finishGoalJob } from "./goal-job-end.ts";
 import { goalJobEndingOf } from "./goal-job-ending.ts";
 import {
   callFinishNote,
-  goalJobInstructions,
+  goalJobInstructionsOf,
   hiddenHelpNote,
   lastStepNote,
 } from "./goal-job-instructions.ts";
@@ -55,9 +56,16 @@ import {
 } from "./goal-job-money.ts";
 import type { GoalJobMoney } from "./goal-job-money.ts";
 import { goalJobReadResultOf, mostExpensiveReadUsd } from "./goal-job-reads.ts";
+import {
+  noteMessageOf,
+  pendingCallsOf,
+  stepsOf,
+  usedTheWeb,
+} from "./goal-job-run.ts";
 import { goalJobToolsForModel } from "./goal-job-tools.ts";
 import { fewestBytesOfRead, finishGoalJobToolName } from "./goal-job-values.ts";
 import type { GoalWork } from "./goal-work.ts";
+import { moneyOfGoalJob } from "./money-of-goal-job.ts";
 
 interface OpenGoalJobTurn {
   readonly job: BackgroundJob;
@@ -71,6 +79,7 @@ interface OpenGoalJobTurn {
   readonly fixedBytes: number;
   readonly deadlineAtMillis: number;
   readonly moneyNow: Effect.Effect<GoalJobMoney>;
+  readonly offersWatch: boolean;
   readonly onMessageWaits: () => void;
 }
 
@@ -83,31 +92,10 @@ const requestMessageOf = ({ request }: GoalWork): ModelMessage => ({
   content: request,
 });
 
-const noteMessageOf = (notes: readonly string[]): readonly ModelMessage[] =>
-  notes.length === 0 ? [] : [{ role: "user", content: notes.join("\n\n") }];
-
 const endedIn = (turn: Pick<OpenGoalJobTurn, "onMessageWaits">): JobTurnEnd => {
   turn.onMessageWaits();
   return { _tag: "Ended" };
 };
-
-const usedTheWeb = (messages: readonly ModelMessage[]) =>
-  messages.some(
-    (message) =>
-      message.role === "tool" &&
-      message.content.some(
-        (part) =>
-          part.type === "tool-result" &&
-          part.toolName !== finishGoalJobToolName &&
-          part.output.type !== "error-text"
-      )
-  );
-
-const pendingCallsOf = (run: JobTurnRun) =>
-  run._tag === "Replied" ? run.reply.endedWith : [];
-
-const stepsOf = (run: JobTurnRun) =>
-  run._tag === "Replied" ? run.reply.steps : run.failure.steps;
 
 const bytesLeftFor = (
   { moneyNow, services: { behavior } }: OpenGoalJobTurn,
@@ -232,6 +220,18 @@ const continueGoalJob = Effect.fnUntraced(function* continueGoalJob(
     : yield* endOfUncommitted(turn);
 });
 
+const suggestionOf = (turn: OpenGoalJobTurn, { input }: PendingToolCall) =>
+  turn.offersWatch
+    ? watchSuggestionOf(turn.services, {
+        input,
+        goalPlanId: turn.goalPlanId,
+        lookEventId: turn.job.startEventId,
+        eventId: turn.eventId,
+        trustLevel: turn.trust.current(),
+        earlierMessages: turn.earlier,
+      })
+    : Effect.succeedNone;
+
 const endGoalJob = Effect.fnUntraced(function* endGoalJob(
   turn: OpenGoalJobTurn,
   run: JobTurnRun
@@ -268,6 +268,7 @@ const endGoalJob = Effect.fnUntraced(function* endGoalJob(
     stepNumber,
     goalPlanId,
     help: ending._tag === "Help" ? ending.help : undefined,
+    suggestion: yield* suggestionOf(turn, call),
   });
   if (!finished) {
     return yield* endOfUncommitted(turn);
@@ -313,23 +314,15 @@ export const openGoalJobTurn = Effect.fnUntraced(function* openGoalJobTurn(
   }
   const eventId = jobTurnEventIdOf(job.jobId, stepNumber);
   const ledger = yield* UsageLedger;
-  const prices = (yield* ModelGateway).pricesOf("goal_job");
-  const moneyNow = ledger
-    .eventPrefixCostUsd(jobTurnEventIdPrefixOf(job.jobId), behavior)
-    .pipe(
-      Effect.orDie,
-      Effect.map((spentUsd): GoalJobMoney => ({
-        limitUsd: behavior.goalJobCostCapUsd,
-        spentUsd,
-        prices,
-      }))
-    );
   const services = { ...(yield* agentToolServices), behavior };
-  const tools = goalJobToolsForModel(services, eventId);
+  const offersWatch = yield* maySuggestWatch(services.triggers);
+  const moneyNow = yield* moneyOfGoalJob(behavior, job.jobId, { offersWatch });
+  const system = goalJobInstructionsOf({ offersWatch });
+  const tools = goalJobToolsForModel(services, eventId, { offersWatch });
   const requestMessage = requestMessageOf(work);
   const earlier = decodeGoalJobMessages(job.notepad);
   const fixedBytes = modelBytesOf([
-    goalJobInstructions,
+    system,
     yield* toolDefinitionsOf(tools),
     requestMessage,
   ]);
@@ -365,16 +358,17 @@ export const openGoalJobTurn = Effect.fnUntraced(function* openGoalJobTurn(
     fixedBytes,
     deadlineAtMillis,
     moneyNow,
+    offersWatch,
     onMessageWaits,
   };
   const context = yield* Effect.context<
-    AgentStorage | BackgroundJobs | GoalHelps | TurnProgress
+    AgentStorage | BackgroundJobs | GoalHelps | Triggers | TurnProgress
   >();
   return {
     _tag: "Run",
     request: {
       task: "goal_job",
-      system: goalJobInstructions,
+      system,
       messages,
       stepLimit: 1,
       deadlineAtMillis,

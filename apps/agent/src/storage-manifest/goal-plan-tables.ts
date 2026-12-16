@@ -28,7 +28,7 @@ export const goalPlanTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "goal_helps", {
     scope: perOwnerObject,
     content: ownerContent("text", "result", "calendar_event"),
-    forget: deleteRows("goal_plan_id", "source_ids"),
+    forget: deleteRows("goal_plan_id", "source_ids", "trigger_id"),
     export: exportRows,
   }),
   tableEntry("personal-agent", "quiet_look_subjects", {
@@ -42,7 +42,7 @@ export const goalPlanTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "quiet_looks", {
     scope: perOwnerObject,
     content: noOwnerContent(
-      "The Event id and the start time of a Quiet Look, and a result from a closed list"
+      "The Event id and the start time of a Quiet Look, a result from a closed list, and the time of a watch that its Goal Job suggested"
     ),
     forget: keepBecause(
       "The row holds no id of a record that the Owner can forget"

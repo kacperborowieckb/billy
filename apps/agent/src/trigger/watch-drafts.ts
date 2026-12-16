@@ -23,6 +23,7 @@ import { watchesNothing } from "./trigger-sources.ts";
 import type { TriggerSources } from "./trigger-sources.ts";
 import { triggerDays } from "./trigger-values.ts";
 import type { StoredTrigger, Triggers } from "./triggers.ts";
+import { trimmedWhen } from "./trimmed-when.ts";
 import {
   controlNeedsOwnerWordsMessage,
   incompleteChangeMessage,
@@ -86,8 +87,6 @@ export const ownWordsOrFail = (
     onNone: () => failed(message),
     onSome: Effect.succeed,
   });
-
-const trimmedWhen = (when: string) => when.trim().replace(/[.?!]+$/u, "");
 
 const defaultEnd = DateTime.now.pipe(
   Effect.map((now) =>

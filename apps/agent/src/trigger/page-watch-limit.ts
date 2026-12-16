@@ -12,15 +12,26 @@ export const isActivePageWatch = (trigger: StoredTrigger) =>
   trigger.read !== undefined &&
   isPageWatchRead(trigger.read);
 
+export const hasPageWatchRoom = (
+  triggers: Triggers["Service"],
+  exceptWatchId?: string
+) =>
+  triggers.listWatches.pipe(
+    Effect.map(
+      (watches) =>
+        watches.filter(
+          (trigger) =>
+            trigger.triggerId !== exceptWatchId && isActivePageWatch(trigger)
+        ).length < maxActivePageWatches
+    )
+  );
+
 export const ensurePageWatchRoom = Effect.fnUntraced(
   function* ensurePageWatchRoom(
     triggers: Triggers["Service"],
     watchId: string | undefined
   ) {
-    const active = (yield* triggers.listWatches).filter(
-      (trigger) => trigger.triggerId !== watchId && isActivePageWatch(trigger)
-    );
-    if (active.length >= maxActivePageWatches) {
+    if (!(yield* hasPageWatchRoom(triggers, watchId))) {
       return yield* new ToolFailed({ message: pageWatchLimitMessage });
     }
   }

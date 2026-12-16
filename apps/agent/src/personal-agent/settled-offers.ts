@@ -12,6 +12,8 @@ import {
   helpIdOfNoOfferId,
   helpIdOfNotNowOfferId,
   helpIdOfShowOfferId,
+  helpIdOfStartWatchOfferId,
+  helpIdOfWatchDetailsOfferId,
   helpIdOfYesOfferId,
   isSettledOffer,
   jobIdOfKeepGoingOfferId,
@@ -26,6 +28,7 @@ import {
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
+import { proposedTriggerOf } from "../goal-watch/open-suggestion.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import {
   ChangeUndos,
@@ -121,18 +124,22 @@ const helpIdOfferedBy = (offerId: string) =>
     helpIdOfYesOfferId(offerId),
     helpIdOfNotNowOfferId(offerId),
     helpIdOfNoOfferId(offerId),
+    helpIdOfStartWatchOfferId(offerId),
+    helpIdOfWatchDetailsOfferId(offerId),
   ]);
 
-const isHelpAnswered = (helpId: string) =>
-  GoalHelps.pipe(
-    Effect.flatMap((helps) => helps.byId(helpId)),
-    Effect.map((help) =>
-      Option.match(help, {
-        onNone: () => true,
-        onSome: ({ answer }) => answer !== undefined,
-      })
-    )
+const isHelpAnswered = Effect.fnUntraced(function* isHelpAnswered(
+  helpId: string
+) {
+  const help = yield* (yield* GoalHelps).byId(helpId);
+  if (Option.isNone(help) || help.value.answer !== undefined) {
+    return true;
+  }
+  return (
+    help.value.kind === "watch" &&
+    Option.isNone(yield* proposedTriggerOf(help.value))
   );
+});
 
 export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
   offer: UndoOffer

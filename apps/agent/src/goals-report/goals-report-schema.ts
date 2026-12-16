@@ -55,6 +55,7 @@ const BriefHelpCountsSchema = Schema.Struct({
   results: Schema.Int,
   questions: Schema.Int,
   webSearchQuestions: Schema.Int,
+  suggestedWatches: Schema.Int,
   accepted: Schema.Int,
   declined: Schema.Int,
   notAnswered: Schema.Int,
