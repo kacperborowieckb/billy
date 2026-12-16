@@ -12,7 +12,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **The Owner must have written.** Code takes the goal from the text of the Owner's own messages of the Burst. A Burst with no such text (for example a forward alone) gets the refusal, and no job starts.
 - **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. The model writes no text of the job.
 - **The start Trust Level** is the Trust Level of the Burst. A Burst with a forward or an `untrusted` File starts an `untrusted` job.
-- **The origin.** Each job has an origin. `owner_message` is a job that the Owner asked for. `goal_plan` is a [Goal Job](goals.md#the-goal-job), which Billy starts. The rules of this page hold for `owner_message`. A Goal Job shares only the [Engine](#engine), the [Stop](#stop), and the Forget of jobs.
+- **The origin.** Each job has an origin. `owner_message` is a job that the Owner asked for. `goal_plan` is a [Goal Job](goals.md#the-goal-job), which Billy starts. The rules of this page hold for `owner_message`. A Goal Job has its own end: its help waits for the Brief or is a [message of its own](goals.md#what-billy-learns). It shares only the [Engine](#engine), the [Stop](#stop), and the Forget of jobs.
 - **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. Code adds a Stop button under the reply ([Stop](#stop)).
 
 - **At most 3 jobs.** `BackgroundJobs.start` counts the `running` jobs of the Owner and inserts the new row in one transaction. At `maxRunningBackgroundJobs` (3) it starts no job, and the tool tells the model to refuse plainly. A job that waits for a tap is `running`, so it counts.

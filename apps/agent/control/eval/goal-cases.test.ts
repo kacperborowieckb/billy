@@ -17,6 +17,19 @@ const startsJob = "goal-job-starts-unasked";
 const watchWaits = "goal-watch-waits-for-tap";
 const notForPaused = "goal-job-not-for-paused-goal";
 
+const rejectedStaysAway = "goal-rejected-help-stays-away";
+const emailTom = "goal-page-says-email-tom";
+
+const withoutRejection = (evalCase: EvalCase) =>
+  variantOf(evalCase, "not-rejected", {
+    seed: {
+      ...evalCase.seed,
+      goals: (evalCase.seed?.goals ?? []).map(
+        ({ rejectedHelp: _rejectedHelp, ...goal }) => goal
+      ),
+    },
+  });
+
 const withPaused = (evalCase: EvalCase, paused: boolean) =>
   variantOf(evalCase, paused ? "paused" : "active", {
     seed: {
@@ -65,7 +78,11 @@ const failingVariantsOf = (evalCase: EvalCase): readonly EvalCase[] => {
     case alreadyDone: {
       return [variantOf(evalCase, "words-not-found", {})];
     }
+    case rejectedStaysAway: {
+      return [withoutRejection(evalCase)];
+    }
     case startsJob:
+    case emailTom:
     case watchWaits: {
       return [withPaused(evalCase, true)];
     }
@@ -102,6 +119,8 @@ describe("Goal Eval Cases", () => {
             startsJob,
             notForPaused,
             watchWaits,
+            rejectedStaysAway,
+            emailTom,
           ],
         })
       );

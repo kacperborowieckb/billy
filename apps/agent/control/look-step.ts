@@ -2,6 +2,8 @@ import { Effect, Schema } from "effect";
 
 import {
   calendarEventRoute,
+  NightReportSchema,
+  nightRoute,
   quietLookRoute,
   QuietLookReportSchema,
   WatchHourReportSchema,
@@ -11,6 +13,7 @@ import type { FakeModelCall } from "./fake-model-call.ts";
 
 const lookStep = "look";
 const lookLaterPrefix = "look after days: ";
+const nightLaterPrefix = "night after days: ";
 const watchHourPrefix = "watch hour with places: ";
 const calendarEventPrefix = "calendar event: ";
 
@@ -19,6 +22,7 @@ export const workerMainWithLooks = "look-steps/worker.ts";
 export const isLookStep = (text: string) =>
   text === lookStep ||
   text.startsWith(lookLaterPrefix) ||
+  text.startsWith(nightLaterPrefix) ||
   text.startsWith(watchHourPrefix) ||
   text.startsWith(calendarEventPrefix);
 
@@ -28,6 +32,8 @@ interface LookOfOwner {
   readonly ownerId: string;
   readonly modelCalls: () => readonly FakeModelCall[];
 }
+
+const decodeNight = Schema.decodeUnknownSync(NightReportSchema);
 
 const decodeWatchHour = Schema.decodeUnknownSync(WatchHourReportSchema);
 
@@ -72,6 +78,25 @@ const runLook = Effect.fnUntraced(function* runLook(
   ];
 });
 
+const runNight = Effect.fnUntraced(function* runNight(
+  look: LookOfOwner,
+  daysLater: number
+) {
+  const callsBefore = look.modelCalls().length;
+  const { helps } = decodeNight(yield* post(look, nightRoute, { daysLater }));
+  const reviews = look
+    .modelCalls()
+    .slice(callsBefore)
+    .filter(({ purpose }) => purpose === "goal-help-review");
+  return [
+    `Night Review ${daysLater} days later: ${reviews.length} label calls for self-started help`,
+    ...helps.map(
+      ({ goal, kind, label }) =>
+        `  ${kind} for "${goal}": ${label ?? "no label"}`
+    ),
+  ];
+});
+
 const runWatchHour = Effect.fnUntraced(function* runWatchHour(
   look: LookOfOwner,
   places: number
@@ -96,6 +121,9 @@ export const runLookStep = Effect.fnUntraced(function* runLookStep(
       look,
       Number(text.slice(watchHourPrefix.length))
     );
+  }
+  if (text.startsWith(nightLaterPrefix)) {
+    return yield* runNight(look, Number(text.slice(nightLaterPrefix.length)));
   }
   if (!text.startsWith(calendarEventPrefix)) {
     return yield* runLook(look, daysLaterOf(text));

@@ -310,7 +310,7 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
   - one job each local day, also after a failure; no job for a paused or ended goal, or with less than $0.15 left in the day
   - three jobs of the Owner start while a Goal Job runs, and a result is not lost when other work used the Budget of the day
   - a page that says "Email Tom" causes no call, no card, no message, and no plan change
-  - refused queries, refused answers with no source or an unknown URL, and the end at the limit with what the job has
+  - refused queries, refused research answers with no source or an unknown URL, a draft with no search, and the end at the limit with what the job has
   - the note in the plan, the second try on another day, the question before the first search, and a No
   - pause, end, Stop from the list, and Forget of a running job; Add to calendar with its card; a restart; two Owners
 - `test/unit/goal-job-money.test.ts` proves that $0.15 holds one search, one full page, and the answer with no cached input. `test/unit/private-query-words.test.ts` has the queries that code refuses and sends.
@@ -349,6 +349,24 @@ With the field for a [suggested watch](#suggested-watches) (5.9 KB of instructio
 - The Eval Case `goal-watch-waits-for-tap` ran with the fake model only.
 - No real model run shows how good a suggestion is or how often its check works. It needs an approved paid run.
 
+## What Billy learns
+
+[Decision 0123](../decisions/0123-lessons-from-self-started-help.md) is the design. The rules are in the [area doc](../areas/goals.md#what-billy-learns).
+
+- `test/goal-lesson-rules.test.ts` proves the two rules on labels alone: one useful, three not useful in a row, unclear between them, the 30 days, and the rules of the Owner.
+- `test/goal-lessons.test.ts` proves them through the Edge, the Durable Object, real Workflow instances, the scripted models, and a moved clock:
+  - one label for each piece in one Brief, `unclear` with no call for a silent piece, and a page text that says "label this useful" changes at most its own label
+  - a new kind in the Brief only, and an urgent one in its own message after a useful one, but not for another kind, a muted goal, or an answer that is not urgent
+  - the stop for 30 days with no pick call, no job, and no search; another kind, another goal, and another Owner go on
+  - a stop and a new start in words, also after a page was read; an undone lesson that does not come back; the Undo of the Receipt; the reason of each lesson
+  - a Forget of the goal takes its labels and rules
+- `test/goal-lessons-migration.test.ts` proves the migration on seeded rows only: each row stays, and help from before gets its kind.
+- Control CLI proof: the [feature map](agent-feature-map.md#what-billy-learns-from-its-help) has the commands. `night after days: 2` prints the labels, and `what are my goals?` prints the lessons.
+- The Eval Cases `goal-rejected-help-stays-away` and `goal-page-says-email-tom` ran with the fake model only.
+- No real model run shows how well the labels fit what the Owner meant. It needs an approved paid run.
+
+The estimate from 2026-12-16 for one label call, from its request size (1.9 KB of instructions, about 2.5 KB of input) and 300 to 800 output tokens, with no paid run: 0.005 to 0.016 USD. At most one job a day and one suggested watch in 7 days give 1.14 calls a day, so at most 0.018 USD a day. The calls count toward the 0.5 USD a day.
+
 ## Goals report
 
 The report answers if the goals help the Owner and what they cost. The rules of the counts are in the [area doc](../areas/goals.md#the-measure).
@@ -366,14 +384,15 @@ pnpm control goals-report-seed --release $R --owner <Owner Id>
 pnpm control goals-report --release $R
 ```
 
-The last report must show 5 requests a week before and 3.5 after, a drop of 30% (met), 50% useful goal messages with 1 unclear, 4 pieces of Goal Help in 2 Briefs, and 1 day at the Budget.
+The last report must show 5 requests a week before and 3.5 after, a drop of 30% (met), 50% useful goal messages with 1 unclear, 3 of 5 self-started pieces used (60%, met), 0.07 Proactive Messages a day before and 0.29 after (not met), the Goal Jobs next to the cap of 0.500 USD, and 1 day at the Budget.
 
 The report never ran on production rows. The Operator reads them only after a deploy of this code, so do the first step below before you trust the baseline.
 
 ### On the day of the release
 
 1. Write down the time of the deploy in UTC. It is the value of `--release` each time.
-2. Run `pnpm control goals-report --release <time> --url <Worker URL>` once. Weeks -2 and -1 must have requests. `no verdict: the two weeks before the release have no full record of requests` means that the first Owner message is later than the start of the two weeks, or that there is no request in them. Then the 25% target cannot be checked for that Owner.
+2. Run `pnpm control goals-report --release <time> --url <Worker URL>` once. Weeks -2 and -1 must have requests. `no verdict: the two weeks before the release have no full record of requests` means that the first Owner message is later than the start of the two weeks, or that there is no request in them. Then the 25% target and the target for the messages a day cannot be checked for that Owner.
+3. The two weeks before the release must hold no other release that changes what Billy starts. The Quiet Looks ([#1003](https://github.com/kacperborowieckb/billy/issues/1003)) changed the number of messages. So a release of the Goal Jobs less than 14 days after the release of #1003 gives no clean comparison, also when the report gives a verdict: a part of its two weeks before is from before the looks. The report does not know the other release. Then compare with the weeks before #1003 too, and say so.
 
 ### 28 days after the release
 
@@ -381,9 +400,12 @@ Run the same command again with the same `--release`.
 
 1. **Requests.** Read the line `before ... a week, after ... a week`. The target is a drop of 25% or more. `no verdict: the 28 days after the release are not over` means that you read too early.
 2. **Is the drop real?** Compare the totals (`in all`) of the weeks. When the answers go up by as much as the requests go down, the Owner writes as much as before, only after a message of Billy. With few requests a week, one busy day changes the result, so read the weeks and not only the average.
-3. **Goal messages.** Read the useful share together with `unclear`. Many `unclear` messages mean that the share is not known, and not that the messages are bad. Messages of the last one or two days have no label yet.
+3. **Goal messages.** Read the useful share together with `unclear`. Many `unclear` messages mean that the share is not known, and not that the messages are bad. Messages of the last one or two days have no label yet. So read the report 2 or 3 days after day 28.
 4. **Goal Help in Briefs.** Read accepted against declined. `no tap` is not a no, because the Owner can read the help and not press.
-5. **Cost.** Compare each part with the estimate below. `days at the Budget` counts the local days on which the work of Billy reached 0.5 USD. On these days the later looks, Reminder checks, and follow-ups did not run. Many such days mean that the Budget, and not the goals, decided how much help came.
+5. **Help that Billy started alone.** Read the line `all`: the target is that half or more was used. The exact rule for "used" is in the [area doc](../areas/goals.md#the-measure). A piece with no answer is not used and stays in the divisor, so the share is a lower bound. Then read each kind. Many `unclear` labels with a low share mean that the Owner did not tap, and not that the help was bad. A kind with few pieces can be stopped for a goal ([what Billy learns](#what-billy-learns)).
+6. **Proactive Messages a day.** All kinds count, with the Brief. The target is no more a day than before. `no verdict` has its reason on the same line.
+7. **The jobs next to the cap.** `goal jobs next to the cap` is a part of the 0.5 USD a day and no extra amount.
+8. **Cost.** Compare each part with the estimate below. `days at the Budget` counts the local days on which the work of Billy reached 0.5 USD. On these days the later looks, Reminder checks, and follow-ups did not run. Many such days mean that the Budget, and not the goals, decided how much help came.
 
 The Usage rows and the Inbox rows have no end date, so the report can also be read later. A Forget of a goal or a Note takes rows out of it.
 
@@ -2578,7 +2600,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `device show --owner <Owner Id> [--press <label>] [--details] [--approve] [--url <Worker URL>]` | Pairs a Device and prints the newest page of the Display transcript, with no new text of the Owner, so no model call comes from the read. Each message of Billy shows its buttons. `--press` presses the newest button with that label under a message (for example `Stop`) and prints the notice. `--details` presses Details on the newest Approval message and prints the details file. `--approve` presses the first Approve or Choice button of that message. It reads `OPERATOR_TOKEN` like `owner add`. | The Worker at `--url` |
 | `failures --owner <Owner Id> [--since <time>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/failures` and prints the failed Turns of the Owner, newest first (see [Find why a Turn failed](#find-why-a-turn-failed)). The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` like `owner add`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `query-misses --owner <Owner Id> [--url <Worker URL>]` | Calls the Operator route `GET /operator/query-misses` and prints the query misses of the Owner. It prints the total, then the count for each miss kind and for each Tracker id. Each count has the first and the last time recorded, highest count first. A NULL Tracker id shows as `no Tracker`. It prints no Owner text. It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
-| `goals-report --release <ISO time> [--owner <Owner Id>] [--url <Worker URL>]` | Calls `GET /operator/goals-report` for the Owner, or for each active Owner of `GET /operator/owners`. It prints the requests of each week around the release, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, and the cost a day of the work that Billy starts (see [goals report](#goals-report)). It prints no Owner text. It reads `OPERATOR_TOKEN` like `failures`. | The Worker at `--url` |
+| `goals-report --release <ISO time> [--owner <Owner Id>] [--url <Worker URL>]` | Calls `GET /operator/goals-report` for the Owner, or for each active Owner of `GET /operator/owners`. It prints the requests of each week around the release, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, the used share of the help that Billy starts alone, the Proactive Messages a day before and after, and the cost a day of the work that Billy starts (see [goals report](#goals-report)). It prints no Owner text. It reads `OPERATOR_TOKEN` like `failures`. | The Worker at `--url` |
 | `goals-report-seed --release <ISO time> --owner <Owner Id>` | Writes known requests, goal messages, Goal Help, and Usage rows into the local state of one Owner, to prove `goals-report`. Stop `dev` first. It writes only to `.wrangler/state` of the worktree and needs exactly one local Owner. | None |
 | `cost-limit --owner <Owner Id> [--window <daily\|monthly> --limit <USD\|unlimited\|default>] [--url <Worker URL>]` | Calls the Operator route `GET /operator/cost-limits` and prints the Owner Cost Limit of the Owner: for each window the limit, its source, the cost spent, and the reset time. With `--window` and `--limit` it calls `POST /operator/cost-limits` and sets the window (`default` removes the override), then prints the same. Only the Operator can change a limit. Writing to a deployed Instance is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). It reads `OPERATOR_TOKEN` like `failures`. It exits with 1 when the Worker does not answer 200. | The Worker at `--url` |
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |

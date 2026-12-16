@@ -11,7 +11,7 @@ Two marks show the rules that the owner did not decide:
 - **(chosen in #952)**: the spec chose the rule from the code or an earlier record.
 - **(chosen in this record)**: the spec does not say it, and this record closes the gap.
 
-[Schedules and proactivity](../areas/schedules-and-proactivity.md#night-review) says which parts are built. [0118](0118-goal-plans-and-one-self-started-budget.md) adds the step `goals` and changes the rule about the cost Budgets.
+[Schedules and proactivity](../areas/schedules-and-proactivity.md#night-review) says which parts are built. [0118](0118-goal-plans-and-one-self-started-budget.md) adds the step `goals` and changes the rule about the cost Budgets. [0123](0123-lessons-from-self-started-help.md) adds the step `goal_help`: each piece of help that a Goal Job made gets a label of its own.
 
 It follows these records:
 

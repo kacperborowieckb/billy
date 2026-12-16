@@ -1,12 +1,16 @@
 import { Schema } from "effect";
 
 import { jobStatuses } from "../src/background-job/background-job-values.ts";
+import { selfStartedKinds } from "../src/goal-lesson/goal-lesson-values.ts";
+import { outcomeLabels } from "../src/personal-agent/storage-values.ts";
 import { quietLookResults } from "../src/quiet-look/quiet-look-values.ts";
 import { triggerStates } from "../src/trigger/trigger-values.ts";
 
 export const calendarEventRoute = "/look-steps/calendar-event";
 
 export const quietLookRoute = "/look-steps/quiet-look";
+
+export const nightRoute = "/look-steps/night";
 
 export const watchHourRoute = "/look-steps/watch-hour";
 
@@ -19,6 +23,18 @@ export const QuietLookRequestSchema = Schema.Struct({
   ownerId: Schema.String,
   daysLater: Schema.Number,
 });
+
+export const NightReportSchema = Schema.Struct({
+  helps: Schema.Array(
+    Schema.Struct({
+      goal: Schema.String,
+      kind: Schema.Literals(selfStartedKinds),
+      label: Schema.NullOr(Schema.Literals(outcomeLabels)),
+    })
+  ),
+});
+
+export type NightReport = typeof NightReportSchema.Type;
 
 export const WatchHourRequestSchema = Schema.Struct({
   ownerId: Schema.String,

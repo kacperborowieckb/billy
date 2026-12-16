@@ -7,7 +7,10 @@ import { fakeGoalReviewMessage } from "./fake-goal-review.ts";
 import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
 import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
-import { fakeOutcomeReviewMessage } from "./fake-outcome-review.ts";
+import {
+  fakeGoalHelpReviewMessage,
+  fakeOutcomeReviewMessage,
+} from "./fake-outcome-review.ts";
 import { fakeQuietLookMessage } from "./fake-quiet-look.ts";
 import { fakeReminderCheckMessage } from "./fake-reminder-check.ts";
 
@@ -23,6 +26,7 @@ const silentWorkAnswers: Partial<
 > = {
   "memory-review": fakeMemoryReviewMessage,
   "outcome-review": fakeOutcomeReviewMessage,
+  "goal-help-review": fakeGoalHelpReviewMessage,
   "habit-review": fakeHabitReviewMessage,
   "goal-review": fakeGoalReviewMessage,
   "quiet-look": fakeQuietLookMessage,

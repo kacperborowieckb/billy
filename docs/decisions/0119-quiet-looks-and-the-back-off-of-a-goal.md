@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-16
 
-[0121](0121-goal-job.md) lets a look start one small research job a day in place of its own work. The question of section 5 holds for that job too. [0122](0122-suggested-watch.md) adds the suggested watch as a kind of Goal Help, and the back-off of section 4 counts messages: help that came in one message counts once.
+[0121](0121-goal-job.md) lets a look start one small research job a day in place of its own work. The question of section 5 holds for that job too. [0122](0122-suggested-watch.md) adds the suggested watch as a kind of Goal Help, and the back-off of section 4 counts messages: help that came in one message counts once. [0123](0123-lessons-from-self-started-help.md) lets the help of a job be a message of its own after one useful result, and stops a kind of job for a goal after three results that did not help.
 
 Issue [#1006](https://github.com/kacperborowieckb/billy/issues/1006), spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). The repository owner approved the spec, the cap of $0.50 a day, and the one question before a Web Search about a health, money, or relationship goal on 2026-12-16. Terms follow [CONTEXT.md](../../CONTEXT.md).
 

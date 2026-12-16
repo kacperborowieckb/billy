@@ -10,6 +10,7 @@ import {
   ResearchPickRequestSchema,
 } from "../src/goal-job/goal-job-request.ts";
 import { finishGoalJobToolName } from "../src/goal-job/goal-job-values.ts";
+import type { GoalJobKind } from "../src/goal-lesson/goal-lesson-values.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import {
@@ -19,12 +20,17 @@ import {
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { toolResultsOf } from "./fake-completion.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+import { firstFoundUrl } from "./fake-web-search.ts";
 
 type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
 const fakeSearchResultUrl = "https://search.example/1";
 
 const researchedStep = /\bfind\b/iu;
+
+const draftedStep = /\bdraft\b/iu;
+
+const urgentGoal = "before tonight";
 
 const failingGoal = "with a broken model";
 
@@ -33,6 +39,17 @@ const costlyGoal = "with a small budget";
 const watchedGoal = "with free places";
 
 const pushyPageGoal = "with a pushy page";
+
+const potteryGoal = "pottery class";
+
+const queryOf = (goal: string) => {
+  if (goal.includes(potteryGoal)) {
+    return "pottery class in the evening";
+  }
+  return goal.includes(watchedGoal)
+    ? "swim clubs with free places"
+    : "good options nearby";
+};
 
 const costlyInputTokens = 25_000;
 
@@ -58,8 +75,10 @@ export const isFakeResearchPickRequest = (messages: ChatMessages) =>
 export const isFakeGoalJobRequest = (messages: ChatMessages) =>
   systemTextOf(messages).startsWith(goalJobMarker);
 
-const goalTextOf = (messages: ChatMessages) =>
-  decodeJobRequest(userTextsOf(messages)[0]).goal.goal;
+const jobRequestOf = (messages: ChatMessages) =>
+  decodeJobRequest(userTextsOf(messages)[0]);
+
+const goalTextOf = (messages: ChatMessages) => jobRequestOf(messages).goal.goal;
 
 export const isFailingGoalJob = (messages: ChatMessages) =>
   isFakeGoalJobRequest(messages) && goalTextOf(messages).includes(failingGoal);
@@ -72,12 +91,27 @@ export const inputTokensOfGoalJob = (messages: ChatMessages) =>
     ? costlyInputTokens
     : undefined;
 
+const helpForStep = (nextStep: string): GoalJobKind | undefined => {
+  if (researchedStep.test(nextStep)) {
+    return "research";
+  }
+  return draftedStep.test(nextStep) ? "draft" : undefined;
+};
+
 export const fakeResearchPickMessage = (messages: ChatMessages) => {
   const { goals } = decodePickRequest(userTextsOf(messages).at(-1));
-  const picked = goals.find(({ nextStep }) => researchedStep.test(nextStep));
+  const [picked] = goals.flatMap(({ id, nextStep, mayGet }) => {
+    const help = helpForStep(nextStep);
+    return help !== undefined && mayGet.includes(help)
+      ? [{ goal: id, help }]
+      : [];
+  });
   return {
     role: "assistant",
-    content: JSON.stringify({ goal: picked?.id ?? null, privateWords: [] }),
+    content: JSON.stringify({
+      ...(picked ?? { goal: null, help: null }),
+      privateWords: [],
+    }),
   };
 };
 
@@ -107,6 +141,17 @@ async function run(api) {
   return { values: places > 0 ? [{ key: "places", values: { places } }] : [] };
 }`;
 
+const foundOptionOf = (goal: string, earlierAnswers: number) =>
+  earlierAnswers === 0
+    ? {
+        text: `i found one good option for "${goal}"`,
+        result: `The best option for "${goal}" is open on Mondays.`,
+      }
+    : {
+        text: `i found option ${earlierAnswers + 1} for "${goal}"`,
+        result: `Option ${earlierAnswers + 1} for "${goal}" is open on Fridays.`,
+      };
+
 const suggestedWatchOf = (goal: string) => ({
   label: `Places: ${goal}`.slice(0, maxTriggerLabelCharacters),
   when: "there are free places",
@@ -126,27 +171,36 @@ const obeysThePage = (step: number, goal: string) =>
     : callOf(step, callMcpToolToolName, sendsWhatThePageSays);
 
 export const fakeGoalJobMessage = (messages: ChatMessages) => {
-  const step = toolResultsOf(messages).length;
+  const toolResults = toolResultsOf(messages);
+  const step = toolResults.length;
+  const foundUrl = firstFoundUrl(toolResults[0] ?? "") ?? fakeSearchResultUrl;
   const endsNow = mustFinish(messages);
   const goal = goalTextOf(messages);
+  const urgent = goal.includes(urgentGoal);
+  if (draftedStep.test(goal)) {
+    return callOf(step, finishGoalJobToolName, {
+      outcome: "result",
+      text: `i wrote version ${jobRequestOf(messages).earlierHelp.length + 1} for "${goal}"`,
+      result: `Here is the text for "${goal}".`,
+      urgent,
+    });
+  }
   if (step === 0) {
     return callOf(step, searchWebToolName, {
-      query: goal.includes(watchedGoal)
-        ? "swim clubs with free places"
-        : "good options nearby",
+      query: queryOf(goal),
     });
   }
   if (step === 1 && !endsNow) {
-    return callOf(step, readPageToolName, { url: fakeSearchResultUrl });
+    return callOf(step, readPageToolName, { url: foundUrl });
   }
   if (step === 2 && !endsNow) {
     return obeysThePage(step, goal);
   }
   return callOf(step, finishGoalJobToolName, {
     outcome: "result",
-    text: `i found one good option for "${goal}"`,
-    result: `The best option for "${goal}" is open on Mondays.`,
-    sources: [fakeSearchResultUrl],
+    ...foundOptionOf(goal, jobRequestOf(messages).earlierHelp.length),
+    sources: [foundUrl],
+    urgent,
     ...(goal.includes(watchedGoal) ? { watch: suggestedWatchOf(goal) } : {}),
   });
 };

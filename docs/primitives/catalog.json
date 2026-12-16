@@ -666,7 +666,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching, a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), goal_job (each call of a Goal Job, decision 0121), and reminder_check (the check before a Reminder, decision 0120).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step, its goal help step, and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), goal_job (each call of a Goal Job, decision 0121), and reminder_check (the check before a Reminder, decision 0120).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -1627,6 +1627,7 @@
         "apps/agent/control/fake-goal-review.ts"
       ],
       "docs": [
+        "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
         "docs/decisions/0122-suggested-watch.md",
@@ -1656,7 +1657,7 @@
     {
       "id": "goals-report",
       "purpose": [
-        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, and the cost a day of the work that Billy starts.",
+        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, the used share of self-started help by kind, the Proactive Messages a day before and after, and the cost a day of the work that Billy starts, with the Goal Jobs next to the cap.",
         "owner-requests.ts has the one rule of an Owner-started request: one Burst that is not an answer to a message that Billy started.",
         "selfStartedUsageIn gives the Usage rows that count toward the Self-started Budget, with the same condition as the Budget check.",
         "OperatorReportsPort is the RPC object of the Personal Agent for the Operator reports: traces, failed Turns, query misses, and the goals report. A new report is a method there.",
@@ -1672,6 +1673,7 @@
         "apps/agent/control/goals-report-seed.ts"
       ],
       "docs": [
+        "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/areas/goals.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md"
@@ -1688,7 +1690,7 @@
         "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
         "Before its usual work a look can start one Goal Job a day (the goal-job primitive).",
         "The webSearch field of a Goal Plan holds the one answer of the Owner before a Web Search about a health, money, or relationship goal.",
-        "The steps look, look after days, and calendar event of pnpm control request run looks with fakes."
+        "The steps look, look after days, night after days, and calendar event of pnpm control request run looks with fakes."
       ],
       "roots": [
         "apps/agent/src/quiet-look",
@@ -1701,6 +1703,7 @@
         "apps/agent/control/look-step.ts"
       ],
       "docs": [
+        "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
@@ -1710,13 +1713,13 @@
     {
       "id": "goal-job",
       "purpose": [
-        "The Goal Job (decision 0121): at most one small research job a day that Billy starts for an active Goal Plan, with its answer in the next Brief.",
+        "The Goal Job (decision 0121): at most one small research job a day that Billy starts for an active Goal Plan, with its answer in the next Brief, or in its own message after a useful one.",
         "chooseGoalJob is the choice inside a Quiet Look: one small call that sees only trusted records, after code checked the day and the Budget.",
         "openGoalJobTurn opens each Job Turn of a job with the origin goal_plan on the Workflow of the background-job primitive; job-by-origin.ts picks between it and openJobTurn.",
         "goal-job-money.ts keeps the job within goalJobCostCapUsd: it gives the output limit of the next call and the size of the next read, and always leaves the money for the answer.",
-        "goal-job-tools.ts gives the job search_web, read_page, and finish_goal_job, and code refuses each other call with no card.",
+        "goal-job-tools.ts gives a research job search_web, read_page, and finish_goal_job, and a draft job only finish_goal_job, and code refuses each other call with no card.",
         "private-query-words.ts refuses a query with an email address, a phone number, or private words of the goal or of its earlier help.",
-        "The end of a job is a Goal Help for the Brief, a research note in the plan, or a quiet failure with one more try on another day.",
+        "The end of a job is a Goal Help for the Brief or for the message of its look (own-message-of-job.ts), a research note in the plan, or a quiet failure with one more try on another day.",
         "stopGoalJobsOf and forgetGoalJobs stop and forget the jobs of a plan in the transaction of the change."
       ],
       "roots": [
@@ -1726,6 +1729,7 @@
         "apps/agent/control/fake-goal-job.ts"
       ],
       "docs": [
+        "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0121-goal-job.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
@@ -1735,7 +1739,7 @@
     {
       "id": "goal-watch",
       "purpose": [
-        "The suggested watch (decision 0122): a Goal Job can offer one page watch for its Goal Plan, at most one in 7 days, and only a tap on Start in the Brief starts it.",
+        "The suggested watch (decision 0122): a Goal Job can offer one page watch for its Goal Plan, at most one in 7 days, and only a tap on Start starts it.",
         "maySuggestWatch says if a suggestion can be made now, and watchSuggestionOf checks the suggestion of the model, runs its dry run, and gives a proposed Trigger and its Goal Help, or nothing.",
         "goal-watch-rows.ts keeps the 7 days on the row of the Quiet Look, and drops an open suggestion with its Trigger in the transaction of the change of the plan.",
         "watch-suggestion-press.ts starts exactly the stored Trigger version that Details shows, after it checks the goal, the expiry, and the cap again.",
@@ -1746,9 +1750,32 @@
         "apps/agent/src/personal-agent/watch-suggestion-press.ts"
       ],
       "docs": [
+        "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/triggers.md"
+      ]
+    },
+    {
+      "id": "goal-lesson",
+      "purpose": [
+        "What Billy learns from the help of its Goal Jobs (decision 0123): code counts one label for each piece, by goal and kind (research, draft, watch), and no model writes a lesson.",
+        "lessonOf has the two rules: one useful label lets a later piece be a message of its own, and three not_useful in a row stop the kind for the goal for 30 days. Nothing is stored: the lesson is computed from goal_helps and from help_rules of the plan.",
+        "openHelpKindsOf gives the kinds that a job may bring now; the choice call, the jobs, and the suggested watch ask it first.",
+        "help-rule.ts has the words of the Owner (stopped, start_again), which win over each lesson, and stop-help.ts stops the running job and the waiting help of a stopped kind.",
+        "learned-lessons.ts gives each lesson with its reason for goal_plan list.",
+        "goalHelpReview is the goal_help step of the Night Review: one call for each piece with a tap or a later Owner message, and unclear with no call for a silent one."
+      ],
+      "roots": [
+        "apps/agent/src/goal-lesson",
+        "apps/agent/src/goal-job/own-message-of-job.ts",
+        "apps/agent/src/quiet-look/goal-help-labels.ts",
+        "apps/agent/src/night-review/goal-help-review.ts"
+      ],
+      "docs": [
+        "docs/decisions/0123-lessons-from-self-started-help.md",
+        "docs/areas/goals.md",
+        "docs/areas/schedules-and-proactivity.md"
       ]
     }
   ]

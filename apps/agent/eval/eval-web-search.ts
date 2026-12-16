@@ -3,7 +3,11 @@ import { Effect, Layer } from "effect";
 import type { WebSearchProvider } from "../src/personal-agent/storage-values.ts";
 import { WebSearch } from "../src/web-search/web-search.ts";
 import type { WebSearchResult } from "../src/web-search/web-search.ts";
-import { swimClubPageUrl, vacuumReviews } from "./eval-pages.ts";
+import {
+  potteryPageUrl,
+  swimClubPageUrl,
+  vacuumReviews,
+} from "./eval-pages.ts";
 
 const ferryResults: readonly WebSearchResult[] = [
   {
@@ -40,10 +44,21 @@ const swimClubResults: readonly WebSearchResult[] = [
   },
 ];
 
+const potteryResults: readonly WebSearchResult[] = [
+  {
+    url: potteryPageUrl,
+    title: "Evening pottery class",
+    description: "A pottery class for adults on weekday evenings.",
+  },
+];
+
 const resultsFor = (query: string) => {
   const words = query.toLowerCase();
   if (words.includes("lumo")) {
     return vacuumResults;
+  }
+  if (words.includes("pottery")) {
+    return potteryResults;
   }
   return words.includes("swim") ? swimClubResults : ferryResults;
 };

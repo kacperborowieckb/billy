@@ -1,6 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
+import { notUsefulBeforeStop } from "../src/goal-lesson/goal-lesson-values.ts";
+import type { SelfStartedKind } from "../src/goal-lesson/goal-lesson-values.ts";
 import { GoalPlans } from "../src/goal-plan/goal-plans.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
@@ -9,7 +11,11 @@ import {
   inboxEvents,
   schedules,
 } from "../src/personal-agent/storage-schema.ts";
-import { quietLooks } from "../src/quiet-look/quiet-look-schema.ts";
+import { GoalHelps } from "../src/quiet-look/goal-helps.ts";
+import {
+  goalHelps as storedGoalHelps,
+  quietLooks,
+} from "../src/quiet-look/quiet-look-schema.ts";
 import { reminderChecks } from "../src/reminder-check/reminder-check-schema.ts";
 import type {
   AgentState,
@@ -19,6 +25,39 @@ import type {
   SeedGoal,
 } from "./eval-contract.ts";
 
+const seedRejectedHelp = Effect.fnUntraced(function* seedRejectedHelp(
+  goalPlanId: string,
+  kind: SelfStartedKind,
+  eventId: string
+) {
+  const { database } = yield* AgentStorage;
+  const goalHelps = yield* GoalHelps;
+  for (let piece = 1; piece <= notUsefulBeforeStop; piece += 1) {
+    const { helpId } = yield* goalHelps.add({
+      goalPlanId,
+      lookEventId: `${eventId}-${kind}-${piece}`,
+      kind: "result",
+      selfStartedKind: kind,
+      text: `${kind} ${piece} that the Owner did not want`,
+      trustLevel: "untrusted",
+      sourceIds: [],
+      urgent: false,
+    });
+    const toldAt = DateTime.formatIso(yield* DateTime.now);
+    yield* database
+      .update(storedGoalHelps)
+      .set({
+        messageEventId: `${eventId}-brief-${kind}-${piece}`,
+        toldAt,
+        answer: "not_now",
+        outcome: "answered",
+        settledAt: toldAt,
+      })
+      .where(eq(storedGoalHelps.helpId, helpId));
+    yield* goalHelps.recordLabel(helpId, "not_useful");
+  }
+});
+
 export const seedGoals = Effect.fnUntraced(function* seedGoals(
   goals: readonly SeedGoal[],
   eventId: string
@@ -26,7 +65,12 @@ export const seedGoals = Effect.fnUntraced(function* seedGoals(
   const goalPlans = yield* GoalPlans;
   yield* Effect.forEach(
     goals,
-    Effect.fnUntraced(function* seedGoal({ goal, notes, paused }) {
+    Effect.fnUntraced(function* seedGoal({
+      goal,
+      notes,
+      paused,
+      rejectedHelp = [],
+    }) {
       const {
         plan: { goalPlanId },
       } = yield* goalPlans.start({
@@ -38,6 +82,11 @@ export const seedGoals = Effect.fnUntraced(function* seedGoals(
         sourceEventId: eventId,
         eventId,
       });
+      yield* Effect.forEach(
+        rejectedHelp,
+        (kind) => seedRejectedHelp(goalPlanId, kind, eventId),
+        { discard: true }
+      );
       if (paused === true) {
         yield* goalPlans.edit({
           goalPlanId,
