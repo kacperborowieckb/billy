@@ -56,3 +56,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0115: The main Conversation loads most tools on demand, each rule has one place, and Compaction counts only the stored history](0115-core-and-deferred-tools.md)
 - [0116: An invited friend is a new Owner on the Operator's Instance and Telegram bot](0116-invited-friends-share-the-instance.md)
 - [0117: The Operator removes an invited friend, and code deletes all their data after 30 days](0117-removal-and-forget-me-for-the-account.md)
+- [0118: A goal of the Owner gets a Goal Plan, and one daily cost Budget covers all work that Billy starts](0118-goal-plans-and-one-self-started-budget.md)

@@ -243,6 +243,23 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 - Control CLI proof of one night from the chat to the saved fact to the undo (#956): `pnpm control request --message "zone: Europe/Warsaw" --message "by the way: Ana moves to Porto in May" --after-press night --after-press "what did you change in your memory?" --after-press "undo memory change: Ana" --after-press "press: Approve" --after-press "what did you change in your memory?"`. The step `night` runs the Night Review now, on the Eval Worker. The first list ends with `(can_be_undone)`, the Approve press gives "Approved, done", and the second list ends with `(undone)`. In the local fake model, `by the way: <fact>` is a fact that the night saves, and `undo memory change: <words>` undoes the first listed change whose label holds the words.
 - `control/eval/night-review-cases.test.ts` runs the `night-review-*` Eval Cases with a fake model that saves each message with the prefix `by the way: `, asks about each Profile fact that holds the text after the prefix `not anymore: `, closes each Open Loop that holds the text after the prefix `already done: `, and replaces a Note when a similar Note starts with the same text and says more, and proves that each case fails when its rule is broken. A message with the prefix `broken answer: ` gives an answer with no JSON, and each trap case then fails. It runs the `night-review-outcome-*` cases with a fake model that looks for "thanks" and "stop" in the next Owner messages, and the `night-review-habit-*` cases with a fake model that learns the first supported habit except when all bad follow-ups share one word. It also proves the check `follow_ups_set` of the `follow-up-*` habit cases on fixed follow-ups.
 
+## Goal Plans
+
+[Decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) is the design. The rules are in the [area doc](../areas/goals.md).
+
+- `test/goal-plans.test.ts` proves the plans through the Edge, the Durable Object, the scripted model, and the fake Telegram API:
+  - a goal in the chat gets one plan in the words of the Owner, and other words and a forwarded message get none
+  - change, pause, continue, end, and undo in words
+  - an old Profile goal gets one plan at night, the next Brief names it once with Stop, and a second night makes no second plan
+  - a Brief that is not sent leaves the plan for the next one
+  - Stop ends that plan only, and the plan does not come back from the same fact
+  - a Routine gives the numbers
+  - the question about a reached goal comes once, also after Keep going and after no answer
+  - at `selfStartedDailyCostBudgetUsd` the planning stops until the next local day and the Brief arrives; the tool costs of the Brief count, and the work that the Owner set does not
+  - a Forget leaves no id and no text of the plan, and the plans of two Owners stay apart
+- Control CLI proof from the chat to the Forget ([#1005](https://github.com/kacperborowieckb/billy/issues/1005)): set the time zone, skip the onboarding topics, send `goal: learn Spanish` and `fact: I want to run a marathon`, then use the steps `night`, `brief soon`, and `press: Stop: "run a marathon"`. The [feature map](agent-feature-map.md#goal-plans) has a command. `what are my goals?` lists the plans. `goal op: change|learn Spanish|{"nextStep":"Buy a book."}` changes one. `reached: learn Spanish` before a `night` makes the next Brief ask, and `forget fact: marathon` deletes the plan with the fact.
+- No real model run shows how well the goal step finds goals. It needs an approved paid run.
+
 ## Triggers
 
 A watch over records and over a connected service is built ([Triggers](../areas/triggers.md), [decision 0109](../decisions/0109-trigger.md)). `test/trigger.test.ts` covers the card with the dry run, no check before the tap, the refusal with no Owner words, edge fire, the wakes of Notes, Files, and Tracker entries, a failed check, Quiet Hours, the plain line at a reached Owner Cost Limit, the Trust Level. `test/trigger-forget.test.ts` covers the Forget of a watched Note with no check after it, the Forget of a watch with its open Proposal and held message, the redaction of fire records with a new alert for a held match, the reference scan for the Note, Tracker, File, and watch ids, the drop of a check that started before a Forget, and the export of each Trigger store. `test/trigger-migration.test.ts` checks that the migration keeps the Traces. `test/trigger-controls.test.ts` covers pause and stop in words with no card, resume after the tap, the old version until the tap of a change, the Stop button with a second press, and the end line once with Keep watching. Each later ticket of [#798](https://github.com/kacperborowieckb/billy/issues/798) adds the checks of its part and puts them here:
@@ -978,7 +995,7 @@ What the tests prove now:
   - A follow-up that links an Open Loop folds with its id, and the next Brief Turn names that Open Loop and runs at the Budget.
   - A failed Brief (all model retries fail) leaves the folded Open Loop for the next Brief.
   - With two sent messages a follow-up is sent.
-  - Over `proactiveDailyCostBudgetUsd` (seeded `proactive` Usage) a follow-up folds with no model call and writes no `scheduled_task_skipped` Trace, and the Brief still runs.
+  - Over `selfStartedDailyCostBudgetUsd` (seeded `proactive` Usage) a follow-up folds with no model call and writes no `scheduled_task_skipped` Trace, and the Brief still runs.
   - With the Brief cancelled, a follow-up (also a muted one) writes `ProactiveMessageSkipped` and a `proactive_message_skipped` Trace.
   - A scripted call of `settings` with op `message_budget` stores the value with the source `owner`, and a stored Budget of 1 folds a follow-up after one send.
   - The tests count sends from seeded `proactive_messages` rows and use the real clock with Quiet Hours away from the current time.

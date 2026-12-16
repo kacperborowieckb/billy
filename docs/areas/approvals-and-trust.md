@@ -162,8 +162,9 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 
 - The Owner Summary of a call gets the Trust Level of the run, so a tool can show more to the Owner when the call came from outside text.
 - Each tool declares, for an input, whether the call stores a Standing Instruction, and which texts it stores (`storesStandingInstruction`). The default is no. The model cannot set it. `update_profile` and `learn_style` declare it for each call. `set_schedule` and `change_schedule` declare it for a call with a `RunPrompt` Action.
-- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `update_profile`, `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
+- The **undoable calls**: `capture_note`, `update_note`, `close_open_loop`, `set_schedule`, `change_schedule`, `cancel_schedule`, `update_profile`, `settings` (each change of a setting; a change of Quiet Hours needs a start and an end), `goal_plan` (each op but `list`), and `change_routine` with `set_up` or `log`. `make_proposal` reads the same declaration for its quick actions ([proposals.md](proposals.md)).
 - A call with an input that the tool cannot read is not undoable.
+- `goal_plan` stores no Standing Instruction, because a [Goal Plan](goals.md) is data. The tool itself refuses a start or a change in a Turn with no Owner words and no tap of the Owner.
 - The other ops of `change_routine` also store an inverse ([receipts-and-undo.md](receipts-and-undo.md)). They are not in this list, because they need the Owner words or a tap.
 - Two local changes cannot be undone by design: `disconnect_mcp_connection` (`AlwaysAsk`) and `undo_receipt_item` (`Lasting`) ([receipts-and-undo.md](receipts-and-undo.md)).
 
