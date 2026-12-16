@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Duration, Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
 import { selfStartedUsageIn } from "../model-gateway/self-started-usage.ts";
@@ -8,7 +8,6 @@ import type { SelfStartedBudgetBehavior } from "../personal-agent/self-started-b
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import { startOfLocalDay } from "../time/start-of-local-day.ts";
 import { selfStartedWorkKinds } from "./goals-report-schema.ts";
 import type {
   SelfStartedCost,
@@ -56,18 +55,11 @@ const workByEventOf = (
     )
   );
 
-const countOfLocalDays = (
-  { from, before }: ReportPeriod,
-  timeZone: DateTime.TimeZone
-) => {
-  let count = 0;
-  let day = DateTime.setZone(startOfLocalDay(from, timeZone), timeZone);
-  while (DateTime.isLessThan(day, before)) {
-    count += 1;
-    day = DateTime.add(day, { days: 1 });
-  }
-  return count;
-};
+const daysIn = ({ from, before }: ReportPeriod) =>
+  Math.max(
+    0,
+    Math.round(Duration.toDays(DateTime.distance(from, before)) * 10) / 10
+  );
 
 const roundedToMicroUsd = (usd: number) => Math.round(usd * 1e6) / 1e6;
 
@@ -118,7 +110,7 @@ export const selfStartedCostIn = Effect.fnUntraced(function* selfStartedCostIn(
       : (workByEvent.get(row.eventId) ??
         (briefs.has(row.eventId) ? "briefs" : "follow_ups_and_coaching")),
   }));
-  const days = countOfLocalDays(period, timeZone);
+  const days = daysIn(period);
   const budgetUsd = behavior.selfStartedDailyCostBudgetUsd;
   return {
     days,

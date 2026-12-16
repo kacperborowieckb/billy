@@ -79,7 +79,7 @@ const WorkCostSchema = Schema.Struct({
 export type WorkCost = typeof WorkCostSchema.Type;
 
 const SelfStartedCostSchema = Schema.Struct({
-  days: Schema.Int,
+  days: Schema.Number,
   byWork: Schema.Array(WorkCostSchema),
   all: Schema.Struct(costFields),
   budgetUsd: Schema.Number,

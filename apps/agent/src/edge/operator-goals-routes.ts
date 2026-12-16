@@ -41,9 +41,8 @@ export const handleReadGoalsReport = Effect.fnUntraced(
     }
     const report = yield* Effect.tryPromise(async () => {
       const agent = await personalAgentFor(env.PERSONAL_AGENT, ownerId);
-      return await agent
-        .operatorReports()
-        .goalsReport(DateTime.formatIso(query.value.release));
+      using reports = await agent.operatorReports();
+      return await reports.goalsReport(DateTime.formatIso(query.value.release));
     }).pipe(
       Effect.tapError(() => Effect.logError("The goals report was not read")),
       Effect.option
