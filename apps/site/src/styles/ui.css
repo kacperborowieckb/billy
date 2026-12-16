@@ -1,25 +1,8 @@
 /* shadcn/ui for the marketing site (decision 0026). Every color, radius and
-   font maps to @repo/tokens, so dark mode and contrast come from the tokens. */
+   font maps to @repo/tokens, including contrast. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-
-/* Dark follows the same rule as the tokens: the system setting unless the
-   page chose a theme. */
-@custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
-    @slot;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    &:where(
-      :root:not([data-theme="light"]),
-      :root:not([data-theme="light"]) *
-    ) {
-      @slot;
-    }
-  }
-}
 
 @theme inline {
   --font-heading: var(--font-display);

@@ -1239,9 +1239,9 @@
     {
       "id": "marketing-site",
       "purpose": [
-        "The static marketing site: an Astro project whose home page shows Billy in his pixel valley, the chat (Bubble and Card contracts), the Brief, actions, privacy, self-hosting, and questions, plus a 404 page.",
+        "The static marketing site: an Astro project whose home page shows a phone demo over a river illustration, the chat (Bubble and Card contracts), the Brief, actions, privacy, self-hosting, and questions, plus a 404 page.",
         "It builds plain HTML and CSS from @repo/tokens and @repo/mascot, with shadcn/ui controls (Button, Accordion, Sheet) mapped to the tokens and hydrated as React islands only where needed.",
-        "One script switches day and night from the sun or moon with a View Transition and plays the chats; the scenery drifts and flows in CSS with scroll parallax, the hero water is a WebGL2 shader over the water artwork with the CSS water as fallback, the valley has a pause button, and all motion stops under reduced motion."
+        "Both pages use a light palette. CSS view timelines move the landscapes on scroll, with a script fallback for browsers without timeline support. One script plays the chats. The header is transparent over the river until scroll. The hero plays Recall once and has a replay button. The feature tabs switch from a column to a horizontal row on narrow screens. Reduced motion shows the finished chats."
       ],
       "roots": ["apps/site"],
       "docs": [

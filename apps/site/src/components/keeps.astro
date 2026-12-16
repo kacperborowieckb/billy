@@ -1,20 +1,19 @@
 ---
-// "What Billy keeps": three small valleys, each with a live window on top
+// "What Billy keeps": three live windows
 // (src/scripts/keeps.ts): something you only mentioned comes back when it
 // matters, open loops land as they appear, and an errand ticks off its steps.
-import { billy, icons, world } from "../art";
+import { billy, icons } from "../art";
 ---
 
 <section id="keeps" class="wrap section keeps" aria-labelledby="keeps-title" data-keeps>
-  <div class="head">
+  <div class="section-intro">
     <h2 id="keeps-title" class="display-section">Say it once. Billy keeps track of the rest.</h2>
     <p class="lede">He remembers what you only mention, notices what is still open, and does the errand once you say yes.</p>
   </div>
   <div class="cards">
     <article>
-      <div class="vis vis--day" style="--hx: 20%" aria-hidden="true">
-        <img class="px cloud parallax" src={world.cloudSmall} alt="" width="176" height="88" />
-        <div class="win parallax">
+      <div class="vis landscape lake" aria-hidden="true">
+        <div class="win">
           <p class="win-head"><img class="px" src={billy.portrait} alt="" width="20" height="20" />Billy<small>Notes</small></p>
           <div class="chat-thread mini" data-notes></div>
         </div>
@@ -23,9 +22,8 @@ import { billy, icons, world } from "../art";
       <p>Say it in passing, months ahead. Billy files it and brings it back when it matters.</p>
     </article>
     <article>
-      <div class="vis vis--dawn" style="--hx: 65%" aria-hidden="true">
-        <img class="px sun parallax" src={world.sun} alt="" width="48" height="48" />
-        <div class="win parallax">
+      <div class="vis landscape meadow" aria-hidden="true">
+        <div class="win">
           <p class="win-head"><img class="px" src={icons.reminder} alt="" width="16" height="16" />Still open<small>you and others</small></p>
           <div class="rows" data-rows></div>
         </div>
@@ -34,8 +32,8 @@ import { billy, icons, world } from "../art";
       <p>Who owes you a reply, what runs out soon, what you promised. He follows up, so you do not have to.</p>
     </article>
     <article>
-      <div class="vis vis--dusk" style="--hx: 85%" aria-hidden="true">
-        <div class="win parallax">
+      <div class="vis landscape pines" aria-hidden="true">
+        <div class="win">
           <p class="win-head"><img class="px" src={icons.web} alt="" width="16" height="16" />Dinner for four<small>Fri 19:30</small></p>
           <span class="bar"><i data-bar></i></span>
           <div class="steps" data-brief></div>
@@ -49,16 +47,9 @@ import { billy, icons, world } from "../art";
 </section>
 
 <style>
-  .head {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    align-items: end;
-    gap: var(--space-6);
-    margin-block-end: var(--space-7);
-  }
-
-  .head .lede {
-    font-size: 17px;
+  .keeps {
+    position: relative;
+    padding-block-start: var(--space-2);
   }
 
   .cards {
@@ -69,12 +60,17 @@ import { billy, icons, world } from "../art";
 
   article {
     display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
     align-content: start;
     gap: 14px;
   }
 
   h3 {
-    font: 600 17px / 1.3 var(--font-sans);
+    font: 400 26px / 1.12 var(--font-display);
+    letter-spacing: -0.02em;
+    color: var(--color-forest-ink);
+    text-wrap: balance;
   }
 
   article > p {
@@ -83,72 +79,51 @@ import { billy, icons, world } from "../art";
   }
 
   .vis {
-    --parallax-timeline: --card;
     position: relative;
-    view-timeline: --card block;
-    block-size: 320px;
+    --framing: center bottom;
+    block-size: 360px;
     overflow: hidden;
     border-radius: var(--radius-scene);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 6%, transparent);
   }
 
-  .vis--day {
-    background: linear-gradient(var(--color-sky), var(--color-sky-low));
-  }
-
-  .vis--dawn {
-    background: linear-gradient(var(--color-dawn), var(--color-dawn-low));
-  }
-
-  .vis--dusk {
-    background: linear-gradient(var(--color-dusk), var(--color-dusk-low));
-  }
-
-  .vis::before,
   .vis::after {
     content: "";
     position: absolute;
-    inset-inline: 0;
-    image-rendering: pixelated;
-    filter: var(--scenery-light);
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 6px color-mix(in srgb, var(--color-night) 36%, transparent),
+      inset 0 0 24px color-mix(in srgb, var(--color-night) 38%, transparent);
   }
 
-  .vis::before {
-    inset-block-end: 24px;
-    block-size: 120px;
-    background: url("@repo/mascot/assets/world/hills.svg") var(--hx) bottom / auto 120px repeat-x;
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .vis::before {
+      inset-inline: calc(-1 * var(--space-3));
+      inset-block: calc(-1 * (var(--drift) + var(--space-3)));
+      transform: translate(
+        calc(var(--view-x, 0) * var(--space-3)),
+        calc(var(--view-y, 0) * var(--space-3))
+      );
+      transition: transform var(--duration-greet) var(--easing-standard);
+    }
   }
 
-  .vis::after {
-    inset-block-end: 0;
-    block-size: 24px;
-    background: url("@repo/mascot/assets/world/water.svg") left top / auto 24px repeat-x;
+  .lake {
+    --landscape: url("/lake.webp");
   }
 
-  .cloud {
-    --parallax-from: calc(var(--parallax-near) * -0.5);
-    --parallax-to: var(--parallax-near);
-    position: absolute;
-    inset-block-start: 196px;
-    inset-inline-end: -16px;
-    inline-size: 120px;
-    block-size: auto;
-    filter: var(--cloud-light);
+  .meadow {
+    --landscape: url("/meadow.webp");
   }
 
-  .sun {
-    --parallax-from: calc(var(--parallax-near) * -0.5);
-    --parallax-to: var(--parallax-near);
-    position: absolute;
-    inset-block-start: 222px;
-    inset-inline-end: 28px;
+  .pines {
+    --landscape: url("/pines.webp");
   }
 
   .win {
-    --parallax-from: var(--parallax-near);
-    --parallax-to: calc(var(--parallax-near) * -1);
     position: absolute;
-    inset: 34px 22px auto;
+    inset: var(--space-6) clamp(var(--space-4), 2vw, var(--space-6)) auto;
     block-size: var(--size-keep-window);
     overflow: hidden;
     z-index: 1;
@@ -156,8 +131,8 @@ import { billy, icons, world } from "../art";
     border-radius: var(--radius-lg);
     background: var(--color-surface-raised);
     box-shadow:
-      0 0 0 1px var(--color-line),
-      var(--shadow-float);
+      0 4px 8px -4px color-mix(in srgb, var(--color-night) 18%, transparent),
+      0 20px 30px -10px color-mix(in srgb, var(--color-night) 32%, transparent);
     font: var(--text-body);
   }
 
@@ -280,26 +255,11 @@ import { billy, icons, world } from "../art";
   }
 
   @media (max-width: 1023px) {
-    .head {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .cards {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    article:last-child {
-      grid-column: span 2;
-    }
-  }
-
-  @media (max-width: 760px) {
     .cards {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    article:last-child {
-      grid-column: auto;
+      max-inline-size: 540px;
+      margin-inline: auto;
+      row-gap: var(--space-7);
     }
   }
 </style>

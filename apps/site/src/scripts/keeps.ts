@@ -96,8 +96,28 @@ export const startKeeps = () => {
   if (!(section && notes && rows && list && bar && done)) {
     return;
   }
+  const pointer = window.matchMedia(
+    "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)"
+  );
+  for (const scene of section.querySelectorAll<HTMLElement>(".vis")) {
+    scene.addEventListener("pointermove", (event) => {
+      if (!pointer.matches) {
+        return;
+      }
+      const { left, top, width, height } = scene.getBoundingClientRect();
+      const x = (event.clientX - left) / width;
+      const y = (event.clientY - top) / height;
+      scene.style.setProperty("--view-x", String(2 * x - 1));
+      scene.style.setProperty("--view-y", String(2 * y - 1));
+    });
+    scene.addEventListener("pointerleave", () => {
+      scene.style.removeProperty("--view-x");
+      scene.style.removeProperty("--view-y");
+    });
+  }
+
   const notesChat = createChat(notes, false);
-  notesChat.fill(noteLoops[0] ?? []);
+  notesChat.showFinished(noteLoops[0] ?? []);
   const rowsTurn = startRows(rows);
 
   const resetBrief = (finished: boolean) => {
@@ -135,7 +155,7 @@ export const startKeeps = () => {
     if (!active) {
       notesChat.stop();
       if (isReduced()) {
-        notesChat.fill(noteLoops[0] ?? []);
+        notesChat.showFinished(noteLoops[0] ?? []);
         resetBrief(true);
       }
       return;

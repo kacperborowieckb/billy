@@ -11,6 +11,9 @@
   }
 
   html {
+    --header-height: 80px;
+    --hero-inset: max(6vw, (100% - 1120px) / 2);
+    scroll-padding-block-start: var(--header-height);
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
@@ -43,9 +46,6 @@
   }
 }
 
-/* The page's own ground and ink stay outside any layer, so a host page's
-   reset (an artifact preview, a browser extension) cannot turn the dark theme
-   white. */
 body {
   margin: 0;
   background: var(--color-surface);
@@ -66,14 +66,24 @@ body {
   padding-inline: var(--space-6);
 }
 
+@media (max-width: 760px) {
+  html {
+    --hero-inset: var(--space-4);
+  }
+}
+
 @media (max-width: 640px) {
+  html {
+    --header-height: 64px;
+  }
+
   .wrap {
     padding-inline: var(--space-4);
   }
 }
 
 .section {
-  padding-block: var(--space-9);
+  padding-block: clamp(var(--space-7), 6vw, var(--space-9));
 }
 
 @media (max-width: 720px) {
@@ -88,7 +98,34 @@ body {
   text-wrap: balance;
 }
 
+main:has(.hero) {
+  background: linear-gradient(
+    var(--color-surface-sunken),
+    var(--color-surface) 48%,
+    var(--color-sky)
+  );
+}
+
+.section-intro {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-4);
+  margin-block-end: var(--space-7);
+}
+
+.section-intro h2 {
+  max-inline-size: 24ch;
+}
+
+.section-intro .lede {
+  font: var(--text-body-lg);
+  max-inline-size: 54ch;
+  text-wrap: balance;
+}
+
 .display-section {
+  color: var(--color-forest-ink);
   font: var(--text-display-section);
   letter-spacing: var(--text-display-section-tracking);
   text-wrap: balance;
@@ -135,208 +172,54 @@ body {
   white-space: nowrap;
 }
 
-/* Day and night. The tokens switch colors; these switch the scenery. */
-:root {
-  --day-only: block;
-  --night-only: none;
-  --is-night: 0;
-  --scenery-light: none;
-  --cloud-light: none;
-  /* Set from the pressed switch before each reveal. */
-  --reveal-x: 50%;
-  --reveal-y: 0;
-  --reveal-r: 150vmax;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --day-only: none;
-    --night-only: block;
-    --is-night: 1;
-    --scenery-light: brightness(0.62) saturate(0.85);
-    --cloud-light: brightness(0.3) saturate(0.6);
-  }
-}
-
-:root[data-theme="dark"] {
-  --day-only: none;
-  --night-only: block;
-  --is-night: 1;
-  --scenery-light: brightness(0.62) saturate(0.85);
-  --cloud-light: brightness(0.3) saturate(0.6);
-}
-
-/* The day and night reveal grows out of the switch in the header (src/scripts/site.ts). */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-new(root) {
-  animation: theme-reveal var(--duration-theme) var(--easing-move);
-}
-
-@keyframes theme-reveal {
-  from {
-    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
-  }
-
-  to {
-    clip-path: circle(var(--reveal-r) at var(--reveal-x) var(--reveal-y));
-  }
-}
-
-/* Floating, drifting, flowing, twinkling. */
-@keyframes float {
-  from {
-    translate: 0 0;
-  }
-
-  to {
-    translate: 0 -8px;
-  }
-}
-
-@keyframes cloud-drift {
-  from {
-    transform: translateX(calc(-1 * var(--x) - 100%));
-  }
-
-  to {
-    transform: translateX(calc(100cqw - var(--x)));
-  }
-}
-
 /* A section that is off screen, in a hidden tab, or under reduced motion is
    marked is-paused (src/scripts/watch.ts): its loops hold still. */
-.is-paused:not(.parallax),
-.is-paused :not(.parallax),
+.is-paused,
+.is-paused *,
 .is-paused *::before {
   animation-play-state: paused !important;
 }
 
-@keyframes water-flow {
-  to {
-    transform: translateX(var(--tile));
-  }
+.landscape {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  view-timeline: --landscape block;
+  view-timeline-inset: 0;
 }
 
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 1;
-    scale: 1;
-  }
-
-  50% {
-    opacity: 0.35;
-    scale: 0.75;
-  }
-}
-
-.scene {
-  container-type: inline-size;
-}
-
-@keyframes parallax {
-  from {
-    translate: 0 var(--parallax-from, 0);
-  }
-
-  to {
-    translate: 0 var(--parallax-to, 0);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .parallax {
-      animation: parallax linear both;
-      animation-timeline: var(--parallax-timeline);
-      animation-range: var(--parallax-range, cover);
-    }
-  }
-}
-
-.cloud {
-  position: absolute;
-  inset-block-start: var(--top);
-  inset-inline-start: var(--x);
-  pointer-events: none;
-}
-
-.cloud img {
-  filter: var(--cloud-light);
-  transition: filter var(--duration-theme) var(--easing-standard);
-}
-
-.cloud--small {
-  opacity: 0.85;
-}
-
-/* The water flows by moving a wider copy of itself with a transform, which
-   the compositor handles, instead of repainting background-position. */
-.water-flow {
-  --tile: 480px;
-  overflow: hidden;
-  filter: var(--scenery-light);
-}
-
-.water-flow::before {
+.landscape::before {
   content: "";
   position: absolute;
-  inset-block: 0;
-  inset-inline: calc(-1 * var(--tile)) 0;
-  background: inherit;
-  image-rendering: pixelated;
-}
-
-.hills-light {
-  filter: var(--scenery-light);
-}
-
-.stars {
-  position: absolute;
   inset: 0;
-  opacity: var(--is-night);
+  z-index: -1;
   pointer-events: none;
-  transition: opacity var(--duration-theme) var(--easing-standard);
+  background: var(--landscape) var(--framing, center) / cover no-repeat;
 }
 
-.star {
-  position: absolute;
+@keyframes landscape-scroll {
+  from {
+    translate: 0 calc(-1 * var(--drift));
+  }
+
+  to {
+    translate: 0 var(--drift);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cloud {
-    animation: cloud-drift calc(var(--duration-drift) * var(--speed))
-      var(--easing-drift)
-      calc(var(--duration-drift) * var(--speed) * var(--phase) * -1) infinite;
+  .landscape::before {
+    --drift: var(--parallax-mid);
+    inset-block: calc(-1 * var(--drift));
+    translate: 0 calc(var(--drift) * var(--landscape-offset, 0));
   }
 
-  .cloud img {
-    animation: float var(--duration-bob) var(--easing-float) infinite alternate;
-    animation-delay: calc(var(--duration-bob) * var(--phase) * -2);
-  }
-
-  .water-flow::before {
-    animation: water-flow var(--duration-flow) var(--easing-drift) infinite;
-  }
-
-  .star {
-    animation: twinkle var(--duration-twinkle) var(--easing-float) infinite;
-    animation-delay: calc(var(--duration-twinkle) * var(--twinkle-delay) * -1);
-  }
-}
-
-/* Lift on hover, only where there is a real pointer. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .lift {
-    transition: translate var(--duration-standard) var(--easing-standard);
-  }
-
-  .lift:hover {
-    translate: 0 -2px;
+  @supports (animation-timeline: view()) and
+    (animation-range: exit-crossing 0% exit-crossing 100%) {
+    .landscape::before {
+      animation: landscape-scroll linear both;
+      animation-timeline: --landscape;
+      animation-range: cover 15% cover 85%;
+    }
   }
 }

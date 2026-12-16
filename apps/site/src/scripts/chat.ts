@@ -286,7 +286,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
   };
 
   return {
-    fill(script: readonly Step[]) {
+    showFinished(script: readonly Step[]) {
       clear();
       thread.classList.add("is-still");
       for (const step of script) {
@@ -300,7 +300,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
       const live = () => id === run;
       resetComposer();
       if (isReduced()) {
-        this.fill(script);
+        this.showFinished(script);
         return;
       }
       if (thread.children.length > 0) {

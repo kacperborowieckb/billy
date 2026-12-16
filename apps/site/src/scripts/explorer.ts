@@ -1,7 +1,3 @@
-// "See it in the app": the list on the left is a vertical tablist; picking a
-// feature plays it in the phone on the right. The first one plays when the
-// section comes into view; before that, and under reduced motion, the phone
-// shows it finished.
 import { outfits } from "../art";
 import { createChat } from "./chat";
 import { today } from "./features";
@@ -40,9 +36,20 @@ export const startExplorer = () => {
   let current = 0;
   let active = false;
 
+  const horizontal = window.matchMedia("(max-width: 1023px)");
   const place = () => {
+    list.setAttribute(
+      "aria-orientation",
+      horizontal.matches ? "horizontal" : "vertical"
+    );
     const tab = tabs[current];
-    if (tab) {
+    if (!tab) {
+      return;
+    }
+    if (horizontal.matches) {
+      list.scrollLeft =
+        tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+    } else {
       marker.style.setProperty("--y", `${tab.offsetTop}px`);
       marker.style.setProperty("--h", `${tab.offsetHeight}px`);
     }
@@ -68,18 +75,20 @@ export const startExplorer = () => {
     if (play && active) {
       chat.play(feature.script);
     } else {
-      chat.fill(feature.script);
+      chat.showFinished(feature.script);
     }
   };
 
   for (const [index, tab] of tabs.entries()) {
     tab.addEventListener("click", () => select(index, true));
     tab.addEventListener("keydown", (event) => {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const step = horizontal.matches
+        ? { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+        : { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (step) {
         event.preventDefault();
         const nextIndex = (index + step + tabs.length) % tabs.length;
-        tabs[nextIndex]?.focus();
+        tabs[nextIndex]?.focus({ preventScroll: true });
         select(nextIndex, true);
       }
     });
@@ -98,7 +107,7 @@ export const startExplorer = () => {
     if (!isActive) {
       chat.stop();
       if (feature && isReduced()) {
-        chat.fill(feature.script);
+        chat.showFinished(feature.script);
       }
       return;
     }

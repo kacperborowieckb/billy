@@ -1,7 +1,7 @@
 // Played and ambient motion runs only while its section is on screen, the
 // tab is visible, and the person has not asked for reduced motion. This
 // calls back whenever that answer changes, and marks the section
-// `is-paused` otherwise, so its CSS loops (clouds, water, stars) stop too.
+// `is-paused` otherwise, so its CSS loops stop too.
 const reducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -19,8 +19,7 @@ export const whenActive = (
   // so they can settle on their finished pictures.
   const update = () => {
     const nowReduced = isReduced();
-    const held = section.dataset.held === "true";
-    const next = visible && !document.hidden && !nowReduced && !held;
+    const next = visible && !document.hidden && !nowReduced;
     section.classList.toggle("is-paused", !next);
     if (next !== active || nowReduced !== reduced) {
       active = next;
@@ -36,7 +35,6 @@ export const whenActive = (
     { threshold: 0.25 }
   ).observe(section);
   document.addEventListener("visibilitychange", update);
-  section.addEventListener("holdchange", update);
   reducedMotion().addEventListener("change", update);
   section.classList.add("is-paused");
 };

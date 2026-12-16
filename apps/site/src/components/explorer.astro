@@ -1,6 +1,6 @@
 ---
 // "See it in the app": what Billy does today, then what is coming, as a
-// vertical tablist; the phone plays the picked one (src/scripts/explorer.ts).
+// tablist; the phone plays the picked one (src/scripts/explorer.ts).
 import { icons, outfits, billy } from "../art";
 import { today } from "../scripts/features";
 import { soon } from "../scripts/soon";
@@ -15,7 +15,7 @@ const groups = [
 ---
 
 <section id="app" class="wrap section explorer" aria-labelledby="app-title" data-explorer>
-  <div class="head">
+  <div class="section-intro">
     <h2 id="app-title" class="display-section">See it in the app</h2>
     <p class="lede">Pick something Billy does. The phone plays it the way it looks in your chat.</p>
   </div>
@@ -49,10 +49,9 @@ const groups = [
         ))
       }
     </div>
-    <div class="show" role="tabpanel" id="app-panel" aria-labelledby={`tab-${first?.id}`} data-panel>
+    <div class="show landscape" role="tabpanel" id="app-panel" aria-labelledby={`tab-${first?.id}`} data-panel>
       <button class:list={["replay"]} type="button" data-replay>Play again</button>
       <span class="caption" aria-hidden="true" data-caption>{first?.title}</span>
-      <span class="ridge" aria-hidden="true"></span>
       <span class="mascot side" aria-hidden="true">
         <img class="px" src={billy.base} alt="" width="128" height="128" />
         <img class="px" src={outfits[first?.outfit ?? "forest"]} alt="" width="128" height="128" data-outfit />
@@ -63,18 +62,6 @@ const groups = [
 </section>
 
 <style>
-  .head {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    align-items: end;
-    gap: var(--space-6);
-    margin-block-end: var(--space-7);
-  }
-
-  .head .lede {
-    font-size: 17px;
-  }
-
   .grid {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -89,7 +76,7 @@ const groups = [
     gap: 2px;
     padding: var(--space-2);
     border-radius: var(--radius-scene);
-    background: var(--color-surface-sunken);
+    background: color-mix(in srgb, var(--color-sky) 70%, transparent);
   }
 
   /* The selected row's card slides to it (transform only). */
@@ -177,7 +164,7 @@ const groups = [
   }
 
   .show {
-    position: relative;
+    --landscape: url("/forest.webp");
     display: grid;
     place-items: center;
     padding: var(--space-8) var(--space-5) var(--space-6);
@@ -185,35 +172,6 @@ const groups = [
     border-radius: var(--radius-scene);
     background: linear-gradient(var(--color-sky), var(--color-sky-low));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 6%, transparent);
-  }
-
-  .show::before,
-  .show::after,
-  .ridge {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    image-rendering: pixelated;
-    filter: var(--scenery-light);
-  }
-
-  .ridge {
-    inset-block-end: 120px;
-    block-size: 120px;
-    background: url("@repo/mascot/assets/world/hills.svg") 15% bottom / auto 120px repeat-x;
-    opacity: 0.35;
-  }
-
-  .show::before {
-    inset-block-end: 48px;
-    block-size: 240px;
-    background: url("@repo/mascot/assets/world/hills.svg") 70% bottom / auto 240px repeat-x;
-  }
-
-  .show::after {
-    inset-block-end: 0;
-    block-size: 48px;
-    background: url("@repo/mascot/assets/world/water.svg") left top / auto 48px repeat-x;
   }
 
   .show :global(.show-phone) {
@@ -224,9 +182,9 @@ const groups = [
   }
 
   .side {
-    --mascot-size: 128px;
+    --mascot-size: 80px;
     position: absolute;
-    inset-block-end: 34px;
+    inset-block-end: var(--space-6);
     inset-inline-start: var(--space-5);
     z-index: 2;
   }
@@ -274,9 +232,34 @@ const groups = [
   }
 
   @media (max-width: 1023px) {
-    .head,
     .grid {
       grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    .list {
+      flex-direction: row;
+      overflow-x: auto;
+      gap: var(--space-2);
+      border-radius: var(--radius-lg);
+      scrollbar-width: thin;
+    }
+
+    .marker, .group, .feature span, .feature img {
+      display: none;
+    }
+
+    .feature {
+      display: flex;
+      gap: var(--space-2);
+      flex: none;
+      min-block-size: var(--size-touch);
+      border-radius: var(--radius-md);
+    }
+
+    .feature[aria-selected="true"] {
+      background: var(--color-surface-raised);
+      box-shadow: 0 0 0 1px var(--color-line);
     }
   }
 

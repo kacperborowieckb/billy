@@ -113,12 +113,12 @@ test("no color is written by hand: colors come from @repo/tokens", () => {
   }
 });
 
-test("the sun or moon is a named button that switches day and night", () => {
-  const html = read("index.html");
-  const toggle = html.match(/<button\b[^>]*data-theme-toggle[^>]*>/u)?.[0];
-  assert.ok(toggle, "no theme toggle");
-  assert.match(toggle, /aria-label="Switch to (?:night|day)"/u);
-  assert.match(toggle, /type="button"/u);
+test("both pages use the light palette without a theme switch", () => {
+  for (const page of pages) {
+    const html = read(page);
+    assert.match(html, /<html[^>]+data-theme="light"/u);
+    assert.doesNotMatch(html, /data-theme-toggle|billy-theme/u);
+  }
 });
 
 // Walks CSS blocks and returns every declaration with a looping animation
