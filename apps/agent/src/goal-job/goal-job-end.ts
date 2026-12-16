@@ -11,6 +11,7 @@ import {
   markGoalJobDone,
   markGoalJobFailed,
 } from "./goal-job-rows.ts";
+import { tellAfterLook } from "./own-message-of-job.ts";
 
 export interface FinishedGoalJob {
   readonly jobId: string;
@@ -18,6 +19,7 @@ export interface FinishedGoalJob {
   readonly goalPlanId: string;
   readonly help: NewGoalHelp | undefined;
   readonly suggestion: Option.Option<WatchSuggestion>;
+  readonly ownMessage: Option.Option<NewGoalHelp>;
 }
 
 export const finishGoalJob = Effect.fnUntraced(function* finishGoalJob({
@@ -26,10 +28,17 @@ export const finishGoalJob = Effect.fnUntraced(function* finishGoalJob({
   goalPlanId,
   help,
   suggestion,
+  ownMessage,
 }: FinishedGoalJob) {
   const { database } = yield* AgentStorage;
   const helps = yield* GoalHelps;
   const triggers = yield* Triggers;
+  const keep = Effect.fnUntraced(function* keep(newHelp: NewGoalHelp) {
+    const added = yield* helps.add(newHelp);
+    if (Option.exists(ownMessage, (own) => own === newHelp)) {
+      yield* tellAfterLook(database, helps, added);
+    }
+  });
   return yield* database.transaction(() =>
     Effect.gen(function* finishGoalJobEffect() {
       if (!(yield* markGoalJobDone(database, jobId, stepNumber))) {
@@ -41,11 +50,11 @@ export const finishGoalJob = Effect.fnUntraced(function* finishGoalJob({
         help === undefined ? "nothing_useful" : null
       );
       if (help !== undefined) {
-        yield* helps.add(help);
+        yield* keep(help);
       }
       if (Option.isSome(suggestion)) {
         yield* triggers.propose(suggestion.value.trigger);
-        yield* helps.add(suggestion.value.help);
+        yield* keep(suggestion.value.help);
       }
       return true;
     })

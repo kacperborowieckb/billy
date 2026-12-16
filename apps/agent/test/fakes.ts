@@ -11,6 +11,8 @@ import type { ForgetStep } from "../src/forget/forget-steps.ts";
 import { GoalReviewRequestSchema } from "../src/goal-plan/goal-review-request.ts";
 import type { GoalReviewRequest } from "../src/goal-plan/goal-review-request.ts";
 import { attemptTimeoutMillis } from "../src/model-gateway/model-call-policy.ts";
+import { goalHelpReviewMarker } from "../src/night-review/goal-help-review-marker.ts";
+import { GoalHelpReviewRequestSchema } from "../src/night-review/goal-help-review-request.ts";
 import { habitReviewMarker } from "../src/night-review/habit-review-marker.ts";
 import { HabitReviewRequestSchema } from "../src/night-review/habit-review-request.ts";
 import { MemoryReviewRequestSchema } from "../src/night-review/memory-review-request.ts";
@@ -24,6 +26,7 @@ import {
   turnContextLabel,
 } from "../src/personal-agent/context-labels.ts";
 import { burstMessageLabel } from "../src/personal-agent/event-message.ts";
+import type { OutcomeLabel } from "../src/personal-agent/storage-values.ts";
 import { ReminderCheckRequestSchema } from "../src/reminder-check/reminder-check-request.ts";
 import type { ReminderCheckRequest } from "../src/reminder-check/reminder-check-request.ts";
 import { StyleWriterRequestSchema } from "../src/style-writer/style-writer-request.ts";
@@ -988,6 +991,33 @@ export const scriptOutcomeReview = (
   outcomeReviewScript.splice(0, outcomeReviewScript.length, ...reviews);
 };
 
+const goalHelpLabelScript: OutcomeLabel[] = [];
+
+export const scriptGoalHelpLabels = (labels: readonly OutcomeLabel[]) => {
+  goalHelpLabelScript.splice(0, goalHelpLabelScript.length, ...labels);
+};
+
+const decodeGoalHelpReviewRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(GoalHelpReviewRequestSchema)
+);
+
+const isGoalHelpReview = (prompt: ModelPrompt) =>
+  prompt.some(
+    ({ role, content }) =>
+      role === "system" && String(content).startsWith(goalHelpReviewMarker)
+  );
+
+export const goalHelpReviewRequestsOf = () =>
+  fakeOutcomeReviewModel.doGenerateCalls
+    .filter(({ prompt }) => isGoalHelpReview(prompt))
+    .map(({ prompt }) => decodeGoalHelpReviewRequest(lastUserTextOf(prompt)));
+
+const goalHelpLabelOf = (prompt: ModelPrompt) =>
+  JSON.stringify({
+    message: decodeGoalHelpReviewRequest(lastUserTextOf(prompt)).help.id,
+    label: goalHelpLabelScript.shift() ?? "unclear",
+  });
+
 export const holdOutcomeReview = () => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   outcomeReviewHold.released = promise;
@@ -1011,7 +1041,7 @@ const isHabitReview = (prompt: ModelPrompt) =>
 
 export const outcomeReviewRequestsOf = () =>
   fakeOutcomeReviewModel.doGenerateCalls
-    .filter(({ prompt }) => !isHabitReview(prompt))
+    .filter(({ prompt }) => !isHabitReview(prompt) && !isGoalHelpReview(prompt))
     .map(({ prompt }) => decodeOutcomeReviewRequest(lastUserTextOf(prompt)));
 
 export const habitReviewRequestsOf = () =>
@@ -1040,6 +1070,14 @@ export const fakeOutcomeReviewModel = new MockLanguageModelV4({
   modelId: "fake-outcome-review-model",
   doGenerate: async (options) => {
     await outcomeReviewHold.released;
+    if (isGoalHelpReview(options.prompt)) {
+      return {
+        content: [{ type: "text", text: goalHelpLabelOf(options.prompt) }],
+        finishReason: { unified: "stop", raw: "stop" },
+        usage: usageOf({}),
+        warnings: [],
+      };
+    }
     const scripted = outcomeReviewScript.shift();
     if (scripted !== undefined && "error" in scripted) {
       throw new Error(scripted.error);
@@ -1241,6 +1279,7 @@ export const resetFakes = () => {
   reminderCheckHold.released = Promise.resolve(undefined);
   fakeReminderCheckModel.doGenerateCalls.length = 0;
   outcomeReviewScript.length = 0;
+  goalHelpLabelScript.length = 0;
   outcomeReviewHold.released = Promise.resolve(undefined);
   fakeOutcomeReviewModel.doGenerateCalls.length = 0;
   styleWriterScript.length = 0;

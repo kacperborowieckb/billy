@@ -1,5 +1,6 @@
-import { Effect, Option, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
 
+import { helpRulesAfter } from "../goal-lesson/help-rule.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { routinesToolName } from "../routine/routine-tool-names.ts";
 import type { Routines } from "../routine/routines.ts";
@@ -19,7 +20,7 @@ export const incompletePlanMessage =
   "Nothing changed. start needs goal, why, doneWhen, nextStep, and billyCan.";
 
 export const nothingToChangeMessage =
-  "Nothing changed. change needs at least one of goal, why, doneWhen, nextStep, billyCan, routineIds, and webSearch.";
+  "Nothing changed. change needs at least one of goal, why, doneWhen, nextStep, billyCan, routineIds, webSearch, stopHelp, and startHelpAgain.";
 
 export const unknownRoutineForGoalMessage = `Nothing changed. One of the routineIds is not a Routine. Call ${routinesToolName} with op list and use its ids.`;
 
@@ -48,6 +49,21 @@ export const failed = (message: string) =>
   Effect.fail(new ToolFailed({ message }));
 
 const decodeNotes = Schema.decodeUnknownOption(PlanNotesSchema);
+
+const changedHelpRulesOf = (
+  { helpRules }: GoalPlan,
+  { stopHelp, startHelpAgain }: GoalPlanCall,
+  now: DateTime.Utc
+) =>
+  stopHelp === undefined && startHelpAgain === undefined
+    ? {}
+    : {
+        helpRules: helpRulesAfter(
+          helpRules,
+          { stopHelp, startHelpAgain },
+          DateTime.formatIso(now)
+        ),
+      };
 
 const changedFieldsOf = ({
   goal,
@@ -103,7 +119,8 @@ const planOf = Effect.fnUntraced(function* planOf(
 
 const editOf = (
   plan: GoalPlan,
-  call: GoalPlanCall
+  call: GoalPlanCall,
+  now: DateTime.Utc
 ): Effect.Effect<GoalPlanTarget, ToolFailed> => {
   const edit = (change: GoalPlanChange, content: Partial<GoalPlanContent>) =>
     Effect.succeed<GoalPlanTarget>({
@@ -115,11 +132,15 @@ const editOf = (
     });
   switch (call.op) {
     case "change": {
-      const content = changedFieldsOf(call);
+      const content = {
+        ...changedFieldsOf(call),
+        ...changedHelpRulesOf(plan, call, now),
+      };
       const {
         goal: _goal,
         routineIds: _routineIds,
         webSearch: _webSearch,
+        helpRules: _helpRules,
         ...notes
       } = content;
       return Object.keys(content).length === 0
@@ -155,7 +176,11 @@ export const targetOfCall = Effect.fnUntraced(function* targetOfCall(
   yield* checkGoal(services, call);
   yield* checkRoutines(services, call);
   if (call.op !== "start") {
-    return yield* editOf(yield* planOf(services, call), call);
+    return yield* editOf(
+      yield* planOf(services, call),
+      call,
+      yield* DateTime.now
+    );
   }
   const notes = decodeNotes(call);
   if (call.goal === undefined || Option.isNone(notes)) {

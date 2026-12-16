@@ -92,15 +92,87 @@ describe("the goals report Operator route", () => {
     });
     expect(report.helpInBriefs).toStrictEqual({
       briefs: 2,
-      results: 1,
+      results: 3,
       questions: 1,
       webSearchQuestions: 1,
       suggestedWatches: 1,
       accepted: 2,
       declined: 1,
-      notAnswered: 1,
+      notAnswered: 3,
     });
     expect(body).not.toContain(seededOwnerText);
+  });
+
+  it("counts a result with no answer as not used, and a tap or a useful label as used", async () => {
+    const ownerId = await addOwner(7807);
+    await seed(ownerId, release);
+
+    const { report } = await reportOf(ownerId, release);
+
+    expect(report.selfStartedHelp).toStrictEqual({
+      byKind: [
+        {
+          kind: "research",
+          told: 3,
+          used: 2,
+          usedPercent: 66.7,
+          useful: 2,
+          notUseful: 1,
+          unclear: 0,
+          notLabelled: 0,
+          ownMessages: 1,
+        },
+        {
+          kind: "draft",
+          told: 1,
+          used: 0,
+          usedPercent: 0,
+          useful: 0,
+          notUseful: 0,
+          unclear: 1,
+          notLabelled: 0,
+          ownMessages: 0,
+        },
+        {
+          kind: "watch",
+          told: 1,
+          used: 1,
+          usedPercent: 100,
+          useful: 0,
+          notUseful: 0,
+          unclear: 0,
+          notLabelled: 1,
+          ownMessages: 0,
+        },
+      ],
+      all: {
+        told: 5,
+        used: 3,
+        usedPercent: 60,
+        useful: 2,
+        notUseful: 1,
+        unclear: 1,
+        notLabelled: 1,
+        ownMessages: 1,
+      },
+      result: "met",
+    });
+  });
+
+  it("compares the Proactive Messages a day before and after the release", async () => {
+    const ownerId = await addOwner(7808);
+    await seed(ownerId, release);
+
+    const { report } = await reportOf(ownerId, release);
+
+    expect(report.messagesADay).toStrictEqual({
+      sentBefore: 1,
+      sentAfter: 8,
+      daysAfter: 28,
+      perDayBefore: 0.07,
+      perDayAfter: 0.29,
+      result: "not_met",
+    });
   });
 
   it("gives the cost a day of each kind of work that Billy starts, with no chat cost", async () => {
@@ -162,6 +234,10 @@ describe("the goals report Operator route", () => {
       result: "too_early",
     });
     expect(incomplete.report.comparison.result).toBe("baseline_incomplete");
+    expect(early.report.messagesADay.result).toBe("too_early");
+    expect(early.report.selfStartedHelp.result).toBe("too_early");
+    expect(incomplete.report.messagesADay.result).toBe("baseline_incomplete");
+    expect(incomplete.report.selfStartedHelp.result).toBe("no_results");
   });
 
   it("refuses a request without the Operator token, with no release, and for an unknown Owner", async () => {

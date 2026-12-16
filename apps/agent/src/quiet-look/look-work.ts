@@ -9,6 +9,7 @@ import {
   mayStartGoalJobToday,
 } from "../goal-job/choose-goal-job.ts";
 import type { NewGoalJob } from "../goal-job/goal-job-rows.ts";
+import { isStoppedByOwner } from "../goal-lesson/help-rule.ts";
 import type { GoalPlan, GoalPlanContent } from "../goal-plan/goal-plan.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
@@ -256,7 +257,9 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
     sources: { helps, now, timeZone },
   } = picked;
   const { behavior, event } = run;
-  const access = accessOf(yield* webSearchRuleOf(run, services, plan), picked);
+  const access = isStoppedByOwner(plan.helpRules, "research")
+    ? "not_allowed"
+    : accessOf(yield* webSearchRuleOf(run, services, plan), picked);
   const earlier = helpsOfGoal(helps, plan);
   const ownerContext = yield* ownerContextOf(
     behavior,
@@ -334,7 +337,7 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
   } satisfies LookOutcome;
 });
 
-const startResearch = Effect.fnUntraced(function* startResearch(
+const startGoalJob = Effect.fnUntraced(function* startGoalJob(
   run: QuietLookRun,
   services: OwnerMessageToolServices,
   { sources, news }: Omit<PickedGoal, "plan">
@@ -343,9 +346,9 @@ const startResearch = Effect.fnUntraced(function* startResearch(
   if (Option.isNone(choice)) {
     return Option.none<LookOutcome>();
   }
-  const { plan, job, news: seen } = choice.value;
+  const { kind, plan, job, news: seen } = choice.value;
   const rule = yield* webSearchRuleOf(run, services, plan);
-  if (rule === "ask_first") {
+  if (rule === "ask_first" && kind === "research") {
     return Option.some<LookOutcome>({
       result: "help",
       seen,
@@ -377,11 +380,11 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
   if (news.length === 0) {
     return { result: "nothing_new", seen: [] } satisfies LookOutcome;
   }
-  const research = mayStartJob
-    ? yield* startResearch(run, services, { sources, news })
+  const started = mayStartJob
+    ? yield* startGoalJob(run, services, { sources, news })
     : Option.none<LookOutcome>();
-  if (Option.isSome(research)) {
-    return research.value;
+  if (Option.isSome(started)) {
+    return started.value;
   }
   const picked = yield* pickGoal(run, sources, news);
   return Option.isNone(picked)

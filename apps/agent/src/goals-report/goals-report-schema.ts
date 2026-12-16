@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { selfStartedKinds } from "../goal-lesson/goal-lesson-values.ts";
+
 export const selfStartedWorkKinds = [
   "quiet_looks",
   "goal_jobs",
@@ -12,7 +14,14 @@ export const selfStartedWorkKinds = [
 
 export type SelfStartedWork = (typeof selfStartedWorkKinds)[number];
 
-export const requestDropResults = [
+export const selfStartedHelpResults = [
+  "met",
+  "not_met",
+  "too_early",
+  "no_results",
+] as const;
+
+export const releaseComparisonResults = [
   "met",
   "not_met",
   "too_early",
@@ -34,7 +43,7 @@ const RequestComparisonSchema = Schema.Struct({
   requestsPerWeekBefore: Schema.Number,
   requestsPerWeekAfter: Schema.NullOr(Schema.Number),
   dropPercent: Schema.NullOr(Schema.Number),
-  result: Schema.Literals(requestDropResults),
+  result: Schema.Literals(releaseComparisonResults),
 });
 
 export type RequestComparison = typeof RequestComparisonSchema.Type;
@@ -62,6 +71,45 @@ const BriefHelpCountsSchema = Schema.Struct({
 });
 
 export type BriefHelpCounts = typeof BriefHelpCountsSchema.Type;
+
+const selfStartedHelpFields = {
+  told: Schema.Int,
+  used: Schema.Int,
+  usedPercent: Schema.NullOr(Schema.Number),
+  useful: Schema.Int,
+  notUseful: Schema.Int,
+  unclear: Schema.Int,
+  notLabelled: Schema.Int,
+  ownMessages: Schema.Int,
+};
+
+const SelfStartedHelpCountsSchema = Schema.Struct(selfStartedHelpFields);
+
+export type SelfStartedHelpCounts = typeof SelfStartedHelpCountsSchema.Type;
+
+const SelfStartedHelpSchema = Schema.Struct({
+  byKind: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(selfStartedKinds),
+      ...selfStartedHelpFields,
+    })
+  ),
+  all: SelfStartedHelpCountsSchema,
+  result: Schema.Literals(selfStartedHelpResults),
+});
+
+export type SelfStartedHelp = typeof SelfStartedHelpSchema.Type;
+
+const MessagesADaySchema = Schema.Struct({
+  sentBefore: Schema.Int,
+  sentAfter: Schema.Int,
+  daysAfter: Schema.Number,
+  perDayBefore: Schema.Number,
+  perDayAfter: Schema.NullOr(Schema.Number),
+  result: Schema.Literals(releaseComparisonResults),
+});
+
+export type MessagesADay = typeof MessagesADaySchema.Type;
 
 const costFields = {
   modelCalls: Schema.Int,
@@ -98,6 +146,8 @@ export const GoalsReportSchema = Schema.Struct({
   comparison: RequestComparisonSchema,
   goalMessages: GoalMessageCountsSchema,
   helpInBriefs: BriefHelpCountsSchema,
+  selfStartedHelp: SelfStartedHelpSchema,
+  messagesADay: MessagesADaySchema,
   cost: SelfStartedCostSchema,
 });
 

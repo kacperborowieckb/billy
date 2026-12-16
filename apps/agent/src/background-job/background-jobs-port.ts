@@ -30,6 +30,7 @@ export interface PortHost {
   readonly run: RunInAgent;
   readonly behavior: BehaviorConfig;
   readonly mayMessageOwner: () => boolean;
+  readonly queueTurnWhenDue: () => Promise<unknown>;
   readonly waitUntil: (work: Promise<unknown>) => void;
 }
 
@@ -86,7 +87,14 @@ export class BackgroundJobsPort extends RpcTarget {
     }
   }
 
+  private async tendThenAnswerDueEvents() {
+    await this.tend();
+    if (this.host.mayMessageOwner()) {
+      await this.host.queueTurnWhenDue();
+    }
+  }
+
   private tendSoon() {
-    this.host.waitUntil(this.tend());
+    this.host.waitUntil(this.tendThenAnswerDueEvents());
   }
 }

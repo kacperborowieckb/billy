@@ -17,6 +17,7 @@ export const SuggestedWatchSchema = Schema.Struct({
   when: textUpTo(maxTriggerWhenCharacters),
   url: Schema.String,
   script: textUpTo(maxSuggestedScriptCharacters),
+  urgent: Schema.optionalKey(Schema.Boolean),
 });
 
 export type SuggestedWatch = typeof SuggestedWatchSchema.Type;

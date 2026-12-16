@@ -19,6 +19,7 @@ import {
   maxEventTitleCharacters,
   maxGoalJobSources,
 } from "./goal-job-values.ts";
+import type { GoalJobOffer } from "./goal-work.ts";
 
 const localTime = Schema.String.pipe(
   Schema.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/u))
@@ -53,6 +54,7 @@ export const FinishGoalJobInput = Schema.Struct({
     )
   ),
   event: Schema.optionalKey(FoundEventSchema),
+  urgent: Schema.optionalKey(Schema.Boolean),
 });
 
 const FinishWithWatchInput = Schema.Struct({
@@ -104,9 +106,11 @@ const askedForOnly = (tools: AgentTools): AgentTools =>
 export const goalJobToolsForModel = (
   services: OwnerMessageToolServices,
   eventId: string,
-  { offersWatch }: { readonly offersWatch: boolean }
+  { kind, offersWatch }: GoalJobOffer
 ): AgentTools => ({
-  ...askedForOnly(goalJobReadToolsOf(services, eventId, 0)),
+  ...(kind === "research"
+    ? askedForOnly(goalJobReadToolsOf(services, eventId, 0))
+    : {}),
   [finishGoalJobToolName]: outcomeTool({
     description:
       "End the job with one answer or one draft for the goal, or say that you found nothing useful. An answer needs text and result.",

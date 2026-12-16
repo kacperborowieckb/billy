@@ -1,4 +1,4 @@
-import { DateTime } from "effect";
+import { DateTime, Duration } from "effect";
 
 import type { UsagePeriod } from "../model-gateway/self-started-usage.ts";
 
@@ -9,6 +9,17 @@ export const weeksAfterRelease = 4;
 const daysPerWeek = 7;
 
 export type ReportPeriod = UsagePeriod;
+
+export const periodUntil = (
+  { from, before }: ReportPeriod,
+  end: DateTime.Utc
+): ReportPeriod => ({ from, before: DateTime.min(before, end) });
+
+export const daysIn = ({ from, before }: ReportPeriod) =>
+  Math.max(
+    0,
+    Math.round(Duration.toDays(DateTime.distance(from, before)) * 10) / 10
+  );
 
 interface ReportWeek extends ReportPeriod {
   readonly week: number;

@@ -283,6 +283,13 @@ const settleLook = Effect.fnUntraced(function* settleLook(
   yield* (yield* TurnProgress).forgetSettled([event.eventId]);
 });
 
+export const deliverMessageAfterLook = Effect.fnUntraced(
+  function* deliverMessageAfterLook(fired: FiredQuietLook, schedule: Schedule) {
+    yield* deliverOwnMessage(fired, schedule);
+    yield* (yield* Inbox).markDone([fired.event]);
+  }
+);
+
 export const runQuietLook = Effect.fnUntraced(function* runQuietLook(
   fired: FiredQuietLook,
   schedule: Schedule

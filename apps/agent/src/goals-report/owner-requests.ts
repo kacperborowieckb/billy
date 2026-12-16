@@ -187,13 +187,13 @@ export const ownerRequestsOf = Effect.fnUntraced(function* ownerRequestsOf(
     }
   );
   const firstMessageAt = yield* firstOwnerMessageAt();
+  const isBaselineComplete =
+    firstMessageAt !== null &&
+    firstMessageAt <= DateTime.formatIso(baseline.from);
   return {
     firstOwnerMessageAt: firstMessageAt,
     weeks,
-    comparison: comparisonOf(
-      weeks,
-      firstMessageAt !== null &&
-        firstMessageAt <= DateTime.formatIso(baseline.from)
-    ),
+    comparison: comparisonOf(weeks, isBaselineComplete),
+    isBaselineComplete,
   };
 });

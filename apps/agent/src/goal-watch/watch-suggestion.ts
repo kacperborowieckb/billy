@@ -5,6 +5,7 @@ import { quoted } from "../approval/approval-summary.ts";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { urlsInText } from "../approval/found-urls.ts";
 import { withVisibleCharacters } from "../approval/visible-characters.ts";
+import { isKindOpen } from "../goal-lesson/open-help-kind.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -26,7 +27,6 @@ import { hasPageWatchRoom } from "../trigger/page-watch-limit.ts";
 import type { ProposedTrigger } from "../trigger/trigger-drafts.ts";
 import { dryRunOf } from "../trigger/trigger-dry-run.ts";
 import { triggerDays } from "../trigger/trigger-values.ts";
-import type { Triggers } from "../trigger/triggers.ts";
 import { trimmedWhen } from "../trigger/trimmed-when.ts";
 import { frozenPageReadOf } from "../trigger/watched-read.ts";
 import { watchSuggestedSince } from "./goal-watch-rows.ts";
@@ -40,7 +40,11 @@ export interface WatchSuggestion {
 }
 
 export const maySuggestWatch = Effect.fnUntraced(function* maySuggestWatch(
-  triggers: Triggers["Service"]
+  services: Pick<
+    OwnerMessageToolServices,
+    "goalHelps" | "goalPlans" | "triggers"
+  >,
+  goalPlanId: string
 ) {
   const { database } = yield* AgentStorage;
   const since = DateTime.subtract(yield* DateTime.now, {
@@ -48,7 +52,8 @@ export const maySuggestWatch = Effect.fnUntraced(function* maySuggestWatch(
   });
   return (
     !(yield* watchSuggestedSince(database, since)) &&
-    (yield* hasPageWatchRoom(triggers))
+    (yield* hasPageWatchRoom(services.triggers)) &&
+    (yield* isKindOpen(services, goalPlanId, "watch"))
   );
 });
 
@@ -76,11 +81,18 @@ const shownLineOf = (text: string) =>
     unmarkUntrustedContent(text).replaceAll(/\s+/gu, " ").trim()
   );
 
-const shownWatchOf = ({ label, when, url, script }: SuggestedWatch) => ({
+const shownWatchOf = ({
+  label,
+  when,
+  url,
+  script,
+  urgent = false,
+}: SuggestedWatch) => ({
   label: shownLineOf(label),
   when: trimmedWhen(shownLineOf(when)),
   url: unmarkUntrustedContent(url).trim(),
   script,
+  urgent,
 });
 
 const suggestionTextOf = (
@@ -141,23 +153,24 @@ const triedSuggestionOf = Effect.fnUntraced(function* triedSuggestionOf(
     !pagesReadIn(earlierMessages).has(suggested.value.url) ||
     hasLinkInWords(suggested.value) ||
     holdsOperatorSecret(redactor, suggested.value) ||
-    !(yield* maySuggestWatch(triggers)) ||
+    !(yield* maySuggestWatch(services, goalPlanId)) ||
     isWatchedAlready(yield* triggers.listEveryWatch, suggested.value)
   ) {
     return Option.none<WatchSuggestion>();
   }
-  const { label, when, script } = suggested.value;
+  const { label, when, script, urgent } = suggested.value;
   const { goal } = plan.value;
   const triggerId = `watch-${crypto.randomUUID().replaceAll("-", "")}`;
   const help: NewGoalHelp = {
     goalPlanId,
     lookEventId,
     kind: "watch",
+    selfStartedKind: "watch",
     text: suggestionTextOf(plan.value, suggested.value),
     triggerId,
     trustLevel,
     sourceIds: [goalPlanId],
-    urgent: false,
+    urgent,
   };
   const earlierHelp = (yield* goalHelps.all).filter(
     (told) => told.goalPlanId === goalPlanId

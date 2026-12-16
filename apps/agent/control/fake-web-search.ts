@@ -13,6 +13,11 @@ const decodeSearchResult = Schema.decodeUnknownOption(SearchResultSchema);
 
 const urlPattern = /https:\/\/\S+/u;
 
+export const firstFoundUrl = (toolResult: string) =>
+  Option.getOrUndefined(decodeSearchResult(toolResult))?.results[0]?.url.match(
+    urlPattern
+  )?.[0];
+
 const answerTo = (toolResult: string) =>
   Option.match(decodeSearchResult(toolResult), {
     onNone: () => `The search gave no result: ${toolResult}`,

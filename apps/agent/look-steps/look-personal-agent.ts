@@ -10,10 +10,11 @@ import {
 } from "../src/personal-agent/personal-agent.ts";
 import { liveTurnServices } from "../src/personal-agent/turn-services.ts";
 import type { QuietLookResult } from "../src/quiet-look/quiet-look-values.ts";
+import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { TriggerState } from "../src/trigger/trigger-values.ts";
 import { daysLaterStatements } from "./days-later.ts";
-import type { WatchHourReport } from "./look-contract.ts";
+import type { NightReport, WatchHourReport } from "./look-contract.ts";
 import { lookCatalogFor } from "./look-mcp-hub.ts";
 import { lookPageReader, pageReads, showPlaces } from "./look-page-reader.ts";
 
@@ -22,18 +23,24 @@ const pollMillis = 50;
 
 const isoTime = "%Y-%m-%dT%H:%M:%fZ";
 
-const dueLook = Effect.gen(function* dueLookEffect() {
-  yield* ownerZone;
-  yield* moveQuietHoursAwayFromNow(controlEventId);
+const dueNow = Effect.fnUntraced(function* dueNow(action: ScheduleAction) {
   const dueAt = yield* DateTime.now;
   const { schedule } = yield* (yield* Schedules).set({
-    action: { _tag: "QuietLook", slot: "first" },
+    action,
     setBy: "owner",
     dueAt,
     sourceEventId: `${controlEventId}-${DateTime.formatIso(dueAt)}`,
   });
   return schedule.scheduleId;
 });
+
+const dueLook = Effect.gen(function* dueLookEffect() {
+  yield* ownerZone;
+  yield* moveQuietHoursAwayFromNow(controlEventId);
+  return yield* dueNow({ _tag: "QuietLook", slot: "first" });
+});
+
+const dueNight = dueNow({ _tag: "NightReview" });
 
 const lookTurnServices = (env: Env, ownerId: OwnerId) =>
   Layer.mergeAll(liveTurnServices(env, ownerId), lookPageReader);
@@ -44,21 +51,28 @@ export class LookPersonalAgent extends PersonalAgent {
   protected override readonly turnServices = lookTurnServices;
 
   async lookAfter(daysLater: number) {
-    for (const statement of daysLaterStatements(daysLater)) {
-      this.ctx.storage.sql.exec(statement);
-    }
+    this.moveDaysLater(daysLater);
     const usageBefore = this.lookUsageRows();
     const looksBefore = this.looks().length;
     const scheduleId = await this.runtime.runPromise(dueLook);
     const jobsBefore = this.goalJobs().length;
-    while (this.stillRuns(scheduleId) || this.goalJobRuns()) {
-      // oxlint-disable-next-line no-await-in-loop
-      await scheduler.wait(pollMillis);
-    }
+    await this.hasRun(scheduleId);
     return {
       result: this.looks().slice(looksBefore).at(-1)?.result ?? null,
       usageRows: this.lookUsageRows() - usageBefore,
       goalJob: this.goalJobs().slice(jobsBefore).at(-1) ?? null,
+    };
+  }
+
+  async nightAfter(daysLater: number): Promise<NightReport> {
+    this.moveDaysLater(daysLater);
+    await this.hasRun(await this.runtime.runPromise(dueNight));
+    return {
+      helps: this.ctx.storage.sql
+        .exec<NightReport["helps"][number]>(
+          "SELECT p.goal, h.self_started_kind AS kind, h.label FROM goal_helps h JOIN goal_plans p ON p.goal_plan_id = h.goal_plan_id WHERE h.self_started_kind IS NOT NULL ORDER BY h.rowid"
+        )
+        .toArray(),
     };
   }
 
@@ -82,6 +96,19 @@ export class LookPersonalAgent extends PersonalAgent {
       readsBefore,
       readsAfter: pageReads(),
     };
+  }
+
+  private moveDaysLater(daysLater: number) {
+    for (const statement of daysLaterStatements(daysLater)) {
+      this.ctx.storage.sql.exec(statement);
+    }
+  }
+
+  private async hasRun(scheduleId: string) {
+    while (this.stillRuns(scheduleId) || this.goalJobRuns()) {
+      // oxlint-disable-next-line no-await-in-loop
+      await scheduler.wait(pollMillis);
+    }
   }
 
   private dueWatches() {

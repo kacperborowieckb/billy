@@ -10,7 +10,10 @@ import { isFakeHabitReviewRequest } from "./fake-habit-review.ts";
 import { fakeJudgeModel } from "./fake-judge.ts";
 import { isFakeMemoryReviewRequest } from "./fake-memory-review.ts";
 import type { FakeModelPurpose } from "./fake-model-call.ts";
-import { isFakeOutcomeReviewRequest } from "./fake-outcome-review.ts";
+import {
+  isFakeGoalHelpReviewRequest,
+  isFakeOutcomeReviewRequest,
+} from "./fake-outcome-review.ts";
 import { isFakeQuietLookRequest } from "./fake-quiet-look.ts";
 import { isFakeReminderCheckRequest } from "./fake-reminder-check.ts";
 import { isFakeReviewRequest } from "./fake-reviewer.ts";
@@ -36,6 +39,9 @@ export const purposeOf = ({
   }
   if (isFakeOutcomeReviewRequest(messages)) {
     return "outcome-review";
+  }
+  if (isFakeGoalHelpReviewRequest(messages)) {
+    return "goal-help-review";
   }
   if (isFakeHabitReviewRequest(messages)) {
     return "habit-review";

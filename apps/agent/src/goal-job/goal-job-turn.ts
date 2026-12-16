@@ -13,6 +13,7 @@ import type {
   JobTurnRun,
   JobTurnStart,
 } from "../background-job/job-turn-target.ts";
+import type { GoalJobKind } from "../goal-lesson/goal-lesson-values.ts";
 import {
   maySuggestWatch,
   watchSuggestionOf,
@@ -39,7 +40,7 @@ import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { failGoalJob, finishGoalJob } from "./goal-job-end.ts";
 import { goalJobEndingOf } from "./goal-job-ending.ts";
 import {
-  callFinishNote,
+  callFinishNoteOf,
   goalJobInstructionsOf,
   hiddenHelpNote,
   lastStepNote,
@@ -56,21 +57,19 @@ import {
 } from "./goal-job-money.ts";
 import type { GoalJobMoney } from "./goal-job-money.ts";
 import { goalJobReadResultOf, mostExpensiveReadUsd } from "./goal-job-reads.ts";
-import {
-  noteMessageOf,
-  pendingCallsOf,
-  stepsOf,
-  usedTheWeb,
-} from "./goal-job-run.ts";
+import { noteMessageOf, pendingCallsOf, stepsOf } from "./goal-job-run.ts";
 import { goalJobToolsForModel } from "./goal-job-tools.ts";
 import { fewestBytesOfRead, finishGoalJobToolName } from "./goal-job-values.ts";
+import { kindOfGoalWork } from "./goal-work.ts";
 import type { GoalWork } from "./goal-work.ts";
 import { moneyOfGoalJob } from "./money-of-goal-job.ts";
+import { ownMessageOfJob } from "./own-message-of-job.ts";
 
 interface OpenGoalJobTurn {
   readonly job: BackgroundJob;
   readonly goalPlanId: string;
   readonly work: GoalWork;
+  readonly kind: GoalJobKind;
   readonly stepNumber: number;
   readonly eventId: string;
   readonly services: OwnerMessageToolServices;
@@ -123,13 +122,14 @@ const notesForNextStep = Effect.fnUntraced(function* notesForNextStep(
   const firstReadDone =
     job.trust.trustLevel === "owner" && trust.current() === "untrusted";
   const mayReadAgain =
+    turn.kind === "draft" ||
     (yield* bytesLeftFor(
       turn,
       readPageToolName,
       turn.fixedBytes + modelBytesOf(messages)
     )) >= fewestBytesOfRead;
   return [
-    ...(calledNoTool ? [callFinishNote] : []),
+    ...(calledNoTool ? [callFinishNoteOf(turn.kind)] : []),
     ...(firstReadDone && work.hiddenHelp.length > 0
       ? [
           textForModel({
@@ -170,6 +170,7 @@ const continueGoalJob = Effect.fnUntraced(function* continueGoalJob(
         )
       : goalJobReadResultOf(
           {
+            kind: turn.kind,
             services,
             eventId,
             stepNumber,
@@ -245,7 +246,7 @@ const endGoalJob = Effect.fnUntraced(function* endGoalJob(
   if (!(yield* (yield* BackgroundJobs).isRunning(turn.job.jobId))) {
     return endedIn(turn);
   }
-  const { job, goalPlanId, work, stepNumber, services, trust } = turn;
+  const { job, goalPlanId, work, kind, stepNumber, services, trust } = turn;
   const call = pendingCallsOf(run).find(
     ({ name }) => name === finishGoalJobToolName
   );
@@ -258,17 +259,23 @@ const endGoalJob = Effect.fnUntraced(function* endGoalJob(
     lookEventId: job.startEventId,
     timeZone: work.timeZone,
     trust,
-    usedTheWeb: usedTheWeb(turn.earlier),
+    kind,
   });
   if (ending._tag === "Refused") {
     return yield* continueGoalJob(turn, run, { call, reason: ending.reason });
   }
+  const help = ending._tag === "Help" ? ending.help : undefined;
+  const suggestion = yield* suggestionOf(turn, call);
   const finished = yield* finishGoalJob({
     jobId: job.jobId,
     stepNumber,
     goalPlanId,
-    help: ending._tag === "Help" ? ending.help : undefined,
-    suggestion: yield* suggestionOf(turn, call),
+    help,
+    suggestion,
+    ownMessage: yield* ownMessageOfJob(services, [
+      ...(help === undefined ? [] : [help]),
+      ...Option.toArray(suggestion).map((suggested) => suggested.help),
+    ]),
   });
   if (!finished) {
     return yield* endOfUncommitted(turn);
@@ -315,10 +322,13 @@ export const openGoalJobTurn = Effect.fnUntraced(function* openGoalJobTurn(
   const eventId = jobTurnEventIdOf(job.jobId, stepNumber);
   const ledger = yield* UsageLedger;
   const services = { ...(yield* agentToolServices), behavior };
-  const offersWatch = yield* maySuggestWatch(services.triggers);
+  const kind = kindOfGoalWork(work);
+  const offersWatch =
+    kind === "research" && (yield* maySuggestWatch(services, goalPlanId));
+  const offer = { kind, offersWatch };
   const moneyNow = yield* moneyOfGoalJob(behavior, job.jobId, { offersWatch });
-  const system = goalJobInstructionsOf({ offersWatch });
-  const tools = goalJobToolsForModel(services, eventId, { offersWatch });
+  const system = goalJobInstructionsOf(offer);
+  const tools = goalJobToolsForModel(services, eventId, offer);
   const requestMessage = requestMessageOf(work);
   const earlier = decodeGoalJobMessages(job.notepad);
   const fixedBytes = modelBytesOf([
@@ -350,6 +360,7 @@ export const openGoalJobTurn = Effect.fnUntraced(function* openGoalJobTurn(
     job,
     goalPlanId,
     work,
+    kind,
     stepNumber,
     eventId,
     services,

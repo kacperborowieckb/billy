@@ -33,7 +33,7 @@ import {
   recordProactiveMessageSent,
   runProactiveMessage,
 } from "./fired-proactive.ts";
-import { runQuietLook } from "./fired-quiet-look.ts";
+import { deliverMessageAfterLook, runQuietLook } from "./fired-quiet-look.ts";
 import { deliverReminder, recoverReminderOutcome } from "./fired-reminder.ts";
 import { resumeSkippedScheduledTask } from "./fired-scheduled-task-skip.ts";
 import {
@@ -228,7 +228,7 @@ const handleFiredQuietLook = Effect.fnUntraced(function* handleFiredQuietLook(
     yield* runQuietLook(fired, schedule);
     return;
   }
-  yield* (yield* Inbox).markDone([fired.event]);
+  yield* deliverMessageAfterLook(fired, schedule);
 });
 
 const isQuietLook = ({ action }: Schedule) => action._tag === "QuietLook";

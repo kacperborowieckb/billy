@@ -2,6 +2,7 @@ import type { JSONValue } from "ai";
 import { Effect, Schema } from "effect";
 
 import type { TurnTrust } from "../approval/turn-trust.ts";
+import type { GoalJobKind } from "../goal-lesson/goal-lesson-values.ts";
 import { callRunnerOf } from "../model-gateway/call-runner.ts";
 import type { PendingToolCall } from "../model-gateway/model-step.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
@@ -15,6 +16,9 @@ import type { KnownPrivateText } from "./private-query-words.ts";
 
 export const privateQueryRefusal =
   "Code did not send this query, because it holds an email address, a phone number, or private words from the request. Search again with general words only.";
+
+export const draftReadRefusal =
+  "This job writes a draft and cannot search the web or read pages. Code refused this call. Finish with the draft.";
 
 export const callNotInJobRefusal =
   "This job can only search the web, read pages, and write an answer. Code refused this call.";
@@ -32,6 +36,7 @@ const decodeQuery = Schema.decodeUnknownOption(
 );
 
 export interface GoalJobReads {
+  readonly kind: GoalJobKind;
   readonly services: OwnerMessageToolServices;
   readonly eventId: string;
   readonly stepNumber: number;
@@ -83,6 +88,7 @@ const sendsPrivateText = (
 export const goalJobReadResultOf = Effect.fnUntraced(
   function* goalJobReadResultOf(
     {
+      kind,
       services,
       eventId,
       stepNumber,
@@ -93,6 +99,9 @@ export const goalJobReadResultOf = Effect.fnUntraced(
     }: GoalJobReads,
     call: PendingToolCall
   ) {
+    if (kind === "draft") {
+      return refusedResult(call, draftReadRefusal);
+    }
     if (sendsPrivateText(call, known)) {
       return refusedResult(call, privateQueryRefusal);
     }

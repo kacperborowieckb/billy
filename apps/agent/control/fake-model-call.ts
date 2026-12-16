@@ -6,6 +6,7 @@ export type FakeModelPurpose =
   | "style-writer"
   | "memory-review"
   | "outcome-review"
+  | "goal-help-review"
   | "habit-review"
   | "goal-review"
   | "reminder-check"

@@ -52,7 +52,7 @@ export const goalsReport = Command.make(
     })
 ).pipe(
   Command.withDescription(
-    `Show for each Owner the requests a week before and after a release, the share of useful goal messages, the Goal Help in Briefs, and the cost a day of the work that Billy starts, through the Worker's Operator routes. It shows counts, costs, and times, and no text of the Owner. ${operatorTokenSource}`
+    `Show for each Owner the requests a week before and after a release, the share of useful goal messages, the Goal Help in Briefs, the share of used results of the help that Billy starts alone, the Proactive Messages a day before and after, and the cost a day of the work that Billy starts, through the Worker's Operator routes. It shows counts, costs, and times, and no text of the Owner. ${operatorTokenSource}`
   )
 );
 
