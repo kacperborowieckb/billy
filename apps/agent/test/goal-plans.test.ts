@@ -547,6 +547,35 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
       { goal: spanish },
     ]);
   });
+
+  it("is planned after a failed night whose fact is gone", async () => {
+    const ownerId = await ownerWithBrief(961_015);
+    await goalNight(ownerId, () => ({}));
+    const entryId = await knowsFact(ownerId, marathonFact);
+    await goalNight(ownerId, () => ({ newPlans: [{ source: "p1" }] }));
+    expect(await goalsStepOf(ownerId)).toMatchObject({ result: "failed" });
+
+    await execute(ownerId, [
+      `DELETE FROM profile_entries WHERE entry_id = '${entryId}'`,
+    ]);
+    await knowsFact(ownerId, spanishMessage);
+    await goalNight(ownerId, () => ({ newPlans: [planOf("p1", spanish)] }));
+
+    expect(await onlyPlanOf(ownerId)).toMatchObject({ goal: spanish });
+  });
+
+  it("does not lose the question about a reached goal when a plan is refused", async () => {
+    const userId = 961_016;
+    const { ownerId } = await plannedMarathon(userId);
+    await says(userId, "I ran it");
+    await goalNight(ownerId, ({ ownerMessages }) => ({
+      newPlans: [{ source: "p1" }],
+      reached: [{ plan: "g1", evidence: ownerMessages.at(-1)?.id ?? "" }],
+    }));
+
+    await brief(ownerId);
+    expect(lastSent().text).toContain(reachedLine);
+  });
 });
 
 describe("Stop under a new plan in the Brief", { timeout: 60_000 }, () => {

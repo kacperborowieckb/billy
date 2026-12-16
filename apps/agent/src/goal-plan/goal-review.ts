@@ -154,7 +154,7 @@ const reachedGoalsOf = decodedWith(decodeReachedGoal);
 const countTrue = (results: readonly boolean[]) =>
   results.filter(Boolean).length;
 
-class EachPlanRefused extends Data.TaggedError("EachPlanRefused") {}
+class NoEntryAccepted extends Data.TaggedError("NoEntryAccepted") {}
 
 const applyGoalAnswer = Effect.fnUntraced(function* applyGoalAnswer(
   run: NightReviewRun,
@@ -177,8 +177,10 @@ const applyGoalAnswer = Effect.fnUntraced(function* applyGoalAnswer(
   const countOf = (result: ProposedPlanResult) =>
     started.filter((other) => other === result).length;
   const refused = countOf("refused") + proposed.malformed;
-  if (refused > 0 && countTrue(linked) + countOf("started") === 0) {
-    return yield* new EachPlanRefused();
+  const used =
+    started.length - countOf("refused") + countTrue([...linked, ...asked]);
+  if (refused > 0 && used === 0) {
+    return yield* new NoEntryAccepted();
   }
   const checked = [...linked, ...asked];
   return {

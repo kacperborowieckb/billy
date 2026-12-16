@@ -251,7 +251,7 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
   - a goal in the chat gets one plan in the words of the Owner, and other words and a forwarded message get none
   - change, pause, continue, end, and undo in words; after a Web Search, an end that does not name the goal waits for a tap
   - an old Profile goal gets one plan at night, the next Brief names it once with Stop, and a second night makes no second plan
-  - a goal whose plan code refused is tried again on a later night
+  - a Profile goal whose plan code refused is tried again on a later night, and a failed night whose fact is gone does not stop the step
   - a Brief that is not sent leaves the plan for the next one
   - Stop ends that plan only, and the plan does not come back from the same fact
   - a Routine gives the numbers

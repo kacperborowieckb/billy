@@ -30,7 +30,7 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 - **No new input, no call.** A night with no new fact, no new message, and no changed number of a linked Routine makes no call.
 - **Answer.** `newPlans`, `sameGoals` (a fact that names the goal of a plan), and `reached`. Code checks each entry alone and drops only the one that fails.
 - **Checks.** The goal must be a part of its source, letter by letter. A goal that a plan has gets only the link to the fact. Code drops a text that holds an Operator secret.
-- **A refused plan.** When code refuses a new plan and nothing else of the answer was used, the step counts as failed and reads the same input again, at most 3 nights. When a part was used, the fact cursor stays, so the next night reads the other facts again.
+- **A refused plan.** When code refuses a new plan and nothing else of the answer was used, the step counts as failed and reads the same input again, at most 3 nights. When a part was used, the fact cursor stays, so the next night reads the other facts again. The message cursor moves, so a refused goal that only a message names is not planned at night.
 - **No tools.** The step and the tool make no Web Search. The question before the first Web Search for a health, money, or relationship goal is not built. It comes with the first work that searches for a goal ([#1006](https://github.com/kacperborowieckb/billy/issues/1006)).
 
 ## In the Brief
@@ -58,6 +58,7 @@ The goal step is work that Billy starts, so it counts toward the [Self-started B
 ## Known limits
 
 - A Routine is evidence one time for each plan. After Keep going, only an Owner message can open the question again.
+- A Forget of a Profile fact finds a plan by its link or by the words of the goal in the fact. The tool text tells the model to pick a plan in other words too.
 - Code compares words. The model decides if two goals in other words or languages are the same.
 - The goal step sees the streak and the numbers of the week of a Routine, and no other Metric.
 - No real model has run the goal step or the tool. Only the scripted model proves the rules.
