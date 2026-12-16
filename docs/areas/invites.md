@@ -15,7 +15,7 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 - **Only the control CLI.** `pnpm control invite add`, `invite list`, `invite cancel`, `invite remove`, and `invite undo-removal` call the Operator routes with the Operator token. Billy's chat has no tool for invites or removals.
 - **Make.** `invite add --friend <label> --from <name>` prints the Telegram link. The label is for the Operator. The name is in the welcome that the friend sees. The Worker asks Telegram for the name of the bot (`getMe`). When Telegram does not answer, no invite exists.
 - **The link.** `https://t.me/<bot>?start=<code>`. The code has 256 random bits. The Directory stores only its SHA-256 hash, so the link shows only once. It works once and expires after 7 days.
-- **List.** `invite list` shows the invite id, the label, the state, the expiry, and the Owner Id of a friend who joined. It shows no code and no message text.
+- **List.** `invite list` shows the invite id, the label, the state, the Owner Id of a friend who joined, and the expiry. For a removed friend it shows the date of the deletion in place of the expiry. It shows no code and no message text.
 - **States.** `waiting`, `joined`, `removed`, `cancelled`, or `expired`. Code derives the state from the row and the time.
 - **Cancel.** `invite cancel --invite <id>` ends an invite that nobody used. A used invite answers 409 and does not change.
 

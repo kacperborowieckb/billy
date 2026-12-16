@@ -17,7 +17,7 @@ It is the record that [0089](0089-forget-contract-and-storage-manifest.md) asks 
 - **The undo period is 30 days.** Until the deletion starts, an undo gives the same data, sign-ins, and paired Devices back.
 - **A cron trigger deletes, not the Personal Agent.** Each hour, the Worker looks in the Directory for removals past their date. It deletes the Devices, the MCP Hub, the Personal Agent with its Background Jobs, the Files in R2, and at the end the Directory rows.
 - **Each step can run again.** A failed step stops the deletion of that Owner, and the next run starts again at the first step. The Directory rows go last, so an Owner with data left always has a row that the next run finds and that `invite list` shows.
-- **The whole storage goes, not each manifest entry.** Code destroys both Durable Objects and deletes the R2 prefix of the Owner. A test checks the result against the [storage manifest](../areas/storage-and-forget.md).
+- **The whole storage goes, not each manifest entry.** Code deletes the whole storage of both Durable Objects and the R2 prefix of the Owner. A test checks the result against the [storage manifest](../areas/storage-and-forget.md).
 - **The invite row goes too.** It holds the label of the friend. After the deletion, the Operator has no record of them.
 
 The current rules are in [Invites](../areas/invites.md#remove-a-friend).
@@ -34,7 +34,7 @@ Cloudflare keeps the past states of D1 and of SQLite Durable Objects for at most
 - **An immediate deletion.** A mistake of the Operator would destroy the memory of a friend.
 - **An alarm in the Personal Agent that deletes itself.** It deletes the only record that the deletion must run, so a failure in a later store has no retry and the Operator does not see it.
 - **`owner remove --owner <Owner Id>`.** One wrong id would remove the Operator.
-- **Delete each manifest entry.** A missing entry would leave data behind. The destruction of the whole object has no list to keep current.
+- **Delete each manifest entry.** A missing entry would leave data behind. A deletion of the whole storage has no list to keep current.
 - **Unpair the Devices at the removal.** An undo must give the same access back.
 
 ## Revisit if

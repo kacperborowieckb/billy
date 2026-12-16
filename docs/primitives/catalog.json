@@ -238,7 +238,7 @@
         "It answers the frames of the device socket: SendText becomes an OwnerMessage Event of the Channel app with the client message id as its channelUpdateId and its repliedToChannelMessageId as the replied-to id of the Event, the read frames answer with a Page of the Display transcript, and ReadDocument answers with the Document (file name and text) or NoDocument.",
         "closeRevokedDeviceSockets sends DeviceRevoked to each open socket of the revoked Devices (or of every Device for Forget) and closes it with code 4403. The show_devices tool (call class Read) asks code to send a Your devices Owner proof link after a confirmed outcome (devices_button_requests); no tool revokes a Device.",
         "receiveEvent stores each new Owner message of any Channel in the Display transcript in the transaction of its Inbox Event, and recordSend marks each item of a Delivery with the Event id of its Turn.",
-        "ownerAccess ends and restores the access of a removed Owner: the stop mark in its storage ends Turns, Schedules, job messages, and Device sockets and makes the Channels silent, and deleteOwnerData deletes the Workflow instances of the jobs and destroys the object (owner-access-port.ts, decision 0117)."
+        "ownerAccess ends and restores the access of a removed Owner: the stop mark in its storage ends Turns, Schedules, job messages, and Device sockets and makes the Channels silent, and deleteOwnerData deletes the Workflow instances of the jobs and the whole storage (owner-access-port.ts, decision 0117)."
       ],
       "roots": [
         "apps/agent/src/personal-agent",

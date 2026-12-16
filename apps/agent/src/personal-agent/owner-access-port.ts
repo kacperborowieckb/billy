@@ -8,6 +8,8 @@ import type { ownerAccess } from "./owner-access.ts";
 
 export const accessEndedReason = "The access of the Owner ended";
 
+export const dataDeletedReason = "The data of the Owner is deleted";
+
 export const closeForEndedAccess = (connection: Connection) =>
   connection.close(policyViolation, accessEndedReason);
 
@@ -59,6 +61,6 @@ export class OwnerAccessPort extends RpcTarget {
     await storage.deleteAlarm();
     await storage.deleteAll();
     await storage.sync();
-    this.abortRunningWork();
+    this.host.abort(dataDeletedReason);
   }
 }
