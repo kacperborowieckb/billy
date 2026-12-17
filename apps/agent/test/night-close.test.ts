@@ -470,6 +470,22 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
         longWait
       );
 
+      if (isShown && !isThanked) {
+        const [briefRows] = await rowsOf<{ total: number }>(
+          ownerId,
+          "SELECT count(*) AS total FROM journal_entries WHERE event_id IN (SELECT event_id FROM journal_entries WHERE kind = 'ProactiveMessageOutcome')"
+        );
+        const [tombstone] = await rowsOf<{ record: string }>(
+          ownerId,
+          "SELECT record FROM journal_entries WHERE kind = 'Forgotten'"
+        );
+        const counts: { store: string; rows: number }[] = JSON.parse(
+          tombstone?.record ?? "{}"
+        ).storeCounts;
+        expect(
+          counts.find(({ store }) => store === "journal_entries")?.rows
+        ).toBeGreaterThanOrEqual(briefRows?.total ?? Infinity);
+      }
       const stored = await everyStoreText(ownerId);
       expect(
         stored.filter((row) => row.includes(noteId) || row.includes(report))
