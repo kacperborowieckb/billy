@@ -415,14 +415,27 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
   });
 
   it.each([
-    { name: "before the Brief", isShown: false, user: 958_031 },
-    { name: "after the Brief", isShown: true, user: 958_032 },
+    {
+      name: "before the Brief",
+      isShown: false,
+      isThanked: false,
+      user: 958_031,
+    },
+    { name: "after the Brief", isShown: true, isThanked: true, user: 958_032 },
+    {
+      name: "right after the Brief",
+      isShown: true,
+      isThanked: false,
+      user: 958_033,
+    },
   ])(
     "has no id and no text after a Forget $name",
-    async ({ isShown, user }) => {
+    async ({ isShown, isThanked, user }) => {
       const { userId, ownerId, noteId } = await reportClosedAtNight(user);
       if (isShown) {
         await brief(ownerId);
+      }
+      if (isThanked) {
         await says(userId, "thanks");
       }
       const sent = fakeTelegram.sent.length;
