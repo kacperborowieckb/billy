@@ -3,8 +3,8 @@ import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  carriedStart,
   ownOutsideTextStart,
-  ownerStart,
 } from "../src/approval/start-trust.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -115,7 +115,8 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
 
   it("keeps the start reason and own trust that Turn progress recorded before a reset", async () => {
     const ownerId = await addOwner(103_203);
-    const { eventId, keptByOwnerRun } = await inAgent(
+    await seedUntrustedHistory(ownerId);
+    const { eventId, keptByCarriedRun } = await inAgent(
       ownerId,
       Effect.gen(function* storeMessage() {
         const inbox = yield* Inbox;
@@ -126,7 +127,7 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
           conversationId: "103203",
           channelMessageId: "81",
           text: "Hello",
-          sentAt: new Date().toISOString(),
+          sentAt: DateTime.formatIso(yield* DateTime.now),
         });
         const [pending] = yield* inbox.pending;
         const progress = yield* TurnProgress;
@@ -141,14 +142,14 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
         );
         return {
           eventId: pending?.eventId ?? "",
-          keptByOwnerRun: yield* progress.keepTurnStart(
+          keptByCarriedRun: yield* progress.keepTurnStart(
             pending?.eventId ?? "",
-            ownerStart
+            carriedStart("carried_row")
           ),
         };
       })
     );
-    expect(keptByOwnerRun).toEqual(ownOutsideTextStart);
+    expect(keptByCarriedRun).toEqual(ownOutsideTextStart);
     scriptModel([{ say: "Hi" }]);
 
     await runInDurableObject(await agentOf(ownerId), (instance) =>

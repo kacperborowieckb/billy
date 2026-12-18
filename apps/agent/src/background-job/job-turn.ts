@@ -7,7 +7,8 @@ import type { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
-import { turnTrustGiven } from "../approval/turn-trust.ts";
+import type { StartTrust } from "../approval/start-trust.ts";
+import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -100,6 +101,7 @@ interface OpenJobTurn {
   readonly messages: readonly ModelMessage[];
   readonly tools: AgentTools;
   readonly trust: TurnTrust;
+  readonly start: StartTrust;
   readonly closeStep: Effect.Effect<unknown>;
   readonly drafts: readonly DraftApproval[];
   readonly onMessageWaits: () => void;
@@ -124,6 +126,7 @@ const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
       tools: turn.tools,
       modelLatencyMillis: run.latencyMillis,
       redactor,
+      startReason: Option.getOrUndefined(turn.start.startReason),
       trustLevelChange: Option.getOrUndefined(turn.trust.change()),
     }),
     eventId: turn.eventId,
@@ -208,17 +211,15 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     { ...job, steering: yield* jobs.steering.ofJob(jobId) },
     stepNumber
   );
-  const trust = turnTrustGiven(
-    {
-      trustLevel: job.trust.trustLevel,
-      historyTrustLevel: job.trust.trustLevel,
-      requestSourceConnections: job.trust.sourceConnections,
-      inputs: messages,
-      turnContext: "",
-      gotUntrustedFileText: job.trust.gotUntrustedFileText,
-    },
-    []
-  );
+  const trustSource = {
+    trustLevel: job.trust.trustLevel,
+    historyTrustLevel: job.trust.trustLevel,
+    requestSourceConnections: job.trust.sourceConnections,
+    inputs: messages,
+    turnContext: "",
+    gotUntrustedFileText: job.trust.gotUntrustedFileText,
+  };
+  const trust = turnTrustGiven(trustSource, []);
   const ledger = yield* UsageLedger;
   const tools = jobTurnToolsOf(
     {
@@ -299,6 +300,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     messages,
     tools,
     trust,
+    start: turnStartGiven(trustSource),
     closeStep: host.endStep,
     drafts,
     onMessageWaits,

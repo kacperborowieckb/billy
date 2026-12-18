@@ -46,6 +46,9 @@ export const keptStartTrust = (
   recorded: StartTrust,
   current: StartTrust
 ): StartTrust => {
+  if (Option.isNone(current.startReason)) {
+    return current;
+  }
   if (
     recorded.ownTrustLevel === "untrusted" ||
     current.ownTrustLevel === "untrusted"

@@ -175,10 +175,17 @@ describe("The start reason of an owner Turn", () => {
 });
 
 describe("The start that Turn progress keeps across a Restart or a reset", () => {
-  it("keeps the recorded carried reason when the new run finds none", () => {
-    expect(keptStartTrust(carriedStart("carried_row"), ownerStart)).toEqual(
-      carriedStart("carried_row")
-    );
+  it("keeps the recorded carried reason when the new run starts from other carried state", () => {
+    expect(
+      keptStartTrust(
+        carriedStart("carried_row"),
+        carriedStart("carried_summary")
+      )
+    ).toEqual(carriedStart("carried_row"));
+  });
+
+  it("gives an owner start when the new run starts owner, so the reason matches the Turn Trust Level", () => {
+    expect(keptStartTrust(ownOutsideTextStart, ownerStart)).toEqual(ownerStart);
   });
 
   it("keeps an untrusted own trust from either run", () => {

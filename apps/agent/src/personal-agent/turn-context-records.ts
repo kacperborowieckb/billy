@@ -67,7 +67,7 @@ export const turnContextRecordsIn = (database: Database) => {
         Effect.orDie
       );
 
-  const turnStartFor = (eventId: string): Effect.Effect<StartTrust> =>
+  const turnStartFor = (eventId: string) =>
     database
       .select({
         ownTrustLevel: turnContextBlocks.ownTrustLevel,
@@ -76,10 +76,9 @@ export const turnContextRecordsIn = (database: Database) => {
       .from(turnContextBlocks)
       .where(eq(turnContextBlocks.eventId, eventId))
       .pipe(
-        Effect.map(([row]) =>
+        Effect.map(([row]): StartTrust =>
           row === undefined ? ownerStart : startTrustOfRow(row)
-        ),
-        Effect.orDie
+        )
       );
 
   const keepTurnStart = Effect.fnUntraced(function* keepTurnStart(
@@ -92,8 +91,7 @@ export const turnContextRecordsIn = (database: Database) => {
       yield* database
         .update(turnContextBlocks)
         .set(startTrustColumnsOf(kept))
-        .where(eq(turnContextBlocks.eventId, eventId))
-        .pipe(Effect.orDie);
+        .where(eq(turnContextBlocks.eventId, eventId));
     }
     return kept;
   });
