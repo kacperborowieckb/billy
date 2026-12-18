@@ -18,7 +18,7 @@ It keeps the start rule of 0030: a Turn whose request sends an `untrusted` row s
 1. **Two facts for each Turn.** The Turn Trust Level stays the result of own outside text and carried state ([#1032](https://github.com/kacperborowieckb/billy/issues/1032)). Every rule that reads it does not change: the destination rule, the stored form with Stubs and hashed ids, and the Trust Level of a Pending Approval.
 2. **The reply row takes the own trust.** The reply row of an Owner message Turn is `untrusted` only when its own run got outside text: an own start source, a marked tool result, or the marker in its inputs or steps. An `untrusted` row or Summary in the request, an open `untrusted` Pending Approval, and an `untrusted` Routine do not make the reply row `untrusted`.
 3. **Every path stores the same value.** Turn progress keeps the own trust of the run. The stored form reads it on each path: a sent Turn, a silent Turn, a failed model call, a failed send, the step limit, and recovery after a reset.
-4. **The stored form keeps its shape.** A Turn that starts `untrusted` from carried state still stores its inputs and steps with Stubs, because its model read the marked row.
+4. **The stored form keeps its shape.** A Turn that starts `untrusted` from carried state still stores its inputs and steps with Stubs, because its model read the marked row or Routine. Recovery and the step limit read the recorded start reason for this.
 5. **Source Connections do not change.** A reply row keeps the Source Connections of its request and of the results of its steps.
 
 ## Why
