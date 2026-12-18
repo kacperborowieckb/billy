@@ -333,7 +333,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
   - its steps or its sent text hold Untrusted Content;
   - its stored prompt has the Prompt Origin `model_text`, now or at the start of the run ([schedules-and-proactivity.md](schedules-and-proactivity.md#prompt-origin-and-start-trust-level));
   - one of its waiting Proposals is `untrusted` ([proposals.md](proposals.md#write-back)), or a goal line of the Brief holds `untrusted` text.
-- An `untrusted` row that the Run block only quotes from the Conversation does not make the Write-back `untrusted`. The run still starts `untrusted` (`carried_row`), so the Side Session rules apply to its calls. Every path reads the own trust that Turn progress keeps: a sent run, recovery after a reset, and a failure notice. A Turn progress row with no recorded start reason counts a marker in its recorded Run block as own outside text.
+- An `untrusted` row that the Run block only quotes from the Conversation does not make the Write-back `untrusted`. The run still starts `untrusted` (`carried_row`), so the Side Session rules apply to its calls. Every path reads the own trust that Turn progress keeps: a sent run, recovery after a reset, and a failure notice. A Check-in runs no model, so before its send it keeps the Trust Level of its text in Turn progress, and recovery reads it. A Turn progress row with no recorded start reason counts a marker in its recorded Run block as own outside text.
 - The Owner message Turn that is connected to a Proactive Message quotes the sent text inside the marker, unless the Write-back of that run is `owner`.
 
 ## Compaction and the Summary
