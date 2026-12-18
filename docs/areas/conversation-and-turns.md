@@ -296,7 +296,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 
 ### Trust Level of rows
 
-- `trust_level` is `untrusted` on three kinds of row: the reply of a Turn whose own run got outside text, the Write-back of an `untrusted` run, and the Summary of a Compaction that read an `untrusted` row (the earlier Summary included). Each other row is `owner`.
+- `trust_level` is `untrusted` on three kinds of row: the reply of a Turn whose own run got outside text, the Write-back of a run that got its own outside text, and the Summary of a Compaction that read an `untrusted` row (the earlier Summary included). Each other row is `owner`.
 - An Owner message Turn starts `untrusted` when a row of its request is `untrusted`. Code reads the column, never marker text. The text of the row goes to the model as it is.
 - A Turn that ends with a reaction, with silence, or with no answer writes no `untrusted` row.
 - **The stored form.** It keeps Stubs and hashed ids when the Turn Trust Level is `untrusted`, when Turn progress recorded a start reason, when its inputs or steps hold the marker, or when a row in the Conversation at that time is `untrusted`. So a Turn that starts `untrusted` from carried state stores its tool calls with Stubs, because its model read the marked row or Routine.
@@ -318,7 +318,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
                            message of the Owner.
 ```
 
-- **Run block.** It quotes the last `sideSessionRecentChatMessages` (6) text messages of the Conversation, text only, with no tool steps. It quotes the text of an `untrusted` row inside the Untrusted Content marker, so that Side Session is `untrusted`. The situation is the set-at time and lateness of a Scheduled Task, or the Open Loops in reach with recent Outcomes and mutes, and then the open Proposals ([proposals.md](proposals.md#prompt-rules)). Turn progress keeps the Run block, and a run that resumes after a reset sends the recorded block again. Its content and trust rules are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
+- **Run block.** It quotes the last `sideSessionRecentChatMessages` (6) text messages of the Conversation, text only, with no tool steps. It quotes the text of an `untrusted` row inside the Untrusted Content marker, so that Side Session starts `untrusted` with the start reason `carried_row`. The situation is the set-at time and lateness of a Scheduled Task, or the Open Loops in reach with recent Outcomes and mutes, and then the open Proposals ([proposals.md](proposals.md#prompt-rules)). Turn progress keeps the Run block, and a run that resumes after a reset sends the recorded block again. Its content and trust rules are in [schedules-and-proactivity.md](schedules-and-proactivity.md).
 - The steps of a Side Session are only in Turn progress while it runs, and in its Trace.
 - **Write-back.** A Side Session, a Reminder, a skip notice, and a failure notice of a Schedule each append one assistant row of the kind `write_back`. It holds:
   - a code marker with the kind (Brief, Follow-up, Scheduled Task, Reminder, Check-in, Coaching, Goal for the message of a Quiet Look, or Schedule when code cannot find the Schedule) and the local due time, or the UTC time when the time zone is not known;
@@ -328,7 +328,13 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
 - **Read or change.** A call of the run is a read when its call class is `Read` in the tool set of the Side Session. Each other call that succeeded is a change. The calls of `find_mcp_tools` and `call_mcp_tool` are neither: the line names the Connections that they read.
 - The Write-back holds no stored prompt, no tool result, no model note, and no `role: "user"` text. A run that sent nothing writes nothing.
 - Code keeps the marker of a fired Event in Turn progress when it first handles the Event. So recovery writes the same marker after a change of the Schedule or the time zone.
-- **Trust.** The Write-back of a run whose Run block, steps, or sent text hold Untrusted Content is `untrusted`. The Owner message Turn that is connected to a Proactive Message quotes the sent text inside the marker, unless the Write-back of that run is `owner`.
+- **Trust.** The Write-back takes the own trust of its run, not the Turn Trust Level ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md)). It is `untrusted` when:
+  - the own trust of the run is `untrusted`: an own start source, for example Untrusted Content in the situation of its Run block, or a marked tool result;
+  - its steps or its sent text hold Untrusted Content;
+  - its stored prompt has the Prompt Origin `model_text`, now or at the start of the run ([schedules-and-proactivity.md](schedules-and-proactivity.md#prompt-origin-and-start-trust-level));
+  - one of its waiting Proposals is `untrusted` ([proposals.md](proposals.md#write-back)), or a goal line of the Brief holds `untrusted` text.
+- An `untrusted` row that the Run block only quotes from the Conversation does not make the Write-back `untrusted`. The run still starts `untrusted` (`carried_row`), so the Side Session rules apply to its calls. Every path reads the own trust that Turn progress keeps: a sent run, recovery after a reset, and a failure notice. A Turn progress row with no recorded start reason counts a marker in its recorded Run block as own outside text.
+- The Owner message Turn that is connected to a Proactive Message quotes the sent text inside the marker, unless the Write-back of that run is `owner`.
 
 ## Compaction and the Summary
 

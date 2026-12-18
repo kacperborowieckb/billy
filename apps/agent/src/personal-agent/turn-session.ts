@@ -45,7 +45,11 @@ import { receiptRowOf } from "./receipt-row.ts";
 import { conversationTools, sideSessionTools } from "./session-tools.ts";
 import { keptRunBlockOr, newRunBlock } from "./side-session-run-block.ts";
 import type { SideSessionTools } from "./side-session-tools.ts";
-import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
+import {
+  recordedOwnTrustLevelOf,
+  sourceConnectionsOfRun,
+  storeFinishedTurn,
+} from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
 import { ownerContextBlock, systemPrompt } from "./system-prompt.ts";
 import { turnContextBlock, withTurnContext } from "./turn-context.ts";
@@ -219,11 +223,10 @@ interface SentRun {
   readonly run: SideSessionRun;
   readonly eventId: string;
   readonly recordedAs?: string | undefined;
-  readonly turnContext: string | undefined;
   readonly inputs: readonly ModelMessage[];
   readonly steps: readonly ModelMessage[];
   readonly text: string;
-  readonly trustLevel: TrustLevel;
+  readonly ownTrustLevel: TrustLevel;
 }
 
 const waitingProposalsOf = Effect.fnUntraced(function* waitingProposalsOf(
@@ -244,15 +247,15 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
   run,
   eventId,
   recordedAs,
-  turnContext,
   inputs,
   steps,
   text,
-  trustLevel,
+  ownTrustLevel,
 }: SentRun) {
   const conversation = yield* Conversation;
   const progress = yield* TurnProgress;
   const recordedContext = yield* progress.turnContextFor(eventId);
+  const recordedStart = yield* progress.turnStartFor(eventId);
   const receipt = yield* progress.receiptFor(eventId);
   const proposals = yield* waitingProposalsOf(eventId);
   const goals = yield* briefGoalsTextForModel(eventId);
@@ -276,11 +279,13 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           ],
         }),
         trustLevel: leastTrusted([
-          trustLevel,
+          ownTrustLevel,
+          run.promptTrustLevel,
           recordedContext?.startTrustLevel ?? "owner",
+          recordedOwnTrustLevelOf(recordedStart, recordedContext),
           trustLevelOfParts(proposals),
           goals.trustLevel,
-          trustLevelOfContent([turnContext, inputs, steps, text]),
+          trustLevelOfContent([inputs, steps, text]),
         ]),
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
       },
@@ -290,17 +295,16 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
 
 const writeBackOf = (
   run: SideSessionRun,
-  { eventId, turnContext, inputs, steps, ending, trustLevel }: FinishedTurn
+  { eventId, inputs, steps, ending, ownTrustLevel }: FinishedTurn
 ) =>
   ending._tag === "Replied"
     ? appendWriteBack({
         run,
         eventId,
-        turnContext,
         inputs,
         steps,
         text: ending.text,
-        trustLevel: leastTrusted([trustLevel, run.promptTrustLevel]),
+        ownTrustLevel,
       })
     : Effect.void;
 
@@ -315,11 +319,10 @@ const failureNoticeWriteBackOf = Effect.fnUntraced(
       run,
       eventId,
       recordedAs: `${eventId}:failure-notice`,
-      turnContext: (yield* progress.turnContextFor(eventId))?.text,
       inputs: [],
       steps: yield* progress.completedFor(eventId),
       text,
-      trustLevel: run.promptTrustLevel,
+      ownTrustLevel: "owner",
     });
   }
 );

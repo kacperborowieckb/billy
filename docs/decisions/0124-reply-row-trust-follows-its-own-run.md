@@ -1,4 +1,4 @@
-# 0124: A reply row is `untrusted` only for the outside text of its own run
+# 0124: A reply row or a Write-back is `untrusted` only for the outside text of its own run
 
 Status: accepted
 
@@ -20,6 +20,7 @@ It keeps the start rule of 0030: a Turn whose request sends an `untrusted` row s
 3. **Every path stores the same value.** Turn progress keeps the own trust of the run. The stored form reads it on each path: a sent Turn, a silent Turn, a failed model call, a failed send, the step limit, and recovery after a reset.
 4. **The stored form keeps its shape.** A Turn that starts `untrusted` from carried state still stores its inputs and steps with Stubs, because its model read the marked row or Routine. Recovery and the step limit read the recorded start reason for this.
 5. **Source Connections do not change.** A reply row keeps the Source Connections of its request and of the results of its steps.
+6. **A Write-back follows the same rule** ([#1035](https://github.com/kacperborowieckb/billy/issues/1035)). The Write-back of a Brief, a follow-up, a Scheduled Task, or a Trigger run takes the own trust of its run. It is `untrusted` when the run has own outside text, when its steps or its sent text hold Untrusted Content, or when its stored prompt has the Prompt Origin `model_text`. An `untrusted` row that its Run block only quotes does not make it `untrusted`. The run still starts `untrusted` from that row (`carried_row`), so the Side Session rules apply to its calls. Recovery and a failure notice read the own trust from Turn progress. A waiting `untrusted` Proposal still makes the Write-back `untrusted`, as the Proposals rules say.
 
 ## Why
 
@@ -38,7 +39,7 @@ A reply in Turn n+1 can repeat an instruction from an `untrusted` row of Turn n 
 - The reply rows stop the chain at once: a Turn with no own outside text stores an `owner` reply.
 - The Turn Trust Level still reads carried state. Until part C ships, a Compaction that reads an `untrusted` row writes an `untrusted` Summary, so later Turns still start `untrusted` from that Summary (`carried_summary`), but they store `owner` replies.
 - A Turn progress row from before the start reason existed has no recorded reason. Recovery then counts a marker in its recorded Turn Context Block as own outside text, the stricter result.
-- A Write-back still takes the Trust Level of its run. [#1035](https://github.com/kacperborowieckb/billy/issues/1035) moves it to the same rule.
+- A Side Session whose Run block quotes an `untrusted` row and that reads no outside text writes an `owner` Write-back, so a Brief or a follow-up does not continue the chain.
 - Rows stored before this change keep their level.
 
 ## Revisit if
