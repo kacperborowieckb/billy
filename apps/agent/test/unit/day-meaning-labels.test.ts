@@ -11,14 +11,23 @@ import type { StoredRoutine } from "../../src/routine/routines.ts";
 
 type ChangeTarget = Extract<RoutineTarget, { readonly op: "change" }>;
 
-const routineWith = (dayMeaning: string | undefined) =>
+const routineWith = (
+  dayMeaning: string | undefined,
+  doneLabel?: string | undefined
+) =>
   ({
     trackers: [
       {
         trackerId: "t",
         name: "Sleep",
         version: 1,
-        fields: [{ key: "done", type: "done" }],
+        fields: [
+          {
+            key: "done",
+            type: "done",
+            ...(doneLabel === undefined ? {} : { label: doneLabel }),
+          },
+        ],
         dayMeaning,
         startedOn: undefined,
       },
@@ -68,6 +77,16 @@ describe("dayMeaning and units as written labels", () => {
         "count it"
       )
     ).toBe(true);
+  });
+
+  it("keeps a rename from clearing the mark of a stored label of the done field", () => {
+    const change = changeOf({ name: "Sleep" });
+    expect(
+      replacesEveryWrittenLabel({
+        ...change,
+        routine: routineWith(undefined, injected),
+      })
+    ).toBe(false);
   });
 
   it("keeps a rename from clearing the mark of a stored dayMeaning", () => {

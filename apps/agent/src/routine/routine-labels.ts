@@ -69,7 +69,9 @@ export const replacesEveryWrittenLabel = (
 ) =>
   target.change.name !== undefined &&
   (target.change.addFields ?? []).length === 0 &&
-  fieldsOfRoutine(target.routine).every(({ key }) => key === doneFieldKey) &&
+  fieldsOfRoutine(target.routine).every(
+    ({ key, label }) => key === doneFieldKey && label === undefined
+  ) &&
   target.change.dayMeaning === undefined &&
   target.routine.trackers.every(({ dayMeaning }) => dayMeaning === undefined);
 
