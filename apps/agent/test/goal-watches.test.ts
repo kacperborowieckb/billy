@@ -110,9 +110,22 @@ afterEach(() => {
   resetJobModel();
 });
 
+const dayText = (millis: number) => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).formatToParts(millis);
+  const partOf = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${partOf("weekday")} ${partOf("day")} ${partOf("month")}`;
+};
+
 describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
   it("comes in the Brief, checks nothing before Start, and is then a normal watch of 30 days", async () => {
     const userId = 1_019_001;
+    const lastDay = dayText(Date.now() + 30 * 24 * 60 * 60 * 1000);
     const ownerId = await ownerWithGoal(userId);
     await jobSuggests(ownerId);
     expect(await statesOf(ownerId)).toEqual(["proposed"]);
@@ -139,7 +152,6 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     const details = lastSent().text;
     expect(details).toContain(foundUrl);
     expect(details).toContain("about every hour");
-    const lastDay = "Fri 15 Jan";
     expect(details).toContain(`Until: ${lastDay}`);
     expect(await statesOf(ownerId)).toEqual(["proposed"]);
 

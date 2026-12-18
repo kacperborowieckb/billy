@@ -27,13 +27,9 @@ import {
   settleWatchesAfterForget,
 } from "../trigger/trigger-forget.ts";
 import { closeForgetGuard, openForgetGuard } from "./forget-guard.ts";
+import { sameForgetScopeExceptOutcomes } from "./forget-outcome-entries.ts";
 import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
-import {
-  decodeForgetPlan,
-  pickedOf,
-  recordIdsOf,
-  sameForgetScope,
-} from "./forget-plan.ts";
+import { decodeForgetPlan, pickedOf, recordIdsOf } from "./forget-plan.ts";
 import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import { ForgetPlans } from "./forget-plans.ts";
 import type { ForgetResult } from "./forget-result.ts";
@@ -376,12 +372,12 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
           if (rescanned instanceof ForgetScopeRefused) {
             return yield* previewAgain(request, plan);
           }
-          if (!(yield* sameForgetScope(plan.scope, rescanned))) {
+          if (!(yield* sameForgetScopeExceptOutcomes(plan.scope, rescanned))) {
             return yield* previewAgain(request, plan);
           }
           const { openSteps } = yield* forgetInOneTransaction(
             request,
-            plan,
+            { ...plan, scope: rescanned },
             row.pendingApprovalId
           );
           return {
