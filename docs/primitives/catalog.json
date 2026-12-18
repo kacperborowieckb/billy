@@ -735,7 +735,7 @@
         "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
         "The gate does not get the Trust Level (decision 0102).",
         "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf), also by whether the run read outside text. Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
-        "trustLevelOfSavedValues (approval/saved-value-trust) is the one rule for the Trust Level of saved text (#1025).",
+        "trustLevelOfSavedValues (approval/saved-value-trust) gives the Trust Level of saved text, and goal_plan uses it (#1025).",
         "It gives owner when each saved value is OwnerWords in the Owner words of the Turn, or of the question Turn after a tap.",
         "It also gives owner when the work is not marked untrusted; else it gives untrusted.",
         "A tool can give a code card for an input (codeCardOf: one line, the full details, and the labels of the approve and reject buttons); a gate Pending Approval then stores the line as owner_summary, the details as owner_details, and the labels as answer_labels, Telegram and the app show the labels in place of Approve and Reject, and Details sends the details text in place of the frozen input.",
@@ -1621,7 +1621,7 @@
         "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction, and it gives no permission.",
         "goal-plan-notes-trust.ts applies trustLevelOfSavedValues to the goal and the notes that a start or a change of a Goal Plan writes.",
-        "An untrusted plan becomes owner only by a change of all four notes, when the notes, the goal, and ownerSaid are owner.",
+        "An untrusted plan becomes owner only by a change of all four notes; after outside text, the goal and ownerSaid must also be in the Owner words.",
         "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call.",
         "selfStartedReplyOf is the call path that checks the Budget for the Night Review and the Quiet Looks; the Reminder check has its own call path with the same check."
       ],

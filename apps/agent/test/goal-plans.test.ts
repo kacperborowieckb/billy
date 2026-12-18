@@ -90,9 +90,8 @@ const plansOf = (ownerId: string) =>
 
 const onlyPlanOf = async (ownerId: string) => {
   const [plan, ...others] = await plansOf(ownerId);
-  expect(others).toEqual([]);
-  if (plan === undefined) {
-    throw new Error("No Goal Plan");
+  if (plan === undefined || others.length > 0) {
+    throw new Error("Not exactly one Goal Plan");
   }
   return plan;
 };
@@ -543,7 +542,7 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
     expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
   });
 
-  it("becomes owner only by a change of every note in Owner words that name the goal, and an undo puts it back", async () => {
+  it("after outside text becomes owner only by a change of all four notes in Owner words that name the goal, and an undo puts it back", async () => {
     const userId = 961_103;
     const { ownerId, changes } = await ownerWithUntrustedPlan(userId);
     expect(await notesTrustOf(ownerId)).toBe("untrusted");
@@ -561,6 +560,52 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
 
     await taps(userId, ownerId, "Undo");
     expect(await notesTrustOf(ownerId)).toBe("untrusted");
+  });
+
+  it("in a run with no outside text becomes owner by a change of all four notes, and a list of untrusted notes marks the run", async () => {
+    const changeEveryNote = (goalPlanId: string, planNotes: typeof notes) => ({
+      callTool: goalPlanToolName,
+      input: {
+        op: "change",
+        goalPlanId,
+        ownerSaid: `Update the plan to ${marathon}`,
+        ...planNotes,
+      },
+    });
+    const ownerWithOldUntrustedPlan = async (userId: number) => {
+      const ownerId = await ownerWithBrief(userId);
+      await says(userId, `I want to ${marathon}`, [
+        startCall(marathon),
+        { say: "Nice goal." },
+      ]);
+      await execute(ownerId, [
+        "UPDATE goal_plans SET notes_trust_level = 'untrusted'",
+      ]);
+      const { goalPlanId } = await onlyPlanOf(ownerId);
+      return { ownerId, goalPlanId };
+    };
+
+    const clean = await ownerWithOldUntrustedPlan(961_105);
+    await says(961_105, `Update the plan to ${marathon}`, [
+      changeEveryNote(clean.goalPlanId, notes),
+      { say: "Ok." },
+    ]);
+    expect(await notesTrustOf(clean.ownerId)).toBe("owner");
+
+    const listed = await ownerWithOldUntrustedPlan(961_106);
+    const sentinel = "Sentinel 5583 copied note";
+    await execute(listed.ownerId, [
+      `UPDATE goal_plans SET why = '${sentinel}'`,
+    ]);
+    await says(961_106, `Update the plan to ${marathon}`, [
+      { callTool: goalPlanToolName, input: { op: "list" } },
+      changeEveryNote(listed.goalPlanId, { ...notes, why: sentinel }),
+      { say: "Ok." },
+    ]);
+    expect(await onlyPlanOf(listed.ownerId)).toMatchObject({
+      why: sentinel,
+      notesTrustLevel: "untrusted",
+    });
   });
 
   it("is kept by a change of help, and one note in other words makes it untrusted", async () => {
