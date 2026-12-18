@@ -172,6 +172,12 @@ describe("The start reason of a Turn Context Block marker that no start source e
     for (const source of [
       { turnContext: recordedRunBlock },
       { turnContext: recordedRunBlock, ownerContext: untrustedRoutineContext },
+      {
+        turnContext: recordedRunBlock,
+        listsUntrustedPendingApproval: true,
+        situation: [openApprovalLine],
+        carriedSituation: [openApprovalLine],
+      },
     ]) {
       expect(reasonOf(startOf(source).start)).toBe("own_outside_text");
     }

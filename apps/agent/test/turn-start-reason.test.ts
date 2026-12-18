@@ -2,10 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  carriedStart,
-  ownOutsideTextStart,
-} from "../src/approval/start-trust.ts";
+import { ownOutsideTextStart } from "../src/approval/start-trust.ts";
 import type { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
@@ -16,7 +13,13 @@ import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import type { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeModel,
+  fakeTelegram,
+  holdModel,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
@@ -32,7 +35,7 @@ const inAgent = async <A, E>(
     Inbox | Journal | OwnerPreferences | Schedules | TurnProgress | TurnTraces
   >
 ) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(effect)
   );
 
@@ -116,7 +119,7 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
   it("keeps in Turn progress the start reason and own trust that a run before a reset recorded, and traces the start of the new run", async () => {
     const ownerId = await addOwner(103_203);
     await seedUntrustedHistory(ownerId);
-    const { eventId, keptByCarriedRun } = await inAgent(
+    const eventId = await inAgent(
       ownerId,
       Effect.gen(function* storeMessage() {
         const inbox = yield* Inbox;
@@ -140,22 +143,26 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
           pending?.eventId ?? "",
           ownOutsideTextStart
         );
-        return {
-          eventId: pending?.eventId ?? "",
-          keptByCarriedRun: yield* progress.keepTurnStart(
-            pending?.eventId ?? "",
-            carriedStart("carried_row")
-          ),
-        };
+        return pending?.eventId ?? "";
       })
     );
-    expect(keptByCarriedRun).toEqual(ownOutsideTextStart);
     scriptModel([{ say: "Hi" }]);
+    const releaseModel = holdModel();
 
-    await runInDurableObject(await agentOf(ownerId), (instance) =>
+    const resumed = runInDurableObject(await agentOf(ownerId), (instance) =>
       instance.runTurn()
     );
+    await vi.waitFor(() => expect(fakeModel.doGenerateCalls).toHaveLength(1));
+    const startDuringResumedRun = await inAgent(
+      ownerId,
+      TurnProgress.pipe(
+        Effect.flatMap((progress) => progress.turnStartFor(eventId))
+      )
+    );
+    releaseModel();
+    await resumed;
 
+    expect(startDuringResumedRun).toEqual(ownOutsideTextStart);
     expect(await tracedStarts(ownerId)).toMatchObject([
       { eventId, startReason: "carried_row" },
     ]);

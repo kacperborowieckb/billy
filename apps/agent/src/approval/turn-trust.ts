@@ -163,9 +163,19 @@ const ownSituationOf = ({
 }: TurnTrustSource) =>
   situation.filter((part) => !carriedSituation.includes(part));
 
+const turnContextOutsideSituation = ({
+  turnContext,
+  situation = [],
+}: TurnTrustSource) => {
+  let rest = turnContext;
+  for (const part of situation) {
+    rest = rest.replace(part, "");
+  }
+  return rest;
+};
+
 const holdsUnplacedMarker = (source: TurnTrustSource) =>
-  holdsUntrustedContent(source.turnContext) &&
-  !holdsUntrustedContent(source.situation) &&
+  holdsUntrustedContent(turnContextOutsideSituation(source)) &&
   (source.carriedHistory ?? []).length === 0;
 
 const hasOwnOutsideText = (source: TurnTrustSource) =>
