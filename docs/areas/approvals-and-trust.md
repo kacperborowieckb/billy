@@ -58,10 +58,23 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 
 Code puts each start source of a Turn in one of two kinds ([#1032](https://github.com/kacperborowieckb/billy/issues/1032)). The Turn Trust Level is the result of both kinds, as above. The kinds change no rule.
 
-- **Own outside text** of the run: a forward or an untrusted File in the Burst, the marker in the inputs or in quoted text of the Turn Context Block (for example a connected Proactive Message), and the answered `untrusted` Pending Approval of a reply Turn after an Approval. A start source that code cannot put in the other kind counts here.
-- **Carried state**: an `untrusted` Conversation row or Summary in the request, an open `untrusted` Pending Approval (or one from untrusted File text) in the Turn Context Block, and an `untrusted` Routine in the Owner Context Block. In a Side Session, a Run block that quotes an `untrusted` row counts as a carried row. A marker in a quoted `owner` row counts as own outside text.
+- **Own outside text** of the run. These sources are in this kind:
+  - A forward or an untrusted File in the Burst.
+  - The marker in the inputs.
+  - The marker in quoted text of the Turn Context Block, for example a connected Proactive Message.
+  - The answered `untrusted` Pending Approval of a reply Turn after an Approval.
+  - A start source that code cannot put in the other kind.
+- **Carried state**. These sources are in this kind:
+  - An `untrusted` Conversation row or Summary in the request.
+  - An open `untrusted` Pending Approval in the Turn Context Block. A Pending Approval from untrusted File text counts too.
+  - An `untrusted` Routine in the Owner Context Block.
+  - In a Side Session, a Run block that quotes an `untrusted` row. A marker in a quoted `owner` row counts as own outside text.
 
-The own trust of a Turn is `untrusted` only when it has own outside text. The start reason is one fixed code: `own_outside_text` when the Turn has own outside text, else the first carried kind in the order `carried_row`, `carried_summary`, `carried_pending_approval`, `carried_routine`, and none for an `owner` start.
+The own trust of a Turn is `untrusted` only when it has own outside text. The start reason is one fixed code:
+
+- `own_outside_text` when the Turn has own outside text.
+- Else the first carried kind in this order: `carried_row`, `carried_summary`, `carried_pending_approval`, `carried_routine`.
+- None for an `owner` start.
 
 #### Turn progress
 
@@ -80,7 +93,7 @@ The Trace of each run records the start reason of that run in `startReason`. Thi
 
 - A marker in the Turn Context Block or the Run block that no start source of this run explains counts as own outside text. This is the stricter result.
 - A Run block from before these values existed has no recorded reason. So the marker of a quoted row in it counts as own outside text.
-- A resumed Side Session sends its recorded Run block. When a Pending Approval in that block closed before the reset, its marker counts as own outside text.
+- A resumed Side Session sends its recorded Run block. Turn progress keeps the start that the first run gave for that block. So the marker of a Pending Approval that closed before the reset keeps its carried reason.
 - A Job Turn keeps no own trust in Turn progress. A later step of a Job starts from the saved Job Trust Level. A saved `untrusted` level counts as own outside text, because the notepad and the steps of the Job hold text from its earlier steps.
 
 ### During the Turn
