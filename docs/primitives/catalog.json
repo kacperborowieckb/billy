@@ -1621,7 +1621,8 @@
         "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction, and it gives no permission.",
         "goal-plan-notes-trust.ts applies trustLevelOfSavedValues to the goal and the notes that a start or a change of a Goal Plan writes.",
-        "An untrusted plan becomes owner only by a change of all four notes; after outside text, the goal and ownerSaid must also be in the Owner words.",
+        "An untrusted plan becomes owner only by a change of all four notes.",
+        "After outside text, that change needs the four notes, the goal, and ownerSaid in the Owner words.",
         "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call.",
         "selfStartedReplyOf is the call path that checks the Budget for the Night Review and the Quiet Looks; the Reminder check has its own call path with the same check."
       ],
