@@ -20,6 +20,7 @@ const row = (
 ): StoredConversationRow => ({
   sequence,
   eventId,
+  recordedAt: "2026-12-18T10:00:00.000Z",
   kind,
   trustLevel: "owner",
   sourceConnections: [],
@@ -30,7 +31,7 @@ const row = (
 });
 
 const lastCompactedSequenceOf = (rows: readonly StoredConversationRow[]) =>
-  compactionBlockOf(rows, limits).pipe(
+  compactionBlockOf(rows, limits, { mcpCatalog: [] }).pipe(
     Option.map(({ lastCompactedSequence }) => lastCompactedSequence)
   );
 

@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { McpConnections } from "../mcp/mcp-connections.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
@@ -146,7 +147,8 @@ export const compactWhenOverLimit = Effect.fnUntraced(
     const inbox = yield* Inbox;
     const block = compactionBlockOf(
       yield* conversation.uncompactedRows,
-      behavior
+      behavior,
+      { mcpCatalog: (yield* McpConnections).catalog }
     );
     if (Option.isNone(block)) {
       return "NotNeeded" satisfies CompactionResult;

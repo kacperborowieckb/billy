@@ -296,7 +296,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 
 ### Trust Level of rows
 
-- `trust_level` is `untrusted` on three kinds of row: the reply of a Turn whose own run got outside text, the Write-back of a run that got its own outside text, and the Summary of a Compaction that read an `untrusted` row (the earlier Summary included). Each other row is `owner`.
+- `trust_level` is `untrusted` on two kinds of row: the reply of a Turn whose own run got outside text, and the Write-back of a run that got its own outside text. A Summary is `owner` ([Compaction trust](#the-summary)). Each other row is `owner`.
 - An Owner message Turn starts `untrusted` when a row of its request is `untrusted`. Code reads the column, never marker text. The text of the row goes to the model as it is.
 - A Turn that ends with a reaction, with silence, or with no answer writes no `untrusted` row.
 - **The stored form.** It keeps Stubs and hashed ids when the Turn Trust Level is `untrusted`, when Turn progress recorded a start reason, when its inputs or steps hold the marker, or when a row in the Conversation at that time is `untrusted`. So a Turn that starts `untrusted` from carried state stores its tool calls with Stubs, because its model read the marked row or Routine.
@@ -369,7 +369,13 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
   - The Profile is not in the list. The Owner Context Block holds it.
   - An answered Proposal is not an open item.
 - The next Compaction reads only the prose (`earlierSummary`), not the old list.
-- **Trust.** The Summary is `untrusted` when its Compaction read an `untrusted` row. It keeps the Source Connections of all rows that its Compaction read.
+- **Trust.** The Summary is `owner`, and a Compaction ends the `untrusted` state of the main Conversation ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md), item 7):
+  - The `compaction` call gets each `untrusted` row of the block as a Stub item: the row kind, the time, the names of the tools in the row, and its Source Connections. A Source Connection is named only as `web-search`, `page` (with no host), or an MCP Catalog id; any other string becomes `unknown_connection`. It gets no text of the row. `owner` rows go in with their text.
+  - An `untrusted` earlier Summary gives no prose: `earlierSummary` is `null`. The open items still come from storage, so the list stays complete.
+  - The prompt says that a Stub item is a marker of earlier activity and holds no facts.
+  - The Summary holds no Source Connections.
+  - A defense: when a sent `owner` row still holds the Untrusted Content marker, the Summary is `untrusted` and keeps the Source Connections of the sent rows.
+  - One-time effect, accepted in #1031: the first Compaction after the release drops the prose of an `untrusted` Summary. Notes, the Profile, and the open items keep what the Owner needs.
 
 ### Limits and checks
 
@@ -426,7 +432,8 @@ A Replaced Note is a Note with a reference to the Note that replaced it (the col
 - **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.
 - **Typing after a Restart.** The wait after a Restart shows no typing until the next Turn starts. With a Quiet Gap of 5 seconds or more, a waiting Burst also needs its own typing repeat.
 - **Compaction.** The estimate of 1 token for each 3 bytes is not a bound for every language. An error moves the moment of a Compaction, and it does not grow with the system text or the tools. A Summary a little over the limit can pass, and a Summary near the limit can be refused. A `compaction` call that needs more than 30 seconds fails as a timeout. The next check runs it again.
-- A Turn starts `untrusted` while its request sends an `untrusted` row or Summary. A Compaction that reads an `untrusted` row writes an `untrusted` Summary, so the main Conversation stays `untrusted` until a Compaction after the last own outside text that reads no `untrusted` row ([#1036](https://github.com/kacperborowieckb/billy/issues/1036) changes the Summary). The reply rows of these Turns are `owner` ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md)).
+- A Turn starts `untrusted` while its request sends an `untrusted` row. The main Conversation stays `untrusted` until a Compaction sends each `untrusted` row to the `compaction` call only as a Stub and writes an `owner` Summary. Only the kept part after the cut can still hold an `untrusted` row. The reply rows of these Turns are `owner` ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md)).
+- The facts of an `untrusted` row are not in the Summary. When the Owner needs one later, Billy reads it again with a tool, or the Owner tells it again.
 - In an `untrusted` Turn, Billy does not keep its own step text, and it reads data again from Stubs.
 - A Turn that was running when #1032 shipped has no recorded start reason. When its only carried source was an `untrusted` Routine and a reset or the step limit stores it, its stored form can keep its call ids and inputs. Later Turns still start `untrusted` from that Routine.
 - The stored form of an `untrusted` Turn is longer than a Stub form, so the history grows faster and Compaction runs sooner. The prefix cache effect of this form is not measured.

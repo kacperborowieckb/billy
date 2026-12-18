@@ -50,6 +50,7 @@ export interface ConversationRow {
 export interface StoredConversationRow extends ConversationRow {
   readonly sequence: number;
   readonly eventId: string;
+  readonly recordedAt: string;
 }
 
 export interface NewSummary {
