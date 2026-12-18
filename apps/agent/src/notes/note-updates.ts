@@ -17,6 +17,7 @@ import type { Note } from "./notes.ts";
 import { openLoopChangeOf } from "./open-loop-change.ts";
 import type { OpenLoopRequest } from "./open-loop-change.ts";
 import { makeOpenLoopStore } from "./open-loop-store.ts";
+import type { OpenLoop } from "./open-loop.ts";
 
 export interface UpdateRequest {
   readonly noteId: string;
@@ -43,6 +44,14 @@ const writesUntrustedText = (
     saved.length > 0 && trustLevelOfSavedValues(saved, run) === "untrusted"
   );
 };
+
+const newKindOf = (
+  stored: OpenLoop | undefined,
+  written: OpenLoop | undefined
+) =>
+  written === undefined || written.kind === stored?.kind
+    ? undefined
+    : written.kind;
 
 export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
   ownerId: OwnerId
@@ -93,7 +102,7 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
       text,
       openLoop: openLoopChange?.openLoop,
       trustLevel: writesUntrustedText(
-        [text, openLoopChange?.openLoop.kind],
+        [text, newKindOf(current.openLoop, openLoopChange?.openLoop)],
         request.savingRun
       )
         ? "untrusted"

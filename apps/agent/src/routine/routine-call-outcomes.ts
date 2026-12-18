@@ -19,13 +19,13 @@ import type { RoutineChangeKind } from "./routine-receipt.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 
 export const sourceTrustOf = (
-  call: Pick<WorkCall, "ownerApproval" | "markedUntrusted">,
+  call: Pick<WorkCall, "ownerApproval" | "markedUntrusted" | "ownerWords">,
   target: RoutineTarget,
-  ownerWords: string | undefined
+  questionTurnWords: string | undefined
 ) =>
   trustLevelOfSavedValues(
     writtenLabelValuesOf(target),
-    savingRunOfCall(call, ownerWords)
+    savingRunOfCall(call, questionTurnWords)
   );
 
 export const stateChangeKindOf = (

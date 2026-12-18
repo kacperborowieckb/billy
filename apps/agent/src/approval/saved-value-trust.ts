@@ -19,16 +19,17 @@ export const savedTexts = (texts: readonly (string | undefined)[]) =>
 export const savingRunOfCall = (
   {
     markedUntrusted,
+    ownerWords,
     ownerApproval,
-  }: Pick<ToolCall, "markedUntrusted" | "ownerApproval">,
-  ownerWords: string | undefined
-): SavingRun => ({
-  ownerWords,
-  markedUntrusted:
-    ownerApproval === undefined
-      ? markedUntrusted
-      : ownerApproval.questionTurn.trustLevel === "untrusted",
-});
+  }: Pick<ToolCall, "markedUntrusted" | "ownerWords" | "ownerApproval">,
+  questionTurnWords: string | undefined
+): SavingRun =>
+  ownerApproval === undefined
+    ? { ownerWords, markedUntrusted }
+    : {
+        ownerWords: questionTurnWords,
+        markedUntrusted: ownerApproval.questionTurn.trustLevel === "untrusted",
+      };
 
 const isInOwnerWords = (saved: DecidingValue, ownerWords: string | undefined) =>
   valueSourceOf(saved, ownerWords) === "OwnerWords";

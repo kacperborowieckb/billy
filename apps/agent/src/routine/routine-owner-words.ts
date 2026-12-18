@@ -11,16 +11,18 @@ const draftSource: EntrySource = {
 };
 
 export const entrySourceOf =
-  (call: WorkCall, ownerWords: string | undefined) =>
+  (call: WorkCall, questionTurnWords: string | undefined) =>
   ({ fields, values }: CheckedEntry): EntrySource => {
+    const run = savingRunOfCall(call, questionTurnWords);
     const trustLevel = trustLevelOfSavedValues(
       [{ _tag: "TrackerValues", fields, values }],
-      savingRunOfCall(call, ownerWords)
+      run
     );
+    const confirmed: EntrySource = { recordState: "confirmed", trustLevel };
     if (call.ownerApproval !== undefined) {
-      return { recordState: "confirmed", trustLevel };
+      return confirmed;
     }
-    return ownerWords === undefined || trustLevel === "untrusted"
+    return run.ownerWords === undefined || trustLevel === "untrusted"
       ? draftSource
-      : { recordState: "confirmed", trustLevel };
+      : confirmed;
   };

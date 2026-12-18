@@ -11,7 +11,7 @@ const isKnownUnit = (unit: string) =>
   knownUnits.includes(unit.trim().toLowerCase());
 
 const customUnitsOf = (unit: string | undefined) =>
-  unit === undefined || isKnownUnit(unit) ? [] : [unit];
+  unit === undefined || unit.trim() === "" || isKnownUnit(unit) ? [] : [unit];
 
 interface WrittenLabel {
   readonly forms: readonly string[];

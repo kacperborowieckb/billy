@@ -701,6 +701,60 @@ describe(
   "a tapped Routine log after untrusted history",
   multiTurnTimeout,
   () => {
+    it("logs a draft from a direct call in the reply after a tap, which has no Owner words", async () => {
+      const userId = 10_345;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+      const logSix = {
+        op: "log",
+        values: { entries: [{ routineId: runId, values: { distance: 6 } }] },
+      };
+      scriptModel([
+        {
+          callTool: makeProposalToolName,
+          input: {
+            choices: [
+              {
+                name: "Log this",
+                actions: [{ tool: changeRoutineToolName, input: logSix }],
+              },
+            ],
+          },
+        },
+        { say: "Log it?" },
+      ]);
+      await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
+      const [proposal] = await proposalsOf(ownerId);
+      scriptModel([
+        { callTool: changeRoutineToolName, input: logSix },
+        { say: "Logged." },
+      ]);
+
+      await press(
+        userId,
+        `choose0:${proposal?.pending_approval_id}`,
+        Number(proposal?.channel_message_id)
+      );
+
+      await vi.waitFor(
+        async () =>
+          expect(await entryStatesOf(ownerId)).toEqual([
+            {
+              values: '{"done":true,"distance":{"amount":6,"unit":"km"}}',
+              record_state: "confirmed",
+              trust_level: "owner",
+            },
+            {
+              values: '{"done":true,"distance":{"amount":6,"unit":"km"}}',
+              record_state: "draft",
+              trust_level: "untrusted",
+            },
+          ]),
+        longWait
+      );
+    });
+
     it("confirms the entry as owner when its values are in the words of the question Turn", async () => {
       const userId = 10_338;
       const ownerId = await withUntrustedHistory(userId);

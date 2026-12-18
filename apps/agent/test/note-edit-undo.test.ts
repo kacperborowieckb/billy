@@ -383,6 +383,32 @@ describe(
       });
     });
 
+    it("keeps owner for a due-date edit that does not repeat the Open Loop kind in a Turn that starts untrusted", async () => {
+      const userId = 10_346;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      scriptModel([
+        editOf({ noteId: seeded.edited, openLoop: { kind: "errand" } }),
+        { say: "Changed." },
+      ]);
+      await say(userId, ownerId, "make it an errand");
+      await readsTheWeb(userId, ownerId);
+
+      scriptModel([
+        editOf({
+          noteId: seeded.edited,
+          openLoop: { kind: "errand", localDueTime: "2099-01-01T09:00" },
+        }),
+        { say: "Moved." },
+      ]);
+      await say(userId, ownerId, "move it to the first of January");
+
+      expect(await storedNoteOf(ownerId, seeded.edited)).toMatchObject({
+        trust_level: "owner",
+        open_loop_kind: "errand",
+      });
+    });
+
     it("marks an update with text from a web result in an owner Turn, and the undo puts back owner", async () => {
       const userId = 10_331;
       const ownerId = await ownerInWarsaw(userId);

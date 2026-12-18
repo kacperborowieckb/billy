@@ -7,7 +7,7 @@ import type {
   TrackerField,
 } from "./tracker-fields.ts";
 import { doneFieldKey, fieldUnitOf, fieldValueOf } from "./tracker-fields.ts";
-import { convertedAmount } from "./units.ts";
+import { convertedAmount, isSameUnit } from "./units.ts";
 
 interface NumberInWords {
   readonly amount: number;
@@ -149,10 +149,7 @@ const amountMatches = (
   fieldUnit: string
 ): boolean => {
   if (unitWord === undefined) {
-    return (
-      lowered(value.unit) === lowered(fieldUnit) &&
-      isExact(amount, value.amount)
-    );
+    return isSameUnit(value.unit, fieldUnit) && isExact(amount, value.amount);
   }
   if (isInUnit(unitWord, value.unit)) {
     return isExact(amount, value.amount);

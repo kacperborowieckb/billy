@@ -80,6 +80,13 @@ describe("A logged value in the Owner's words", () => {
         "log 5"
       )
     ).toBe(true);
+    expect(
+      valuesFoundInWords(
+        runFields,
+        { distance: { amount: 5, unit: " km " } },
+        "ran 5"
+      )
+    ).toBe(true);
     const inMiles = { distance: { amount: 5, unit: "mi" } };
     expect(valuesFoundInWords(runFields, inMiles, "log 5")).toBe(false);
     expect(valuesFoundInWords(runFields, inMiles, "ran 5 miles")).toBe(true);
