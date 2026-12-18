@@ -13,9 +13,11 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
   - A text in the Owner words of the Turn is `owner`, also in an `untrusted` Turn.
   - Another text is `owner` only when the run read no outside text.
   - Thus a plan gets `owner` notes in an `untrusted` chat when its goal and its four notes are in the Owner words.
-  - A note with text from a web result, a forward, or a service result is `untrusted` in each Turn.
+  - A note that is not in the Owner words is `untrusted` when the run read outside text, such as a web result, a forward, or a service result.
   - A start takes the level of its goal and its four notes. One text that is not `owner` makes the plan `untrusted`.
-  - A change that writes the goal or notes makes the plan `untrusted` when one written text is not `owner`. It makes the plan `owner` only when it writes all four notes, each written text is `owner`, and the goal is `owner` in this run. A change of some notes in the Owner words keeps the level.
+  - A change that writes the goal or notes makes the plan `untrusted` when one written text is not `owner`.
+  - An `owner` plan stays `owner` when each written text is `owner`.
+  - An `untrusted` plan becomes `owner` only when the change writes all four notes in the Owner words. The goal and `ownerSaid` must also be in those words.
   - A change with no goal and no notes keeps the level, for example `stopHelp`, `startHelpAgain`, `webSearch`, or a pause. An undo puts back the earlier level.
   - After a tap on an Approval card, the Owner words are those of the question Turn. The tap itself does not make a text `owner`.
 - **Routines.** A plan holds the ids of its [Routines](routines.md) and no numbers. The Routine counts, and the model reads the numbers with the Routine tools.

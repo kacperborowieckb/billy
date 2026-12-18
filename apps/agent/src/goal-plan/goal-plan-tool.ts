@@ -172,7 +172,12 @@ const workOf = (
   });
 
   const edit = Effect.fnUntraced(function* edit(
-    { plan, change, content }: Extract<GoalPlanTarget, { readonly op: "edit" }>,
+    {
+      plan,
+      change,
+      content,
+      ownerSaid,
+    }: Extract<GoalPlanTarget, { readonly op: "edit" }>,
     call: WorkCall
   ) {
     if (content.state !== undefined && content.state === plan.state) {
@@ -187,7 +192,7 @@ const workOf = (
           ? {
               notesTrustLevel: notesTrustAfterChange(
                 plan,
-                content,
+                { content, ownerSaid },
                 savingRunOf(call)
               ),
             }

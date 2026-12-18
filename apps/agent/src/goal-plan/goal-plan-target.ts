@@ -42,6 +42,7 @@ export type GoalPlanTarget =
       readonly plan: GoalPlan;
       readonly change: GoalPlanChange;
       readonly content: Partial<GoalPlanContent>;
+      readonly ownerSaid: string;
     };
 
 export const failed = (message: string) =>
@@ -127,6 +128,7 @@ const editOf = (
       plan,
       change,
       content,
+      ownerSaid: call.ownerSaid ?? "",
     });
   switch (call.op) {
     case "change": {
@@ -141,6 +143,7 @@ const editOf = (
             plan,
             change: "changed",
             content,
+            ownerSaid: call.ownerSaid ?? "",
           });
     }
     case "pause": {

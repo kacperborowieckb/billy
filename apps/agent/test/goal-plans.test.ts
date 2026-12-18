@@ -470,15 +470,18 @@ const approvedAfterSearch = async (
   await waitForReplies(sent + 2);
   await briefEnds(ownerId);
   const card = await goalPlanCardOf(ownerId);
-  expect(card).toBeDefined();
+  if (card === undefined) {
+    throw new Error("No Goal Plan card");
+  }
   await tapApprove(userId, {
-    pendingApprovalId: card?.pending_approval_id ?? "",
-    messageId: Number(card?.channel_message_id),
+    pendingApprovalId: card.pending_approval_id,
+    messageId: Number(card.channel_message_id),
   });
-  await vi.waitFor(
-    async () => expect(await goalPlanCardOf(ownerId)).toBeUndefined(),
-    longWait
-  );
+  await vi.waitFor(async () => {
+    if ((await goalPlanCardOf(ownerId)) !== undefined) {
+      throw new Error("The Goal Plan card is still pending");
+    }
+  }, longWait);
   await briefEnds(ownerId);
 };
 
@@ -491,7 +494,6 @@ const ownerWithUntrustedPlan = async (userId: number) => {
     startCall(marathon),
     { say: "Nice goal." },
   ]);
-  expect(await notesTrustOf(ownerId)).toBe("untrusted");
   const { goalPlanId } = await onlyPlanOf(ownerId);
   const changes = (words: string, input: Record<string, unknown>) =>
     says(userId, words, [
@@ -505,24 +507,30 @@ const ownerWithUntrustedPlan = async (userId: number) => {
 };
 
 describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
-  it("after an Approval comes from the Owner words of the question Turn", async () => {
+  it("after an Approval takes the value sources of the question Turn, and the tap raises nothing", async () => {
     const owner = { userId: 961_101, ownerId: await ownerWithBrief(961_101) };
-    await says(owner.userId, `I want to ${marathon}`);
-
-    await approvedAfterSearch(owner, `Save a plan for it: ${ownNoteWords}`, {
-      op: "start",
-      goal: marathon,
-      ...ownNotes,
-    });
-    expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
-
+    const ownStart = `I want to ${marathon}: ${ownNoteWords}`;
+    await says(owner.userId, ownStart, [
+      startCall(marathon, ownNotes),
+      { say: "Nice goal." },
+    ]);
+    expect(await notesTrustOf(owner.ownerId)).toBe("owner");
     const { goalPlanId } = await onlyPlanOf(owner.ownerId);
     const notesOnlyWords = `Make the plan: ${ownNoteWords}`;
+
     await approvedAfterSearch(owner, notesOnlyWords, {
       op: "change",
       goalPlanId,
       ownerSaid: notesOnlyWords,
       ...ownNotes,
+    });
+    expect(await notesTrustOf(owner.ownerId)).toBe("owner");
+
+    await approvedAfterSearch(owner, "Save the better reason", {
+      op: "change",
+      goalPlanId,
+      ownerSaid: "Save the better reason",
+      why: "It is good for you.",
     });
     expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
 
@@ -532,12 +540,13 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
       ownerSaid: "Please update the plan",
       ...ownNotes,
     });
-    expect(await notesTrustOf(owner.ownerId)).toBe("owner");
+    expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
   });
 
-  it("becomes owner only by a change of the goal and every note in the Owner words, and an undo puts it back", async () => {
+  it("becomes owner only by a change of every note in Owner words that name the goal, and an undo puts it back", async () => {
     const userId = 961_103;
     const { ownerId, changes } = await ownerWithUntrustedPlan(userId);
+    expect(await notesTrustOf(ownerId)).toBe("untrusted");
 
     await changes(`For ${marathon}, the next step is ${ownNotes.nextStep}`, {
       nextStep: ownNotes.nextStep,
@@ -557,6 +566,7 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
   it("is kept by a change of help, and one note in other words makes it untrusted", async () => {
     const { ownerId, changes } = await ownerWithUntrustedPlan(961_104);
     await changes(everyNoteWords, ownNotes);
+    expect(await notesTrustOf(ownerId)).toBe("owner");
 
     await changes("Stop researching this", { stopHelp: ["research"] });
     expect(await notesTrustOf(ownerId)).toBe("owner");

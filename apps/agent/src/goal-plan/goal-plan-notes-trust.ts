@@ -8,6 +8,11 @@ import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 
 type PlanText = Partial<Pick<GoalPlanContent, "goal" | keyof PlanNotes>>;
 
+interface PlanChange {
+  readonly content: PlanText;
+  readonly ownerSaid: string;
+}
+
 const planNoteKeys = [
   "why",
   "doneWhen",
@@ -31,17 +36,25 @@ export const trustOfNewPlan = (
   run: SavingRun
 ) => trustOfTexts([goal, ...notesOf(notes)], run);
 
+const restoresOwnerTrust = (
+  { goal }: Pick<GoalPlan, "goal">,
+  { content, ownerSaid }: PlanChange,
+  run: SavingRun
+) =>
+  notesOf(content).every((note) => note !== undefined) &&
+  trustOfTexts([content.goal ?? goal, ownerSaid], run) === "owner";
+
 export const notesTrustAfterChange = (
   plan: Pick<GoalPlan, "goal" | "notesTrustLevel">,
-  content: PlanText,
+  change: PlanChange,
   run: SavingRun
 ): TrustLevel => {
-  const notes = notesOf(content);
-  if (trustOfTexts([content.goal, ...notes], run) === "untrusted") {
+  const { content } = change;
+  if (trustOfTexts([content.goal, ...notesOf(content)], run) === "untrusted") {
     return "untrusted";
   }
-  const replacesEveryNote = notes.every((note) => note !== undefined);
-  return replacesEveryNote
-    ? trustOfTexts([content.goal ?? plan.goal, ...notes], run)
-    : plan.notesTrustLevel;
+  return plan.notesTrustLevel === "owner" ||
+    restoresOwnerTrust(plan, change, run)
+    ? "owner"
+    : "untrusted";
 };

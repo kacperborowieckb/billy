@@ -259,11 +259,13 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
   - at `selfStartedDailyCostBudgetUsd` the planning stops until the next local day and the Brief arrives; the tool costs of the Brief count, and the work that the Owner set does not
   - a Forget leaves no id and no text of the plan, a forgotten fact also takes a plan from the chat whose goal it names, and the plans of two Owners stay apart
   - the notes Trust Level after a Web Search ([#1025](https://github.com/kacperborowieckb/billy/issues/1025)):
-    - an approved start whose goal is not in the question words is `untrusted`
-    - an approved change of the four notes needs the goal in the question words too to make the plan `owner`
-    - a change of one note in the Owner words keeps the level, and a change of the goal and all four notes makes it `owner`
+    - an approved change of the notes keeps an `owner` plan `owner`
+    - an approved note in other words makes the plan `untrusted`
+    - an approved change whose `ownerSaid` is not in the Owner words keeps the plan `untrusted`
+    - a change of one note in the Owner words keeps the level
+    - a change of all four notes, in words that name the goal, makes the plan `owner`
     - an undo puts back `untrusted`
-    - `stopHelp` and `startHelpAgain` keep the level, and one note in other words makes it `untrusted`
+    - `stopHelp` and `startHelpAgain` keep the level
 - Control CLI proof from the chat to the Forget ([#1005](https://github.com/kacperborowieckb/billy/issues/1005)): set the time zone, skip the onboarding topics, send `goal: learn Spanish` and `fact: I want to run a marathon`, then use the steps `night`, `brief soon`, and `press: Stop: "run a marathon"`. The [feature map](agent-feature-map.md#goal-plans) has a command. `what are my goals?` lists the plans. `goal op: change|learn Spanish|{"nextStep":"Buy a book."}` changes one. `reached: learn Spanish` before a `night` makes the next Brief ask, and `forget fact: marathon` deletes the plan with the fact.
 - No real model run shows how well the goal step finds goals. It needs an approved paid run.
 
