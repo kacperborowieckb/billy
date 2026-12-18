@@ -431,6 +431,132 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
   });
 });
 
+const ownNotes = {
+  why: "it keeps me fit",
+  doneWhen: "I finish one race",
+  nextStep: "buy running shoes",
+  billyCan: "remind me on Sundays",
+};
+
+const ownNoteWords = Object.values(ownNotes).join(", ");
+
+const searchCall = {
+  callTool: searchWebToolName,
+  input: { query: "marathon tips" },
+};
+
+const notesTrustOf = async (ownerId: string) => {
+  const { notesTrustLevel } = await onlyPlanOf(ownerId);
+  return notesTrustLevel;
+};
+
+const approvesGoalPlanCard = async (userId: number, ownerId: string) => {
+  const pendingCard = async () => {
+    const [card] = await rowsOf<{
+      pending_approval_id: string;
+      channel_message_id: string;
+    }>(
+      ownerId,
+      `SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE tool_name = '${goalPlanToolName}' AND state = 'pending' AND channel_message_id IS NOT NULL`
+    );
+    expect(card).toBeDefined();
+    return card;
+  };
+  const card = await vi.waitFor(pendingCard, longWait);
+  await tapApprove(userId, {
+    pendingApprovalId: card?.pending_approval_id ?? "",
+    messageId: Number(card?.channel_message_id),
+  });
+  await vi.waitFor(
+    async () => expect(await plansOf(ownerId)).toHaveLength(1),
+    longWait
+  );
+  await briefEnds(ownerId);
+};
+
+const startsAfterSearchWithCard = async (
+  userId: number,
+  { words, planNotes }: { words: string; planNotes: typeof notes }
+) => {
+  const ownerId = await ownerWithBrief(userId);
+  await says(userId, `I want to ${marathon}`);
+  const sent = fakeTelegram.sent.length;
+  scriptModel([
+    searchCall,
+    {
+      callTool: goalPlanToolName,
+      input: { op: "start", goal: marathon, ...planNotes },
+    },
+    { say: "Tap Approve to save it." },
+  ]);
+  await telegramWebhook(textUpdate({ fromUserId: userId, text: words }));
+  await waitForReplies(sent + 2);
+  await briefEnds(ownerId);
+  expect(await plansOf(ownerId)).toEqual([]);
+  await approvesGoalPlanCard(userId, ownerId);
+  return ownerId;
+};
+
+describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
+  it("after an Approval comes from the Owner words of the question Turn", async () => {
+    const ownWordsOwner = await startsAfterSearchWithCard(961_101, {
+      words: `Save a plan for it: ${ownNoteWords}`,
+      planNotes: ownNotes,
+    });
+    expect(await notesTrustOf(ownWordsOwner)).toBe("owner");
+
+    const modelWordsOwner = await startsAfterSearchWithCard(961_102, {
+      words: "Save a plan for it",
+      planNotes: notes,
+    });
+    expect(await notesTrustOf(modelWordsOwner)).toBe("untrusted");
+  });
+
+  it("becomes owner only by a change in the Owner words of every note, and a change of help keeps it", async () => {
+    const userId = 961_103;
+    const ownerId = await ownerWithBrief(userId);
+    await says(userId, `I want to ${marathon}`, [
+      searchCall,
+      startCall(marathon),
+      { say: "Nice goal." },
+    ]);
+    expect(await notesTrustOf(ownerId)).toBe("untrusted");
+    const { goalPlanId } = await onlyPlanOf(ownerId);
+    const changes = (words: string, input: Record<string, unknown>) =>
+      says(userId, words, [
+        {
+          callTool: goalPlanToolName,
+          input: { op: "change", goalPlanId, ownerSaid: words, ...input },
+        },
+        { say: "Ok." },
+      ]);
+    const nextStepWords = `For ${marathon}, the next step is ${ownNotes.nextStep}`;
+    const everyNoteWords = `For ${marathon}: ${ownNoteWords}`;
+
+    await changes(nextStepWords, { nextStep: ownNotes.nextStep });
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      nextStep: ownNotes.nextStep,
+      notesTrustLevel: "untrusted",
+    });
+
+    await changes(everyNoteWords, ownNotes);
+    expect(await notesTrustOf(ownerId)).toBe("owner");
+
+    await taps(userId, ownerId, "Undo");
+    expect(await notesTrustOf(ownerId)).toBe("untrusted");
+
+    await changes(everyNoteWords, ownNotes);
+    await changes("Stop researching this", { stopHelp: ["research"] });
+    expect(await notesTrustOf(ownerId)).toBe("owner");
+
+    await changes(everyNoteWords, { ...ownNotes, why: "It is good for you." });
+    expect(await notesTrustOf(ownerId)).toBe("untrusted");
+
+    await changes("You can look again", { startHelpAgain: ["research"] });
+    expect(await notesTrustOf(ownerId)).toBe("untrusted");
+  });
+});
+
 describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
   it("gets one plan at night, the next Brief names it once, and a second night makes no second plan", async () => {
     const { ownerId, entryId, plan } = await plannedMarathon(961_010);

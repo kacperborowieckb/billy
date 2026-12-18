@@ -6,6 +6,7 @@ import {
   targetArguments,
   textArgument,
 } from "../approval/deciding-values.ts";
+import type { SavingRun } from "../approval/saved-value-trust.ts";
 import type { RunOfOwnerValues } from "../approval/tool-gate.ts";
 import { learnedLessonsOf } from "../goal-lesson/learned-lessons.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -30,6 +31,11 @@ import {
 import type { Routines } from "../routine/routines.ts";
 import { GoalPlanInput } from "./goal-plan-input.ts";
 import type { GoalPlanCall } from "./goal-plan-input.ts";
+import {
+  notesTrustAfterChange,
+  trustOfNewNotes,
+  writesNotes,
+} from "./goal-plan-notes-trust.ts";
 import {
   changeResultOf,
   planSavedOf,
@@ -99,18 +105,19 @@ const listedHelpOf = ({ kind, text, result, trustLevel }: GoalHelp) => ({
 const isToldAndUnanswered = ({ kind, toldAt, answer }: GoalHelp) =>
   kind !== "watch" && toldAt !== undefined && answer === undefined;
 
-const trustOfNotes = ({
-  ownerApproval,
-  markedUntrusted,
-}: WorkCall): TrustLevel =>
-  ownerApproval?.questionTurn.trustLevel ??
-  (markedUntrusted === true ? "untrusted" : "owner");
-
 const alreadyInStateMessage =
   "The Goal Plan is already in this state, so nothing changed.";
 
-const workOf = (services: GoalPlanToolServices, eventId: string) => {
+const workOf = (
+  services: GoalPlanToolServices,
+  eventId: string,
+  ownerWords: string | undefined
+) => {
   const { goalPlans, goalHelps, undos, ownerTimeZone } = services;
+  const savingRunOf = ({ markedUntrusted }: WorkCall): SavingRun => ({
+    ownerWords,
+    markedUntrusted,
+  });
 
   const recordUndo = (
     { toolCallId }: WorkCall,
@@ -136,7 +143,7 @@ const workOf = (services: GoalPlanToolServices, eventId: string) => {
     const { plan, alreadyPlanned } = yield* goalPlans.start({
       goal,
       notes,
-      notesTrustLevel: trustOfNotes(call),
+      notesTrustLevel: trustOfNewNotes(notes, savingRunOf(call)),
       routineIds,
       profileEntryIds: [],
       sourceEventId: call.ownerApproval?.questionTurn.turnEventId ?? eventId,
@@ -165,12 +172,7 @@ const workOf = (services: GoalPlanToolServices, eventId: string) => {
   });
 
   const edit = Effect.fnUntraced(function* edit(
-    {
-      plan,
-      change,
-      content,
-      writesNotes,
-    }: Extract<GoalPlanTarget, { readonly op: "edit" }>,
+    { plan, change, content }: Extract<GoalPlanTarget, { readonly op: "edit" }>,
     call: WorkCall
   ) {
     if (content.state !== undefined && content.state === plan.state) {
@@ -181,8 +183,14 @@ const workOf = (services: GoalPlanToolServices, eventId: string) => {
       change,
       content: {
         ...content,
-        ...(writesNotes && trustOfNotes(call) === "untrusted"
-          ? { notesTrustLevel: "untrusted" as const }
+        ...(writesNotes(content)
+          ? {
+              notesTrustLevel: notesTrustAfterChange(
+                plan,
+                content,
+                savingRunOf(call)
+              ),
+            }
           : {}),
       },
       eventId,
@@ -291,11 +299,11 @@ export const goalPlanTool = (
   eventId: string
 ) => {
   const { progress, redactor } = services;
-  const turnHasOwnerWords = Option.exists(
-    burst,
-    (messages) => ownerWordsOfBurst(messages) !== undefined
+  const ownerWords = Option.getOrUndefined(
+    Option.map(burst, ownerWordsOfBurst)
   );
-  const work = workOf(services, eventId);
+  const turnHasOwnerWords = ownerWords !== undefined;
+  const work = workOf(services, eventId, ownerWords);
   return recordedTool(
     { eventId, progress, redactor },
     {
