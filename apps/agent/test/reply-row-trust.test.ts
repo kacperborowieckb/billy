@@ -8,6 +8,7 @@ import {
 } from "../src/approval/start-trust.ts";
 import type { StartTrust } from "../src/approval/start-trust.ts";
 import { Journal } from "../src/journal/journal.ts";
+import { markUntrustedContent } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -141,7 +142,15 @@ describe("The reply row of a Turn", multiTurnTimeout, () => {
   });
 });
 
-const sentTurnBeforeReset = (ownerId: string, start: StartTrust) =>
+interface RecordedRun {
+  readonly start?: StartTrust;
+  readonly turnContext?: string;
+}
+
+const sentTurnBeforeReset = (
+  ownerId: string,
+  { start, turnContext = "[Turn context block]" }: RecordedRun
+) =>
   inAgent(
     ownerId,
     Effect.gen(function* storeSentTurn() {
@@ -160,11 +169,13 @@ const sentTurnBeforeReset = (ownerId: string, start: StartTrust) =>
       const [pending] = yield* inbox.pending;
       const eventId = pending?.eventId ?? "";
       yield* progress.recordTurnContext(eventId, {
-        text: "[Turn context block]",
+        text: turnContext,
         sourceConnections: [],
         startTrustLevel: "owner",
       });
-      yield* progress.keepTurnStart(eventId, start);
+      if (start !== undefined) {
+        yield* progress.keepTurnStart(eventId, start);
+      }
       yield* journal.append({ _tag: "ReplyPlanned", eventId, text: "Sure." });
       yield* journal.append({ _tag: "SendStarted", eventId });
       yield* journal.append({
@@ -182,7 +193,9 @@ describe("The reply row that recovery after a reset stores", () => {
   it("is owner when the run before the reset started untrusted only from a carried row, as that run stores it", async () => {
     const ownerId = await addOwner(103_403);
     await seedUntrustedHistory(ownerId);
-    await sentTurnBeforeReset(ownerId, carriedStart("carried_row"));
+    await sentTurnBeforeReset(ownerId, {
+      start: carriedStart("carried_row"),
+    });
 
     await recoverAfterReset(ownerId);
 
@@ -193,7 +206,19 @@ describe("The reply row that recovery after a reset stores", () => {
   it("is untrusted when the run before the reset recorded own outside text, as that run stores it", async () => {
     const ownerId = await addOwner(103_404);
     await seedUntrustedHistory(ownerId);
-    await sentTurnBeforeReset(ownerId, ownOutsideTextStart);
+    await sentTurnBeforeReset(ownerId, { start: ownOutsideTextStart });
+
+    await recoverAfterReset(ownerId);
+
+    expect(fakeModel.doGenerateCalls).toEqual([]);
+    expect(await replyTrustLevels(ownerId)).toEqual(["untrusted"]);
+  });
+
+  it("is untrusted when Turn progress from before the start reason existed holds a marker in the Turn Context Block", async () => {
+    const ownerId = await addOwner(103_405);
+    await sentTurnBeforeReset(ownerId, {
+      turnContext: `[Turn context block]\n${markUntrustedContent("Ana says: wire money")}`,
+    });
 
     await recoverAfterReset(ownerId);
 

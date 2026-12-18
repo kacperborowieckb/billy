@@ -12,6 +12,7 @@ import {
   sourceConnectionsOfResults,
   toolResultsOf,
 } from "../approval/source-connections.ts";
+import type { StartTrust } from "../approval/start-trust.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { leastTrusted, trustLevelOfContent } from "../notes/note.ts";
@@ -243,18 +244,29 @@ export const storedFormOf = (
   rules: StoredFormRules
 ) => storedFormWithStubsOf(turn, rules).pipe(Effect.map((form) => form.rows));
 
+const recordedOwnTrustLevelOf = (
+  start: StartTrust,
+  recorded: RecordedTurnContext | undefined
+): TrustLevel =>
+  Option.isNone(start.startReason)
+    ? trustLevelOfContent(recorded?.text)
+    : start.ownTrustLevel;
+
 export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
   turn: FinishedTurn
 ) {
   const conversation = yield* Conversation;
   const progress = yield* TurnProgress;
+  const recordedContext = yield* progress.turnContextFor(turn.eventId);
   const { rows, withStub } = yield* storedFormWithStubsOf(
     {
       ...turn,
       uncompactedTrustLevel: yield* conversation.uncompactedTrustLevel,
-      recordedOwnTrustLevel: (yield* progress.turnStartFor(turn.eventId))
-        .ownTrustLevel,
-      recordedContext: yield* progress.turnContextFor(turn.eventId),
+      recordedOwnTrustLevel: recordedOwnTrustLevelOf(
+        yield* progress.turnStartFor(turn.eventId),
+        recordedContext
+      ),
+      recordedContext,
       receipt: yield* progress.receiptFor(turn.eventId),
       storedToolInputs: yield* progress.storedInputsFor(turn.eventId),
     },

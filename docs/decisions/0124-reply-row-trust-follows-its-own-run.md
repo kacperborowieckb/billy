@@ -35,7 +35,9 @@ A reply in Turn n+1 can repeat an instruction from an `untrusted` row of Turn n 
 
 ## Consequences
 
-- The chain ends at the next Compaction after the last own outside text, when no `untrusted` Routine exists. Until part C ships, a Compaction that reads an `untrusted` row still writes an `untrusted` Summary.
+- The reply rows stop the chain at once: a Turn with no own outside text stores an `owner` reply.
+- The Turn Trust Level still reads carried state. Until part C ships, a Compaction that reads an `untrusted` row writes an `untrusted` Summary, so later Turns still start `untrusted` from that Summary (`carried_summary`), but they store `owner` replies.
+- A Turn progress row from before the start reason existed has no recorded reason. Recovery then counts a marker in its recorded Turn Context Block as own outside text, the stricter result.
 - A Write-back still takes the Trust Level of its run. [#1035](https://github.com/kacperborowieckb/billy/issues/1035) moves it to the same rule.
 - Rows stored before this change keep their level.
 
