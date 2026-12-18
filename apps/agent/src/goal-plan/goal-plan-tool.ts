@@ -33,8 +33,8 @@ import { GoalPlanInput } from "./goal-plan-input.ts";
 import type { GoalPlanCall } from "./goal-plan-input.ts";
 import {
   notesTrustAfterChange,
-  trustOfNewNotes,
-  writesNotes,
+  trustOfNewPlan,
+  writesPlanText,
 } from "./goal-plan-notes-trust.ts";
 import {
   changeResultOf,
@@ -143,7 +143,7 @@ const workOf = (
     const { plan, alreadyPlanned } = yield* goalPlans.start({
       goal,
       notes,
-      notesTrustLevel: trustOfNewNotes(notes, savingRunOf(call)),
+      notesTrustLevel: trustOfNewPlan({ goal, notes }, savingRunOf(call)),
       routineIds,
       profileEntryIds: [],
       sourceEventId: call.ownerApproval?.questionTurn.turnEventId ?? eventId,
@@ -183,7 +183,7 @@ const workOf = (
       change,
       content: {
         ...content,
-        ...(writesNotes(content)
+        ...(writesPlanText(content)
           ? {
               notesTrustLevel: notesTrustAfterChange(
                 plan,

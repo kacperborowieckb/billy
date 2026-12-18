@@ -34,6 +34,7 @@ import {
   tapApprove,
   waitForReplies,
 } from "./forget-test-agent.ts";
+import { ownNotes } from "./goal-looks.ts";
 import {
   brief,
   briefEnds,
@@ -431,13 +432,6 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
   });
 });
 
-const ownNotes = {
-  why: "it keeps me fit",
-  doneWhen: "I finish one race",
-  nextStep: "buy running shoes",
-  billyCan: "remind me on Sundays",
-};
-
 const ownNoteWords = Object.values(ownNotes).join(", ");
 
 const searchCall = {
@@ -450,66 +444,65 @@ const notesTrustOf = async (ownerId: string) => {
   return notesTrustLevel;
 };
 
-const approvesGoalPlanCard = async (userId: number, ownerId: string) => {
-  const pendingCard = async () => {
-    const [card] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      `SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE tool_name = '${goalPlanToolName}' AND state = 'pending' AND channel_message_id IS NOT NULL`
-    );
-    expect(card).toBeDefined();
-    return card;
-  };
-  const card = await vi.waitFor(pendingCard, longWait);
-  await tapApprove(userId, {
-    pendingApprovalId: card?.pending_approval_id ?? "",
-    messageId: Number(card?.channel_message_id),
-  });
-  await vi.waitFor(
-    async () => expect(await plansOf(ownerId)).toHaveLength(1),
-    longWait
+const goalPlanCardOf = async (ownerId: string) => {
+  const [card] = await rowsOf<{
+    pending_approval_id: string;
+    channel_message_id: string;
+  }>(
+    ownerId,
+    `SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE tool_name = '${goalPlanToolName}' AND state = 'pending' AND channel_message_id IS NOT NULL`
   );
-  await briefEnds(ownerId);
+  return card;
 };
 
-const startsAfterSearchWithCard = async (
-  userId: number,
-  { words, planNotes }: { words: string; planNotes: typeof notes }
+const approvedAfterSearch = async (
+  { userId, ownerId }: { userId: number; ownerId: string },
+  words: string,
+  input: Record<string, unknown>
 ) => {
-  const ownerId = await ownerWithBrief(userId);
-  await says(userId, `I want to ${marathon}`);
   const sent = fakeTelegram.sent.length;
   scriptModel([
     searchCall,
-    {
-      callTool: goalPlanToolName,
-      input: { op: "start", goal: marathon, ...planNotes },
-    },
+    { callTool: goalPlanToolName, input },
     { say: "Tap Approve to save it." },
   ]);
   await telegramWebhook(textUpdate({ fromUserId: userId, text: words }));
   await waitForReplies(sent + 2);
   await briefEnds(ownerId);
-  expect(await plansOf(ownerId)).toEqual([]);
-  await approvesGoalPlanCard(userId, ownerId);
-  return ownerId;
+  const card = await goalPlanCardOf(ownerId);
+  expect(card).toBeDefined();
+  await tapApprove(userId, {
+    pendingApprovalId: card?.pending_approval_id ?? "",
+    messageId: Number(card?.channel_message_id),
+  });
+  await vi.waitFor(
+    async () => expect(await goalPlanCardOf(ownerId)).toBeUndefined(),
+    longWait
+  );
+  await briefEnds(ownerId);
 };
 
 describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
   it("after an Approval comes from the Owner words of the question Turn", async () => {
-    const ownWordsOwner = await startsAfterSearchWithCard(961_101, {
-      words: `Save a plan for it: ${ownNoteWords}`,
-      planNotes: ownNotes,
-    });
-    expect(await notesTrustOf(ownWordsOwner)).toBe("owner");
+    const owner = { userId: 961_101, ownerId: await ownerWithBrief(961_101) };
+    await says(owner.userId, `I want to ${marathon}`);
 
-    const modelWordsOwner = await startsAfterSearchWithCard(961_102, {
-      words: "Save a plan for it",
-      planNotes: notes,
+    await approvedAfterSearch(owner, `Save a plan for it: ${ownNoteWords}`, {
+      op: "start",
+      goal: marathon,
+      ...ownNotes,
     });
-    expect(await notesTrustOf(modelWordsOwner)).toBe("untrusted");
+    expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
+
+    const { goalPlanId } = await onlyPlanOf(owner.ownerId);
+    const everyNoteWords = `Make the plan: ${ownNoteWords}`;
+    await approvedAfterSearch(owner, everyNoteWords, {
+      op: "change",
+      goalPlanId,
+      ownerSaid: everyNoteWords,
+      ...ownNotes,
+    });
+    expect(await notesTrustOf(owner.ownerId)).toBe("owner");
   });
 
   it("becomes owner only by a change in the Owner words of every note, and a change of help keeps it", async () => {

@@ -36,6 +36,13 @@ export const notes = {
   billyCan: "Remind you.",
 };
 
+export const ownNotes = {
+  why: "it keeps me fit",
+  doneWhen: "I finish one race",
+  nextStep: "buy running shoes",
+  billyCan: "remind me on Sundays",
+};
+
 export const startGoal = (words: string) => [
   {
     callTool: goalPlanToolName,

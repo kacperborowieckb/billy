@@ -60,6 +60,7 @@ import {
   notes,
   otherTopic,
   ownerWithGoal,
+  ownNotes,
   planRow,
   resultsOf,
   taps,
@@ -241,12 +242,6 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
   });
 });
 
-const ownNotes = {
-  why: "it keeps me fit",
-  doneWhen: "I finish one race",
-  nextStep: "buy running shoes",
-  billyCan: "remind me on Sundays",
-};
 const ownWords = `I want to run a marathon: ${Object.values(ownNotes).join(", ")}`;
 
 const readsTheWeb = (userId: number) =>

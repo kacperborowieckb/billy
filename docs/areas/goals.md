@@ -9,12 +9,15 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
 - **One plan for each goal.** Code starts no plan when another plan has the same goal. It compares the words with no regard to case, spaces, and punctuation. In the Night Review, a goal whose words hold the goal of a plan, or the other way round, is the same goal too.
 - **A plan is data.** It is no Standing Instruction, raises no Trust Level, and gives no permission. It is not in the Owner Context Block: the model reads the plans with `goal_plan`.
 - **Untrusted notes.** A plan has one Trust Level for its notes. `untrusted` notes are in the Untrusted Content marker when a tool gives them to the model, and they never enter the goal step.
-- **Trust of the notes follows the value source.** `goal_plan` uses the shared rule for saved values (`approval/saved-value-trust.ts`, #1025). A note whose text is in the Owner words of the Turn is `owner`, also in an `untrusted` Turn. A note with other text is `owner` only when the run read no outside text, as before. So a goal that the Owner starts in the Owner words gets `owner` notes in an `untrusted` chat, and a note with text from a web result, a forward, or a service result is `untrusted` in each Turn.
-  - A start takes the level of its four notes: one note that is not `owner` makes the plan `untrusted`.
-  - A change that writes notes makes the plan `untrusted` when one written note is not `owner`. It makes the plan `owner` only when it writes all four notes and each is `owner`. A change of some notes in the Owner words keeps the level, because the other notes are as before.
-  - A change with no notes, such as `stopHelp`, `startHelpAgain`, `webSearch`, or a pause, keeps the level. An undo puts back the earlier level.
-  - After a tap on an Approval card, the Owner words are those of the question Turn. The tap itself does not make a note `owner`.
-  - Plans from before #1025 keep their level. No migration.
+- **Trust of the notes follows the value source.** `goal_plan` uses the shared rule for saved values (`approval/saved-value-trust.ts`). The note in [decision 0121](../decisions/0121-goal-job.md#2-the-consent-rule) also states this rule.
+  - A text in the Owner words of the Turn is `owner`, also in an `untrusted` Turn.
+  - Another text is `owner` only when the run read no outside text.
+  - Thus a goal that the Owner starts in the Owner words gets `owner` notes in an `untrusted` chat.
+  - A note with text from a web result, a forward, or a service result is `untrusted` in each Turn.
+  - A start takes the level of its goal and its four notes. One text that is not `owner` makes the plan `untrusted`.
+  - A change that writes the goal or notes makes the plan `untrusted` when one written text is not `owner`. It makes the plan `owner` only when it writes all four notes and each text is `owner`. A change of some notes in the Owner words keeps the level.
+  - A change with no goal and no notes keeps the level, for example `stopHelp`, `startHelpAgain`, `webSearch`, or a pause. An undo puts back the earlier level.
+  - After a tap on an Approval card, the Owner words are those of the question Turn. The tap itself does not make a text `owner`.
 - **Routines.** A plan holds the ids of its [Routines](routines.md) and no numbers. The Routine counts, and the model reads the numbers with the Routine tools.
 - **Links.** A plan holds the ids of the Profile facts that name its goal. So an ended plan also stops a new plan from the same fact.
 - **Records.** The Journal Entries are `GoalPlanStarted`, `GoalPlanChanged`, and `GoalPlanQuestionAsked`, with ids and no text.
