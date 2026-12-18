@@ -225,7 +225,7 @@
         "A Summary above maxSummaryTokens is also refused.",
         "Code counts the text tokens that the provider reports apart from the thinking.",
         "Else it estimates them from the bytes of the text (decision 0067).",
-        "The compaction call gets each untrusted row of the block as a Stub item (row kind, time, tool names, Source Connections with no page host) and no prose of an untrusted old Summary, so the Summary row is owner with no Source Connections (decision 0124, item 7); a sent owner row that still holds the Untrusted Content marker keeps the Summary untrusted.",
+        "The compaction call gets each untrusted row of the block as a Stub item (row kind, time, tool names, and Source Connections named only as web-search, page with no host, or an MCP Catalog id, else unknown_connection) and no prose of an untrusted old Summary, so the Summary row is owner with no Source Connections (decision 0124, item 7); a sent owner row that still holds the Untrusted Content marker keeps the Summary untrusted.",
         "One transaction marks the block rows and the old Summary as compacted and writes the one new Summary row, which the request sends after the Owner Context Block in a block labelled as a summary of earlier chat; a compacted row is never sent again, also not in the run block of a Side Session.",
         "Write-back and Approval rows before the cut are compacted with the block.",
         "An Owner Burst that becomes due stops the call; after a stop, a failed call, a refused Summary, or a reset the Conversation does not change, and the next check starts again.",

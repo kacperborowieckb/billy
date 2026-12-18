@@ -3,6 +3,8 @@ import { Option } from "effect";
 
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
 import {
   leastTrusted,
@@ -10,7 +12,11 @@ import {
   trustLevelOfParts,
 } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { withoutPageHost } from "../page-read/page-read-names.ts";
+import {
+  pageConnectionKind,
+  withoutPageHost,
+} from "../page-read/page-read-names.ts";
+import { webSearchDestination } from "../web-search/web-search-names.ts";
 import type { StoredConversationRow } from "./conversation.ts";
 import { historyWithoutReasoning } from "./history-without-reasoning.ts";
 import type { ConversationRowKind } from "./storage-values.ts";
@@ -42,6 +48,10 @@ export type CompactionLimits = Pick<
   BehaviorConfig,
   "compactionHistoryTokenLimit" | "compactionKeptTokens"
 >;
+
+export interface CompactionSources {
+  readonly mcpCatalog: McpCatalog;
+}
 
 const storedTurnsOf = (rows: readonly StoredConversationRow[]) => {
   const turns: { eventId: string; rows: StoredConversationRow[] }[] = [];
@@ -105,19 +115,41 @@ const toolNamesOf = (message: ModelMessage) => {
   );
 };
 
-const rowStubOf = (row: StoredConversationRow): RowStub => ({
+export const unknownStubConnection = "unknown_connection";
+
+const stubConnectionOf = (destination: string, catalog: McpCatalog) => {
+  const named = withoutPageHost(destination);
+  const isKnown =
+    named === webSearchDestination ||
+    named === pageConnectionKind ||
+    mcpEntryOf(catalog, named) !== undefined;
+  return isKnown ? named : unknownStubConnection;
+};
+
+const rowStubOf = (
+  row: StoredConversationRow,
+  catalog: McpCatalog
+): RowStub => ({
   kind: row.kind,
   recordedAt: row.recordedAt,
   tools: [...new Set(toolNamesOf(row.message))],
-  connections: [...new Set(row.sourceConnections.map(withoutPageHost))],
+  connections: [
+    ...new Set(
+      row.sourceConnections.map((source) => stubConnectionOf(source, catalog))
+    ),
+  ],
 });
 
-const chatItemOf = (row: StoredConversationRow): CompactionChatItem =>
-  row.trustLevel === "owner" ? row.message : { stub: rowStubOf(row) };
+const chatItemOf = (
+  row: StoredConversationRow,
+  catalog: McpCatalog
+): CompactionChatItem =>
+  row.trustLevel === "owner" ? row.message : { stub: rowStubOf(row, catalog) };
 
 export const compactionBlockOf = (
   rows: readonly StoredConversationRow[],
-  limits: CompactionLimits
+  limits: CompactionLimits,
+  { mcpCatalog }: CompactionSources
 ): Option.Option<CompactionBlock> => {
   const turns = storedTurnsOf(rows.filter((row) => row.kind !== "summary"));
   if (historyTokensOf(turns) <= limits.compactionHistoryTokenLimit) {
@@ -143,7 +175,7 @@ export const compactionBlockOf = (
   ]);
   return Option.some({
     previousSummary: Option.fromNullishOr(ownerSummaryRows[0]?.message),
-    chat: blockRows.map(chatItemOf),
+    chat: blockRows.map((row) => chatItemOf(row, mcpCatalog)),
     trustLevel,
     sourceConnections:
       trustLevel === "owner" ? [] : sourceConnectionsOfRows(sentRows),

@@ -31,7 +31,7 @@ const row = (
 });
 
 const lastCompactedSequenceOf = (rows: readonly StoredConversationRow[]) =>
-  compactionBlockOf(rows, limits).pipe(
+  compactionBlockOf(rows, limits, { mcpCatalog: [] }).pipe(
     Option.map(({ lastCompactedSequence }) => lastCompactedSequence)
   );
 

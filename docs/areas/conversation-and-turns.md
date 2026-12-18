@@ -370,7 +370,7 @@ A Scheduled Task Turn and a Proactive Turn each run as a Side Session: an own re
   - An answered Proposal is not an open item.
 - The next Compaction reads only the prose (`earlierSummary`), not the old list.
 - **Trust.** The Summary is `owner`, and a Compaction ends the `untrusted` state of the main Conversation ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md), item 7):
-  - The `compaction` call gets each `untrusted` row of the block as a Stub item: the row kind, the time, the names of the tools in the row, and its Source Connections (a page read gives only `page`, with no host). It gets no text of the row. `owner` rows go in with their text.
+  - The `compaction` call gets each `untrusted` row of the block as a Stub item: the row kind, the time, the names of the tools in the row, and its Source Connections. A Source Connection is named only as `web-search`, `page` (with no host), or an MCP Catalog id; any other string becomes `unknown_connection`. It gets no text of the row. `owner` rows go in with their text.
   - An `untrusted` earlier Summary gives no prose: `earlierSummary` is `null`. The open items still come from storage, so the list stays complete.
   - The prompt says that a Stub item is a marker of earlier activity and holds no facts.
   - The Summary holds no Source Connections.
