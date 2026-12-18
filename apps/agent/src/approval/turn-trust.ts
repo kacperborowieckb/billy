@@ -126,6 +126,7 @@ export interface TurnTrustSource {
   readonly trustLevel: TrustLevel;
   readonly historyTrustLevel: TrustLevel;
   readonly carriedHistory?: readonly CarriedStartReason[] | undefined;
+  readonly historyOwnTrustLevel?: TrustLevel | undefined;
   readonly requestSourceConnections: readonly string[];
   readonly inputs: readonly ModelMessage[];
   readonly turnContext: string;
@@ -180,6 +181,7 @@ const holdsUnplacedMarker = (source: TurnTrustSource) =>
 
 const hasOwnOutsideText = (source: TurnTrustSource) =>
   source.trustLevel === "untrusted" ||
+  source.historyOwnTrustLevel === "untrusted" ||
   source.gotUntrustedFileText === true ||
   holdsUntrustedContent([source.inputs, ownSituationOf(source)]) ||
   holdsUnplacedMarker(source);

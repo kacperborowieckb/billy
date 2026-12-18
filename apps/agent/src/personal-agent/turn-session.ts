@@ -72,6 +72,7 @@ interface SessionRequestParts {
   readonly rows: readonly StoredConversationRow[];
   readonly historyTrustLevel: TrustLevel;
   readonly carriedHistory: readonly CarriedStartReason[];
+  readonly historyOwnTrustLevel?: TrustLevel;
   readonly requestSourceConnections: readonly string[];
   readonly tail: readonly ModelMessage[];
 }
@@ -207,6 +208,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
       rows: [],
       historyTrustLevel: block.startTrustLevel,
       carriedHistory: carriedReasonsOfStart(block.start),
+      historyOwnTrustLevel: block.start.ownTrustLevel,
       requestSourceConnections: block.sourceConnections,
       tail: [...withTurnContext(block.text, inputs), ...earlier],
     });

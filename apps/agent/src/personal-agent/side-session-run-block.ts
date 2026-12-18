@@ -4,17 +4,40 @@ import {
   mergedSourceConnections,
   sourceConnectionsOfRows,
 } from "../approval/source-connections.ts";
-import { carriedStart, ownerStart } from "../approval/start-trust.ts";
+import {
+  carriedStart,
+  ownOutsideTextStart,
+  ownerStart,
+} from "../approval/start-trust.ts";
 import type { StartTrust } from "../approval/start-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { leastTrusted, trustLevelOfParts } from "../notes/note.ts";
+import {
+  holdsUntrustedContent,
+  leastTrusted,
+  trustLevelOfParts,
+} from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { ownerCurrentTimeText } from "../time/owner-current-time.ts";
 import { Conversation } from "./conversation.ts";
+import type { ConversationRow } from "./conversation.ts";
 import { recentChatSection } from "./recent-chat-section.ts";
 import type { RecordedTurnContext } from "./turn-context-records.ts";
 import { runBlock } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
+
+const recentChatStartOf = (
+  recentChat: readonly ConversationRow[]
+): StartTrust => {
+  const ownerRows = recentChat.filter(
+    ({ trustLevel }) => trustLevel === "owner"
+  );
+  if (holdsUntrustedContent(recentChatSection(ownerRows))) {
+    return ownOutsideTextStart;
+  }
+  return trustLevelOfParts(recentChat) === "untrusted"
+    ? carriedStart("carried_row")
+    : ownerStart;
+};
 
 export const newRunBlock = Effect.fnUntraced(function* newRunBlock(
   behavior: BehaviorConfig,
@@ -34,10 +57,7 @@ export const newRunBlock = Effect.fnUntraced(function* newRunBlock(
       sourceConnectionsOfRows(recentChat),
       situationSources,
     ]),
-    start:
-      trustLevelOfParts(recentChat) === "untrusted"
-        ? carriedStart("carried_row")
-        : ownerStart,
+    start: recentChatStartOf(recentChat),
   };
 });
 
