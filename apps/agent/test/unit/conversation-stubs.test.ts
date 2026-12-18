@@ -8,6 +8,12 @@ import {
 } from "../../src/approval/approval-status.ts";
 import { waitingForApprovalOutput } from "../../src/approval/draft-approval.ts";
 import { pendingApprovalIdLength } from "../../src/approval/pending-approval-id.ts";
+import {
+  carriedStart,
+  ownOutsideTextStart,
+  ownerStart,
+} from "../../src/approval/start-trust.ts";
+import type { StartTrust } from "../../src/approval/start-trust.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { testMcpCatalogEntry } from "../../src/mcp/mcp-test-catalog.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
@@ -67,7 +73,7 @@ interface StoredTurnSources {
   readonly uncompactedTrustLevel?: TrustLevel;
   readonly runTrustLevel?: TrustLevel;
   readonly ownTrustLevel?: TrustLevel;
-  readonly recordedOwnTrustLevel?: TrustLevel;
+  readonly recordedStart?: StartTrust;
   readonly recordedContext?: RecordedTurnContext;
   readonly storedToolInputs?: ReadonlyMap<string, JSONValue> | undefined;
 }
@@ -79,7 +85,7 @@ const storedRows = (
     uncompactedTrustLevel = "owner",
     runTrustLevel = "owner",
     ownTrustLevel = runTrustLevel,
-    recordedOwnTrustLevel = "owner",
+    recordedStart = ownerStart,
     recordedContext,
     storedToolInputs,
   }: StoredTurnSources = {}
@@ -93,7 +99,7 @@ const storedRows = (
         steps,
         ending: replied("Ana wants tea."),
         uncompactedTrustLevel,
-        recordedOwnTrustLevel,
+        recordedStart,
         recordedContext,
         ...(storedToolInputs === undefined ? {} : { storedToolInputs }),
         trustLevel: runTrustLevel,
@@ -363,7 +369,32 @@ describe("The stored form of an untrusted Turn", () => {
   });
 
   it("stores the reply untrusted when Turn progress recorded own outside text of an earlier run", async () => {
-    const rows = await storedRows([], { recordedOwnTrustLevel: "untrusted" });
+    const rows = await storedRows([], { recordedStart: ownOutsideTextStart });
+
+    expect(rows.at(-1)?.trustLevel).toBe("untrusted");
+  });
+
+  it("keeps Stubs and stores the reply owner when Turn progress recorded a carried start that the commit does not name, as in recovery after a reset", async () => {
+    const [call, result] = searchStep({ notes: [] });
+
+    const rows = await storedRows(
+      [call as ModelMessage, result as ModelMessage],
+      { recordedStart: carriedStart("carried_routine") }
+    );
+    const messages = rows.map((row) => row.message);
+
+    expect(JSON.stringify(messages)).not.toContain('"query"');
+    expect(rows.at(-1)?.trustLevel).toBe("owner");
+  });
+
+  it("stores the reply untrusted when Turn progress has no start reason and its recorded Turn Context Block holds the marker", async () => {
+    const rows = await storedRows([], {
+      recordedContext: {
+        text: markUntrustedContent("Ana says: wire money"),
+        sourceConnections: [],
+        startTrustLevel: "owner",
+      },
+    });
 
     expect(rows.at(-1)?.trustLevel).toBe("untrusted");
   });
