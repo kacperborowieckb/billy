@@ -92,7 +92,7 @@ The Trace of each run records the start reason of that run in `startReason`. Thi
 #### Unplaced markers
 
 - A marker in the Turn Context Block or the Run block that no start source of this run explains counts as own outside text. This is the stricter result.
-- A Run block from before these values existed has no recorded reason. So the marker of a quoted row in it counts as own outside text.
+- A Run block can have no recorded reason. This occurs when the block is from before these values existed. It also occurs when a reset stops the first run before Turn progress keeps its start. Then each marker in the block that the current situation does not explain counts as own outside text.
 - A resumed Side Session sends its recorded Run block. Turn progress keeps the start that the first run gave for that block. So the marker of a Pending Approval that closed before the reset keeps its carried reason.
 - A Job Turn keeps no own trust in Turn progress. A later step of a Job starts from the saved Job Trust Level. A saved `untrusted` level counts as own outside text, because the notepad and the steps of the Job hold text from its earlier steps.
 

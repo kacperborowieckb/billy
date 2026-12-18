@@ -78,7 +78,7 @@ export const keptRunBlockOr = Effect.fnUntraced(function* keptRunBlockOr<
   if (recorded === undefined) {
     const built = yield* build;
     const block = { ...built, startTrustLevel: trustLevel };
-    yield* progress.recordTurnContext(eventId, block, built.start);
+    yield* progress.recordTurnContext(eventId, block);
     return block;
   }
   const kept = {

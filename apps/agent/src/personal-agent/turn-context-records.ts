@@ -31,14 +31,12 @@ const startTrustColumnsOf = ({ ownTrustLevel, startReason }: StartTrust) => ({
 export const turnContextRecordsIn = (database: Database) => {
   const recordTurnContext = Effect.fnUntraced(function* recordTurnContext(
     eventId: string,
-    { text, sourceConnections, startTrustLevel }: RecordedTurnContext,
-    start?: StartTrust
+    { text, sourceConnections, startTrustLevel }: RecordedTurnContext
   ) {
     const row = {
       text,
       sourceConnections,
       startTrustLevel,
-      ...(start === undefined ? {} : startTrustColumnsOf(start)),
       recordedAt: DateTime.formatIso(yield* DateTime.now),
     };
     yield* database
