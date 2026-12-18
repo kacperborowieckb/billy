@@ -515,15 +515,19 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
     ]);
     expect(await notesTrustOf(owner.ownerId)).toBe("owner");
     const { goalPlanId } = await onlyPlanOf(owner.ownerId);
-    const notesOnlyWords = `Make the plan: ${ownNoteWords}`;
+    const newNextStep = "join a running club";
+    const nextStepWords = `Make the next step ${newNextStep}`;
 
-    await approvedAfterSearch(owner, notesOnlyWords, {
+    await approvedAfterSearch(owner, nextStepWords, {
       op: "change",
       goalPlanId,
-      ownerSaid: notesOnlyWords,
-      ...ownNotes,
+      ownerSaid: nextStepWords,
+      nextStep: newNextStep,
     });
-    expect(await notesTrustOf(owner.ownerId)).toBe("owner");
+    expect(await onlyPlanOf(owner.ownerId)).toMatchObject({
+      nextStep: newNextStep,
+      notesTrustLevel: "owner",
+    });
 
     await approvedAfterSearch(owner, "Save the better reason", {
       op: "change",
