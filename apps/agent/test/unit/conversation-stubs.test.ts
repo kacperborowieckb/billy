@@ -20,7 +20,7 @@ import {
   storedCallIdOf,
 } from "../../src/personal-agent/tool-call-stubs.ts";
 import { assistantPartsOf } from "../../src/personal-agent/tool-steps.ts";
-import type { RecordedTurnContext } from "../../src/personal-agent/turn-progress.ts";
+import type { RecordedTurnContext } from "../../src/personal-agent/turn-context-records.ts";
 import { Redactor } from "../../src/tracing/redactor.ts";
 
 const redactor = Effect.runSync(

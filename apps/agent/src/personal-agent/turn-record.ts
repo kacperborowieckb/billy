@@ -194,6 +194,7 @@ export interface ModelTraceInput {
   readonly rejectedStubReplies?: readonly string[];
   readonly reviews?: readonly ReviewRecord[];
   readonly restart?: ReplyTurnTrace["restart"];
+  readonly startReason?: ReplyTurnTrace["startReason"];
   readonly trustLevelChange?: ReplyTurnTrace["trustLevelChange"];
   readonly valueSourceLog?: ValueSourceLog | undefined;
 }
@@ -230,6 +231,7 @@ export const modelTraceOf = ({
   rejectedStubReplies = [],
   reviews = [],
   restart,
+  startReason,
   trustLevelChange,
   valueSourceLog,
 }: ModelTraceInput) => {
@@ -257,6 +259,7 @@ export const modelTraceOf = ({
         }),
     ...(reviews.length === 0 ? {} : { reviews: [...reviews] }),
     ...(restart === undefined ? {} : { restart }),
+    ...(startReason === undefined ? {} : { startReason }),
     ...(trustLevelChange === undefined ? {} : { trustLevelChange }),
   } as const;
   if (outcome._tag === "Replied") {

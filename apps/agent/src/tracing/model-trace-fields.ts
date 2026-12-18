@@ -5,7 +5,10 @@ import { ReviewRecordSchema } from "../auto-review/review-record.ts";
 import { ScriptRunTraceSchema } from "../code-mode/script-run-trace.ts";
 import { RestartRecordSchema } from "../journal/journal.ts";
 import { ReasoningEffortSchema } from "../model-gateway/model-provider.ts";
-import { outcomeKinds } from "../personal-agent/storage-values.ts";
+import {
+  outcomeKinds,
+  startReasons,
+} from "../personal-agent/storage-values.ts";
 import { TracedRequestSchema } from "./traced-request.ts";
 import { TracedValueSourcesSchema } from "./value-source-schema.ts";
 
@@ -60,6 +63,7 @@ export const modelTraceFields = {
   rejectedStubReplies: Schema.optionalKey(Schema.Array(Schema.String)),
   reviews: Schema.optionalKey(Schema.Array(ReviewRecordSchema)),
   restart: Schema.optionalKey(RestartRecordSchema),
+  startReason: Schema.optionalKey(Schema.Literals(startReasons)),
   trustLevelChange: Schema.optionalKey(
     Schema.Struct({
       trustLevel: Schema.Literal("untrusted"),

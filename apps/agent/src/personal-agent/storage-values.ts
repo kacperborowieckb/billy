@@ -69,6 +69,18 @@ export type WriteBackKind = (typeof writeBackKinds)[number];
 
 export const trustLevels = ["owner", "untrusted"] as const;
 
+export const carriedStartReasons = [
+  "carried_row",
+  "carried_summary",
+  "carried_pending_approval",
+  "carried_routine",
+] as const;
+
+export const startReasons = [
+  "own_outside_text",
+  ...carriedStartReasons,
+] as const;
+
 export const noteChanges = [
   "text",
   "links",

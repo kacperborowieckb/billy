@@ -4,6 +4,7 @@ import { Option } from "effect";
 import { holdsUntrustedFileText } from "../file/file-text.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { carriedStartReasons } from "../personal-agent/storage-values.ts";
 import { foundUrlsOfResults, isFoundAmong, urlsInText } from "./found-urls.ts";
 import {
   mergedSourceConnections,
@@ -11,6 +12,12 @@ import {
   toolResultsOf,
 } from "./source-connections.ts";
 import type { ToolResultOfTurn } from "./source-connections.ts";
+import {
+  carriedStart,
+  ownOutsideTextStart,
+  ownerStart,
+} from "./start-trust.ts";
+import type { CarriedStartReason, StartTrust } from "./start-trust.ts";
 
 export interface TrustLevelChange {
   readonly trustLevel: "untrusted";
@@ -118,10 +125,15 @@ export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
 export interface TurnTrustSource {
   readonly trustLevel: TrustLevel;
   readonly historyTrustLevel: TrustLevel;
+  readonly carriedHistory?: readonly CarriedStartReason[] | undefined;
+  readonly historyOwnTrustLevel?: TrustLevel | undefined;
   readonly requestSourceConnections: readonly string[];
   readonly inputs: readonly ModelMessage[];
   readonly turnContext: string;
+  readonly situation?: readonly string[] | undefined;
+  readonly carriedSituation?: readonly string[] | undefined;
   readonly listsUntrustedPendingApproval?: boolean | undefined;
+  readonly listsFileTextPendingApproval?: boolean | undefined;
   readonly ownerWords?: string | undefined;
   readonly ownerContext?: unknown;
   readonly gotUntrustedFileText?: boolean | undefined;
@@ -133,16 +145,72 @@ const startTrustLevelOf = ({
   inputs,
   turnContext,
   listsUntrustedPendingApproval,
+  listsFileTextPendingApproval,
   ownerContext,
   gotUntrustedFileText,
 }: TurnTrustSource): TrustLevel =>
   trustLevel === "owner" &&
   (historyTrustLevel === "untrusted" ||
     listsUntrustedPendingApproval === true ||
+    listsFileTextPendingApproval === true ||
     gotUntrustedFileText === true ||
     holdsUntrustedContent([inputs, turnContext, ownerContext]))
     ? "untrusted"
     : trustLevel;
+
+const ownSituationOf = ({
+  situation = [],
+  carriedSituation = [],
+}: TurnTrustSource) =>
+  situation.filter((part) => !carriedSituation.includes(part));
+
+const turnContextOutsideSituation = ({
+  turnContext,
+  situation = [],
+}: TurnTrustSource) => {
+  let rest = turnContext;
+  for (const part of situation) {
+    rest = rest.replace(part, "");
+  }
+  return rest;
+};
+
+const holdsUnplacedMarker = (source: TurnTrustSource) =>
+  holdsUntrustedContent(turnContextOutsideSituation(source)) &&
+  (source.carriedHistory ?? []).length === 0;
+
+const hasOwnOutsideText = (source: TurnTrustSource) =>
+  source.trustLevel === "untrusted" ||
+  source.historyOwnTrustLevel === "untrusted" ||
+  source.gotUntrustedFileText === true ||
+  holdsUntrustedContent([source.inputs, ownSituationOf(source)]) ||
+  holdsUnplacedMarker(source);
+
+const carriedReasonsOf = (
+  source: TurnTrustSource
+): readonly CarriedStartReason[] => {
+  const present = new Set<CarriedStartReason>(source.carriedHistory);
+  if (
+    source.listsUntrustedPendingApproval === true ||
+    source.listsFileTextPendingApproval === true
+  ) {
+    present.add("carried_pending_approval");
+  }
+  if (holdsUntrustedContent(source.ownerContext)) {
+    present.add("carried_routine");
+  }
+  return carriedStartReasons.filter((reason) => present.has(reason));
+};
+
+export const turnStartGiven = (source: TurnTrustSource): StartTrust => {
+  if (startTrustLevelOf(source) === "owner") {
+    return ownerStart;
+  }
+  const [firstCarried] = carriedReasonsOf(source);
+  return hasOwnOutsideText(source) || firstCarried === undefined
+    ? ownOutsideTextStart
+    : carriedStart(firstCarried);
+};
 
 export const turnTrustGiven = (
   source: TurnTrustSource,
@@ -155,6 +223,7 @@ export const turnTrustGiven = (
       ownerWords: Option.fromNullishOr(source.ownerWords),
       gotUntrustedFileText:
         source.gotUntrustedFileText === true ||
+        source.listsFileTextPendingApproval === true ||
         holdsUntrustedFileText([
           source.inputs,
           source.turnContext,

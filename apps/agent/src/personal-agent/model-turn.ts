@@ -3,7 +3,7 @@ import { Clock, Effect, Option } from "effect";
 
 import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
-import { turnTrustGiven } from "../approval/turn-trust.ts";
+import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
@@ -120,10 +120,10 @@ export const runModelTurn = <Failure, Requirements>({
       redactor
     );
     const turn = { eventId, turnContext, inputs: kind.inputs };
-    const trust = turnTrustGiven(
-      { ...kind, ...preparation, ...sessionRequest, ...turn },
-      earlier
-    );
+    const trustSource = { ...kind, ...preparation, ...sessionRequest, ...turn };
+    const trust = turnTrustGiven(trustSource, earlier);
+    const start = turnStartGiven(trustSource);
+    yield* progress.keepTurnStart(eventId, start);
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
     const valueSourceLog = makeValueSourceLog();
@@ -197,6 +197,7 @@ export const runModelTurn = <Failure, Requirements>({
       reaction: decided.reaction,
       refusedOutcomeTools: decided.refusedOutcomeTools,
       rejectedStubReplies: decided.rejectedStubReplies,
+      startReason: Option.getOrUndefined(start.startReason),
       trustLevelChange: Option.getOrUndefined(trust.change()),
       reviews: callReview.records(),
       valueSourceLog,

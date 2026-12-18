@@ -265,6 +265,9 @@ const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {
     outcome: trace.outcome?.kind ?? null,
     failureKind: context.failureKind ?? null,
     mcpCalls: context.mcpCalls,
+    ...(trace.startReason === undefined
+      ? {}
+      : { startReason: trace.startReason }),
     ...(trace.trustLevelChange === undefined
       ? {}
       : {

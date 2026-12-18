@@ -2648,7 +2648,11 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - A `--since` list with more than 50 Traces shows the newest 50 and says so.
 - `--trace` does not mix with the other two.
 - The route adds no Owner text, input value, or result.
-- It prints the Trace skeleton: the Turn kind, the result, the model, the failure kind, and each step with its tool calls.
+- It prints the Trace skeleton. The skeleton shows the Turn kind, the result, the model, and the failure kind. It shows the start reason of a Turn that starts `untrusted`. It shows each step with its tool calls.
+- Start reason ([#1032](https://github.com/kacperborowieckb/billy/issues/1032)):
+  - `test/unit/turn-start-reason.test.ts` proves each start reason for its case and none for an `owner` start. It also proves the kept start across a reset.
+  - `test/turn-start-reason.test.ts` proves the reasons of reply Turns and of a Side Session in the Trace. It also proves that a Turn keeps the start that Turn progress recorded before a reset.
+  - `test/trace-skeleton.test.ts` proves the reason in the newest Traces route.
 - A call shows its tool name, `FAILED`, and `WAITS FOR APPROVAL`.
 - An MCP call also shows the catalog id, the MCP tool, the argument names, and the status.
 - A `run_script` call with reads shows `script reads:` with each read tool and its count, in the order of the first read (`control/trace.test.ts`, [#900](https://github.com/kacperborowieckb/billy/issues/900)).

@@ -29,9 +29,9 @@ import type { StoredFormLimitValues } from "./conversation-stubs.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
 import { receiptRowOf } from "./receipt-row.ts";
+import type { RecordedTurnContext } from "./turn-context-records.ts";
 import { withTurnContext } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
-import type { RecordedTurnContext } from "./turn-progress.ts";
 import { proposalsWithdrawnBy } from "./withdrawn-proposals.ts";
 
 export type TurnEnding =
