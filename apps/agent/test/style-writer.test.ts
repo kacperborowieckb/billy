@@ -224,7 +224,7 @@ beforeEach(() => {
 });
 
 describe("the style writer", { timeout: 60_000 }, () => {
-  it("adds a Learned Style Rule in an untrusted Conversation, with its Receipt, Usage, and metric", async () => {
+  it("adds a Learned Style Rule in an untrusted Conversation, with its Receipt, Usage, and metric, and stores its own reply owner", async () => {
     const userId = 100_522;
     const ownerId = await addOwner(userId);
     scriptModel([{ say: "Noted." }]);
@@ -253,7 +253,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
     );
     expect(rows.at(-2)).toMatchObject({
       kind: "reply",
-      trust_level: "untrusted",
+      trust_level: "owner",
     });
     expect(rows.at(-1)).toMatchObject({
       kind: "receipt",
