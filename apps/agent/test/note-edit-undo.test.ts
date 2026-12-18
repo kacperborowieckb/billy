@@ -494,6 +494,35 @@ describe(
       ]);
     });
 
+    it("keeps a plain capture in the Owner words as owner in a Turn that starts untrusted", async () => {
+      const userId = 10_341;
+      const ownerId = await ownerInWarsaw(userId);
+      await readsTheWeb(userId, ownerId);
+
+      scriptModel([
+        {
+          callTools: [
+            { tool: captureNoteToolName, input: { text: "Call the florist" } },
+          ],
+        },
+        { say: "Kept." },
+      ]);
+      await say(userId, ownerId, "Call the florist");
+
+      expect(await noteTextIs(ownerId, "Call the florist")).toEqual(["owner"]);
+    });
+
+    it("marks a plain capture with text from a web result in an owner Turn", async () => {
+      const userId = 10_342;
+      const ownerId = await ownerInWarsaw(userId);
+      webResultWithSentinel();
+
+      searchThen({ tool: captureNoteToolName, input: { text: webSentinel } });
+      await say(userId, ownerId, "find a dinner time and keep it");
+
+      expect(await noteTextIs(ownerId, webSentinel)).toEqual(["untrusted"]);
+    });
+
     it("marks a linked capture with text from a web result in an owner Turn", async () => {
       const userId = 10_335;
       const ownerId = await ownerInWarsaw(userId);

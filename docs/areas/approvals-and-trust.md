@@ -302,7 +302,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - A call that is `OwnerWords` gives no Receipt item and does not count.
 - A call that is `Outside` gives a `done` Receipt item that names its target, with an Undo button ([receipts-and-undo.md](receipts-and-undo.md)). It counts toward the limit of the run.
 - The Note writers take the Trust Level of saved text from its value source, with the shared rule `trustLevelOfSavedValues` (`approval/saved-value-trust.ts`, [#1033](https://github.com/kacperborowieckb/billy/issues/1033)). In a run marked `untrusted`, text in the Owner words is `owner`, and other text is `untrusted`. After a tap, the Owner words are those of the question Turn. In a run that is not marked, text is `owner`.
-  - `capture_note` stores the new Note with the lower of two levels: the level of its source message in the Burst, and the level of its text, URL, and Open Loop kind.
+  - `capture_note` stores the new Note with the lower of two levels: the level of its source message in the Burst, and the level of its text, URL, and Open Loop kind. This holds for a plain capture and for one with links.
   - `update_note` stores the Note as `untrusted` when the new text or the new Open Loop kind is `untrusted`. A change in the Owner words keeps the level. So a later Turn reads outside text as Untrusted Content.
   - A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
 - A call whose input holds an Operator secret does not run and makes no Pending Approval.

@@ -625,6 +625,75 @@ describe(
         },
       ]);
     });
+    it("makes a Routine untrusted when a change adds a field named from a web result", async () => {
+      const userId = 10_339;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, gym);
+      const gymId = await routineIdNamed(ownerId, "Gym");
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "owner" },
+      ]);
+
+      await searchThenRoutine(userId, "look up habits and improve my gym", {
+        op: "change",
+        values: {
+          routineId: gymId,
+          version: 1,
+          addFields: [{ key: "sentinel_habit", type: "count" }],
+        },
+      });
+
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "untrusted" },
+      ]);
+    });
+
+    it("makes an entry untrusted when a tap approves a correction to a value from a web result", async () => {
+      const userId = 10_340;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+      await logIn(userId, "ran 8 km", {
+        routineId: runId,
+        values: { distance: 8 },
+      });
+      const [entry] = await sqlIn<{ entry_id: string }>(
+        ownerId,
+        "SELECT entry_id FROM tracker_entries"
+      );
+
+      await searchThenRoutine(userId, "look up my run and fix it", {
+        op: "correct",
+        values: { entryId: entry?.entry_id ?? "", values: { distance: 7.3 } },
+      });
+      const [approval] = await sqlIn<{
+        pending_approval_id: string;
+        channel_message_id: string;
+      }>(
+        ownerId,
+        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
+      );
+      expect(approval).toBeDefined();
+
+      scriptModel([{ say: "Fixed." }]);
+      await press(
+        userId,
+        `approve:${approval?.pending_approval_id ?? ""}`,
+        Number(approval?.channel_message_id)
+      );
+
+      await vi.waitFor(
+        async () =>
+          expect(await entryStatesOf(ownerId)).toEqual([
+            {
+              values: '{"done":true,"distance":{"amount":7.3,"unit":"km"}}',
+              record_state: "confirmed",
+              trust_level: "untrusted",
+            },
+          ]),
+        longWait
+      );
+    });
   }
 );
 
