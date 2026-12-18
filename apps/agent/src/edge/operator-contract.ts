@@ -15,6 +15,7 @@ import { McpToolDefinitionSchema } from "../mcp/mcp-tool-copy.ts";
 import {
   failedTurnKinds,
   failureKinds,
+  startReasons,
 } from "../personal-agent/storage-values.ts";
 import { queryMissKinds } from "../routine/query-miss-kinds.ts";
 import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
@@ -243,6 +244,7 @@ export const TraceSkeletonSchema = Schema.Struct({
       })
     )
   ),
+  startReason: Schema.optionalKey(Schema.Literals(startReasons)),
   untrustedAfterTool: Schema.optionalKey(Schema.String),
   steps: Schema.optionalKey(
     Schema.Array(

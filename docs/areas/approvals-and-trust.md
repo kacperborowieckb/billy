@@ -54,6 +54,17 @@ A Turn starts `owner`, except in these cases. It starts `untrusted` when:
 - it got untrusted File text (see "Untrusted File text");
 - it is a Side Session, and its Run block holds the marker, or its stored prompt has the Prompt Origin of text of a model ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 
+### Start reason and own trust
+
+Code puts each start source of a Turn in one of two kinds ([#1032](https://github.com/kacperborowieckb/billy/issues/1032)). The Turn Trust Level is the result of both kinds, as above. The kinds change no rule.
+
+- **Own outside text** of the run: a forward or an untrusted File in the Burst, the marker in the inputs or in quoted text of the Turn Context Block (for example a connected Proactive Message), and the answered `untrusted` Pending Approval of a reply Turn after an Approval. A start source that code cannot put in the other kind counts here.
+- **Carried state**: an `untrusted` Conversation row or Summary in the request, an open `untrusted` Pending Approval (or one from untrusted File text) in the Turn Context Block, and an `untrusted` Routine in the Owner Context Block. In a Side Session, a Run block that quotes an `untrusted` row counts as a carried row.
+
+The own trust of a Turn is `untrusted` only when it has own outside text. The start reason is one fixed code: `own_outside_text` when the Turn has own outside text, else the first carried kind in the order `carried_row`, `carried_summary`, `carried_pending_approval`, `carried_routine`, and none for an `owner` start.
+
+Turn progress keeps the own trust and the start reason next to the start Trust Level. A Restart or a reset reads them and keeps the less trusted result: an `untrusted` own trust stays, and a recorded start reason stays when the new run finds none. The Trace of the Turn records the start reason in `startReason`, and the Trace skeleton shows it. A marked tool result during the Turn still records `trustLevelChange`.
+
 ### During the Turn
 
 - A tool result that holds the opening Untrusted Content marker makes the Turn `untrusted` for the rest of the Turn. This holds for every Turn kind.

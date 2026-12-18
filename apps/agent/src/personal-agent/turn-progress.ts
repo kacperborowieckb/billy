@@ -6,7 +6,6 @@ import {
   ModelMessageJsonSchema,
   ModelMessageSchema,
 } from "../model-gateway/model-message-schema.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import { listReceiptCalls } from "../receipt/change-undos.ts";
 import type { ListedCall } from "../receipt/change-undos.ts";
 import { ReceiptSchema } from "../receipt/receipt.ts";
@@ -14,6 +13,7 @@ import type { Receipt } from "../receipt/receipt.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { decodeStoredMessage } from "./stored-message.ts";
+import { turnContextRecordsIn } from "./turn-context-records.ts";
 import { dropGrantedCalls, grantedCallsIn } from "./turn-granted-calls.ts";
 import {
   turnContextBlocks,
@@ -78,12 +78,6 @@ const messagesOfToolCall = (
     ],
   },
 ];
-
-export interface RecordedTurnContext {
-  readonly text: string;
-  readonly sourceConnections: readonly string[];
-  readonly startTrustLevel: TrustLevel;
-}
 
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const { database } = yield* AgentStorage;
@@ -192,38 +186,6 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
             )
           )
         );
-
-  const recordTurnContext = Effect.fnUntraced(function* recordTurnContext(
-    eventId: string,
-    { text, sourceConnections, startTrustLevel }: RecordedTurnContext
-  ) {
-    const row = {
-      text,
-      sourceConnections,
-      startTrustLevel,
-      recordedAt: DateTime.formatIso(yield* DateTime.now),
-    };
-    yield* database
-      .insert(turnContextBlocks)
-      .values({ eventId, ...row })
-      .onConflictDoUpdate({ target: turnContextBlocks.eventId, set: row });
-  });
-
-  const turnContextFor = (
-    eventId: string
-  ): Effect.Effect<RecordedTurnContext | undefined> =>
-    database
-      .select({
-        text: turnContextBlocks.text,
-        sourceConnections: turnContextBlocks.sourceConnections,
-        startTrustLevel: turnContextBlocks.startTrustLevel,
-      })
-      .from(turnContextBlocks)
-      .where(eq(turnContextBlocks.eventId, eventId))
-      .pipe(
-        Effect.map(([row]) => row),
-        Effect.orDie
-      );
 
   const keepReceipt = Effect.fnUntraced(function* keepReceipt(
     eventId: string,
@@ -395,8 +357,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
 
   return {
     completedFor,
-    recordTurnContext,
-    turnContextFor,
+    ...turnContextRecordsIn(database),
     keepWriteBackMarker,
     keepReceipt,
     receiptFor,

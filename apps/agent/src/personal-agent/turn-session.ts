@@ -3,10 +3,9 @@ import { Effect, Option } from "effect";
 
 import { approvalLineOf } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
-import {
-  mergedSourceConnections,
-  sourceConnectionsOfRows,
-} from "../approval/source-connections.ts";
+import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
+import { carriedReasonsOfStart } from "../approval/start-trust.ts";
+import type { CarriedStartReason } from "../approval/start-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { briefGoalsTextForModel } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
@@ -43,15 +42,14 @@ import {
 } from "./owner-identity.ts";
 import type { OwnerIdentity } from "./owner-identity.ts";
 import { receiptRowOf } from "./receipt-row.ts";
-import { recentChatSection } from "./recent-chat-section.ts";
 import { conversationTools, sideSessionTools } from "./session-tools.ts";
+import { keptRunBlockOr, newRunBlock } from "./side-session-run-block.ts";
 import type { SideSessionTools } from "./side-session-tools.ts";
 import { sourceConnectionsOfRun, storeFinishedTurn } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
 import { ownerContextBlock, systemPrompt } from "./system-prompt.ts";
-import { runBlock, turnContextBlock, withTurnContext } from "./turn-context.ts";
+import { turnContextBlock, withTurnContext } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
-import type { RecordedTurnContext } from "./turn-progress.ts";
 import { writeBackMessageOf } from "./write-back.ts";
 import type { WriteBackMarker } from "./write-back.ts";
 
@@ -73,6 +71,7 @@ interface SessionRequestParts {
   readonly ownerContext: ModelMessage;
   readonly rows: readonly StoredConversationRow[];
   readonly historyTrustLevel: TrustLevel;
+  readonly carriedHistory: readonly CarriedStartReason[];
   readonly requestSourceConnections: readonly string[];
   readonly tail: readonly ModelMessage[];
 }
@@ -126,6 +125,20 @@ export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   });
 });
 
+const carriedHistoryOf = (
+  rows: readonly StoredConversationRow[]
+): readonly CarriedStartReason[] => {
+  const untrusted = rows.filter(({ trustLevel }) => trustLevel === "untrusted");
+  return [
+    ...(untrusted.some(({ kind }) => kind !== "summary")
+      ? (["carried_row"] as const)
+      : []),
+    ...(untrusted.some(({ kind }) => kind === "summary")
+      ? (["carried_summary"] as const)
+      : []),
+  ];
+};
+
 const conversationRequest = Effect.fnUntraced(function* conversationRequest({
   eventId,
   behavior,
@@ -159,55 +172,10 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
     ownerContext,
     rows,
     historyTrustLevel: trustLevelOfParts(rows),
+    carriedHistory: carriedHistoryOf(rows),
     requestSourceConnections,
     tail: [...withTurnContext(turnContext, inputs), ...earlier],
   });
-});
-
-const newRunBlock = Effect.fnUntraced(function* newRunBlock(
-  behavior: BehaviorConfig,
-  situation: readonly string[],
-  situationSources: readonly string[]
-) {
-  const conversation = yield* Conversation;
-  const recentChat = yield* conversation.recentTextRows(
-    behavior.sideSessionRecentChatMessages
-  );
-  return {
-    text: runBlock(yield* ownerCurrentTimeText(behavior), [
-      recentChatSection(recentChat),
-      ...situation,
-    ]),
-    sourceConnections: mergedSourceConnections([
-      sourceConnectionsOfRows(recentChat),
-      situationSources,
-    ]),
-  };
-});
-
-const keptRunBlockOr = Effect.fnUntraced(function* keptRunBlockOr<
-  Failure,
-  Requirements,
->(
-  eventId: string,
-  trustLevel: TrustLevel,
-  build: Effect.Effect<
-    Omit<RecordedTurnContext, "startTrustLevel">,
-    Failure,
-    Requirements
-  >
-) {
-  const progress = yield* TurnProgress;
-  const recorded = yield* progress.turnContextFor(eventId);
-  const block = recorded ?? { ...(yield* build), startTrustLevel: trustLevel };
-  const kept = {
-    ...block,
-    startTrustLevel: leastTrusted([block.startTrustLevel, trustLevel]),
-  };
-  if (kept.startTrustLevel !== recorded?.startTrustLevel) {
-    yield* progress.recordTurnContext(eventId, kept);
-  }
-  return kept;
 });
 
 const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
@@ -238,6 +206,7 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
       ownerContext,
       rows: [],
       historyTrustLevel: block.startTrustLevel,
+      carriedHistory: carriedReasonsOfStart(block.start),
       requestSourceConnections: block.sourceConnections,
       tail: [...withTurnContext(block.text, inputs), ...earlier],
     });

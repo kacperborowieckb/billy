@@ -361,8 +361,10 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn(
       needsTextReply: true,
       prepare: Effect.succeed({
         situation: openApprovals.situation,
-        gotUntrustedFileText:
-          approval.fromFileText || openApprovals.listsFileTextPendingApproval,
+        carriedSituation: openApprovals.situation,
+        gotUntrustedFileText: approval.fromFileText,
+        listsFileTextPendingApproval:
+          openApprovals.listsFileTextPendingApproval,
         listsUntrustedPendingApproval:
           openApprovals.listsUntrustedPendingApproval,
         lateText: (text: string) => text,

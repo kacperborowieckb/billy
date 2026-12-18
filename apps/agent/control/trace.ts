@@ -130,6 +130,9 @@ export const renderTrace = (trace: TraceSkeletonAnswer) =>
   [
     `Trace ${trace.sequence}  ${trace.recordedAt}  Event ${trace.eventId}`,
     `  Turn kind: ${trace.task}, result: ${trace.result}, model: ${trace.modelId ?? "none"}, replied: ${trace.replied ?? "n/a"}, outcome: ${trace.outcome ?? "none"}, failure kind: ${trace.failureKind ?? "none"}`,
+    ...(trace.startReason === undefined
+      ? []
+      : [`  Start reason: ${trace.startReason}`]),
     ...(trace.untrustedAfterTool === undefined
       ? []
       : [`  Untrusted after the tool ${trace.untrustedAfterTool}`]),

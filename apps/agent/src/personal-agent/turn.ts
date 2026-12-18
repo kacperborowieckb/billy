@@ -181,9 +181,11 @@ const answer = (
           ...preparation,
           lateText: (text: string) =>
             withFileNotices(preparation.lateText(text), fileNotices),
-          gotUntrustedFileText: openApprovals.listsFileTextPendingApproval,
+          listsFileTextPendingApproval:
+            openApprovals.listsFileTextPendingApproval,
           listsUntrustedPendingApproval:
             openApprovals.listsUntrustedPendingApproval,
+          carriedSituation: openApprovals.situation,
           situation: [
             ...openApprovals.situation,
             ...undoItems,

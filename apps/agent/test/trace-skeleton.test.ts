@@ -100,6 +100,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const ownerText = "my private words about the garden";
 const serviceText = "the service repeats the secret plan";
@@ -689,6 +690,19 @@ describe("the newest Traces route", () => {
     expect(afterFirst.traces.map(({ sequence }) => sequence)).toEqual(
       second === undefined ? [] : [second.sequence]
     );
+  });
+
+  it("shows the start reason of a Turn that starts untrusted, and none for an owner start", async () => {
+    const ownerId = await ownerWithTurns(910_204, 1);
+    await seedUntrustedHistory(ownerId);
+    await oneTurn({ ownerId, telegramUserId: 910_204 }, 2);
+
+    const { traces } = await newestOf({ ownerId, last: "2" });
+
+    expect(traces.map(({ startReason }) => startReason)).toEqual([
+      undefined,
+      "carried_row",
+    ]);
   });
 
   it("answers 401 without the Operator token, 400 for a bad query, and 404 for an unknown Owner", async () => {

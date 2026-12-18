@@ -12,11 +12,15 @@ const withOpenProposals = Effect.fnUntraced(function* withOpenProposals(
   return {
     ...preparation,
     situation: [...preparation.situation, ...openProposals.situation],
+    carriedSituation: [
+      ...(preparation.carriedSituation ?? []),
+      ...openProposals.situation,
+    ],
     listsUntrustedPendingApproval:
       preparation.listsUntrustedPendingApproval === true ||
       openProposals.listsUntrustedPendingApproval,
-    gotUntrustedFileText:
-      preparation.gotUntrustedFileText === true ||
+    listsFileTextPendingApproval:
+      preparation.listsFileTextPendingApproval === true ||
       openProposals.listsFileTextPendingApproval,
   } satisfies TurnPreparation;
 });

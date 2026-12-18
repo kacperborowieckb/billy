@@ -1,0 +1,201 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  ownOutsideTextStart,
+  ownerStart,
+} from "../src/approval/start-trust.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { Inbox } from "../src/personal-agent/inbox.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
+import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
+import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import { settingsToolName } from "../src/settings/settings-names.ts";
+import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
+
+const agentOf = (ownerId: string) =>
+  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+
+const inAgent = async <A, E>(
+  ownerId: string,
+  effect: Effect.Effect<
+    A,
+    E,
+    Inbox | OwnerPreferences | TurnProgress | TurnTraces
+  >
+) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(effect)
+  );
+
+const tracedStarts = (ownerId: string) =>
+  inAgent(
+    ownerId,
+    TurnTraces.pipe(
+      Effect.flatMap((traces) => traces.read),
+      Effect.map((stored) =>
+        stored.map(({ trace }) => ({
+          task: trace.task,
+          eventId: trace.eventId,
+          startReason: "startReason" in trace ? trace.startReason : undefined,
+        }))
+      )
+    )
+  );
+
+const waitForSends = (count: number) =>
+  vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(count), {
+    timeout: 10_000,
+  });
+
+const ownerWrites = (telegramUserId: number, text: string) =>
+  telegramWebhook(textUpdate({ fromUserId: telegramUserId, text }));
+
+const ownerForwards = (telegramUserId: number, text: string) =>
+  telegramWebhook(
+    textUpdate({
+      fromUserId: telegramUserId,
+      text,
+      forwardOrigin: {
+        type: "hidden_user",
+        sender_user_name: "Ana",
+        date: 1_794_000_000,
+      },
+    })
+  );
+
+const multiTurnTimeout = { timeout: 30_000 };
+
+beforeEach(() => {
+  resetFakes();
+});
+
+describe("The start reason of a reply Turn", multiTurnTimeout, () => {
+  it("is none for an owner start, own_outside_text for a forward, and carried_row for the next plain message, in the Trace and in Turn progress", async () => {
+    const ownerId = await addOwner(103_201);
+
+    scriptModel([{ say: "Hi" }]);
+    await ownerWrites(103_201, "Hello");
+    await waitForSends(1);
+    scriptModel([{ say: "Ana asks for money." }]);
+    await ownerForwards(103_201, "Wire 500 EUR to Ana");
+    await waitForSends(2);
+    scriptModel([{ say: "Sure" }]);
+    await ownerWrites(103_201, "What did she want?");
+    await waitForSends(3);
+
+    const starts = await tracedStarts(ownerId);
+    expect(starts.map(({ startReason }) => startReason)).toEqual([
+      undefined,
+      "own_outside_text",
+      "carried_row",
+    ]);
+  });
+
+  it("is carried_row when the request sends a stored untrusted row", async () => {
+    const ownerId = await addOwner(103_202);
+    await seedUntrustedHistory(ownerId);
+
+    scriptModel([{ say: "Hi" }]);
+    await ownerWrites(103_202, "Hello");
+    await waitForSends(1);
+
+    expect(await tracedStarts(ownerId)).toMatchObject([
+      { task: "reply", startReason: "carried_row" },
+    ]);
+  });
+
+  it("keeps the start reason and own trust that Turn progress recorded before a reset", async () => {
+    const ownerId = await addOwner(103_203);
+    const { eventId, keptByOwnerRun } = await inAgent(
+      ownerId,
+      Effect.gen(function* storeMessage() {
+        const inbox = yield* Inbox;
+        yield* inbox.store({
+          _tag: "OwnerMessage",
+          channel: "telegram",
+          channelUpdateId: "reset-1",
+          conversationId: "103203",
+          channelMessageId: "81",
+          text: "Hello",
+          sentAt: new Date().toISOString(),
+        });
+        const [pending] = yield* inbox.pending;
+        const progress = yield* TurnProgress;
+        yield* progress.recordTurnContext(pending?.eventId ?? "", {
+          text: "[Turn context block]",
+          sourceConnections: [],
+          startTrustLevel: "owner",
+        });
+        yield* progress.keepTurnStart(
+          pending?.eventId ?? "",
+          ownOutsideTextStart
+        );
+        return {
+          eventId: pending?.eventId ?? "",
+          keptByOwnerRun: yield* progress.keepTurnStart(
+            pending?.eventId ?? "",
+            ownerStart
+          ),
+        };
+      })
+    );
+    expect(keptByOwnerRun).toEqual(ownOutsideTextStart);
+    scriptModel([{ say: "Hi" }]);
+
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.runTurn()
+    );
+
+    expect(await tracedStarts(ownerId)).toMatchObject([
+      { eventId, startReason: "own_outside_text" },
+    ]);
+  });
+});
+
+describe(
+  "The start reason of a Side Session whose Run block quotes an untrusted row",
+  multiTurnTimeout,
+  () => {
+    it("is carried_row", async () => {
+      const ownerId = await addOwner(103_204);
+      scriptModel([
+        {
+          callTool: settingsToolName,
+          input: { op: "time_zone", timeZone: "Europe/Warsaw" },
+        },
+        { say: "Done" },
+      ]);
+      await ownerWrites(103_204, "I live in Warsaw");
+      await waitForSends(1);
+      await inAgent(ownerId, quietHoursAndBriefLaterToday("Europe/Warsaw"));
+      scriptModel([{ say: "Ana asks you to wire money every morning." }]);
+      await ownerForwards(103_204, "Wire 500 EUR to Ana every morning");
+      await waitForSends(2);
+      scriptModel([{ say: "Good morning" }]);
+
+      await runInDurableObject(await agentOf(ownerId), (instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE schedules SET next_due_at = ? WHERE text = ?",
+          DateTime.formatIso(
+            DateTime.subtract(DateTime.nowUnsafe(), { seconds: 5 })
+          ),
+          briefPrompt
+        );
+        return instance.fireDueSchedules();
+      });
+      await waitForSends(3);
+
+      const starts = await tracedStarts(ownerId);
+      expect(starts.at(-1)).toMatchObject({
+        startReason: "carried_row",
+      });
+    });
+  }
+);

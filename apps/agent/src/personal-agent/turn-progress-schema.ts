@@ -8,7 +8,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
-import { trustLevels, writeBackKinds } from "./storage-values.ts";
+import { startReasons, trustLevels, writeBackKinds } from "./storage-values.ts";
 
 export const turnProgress = sqliteTable(
   "turn_progress",
@@ -31,6 +31,10 @@ export const turnContextBlocks = sqliteTable("turn_context_blocks", {
   startTrustLevel: text("start_trust_level", { enum: trustLevels })
     .notNull()
     .default("owner"),
+  ownTrustLevel: text("own_trust_level", { enum: trustLevels })
+    .notNull()
+    .default("owner"),
+  startReason: text("start_reason", { enum: startReasons }),
   recordedAt: text("recorded_at").notNull(),
 });
 
