@@ -42,7 +42,7 @@ export type GoalPlanTarget =
       readonly plan: GoalPlan;
       readonly change: GoalPlanChange;
       readonly content: Partial<GoalPlanContent>;
-      readonly writesNotes: boolean;
+      readonly ownerSaid: string;
     };
 
 export const failed = (message: string) =>
@@ -128,7 +128,7 @@ const editOf = (
       plan,
       change,
       content,
-      writesNotes: false,
+      ownerSaid: call.ownerSaid ?? "",
     });
   switch (call.op) {
     case "change": {
@@ -136,13 +136,6 @@ const editOf = (
         ...changedFieldsOf(call),
         ...changedHelpRulesOf(plan, call, now),
       };
-      const {
-        goal: _goal,
-        routineIds: _routineIds,
-        webSearch: _webSearch,
-        helpRules: _helpRules,
-        ...notes
-      } = content;
       return Object.keys(content).length === 0
         ? failed(nothingToChangeMessage)
         : Effect.succeed<GoalPlanTarget>({
@@ -150,7 +143,7 @@ const editOf = (
             plan,
             change: "changed",
             content,
-            writesNotes: Object.keys(notes).length > 0,
+            ownerSaid: call.ownerSaid ?? "",
           });
     }
     case "pause": {

@@ -58,7 +58,9 @@ import {
   lastSent,
   look,
   notes,
+  otherTopic,
   ownerWithGoal,
+  ownNotes,
   planRow,
   resultsOf,
   taps,
@@ -67,6 +69,7 @@ import {
   brief,
   briefEnds,
   fireDue,
+  ownerWithBrief,
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
@@ -238,6 +241,85 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
     release();
   });
 });
+
+const ownWords = `I want to run a marathon: ${Object.values(ownNotes).join(", ")}`;
+
+const readsTheWeb = (userId: number) =>
+  says(userId, "What is new about city runs?", [
+    { callTool: searchWebToolName, input: { query: "city runs" } },
+    { say: "Here is what I found." },
+  ]);
+
+const conversationTrustOf = async (ownerId: string) => {
+  const rows = await rowsOf<{ trust_level: string }>(
+    ownerId,
+    "SELECT trust_level FROM conversation_messages ORDER BY rowid"
+  );
+  return rows.map(({ trust_level }) => trust_level);
+};
+
+describe(
+  "a goal that the Owner starts after Billy read outside text",
+  { timeout: 60_000 },
+  () => {
+    it("gets owner notes in the Owner words, and a goal job can start for it", async () => {
+      const userId = 1_025_001;
+      const ownerId = await ownerWithBrief(userId);
+      await readsTheWeb(userId);
+      expect(await conversationTrustOf(ownerId)).toContain("untrusted");
+
+      await says(userId, ownWords, [
+        {
+          callTool: goalPlanToolName,
+          input: { op: "start", goal: "run a marathon", ...ownNotes },
+        },
+        { say: "Nice goal." },
+      ]);
+      await briefEnds(ownerId);
+      await runsJob(ownerId, [searches(), reads(), finishes()]);
+      expect(researchPickRequestsOf()).toHaveLength(1);
+      expect(await resultsOf(ownerId)).toEqual(["job_started"]);
+      expect(
+        await rowsOf(ownerId, "SELECT notes_trust_level FROM goal_plans")
+      ).toEqual([{ notes_trust_level: "owner" }]);
+    });
+
+    it("gets untrusted notes from a web result in an owner chat, and no goal job starts", async () => {
+      const userId = 1_025_002;
+      const ownerId = await ownerWithBrief(userId);
+      const sentinel = "Sentinel 4471 pacing";
+      fakeWebSearch.answerWith([
+        {
+          url: "https://found.example/pacing",
+          title: "Pacing",
+          description: sentinel,
+        },
+      ]);
+
+      await says(userId, "I want to run a marathon", [
+        { callTool: searchWebToolName, input: { query: "marathon pacing" } },
+        {
+          callTool: goalPlanToolName,
+          input: {
+            op: "start",
+            goal: "run a marathon",
+            ...ownNotes,
+            why: sentinel,
+          },
+        },
+        { say: "Nice goal." },
+      ]);
+      await briefEnds(ownerId);
+      expect(
+        await rowsOf(ownerId, "SELECT notes_trust_level FROM goal_plans")
+      ).toEqual([{ notes_trust_level: "untrusted" }]);
+
+      await look(ownerId, "first", [otherTopic]);
+      expect(researchPickRequestsOf()).toEqual([]);
+      expect(await jobsOf(ownerId)).toEqual([]);
+    });
+  }
+);
 
 describe("what a goal job may do", { timeout: 60_000 }, () => {
   it("is only reading: a call to send from a page changes nothing and asks nothing", async () => {
