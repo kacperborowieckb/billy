@@ -6,12 +6,14 @@ import {
   ownOutsideTextStart,
   ownerStart,
 } from "../src/approval/start-trust.ts";
+import type { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { TurnProgress } from "../src/personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
+import type { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -27,7 +29,7 @@ const inAgent = async <A, E>(
   effect: Effect.Effect<
     A,
     E,
-    Inbox | OwnerPreferences | TurnProgress | TurnTraces
+    Inbox | Journal | OwnerPreferences | Schedules | TurnProgress | TurnTraces
   >
 ) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
