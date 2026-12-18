@@ -36,12 +36,14 @@ const labelsOfChange = ({
   name,
   addFields,
   renameFields,
+  units,
   dayMeaning,
 }: RoutineChange) => [
   ...(name === undefined ? [] : [labelOf(name)]),
   ...dayMeaningLabelsOf(dayMeaning),
   ...(addFields ?? []).flatMap(labelsOfField),
   ...(renameFields ?? []).map(({ label }) => labelOf(label)),
+  ...(units ?? []).flatMap(({ unit }) => customUnitsOf(unit).map(labelOf)),
 ];
 
 const writtenLabelsOf = (target: RoutineTarget): readonly WrittenLabel[] => {

@@ -42,7 +42,7 @@ const markedCall = { markedUntrusted: true, ownerApproval: undefined };
 const labelsFoundInWords = (target: RoutineTarget, words: string) =>
   sourceTrustOf(markedCall, target, words) === "owner";
 
-describe("dayMeaning as a written label", () => {
+describe("dayMeaning and units as written labels", () => {
   it("needs the Owner words for a dayMeaning that a change writes", () => {
     expect(
       labelsFoundInWords(changeOf({ dayMeaning: injected }), "rename it")
@@ -56,6 +56,18 @@ describe("dayMeaning as a written label", () => {
     expect(labelsFoundInWords(changeOf({ dayMeaning: null }), "reset")).toBe(
       true
     );
+  });
+
+  it("needs the Owner words for a custom unit that a change writes", () => {
+    const unitChange = changeOf({ units: [{ key: "pages", unit: "leaves" }] });
+    expect(labelsFoundInWords(unitChange, "count it")).toBe(false);
+    expect(labelsFoundInWords(unitChange, "count pages in leaves")).toBe(true);
+    expect(
+      labelsFoundInWords(
+        changeOf({ units: [{ key: "distance", unit: "km" }] }),
+        "count it"
+      )
+    ).toBe(true);
   });
 
   it("keeps a rename from clearing the mark of a stored dayMeaning", () => {
