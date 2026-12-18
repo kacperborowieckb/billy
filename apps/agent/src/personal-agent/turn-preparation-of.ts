@@ -14,7 +14,7 @@ const withOpenProposals = Effect.fnUntraced(function* withOpenProposals(
     situation: [...preparation.situation, ...openProposals.situation],
     carriedSituation: [
       ...(preparation.carriedSituation ?? []),
-      ...openProposals.situation,
+      ...openProposals.carriedSituation,
     ],
     listsUntrustedPendingApproval:
       preparation.listsUntrustedPendingApproval === true ||

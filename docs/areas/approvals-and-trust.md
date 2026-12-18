@@ -63,6 +63,7 @@ Code puts each start source of a Turn in one of two kinds ([#1032](https://githu
   - The marker in the inputs.
   - The marker in quoted text of the Turn Context Block, for example a connected Proactive Message.
   - The answered `untrusted` Pending Approval of a reply Turn after an Approval.
+  - A marker in the line of an `owner` Pending Approval. Then the open Approvals section counts as own text.
   - A start source that code cannot put in the other kind.
 - **Carried state**. These sources are in this kind:
   - An `untrusted` Conversation row or Summary in the request.

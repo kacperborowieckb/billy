@@ -185,7 +185,7 @@ const answer = (
             openApprovals.listsFileTextPendingApproval,
           listsUntrustedPendingApproval:
             openApprovals.listsUntrustedPendingApproval,
-          carriedSituation: openApprovals.situation,
+          carriedSituation: openApprovals.carriedSituation,
           situation: [
             ...openApprovals.situation,
             ...undoItems,
