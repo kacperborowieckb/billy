@@ -47,6 +47,7 @@ export const storedRowsOf = (
         Effect.map((message): StoredConversationRow => ({
           sequence: row.sequence,
           eventId: row.eventId,
+          recordedAt: row.recordedAt,
           kind: row.kind,
           trustLevel: row.trustLevel,
           sourceConnections: row.sourceConnections,

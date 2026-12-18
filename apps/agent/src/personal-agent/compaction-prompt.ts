@@ -36,7 +36,7 @@ export const compactionInput = (
       Option.map(summaryProseOf),
       Option.getOrNull
     ),
-    chat: block.messages,
+    chat: block.chat,
   }),
 });
 

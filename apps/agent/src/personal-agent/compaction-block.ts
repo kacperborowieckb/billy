@@ -4,14 +4,30 @@ import { Option } from "effect";
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { estimatedTokensOf } from "../model-gateway/estimated-tokens.ts";
-import { trustLevelOfParts } from "../notes/note.ts";
+import {
+  leastTrusted,
+  trustLevelOfContent,
+  trustLevelOfParts,
+} from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { withoutPageHost } from "../page-read/page-read-names.ts";
 import type { StoredConversationRow } from "./conversation.ts";
 import { historyWithoutReasoning } from "./history-without-reasoning.ts";
+import type { ConversationRowKind } from "./storage-values.ts";
+import { assistantPartsOf, storedToolNameOf } from "./tool-steps.ts";
+
+export interface RowStub {
+  readonly kind: ConversationRowKind;
+  readonly recordedAt: string;
+  readonly tools: readonly string[];
+  readonly connections: readonly string[];
+}
+
+export type CompactionChatItem = ModelMessage | { readonly stub: RowStub };
 
 export interface CompactionBlock {
   readonly previousSummary: Option.Option<ModelMessage>;
-  readonly messages: readonly ModelMessage[];
+  readonly chat: readonly CompactionChatItem[];
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
   readonly lastCompactedSequence: number;
@@ -79,6 +95,26 @@ const firstKeptIndexOf = (turns: readonly StoredTurn[], keptTokens: number) =>
     newestChatTurnIndexOf(turns)
   );
 
+const toolNamesOf = (message: ModelMessage) => {
+  const parts =
+    message.role === "tool" ? message.content : assistantPartsOf(message);
+  return parts.flatMap((part) =>
+    part.type === "tool-call" || part.type === "tool-result"
+      ? [storedToolNameOf(part.toolName)]
+      : []
+  );
+};
+
+const rowStubOf = (row: StoredConversationRow): RowStub => ({
+  kind: row.kind,
+  recordedAt: row.recordedAt,
+  tools: [...new Set(toolNamesOf(row.message))],
+  connections: [...new Set(row.sourceConnections.map(withoutPageHost))],
+});
+
+const chatItemOf = (row: StoredConversationRow): CompactionChatItem =>
+  row.trustLevel === "owner" ? row.message : { stub: rowStubOf(row) };
+
 export const compactionBlockOf = (
   rows: readonly StoredConversationRow[],
   limits: CompactionLimits
@@ -94,13 +130,23 @@ export const compactionBlockOf = (
   if (lastRow === undefined) {
     return Option.none();
   }
-  const summaryRows = rows.filter((row) => row.kind === "summary");
-  const readRows = [...summaryRows, ...blockRows];
+  const ownerSummaryRows = rows.filter(
+    (row) => row.kind === "summary" && row.trustLevel === "owner"
+  );
+  const sentRows = [
+    ...ownerSummaryRows,
+    ...blockRows.filter((row) => row.trustLevel === "owner"),
+  ];
+  const trustLevel = leastTrusted([
+    trustLevelOfParts(sentRows),
+    trustLevelOfContent(sentRows.map((row) => row.message)),
+  ]);
   return Option.some({
-    previousSummary: Option.fromNullishOr(summaryRows[0]?.message),
-    messages: blockRows.map((row) => row.message),
-    trustLevel: trustLevelOfParts(readRows),
-    sourceConnections: sourceConnectionsOfRows(readRows),
+    previousSummary: Option.fromNullishOr(ownerSummaryRows[0]?.message),
+    chat: blockRows.map(chatItemOf),
+    trustLevel,
+    sourceConnections:
+      trustLevel === "owner" ? [] : sourceConnectionsOfRows(sentRows),
     lastCompactedSequence: lastRow.sequence,
   });
 };
