@@ -206,16 +206,18 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const deadlineAtMillis =
     (yield* Clock.currentTimeMillis) + behavior.jobTurnTimeLimitMillis;
   yield* (yield* PendingApprovals).dropDrafts(eventId);
-  const messages = yield* jobTurnMessages(
+  const { ownerContext, jobContext } = yield* jobTurnMessages(
     behavior,
     { ...job, steering: yield* jobs.steering.ofJob(jobId) },
     stepNumber
   );
+  const messages = [ownerContext, jobContext];
   const trustSource = {
     trustLevel: job.trust.trustLevel,
     historyTrustLevel: job.trust.trustLevel,
     requestSourceConnections: job.trust.sourceConnections,
-    inputs: messages,
+    inputs: [jobContext],
+    ownerContext,
     turnContext: "",
     gotUntrustedFileText: job.trust.gotUntrustedFileText,
   };

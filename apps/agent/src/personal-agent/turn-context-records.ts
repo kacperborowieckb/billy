@@ -1,11 +1,7 @@
 import { eq } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
-import {
-  isSameStart,
-  keptStartTrust,
-  ownerStart,
-} from "../approval/start-trust.ts";
+import { keptStartTrust, ownerStart } from "../approval/start-trust.ts";
 import type { StartReason, StartTrust } from "../approval/start-trust.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "./agent-storage.ts";
@@ -87,7 +83,7 @@ export const turnContextRecordsIn = (database: Database) => {
   ) {
     const recorded = yield* turnStartFor(eventId);
     const kept = keptStartTrust(recorded, current);
-    if (!isSameStart(kept, recorded)) {
+    if (Option.isSome(kept.startReason)) {
       yield* database
         .update(turnContextBlocks)
         .set(startTrustColumnsOf(kept))

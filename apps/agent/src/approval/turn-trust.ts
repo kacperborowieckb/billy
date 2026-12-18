@@ -163,10 +163,16 @@ const ownSituationOf = ({
 }: TurnTrustSource) =>
   situation.filter((part) => !carriedSituation.includes(part));
 
+const holdsUnplacedMarker = (source: TurnTrustSource) =>
+  holdsUntrustedContent(source.turnContext) &&
+  !holdsUntrustedContent(source.situation) &&
+  (source.carriedHistory ?? []).length === 0;
+
 const hasOwnOutsideText = (source: TurnTrustSource) =>
   source.trustLevel === "untrusted" ||
   source.gotUntrustedFileText === true ||
-  holdsUntrustedContent([source.inputs, ownSituationOf(source)]);
+  holdsUntrustedContent([source.inputs, ownSituationOf(source)]) ||
+  holdsUnplacedMarker(source);
 
 const carriedReasonsOf = (
   source: TurnTrustSource

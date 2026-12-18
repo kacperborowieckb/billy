@@ -38,17 +38,10 @@ export const carriedReasonsOfStart = ({
     onSome: (reason) => (reason === "own_outside_text" ? [] : [reason]),
   });
 
-export const isSameStart = (left: StartTrust, right: StartTrust) =>
-  left.ownTrustLevel === right.ownTrustLevel &&
-  Option.getOrNull(left.startReason) === Option.getOrNull(right.startReason);
-
 export const keptStartTrust = (
   recorded: StartTrust,
   current: StartTrust
 ): StartTrust => {
-  if (Option.isNone(current.startReason)) {
-    return current;
-  }
   if (
     recorded.ownTrustLevel === "untrusted" ||
     current.ownTrustLevel === "untrusted"

@@ -122,10 +122,8 @@ export const runModelTurn = <Failure, Requirements>({
     const turn = { eventId, turnContext, inputs: kind.inputs };
     const trustSource = { ...kind, ...preparation, ...sessionRequest, ...turn };
     const trust = turnTrustGiven(trustSource, earlier);
-    const start = yield* progress.keepTurnStart(
-      eventId,
-      turnStartGiven(trustSource)
-    );
+    const start = turnStartGiven(trustSource);
+    yield* progress.keepTurnStart(eventId, start);
     const finished = turnCommitOf(session, turn, trust);
     const callReview = yield* turnReviewOf(eventId, behavior);
     const valueSourceLog = makeValueSourceLog();

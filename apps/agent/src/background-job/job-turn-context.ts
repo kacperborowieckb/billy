@@ -114,5 +114,5 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       currentTime: yield* ownerCurrentTimeText(behavior),
     }),
   };
-  return [ownerContext, jobContext];
+  return { ownerContext, jobContext };
 });

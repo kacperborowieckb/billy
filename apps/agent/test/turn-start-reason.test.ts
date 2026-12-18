@@ -113,7 +113,7 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
     ]);
   });
 
-  it("keeps the start reason and own trust that Turn progress recorded before a reset", async () => {
+  it("keeps in Turn progress the start reason and own trust that a run before a reset recorded, and traces the start of the new run", async () => {
     const ownerId = await addOwner(103_203);
     await seedUntrustedHistory(ownerId);
     const { eventId, keptByCarriedRun } = await inAgent(
@@ -157,7 +157,7 @@ describe("The start reason of a reply Turn", multiTurnTimeout, () => {
     );
 
     expect(await tracedStarts(ownerId)).toMatchObject([
-      { eventId, startReason: "own_outside_text" },
+      { eventId, startReason: "carried_row" },
     ]);
   });
 });
