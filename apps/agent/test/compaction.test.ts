@@ -27,6 +27,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import {
   distantNightReviewId,
   ownerWithDistantNightReview,
@@ -301,7 +302,11 @@ const seedSource = {
 
 const inAgent = async <A>(
   ownerId: string,
-  effect: Effect.Effect<A, unknown, Notes | Schedules | AgentStorage>
+  effect: Effect.Effect<
+    A,
+    unknown,
+    Notes | Schedules | AgentStorage | TurnTraces
+  >
 ) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(effect)
@@ -468,7 +473,7 @@ describe("Compaction", () => {
     expect(summaryRow?.trust_level).toBe("owner");
   });
 
-  it("marks the Summary of untrusted rows as untrusted, so a Turn is untrusted when the Summary is the only untrusted row of its request", async () => {
+  it("marks the Summary of untrusted rows as untrusted, so a Turn starts untrusted from carried_summary when the Summary is the only untrusted row of its request, and stores its own reply owner", async () => {
     const ownerId = await ownerInWarsaw(100_017);
     scriptModel([...fourAnswers, summary("Ana asked for money.")]);
     await telegramWebhook(
@@ -514,8 +519,20 @@ describe("Compaction", () => {
           ownerId,
           "SELECT trust_level FROM conversation_messages WHERE kind = 'reply' ORDER BY sequence DESC LIMIT 1"
         )
-      ).toEqual([{ trust_level: "untrusted" }])
+      ).toEqual([{ trust_level: "owner" }])
     );
+    const newestReplyTrace = await inAgent(
+      ownerId,
+      TurnTraces.pipe(
+        Effect.flatMap((traces) => traces.read),
+        Effect.map((stored) =>
+          stored.findLast(({ trace }) => trace.task === "reply")
+        )
+      )
+    );
+    expect(newestReplyTrace?.trace).toMatchObject({
+      startReason: "carried_summary",
+    });
   });
 
   it("keeps a Summary untrusted, with its source Connections, when an untrusted earlier Summary goes into the next one with owner rows", () => {

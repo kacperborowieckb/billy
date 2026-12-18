@@ -283,7 +283,7 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 - **Pairs.** For each model step with tool calls, the stored form holds one assistant message with the `tool-call` parts and one tool message with the `tool-result` parts. A Stub is always a tool result, never text of an agent step.
 - **Large results.** A tool result above `maxStoredToolResultCharacters` (4,000) is stored as a Stub with its size, also in a trusted Turn. Its pair, input, and call id stay.
 - **An `untrusted` Turn.** Its stored form keeps no step text and no reasoning of the model. Each call id becomes `call_` and the first 24 hex characters of the SHA-256 of the Turn Event id and the original id. A tool name that does not have the shape of a tool name becomes `unknown_tool`. Marked parts of the inputs become Stubs. The input of a call keeps only its Bounded values, and a result is kept in full only when it is a small, done result with no Untrusted Content of a tool that does not keep its results as Stubs. Else the result is a Stub. The detail is in [approvals-and-trust.md](approvals-and-trust.md).
-- **The reply is kept.** The stored form keeps the reply text that the Owner got, also for an `untrusted` Turn. For a Turn that stops at the refusal limit of Auto-review, the stored reply is the fixed line of code, with the Trust Level of the Turn. No model text of that step is stored.
+- **The reply is kept.** The stored form keeps the reply text that the Owner got, also for an `untrusted` Turn. For a Turn that stops at the refusal limit of Auto-review, the stored reply is the fixed line of code, with the Trust Level of a reply row (see "Trust Level of rows"). No model text of that step is stored.
 - A reply with a Receipt and no text of the model gets no reply row.
 
 ### Stubs
@@ -296,11 +296,13 @@ A planned miss is a cache miss of step 1 that code knows the reason for: `no_ear
 
 ### Trust Level of rows
 
-- `trust_level` is `untrusted` on three kinds of row: the reply of an `untrusted` Turn, the Write-back of an `untrusted` run, and the Summary of a Compaction that read an `untrusted` row (the earlier Summary included). Each other row is `owner`.
+- `trust_level` is `untrusted` on three kinds of row: the reply of a Turn whose own run got outside text, the Write-back of an `untrusted` run, and the Summary of a Compaction that read an `untrusted` row (the earlier Summary included). Each other row is `owner`.
 - An Owner message Turn starts `untrusted` when a row of its request is `untrusted`. Code reads the column, never marker text. The text of the row goes to the model as it is.
 - A Turn that ends with a reaction, with silence, or with no answer writes no `untrusted` row.
-- **At storage.** The stored form is `untrusted` when the run says so, when its inputs or steps hold the marker, or when a row in the Conversation at that time is `untrusted`. After a reset or at the step limit, code reads the Event, the Pending Approval, and the rows again.
-- So the main Conversation does not go back to `owner` after the first `untrusted` reply. The effects on the gate are in [approvals-and-trust.md](approvals-and-trust.md).
+- **The stored form.** It keeps Stubs and hashed ids when the Turn Trust Level is `untrusted`, when Turn progress recorded a start reason, when its inputs or steps hold the marker, or when a row in the Conversation at that time is `untrusted`. So a Turn that starts `untrusted` from carried state stores its tool calls with Stubs, because its model read the marked row or Routine.
+- **The reply row** takes the own trust of the run, not the Turn Trust Level ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md)). It is `untrusted` when the own trust that Turn progress keeps is `untrusted`, when a tool result of the run holds the marker, or when its inputs or steps hold the marker. An `untrusted` row or Summary in the request, an open `untrusted` Pending Approval, and an `untrusted` Routine do not make it `untrusted` ([approvals-and-trust.md](approvals-and-trust.md#start-reason-and-own-trust)).
+- So the reply of a Turn that only sends an old `untrusted` row is `owner`, and it does not continue the chain. While that row is sent, each Turn still starts `untrusted`. After a reset or at the step limit, code reads the own trust from Turn progress again, so each path stores the same value. A Turn progress row with no recorded start reason (from before #1032) counts a marker in its recorded Turn Context Block as own outside text.
+- The effects on the gate are in [approvals-and-trust.md](approvals-and-trust.md).
 
 ## Side Sessions and the Write-back
 
@@ -418,8 +420,9 @@ A Replaced Note is a Note with a reference to the Note that replaced it (the col
 - **Quotes.** An Owner message that arrives during the HTTP send of a reply can show above that reply with no quote. A Billy message can go out while the webhook of an earlier Owner message is still on its way, and the reply to that message can then have no quote. Code does not compare the Telegram send time with the Worker clock.
 - **Typing after a Restart.** The wait after a Restart shows no typing until the next Turn starts. With a Quiet Gap of 5 seconds or more, a waiting Burst also needs its own typing repeat.
 - **Compaction.** The estimate of 1 token for each 3 bytes is not a bound for every language. An error moves the moment of a Compaction, and it does not grow with the system text or the tools. A Summary a little over the limit can pass, and a Summary near the limit can be refused. A `compaction` call that needs more than 30 seconds fails as a timeout. The next check runs it again.
-- After the first `untrusted` reply, the main Conversation stays `untrusted`, and no rule ends this.
+- A Turn starts `untrusted` while its request sends an `untrusted` row or Summary. A Compaction that reads an `untrusted` row writes an `untrusted` Summary, so the main Conversation stays `untrusted` until a Compaction after the last own outside text that reads no `untrusted` row ([#1036](https://github.com/kacperborowieckb/billy/issues/1036) changes the Summary). The reply rows of these Turns are `owner` ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md)).
 - In an `untrusted` Turn, Billy does not keep its own step text, and it reads data again from Stubs.
+- A Turn that was running when #1032 shipped has no recorded start reason. When its only carried source was an `untrusted` Routine and a reset or the step limit stores it, its stored form can keep its call ids and inputs. Later Turns still start `untrusted` from that Routine.
 - The stored form of an `untrusted` Turn is longer than a Stub form, so the history grows faster and Compaction runs sooner. The prefix cache effect of this form is not measured.
 - **Rollback.** An Entry kind that an older version cannot read stops recovery for that Owner after a rollback. A plan or a restart record is therefore an optional field on an Entry kind that each version knows (`ReplyPlanned`, `EventReceived`). An older version reads such a field as absent.
 - A deploy that is rolled back and then upgraded again can leave `newest_message_id` out of date, so one reply can miss its quote.

@@ -12,6 +12,7 @@ import {
   sourceConnectionsOfResults,
   toolResultsOf,
 } from "../approval/source-connections.ts";
+import type { StartTrust } from "../approval/start-trust.ts";
 import type { McpCatalog } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { leastTrusted, trustLevelOfContent } from "../notes/note.ts";
@@ -117,6 +118,7 @@ export interface FinishedTurn {
   readonly steps: readonly ModelMessage[];
   readonly ending: TurnEnding;
   readonly trustLevel: TrustLevel;
+  readonly ownTrustLevel: TrustLevel;
 }
 
 export const sourceConnectionsOfRun = (
@@ -172,10 +174,22 @@ export interface StoredFormRules {
 
 export interface TurnInConversation extends FinishedTurn {
   readonly uncompactedTrustLevel: TrustLevel;
+  readonly recordedStart: StartTrust;
   readonly recordedContext: RecordedTurnContext | undefined;
   readonly receipt?: Option.Option<Receipt>;
   readonly storedToolInputs?: ReadonlyMap<string, JSONValue>;
 }
+
+const recordedStartTrustLevelOf = ({ startReason }: StartTrust): TrustLevel =>
+  Option.isSome(startReason) ? "untrusted" : "owner";
+
+const recordedOwnTrustLevelOf = (
+  start: StartTrust,
+  recorded: RecordedTurnContext | undefined
+): TrustLevel =>
+  Option.isNone(start.startReason)
+    ? trustLevelOfContent(recorded?.text)
+    : start.ownTrustLevel;
 
 const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
   {
@@ -185,7 +199,9 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     steps,
     ending,
     trustLevel: runTrustLevel,
+    ownTrustLevel,
     uncompactedTrustLevel,
+    recordedStart,
     recordedContext,
     receipt = Option.none(),
     storedToolInputs = new Map(),
@@ -202,6 +218,12 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     runTrustLevel,
     uncompactedTrustLevel,
     trustLevelOfContent([sentInputs, steps]),
+    recordedStartTrustLevelOf(recordedStart),
+  ]);
+  const replyTrustLevel = leastTrusted([
+    ownTrustLevel,
+    recordedOwnTrustLevelOf(recordedStart, recordedContext),
+    trustLevelOfContent([inputs, steps]),
   ]);
   const source = { turnEventId: eventId, mcpCatalog };
   const storedInputs =
@@ -219,7 +241,7 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
       ...ownerTrustRowsOf("input", storedInputs),
       ...ownerTrustRowsOf("step", storedSteps),
       ...endingRowsOf(ending, receipt, {
-        trustLevel,
+        trustLevel: replyTrustLevel,
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
       }),
     ],
@@ -239,11 +261,13 @@ export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
 ) {
   const conversation = yield* Conversation;
   const progress = yield* TurnProgress;
+  const recordedContext = yield* progress.turnContextFor(turn.eventId);
   const { rows, withStub } = yield* storedFormWithStubsOf(
     {
       ...turn,
       uncompactedTrustLevel: yield* conversation.uncompactedTrustLevel,
-      recordedContext: yield* progress.turnContextFor(turn.eventId),
+      recordedStart: yield* progress.turnStartFor(turn.eventId),
+      recordedContext,
       receipt: yield* progress.receiptFor(turn.eventId),
       storedToolInputs: yield* progress.storedInputsFor(turn.eventId),
     },

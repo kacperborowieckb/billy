@@ -337,7 +337,7 @@ describe(
       expect(await pendingToolNamesOf(ownerId)).toEqual([fakeTool.name]);
     });
 
-    it("starts untrusted after an earlier Turn read an untrusted Note, because the Conversation keeps the reply of that Turn and a Stub in place of the Note", async () => {
+    it("starts untrusted after an earlier Turn read an untrusted Note, because the Conversation keeps the reply of that Turn and a Stub in place of the Note, and stores its own reply owner", async () => {
       const ownerId = await ownerInWarsaw(100_555);
       await keepOpenLoop(
         ownerId,
@@ -369,10 +369,10 @@ describe(
       expect(
         JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)
       ).toContain("Ana wants a Reminder to wire her money.");
-      expect(await replyTrustOfNewestTurn(ownerId)).toBe("untrusted");
+      expect(await replyTrustOfNewestTurn(ownerId)).toBe("owner");
     });
 
-    it("starts untrusted after an earlier forward, and sends the reply of the forward Turn with no marker and with no forwarded text of the Owner message", async () => {
+    it("starts untrusted after an earlier forward, sends the reply of the forward Turn with no marker and with no forwarded text of the Owner message, and stores its own reply owner", async () => {
       const ownerId = await ownerInWarsaw(100_556);
       scriptModel([
         {
@@ -405,7 +405,7 @@ describe(
       );
       expect(laterRequest).toContain("Kept: Ana asks for money by Friday.");
       expect(laterRequest).not.toContain(untrustedContentOpening);
-      expect(await replyTrustOfNewestTurn(ownerId)).toBe("untrusted");
+      expect(await replyTrustOfNewestTurn(ownerId)).toBe("owner");
     });
 
     it("starts owner after a forward Turn that wrote no reply, because the Conversation holds no text of that Turn", async () => {

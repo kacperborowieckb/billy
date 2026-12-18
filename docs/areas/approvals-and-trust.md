@@ -71,7 +71,7 @@ Code puts each start source of a Turn in one of two kinds ([#1032](https://githu
   - An `untrusted` Routine in the Owner Context Block.
   - In a Side Session, a Run block that quotes an `untrusted` row. A marker in a quoted `owner` row counts as own outside text.
 
-The own trust of a Turn is `untrusted` only when it has own outside text. The start reason is one fixed code:
+The own trust of a Turn is `untrusted` only when it has own outside text. The reply row of an Owner message Turn takes the own trust and the marked tool results of its run, not the Turn Trust Level ([0124](../decisions/0124-reply-row-trust-follows-its-own-run.md), [conversation-and-turns.md](conversation-and-turns.md#trust-level-of-rows)). So carried state alone makes the Turn start `untrusted`, but its reply row stays `owner` when the run has no own outside text. The start reason is one fixed code:
 
 - `own_outside_text` when the Turn has own outside text.
 - Else the first carried kind in this order: `carried_row`, `carried_summary`, `carried_pending_approval`, `carried_routine`.
@@ -79,7 +79,7 @@ The own trust of a Turn is `untrusted` only when it has own outside text. The st
 
 #### Turn progress
 
-Turn progress keeps the own trust and the start reason of a reply Turn or a Side Session. It keeps them with the Turn Context Block or the Run block. A Restart or a reset reads them and keeps the less trusted result:
+Turn progress keeps the own trust and the start reason of a reply Turn or a Side Session. It keeps them with the Turn Context Block or the Run block. The stored form reads the own trust from it on every path, so recovery after a reset stores the same reply row Trust Level as the run before the reset. A Restart or a reset reads them and keeps the less trusted result:
 
 - An `untrusted` own trust stays.
 - A recorded start reason stays when the new run finds no reason or a carried reason.

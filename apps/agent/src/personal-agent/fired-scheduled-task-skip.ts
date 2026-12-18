@@ -73,6 +73,7 @@ const finishSkippedScheduledTask = Effect.fnUntraced(
       steps: [],
       ending: replied(text),
       trustLevel: "owner",
+      ownTrustLevel: "owner",
     });
     yield* inbox.markDone([event]);
   }

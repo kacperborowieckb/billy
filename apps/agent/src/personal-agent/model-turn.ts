@@ -123,8 +123,11 @@ export const runModelTurn = <Failure, Requirements>({
     const trustSource = { ...kind, ...preparation, ...sessionRequest, ...turn };
     const trust = turnTrustGiven(trustSource, earlier);
     const start = turnStartGiven(trustSource);
-    yield* progress.keepTurnStart(eventId, start);
-    const finished = turnCommitOf(session, turn, trust);
+    const keptStart = yield* progress.keepTurnStart(eventId, start);
+    const finished = turnCommitOf(session, turn, {
+      trust,
+      start: keptStart,
+    });
     const callReview = yield* turnReviewOf(eventId, behavior);
     const valueSourceLog = makeValueSourceLog();
     const ranWithoutTap = yield* untappedCallRecorder(ownerId, eventId);

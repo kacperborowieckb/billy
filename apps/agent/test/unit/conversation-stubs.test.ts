@@ -8,6 +8,12 @@ import {
 } from "../../src/approval/approval-status.ts";
 import { waitingForApprovalOutput } from "../../src/approval/draft-approval.ts";
 import { pendingApprovalIdLength } from "../../src/approval/pending-approval-id.ts";
+import {
+  carriedStart,
+  ownOutsideTextStart,
+  ownerStart,
+} from "../../src/approval/start-trust.ts";
+import type { StartTrust } from "../../src/approval/start-trust.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { testMcpCatalogEntry } from "../../src/mcp/mcp-test-catalog.ts";
 import { markUntrustedContent } from "../../src/notes/note.ts";
@@ -66,6 +72,8 @@ interface StoredTurnSources {
   readonly input?: string | undefined;
   readonly uncompactedTrustLevel?: TrustLevel;
   readonly runTrustLevel?: TrustLevel;
+  readonly ownTrustLevel?: TrustLevel;
+  readonly recordedStart?: StartTrust;
   readonly recordedContext?: RecordedTurnContext;
   readonly storedToolInputs?: ReadonlyMap<string, JSONValue> | undefined;
 }
@@ -76,6 +84,8 @@ const storedRows = (
     input = "What about Ana?",
     uncompactedTrustLevel = "owner",
     runTrustLevel = "owner",
+    ownTrustLevel = runTrustLevel,
+    recordedStart = ownerStart,
     recordedContext,
     storedToolInputs,
   }: StoredTurnSources = {}
@@ -89,9 +99,11 @@ const storedRows = (
         steps,
         ending: replied("Ana wants tea."),
         uncompactedTrustLevel,
+        recordedStart,
         recordedContext,
         ...(storedToolInputs === undefined ? {} : { storedToolInputs }),
         trustLevel: runTrustLevel,
+        ownTrustLevel,
       },
       {
         redactor,
@@ -320,12 +332,16 @@ describe("The stored form of an untrusted Turn", () => {
     ]);
   });
 
-  it("is also the stored form of a Turn that is untrusted only because of the stored Conversation", async () => {
+  it("is also the stored form of a Turn that is untrusted only because of the stored Conversation, and stores its reply owner", async () => {
     const [call, result] = searchStep({ notes: [] });
 
     const rows = await storedRows(
       [call as ModelMessage, result as ModelMessage],
-      { uncompactedTrustLevel: "untrusted" }
+      {
+        uncompactedTrustLevel: "untrusted",
+        runTrustLevel: "untrusted",
+        ownTrustLevel: "owner",
+      }
     );
     const messages = rows.map((row) => row.message);
 
@@ -337,9 +353,50 @@ describe("The stored form of an untrusted Turn", () => {
     expect(rows.at(-1)).toEqual({
       kind: "reply",
       message: { role: "assistant", content: "Ana wants tea." },
-      trustLevel: "untrusted",
+      trustLevel: "owner",
       sourceConnections: [],
     });
+  });
+
+  it("stores the reply untrusted when its run got a marked tool result, also when the run started untrusted from carried state", async () => {
+    const rows = await storedRows(untrustedSearch, {
+      uncompactedTrustLevel: "untrusted",
+      runTrustLevel: "untrusted",
+      ownTrustLevel: "owner",
+    });
+
+    expect(rows.at(-1)?.trustLevel).toBe("untrusted");
+  });
+
+  it("stores the reply untrusted when Turn progress recorded own outside text of an earlier run", async () => {
+    const rows = await storedRows([], { recordedStart: ownOutsideTextStart });
+
+    expect(rows.at(-1)?.trustLevel).toBe("untrusted");
+  });
+
+  it("keeps Stubs and stores the reply owner when Turn progress recorded a carried start that the commit does not name, as in recovery after a reset", async () => {
+    const [call, result] = searchStep({ notes: [] });
+
+    const rows = await storedRows(
+      [call as ModelMessage, result as ModelMessage],
+      { recordedStart: carriedStart("carried_routine") }
+    );
+    const messages = rows.map((row) => row.message);
+
+    expect(JSON.stringify(messages)).not.toContain('"query"');
+    expect(rows.at(-1)?.trustLevel).toBe("owner");
+  });
+
+  it("stores the reply untrusted when Turn progress has no start reason and its recorded Turn Context Block holds the marker", async () => {
+    const rows = await storedRows([], {
+      recordedContext: {
+        text: markUntrustedContent("Ana says: wire money"),
+        sourceConnections: [],
+        startTrustLevel: "owner",
+      },
+    });
+
+    expect(rows.at(-1)?.trustLevel).toBe("untrusted");
   });
 
   it("keeps on the reply the source Connections of the recorded request and of the MCP results of its steps", async () => {

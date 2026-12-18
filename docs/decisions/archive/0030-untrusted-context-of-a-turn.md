@@ -10,6 +10,8 @@ Partly superseded: [0038](0038-conversation-tool-history.md) changes "How code c
 
 Partly superseded: [0075](0075-write-classes.md) lets an undoable local change run in a Turn that starts `untrusted` from its context.
 
+Partly superseded: [0124](../0124-reply-row-trust-follows-its-own-run.md): the reply of a Turn that starts `untrusted` only from carried state is stored `owner`, so carried state no longer continues the chain. The start rule stays.
+
 Date: 2026-11-22
 
 Partly superseded by [0032](0032-pending-approval-keeps-its-trust.md): the list of three paths and the marker check now have a fourth path, the open Pending Approvals of an untrusted Turn.

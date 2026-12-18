@@ -1,0 +1,47 @@
+# 0124: A reply row is `untrusted` only for the outside text of its own run
+
+Status: accepted
+
+Date: 2026-12-18
+
+Issue [#1034](https://github.com/kacperborowieckb/billy/issues/1034), part B of spec [#1031](https://github.com/kacperborowieckb/billy/issues/1031). The repository owner approved the spec on 2026-12-18. Terms follow [CONTEXT.md](../../CONTEXT.md). The current rules are in [Conversation and Turns](../areas/conversation-and-turns.md#trust-level-of-rows) and [Approvals and trust](../areas/approvals-and-trust.md#trust-level-of-a-turn).
+
+It supersedes these rules. All other rules of the named records stay in force.
+
+- [0030](archive/0030-untrusted-context-of-a-turn.md), as [0038](archive/0038-conversation-tool-history.md) changed it: a reply of a Turn that starts `untrusted` from the stored Conversation is stored `untrusted`, so the next Turn starts `untrusted` from it. Carried state no longer continues the chain.
+- The rule of the Conversation and Turns area doc that the reply row takes the Trust Level of the stored Conversation at storage time.
+
+It keeps the start rule of 0030: a Turn whose request sends an `untrusted` row starts `untrusted`.
+
+## Decision
+
+1. **Two facts for each Turn.** The Turn Trust Level stays the result of own outside text and carried state ([#1032](https://github.com/kacperborowieckb/billy/issues/1032)). Every rule that reads it does not change: the destination rule, the stored form with Stubs and hashed ids, and the Trust Level of a Pending Approval.
+2. **The reply row takes the own trust.** The reply row of an Owner message Turn is `untrusted` only when its own run got outside text: an own start source, a marked tool result, or the marker in its inputs or steps. An `untrusted` row or Summary in the request, an open `untrusted` Pending Approval, and an `untrusted` Routine do not make the reply row `untrusted`.
+3. **Every path stores the same value.** Turn progress keeps the own trust of the run. The stored form reads it on each path: a sent Turn, a silent Turn, a failed model call, a failed send, the step limit, and recovery after a reset.
+4. **The stored form keeps its shape.** A Turn that starts `untrusted` from carried state still stores its inputs and steps with Stubs, because its model read the marked row or Routine. Recovery and the step limit read the recorded start reason for this.
+5. **Source Connections do not change.** A reply row keeps the Source Connections of its request and of the results of its steps.
+
+## Why
+
+The rule of 0030 is correct while outside text is in the request: the model cannot ignore text that it can see. So a Turn that sends an `untrusted` row still starts `untrusted`. But its reply is Billy's own words for a request of the Owner. When that reply is stored `untrusted`, the next Turn starts `untrusted` from it, and so on. In production, one `find_mcp_tools` result on 2026-11-28 kept 512 later reply Turns `untrusted` (#1031).
+
+## Accepted risk
+
+A reply in Turn n+1 can repeat an instruction from an `untrusted` row of Turn n and be stored `owner`.
+
+- While row n is sent, each Turn still starts `untrusted`, so the gate and the destination rule apply.
+- The repeated text is Billy's own words. The value source rule of [0102](0102-gate-decides-by-value-source.md) still asks for each change whose values are not in the Owner words.
+- After a Compaction, row n is gone. Part C of #1031 ([#1036](https://github.com/kacperborowieckb/billy/issues/1036)) makes the Summary hold no text from it.
+
+## Consequences
+
+- The reply rows stop the chain at once: a Turn with no own outside text stores an `owner` reply.
+- The Turn Trust Level still reads carried state. Until part C ships, a Compaction that reads an `untrusted` row writes an `untrusted` Summary, so later Turns still start `untrusted` from that Summary (`carried_summary`), but they store `owner` replies.
+- A Turn progress row from before the start reason existed has no recorded reason. Recovery then counts a marker in its recorded Turn Context Block as own outside text, the stricter result.
+- A Write-back still takes the Trust Level of its run. [#1035](https://github.com/kacperborowieckb/billy/issues/1035) moves it to the same rule.
+- Rows stored before this change keep their level.
+
+## Revisit if
+
+- A Trace shows a change that ran with no card from text that only an `untrusted` row held.
+- A rule for each Turn only, which does not read carried state, is decided (option D of #1031).

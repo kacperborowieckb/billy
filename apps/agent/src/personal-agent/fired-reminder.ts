@@ -198,6 +198,7 @@ export const deliverReminder = Effect.fnUntraced(function* deliverReminder({
     steps: [],
     ending: replied(text),
     trustLevel: "owner",
+    ownTrustLevel: "owner",
   });
   yield* inbox.markDone([event]);
 });

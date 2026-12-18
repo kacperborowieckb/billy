@@ -61,6 +61,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     steps: earlier,
     ending: unanswered,
     trustLevel: kind.trustLevel,
+    ownTrustLevel: kind.trustLevel,
   });
   const failure: TurnFailure = {
     kind: "step_limit",

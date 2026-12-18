@@ -65,6 +65,7 @@ const recordConversation = Effect.fnUntraced(function* recordConversation(
     steps: yield* progress.completedFor(event.eventId),
     ending: endingOf(state),
     trustLevel,
+    ownTrustLevel: trustLevel,
   });
 });
 
