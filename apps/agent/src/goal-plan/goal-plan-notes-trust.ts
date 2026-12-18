@@ -4,40 +4,44 @@ import {
 } from "../approval/saved-value-trust.ts";
 import type { SavingRun } from "../approval/saved-value-trust.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { PlanNotesSchema } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 
-type PlanTextKey = "goal" | keyof PlanNotes;
+type PlanText = Partial<Pick<GoalPlanContent, "goal" | keyof PlanNotes>>;
 
-type PlanText = Partial<Pick<GoalPlanContent, PlanTextKey>>;
+const planNoteKeys = [
+  "why",
+  "doneWhen",
+  "nextStep",
+  "billyCan",
+] as const satisfies readonly (keyof PlanNotes)[];
 
-const planNoteKeys = Object.keys(
-  PlanNotesSchema.fields
-) as readonly (keyof PlanNotes)[];
+const notesOf = (content: PlanText) => planNoteKeys.map((key) => content[key]);
 
-const planTextKeys: readonly PlanTextKey[] = ["goal", ...planNoteKeys];
+const savedTextsOf = (texts: readonly (string | undefined)[]) =>
+  texts.flatMap((text) => (text === undefined ? [] : [savedText(text)]));
 
-const writtenOf = (content: PlanText, keys: readonly PlanTextKey[]) =>
-  keys.flatMap((key) => {
-    const text = content[key];
-    return text === undefined ? [] : [savedText(text)];
-  });
+const trustOfTexts = (texts: readonly (string | undefined)[], run: SavingRun) =>
+  trustLevelOfSavedValues(savedTextsOf(texts), run);
 
 export const writesPlanText = (content: PlanText) =>
-  writtenOf(content, planTextKeys).length > 0;
+  savedTextsOf([content.goal, ...notesOf(content)]).length > 0;
 
 export const trustOfNewPlan = (
   { goal, notes }: { readonly goal: string; readonly notes: PlanNotes },
   run: SavingRun
-) => trustLevelOfSavedValues(writtenOf({ goal, ...notes }, planTextKeys), run);
+) => trustOfTexts([goal, ...notesOf(notes)], run);
 
 export const notesTrustAfterChange = (
-  { notesTrustLevel }: Pick<GoalPlan, "notesTrustLevel">,
+  plan: Pick<GoalPlan, "goal" | "notesTrustLevel">,
   content: PlanText,
   run: SavingRun
 ): TrustLevel => {
-  const level = trustLevelOfSavedValues(writtenOf(content, planTextKeys), run);
-  const replacesEveryNote =
-    writtenOf(content, planNoteKeys).length === planNoteKeys.length;
-  return level === "owner" && !replacesEveryNote ? notesTrustLevel : level;
+  const notes = notesOf(content);
+  if (trustOfTexts([content.goal, ...notes], run) === "untrusted") {
+    return "untrusted";
+  }
+  const replacesEveryNote = notes.every((note) => note !== undefined);
+  return replacesEveryNote
+    ? trustOfTexts([content.goal ?? plan.goal, ...notes], run)
+    : plan.notesTrustLevel;
 };

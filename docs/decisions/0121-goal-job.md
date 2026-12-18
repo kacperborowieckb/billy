@@ -30,7 +30,7 @@ A Goal Job is a Background Job that Billy starts for an active Goal Plan, with n
 - The start needs no words and no tap, because the job only reads public pages and writes text in Billy.
 - **The job has three tools**: `search_web`, `read_page`, and `finish_goal_job`. Code refuses each other call, with no Approval card. The job cannot read the Notes, the Profile, the Files, or a Connection.
 - **Outside text starts nothing.** The choice of the goal sees only records with the Trust Level `owner`. A plan with notes from outside text gets no job (chosen in this record). The job itself changes no plan text.
-  - Note (2026-12-18, [#1025](https://github.com/kacperborowieckb/billy/issues/1025)): this rule did not change, but the Trust Level of the notes now follows the value source of the notes, not only the Trust Level of the Turn. Notes in the Owner words are `owner` also in an `untrusted` Turn ([Goals](../areas/goals.md#the-plan)).
+  - Note (2026-12-18, [#1025](https://github.com/kacperborowieckb/billy/issues/1025)): this rule did not change. The notes Trust Level now follows the value source of the goal and the notes. A goal and notes in the Owner words are `owner` also in an `untrusted` Turn ([Goals](../areas/goals.md#the-plan)).
 - A tap on its result that changes something outside shows the exact change on an Approval card first.
 
 ### 3. What leaves Billy

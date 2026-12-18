@@ -482,6 +482,28 @@ const approvedAfterSearch = async (
   await briefEnds(ownerId);
 };
 
+const everyNoteWords = `For ${marathon}: ${ownNoteWords}`;
+
+const ownerWithUntrustedPlan = async (userId: number) => {
+  const ownerId = await ownerWithBrief(userId);
+  await says(userId, `I want to ${marathon}`, [
+    searchCall,
+    startCall(marathon),
+    { say: "Nice goal." },
+  ]);
+  expect(await notesTrustOf(ownerId)).toBe("untrusted");
+  const { goalPlanId } = await onlyPlanOf(ownerId);
+  const changes = (words: string, input: Record<string, unknown>) =>
+    says(userId, words, [
+      {
+        callTool: goalPlanToolName,
+        input: { op: "change", goalPlanId, ownerSaid: words, ...input },
+      },
+      { say: "Ok." },
+    ]);
+  return { ownerId, changes };
+};
+
 describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
   it("after an Approval comes from the Owner words of the question Turn", async () => {
     const owner = { userId: 961_101, ownerId: await ownerWithBrief(961_101) };
@@ -495,38 +517,31 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
     expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
 
     const { goalPlanId } = await onlyPlanOf(owner.ownerId);
-    const everyNoteWords = `Make the plan: ${ownNoteWords}`;
+    const notesOnlyWords = `Make the plan: ${ownNoteWords}`;
+    await approvedAfterSearch(owner, notesOnlyWords, {
+      op: "change",
+      goalPlanId,
+      ownerSaid: notesOnlyWords,
+      ...ownNotes,
+    });
+    expect(await notesTrustOf(owner.ownerId)).toBe("untrusted");
+
     await approvedAfterSearch(owner, everyNoteWords, {
       op: "change",
       goalPlanId,
-      ownerSaid: everyNoteWords,
+      ownerSaid: "Please update the plan",
       ...ownNotes,
     });
     expect(await notesTrustOf(owner.ownerId)).toBe("owner");
   });
 
-  it("becomes owner only by a change in the Owner words of every note, and a change of help keeps it", async () => {
+  it("becomes owner only by a change of the goal and every note in the Owner words, and an undo puts it back", async () => {
     const userId = 961_103;
-    const ownerId = await ownerWithBrief(userId);
-    await says(userId, `I want to ${marathon}`, [
-      searchCall,
-      startCall(marathon),
-      { say: "Nice goal." },
-    ]);
-    expect(await notesTrustOf(ownerId)).toBe("untrusted");
-    const { goalPlanId } = await onlyPlanOf(ownerId);
-    const changes = (words: string, input: Record<string, unknown>) =>
-      says(userId, words, [
-        {
-          callTool: goalPlanToolName,
-          input: { op: "change", goalPlanId, ownerSaid: words, ...input },
-        },
-        { say: "Ok." },
-      ]);
-    const nextStepWords = `For ${marathon}, the next step is ${ownNotes.nextStep}`;
-    const everyNoteWords = `For ${marathon}: ${ownNoteWords}`;
+    const { ownerId, changes } = await ownerWithUntrustedPlan(userId);
 
-    await changes(nextStepWords, { nextStep: ownNotes.nextStep });
+    await changes(`For ${marathon}, the next step is ${ownNotes.nextStep}`, {
+      nextStep: ownNotes.nextStep,
+    });
     expect(await onlyPlanOf(ownerId)).toMatchObject({
       nextStep: ownNotes.nextStep,
       notesTrustLevel: "untrusted",
@@ -537,8 +552,12 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
 
     await taps(userId, ownerId, "Undo");
     expect(await notesTrustOf(ownerId)).toBe("untrusted");
+  });
 
+  it("is kept by a change of help, and one note in other words makes it untrusted", async () => {
+    const { ownerId, changes } = await ownerWithUntrustedPlan(961_104);
     await changes(everyNoteWords, ownNotes);
+
     await changes("Stop researching this", { stopHelp: ["research"] });
     expect(await notesTrustOf(ownerId)).toBe("owner");
 
