@@ -62,6 +62,36 @@ describe("A logged value in the Owner's words", () => {
     expect(found(values, words)).toBe(false);
   });
 
+  it("reads a number with no unit word as the unit of its field", () => {
+    const freeUnitFields: readonly TrackerField[] = [
+      { key: "amount", type: "number", unit: "" },
+    ];
+    const outsideUnit = { amount: { amount: 5, unit: "sentinelunits" } };
+    expect(valuesFoundInWords(freeUnitFields, outsideUnit, "log 5")).toBe(
+      false
+    );
+    expect(
+      valuesFoundInWords(freeUnitFields, outsideUnit, "log 5 sentinelunits")
+    ).toBe(true);
+    expect(
+      valuesFoundInWords(
+        freeUnitFields,
+        { amount: { amount: 5, unit: "" } },
+        "log 5"
+      )
+    ).toBe(true);
+    expect(
+      valuesFoundInWords(
+        runFields,
+        { distance: { amount: 5, unit: " km " } },
+        "ran 5"
+      )
+    ).toBe(true);
+    const inMiles = { distance: { amount: 5, unit: "mi" } };
+    expect(valuesFoundInWords(runFields, inMiles, "log 5")).toBe(false);
+    expect(valuesFoundInWords(runFields, inMiles, "ran 5 miles")).toBe(true);
+  });
+
   it("finds done in a done word, or in another value of the entry that the words hold", () => {
     expect(valuesFoundInWords(runFields, { done: true }, "did gym today")).toBe(
       true

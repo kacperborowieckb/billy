@@ -1,5 +1,5 @@
 import {
-  savedText,
+  savedTexts,
   trustLevelOfSavedValues,
 } from "../approval/saved-value-trust.ts";
 import type { SavingRun } from "../approval/saved-value-trust.ts";
@@ -22,14 +22,11 @@ const planNoteKeys = [
 
 const notesOf = (content: PlanText) => planNoteKeys.map((key) => content[key]);
 
-const savedTextsOf = (texts: readonly (string | undefined)[]) =>
-  texts.flatMap((text) => (text === undefined ? [] : [savedText(text)]));
-
 const trustOfTexts = (texts: readonly (string | undefined)[], run: SavingRun) =>
-  trustLevelOfSavedValues(savedTextsOf(texts), run);
+  trustLevelOfSavedValues(savedTexts(texts), run);
 
 export const writesPlanText = (content: PlanText) =>
-  savedTextsOf([content.goal, ...notesOf(content)]).length > 0;
+  savedTexts([content.goal, ...notesOf(content)]).length > 0;
 
 export const trustOfNewPlan = (
   { goal, notes }: { readonly goal: string; readonly notes: PlanNotes },

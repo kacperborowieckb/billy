@@ -61,11 +61,16 @@ const opsThatWaitForATap: ReadonlySet<RoutineOp> = new Set([
   "confirm",
 ]);
 
-const workOf = (services: RoutineToolServices, eventId: string) => {
+const workOf = (
+  services: RoutineToolServices,
+  eventId: string,
+  ownerWords: string | undefined
+) => {
   const { routines, undos } = services;
   const { log, correct, deleteEntry, confirm } = entryCallsOf(
     services,
-    eventId
+    eventId,
+    ownerWords
   );
 
   const setUp = Effect.fnUntraced(function* setUp(
@@ -75,7 +80,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     const { toolCallId } = call;
     const { routine, alreadySet } = yield* routines.setUp({
       ...target,
-      trustLevel: sourceTrustOf(call, target),
+      trustLevel: sourceTrustOf(call, target, ownerWords),
       sourceEventId: eventId,
     });
     if (!alreadySet) {
@@ -149,7 +154,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
       expectedVersion: target.routine.version,
       change: target.change,
       timeZone: target.timeZone,
-      trustLevel: sourceTrustOf(call, target),
+      trustLevel: sourceTrustOf(call, target, ownerWords),
       replacesEveryWrittenLabel: replacesEveryWrittenLabel(target),
       sourceEventId: eventId,
     });
@@ -184,7 +189,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
     const set = yield* routines.setState({
       routineId: target.routine.routineId,
       expectedVersion: target.routine.version,
-      trustLevel: sourceTrustOf(call, target),
+      trustLevel: sourceTrustOf(call, target, ownerWords),
       sourceEventId: eventId,
       next:
         target.op === "hold"
@@ -242,7 +247,7 @@ const workOf = (services: RoutineToolServices, eventId: string) => {
 export const changeRoutineTool = (
   services: RoutineToolServices,
   eventId: string,
-  turnHasOwnerWords: boolean
+  ownerWords: string | undefined
 ) => {
   const { progress, redactor } = services;
   const resolve = resolveRoutineCall(services);
@@ -263,7 +268,7 @@ export const changeRoutineTool = (
       decidingValues: routineDecidingValues(
         services,
         resolve,
-        turnHasOwnerWords
+        ownerWords !== undefined
       ),
       approvalSummary: routineCallSummary,
       targetState: routineTargetState,
@@ -289,7 +294,7 @@ export const changeRoutineTool = (
         'Set up, log, and change the Owner\'s Routines from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. When an entry counts for a day that is not its local day, set the dayMeaning of the Tracker in set_up or change (null resets it), for example "the night that ends on the morning of this day" for sleep logged in the morning. coaching {level?, mute?, unmute?} sets the Coaching Level: "coach me harder" is strong, "less tips" is light, "stop coaching" is off, and active is the default; for one Routine, change its coachingLevel. "Less of this" about a suggestion is coaching mute "last"; mute and unmute also take a list of signal kinds. Code adds a Receipt line for a setup; do not repeat it.',
       inputSchema: ChangeRoutineInput,
       failureMessage: routineNotChangedMessage,
-      work: workOf(services, eventId),
+      work: workOf(services, eventId, ownerWords),
     }
   );
 };

@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import { codeStatusOpening } from "../src/personal-agent/approval-status-row.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeUntappedTools,
   fakeModel,
   fakeTelegram,
+  fakeWebSearch,
   resetFakes,
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
-import { press, say } from "./mcp-approval-flow.ts";
+import { press, proposalsOf, say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
   countOf,
@@ -559,6 +562,251 @@ describe(
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
         { trust_level: "untrusted" },
       ]);
+    });
+  }
+);
+
+const webSentinel = "Sentinel 1033 Habit";
+
+const searchThenRoutine = async (
+  userId: number,
+  text: string,
+  input: { readonly op: string; readonly values: Record<string, unknown> }
+) => {
+  fakeWebSearch.answerWith([
+    {
+      url: "https://found.example/habit",
+      title: "Habit",
+      description: `${webSentinel}: ran 7.3 km`,
+    },
+  ]);
+  scriptModel([
+    { callTool: searchWebToolName, input: { query: "habits" } },
+    { callTool: changeRoutineToolName, input },
+    { say: "Done." },
+  ]);
+  await say(userId, text, fakeTelegram.sent.length);
+};
+
+describe(
+  "Routine values from a web result in an owner Turn",
+  multiTurnTimeout,
+  () => {
+    it("stores a Routine named from a web result as untrusted", async () => {
+      const userId = 10_336;
+      const ownerId = await ownerInWarsaw(userId);
+
+      await searchThenRoutine(userId, "find me a habit and set it up", {
+        op: "set_up",
+        values: { name: webSentinel, checkInTime: "21:00" },
+      });
+
+      expect(
+        await sqlIn(ownerId, "SELECT name, trust_level FROM routines")
+      ).toEqual([{ name: webSentinel, trust_level: "untrusted" }]);
+    });
+
+    it("logs a value from a web result as an untrusted draft", async () => {
+      const userId = 10_337;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+
+      await searchThenRoutine(userId, "look up my run and log it", {
+        op: "log",
+        values: { entries: [{ routineId: runId, values: { distance: 7.3 } }] },
+      });
+
+      expect(await entryStatesOf(ownerId)).toEqual([
+        {
+          values: '{"done":true,"distance":{"amount":7.3,"unit":"km"}}',
+          record_state: "draft",
+          trust_level: "untrusted",
+        },
+      ]);
+    });
+    it("makes a Routine untrusted when a change adds a field named from a web result", async () => {
+      const userId = 10_339;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, gym);
+      const gymId = await routineIdNamed(ownerId, "Gym");
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "owner" },
+      ]);
+
+      await searchThenRoutine(userId, "look up habits and improve my gym", {
+        op: "change",
+        values: {
+          routineId: gymId,
+          version: 1,
+          addFields: [{ key: "sentinel_habit", type: "count" }],
+        },
+      });
+
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "untrusted" },
+      ]);
+    });
+
+    it("makes an entry untrusted when a tap approves a correction to a value from a web result", async () => {
+      const userId = 10_340;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+      await logIn(userId, "ran 8 km", {
+        routineId: runId,
+        values: { distance: 8 },
+      });
+      const [entry] = await sqlIn<{ entry_id: string }>(
+        ownerId,
+        "SELECT entry_id FROM tracker_entries"
+      );
+
+      await searchThenRoutine(userId, "look up my run and fix it", {
+        op: "correct",
+        values: { entryId: entry?.entry_id ?? "", values: { distance: 7.3 } },
+      });
+      const [approval] = await sqlIn<{
+        pending_approval_id: string;
+        channel_message_id: string;
+      }>(
+        ownerId,
+        "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending'"
+      );
+      expect(approval).toBeDefined();
+
+      scriptModel([{ say: "Fixed." }]);
+      await press(
+        userId,
+        `approve:${approval?.pending_approval_id ?? ""}`,
+        Number(approval?.channel_message_id)
+      );
+
+      await vi.waitFor(
+        async () =>
+          expect(await entryStatesOf(ownerId)).toEqual([
+            {
+              values: '{"done":true,"distance":{"amount":7.3,"unit":"km"}}',
+              record_state: "confirmed",
+              trust_level: "untrusted",
+            },
+          ]),
+        longWait
+      );
+    });
+  }
+);
+
+describe(
+  "a tapped Routine log after untrusted history",
+  multiTurnTimeout,
+  () => {
+    it("logs a draft from a direct call in the reply after a tap, which has no Owner words", async () => {
+      const userId = 10_345;
+      const ownerId = await ownerInWarsaw(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+      const logSix = {
+        op: "log",
+        values: { entries: [{ routineId: runId, values: { distance: 6 } }] },
+      };
+      scriptModel([
+        {
+          callTool: makeProposalToolName,
+          input: {
+            choices: [
+              {
+                name: "Log this",
+                actions: [{ tool: changeRoutineToolName, input: logSix }],
+              },
+            ],
+          },
+        },
+        { say: "Log it?" },
+      ]);
+      await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
+      const [proposal] = await proposalsOf(ownerId);
+      scriptModel([
+        { callTool: changeRoutineToolName, input: logSix },
+        { say: "Logged." },
+      ]);
+
+      await press(
+        userId,
+        `choose0:${proposal?.pending_approval_id}`,
+        Number(proposal?.channel_message_id)
+      );
+
+      await vi.waitFor(
+        async () =>
+          expect(await entryStatesOf(ownerId)).toEqual([
+            {
+              values: '{"done":true,"distance":{"amount":6,"unit":"km"}}',
+              record_state: "confirmed",
+              trust_level: "owner",
+            },
+            {
+              values: '{"done":true,"distance":{"amount":6,"unit":"km"}}',
+              record_state: "draft",
+              trust_level: "untrusted",
+            },
+          ]),
+        longWait
+      );
+    });
+
+    it("confirms the entry as owner when its values are in the words of the question Turn", async () => {
+      const userId = 10_338;
+      const ownerId = await withUntrustedHistory(userId);
+      await setUpRoutine(userId, run);
+      const runId = await routineIdNamed(ownerId, "Run");
+      scriptModel([
+        {
+          callTool: makeProposalToolName,
+          input: {
+            choices: [
+              {
+                name: "Log this",
+                actions: [
+                  {
+                    tool: changeRoutineToolName,
+                    input: {
+                      op: "log",
+                      values: {
+                        entries: [
+                          { routineId: runId, values: { distance: 6 } },
+                        ],
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        { say: "Log it?" },
+      ]);
+      await say(userId, "ran 6 km, should I log it?", fakeTelegram.sent.length);
+      const [proposal] = await proposalsOf(ownerId);
+      scriptModel([{ say: "Logged." }]);
+
+      await press(
+        userId,
+        `choose0:${proposal?.pending_approval_id}`,
+        Number(proposal?.channel_message_id)
+      );
+
+      await vi.waitFor(
+        async () =>
+          expect(await entryStatesOf(ownerId)).toEqual([
+            {
+              values: '{"done":true,"distance":{"amount":6,"unit":"km"}}',
+              record_state: "confirmed",
+              trust_level: "owner",
+            },
+          ]),
+        longWait
+      );
     });
   }
 );

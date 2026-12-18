@@ -1,5 +1,6 @@
 import type { Option } from "effect";
 
+import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { captureNoteTool, captureNoteToolName } from "./capture-note-tool.ts";
 import {
@@ -24,7 +25,11 @@ export const noteToolsFor = (
   eventId: string
 ) => ({
   [captureNoteToolName]: captureNoteTool(services, burst, eventId),
-  [updateNoteToolName]: updateNoteTool(services, eventId),
+  [updateNoteToolName]: updateNoteTool(
+    services,
+    ownerWordsOfTurn(burst),
+    eventId
+  ),
   [closeOpenLoopToolName]: closeOpenLoopTool(services, eventId),
   [searchNotesToolName]: searchNotesTool(services, eventId),
   [listLinkedNotesToolName]: listLinkedNotesTool(services, eventId),

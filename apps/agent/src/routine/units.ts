@@ -27,6 +27,9 @@ export const durationUnit = "min";
 
 const unitKeyOf = (unit: string) => unit.trim().toLowerCase();
 
+export const isSameUnit = (first: string, second: string) =>
+  unitKeyOf(first) === unitKeyOf(second);
+
 const scaleOf = (unit: string) =>
   Option.fromNullishOr(unitScales[unitKeyOf(unit)]);
 

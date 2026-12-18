@@ -6,10 +6,17 @@ import {
   targetArguments,
   textArgument,
 } from "../approval/deciding-values.ts";
+import {
+  savedTexts,
+  savingRunOfCall,
+  trustLevelOfSavedValues,
+} from "../approval/saved-value-trust.ts";
+import type { SavingRun } from "../approval/saved-value-trust.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import {
   noteSourceOfBurst,
   ownerWordsOfBurst,
+  ownerWordsOfTurn,
   trustLevelOfBurst,
 } from "../personal-agent/burst.ts";
 import type { Burst, BurstNoteSource } from "../personal-agent/burst.ts";
@@ -22,6 +29,7 @@ import { noteRecordsOf } from "./note-records.ts";
 import { noteText, openLoopText } from "./note-summary.ts";
 import { noteToolFailureMessage } from "./note-tool-failure-message.ts";
 import type { NoteToolServices } from "./note-tool-services.ts";
+import { leastTrusted } from "./note.ts";
 import type { NoteSource } from "./note.ts";
 import { isStillKeptAs } from "./notes.ts";
 import {
@@ -152,6 +160,25 @@ const recordedTextOf = (
     },
   });
 
+const savedSourceOf = (
+  source: NoteSource,
+  saved: {
+    readonly text: string;
+    readonly url: string | undefined;
+    readonly openLoopKind: string | undefined;
+  },
+  run: SavingRun
+): NoteSource => ({
+  ...source,
+  trustLevel: leastTrusted([
+    source.trustLevel,
+    trustLevelOfSavedValues(
+      savedTexts([saved.text, saved.url, saved.openLoopKind]),
+      run
+    ),
+  ]),
+});
+
 const keepsOnlyTheSentMessage = (
   burst: Option.Option<Burst>,
   { linkedNoteIds = [] }: typeof CaptureNoteInput.Type
@@ -236,8 +263,9 @@ export const captureNoteTool = (
       },
       work: Effect.fnUntraced(function* captureNoteEffect(
         { text, url, source, linkedNoteIds, openLoopRequest },
-        { markedUntrusted, ownerApproval, toolCallId }
+        call
       ) {
+        const { ownerApproval, toolCallId } = call;
         const request = {
           text,
           url,
@@ -246,9 +274,11 @@ export const captureNoteTool = (
         };
         const capture = yield* notes.capture({
           ...request,
-          source: markedUntrusted
-            ? { ...source, trustLevel: "untrusted" }
-            : source,
+          source: savedSourceOf(
+            source,
+            { text, url, openLoopKind: openLoopRequest?.kind },
+            savingRunOfCall(call, ownerWordsOfTurn(burst))
+          ),
         });
         const { note, alreadyKept, linkedNoteIds: linked } = capture;
         if (

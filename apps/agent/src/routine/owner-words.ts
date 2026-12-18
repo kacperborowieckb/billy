@@ -6,8 +6,8 @@ import type {
   StoredValue,
   TrackerField,
 } from "./tracker-fields.ts";
-import { doneFieldKey, fieldValueOf } from "./tracker-fields.ts";
-import { convertedAmount } from "./units.ts";
+import { doneFieldKey, fieldUnitOf, fieldValueOf } from "./tracker-fields.ts";
+import { convertedAmount, isSameUnit } from "./units.ts";
 
 interface NumberInWords {
   readonly amount: number;
@@ -140,21 +140,21 @@ const isExact = (found: number, logged: number) =>
 const isConvertedClose = (found: number, logged: number) =>
   Math.abs(found - logged) <= Math.abs(logged) * conversionTolerance;
 
-const isInUnit = (unitWord: string | undefined, unit: string) => {
-  if (unitWord === undefined || unitWord === lowered(unit)) {
-    return true;
-  }
-  return unitOfWord[unitWord] === lowered(unit);
-};
+const isInUnit = (unitWord: string, unit: string) =>
+  unitWord === lowered(unit) || unitOfWord[unitWord] === lowered(unit);
 
 const amountMatches = (
   { amount, unitWord }: NumberInWords,
-  value: Amount
+  value: Amount,
+  fieldUnit: string
 ): boolean => {
+  if (unitWord === undefined) {
+    return isSameUnit(value.unit, fieldUnit) && isExact(amount, value.amount);
+  }
   if (isInUnit(unitWord, value.unit)) {
     return isExact(amount, value.amount);
   }
-  const knownUnit = unitOfWord[unitWord ?? ""];
+  const knownUnit = unitOfWord[unitWord];
   return (
     knownUnit !== undefined &&
     Option.exists(convertedAmount(amount, knownUnit, value.unit), (converted) =>
@@ -163,8 +163,10 @@ const amountMatches = (
   );
 };
 
-const amountFound = (value: Amount, words: string) =>
-  numbersInWords(words).some((found) => amountMatches(found, value));
+const amountFound = (value: Amount, field: TrackerField, words: string) =>
+  numbersInWords(words).some((found) =>
+    amountMatches(found, value, fieldUnitOf(field) ?? "")
+  );
 
 export const numberFoundInWords = (value: number, words: string) =>
   numbersInWords(words).some(({ amount }) => isExact(amount, value));
@@ -199,7 +201,7 @@ const plainValueFound = (
   words: string
 ): boolean => {
   if (typeof value === "object") {
-    return amountFound(value, words);
+    return amountFound(value, field, words);
   }
   if (typeof value === "number") {
     return numberFoundInWords(value, words);
