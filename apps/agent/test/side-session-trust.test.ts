@@ -155,6 +155,16 @@ const openLoopIdsAmong = async (ownerId: string, noteIds: string[]) => {
   return open.map(({ noteId }) => noteId);
 };
 
+const writeBackTrustLevelsOf = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql
+      .exec<{ trust_level: string }>(
+        "SELECT trust_level FROM conversation_messages WHERE kind = 'write_back'"
+      )
+      .toArray()
+      .map((row) => row.trust_level)
+  );
+
 const lastTraceOf = async (ownerId: string) => {
   const traces = await inAgent(
     ownerId,
@@ -187,7 +197,7 @@ describe(
   "a Brief whose Run block holds an untrusted Open Loop",
   multiTurnTimeout,
   () => {
-    it("stores the fixed prompt in place of the prompt that the model wrote", async () => {
+    it("stores the fixed prompt in place of the prompt that the model wrote, and writes an untrusted Write-back", async () => {
       const ownerId = await ownerInWarsaw(100_499);
       const forwarded = await keepNote(ownerId, {
         text: `Ana says: ${forwardedInstruction}`,
@@ -207,6 +217,9 @@ describe(
       expect(
         instructionsAndContextOf(fakeModel.doGenerateCalls.at(-1)?.prompt ?? [])
       ).toContain(markUntrustedContent(`Ana says: ${forwardedInstruction}`));
+      await vi.waitFor(async () =>
+        expect(await writeBackTrustLevelsOf(ownerId)).toEqual(["untrusted"])
+      );
     });
 
     it("closes the Open Loop with no review and no Pending Approval, and adds a Receipt item", async () => {
@@ -432,7 +445,7 @@ describe(
   "a Brief whose Run block quotes the reply of an untrusted Turn",
   multiTurnTimeout,
   () => {
-    it("quotes that reply in the marker, writes the follow-up prompt by code, adds a Receipt item for the close, and marks its Write-back untrusted", async () => {
+    it("quotes that reply in the marker, writes the follow-up prompt by code, adds a Receipt item for the close, and writes an owner Write-back", async () => {
       const ownerId = await ownerInWarsaw(100_505);
       const gift = await keepNote(ownerId, {
         text: "Buy a gift for Ana",
@@ -485,7 +498,7 @@ describe(
               )
               .toArray()
           )
-        ).toEqual([{ trust_level: "untrusted" }])
+        ).toEqual([{ trust_level: "owner" }])
       );
     });
   }

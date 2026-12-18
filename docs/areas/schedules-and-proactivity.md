@@ -102,7 +102,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - A database trigger sets `model_text` when the text of a `code` Schedule changes and the write keeps `code`.
 - A run starts `untrusted` when its prompt has the origin `model_text`. A run that merges Schedules starts `untrusted` when one of its prompts has that origin. A run also starts `untrusted` when its Run block holds Untrusted Content ([approvals-and-trust.md](approvals-and-trust.md)).
 - Turn progress keeps the start Trust Level of a run with its Run block, in `turn_context_blocks.start_trust_level`. A resumed run and recovery use it, so a later change of a Schedule cannot raise it. A resumed run whose prompt holds text of a model lowers the kept value to `untrusted`.
-- A Write-back of a Side Session takes the lowest of the Trust Level of the run, the kept start Trust Level, and the start Trust Level of the current prompt of its Schedule. So a skip notice and a failure notice of a `model_text` run are `untrusted`.
+- A Write-back of a Side Session takes the lowest of the own trust of the run, the kept start Trust Level, and the start Trust Level of the current prompt of its Schedule. So a skip notice and a failure notice of a `model_text` run are `untrusted`. An `untrusted` row that its Run block only quotes does not make it `untrusted` ([conversation-and-turns.md](conversation-and-turns.md#side-sessions-and-the-write-back)).
 
 ## Proactive Turn
 

@@ -183,7 +183,7 @@ export interface TurnInConversation extends FinishedTurn {
 const recordedStartTrustLevelOf = ({ startReason }: StartTrust): TrustLevel =>
   Option.isSome(startReason) ? "untrusted" : "owner";
 
-const recordedOwnTrustLevelOf = (
+export const recordedOwnTrustLevelOf = (
   start: StartTrust,
   recorded: RecordedTurnContext | undefined
 ): TrustLevel =>

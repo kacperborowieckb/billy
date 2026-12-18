@@ -10,7 +10,7 @@ import {
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalOffer, ProposedAction } from "../approval/proposal.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { unmarkUntrustedContent } from "../notes/note.ts";
+import { trustLevelOfContent, unmarkUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import {
@@ -46,6 +46,7 @@ import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { replied } from "./stored-turn.ts";
 import { sendFailureOf } from "./turn-failure.ts";
+import { TurnProgress } from "./turn-progress.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 export const checkInChoiceNames = {
@@ -208,6 +209,11 @@ const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
     checkInDraftOf(behavior, event, checkIn)
   );
   const text = checkInTextOf(checkIns);
+  yield* (yield* TurnProgress).recordTurnContext(event.eventId, {
+    text: "",
+    sourceConnections: [],
+    startTrustLevel: trustLevelOfContent(text),
+  });
   const delivery = yield* sendWithApprovals({
     event,
     text: unmarkUntrustedContent(text),
