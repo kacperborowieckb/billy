@@ -62,6 +62,17 @@ describe("A logged value in the Owner's words", () => {
     expect(found(values, words)).toBe(false);
   });
 
+  it("needs the unit in the words for a field with no fixed unit", () => {
+    const freeUnitFields: readonly TrackerField[] = [
+      { key: "amount", type: "number", unit: "" },
+    ];
+    const logged = { amount: { amount: 5, unit: "sentinelunits" } };
+    expect(valuesFoundInWords(freeUnitFields, logged, "log 5")).toBe(false);
+    expect(
+      valuesFoundInWords(freeUnitFields, logged, "log 5 sentinelunits")
+    ).toBe(true);
+  });
+
   it("finds done in a done word, or in another value of the entry that the words hold", () => {
     expect(valuesFoundInWords(runFields, { done: true }, "did gym today")).toBe(
       true

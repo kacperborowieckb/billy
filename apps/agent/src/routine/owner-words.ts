@@ -6,7 +6,7 @@ import type {
   StoredValue,
   TrackerField,
 } from "./tracker-fields.ts";
-import { doneFieldKey, fieldValueOf } from "./tracker-fields.ts";
+import { doneFieldKey, fieldUnitOf, fieldValueOf } from "./tracker-fields.ts";
 import { convertedAmount } from "./units.ts";
 
 interface NumberInWords {
@@ -166,6 +166,13 @@ const amountMatches = (
 const amountFound = (value: Amount, words: string) =>
   numbersInWords(words).some((found) => amountMatches(found, value));
 
+const amountWithUnitFound = (value: Amount, words: string) =>
+  numbersInWords(words).some(
+    (found) => found.unitWord !== undefined && amountMatches(found, value)
+  );
+
+const hasFixedUnit = (field: TrackerField) => (fieldUnitOf(field) ?? "") !== "";
+
 export const numberFoundInWords = (value: number, words: string) =>
   numbersInWords(words).some(({ amount }) => isExact(amount, value));
 
@@ -199,7 +206,9 @@ const plainValueFound = (
   words: string
 ): boolean => {
   if (typeof value === "object") {
-    return amountFound(value, words);
+    return hasFixedUnit(field)
+      ? amountFound(value, words)
+      : amountWithUnitFound(value, words);
   }
   if (typeof value === "number") {
     return numberFoundInWords(value, words);
