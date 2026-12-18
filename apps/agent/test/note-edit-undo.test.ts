@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -11,12 +12,14 @@ import {
   changedSinceMessage,
   undoReceiptItemToolName,
 } from "../src/receipt/undo-receipt-item-tool.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeUntappedTools,
   fakeBurstWait,
   fakeModel,
   fakeTelegram,
+  fakeWebSearch,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -310,3 +313,200 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     expect(await storedNoteOf(ownerId, seeded.edited)).toEqual(before);
   });
 });
+
+const webSentinel = "Sentinel 1033 dinner at noon";
+
+const readsTheWeb = async (userId: number, ownerId: string) => {
+  scriptModel([
+    { callTool: searchWebToolName, input: { query: "dinner ideas" } },
+    { say: "Here is what I found." },
+  ]);
+  await say(userId, ownerId, "What is new about dinners?");
+  expect(
+    await rowsOf(
+      ownerId,
+      "SELECT 1 FROM conversation_messages WHERE trust_level = 'untrusted'"
+    )
+  ).not.toEqual([]);
+};
+
+const webResultWithSentinel = () =>
+  fakeWebSearch.answerWith([
+    {
+      url: "https://found.example/dinner",
+      title: "Dinner",
+      description: webSentinel,
+    },
+  ]);
+
+const searchThen = (call: { tool: string; input: Record<string, unknown> }) =>
+  scriptModel([
+    { callTool: searchWebToolName, input: { query: "dinner" } },
+    { callTools: [call] },
+    { say: "Done." },
+  ]);
+
+const noteTextIs = async (ownerId: string, text: string) => {
+  const rows = await rowsOf<{ note_id: string; trust_level: string }>(
+    ownerId,
+    `SELECT note_id, trust_level FROM notes WHERE text = '${text}'`
+  );
+  return rows.map(({ trust_level }) => trust_level);
+};
+
+describe(
+  "the Trust Level of a Note change by value source",
+  {
+    timeout: 60_000,
+  },
+  () => {
+    it("saves an update in the Owner words as owner in a Turn that starts untrusted", async () => {
+      const userId = 10_330;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      await readsTheWeb(userId, ownerId);
+
+      scriptModel([
+        editOf({
+          noteId: seeded.edited,
+          text: "Plan a lunch",
+          openLoop: { kind: "errand" },
+        }),
+        { say: "Changed." },
+      ]);
+      await say(userId, ownerId, "change it to Plan a lunch, it is an errand");
+
+      expect(await storedNoteOf(ownerId, seeded.edited)).toMatchObject({
+        text: "Plan a lunch",
+        trust_level: "owner",
+        open_loop_kind: "errand",
+      });
+    });
+
+    it("marks an update with text from a web result in an owner Turn, and the undo puts back owner", async () => {
+      const userId = 10_331;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      const before = await storedNoteOf(ownerId, seeded.edited);
+      webResultWithSentinel();
+
+      searchThen({
+        tool: updateNoteToolName,
+        input: { noteId: seeded.edited, text: webSentinel },
+      });
+      await say(userId, ownerId, "find a better time for my dinner plan");
+
+      expect(await storedNoteOf(ownerId, seeded.edited)).toMatchObject({
+        text: webSentinel,
+        trust_level: "untrusted",
+      });
+
+      scriptUndo();
+      await say(userId, ownerId, "undo that");
+
+      expect(await storedNoteOf(ownerId, seeded.edited)).toEqual(before);
+    });
+
+    it("keeps the Trust Level for a link-only change after a web result", async () => {
+      const userId = 10_332;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      webResultWithSentinel();
+
+      searchThen({
+        tool: updateNoteToolName,
+        input: { noteId: seeded.edited, linkedNoteIds: [seeded.newFriend] },
+      });
+      await say(userId, ownerId, "look up dinners and link the plan");
+
+      expect(await storedNoteOf(ownerId, seeded.edited)).toMatchObject({
+        text: "Plan a dinner",
+        trust_level: "owner",
+        links: expect.arrayContaining([seeded.oldFriend, seeded.newFriend]),
+      });
+    });
+
+    it("saves a tapped update in the words of the question Turn as owner", async () => {
+      const userId = 10_333;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      await readsTheWeb(userId, ownerId);
+      scriptModel([
+        {
+          callTool: makeProposalToolName,
+          input: {
+            choices: [
+              {
+                name: "Change",
+                actions: [
+                  {
+                    tool: updateNoteToolName,
+                    input: { noteId: seeded.edited, text: "Plan a lunch" },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        { say: "Here is my offer." },
+      ]);
+      await say(userId, ownerId, "should I make it Plan a lunch?");
+      const [proposal] = await proposalsOf(ownerId);
+      scriptModel([{ say: "Changed." }]);
+
+      await press(
+        userId,
+        `choose0:${proposal?.pending_approval_id}`,
+        Number(proposal?.channel_message_id)
+      );
+      await idle(ownerId);
+
+      expect(await storedNoteOf(ownerId, seeded.edited)).toMatchObject({
+        text: "Plan a lunch",
+        trust_level: "owner",
+      });
+    });
+
+    it("keeps a linked capture in the Owner words as owner in a Turn that starts untrusted", async () => {
+      const userId = 10_334;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      await readsTheWeb(userId, ownerId);
+
+      scriptModel([
+        {
+          callTools: [
+            {
+              tool: captureNoteToolName,
+              input: {
+                text: "Buy flowers for Ana",
+                linkedNoteIds: [seeded.oldFriend],
+              },
+            },
+          ],
+        },
+        { say: "Kept." },
+      ]);
+      await say(userId, ownerId, "Buy flowers for Ana");
+
+      expect(await noteTextIs(ownerId, "Buy flowers for Ana")).toEqual([
+        "owner",
+      ]);
+    });
+
+    it("marks a linked capture with text from a web result in an owner Turn", async () => {
+      const userId = 10_335;
+      const ownerId = await ownerInWarsaw(userId);
+      const seeded = await seedNotes(ownerId);
+      webResultWithSentinel();
+
+      searchThen({
+        tool: captureNoteToolName,
+        input: { text: webSentinel, linkedNoteIds: [seeded.oldFriend] },
+      });
+      await say(userId, ownerId, "find a dinner time and keep it with Ana");
+
+      expect(await noteTextIs(ownerId, webSentinel)).toEqual(["untrusted"]);
+    });
+  }
+);

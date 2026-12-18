@@ -84,6 +84,15 @@ const trackerArguments = Effect.fnUntraced(function* trackerArguments(
   });
 });
 
+export const trackerValuesOf = (
+  services: RoutineToolServices,
+  routineId: string,
+  raw: Readonly<Record<string, unknown>>
+) =>
+  trackerArguments(services, routineId, raw).pipe(
+    Effect.map((found) => found.map(({ deciding }) => deciding))
+  );
+
 const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
   services: RoutineToolServices,
   target: RoutineTarget

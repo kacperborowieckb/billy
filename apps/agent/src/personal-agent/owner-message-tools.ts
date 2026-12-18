@@ -76,7 +76,7 @@ import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
 import { searchWebTool } from "../web-search/search-web-tool.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
-import { ownerWordsOfBurst, trustLevelOfBurst, turnEventOf } from "./burst.ts";
+import { ownerWordsOfTurn, trustLevelOfBurst, turnEventOf } from "./burst.ts";
 import type { Burst } from "./burst.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import { memoryChangesToolOf } from "./memory-changes-tool-of.ts";
@@ -213,10 +213,7 @@ const callToolsOf = (
         ownerTimeZone: scheduleServices.ownerTimeZone,
       },
       eventId,
-      Option.exists(
-        burst,
-        (messages) => ownerWordsOfBurst(messages) !== undefined
-      )
+      ownerWordsOfTurn(burst)
     ),
     [undoReceiptItemToolName]: undoReceiptItemTool(
       {

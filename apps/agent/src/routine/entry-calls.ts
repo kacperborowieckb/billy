@@ -1,16 +1,17 @@
 import { Effect, Option } from "effect";
 
 import { makeProposalToolName } from "../approval/proposal-tool-names.ts";
+import {
+  savingRunOfCall,
+  trustLevelOfSavedValues,
+} from "../approval/saved-value-trust.ts";
 import { entryNewsOf } from "../coaching/entry-news.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { failWith } from "./change-routine-input.ts";
 import { entryRecordsOf, recordEntryUndo } from "./entry-undo.ts";
-import {
-  checkedValuesTrustOf,
-  entryGoneFailure,
-  refusedFailure,
-} from "./routine-call-outcomes.ts";
+import { entryGoneFailure, refusedFailure } from "./routine-call-outcomes.ts";
+import { trackerValuesOf } from "./routine-deciding-values.ts";
 import { entrySourceOf } from "./routine-owner-words.ts";
 import { entryOutputOf, valuesForModelOf } from "./routine-presentation.ts";
 import type { RoutineTarget } from "./routine-target.ts";
@@ -27,7 +28,8 @@ const draftsNextStep = (entries: readonly StoredEntry[]) =>
 
 export const entryCallsOf = (
   services: RoutineToolServices,
-  eventId: string
+  eventId: string,
+  ownerWords: string | undefined
 ) => {
   const { routines } = services;
 
@@ -60,7 +62,7 @@ export const entryCallsOf = (
   ) {
     const logged = yield* routines.log({
       entries: target.entries,
-      sourceOf: entrySourceOf(call),
+      sourceOf: entrySourceOf(call, ownerWords),
       origin: "words",
       sourceEventId: eventId,
     });
@@ -98,7 +100,10 @@ export const entryCallsOf = (
     const corrected = yield* routines.correct({
       entryId: target.entry.entryId,
       values: target.values,
-      trustLevel: checkedValuesTrustOf(call),
+      trustLevel: trustLevelOfSavedValues(
+        yield* trackerValuesOf(services, target.entry.routineId, target.values),
+        savingRunOfCall(call, ownerWords)
+      ),
       sourceEventId: eventId,
     });
     switch (corrected._tag) {

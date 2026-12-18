@@ -214,7 +214,7 @@ const composedReaders: Readonly<Record<string, Read>> = {
       noteId: friend,
       eventId: "edit",
       text: "Ana lives in Sopot",
-      markedUntrusted: false,
+      savingRun: { ownerWords: undefined, markedUntrusted: false },
     }),
   "the Summary open items": () => openItemsOf(defaultBehaviorConfig),
   "the Notes of a Script": (notes) =>
@@ -372,7 +372,7 @@ describe("the readers of Notes", () => {
             linkedNoteIds,
             text: "x",
             eventId: "edit",
-            markedUntrusted: false,
+            savingRun: { ownerWords: undefined, markedUntrusted: false },
           })
           .pipe(
             Effect.match({ onFailure: () => "refused", onSuccess: () => "ran" })
@@ -476,7 +476,7 @@ describe("a replace", () => {
         noteId: edited.newer,
         eventId: "edit",
         text: "Parcel code is 3333",
-        markedUntrusted: false,
+        savingRun: { ownerWords: undefined, markedUntrusted: false },
       })
     );
     const chained = await seedPair(954_013);
@@ -513,7 +513,7 @@ describe("a replace", () => {
             noteId,
             eventId: "edit",
             text,
-            markedUntrusted: false,
+            savingRun: { ownerWords: undefined, markedUntrusted: false },
           });
           const [note] = yield* notes.byIds([noteId]);
           if (edit === undefined || note === undefined) {

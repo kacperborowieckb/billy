@@ -1,5 +1,10 @@
 import { Effect } from "effect";
 
+import {
+  savedTexts,
+  trustLevelOfSavedValues,
+} from "../approval/saved-value-trust.ts";
+import type { SavingRun } from "../approval/saved-value-trust.ts";
 import { Journal } from "../journal/journal.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -20,7 +25,7 @@ export interface UpdateRequest {
   readonly linkedNoteIds?: readonly string[] | undefined;
   readonly unlinkedNoteIds?: readonly string[] | undefined;
   readonly openLoop?: OpenLoopRequest | undefined;
-  readonly markedUntrusted: boolean;
+  readonly savingRun: SavingRun;
 }
 
 export interface Update {
@@ -28,6 +33,16 @@ export interface Update {
   readonly linkedNoteIds: readonly string[];
   readonly edit: NoteEdit | undefined;
 }
+
+const writesUntrustedText = (
+  written: readonly (string | undefined)[],
+  run: SavingRun
+) => {
+  const saved = savedTexts(written);
+  return (
+    saved.length > 0 && trustLevelOfSavedValues(saved, run) === "untrusted"
+  );
+};
 
 export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
   ownerId: OwnerId
@@ -77,11 +92,12 @@ export const makeNoteUpdates = Effect.fnUntraced(function* makeNoteUpdates(
     const note = yield* changeNote(noteId, {
       text,
       openLoop: openLoopChange?.openLoop,
-      trustLevel:
-        request.markedUntrusted &&
-        (text !== undefined || openLoopChange !== undefined)
-          ? "untrusted"
-          : undefined,
+      trustLevel: writesUntrustedText(
+        [text, openLoopChange?.openLoop.kind],
+        request.savingRun
+      )
+        ? "untrusted"
+        : undefined,
     });
     yield* addLinks(noteId, newLinks);
     yield* removeLinks(noteId, goneLinks);

@@ -1,11 +1,9 @@
+import {
+  savingRunOfCall,
+  trustLevelOfSavedValues,
+} from "../approval/saved-value-trust.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
-import { valuesFoundInWords } from "./owner-words.ts";
 import type { CheckedEntry, EntrySource } from "./tracker-entries.ts";
-
-const ownerSource: EntrySource = {
-  recordState: "confirmed",
-  trustLevel: "owner",
-};
 
 const draftSource: EntrySource = {
   recordState: "draft",
@@ -13,18 +11,16 @@ const draftSource: EntrySource = {
 };
 
 export const entrySourceOf =
-  ({ markedUntrusted, ownerApproval, ownerWords }: WorkCall) =>
+  (call: WorkCall, ownerWords: string | undefined) =>
   ({ fields, values }: CheckedEntry): EntrySource => {
-    if (ownerApproval !== undefined) {
-      return {
-        recordState: "confirmed",
-        trustLevel: ownerApproval.questionTurn.trustLevel,
-      };
+    const trustLevel = trustLevelOfSavedValues(
+      [{ _tag: "TrackerValues", fields, values }],
+      savingRunOfCall(call, ownerWords)
+    );
+    if (call.ownerApproval !== undefined) {
+      return { recordState: "confirmed", trustLevel };
     }
-    if (ownerWords === undefined) {
-      return draftSource;
-    }
-    return !markedUntrusted || valuesFoundInWords(fields, values, ownerWords)
-      ? ownerSource
-      : draftSource;
+    return ownerWords === undefined || trustLevel === "untrusted"
+      ? draftSource
+      : { recordState: "confirmed", trustLevel };
   };

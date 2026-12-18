@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { countOf, quoted } from "../approval/approval-summary.ts";
 import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
+import { savingRunOfCall } from "../approval/saved-value-trust.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { targetTitle } from "../receipt/target-label.ts";
@@ -140,6 +141,7 @@ const editedTitle = (earlierText: string, storedText: string) => {
 
 export const updateNoteTool = (
   { notes, ownerTimeZone, undos, progress, redactor }: NoteToolServices,
+  ownerWords: string | undefined,
   eventId: string
 ) =>
   recordedTool(
@@ -233,8 +235,9 @@ export const updateNoteTool = (
         }),
       work: Effect.fnUntraced(function* updateNoteEffect(
         { note: target, text, linkedNoteIds, unlinkedNoteIds, openLoopRequest },
-        { toolCallId, markedUntrusted }
+        call
       ) {
+        const { toolCallId } = call;
         const {
           note,
           linkedNoteIds: linked,
@@ -246,7 +249,7 @@ export const updateNoteTool = (
           linkedNoteIds,
           unlinkedNoteIds,
           openLoop: openLoopRequest,
-          markedUntrusted,
+          savingRun: savingRunOfCall(call, ownerWords),
         });
         if (edit !== undefined) {
           yield* undos

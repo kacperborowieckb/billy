@@ -1,3 +1,7 @@
+import {
+  savingRunOfCall,
+  trustLevelOfSavedValues,
+} from "../approval/saved-value-trust.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { changing } from "../receipt/tool-change.ts";
@@ -10,31 +14,19 @@ import {
 } from "./change-routine-input.ts";
 import type { ChangeRoutineCall } from "./change-routine-input.ts";
 import type { CurrentRoutine } from "./routine-changes.ts";
-import { labelsFoundInWords } from "./routine-labels.ts";
+import { writtenLabelValuesOf } from "./routine-labels.ts";
 import type { RoutineChangeKind } from "./routine-receipt.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 
-const labelsAreTheOwners = (
-  {
-    markedUntrusted,
-    ownerWords,
-  }: Pick<WorkCall, "markedUntrusted" | "ownerWords">,
-  target: RoutineTarget
-) =>
-  !markedUntrusted ||
-  (ownerWords !== undefined && labelsFoundInWords(target, ownerWords));
-
 export const sourceTrustOf = (
-  call: Pick<WorkCall, "ownerApproval" | "markedUntrusted" | "ownerWords">,
-  target: RoutineTarget
+  call: Pick<WorkCall, "ownerApproval" | "markedUntrusted">,
+  target: RoutineTarget,
+  ownerWords: string | undefined
 ) =>
-  call.ownerApproval?.questionTurn.trustLevel ??
-  (labelsAreTheOwners(call, target) ? "owner" : "untrusted");
-
-export const checkedValuesTrustOf = ({
-  ownerApproval,
-}: Pick<WorkCall, "ownerApproval">) =>
-  ownerApproval?.questionTurn.trustLevel ?? "owner";
+  trustLevelOfSavedValues(
+    writtenLabelValuesOf(target),
+    savingRunOfCall(call, ownerWords)
+  );
 
 export const stateChangeKindOf = (
   target: Extract<RoutineTarget, { readonly op: "pause" | "hold" | "resume" }>

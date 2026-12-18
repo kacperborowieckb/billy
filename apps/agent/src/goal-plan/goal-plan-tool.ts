@@ -6,14 +6,14 @@ import {
   targetArguments,
   textArgument,
 } from "../approval/deciding-values.ts";
-import type { SavingRun } from "../approval/saved-value-trust.ts";
+import { savingRunOfCall } from "../approval/saved-value-trust.ts";
 import type { RunOfOwnerValues } from "../approval/tool-gate.ts";
 import { learnedLessonsOf } from "../goal-lesson/learned-lessons.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
-import { ownerWordsOfBurst } from "../personal-agent/burst.ts";
+import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type {
@@ -114,10 +114,7 @@ const workOf = (
   ownerWords: string | undefined
 ) => {
   const { goalPlans, goalHelps, undos, ownerTimeZone } = services;
-  const savingRunOf = ({ markedUntrusted }: WorkCall): SavingRun => ({
-    ownerWords,
-    markedUntrusted,
-  });
+  const savingRunOf = (call: WorkCall) => savingRunOfCall(call, ownerWords);
 
   const recordUndo = (
     { toolCallId }: WorkCall,
@@ -304,9 +301,7 @@ export const goalPlanTool = (
   eventId: string
 ) => {
   const { progress, redactor } = services;
-  const ownerWords = Option.getOrUndefined(
-    Option.map(burst, ownerWordsOfBurst)
-  );
+  const ownerWords = ownerWordsOfTurn(burst);
   const turnHasOwnerWords = ownerWords !== undefined;
   const work = workOf(services, eventId, ownerWords);
   return recordedTool(

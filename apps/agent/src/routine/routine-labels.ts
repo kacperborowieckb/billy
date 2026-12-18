@@ -1,4 +1,4 @@
-import { textFoundInWords } from "./owner-words.ts";
+import type { DecidingValue } from "../approval/value-source.ts";
 import type { NewField, RoutineChange } from "./routine-change.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
@@ -71,7 +71,7 @@ export const replacesEveryWrittenLabel = (
   target.change.dayMeaning === undefined &&
   target.routine.trackers.every(({ dayMeaning }) => dayMeaning === undefined);
 
-export const labelsFoundInWords = (target: RoutineTarget, words: string) =>
-  writtenLabelsOf(target).every(({ forms }) =>
-    forms.some((form) => textFoundInWords(form, words))
-  );
+export const writtenLabelValuesOf = (
+  target: RoutineTarget
+): readonly DecidingValue[] =>
+  writtenLabelsOf(target).map(({ forms }) => ({ _tag: "Text", forms }));

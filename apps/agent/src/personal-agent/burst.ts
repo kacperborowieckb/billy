@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { ChannelName } from "../channels/channel-name.ts";
 import { answeringTurnEventIdOf, Journal } from "../journal/journal.ts";
@@ -48,6 +48,9 @@ export const ownerWordsOfBurst = (burst: Burst): string | undefined => {
   const words = burst.map(({ text }) => text).filter((text) => text !== "");
   return words.length === 0 ? undefined : words.join("\n");
 };
+
+export const ownerWordsOfTurn = (burst: Option.Option<Burst>) =>
+  Option.getOrUndefined(Option.map(burst, ownerWordsOfBurst));
 
 export type BurstNoteSource =
   | { readonly _tag: "Named"; readonly source: NoteSource }

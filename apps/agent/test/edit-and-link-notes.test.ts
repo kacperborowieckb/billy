@@ -403,7 +403,7 @@ describe("Edit and link Notes", () => {
           Effect.gen(function* repeatEffect() {
             const notes = yield* Notes;
             yield* notes.update({
-              markedUntrusted: false,
+              savingRun: { ownerWords: undefined, markedUntrusted: false },
               noteId: original?.note_id ?? "",
               eventId: eventSource.eventId,
               text: "buy a red scarf for Ana",
