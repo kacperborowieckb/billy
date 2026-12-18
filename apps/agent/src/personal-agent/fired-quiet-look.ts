@@ -238,6 +238,7 @@ const rememberOwnMessage = Effect.fnUntraced(function* rememberOwnMessage(
     steps: [],
     ending: replied(help.text),
     trustLevel: trustLevelOfParts([help]),
+    ownTrustLevel: trustLevelOfParts([help]),
   });
 });
 

@@ -110,6 +110,7 @@ export const refuseReplyAtCostLimit = Effect.fnUntraced(
       steps: [],
       ending: replied(text),
       trustLevel: trustLevelOfBurst(burst),
+      ownTrustLevel: trustLevelOfBurst(burst),
     });
     yield* inbox.markDone([event]);
   }

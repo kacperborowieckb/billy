@@ -351,6 +351,7 @@ describe("Conversation history", () => {
               steps: turn.slice(1, 3),
               ending: replied(`done ${index}`),
               trustLevel: "owner",
+              ownTrustLevel: "owner",
             });
           }
           return {

@@ -117,6 +117,7 @@ export interface FinishedTurn {
   readonly steps: readonly ModelMessage[];
   readonly ending: TurnEnding;
   readonly trustLevel: TrustLevel;
+  readonly ownTrustLevel: TrustLevel;
 }
 
 export const sourceConnectionsOfRun = (
@@ -172,6 +173,7 @@ export interface StoredFormRules {
 
 export interface TurnInConversation extends FinishedTurn {
   readonly uncompactedTrustLevel: TrustLevel;
+  readonly recordedOwnTrustLevel: TrustLevel;
   readonly recordedContext: RecordedTurnContext | undefined;
   readonly receipt?: Option.Option<Receipt>;
   readonly storedToolInputs?: ReadonlyMap<string, JSONValue>;
@@ -185,7 +187,9 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     steps,
     ending,
     trustLevel: runTrustLevel,
+    ownTrustLevel,
     uncompactedTrustLevel,
+    recordedOwnTrustLevel,
     recordedContext,
     receipt = Option.none(),
     storedToolInputs = new Map(),
@@ -203,6 +207,11 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
     uncompactedTrustLevel,
     trustLevelOfContent([sentInputs, steps]),
   ]);
+  const replyTrustLevel = leastTrusted([
+    ownTrustLevel,
+    recordedOwnTrustLevel,
+    trustLevelOfContent([inputs, steps]),
+  ]);
   const source = { turnEventId: eventId, mcpCatalog };
   const storedInputs =
     trustLevel === "untrusted" ? sentInputs.map(inputStubbed) : sentInputs;
@@ -219,7 +228,7 @@ const storedFormWithStubsOf = Effect.fnUntraced(function* storedFormWithStubsOf(
       ...ownerTrustRowsOf("input", storedInputs),
       ...ownerTrustRowsOf("step", storedSteps),
       ...endingRowsOf(ending, receipt, {
-        trustLevel,
+        trustLevel: replyTrustLevel,
         sourceConnections: sourceConnectionsOfRun(recordedContext, steps),
       }),
     ],
@@ -243,6 +252,8 @@ export const storeFinishedTurn = Effect.fnUntraced(function* storeFinishedTurn(
     {
       ...turn,
       uncompactedTrustLevel: yield* conversation.uncompactedTrustLevel,
+      recordedOwnTrustLevel: (yield* progress.turnStartFor(turn.eventId))
+        .ownTrustLevel,
       recordedContext: yield* progress.turnContextFor(turn.eventId),
       receipt: yield* progress.receiptFor(turn.eventId),
       storedToolInputs: yield* progress.storedInputsFor(turn.eventId),

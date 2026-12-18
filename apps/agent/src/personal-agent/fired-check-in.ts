@@ -235,6 +235,7 @@ const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
     steps: [],
     ending: replied(text),
     trustLevel: "owner",
+    ownTrustLevel: "owner",
   });
   yield* inbox.markDone([event]);
 });

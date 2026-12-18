@@ -62,3 +62,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0121: Billy starts one small research job a day for a goal, and its answer comes in the Brief](0121-goal-job.md)
 - [0122: Billy can suggest a watch for a goal, and one tap starts it](0122-suggested-watch.md)
 - [0123: Billy learns from each piece of help that it started, and code counts](0123-lessons-from-self-started-help.md)
+- [0124: A reply row is `untrusted` only for the outside text of its own run](0124-reply-row-trust-follows-its-own-run.md)

@@ -66,6 +66,8 @@ interface StoredTurnSources {
   readonly input?: string | undefined;
   readonly uncompactedTrustLevel?: TrustLevel;
   readonly runTrustLevel?: TrustLevel;
+  readonly ownTrustLevel?: TrustLevel;
+  readonly recordedOwnTrustLevel?: TrustLevel;
   readonly recordedContext?: RecordedTurnContext;
   readonly storedToolInputs?: ReadonlyMap<string, JSONValue> | undefined;
 }
@@ -76,6 +78,8 @@ const storedRows = (
     input = "What about Ana?",
     uncompactedTrustLevel = "owner",
     runTrustLevel = "owner",
+    ownTrustLevel = runTrustLevel,
+    recordedOwnTrustLevel = "owner",
     recordedContext,
     storedToolInputs,
   }: StoredTurnSources = {}
@@ -89,9 +93,11 @@ const storedRows = (
         steps,
         ending: replied("Ana wants tea."),
         uncompactedTrustLevel,
+        recordedOwnTrustLevel,
         recordedContext,
         ...(storedToolInputs === undefined ? {} : { storedToolInputs }),
         trustLevel: runTrustLevel,
+        ownTrustLevel,
       },
       {
         redactor,
@@ -320,12 +326,16 @@ describe("The stored form of an untrusted Turn", () => {
     ]);
   });
 
-  it("is also the stored form of a Turn that is untrusted only because of the stored Conversation", async () => {
+  it("is also the stored form of a Turn that is untrusted only because of the stored Conversation, and stores its reply owner", async () => {
     const [call, result] = searchStep({ notes: [] });
 
     const rows = await storedRows(
       [call as ModelMessage, result as ModelMessage],
-      { uncompactedTrustLevel: "untrusted" }
+      {
+        uncompactedTrustLevel: "untrusted",
+        runTrustLevel: "untrusted",
+        ownTrustLevel: "owner",
+      }
     );
     const messages = rows.map((row) => row.message);
 
@@ -337,9 +347,25 @@ describe("The stored form of an untrusted Turn", () => {
     expect(rows.at(-1)).toEqual({
       kind: "reply",
       message: { role: "assistant", content: "Ana wants tea." },
-      trustLevel: "untrusted",
+      trustLevel: "owner",
       sourceConnections: [],
     });
+  });
+
+  it("stores the reply untrusted when its run got a marked tool result, also when the run started untrusted from carried state", async () => {
+    const rows = await storedRows(untrustedSearch, {
+      uncompactedTrustLevel: "untrusted",
+      runTrustLevel: "untrusted",
+      ownTrustLevel: "owner",
+    });
+
+    expect(rows.at(-1)?.trustLevel).toBe("untrusted");
+  });
+
+  it("stores the reply untrusted when Turn progress recorded own outside text of an earlier run", async () => {
+    const rows = await storedRows([], { recordedOwnTrustLevel: "untrusted" });
+
+    expect(rows.at(-1)?.trustLevel).toBe("untrusted");
   });
 
   it("keeps on the reply the source Connections of the recorded request and of the MCP results of its steps", async () => {

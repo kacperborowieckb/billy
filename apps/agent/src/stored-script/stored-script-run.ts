@@ -132,6 +132,7 @@ const deliver = Effect.fnUntraced(function* deliver({
     steps: yield* progress.completedFor(event.eventId),
     ending: replied(text),
     trustLevel,
+    ownTrustLevel: trustLevel,
   });
   yield* (yield* Inbox).markDone([event]);
 });

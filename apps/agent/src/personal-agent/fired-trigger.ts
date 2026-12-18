@@ -80,6 +80,7 @@ const sendAlertWithoutModel = Effect.fnUntraced(
       steps: [],
       ending: replied(text),
       trustLevel: fire.trustLevel,
+      ownTrustLevel: fire.trustLevel,
     });
     yield* inbox.markDone([event]);
   }
