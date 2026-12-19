@@ -2,6 +2,8 @@ import { DateTime, Option, Schema } from "effect";
 
 export const fakeReminderPrefix = "remind: ";
 
+export const fakeLaterReminderPrefix = "remind later: ";
+
 export const fakeCheckedReminderPrefix = "remind with check: ";
 
 export const fakeRepeatingReminderPrefix = "remind daily: ";
@@ -71,6 +73,7 @@ const fakeTwoStepReminderMessage = (
 
 const prefixes = [
   fakeReminderPrefix,
+  fakeLaterReminderPrefix,
   fakeCheckedReminderPrefix,
   fakeRepeatingReminderPrefix,
   fakeScheduledTaskPrefix,
@@ -127,6 +130,14 @@ const minutesToDueOf = (prefix: string) =>
     ? 2
     : 1;
 
+const localDueTimeOf = (prefix: string, systemText: string) =>
+  prefix === fakeLaterReminderPrefix
+    ? farLocalDueTime
+    : Option.getOrElse(
+        nextLocalMinute(systemText, minutesToDueOf(prefix)),
+        () => ""
+      );
+
 const actionOf = (ownerText: string, prefix: string) => {
   const words = ownerText.slice(prefix.length);
   return fakeScheduledTaskPrefixes.has(prefix)
@@ -158,10 +169,7 @@ export const fakeScheduleMessage = (
   }
   const isTask = fakeScheduledTaskPrefixes.has(prefix);
   if (toolResult === undefined) {
-    const localDueTime = Option.getOrElse(
-      nextLocalMinute(systemText, minutesToDueOf(prefix)),
-      () => ""
-    );
+    const localDueTime = localDueTimeOf(prefix, systemText);
     const action = actionOf(ownerText, prefix);
     return {
       role: "assistant",
