@@ -24,6 +24,8 @@ describe("A logged value in the Owner's words", () => {
   it.each([
     [{ distance: "5 km" }, "ran 5k"],
     [{ distance: 5 }, "ran 5 km today"],
+    [{ distance: 5 }, "ran 5 today"],
+    [{ distance: { amount: 5, unit: "km" } }, "ran 5 today"],
     [{ distance: 8.05 }, "ran 5 miles"],
     [{ distance: 8.5 }, "it was 8,5"],
     [{ minutes: 30 }, "read 30 min"],
@@ -54,7 +56,7 @@ describe("A logged value in the Owner's words", () => {
     [{ distance: 5 }, "it was -5"],
     [{ distance: 8.2 }, "ran 5 miles"],
     [{ distance: 5.004 }, "ran 5.001 km"],
-    [{ distance: 5 }, "ran 5 oz"],
+    [{ distance: 5 }, "ran 5 lb"],
     [{ distance: 5 }, "ran −5 km"],
     [{ route: "Park" }, "parking was full"],
     [{ feeling: 5 }, "room5"],
@@ -73,6 +75,23 @@ describe("A logged value in the Owner's words", () => {
     expect(
       valuesFoundInWords(freeUnitFields, outsideUnit, "log 5 sentinelunits")
     ).toBe(true);
+    expect(
+      valuesFoundInWords(
+        freeUnitFields,
+        { amount: { amount: 5, unit: "otherunits" } },
+        "log 5 sentinelunits"
+      )
+    ).toBe(false);
+    const pageFields: readonly TrackerField[] = [
+      { key: "read", type: "number", unit: "pages" },
+    ];
+    expect(
+      valuesFoundInWords(
+        pageFields,
+        { read: { amount: 5, unit: "km" } },
+        "read 5 pages"
+      )
+    ).toBe(false);
     expect(
       valuesFoundInWords(
         freeUnitFields,
