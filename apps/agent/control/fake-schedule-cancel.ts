@@ -10,16 +10,10 @@ const ListedRemindersSchema = Schema.fromJsonString(
     schedules: Schema.Array(
       Schema.Struct({
         scheduleId: Schema.String,
-        action: Schema.Union([
-          Schema.Struct({
-            _tag: Schema.Literal("SendText"),
-            text: Schema.String,
-          }),
-          Schema.Struct({
-            _tag: Schema.Literal("RunPrompt"),
-            prompt: Schema.String,
-          }),
-        ]),
+        action: Schema.Struct({
+          _tag: Schema.String,
+          text: Schema.optionalKey(Schema.String),
+        }),
       })
     ),
   })
@@ -63,7 +57,7 @@ const listedReminder = (toolResult: string, words: string) =>
     Option.flatMapNullishOr(({ schedules }) =>
       schedules.find(
         ({ action }) =>
-          action._tag === "SendText" && action.text.includes(words)
+          action._tag === "SendText" && action.text?.includes(words) === true
       )
     )
   );
