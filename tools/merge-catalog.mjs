@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
-const repository = fileURLToPath(new URL("../", import.meta.url));
 const catalogPath = "docs/primitives/catalog.json";
 
 const conflictMark = Symbol("conflict");
 
-const conflict = ({ ours, theirs, reason }) => ({
+const conflict = ({ ours, theirs, reason = "" }) => ({
   [conflictMark]: true,
   ours,
   reason,
@@ -176,25 +173,98 @@ const conflictsIn = (value) => {
   return [];
 };
 
-const formatCatalog = (catalog) =>
-  execFileSync("node_modules/.bin/oxfmt", [`--stdin-filepath=${catalogPath}`], {
-    cwd: repository,
-    encoding: "utf-8",
-    input: JSON.stringify(catalog, null, 2),
-  });
+const loadFormatter = async () => {
+  const [{ format }, { default: formatConfig }] = await Promise.all([
+    import("oxfmt"),
+    import("../oxfmt.config.mts"),
+  ]);
+  return { format, formatConfig };
+};
+
+const formatJson = async (value) => {
+  const { format, formatConfig } = await loadFormatter();
+  const { code, errors } = await format(
+    catalogPath,
+    JSON.stringify(value, null, 2),
+    formatConfig
+  );
+  if (errors.length > 0) {
+    throw new Error(errors.map(({ message }) => message).join("\n"));
+  }
+  return code;
+};
+
+const resolveSide = (value, side) => {
+  if (isConflict(value)) {
+    return value[side];
+  }
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => resolveSide(item, side))
+      .filter((item) => item !== undefined);
+  }
+  if (isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .map(([key, item]) => [key, resolveSide(item, side)])
+        .filter(([, item]) => item !== undefined)
+    );
+  }
+  return value;
+};
+
+const liftAllConflictContainers = (value) => {
+  if (isConflict(value) || !(Array.isArray(value) || isPlainObject(value))) {
+    return value;
+  }
+  const lifted = Array.isArray(value)
+    ? value.map(liftAllConflictContainers)
+    : Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+          key,
+          liftAllConflictContainers(item),
+        ])
+      );
+  const items = Object.values(lifted).filter((item) => item !== undefined);
+  return items.length > 0 && items.every(isConflict)
+    ? conflict({
+        ours: resolveSide(lifted, "ours"),
+        theirs: resolveSide(lifted, "theirs"),
+      })
+    : lifted;
+};
 
 const conflictBlock = (oursText, theirsText) =>
   `<<<<<<< ours\n${oursText}=======\n${theirsText}>>>>>>> theirs\n`;
 
-const entriesOf = (value) =>
-  Array.isArray(value)
-    ? value.map((item) => ({ key: "", value: item }))
-    : Object.entries(value).map(([key, item]) => ({
-        key: `${JSON.stringify(key)}: `,
-        value: item,
-      }));
+const indentAt = (depth) => "  ".repeat(depth);
 
-const segmentsOf = (entries) => {
+const entriesOf = (value) =>
+  (Array.isArray(value)
+    ? value.map((item) => ({ value: item }))
+    : Object.entries(value).map(([key, item]) => ({ key, value: item }))
+  ).filter((entry) => entry.value !== undefined);
+
+const entryInContainer = ({ key, value }, followed) => {
+  if (key === undefined) {
+    return followed ? [value, 0] : [value];
+  }
+  return followed ? { [key]: value, [`${key} next`]: 0 } : { [key]: value };
+};
+
+const nestedToDepth = (container, depth) =>
+  depth <= 1 ? container : nestedToDepth({ "": container }, depth - 1);
+
+const formatEntry = async (entry, { depth, followed }) => {
+  const text = await formatJson(
+    nestedToDepth(entryInContainer(entry, followed), depth)
+  );
+  const lines = text.split("\n");
+  const linesAfterEntry = depth + (followed ? 1 : 0) + 1;
+  return `${lines.slice(depth, -linesAfterEntry).join("\n")}\n`;
+};
+
+const groupConflictsTogether = (entries) => {
   const segments = [];
   for (const entry of entries) {
     const previous = segments.at(-1);
@@ -209,64 +279,115 @@ const segmentsOf = (entries) => {
   return segments;
 };
 
-const renderEntry = ({ key, value }, { indent, separator, renderValue }) =>
-  `${indent}${key}${renderValue(value, indent)}${separator}\n`;
+const segmentsOf = (entries) => {
+  const segments = groupConflictsTogether(entries);
+  if (segments.length < 2) {
+    return segments;
+  }
+  const [beforeLast, last] = segments.slice(-2);
+  if (!(last.conflicts && beforeLast.fixed)) {
+    return segments;
+  }
+  return [
+    ...segments.slice(0, -2),
+    { conflicts: last.conflicts, leadingFixed: beforeLast.fixed },
+  ];
+};
 
-const renderConflictSide = (conflicts, side, layout) => {
-  const { indent, hasFixedBefore, hasFixedAfter, renderValue } = layout;
-  const kept = conflicts
+const renderEntries = async (entries, { depth, followedAtEnd }) => {
+  const texts = await Promise.all(
+    entries.map((entry, index) =>
+      renderEntry(entry, {
+        depth,
+        followed: index < entries.length - 1 || followedAtEnd,
+      })
+    )
+  );
+  return texts.join("");
+};
+
+const keptSide = (conflicts, side) =>
+  conflicts
     .map(({ key, value }) => ({ key, value: value[side] }))
     .filter((entry) => entry.value !== undefined);
-  if (kept.length === 0) {
-    return "";
+
+const renderConflictSide = async (conflicts, side, layout) => {
+  const kept = keptSide(conflicts, side);
+  const keptText = await renderEntries(kept, layout);
+  if (layout.lineBefore === undefined) {
+    return keptText;
   }
-  const leadingSeparator =
-    hasFixedBefore && !hasFixedAfter ? `${indent},\n` : "";
-  const renderedEntries = kept.map((entry, index) =>
-    renderEntry(entry, {
-      indent,
-      renderValue,
-      separator: index < kept.length - 1 || hasFixedAfter ? "," : "",
-    })
-  );
-  return `${leadingSeparator}${renderedEntries.join("")}`;
+  return `${layout.lineBefore}${kept.length > 0 ? "," : ""}\n${keptText}`;
 };
 
-const renderSegment = (segments, index, { indent, renderValue }) => {
-  const segment = segments[index];
-  const hasFixedBefore = segments.slice(0, index).some((other) => other.fixed);
-  const hasFixedAfter = segments.slice(index + 1).some((other) => other.fixed);
-  if (segment.fixed) {
-    return renderEntry(segment.fixed, {
-      indent,
-      renderValue,
-      separator: hasFixedAfter ? "," : "",
-    });
-  }
-  const layout = { hasFixedAfter, hasFixedBefore, indent, renderValue };
-  return conflictBlock(
-    renderConflictSide(segment.conflicts, "ours", layout),
-    renderConflictSide(segment.conflicts, "theirs", layout)
-  );
+const splitLastLine = (text) => {
+  const lines = text.slice(0, -1).split("\n");
+  return {
+    head: lines
+      .slice(0, -1)
+      .map((line) => `${line}\n`)
+      .join(""),
+    lastLine: lines.at(-1),
+  };
 };
 
-const renderJsonWithConflicts = (value, indent) => {
-  if (!(Array.isArray(value) || isPlainObject(value))) {
-    return JSON.stringify(value);
-  }
+const renderConflictSegment = async ({ conflicts, leadingFixed }, layout) => {
+  const { head, lastLine } = leadingFixed
+    ? splitLastLine(
+        await renderEntry(leadingFixed, {
+          depth: layout.depth,
+          followed: false,
+        })
+      )
+    : { head: "", lastLine: undefined };
+  const sideLayout = { ...layout, lineBefore: lastLine };
+  return `${head}${conflictBlock(
+    await renderConflictSide(conflicts, "ours", sideLayout),
+    await renderConflictSide(conflicts, "theirs", sideLayout)
+  )}`;
+};
+
+const renderSegment = (segment, layout) =>
+  segment.fixed
+    ? renderEntry(segment.fixed, {
+        depth: layout.depth,
+        followed: layout.followedAtEnd,
+      })
+    : renderConflictSegment(segment, layout);
+
+const renderContainer = async (value, depth) => {
   const [open, close] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
-  const entries = entriesOf(value).filter((entry) => entry.value !== undefined);
-  if (entries.length === 0) {
-    return `${open}${close}`;
-  }
-  const segments = segmentsOf(entries);
-  const lines = segments.map((_segment, index) =>
-    renderSegment(segments, index, {
-      indent: `${indent}  `,
-      renderValue: renderJsonWithConflicts,
-    })
+  const segments = segmentsOf(entriesOf(value));
+  const texts = await Promise.all(
+    segments.map((segment, index) =>
+      renderSegment(segment, {
+        depth: depth + 1,
+        followedAtEnd: index < segments.length - 1,
+      })
+    )
   );
-  return `${open}\n${lines.join("")}${indent}${close}`;
+  return `${open}\n${texts.join("")}${indentAt(depth)}${close}`;
+};
+
+const renderEntry = async (entry, { depth, followed }) => {
+  if (conflictsIn(entry.value).length === 0) {
+    return formatEntry(entry, { depth, followed });
+  }
+  const keyText =
+    entry.key === undefined ? "" : `${JSON.stringify(entry.key)}: `;
+  const valueText = await renderContainer(entry.value, depth);
+  return `${indentAt(depth)}${keyText}${valueText}${followed ? "," : ""}\n`;
+};
+
+const renderWithConflicts = async (catalog) => {
+  const lifted = liftAllConflictContainers(catalog);
+  if (isConflict(lifted)) {
+    return conflictBlock(
+      await formatJson(lifted.ours),
+      await formatJson(lifted.theirs)
+    );
+  }
+  return `${await renderContainer(lifted, 0)}\n`;
 };
 
 const readText = (path) => readFileSync(path, "utf-8");
@@ -281,7 +402,7 @@ const reportConflict = (reason) => {
   process.exitCode = 1;
 };
 
-const mergeCatalogTexts = ({ base, ours, theirs }) => {
+const mergeCatalogTexts = async ({ base, ours, theirs }) => {
   const merged = mergeCatalogs({
     base: JSON.parse(base),
     ours: JSON.parse(ours),
@@ -290,19 +411,19 @@ const mergeCatalogTexts = ({ base, ours, theirs }) => {
   const conflicts = conflictsIn(merged);
   const text =
     conflicts.length === 0
-      ? formatCatalog(merged)
-      : `${renderJsonWithConflicts(merged, "")}\n`;
+      ? await formatJson(merged)
+      : await renderWithConflicts(merged);
   return { conflicts, text };
 };
 
-const runAsGitMergeDriver = ({ basePath, oursPath, theirsPath }) => {
+const runAsGitMergeDriver = async ({ basePath, oursPath, theirsPath }) => {
   const texts = {
     base: readText(basePath),
     ours: readText(oursPath),
     theirs: readText(theirsPath),
   };
   try {
-    const { conflicts, text } = mergeCatalogTexts(texts);
+    const { conflicts, text } = await mergeCatalogTexts(texts);
     writeFileSync(oursPath, text);
     for (const { reason } of conflicts) {
       reportConflict(reason);
@@ -322,5 +443,5 @@ if (process.argv[1] === import.meta.filename) {
     theirsPath && extraArguments.length === 0,
     "Usage: node tools/merge-catalog.mjs <base> <ours> <theirs>"
   );
-  runAsGitMergeDriver({ basePath, oursPath, theirsPath });
+  await runAsGitMergeDriver({ basePath, oursPath, theirsPath });
 }
