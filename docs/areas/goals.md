@@ -192,7 +192,7 @@ Self-started help is the help of a Goal Job. It has one of three kinds: `researc
 
 ## The cost
 
-The goal step, the Quiet Looks, the Goal Job, and the labels of its help are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job that started goes on to its own limit. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The one exception is the call that compares the help with earlier help: it checks only the Owner Cost Limit, because it finishes a look that the Budget let start and costs less than 0.01 USD. So help that the work call finished is not lost when that call reaches the Budget. The chat and its `goal_plan` calls are part of a reply and do not count.
+The goal step, the Quiet Looks, the Goal Job, and the labels of its help are work that Billy starts, so they count toward the [Self-started Budget](schedules-and-proactivity.md#budgets) of 0.5 USD a day. The goal step and the looks stop there. A Goal Job that started goes on to its own limit. A look checks the Budget and the Owner Cost Limit before each of its model runs, and not between the steps of one run. The one exception is the call that compares the help with earlier help: it checks only the Owner Cost Limit, because it finishes a look that the Budget let start, and it is one small call with no tools. So when the work call reaches the Budget, the help of that work call is not lost. The chat and its `goal_plan` calls are part of a reply and do not count.
 
 ## The measure
 
