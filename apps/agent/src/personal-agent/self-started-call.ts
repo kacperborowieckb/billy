@@ -16,10 +16,13 @@ export class SelfStartedCallEnded extends Data.TaggedError(
   readonly result: "cost_budget" | "cost_limit" | "stopped";
 }> {}
 
+export type SelfStartedBudgetCheck = "before_call" | "passed_at_start";
+
 export interface SelfStartedWork {
   readonly behavior: BehaviorConfig;
   readonly eventId: string;
   readonly name: string;
+  readonly budgetCheck?: SelfStartedBudgetCheck;
 }
 
 export type SelfStartedRequest = Pick<
@@ -29,7 +32,7 @@ export type SelfStartedRequest = Pick<
 
 export const selfStartedReplyOf = Effect.fnUntraced(
   function* selfStartedReplyOf(
-    { behavior, eventId, name }: SelfStartedWork,
+    { behavior, eventId, name, budgetCheck = "before_call" }: SelfStartedWork,
     request: SelfStartedRequest
   ) {
     const inbox = yield* Inbox;
@@ -37,7 +40,10 @@ export const selfStartedReplyOf = Effect.fnUntraced(
     if ((yield* reachedCostLimit(behavior)) !== undefined) {
       return yield* new SelfStartedCallEnded({ result: "cost_limit" });
     }
-    if ((yield* selfStartedBudgetToday(behavior)).isReached) {
+    if (
+      budgetCheck === "before_call" &&
+      (yield* selfStartedBudgetToday(behavior)).isReached
+    ) {
       return yield* new SelfStartedCallEnded({ result: "cost_budget" });
     }
     if (yield* burstIsDue) {

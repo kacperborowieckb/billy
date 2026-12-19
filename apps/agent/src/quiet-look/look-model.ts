@@ -5,20 +5,29 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import type { ScheduleFiredEvent } from "../personal-agent/inbox.ts";
 import { selfStartedReplyOf } from "../personal-agent/self-started-call.ts";
-import type { SelfStartedRequest } from "../personal-agent/self-started-call.ts";
+import type {
+  SelfStartedBudgetCheck,
+  SelfStartedRequest,
+} from "../personal-agent/self-started-call.ts";
 
 export interface QuietLookRun {
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
   readonly timeZone: DateTime.TimeZone.Named;
+  readonly budgetCheck?: SelfStartedBudgetCheck;
 }
 
 export const askModel = (
-  { behavior, event }: QuietLookRun,
+  { behavior, event, budgetCheck }: QuietLookRun,
   request: Omit<SelfStartedRequest, "task">
 ) =>
   selfStartedReplyOf(
-    { behavior, eventId: event.eventId, name: "Quiet Look" },
+    {
+      behavior,
+      eventId: event.eventId,
+      name: "Quiet Look",
+      ...(budgetCheck === undefined ? {} : { budgetCheck }),
+    },
     { ...request, task: "quiet_look" }
   );
 
