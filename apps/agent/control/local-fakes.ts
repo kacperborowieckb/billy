@@ -38,6 +38,7 @@ import { fakeReactions, isSetMessageReaction } from "./fake-reaction.ts";
 import { isUnavailableReminderCheck } from "./fake-reminder-check.ts";
 import { fakeReviewOf } from "./fake-reviewer.ts";
 import type { FakeReview } from "./fake-reviewer.ts";
+import { asksForQueuedLogValues, withQueuedLogValues } from "./fake-routine.ts";
 import { silentWorkAnswerOf } from "./fake-silent-work-answer.ts";
 import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
 import { answerGetMe } from "./fake-telegram-bot.ts";
@@ -112,7 +113,12 @@ const modelMessagesOf = (
 export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   options: LocalFakesOptions = {}
 ) {
-  const { judgeVerdicts = [], reviewAnswers = [], summaryTokens } = options;
+  const {
+    judgeVerdicts = [],
+    reviewAnswers = [],
+    logValues = [],
+    summaryTokens,
+  } = options;
   const telegramMessages = yield* Queue.unbounded<FakeTelegramMessage>();
   const sentTelegramMessages: FakeTelegramMessage[] = [];
   const chatActions = fakeChatActions();
@@ -122,6 +128,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   let newestAgentModelRequest: ModelRequest | undefined;
   const pendingJudgeVerdicts = [...judgeVerdicts];
   const pendingReviewAnswers = [...reviewAnswers];
+  const pendingLogValues = [...logValues];
   const reviews: FakeReview[] = [];
   const buttons = yield* fakeTelegramButtons();
   let nextMessageId = 1;
@@ -170,6 +177,19 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     return message;
   };
 
+  const ownerTextWithLogValues = (
+    ownerText: string,
+    toolResult: string | undefined
+  ) => {
+    const values =
+      toolResult === undefined && asksForQueuedLogValues(ownerText)
+        ? pendingLogValues.shift()
+        : undefined;
+    return values === undefined
+      ? ownerText
+      : withQueuedLogValues(ownerText, values);
+  };
+
   const answerOf = (
     completion: Completion,
     purpose: FakeModelPurpose,
@@ -200,7 +220,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       fakeNotionFollowUp(messages) ??
       fakeBoundedReadAnswer(messages) ??
       fakeAssistantMessage(
-        lastOwnerText(messages),
+        ownerTextWithLogValues(lastOwnerText(messages), toolResultOf(messages)),
         toolResultOf(messages),
         instructionsAndContextOf(messages)
       )

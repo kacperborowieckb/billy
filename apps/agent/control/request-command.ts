@@ -56,6 +56,12 @@ export const request = Command.make(
       ),
       Flag.atLeast(0)
     ),
+    logValues: Flag.String("log-values").pipe(
+      Flag.withDescription(
+        "The JSON entry values of the next message 'routine op: log|<name>||<Owner words>' (the JSON part is empty). The fake model logs these values, but they are not in the message, so the Owner words of that Turn do not hold them. Use it to prove how code finds a value in the Owner words. Repeat the flag, one for each such message in order."
+      ),
+      Flag.atLeast(0)
+    ),
     failures: Flag.Boolean("failures").pipe(
       Flag.withDescription(
         "After the messages, print the failed Turns of the Owner through the Operator route, as the failures command does. A message that starts with 'model unavailable: ' makes the fake model answer HTTP 429."
@@ -198,6 +204,7 @@ export const request = Command.make(
     metrics,
     traces,
     review,
+    logValues,
     failures: showFailures,
   }) =>
     requestReply({
@@ -209,6 +216,7 @@ export const request = Command.make(
       metrics,
       traces,
       reviewAnswers: review.map(scriptedReviewOf),
+      logValues,
       approve,
       choice: Option.getOrUndefined(choice),
       afterPress,

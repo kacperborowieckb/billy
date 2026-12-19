@@ -55,6 +55,17 @@ const toolCall = (name: string, input: Record<string, unknown>) => ({
   ],
 });
 
+const queuedLogValuesPattern = /routine op: log\|(?<name>[^|\n]*)\|\|/u;
+
+export const asksForQueuedLogValues = (ownerText: string) =>
+  queuedLogValuesPattern.test(ownerText);
+
+export const withQueuedLogValues = (ownerText: string, values: string) =>
+  ownerText.replace(
+    queuedLogValuesPattern,
+    (_command, name: string) => `${fakeRoutineOpPrefix}log|${name}|${values}|`
+  );
+
 export const isFakeRoutineMessage = (ownerText: string) =>
   ownerText.startsWith(fakeRoutinePrefix) ||
   ownerText.startsWith(fakeForgetRoutinePrefix) ||

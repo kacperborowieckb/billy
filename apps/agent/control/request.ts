@@ -136,6 +136,7 @@ export const requestReply = ({
   forwardFirst = false,
   replyToPreviousReply = false,
   reviewAnswers = [],
+  logValues = [],
   inputTokens,
   historyTokens,
   historyTokensAfter = 0,
@@ -164,6 +165,7 @@ export const requestReply = ({
   readonly forwardFirst?: boolean;
   readonly replyToPreviousReply?: boolean;
   readonly reviewAnswers?: readonly ReviewAnswer[];
+  readonly logValues?: readonly string[];
   readonly inputTokens?: number | undefined;
   readonly historyTokens?: number | undefined;
   readonly historyTokensAfter?: number;
@@ -173,6 +175,7 @@ export const requestReply = ({
   Effect.gen(function* requestReplyEffect() {
     const fakes = yield* startLocalFakes({
       reviewAnswers,
+      logValues,
       inputTokens,
       summaryTokens,
     });
