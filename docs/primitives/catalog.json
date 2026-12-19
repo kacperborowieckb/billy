@@ -1632,7 +1632,7 @@
         "An untrusted plan becomes owner only by a change of all four notes.",
         "After outside text, that change needs the four notes, the goal, and ownerSaid in the Owner words.",
         "selfStartedBudgetToday is the one check of the daily cost Budget for all work that Billy starts: new work adds its Model Task to selfStartedTasks and calls it before each model call.",
-        "selfStartedReplyOf is the call path that checks the Budget for the Night Review and the Quiet Looks; the Reminder check has its own call path with the same check."
+        "selfStartedReplyOf is the call path that checks the Budget for the Night Review and the Quiet Looks; the Reminder check has its own call path with the same check. budgetCheck passed_at_start skips only the Budget, for a call that finishes work that already started (the repeat check of a Quiet Look); the Owner Cost Limit is still checked."
       ],
       "roots": [
         "apps/agent/src/goal-plan",

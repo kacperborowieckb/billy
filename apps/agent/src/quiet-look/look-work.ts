@@ -236,7 +236,7 @@ const repeatsHiddenHelp = Effect.fnUntraced(function* repeatsHiddenHelp(
     return false;
   }
   const { repeats } = yield* askWithoutTools(
-    run,
+    { ...run, budgetCheck: "passed_at_start" },
     repeatInstructions,
     encodeRepeatRequest({
       help: { text, ...(result === undefined ? {} : { result }) },

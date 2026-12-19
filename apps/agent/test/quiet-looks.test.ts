@@ -630,6 +630,37 @@ describe("a web search for a goal", { timeout: 60_000 }, () => {
     expect(results.at(-1)).toBe("silent");
   });
 
+  it("still compares and sends finished help when the work call reaches the $0.50 cap", async () => {
+    const userId = 962_045;
+    const ownerId = await ownerAskedAboutSearch(userId);
+    await taps(userId, ownerId, { label: "Yes" });
+    const searches = {
+      callTool: searchWebToolName,
+      input: { query: "sleep tips" },
+    };
+    await look(ownerId, "second", [picks(), searches, brings("3 sleep tips")]);
+    await taps(userId, ownerId, { label: "Show me" });
+
+    await daysPass(ownerId, 1);
+    await changesGoal(ownerId);
+    await execute(ownerId, [
+      `INSERT INTO model_usage (owner_id, recorded_at, task, model_id, cost_usd) VALUES ('${ownerId}', '${DateTime.formatIso(DateTime.nowUnsafe())}', 'quiet_look', 'seeded', 0.4992)`,
+    ]);
+    await look(ownerId, "third", [
+      picks(),
+      brings("a sleep podcast"),
+      { answer: { repeats: false } },
+    ]);
+    expect(lastSent().text).toBe("a sleep podcast");
+    const results = await resultsOf(ownerId);
+    expect(results.at(-1)).toBe("help");
+    const [spent] = await rowsOf<{ usd: number }>(
+      ownerId,
+      `SELECT sum(coalesce(cost_usd, (input_tokens * 2 + output_tokens * 10) / 1000000.0)) AS usd FROM model_usage WHERE recorded_at >= '${DateTime.formatIso(DateTime.nowUnsafe()).slice(0, 10)}'`
+    );
+    expect(spent?.usd).toBeGreaterThanOrEqual(0.5);
+  });
+
   it("never comes after a No, and Billy does not ask again", async () => {
     const userId = 962_042;
     const ownerId = await ownerAskedAboutSearch(userId);
