@@ -12,6 +12,10 @@ import nodePath from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { format } from "oxfmt";
+
+import formatConfig from "../oxfmt.config.mts";
+
 const driverPath = fileURLToPath(new URL("merge-catalog.mjs", import.meta.url));
 const catalogPath = "docs/primitives/catalog.json";
 
@@ -103,14 +107,23 @@ const everySideChoice = (blockCount) =>
     )
   );
 
-const assertEveryResolutionParses = (text) => {
-  for (const sides of everySideChoice(conflictBlockCount(text))) {
-    assert.doesNotThrow(
-      () => JSON.parse(keepSides(text, sides)),
-      `Resolution ${sides.join(", ")} is not valid JSON`
-    );
-  }
+const assertResolutionIsFormatted = async (text, sides) => {
+  const resolution = keepSides(text, sides);
+  const choice = sides.join(", ");
+  assert.doesNotThrow(
+    () => JSON.parse(resolution),
+    `Resolution ${choice} is not valid JSON`
+  );
+  const { code } = await format(catalogPath, resolution, formatConfig);
+  assert.equal(resolution, code, `Resolution ${choice} needs a format fix`);
 };
+
+const assertEveryResolutionIsFormatted = (text) =>
+  Promise.all(
+    everySideChoice(conflictBlockCount(text)).map((sides) =>
+      assertResolutionIsFormatted(text, sides)
+    )
+  );
 
 const channel = (purpose) => ({ id: "channel", purpose });
 const newPrimitive = { id: "new-primitive", purpose: ["Does a new job."] };
@@ -122,7 +135,7 @@ const other = (firstItem) => ({
   purpose: [firstItem, "Writes.", "Sorts.", "Counts."],
 });
 
-test("a rebase with an item that both sides edited marks only that field and keeps the new primitive", (context) => {
+test("a rebase with an item that both sides edited marks only that field and keeps the new primitive", async (context) => {
   const feature = [
     channel(["Sends messages.", "Retries a send twice."]),
     newPrimitive,
@@ -145,6 +158,7 @@ test("a rebase with an item that both sides edited marks only that field and kee
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);
+  await assertEveryResolutionIsFormatted(text);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
   assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, [
     ...main,
@@ -152,7 +166,7 @@ test("a rebase with an item that both sides edited marks only that field and kee
   ]);
 });
 
-test("a rebase with several catalog conflicts marks each of them", (context) => {
+test("a rebase with several catalog conflicts marks each of them", async (context) => {
   const main = [other("Reads files.")];
   const feature = [
     other("Reads rows."),
@@ -175,12 +189,13 @@ test("a rebase with several catalog conflicts marks each of them", (context) => 
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 2);
+  await assertEveryResolutionIsFormatted(text);
   assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, main);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
-  assertEveryResolutionParses(text);
+  await assertEveryResolutionIsFormatted(text);
 });
 
-test("a rebase onto the removal of the only primitive, which the branch changed, marks that primitive", (context) => {
+test("a rebase onto the removal of the only primitive, which the branch changed, marks that primitive", async (context) => {
   const feature = [channel(["Sends messages.", "Retries a send."])];
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [channel(["Sends messages."])],
@@ -194,11 +209,12 @@ test("a rebase onto the removal of the only primitive, which the branch changed,
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);
+  await assertEveryResolutionIsFormatted(text);
   assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, []);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 
-test("a rebase with conflicts next to each other gives valid JSON for every choice of sides", (context) => {
+test("a rebase with conflicts next to each other gives valid JSON for every choice of sides", async (context) => {
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [shared, first(["One."]), last(["One."])],
     feature: [shared, last(["One.", "Two."])],
@@ -208,10 +224,10 @@ test("a rebase with conflicts next to each other gives valid JSON for every choi
   assert.notEqual(result.status, 0);
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);
-  assertEveryResolutionParses(text);
+  await assertEveryResolutionIsFormatted(text);
 });
 
-test("a rebase with conflicts on both sides of a fixed primitive gives valid JSON for every choice of sides", (context) => {
+test("a rebase with conflicts on both sides of a fixed primitive gives valid JSON for every choice of sides", async (context) => {
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [first(["One."]), shared, last(["One."])],
     feature: [shared, last(["One.", "Two."])],
@@ -221,10 +237,44 @@ test("a rebase with conflicts on both sides of a fixed primitive gives valid JSO
   assert.notEqual(result.status, 0);
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 2);
-  assertEveryResolutionParses(text);
+  await assertEveryResolutionIsFormatted(text);
 });
 
-test("a rebase with a repeated item in a list that both sides changed marks that list", (context) => {
+test("a rebase with a conflict among catalog-shaped primitives gives text in the repository format for every choice of sides", async (context) => {
+  const longSentence =
+    "Sends each message through the channel that the Owner picked, and retries a failed send.";
+  const channelWith = (lastSentence) => ({
+    id: "channel",
+    purpose: [longSentence, lastSentence],
+    roots: ["apps/agent/src/channel"],
+    docs: [],
+  });
+  const storage = {
+    id: "storage",
+    purpose: ["Keeps files."],
+    roots: [
+      "apps/agent/src/storage/files.ts",
+      "apps/agent/src/storage/buckets.ts",
+    ],
+    docs: ["docs/areas/storage.md"],
+  };
+  const feature = [storage, channelWith("Logs each send.")];
+  const main = [storage, channelWith("Counts each send.")];
+  const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
+    base: [storage, channelWith("Sends once.")],
+    feature,
+    main,
+  });
+
+  assert.notEqual(result.status, 0);
+  const text = readCatalogText();
+  assert.equal(conflictBlockCount(text), 1);
+  await assertEveryResolutionIsFormatted(text);
+  assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, main);
+  assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
+});
+
+test("a rebase with a repeated item in a list that both sides changed marks that list", async (context) => {
   const feature = [channel(["Sends messages.", "Logs.", "Logs."])];
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [channel(["Sends messages.", "Logs.", "Sends messages."])],
@@ -238,10 +288,11 @@ test("a rebase with a repeated item in a list that both sides changed marks that
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);
+  await assertEveryResolutionIsFormatted(text);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 
-test("a rebase with a list that one side reordered and the other side extended marks that list", (context) => {
+test("a rebase with a list that one side reordered and the other side extended marks that list", async (context) => {
   const feature = [channel(["Logs.", "Sends messages."])];
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
     base: [channel(["Sends messages.", "Logs."])],
@@ -255,6 +306,7 @@ test("a rebase with a list that one side reordered and the other side extended m
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);
+  await assertEveryResolutionIsFormatted(text);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });
 
@@ -285,7 +337,7 @@ test("a rebase keeps an added item at the start of a list where its side put it"
   ]);
 });
 
-test("a rebase with an item that both sides added at different positions marks that list", (context) => {
+test("a rebase with an item that both sides added at different positions marks that list", async (context) => {
   const feature = [channel(["Sends messages.", "Retries.", "Logs."])];
   const main = [channel(["Sends messages.", "Logs.", "Retries."])];
   const { readCatalogText, result } = rebaseFeatureOntoMain(context, {
@@ -301,6 +353,7 @@ test("a rebase with an item that both sides added at different positions marks t
   );
   const text = readCatalogText();
   assert.equal(conflictBlockCount(text), 1);
+  await assertEveryResolutionIsFormatted(text);
   assert.deepEqual(JSON.parse(keepSide(text, "ours")).primitives, main);
   assert.deepEqual(JSON.parse(keepSide(text, "theirs")).primitives, feature);
 });

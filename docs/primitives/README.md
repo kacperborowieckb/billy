@@ -16,7 +16,7 @@ The driver stops with a conflict in these cases:
 - Both sides make different changes to one field that is not a list of strings.
 - One side removes a primitive, and the other side changes it.
 
-On a conflict, the driver still merges all other primitives and fields. For each conflict, it names the primitive. For a field, it also names the field, and for a list, the items. In the file, it puts `ours` and `theirs` conflict markers around the full value of each side. Conflicts next to each other share one block. Each choice of sides in the blocks gives valid JSON. In a rebase, `ours` is the branch that you rebase onto.
+On a conflict, the driver still merges all other primitives and fields. For each conflict, it names the primitive. For a field, it also names the field, and for a list, the items. In the file, it puts `ours` and `theirs` conflict markers around the full value of each side. Conflicts next to each other share one block. A block at the end of a list or object also holds the last line of the entry before it, because that line gets a comma only on the side that keeps more entries. When all entries of a list or object are in conflict, the block holds the full list or object. Each choice of sides in the blocks gives valid JSON in the repository format, so a resolved file needs no format fix. In a rebase, `ours` is the branch that you rebase onto.
 
 When the driver fails for a different reason, it puts the two full files between conflict markers.
 
