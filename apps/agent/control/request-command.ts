@@ -122,6 +122,12 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    historyTokensAfter: Flag.Int("history-tokens-after").pipe(
+      Flag.withDescription(
+        "Send the long message of --history-tokens after this many --message messages, not first. Its Delivery then starts a Compaction of those earlier messages, and the next message starts a Compaction of the long message. The command waits for each of these Compaction calls. A number above the count of messages sends the long message last."
+      ),
+      Flag.withDefault(0)
+    ),
     summaryTokens: Flag.Int("summary-tokens").pipe(
       Flag.withDescription(
         "The output tokens and the size of the Summary that the fake model answers to a Compaction call. Use a number above maxSummaryTokens to see the Summary refused. Use it with --history-tokens."
@@ -186,6 +192,7 @@ export const request = Command.make(
     costLimit,
     inputTokens,
     historyTokens,
+    historyTokensAfter,
     summaryTokens,
     modelRequest,
     metrics,
@@ -196,6 +203,7 @@ export const request = Command.make(
     requestReply({
       inputTokens: Option.getOrUndefined(inputTokens),
       historyTokens: Option.getOrUndefined(historyTokens),
+      historyTokensAfter,
       summaryTokens: Option.getOrUndefined(summaryTokens),
       modelRequest,
       metrics,

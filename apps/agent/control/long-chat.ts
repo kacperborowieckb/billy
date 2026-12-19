@@ -6,13 +6,18 @@ const shownLength = 60;
 const longChatMessage = (tokens: number) =>
   longChatPrefix.padEnd(tokens * estimatedBytesPerToken, "words ");
 
-export const withLongChatFirst = (
+export const withLongChatAt = (
   messages: readonly string[],
-  historyTokens: number | undefined
+  historyTokens: number | undefined,
+  messagesBefore: number
 ) =>
   historyTokens === undefined
     ? messages
-    : [longChatMessage(historyTokens), ...messages];
+    : [
+        ...messages.slice(0, messagesBefore),
+        longChatMessage(historyTokens),
+        ...messages.slice(messagesBefore),
+      ];
 
 export const isLongChatMessage = (ownerText: string) =>
   ownerText.startsWith(longChatPrefix);

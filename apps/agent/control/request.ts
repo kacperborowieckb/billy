@@ -16,7 +16,7 @@ import type { ApproveRequest } from "./approve-request.ts";
 import { fileReadLines } from "./attached-file.ts";
 import {
   compactionCallsOf,
-  compactionIsExpected,
+  compactionGroupsOf,
   waitForCompaction,
 } from "./compaction-wait.ts";
 import { setDailyCostLimit } from "./cost-limit.ts";
@@ -30,7 +30,7 @@ import { waitForLaterReply } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
-import { withLongChatFirst } from "./long-chat.ts";
+import { isLongChatMessage, withLongChatAt } from "./long-chat.ts";
 import { messageGroups } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
@@ -138,6 +138,7 @@ export const requestReply = ({
   reviewAnswers = [],
   inputTokens,
   historyTokens,
+  historyTokensAfter = 0,
   summaryTokens,
   metrics = false,
 }: {
@@ -165,6 +166,7 @@ export const requestReply = ({
   readonly reviewAnswers?: readonly ReviewAnswer[];
   readonly inputTokens?: number | undefined;
   readonly historyTokens?: number | undefined;
+  readonly historyTokensAfter?: number;
   readonly summaryTokens?: number | undefined;
   readonly metrics?: boolean;
 }) =>
@@ -229,11 +231,17 @@ export const requestReply = ({
     let previousReplyMessageId: number | undefined;
     const unprompted: FakeTelegramMessage[] = [];
     const groups = messageGroups({
-      messages: withLongChatFirst(messages, historyTokens),
+      messages: withLongChatAt(messages, historyTokens, historyTokensAfter),
       burst,
       forward,
       forwardFirst,
     });
+    const compactionGroups = compactionGroupsOf(
+      historyTokens,
+      groups.findIndex((group) =>
+        group.some((sent) => isLongChatMessage(sent.text))
+      )
+    );
     for (const [groupIndex, unrepliedGroup] of groups.entries()) {
       const group = yield* groupToSend({
         group: unrepliedGroup,
@@ -268,7 +276,7 @@ export const requestReply = ({
         messageId: newest.messageId,
         timeout: replyTimeout,
       });
-      if (compactionIsExpected(historyTokens, groupIndex)) {
+      if (compactionGroups.includes(groupIndex)) {
         lines.push(
           ...(yield* waitForCompaction(fakes.modelCalls, compactionCallsBefore))
         );
