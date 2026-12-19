@@ -9,6 +9,7 @@ type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
 export interface LocalFakesOptions {
   readonly judgeVerdicts?: readonly FakeJudgeVerdict[];
   readonly reviewAnswers?: readonly ReviewAnswer[];
+  readonly logValues?: readonly string[];
   readonly inputTokens?: number | undefined;
   readonly summaryTokens?: number | undefined;
 }
