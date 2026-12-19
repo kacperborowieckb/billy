@@ -140,14 +140,30 @@ const isExact = (found: number, logged: number) =>
 const isConvertedClose = (found: number, logged: number) =>
   Math.abs(found - logged) <= Math.abs(logged) * conversionTolerance;
 
-const isInUnit = (unitWord: string, unit: string) =>
-  unitWord === lowered(unit) || unitOfWord[unitWord] === lowered(unit);
+const isInUnit = (unitWord: string, unit: string) => {
+  const unitKey = lowered(unit).trim();
+  return unitWord === unitKey || unitOfWord[unitWord] === unitKey;
+};
+
+const isUnitWord = (word: string, value: Amount, fieldUnit: string) =>
+  unitOfWord[word] !== undefined ||
+  isInUnit(word, value.unit) ||
+  isInUnit(word, fieldUnit);
+
+const unitWordOf = (
+  word: string | undefined,
+  value: Amount,
+  fieldUnit: string
+) =>
+  word !== undefined && isUnitWord(word, value, fieldUnit) ? word : undefined;
 
 const amountMatches = (
-  { amount, unitWord }: NumberInWords,
+  found: NumberInWords,
   value: Amount,
   fieldUnit: string
 ): boolean => {
+  const { amount } = found;
+  const unitWord = unitWordOf(found.unitWord, value, fieldUnit);
   if (unitWord === undefined) {
     return isSameUnit(value.unit, fieldUnit) && isExact(amount, value.amount);
   }
