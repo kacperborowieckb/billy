@@ -37,6 +37,7 @@ interface ApprovalStep {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownAccountsRead: readonly string[];
   readonly isFoundUrl: (url: string) => boolean;
   readonly ownerWords: string | undefined;
   readonly tools: AgentTools;
@@ -100,6 +101,7 @@ export const ownerAskingOf =
         turnEventId,
         trustLevel: trust.current(),
         sourceConnections: trust.sourceConnections(),
+        ownAccountsRead: trust.ownAccountsRead(),
         isFoundUrl: trust.isFoundUrl,
         ownerWords: Option.getOrUndefined(trust.ownerWords()),
         tools,

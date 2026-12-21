@@ -171,6 +171,7 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
 const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   trustLevel: trust.current(),
   sourceConnections: trust.sourceConnections(),
+  ownAccountsRead: trust.ownAccountsRead(),
   gotUntrustedFileText: trust.gotUntrustedFileText(),
 });
 
@@ -216,6 +217,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     trustLevel: job.trust.trustLevel,
     historyTrustLevel: job.trust.trustLevel,
     requestSourceConnections: job.trust.sourceConnections,
+    ownAccountsRead: job.trust.ownAccountsRead,
     inputs: [jobContext],
     ownerContext,
     turnContext: "",

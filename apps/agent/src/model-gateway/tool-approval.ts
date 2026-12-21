@@ -123,6 +123,7 @@ const runGateOf = (
         input,
         readOutsideText: hasReadOutsideText(turnGate),
         sourceConnections: turnGate.trust.sourceConnections(),
+        ownAccountsRead: turnGate.trust.ownAccountsRead(),
         isFoundUrl: turnGate.trust.isFoundUrl,
         approvalMode: turnGate.approvalMode,
         ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),

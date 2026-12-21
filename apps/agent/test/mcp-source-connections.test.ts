@@ -21,6 +21,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
   ownerId: string,
@@ -73,6 +74,15 @@ const searchA = (query: string) => callOf(testMcpCatalogId, "search", query);
 const searchB = (query: string) =>
   callOf(secondTestMcpCatalogId, "search", query);
 
+const addCardToB = (id: string) => ({
+  callTool: callMcpToolToolName,
+  input: {
+    connection: secondTestMcpCatalogId,
+    tool: "add_card",
+    arguments: { id, board: "home" },
+  },
+});
+
 const queriesThatReachedAServer = () =>
   fakeMcpServer.calls.map(
     (call) => (call.arguments as { query: string }).query
@@ -115,30 +125,35 @@ describe(
   "an MCP call to another Connection in an Owner message Turn",
   multiTurnTimeout,
   () => {
-    it("asks for a read call to a Connection that is not a source, with its name in the summary, and runs a read call to the source", async () => {
+    it("runs a read call to a Connection that is not a source, and asks for a change in it, with its name in the summary", async () => {
       const ownerId = await ownerWithTwoConnections(100_237);
       scriptModel([
         searchA("first"),
         searchB("to the other one"),
+        addCardToB("from the first one"),
         searchA("again"),
-        { say: "One search waits for your Approval." },
+        { say: "One card waits for your Approval." },
       ]);
 
       await say(100_237, "search my pages");
 
       const [approval] = await pendingApprovalsOnceReplied(ownerId, 1);
-      expect(approval?.summary).toBe(
-        'Second test server: search (query: "to the other one")'
-      );
+      expect(approval?.summary).toContain("Second test server");
+      expect(approval?.summary).toContain("from the first one");
       expect(approval?.trust_level).toBe("untrusted");
       expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeDefined();
-      expect(queriesThatReachedAServer()).toEqual(["first", "again"]);
+      expect(queriesThatReachedAServer()).toEqual([
+        "first",
+        "to the other one",
+        "again",
+      ]);
+      expect(await replySourcesOf(ownerId)).toEqual([[testMcpCatalogId]]);
     });
 
     it("runs the call after Approve, and its Connection is then a source of the answer Turn", async () => {
       const ownerId = await ownerWithTwoConnections(100_238);
+      await seedUntrustedHistory(ownerId);
       scriptModel([
-        searchA("first"),
         searchB("approved"),
         { say: "This waits for your Approval." },
       ]);
@@ -157,16 +172,13 @@ describe(
       await vi.waitFor(() =>
         expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Both found pages.")
       );
-      expect(queriesThatReachedAServer()).toEqual([
-        "first",
-        "approved",
-        "follow up",
-      ]);
+      expect(queriesThatReachedAServer()).toEqual(["approved", "follow up"]);
       expect(await approvalsOf(ownerId)).toHaveLength(1);
       await vi.waitFor(async () =>
         expect(await replySourcesOf(ownerId)).toEqual([
-          [testMcpCatalogId],
-          [secondTestMcpCatalogId, testMcpCatalogId],
+          [],
+          [],
+          [secondTestMcpCatalogId],
         ])
       );
     });
@@ -179,14 +191,19 @@ describe(
       await say(100_239, "are they there?");
       scriptModel([
         searchB("to the other one"),
+        addCardToB("from the first one"),
         searchA("again"),
-        { say: "One search waits for your Approval." },
+        { say: "One card waits for your Approval." },
       ]);
 
       await say(100_239, "now search both");
 
       await pendingApprovalsOnceReplied(ownerId, 1);
-      expect(queriesThatReachedAServer()).toEqual(["first", "again"]);
+      expect(queriesThatReachedAServer()).toEqual([
+        "first",
+        "to the other one",
+        "again",
+      ]);
       expect(await replySourcesOf(ownerId)).toEqual([
         [testMcpCatalogId],
         [testMcpCatalogId],

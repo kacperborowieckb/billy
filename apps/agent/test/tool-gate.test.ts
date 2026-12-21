@@ -110,6 +110,7 @@ describe("The tool sets and the call class", () => {
         input: {},
         readOutsideText: false,
         sourceConnections: [],
+        ownAccountsRead: [],
         isFoundUrl: () => false,
         approvalMode: "AskOwner",
       })
@@ -145,6 +146,7 @@ describe("The gate", () => {
       | "input"
       | "readOutsideText"
       | "sourceConnections"
+      | "ownAccountsRead"
       | "isFoundUrl"
       | "approvalMode"
       | "ownerWords"
@@ -160,6 +162,7 @@ describe("The gate", () => {
           input: {},
           readOutsideText,
           sourceConnections: [],
+          ownAccountsRead: [],
           isFoundUrl: () => false,
           approvalMode: "AskOwner",
         });
@@ -184,6 +187,7 @@ describe("The gate", () => {
           input: {},
           readOutsideText: false,
           sourceConnections: [],
+          ownAccountsRead: [],
           isFoundUrl: () => false,
           approvalMode: "AskOwner",
         })._tag
@@ -235,6 +239,7 @@ const tagsOf = (
         input: {},
         readOutsideText: true,
         sourceConnections: ["connection-a"],
+        ownAccountsRead: [],
         isFoundUrl: () => false,
         approvalMode,
         ownerWords,
@@ -288,6 +293,7 @@ describe("The gate by the kind of a write", () => {
           input: {},
           readOutsideText,
           sourceConnections: [],
+          ownAccountsRead: [],
           isFoundUrl: () => false,
           approvalMode: "AskOwner",
           ownerWords: "help me read 20 minutes a day",
@@ -342,6 +348,7 @@ describe("The gate by the kind of a write", () => {
             input: {},
             readOutsideText,
             sourceConnections: [],
+            ownAccountsRead: [],
             isFoundUrl: () => false,
             approvalMode: "AskOwner",
             ownerWords,
@@ -618,6 +625,7 @@ describe("The gate in a Turn that cannot ask the Owner for Approval", () => {
         input: {},
         readOutsideText: false,
         sourceConnections: [],
+        ownAccountsRead: [],
         isFoundUrl: () => false,
         approvalMode: "Unavailable",
       })
@@ -649,25 +657,30 @@ const callToB = ({
   input: {},
   readOutsideText,
   sourceConnections,
+  ownAccountsRead: [],
   isFoundUrl: () => false,
   approvalMode,
 });
 
 describe("The gate for a call that sends data outside", () => {
   it.each(["Read", "AlwaysAsk"] as const)(
-    "asks the Owner for a %s call after outside text to a Connection that is not a source",
+    "asks the Owner for a %s call after outside text with no source to a Connection",
     (callClass) => {
-      expect(gateDecisionOf(callToB({ callClass }))).toEqual({
+      expect(
+        gateDecisionOf(callToB({ callClass, sourceConnections: [] }))
+      ).toEqual({
         _tag: "AskOwner",
       });
     }
   );
 
   it.each(["Propose"] as const)(
-    "denies a read call after outside text to a Connection that is not a source, in the mode %s",
+    "denies a read call after outside text with no source to a Connection, in the mode %s",
     (approvalMode) => {
       expect(
-        gateDecisionOf(callToB({ callClass: "Read", approvalMode }))
+        gateDecisionOf(
+          callToB({ callClass: "Read", sourceConnections: [], approvalMode })
+        )
       ).toEqual({
         _tag: "Deny",
         reason: untrustedCallToAnotherConnectionReason,
@@ -748,6 +761,153 @@ describe("The gate for a call that sends only Bounded values outside", () => {
     ]) {
       expect(gateDecisionOf(call)).toEqual({ _tag: "Run" });
     }
+  });
+});
+
+const readsBeforeTheCall = {
+  "the calendar in an owner run": {
+    sourceConnections: ["calendar"],
+    ownAccountsRead: ["calendar"],
+  },
+  "the calendar with Bounded values": {
+    sourceConnections: [],
+    ownAccountsRead: ["calendar"],
+  },
+  "a web search": {
+    sourceConnections: ["web-search"],
+    ownAccountsRead: [],
+  },
+  "a web search and then the calendar": {
+    sourceConnections: ["calendar", "web-search"],
+    ownAccountsRead: ["calendar"],
+  },
+  "a web search and then the calendar with Bounded values": {
+    sourceConnections: ["web-search"],
+    ownAccountsRead: ["calendar"],
+  },
+  "a page and then the calendar": {
+    sourceConnections: ["calendar", "page:a.example"],
+    ownAccountsRead: ["calendar"],
+  },
+  "a row of an earlier Turn that read the calendar and the web": {
+    sourceConnections: ["calendar", "web-search"],
+    ownAccountsRead: [],
+  },
+  "only a forwarded message": { sourceConnections: [], ownAccountsRead: [] },
+} as const;
+
+const nextCalls = {
+  "a free text read of the calendar": ["Read", "calendar"],
+  "a free text read of Notion": ["Read", "notion"],
+  "a Web Search": ["Read", "web-search"],
+  "an undoable write to Notion": ["Undoable", "notion"],
+  "a lasting write to Notion": ["Lasting", "notion"],
+} as const;
+
+type NextCall = keyof typeof nextCalls;
+
+type DecidedInEachMode = readonly [
+  AskOwner: GateDecision["_tag"],
+  Propose: GateDecision["_tag"],
+  Unavailable: GateDecision["_tag"],
+];
+
+const runs = ["Run", "Run", "Run"] as const;
+const runsAsOwnAccountRead = [
+  "RunOwnAccountRead",
+  "RunOwnAccountRead",
+  "RunOwnAccountRead",
+] as const;
+const asksOrIsDenied = ["AskOwner", "Deny", "Deny"] as const;
+const asksOrIsAProposal = ["AskOwner", "AskOwner", "Deny"] as const;
+
+const writesToNotionAsk = {
+  "an undoable write to Notion": asksOrIsAProposal,
+  "a lasting write to Notion": asksOrIsAProposal,
+} as const;
+
+const decidedAfter: Readonly<
+  Record<
+    keyof typeof readsBeforeTheCall,
+    Readonly<Record<NextCall, DecidedInEachMode>>
+  >
+> = {
+  "the calendar in an owner run": {
+    "a free text read of the calendar": runs,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": asksOrIsDenied,
+    ...writesToNotionAsk,
+  },
+  "the calendar with Bounded values": {
+    "a free text read of the calendar": asksOrIsDenied,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": asksOrIsDenied,
+    ...writesToNotionAsk,
+  },
+  "a web search": {
+    "a free text read of the calendar": runsAsOwnAccountRead,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": runs,
+    ...writesToNotionAsk,
+  },
+  "a web search and then the calendar": {
+    "a free text read of the calendar": runs,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": asksOrIsDenied,
+    ...writesToNotionAsk,
+  },
+  "a web search and then the calendar with Bounded values": {
+    "a free text read of the calendar": runsAsOwnAccountRead,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": asksOrIsDenied,
+    ...writesToNotionAsk,
+  },
+  "a page and then the calendar": {
+    "a free text read of the calendar": runs,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": asksOrIsDenied,
+    ...writesToNotionAsk,
+  },
+  "a row of an earlier Turn that read the calendar and the web": {
+    "a free text read of the calendar": runs,
+    "a free text read of Notion": runsAsOwnAccountRead,
+    "a Web Search": runs,
+    ...writesToNotionAsk,
+  },
+  "only a forwarded message": {
+    "a free text read of the calendar": asksOrIsDenied,
+    "a free text read of Notion": asksOrIsDenied,
+    "a Web Search": asksOrIsDenied,
+    ...writesToNotionAsk,
+  },
+};
+
+const namesOf = <Name extends string>(named: Readonly<Record<Name, unknown>>) =>
+  Object.keys(named).filter((name): name is Name => Object.hasOwn(named, name));
+
+describe("The gate for the next call after a read of outside text", () => {
+  it.each(
+    namesOf(readsBeforeTheCall).flatMap((read) =>
+      namesOf(nextCalls).map((next) => ({ read, next }))
+    )
+  )("decides $next after $read, in each approval mode", ({ read, next }) => {
+    const [callClass, destination] = nextCalls[next];
+    const decided = (["AskOwner", "Propose", "Unavailable"] as const).map(
+      (approvalMode) =>
+        gateDecisionOf({
+          tool: {
+            ...gatedTool(callClassified({ callClass })),
+            outsideDestinationsOf: () => [destination],
+          },
+          input: {},
+          readOutsideText: true,
+          ...readsBeforeTheCall[read],
+          isFoundUrl: () => false,
+          approvalMode,
+        })._tag
+    );
+
+    expect(decided).toEqual(decidedAfter[read][next]);
   });
 });
 

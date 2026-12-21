@@ -1,3 +1,4 @@
+import type { ToolCall } from "../model-gateway/tool-call.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { McpCallStatus } from "../personal-agent/storage-values.ts";
 import { truncatedNotice } from "./mcp-call-output.ts";
@@ -65,7 +66,7 @@ interface OutputSource {
   readonly tool: string;
   readonly outcome: Exclude<McpCallOutcome, InputRequiredOutcome>;
   readonly limit: number;
-  readonly boundedRead: boolean;
+  readonly ranAs: Pick<ToolCall, "boundedRead" | "ownAccountRead">;
 }
 
 const outcomeOutputOf = ({
@@ -101,7 +102,8 @@ const outcomeOutputOf = ({
 
 export const outputOf = (source: OutputSource): McpCallOutput => ({
   ...outcomeOutputOf(source),
-  ...(source.boundedRead ? { boundedRead: true as const } : {}),
+  ...(source.ranAs.boundedRead ? { boundedRead: true as const } : {}),
+  ...(source.ranAs.ownAccountRead ? { ownAccountRead: true as const } : {}),
 });
 
 export const unconfirmedChangeNotice =

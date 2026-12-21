@@ -694,7 +694,7 @@
         "Each AI SDK tool reads the same gate when it runs, so a RunFollowUp decision stores the follow-up with the input that code writes.",
         "The Gateway ends each model step on the Tool Host, which gives the tool results of the step to the Turn trust before the next step starts (decision 0029).",
         "A Turn gate can carry a call review (callReview): for an AskReviewer decision the toolApproval function waits for its verdict, and without one the verdict is ask.",
-        "It can also carry ranWithoutTap: after a tool of the run finished with success, the gate gives it the tool, the call id, the input, the call class, and the path that let the call run with no tap (call_class, bounded_read, undoable_change, auto_review, follow_up, or owner_words).",
+        "It can also carry ranWithoutTap: after a tool of the run finished with success, the gate gives it the tool, the call id, the input, the call class, and the path that let the call run with no tap (call_class, bounded_read, own_account_read, undoable_change, auto_review, follow_up, or owner_words).",
         "When the call review stops the Turn, the end of the step says so and the loop makes no more model step.",
         "A denied call never runs, and the model gets the reason as the tool result; the step records it as a failed tool call.",
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
@@ -739,7 +739,7 @@
         "The function runs only on an input that matches the input schema of the tool; any other input keeps the declared class, because the tool cannot run with it.",
         "valueSourceOf (value-source) says if one deciding value of a call (a target, a recipient, an argument, a text, or Tracker values) is OwnerWords or Outside (#667).",
         "Each tool that can change something declares the deciding values of an input (deciding-values, required by the type); before the gate decides, the Trace records the value source of each deciding value of a call that is not Read. An Undoable call with no Standing Instruction and no Routine change runs with no review (RunUndoableChange); when one of its values is Outside, code admits it (approval/outside-changes), so it gets a done Receipt item and counts toward maxUnaskedChangesPerRun (#689).",
-        "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
+        "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunOwnAccountRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
         "The gate does not get the Trust Level (decision 0102).",
         "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf), also by whether the run read outside text. Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
         "trustLevelOfSavedValues (approval/saved-value-trust) gives the Trust Level of saved text. goal_plan (#1025), capture_note, update_note, and change_routine (#1033) use it.",
@@ -751,6 +751,8 @@
         "A tool names where a call of it sends data outside (call_mcp_tool names its Connection, search_web names the fixed destination web-search, read_page names page:<host>, and a call that code refuses names none).",
         "In a run that read outside text, a call that is not blocked and sends data to a destination that is not a source asks the Owner, also a read call, before any review, and a Turn that cannot ask denies it (decision 0040).",
         "A read call whose tool says that it sends only Bounded values is the exception: it runs in every Turn (RunBoundedRead, decision 0073), and its untapped_call data point has the path bounded_read.",
+        "A Read call to an MCP Connection (an own account) also runs after text of another named source (RunOwnAccountRead, path own_account_read); its output has ownAccountRead and gives no Source Connection, so a write to that Connection still asks (decision 0125).",
+        "The Turn trust keeps the own accounts that the run read (ownAccountsRead). When there is one, web-search is not an open source, so a Web Search asks or is denied, also after an earlier search of the run (approval/outside-destinations, decision 0125).",
         "A read call whose tool names the URL that it reads (readUrlOf, only read_page) follows the found-URL rule in place of the source rule after outside text: a Found URL runs (RunFoundUrl, path found_url), and another URL asks the Owner, also when its host is a source, or is denied with url_not_found where the tool or the Turn cannot ask (decision 0111).",
         "The Turn trust keeps the Found URLs of the run: the URLs of the Owner words and of each search_web and read_page result (approval/found-urls), and the gate gets isFoundUrl.",
         "The gate tells the tool that the call runs as a bounded read (ToolCall boundedRead); call_mcp_tool writes boundedRead in its output, and its declared result sources give no Connection for it, so a bounded read makes no Source Connection in the run or in the stored rows (decision 0093).",
@@ -862,7 +864,8 @@
         "docs/decisions/0108-background-job.md",
         "docs/decisions/0111-page-read-and-found-url.md",
         "docs/areas/background-jobs.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
       ]
     },
     {
@@ -1507,7 +1510,7 @@
         "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent until a tap or an expiry wakes it (wakeJobOf).",
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
-        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections): the job row keeps them and never lowers them.",
+        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read): the job row keeps them and never lowers them.",
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",

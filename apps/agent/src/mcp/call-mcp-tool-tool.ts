@@ -270,13 +270,7 @@ export const callMcpToolTool = (
       failureMessage: "The call failed. Tell the Owner that it failed.",
       work: (
         input: CallInput,
-        {
-          ownerApproval,
-          toolCallId,
-          boundedRead,
-          granted,
-          scriptRead,
-        }: WorkCall
+        { ownerApproval, toolCallId, granted, scriptRead, ...ranAs }: WorkCall
       ) =>
         Effect.gen(function* callEffect(): Effect.fn.Return<
           McpCallOutput,
@@ -335,7 +329,7 @@ export const callMcpToolTool = (
               firstOutcome,
               answered,
               ownerApproval,
-              boundedRead,
+              boundedRead: ranAs.boundedRead,
             });
           yield* reportedOutcome(services, {
             eventId,
@@ -393,7 +387,7 @@ export const callMcpToolTool = (
               tool: input.tool,
               outcome,
               limit: services.behavior.mcpResultMaxCharacters,
-              boundedRead,
+              ranAs,
             }),
             outcome,
             declaration: mcpCatalogToolOf(entry, input.tool)?.outcome,

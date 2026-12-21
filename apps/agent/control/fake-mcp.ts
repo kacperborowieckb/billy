@@ -4,6 +4,7 @@ import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 
 export const fakeMcpPrefix = "mcp: ";
 export const fakeSendMcpPrefix = "mcp-send: ";
@@ -62,6 +63,10 @@ const searchCall = (id: string, connection: string, query: string) =>
     arguments: { query },
   });
 
+const decodeOwnAccountRead = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ ownAccountRead: Schema.Literal(true) }))
+);
+
 const secondConnectionMessage = (
   query: string,
   toolResult: string | undefined
@@ -69,12 +74,12 @@ const secondConnectionMessage = (
   if (toolResult === undefined) {
     return searchCall("call-mcp-read", testMcpCatalogId, query);
   }
+  if (Option.isSome(decodeOwnAccountRead(toolResult))) {
+    return toolCall("call-web-after-read", searchWebToolName, { query });
+  }
   return Option.isSome(decodeCallOutput(toolResult))
     ? searchCall("call-mcp-second-read", secondTestMcpCatalogId, query)
-    : {
-        role: "assistant",
-        content: "The search of the second service did not run.",
-      };
+    : { role: "assistant", content: "The Web Search did not run." };
 };
 
 const readPathMessage = (query: string, toolResult: string | undefined) => {

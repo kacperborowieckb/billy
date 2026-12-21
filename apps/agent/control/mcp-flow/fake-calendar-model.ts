@@ -10,6 +10,8 @@ import { fakeCalendarTeamId } from "./fake-calendar.ts";
 
 export const fakeCalendarReadPrefix = "calendar read ";
 
+export const fakeCalendarReadAnswer = "I read the event.";
+
 export const fakeCalendarDeletePrefix = "calendar delete ";
 
 export const fakeCalendarCreatePrefix = "calendar create ";
@@ -268,6 +270,12 @@ export const fakeCalendarMessage = (
     return toolResult === undefined
       ? askForGrantMessage(ownerText)
       : { role: "assistant", content: `Code answered: ${toolResult}` };
+  }
+  if (
+    ownerText.startsWith(fakeCalendarReadPrefix) &&
+    toolResult?.includes('"ownAccountRead":true') === true
+  ) {
+    return { role: "assistant", content: fakeCalendarReadAnswer };
   }
   const command = commandOf(ownerText);
   if (command === undefined || toolResult !== undefined) {

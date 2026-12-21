@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0125](0125-own-accounts-together-and-the-web-after-private-text.md): after only bounded reads of a Connection, a read with a text argument runs when the run also has text of another named source.
+
 Date: 2026-12-05
 
 Issue [#478](https://github.com/kacperborowieckb/billy/issues/478), follow-up of [#455](https://github.com/kacperborowieckb/billy/issues/455) and [#468](https://github.com/kacperborowieckb/billy/pull/468). The repository owner decided on 2026-12-01 to merge #468 with the limit that this record removes. The current rules are in the [Approvals and trust](../areas/approvals-and-trust.md) and [MCP Connections](../areas/mcp-connections.md) area docs.

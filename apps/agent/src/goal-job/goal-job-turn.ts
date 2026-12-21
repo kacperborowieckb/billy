@@ -210,6 +210,7 @@ const continueGoalJob = Effect.fnUntraced(function* continueGoalJob(
   yield* jobs.raiseTrust(job.jobId, {
     trustLevel: trust.current(),
     sourceConnections: trust.sourceConnections(),
+    ownAccountsRead: trust.ownAccountsRead(),
     gotUntrustedFileText: trust.gotUntrustedFileText(),
   });
   const continued = yield* jobs.recordContinued(job.jobId, stepNumber, {
@@ -349,6 +350,7 @@ export const openGoalJobTurn = Effect.fnUntraced(function* openGoalJobTurn(
       trustLevel: job.trust.trustLevel,
       historyTrustLevel: job.trust.trustLevel,
       requestSourceConnections: job.trust.sourceConnections,
+      ownAccountsRead: job.trust.ownAccountsRead,
       inputs: messages,
       turnContext: "",
     },

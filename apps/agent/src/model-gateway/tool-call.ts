@@ -36,6 +36,7 @@ export interface ToolCall {
   readonly markedUntrusted: boolean;
   readonly ownerWords?: string;
   readonly boundedRead: boolean;
+  readonly ownAccountRead: boolean;
   readonly ownerApproval: OwnerApproval | undefined;
   readonly granted?: true;
   readonly nestedCalls?: NestedCalls;

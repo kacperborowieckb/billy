@@ -56,6 +56,7 @@ export const insertGoalJob = Effect.fnUntraced(function* insertGoalJob(
     }),
     trustLevel: "owner",
     sourceConnections: encodeConnections([]),
+    ownAccountsRead: encodeConnections([]),
     gotUntrustedFileText: false,
     notepad: null,
     stepsDone: 0,

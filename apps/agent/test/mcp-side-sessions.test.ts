@@ -30,11 +30,13 @@ import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   fakeMcpServer,
   fakeMetrics,
   fakeModel,
   fakeTelegram,
+  fakeWebSearch,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -459,7 +461,7 @@ describe(
   multiTurnTimeout,
   () => {
     it.each([["a Scheduled Task Turn", 100_205, runScheduledTask]])(
-      "is denied in %s after a result of the first Connection, which stays readable",
+      "runs in %s after a result of the first Connection, and a Web Search is denied",
       async (_, telegramUserId, run) => {
         const ownerId = await ownerWithConnection(telegramUserId);
         await addSecondConnection(ownerId);
@@ -467,6 +469,7 @@ describe(
           callOf("search", { query: "first" }),
           searchOfSecondConnection("to the other one"),
           callOf("search", { query: "again" }),
+          { callTool: searchWebToolName, input: { query: "three pages" } },
           { say: "Three pages" },
         ]);
 
@@ -474,15 +477,17 @@ describe(
 
         expect(fakeMcpServer.calls).toEqual([
           { tool: "search", arguments: { query: "first" } },
+          { tool: "search", arguments: { query: "to the other one" } },
           { tool: "search", arguments: { query: "again" } },
         ]);
-        expect(outputsOfCalls()).toContainEqual(deniedCallToAnotherConnection);
+        expect(outputsOfCalls().at(-1)).toEqual(deniedCallToAnotherConnection);
+        expect(fakeWebSearch.queries).toEqual([]);
         expect(await pendingApprovalCount(ownerId)).toBe(0);
         expect(fakeTelegram.sent[1]?.body.text).toBe("Three pages");
       }
     );
 
-    it("is denied when the Run block quotes a reply that came from the first Connection, which stays readable", async () => {
+    it("runs when the Run block quotes a reply that came from the first Connection", async () => {
       const ownerId = await ownerWithConnection(100_207);
       await addSecondConnection(ownerId);
       scriptModel([
@@ -504,9 +509,9 @@ describe(
 
       expect(fakeMcpServer.calls).toEqual([
         { tool: "search", arguments: { query: "in the chat" } },
+        { tool: "search", arguments: { query: "to the other one" } },
         { tool: "search", arguments: { query: "in the task" } },
       ]);
-      expect(outputsOfCalls()).toContainEqual(deniedCallToAnotherConnection);
       expect(
         await rowsOf<{ source_connections: string }>(
           ownerId,

@@ -1,0 +1,1 @@
+ALTER TABLE `background_jobs` ADD `own_accounts_read` text DEFAULT '[]' NOT NULL;

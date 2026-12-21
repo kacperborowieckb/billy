@@ -521,6 +521,7 @@ describe("the Forget Plan", () => {
         ownerWords,
         readOutsideText: false,
         sourceConnections: [],
+        ownAccountsRead: [],
         isFoundUrl: () => false,
         approvalMode,
       });
