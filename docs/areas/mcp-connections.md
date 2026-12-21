@@ -72,7 +72,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - **Proof tools:**
   - Google Calendar `create_event` (built): `calendarId` as a container, `startTime` as a time window with `endTime` and `timeZone`, `summary` as exact values, and `attendees` (by `email`) and `attendeeEmails` as exact values with the label `guests`; the Outcome declaration is the `id` of the result. `calendarId` has the lookup `list_calendars` (`calendars`, `id`, `summary`, `nextPageToken`), and `list_calendars` is a reviewed read. A write with guests matches `send` and stays `Lasting`. `update_event` waits for its pin: the profile has no pinned definition of it yet, so it gets no bounds (not built).
   - Notion `notion-create-pages` and `notion-update-page` (built): the parent as a container, with Outcome declarations. Create gets the inverse `notion-delete-pages` with the id of each created page (the page goes to the trash, and the Owner can restore it there); its parent is the container (`page_id`, `database_id`, `data_source_id`, or `teamspace_id`), and its Outcome declaration is the `id` of each item of `pages`. A create with `allow_async` or with more than 20 pages is `Lasting`. Update gets an inverse that writes back, with `update_properties`, the old value of each changed property that `notion-fetch` read before the write; only a call with `page_id`, `command`, and `properties` (and the tracking arguments) is reversible. Its container is the parent data source or page that the same read gives (`<ancestor-path>`), and its Outcome declaration is the `page_id` of the result. The create parent has the lookup `notion-search` with the name as `query` (`results`, `id`, `title`); a search result gives the id of a database, so a Grant made by name covers a create with `database_id`, and a create with `data_source_id` gets a card. Create declares the effect `add`, update `change`, and Google Calendar `create_event` `add`. A property that holds an id or mentions a person matches `send` and stays `Lasting`.
-  - Gmail sends have no Grant bounds: each send asks ([#1058](https://github.com/kacperborowieckb/billy/issues/1058)).
+  - Gmail sends have no Grant bounds: a mail always needs a tap, and one tap is enough ([The card of a mail](#the-card-of-a-mail), [0126](../decisions/0126-a-mail-needs-one-tap.md)). The catalog does not load Grant bounds on a tool with a mail card.
 
 ### The draft command
 
@@ -103,7 +103,8 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - It asks for `gmail.modify`, the smallest Gmail scope that covers read, search, drafts, send, labels, and trash, and for `openid` and `email`, which give the address for the account label. It asks for no settings scope. It sends `access_type=offline` and `prompt=consent`.
   - The definitions come from the list that the server gives with no sign-in, read on 2026-12-21: 30 tools.
   - Seven reads have a pin and the class `read`: `search_threads`, `get_thread`, `get_message`, `list_labels`, `list_filters`, `list_drafts`, and `get_draft`.
-  - Each other tool is `blocked`. A later ticket of [#1058](https://github.com/kacperborowieckb/billy/issues/1058) opens a tool when it proves it. `send_message`, `reply`, and `forward` already have `send`, and `trash_message` and `trash_thread` have `deletion`.
+  - `send_message`, `reply`, and `forward` have a pin, `send`, an Outcome declaration (the `id` of the result), the confirm answer `ALLOW_ONCE`, and a [mail card](#the-card-of-a-mail). `create_draft` has a pin and runs only from that card.
+  - Each other tool is `blocked`. A later ticket of [#1058](https://github.com/kacperborowieckb/billy/issues/1058) opens a tool when it proves it. `trash_message` and `trash_thread` have `deletion`.
 
 ## The class of an MCP call
 
@@ -291,6 +292,22 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - **A failed read** still asks. The line shows the ids and says that code could not read the title, or says that code could not read the changes, or ends with `(code could not read the event name)` or `(code could not read the page name)`. This covers a refused read, an error, a time limit, an unexpected reply, an empty change list, and an unexpected failure.
 - A Proposal and an Approval of a direct call use the same draft, so both get the Owner Summary.
 
+## The card of a mail
+
+Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built ([#1061](https://github.com/kacperborowieckb/billy/issues/1061)). A Reviewed Profile gives a tool that sends mail a `mailCard`. A call of that tool then sends nothing. Code makes a [card that code writes](proposals.md#a-card-that-code-writes) with the choices **Send**, **Save as draft**, and **No**.
+
+- **What it shows.** To, Cc, and Bcc with exact addresses, the subject, and the full text. The recipients come from the call or from a read of the mail service, never from words of the model.
+- **What the tap sends.** The frozen call holds each shown field, so the sent mail equals the card.
+- **A new mail** (`Compose`). The card shows the arguments of the call.
+- **A draft of the Owner** (`Compose` with `draftId`). Code reads the draft and shows it. It stores a fingerprint of the content. Right before the send, code reads the draft again. When the content differs or cannot be read, nothing is sent. The card has no Save as draft.
+- **A reply** (`Reply`). Code reads the original mail. A reply goes to its sender. A reply to all goes also to its other recipients, without the Owner's own address, which code takes from a sent mail. When code cannot find that address, it stays on the card. A reply to a mail that the Owner sent goes to the recipients of that mail. The frozen call is the send tool with the exact recipients, the subject with `Re:`, and the id of the original mail.
+- **A forward** (`Forward`). The card says that the original mail goes with it, and names its attachments. The saved draft holds the text of the original mail and no attachment, and the card says so. With no text, or with a text over `mcpResultMaxCharacters`, there is no Save as draft.
+- **No card.** Code refuses the call with a reason for the model when the card cannot show the mail exactly: HTML, an attachment, a signature, or a thread argument in the call; a recipient that is not a plain address; an invisible or control character; no recipient; an original mail that code cannot read; a draft that has formatting or an attachment, or is over `mcpResultMaxCharacters`.
+- **The reads of the card** follow the [destination rule](#the-destination-rule). When the run may not read the mail service, there is no card. The read text does not go to the model.
+- **The only way out.** The call runs only with the tap on its card. A direct call, a stored call, a Script, a Background Job, and an action of `make_proposal` cannot send a mail or save a draft.
+- **A run that Billy starts** can only offer the card. It has the same content and the same tap.
+- **The result.** Billy says "Sent." only when the result holds the id of the Outcome declaration. An error says that the mail was not sent. A timeout, a lost connection, or a result with no id says that Billy cannot confirm it. Code sends no mail again by itself. Code writes these words, and no model call runs after the tap.
+
 ## Server Questions
 
 ### The MCP Hub
@@ -331,6 +348,8 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - It applies to a call that the Owner approved and to the inverse call of an Undo. It does not apply to a call with no tap, to a Grant call, or to a call that answers a Server Question card.
 - When such a call gets `input_required` with a supported form whose field is the declared field and whose values hold the declared value, code calls `retryTool` once and sends `accept` with that value. No model call runs, no card is made, and the Journal gets the call once.
 - Each other shape keeps the rules above: an approved call makes a Server Question card, and an Undo changes nothing. A second `input_required` after the answer also keeps them. A denial of the service is an error result.
+- A tool with a [mail card](#the-card-of-a-mail) never makes a Server Question card. A question of another shape ends the call as failed, and nothing was sent.
+- Gmail `send_message`, `reply`, and `forward` declare `approval_choice` with `ALLOW_ONCE`. Billy never picks "always allow".
 - Google Calendar `delete_event` declares `approval_choice` with `ALLOW_ONCE`. The shape comes from Google's guide [Handle user approvals with form elicitation](https://developers.google.com/workspace/guides/mcp-elicitation): the field `approval_choice` is a string enum, and a delete offers `ALLOW_ONCE` and `DENY_ONCE`. The production traces do not store the form.
 
 ### What the Owner and the model see
@@ -489,6 +508,8 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Known limits
 
+- The threading of a reply that goes out through the send tool, and a stable raw form of a draft, are proven only on the fake Gmail server. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) is the proof with a real account.
+- A draft that Gmail on the web made has HTML, so Billy does not send it. The Owner sends it in Gmail.
 - No real Gmail sign-in or call is proven yet. The proof uses a fake server with the real tool definitions. Google can end the Google Calendar sign-in of the same account when Billy revokes the Gmail token of the same client, because Google revokes a combined authorization as a whole. Then the Owner signs in to the Calendar again. The same can happen to Gmail after a disconnect of the Calendar.
 - Only the tool description asks for the URL in a reply that uses a Web Search result. No code check enforces it.
 - A server can change the meaning of a tool with wording only, for example in the description of an argument, and the re-pinned call then runs. The model did not read the new text in that Turn, so the call cannot do more than the same call with the old text, but it can do something else than the Owner expects. The pins and the stop on a changed meaning are the control.

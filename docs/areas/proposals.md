@@ -78,6 +78,17 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 - Button data holds only the Pending Approval id and the index of the Choice.
 - Expiry: the default expiry, or the shortest expiry of a tool of an action when that is shorter. Expiry and buttons come from the Choices that stay.
 
+## A card that code writes
+
+A tool can make a card from its checked input (`codeOfferOf`). Its Pending Approval is a Choice Proposal with `cardText`. The mail card is the first one ([MCP Connections](mcp-connections.md#the-card-of-a-mail)).
+
+- The model gives only the arguments of the tool. Code writes the text, the names of the Choices, and the frozen calls.
+- Each Turn that can ask the Owner can make one, also in answer to a request of the Owner. It does not count for the limit of Proposals in one message.
+- The card shows `cardText` in full. It has no Details and no Reject. The limit of one Approval line does not hold for it. In Telegram a long card continues in more messages, and the buttons are under the last part. When a part does not arrive, nothing waits for a tap.
+- Code refuses a card that holds an Operator secret. It never changes the text of a card.
+- An action can hold a `contentFingerprint`. The tool compares it with a new read right before the call.
+- A Choice can hold `replies`: the words for a done, a failed, and an unconfirmed run. Code then sends these words after the tap, and no reply Turn runs.
+
 ## No review
 
 A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap of the Owner decides it ([approvals-and-trust.md](approvals-and-trust.md#auto-review), issue [#695](https://github.com/kacperborowieckb/billy/issues/695)).

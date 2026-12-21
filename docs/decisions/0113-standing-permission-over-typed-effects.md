@@ -147,7 +147,7 @@ A Grant comes only from a tap of the Owner. No tool creates or widens a Grant wi
 - **Notion** `notion-create-pages` and `notion-update-page` get Grant bounds (the parent as a container), Outcome declarations, and reviewed inverses:
   - create: the inverse moves the page to the trash with `notion-delete-pages`. The Owner can restore it there.
   - update: code reads the old values of the changed properties before the write, and the inverse writes them back. The Reviewed Profile names the read and maps its result to the inverse arguments. When the read fails, the call is `Lasting` and asks (chosen in this record).
-- **Gmail send** waits for [#318](https://github.com/kacperborowieckb/billy/issues/318) and a reviewed send tool.
+- **Gmail send** waits for [#318](https://github.com/kacperborowieckb/billy/issues/318) and a reviewed send tool. [0126](0126-a-mail-needs-one-tap.md) replaces this: a mail gets no Grant, and Gmail send as a proof tool stays unbuilt.
 
 ### 12. Limits
 
