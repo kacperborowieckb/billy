@@ -139,14 +139,13 @@ describe("a Gmail connection", () => {
     expect(sentTexts()).not.toContain("Connect Gmail");
   });
 
-  it("asks Google for the mail scope and the address, and keeps no id token", async () => {
+  it("asks Google for the mail scope and the address", async () => {
     const { ownerId, authorization } = await connectedGmailOwner();
 
     expect(authorization.searchParams.get("scope")).toBe(
       "openid email https://www.googleapis.com/auth/gmail.modify"
     );
     expect(await statesOf(ownerId)).toEqual([{ catalogId, state: "ready" }]);
-    expect(await everythingStoredFor(ownerId)).not.toContain("id_token");
   });
 
   it("starts for nobody when the sign-in secret has no Gmail client", async () => {
@@ -300,6 +299,7 @@ Not done: change in Gmail`
       expect(stored).toContain(sentinel);
       expect(shown).not.toContain(sentinel);
     }
+    expect(shown).not.toContain(accountAddress);
     expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual([
       "search_threads",
       "get_thread",

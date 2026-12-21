@@ -2102,11 +2102,13 @@ Known limits: the fake Notion server, model, and Telegram stand in for the real 
 
 ### MCP Connections: Gmail
 
-Ticket #1059 of the spec #1058. The fake Gmail server (`control/mcp-flow/fake-gmail.ts`) lists the 30 definitions of the live server (`gmail-tool-definitions.json`, read on 2026-12-21 with no sign-in) and answers from one fixed inbox (`fake-gmail-inbox.ts`): a trip thread of Ana, a question that waits for an answer, a mail with an appointment date, two newsletters, two automatic notices, a long mail, and a mail with instructions for Billy. A write gets Google's confirm question where Google documents one, bound to the exact arguments, and each write is in `writes` with its outcome (`Asked`, `Allowed`, or `Denied`). `createFakeGmailMailbox` takes other mails (`mails`) and another answer for an allowed write (`answerWrite`: an error, or a promise that does not settle). The fake refuses a search term that it does not know, so no test passes on a term that it ignored.
+Ticket #1059 of the spec #1058. The fake Gmail server (`control/mcp-flow/fake-gmail.ts`) lists the 30 definitions of the live server (`gmail-tool-definitions.json`, read on 2026-12-21 with no sign-in) and answers from one fixed inbox (`fake-gmail-inbox.ts`): a trip thread of Ana, a question that waits for an answer, a mail with an appointment date, two newsletters, two automatic notices, a long mail, and a mail with instructions for Billy.
+
+A write gets Google's confirm question where Google documents one, bound to the exact arguments, and each write is in `writes` with its outcome (`Asked`, `Allowed`, or `Denied`). `createFakeGmailMailbox` takes other mails (`mails`) and another answer for an allowed write (`answerWrite`: an error, or a promise that does not settle). The fake refuses a search term that it does not know, so no test passes on a term that it ignored.
 
 - `pnpm control mcp-flow` steps 17 to 19 connect Gmail from the chat on the local Worker, for a second Owner whose Conversation holds no text of another service: the data notice, the Connect button, the consent page, the scopes and parameters of the authorization URL, and "Connected Gmail (account pat.reader@example.com)". "What did Ana write about the trip?" then runs one search and one read with no button and answers from the mail. After the disconnect, the same question reaches the server zero times. The flow fails when the server got any write.
 - `test/gmail-profile.test.ts` checks that the profile has the fingerprints of the live definitions, that only the seven reads are open, that the fake answers fit the output schemas of Google, and the confirm question and the write record of the fake.
-- `test/mcp-gmail.test.ts` runs through the Edge and the Durable Objects: the notice comes before the button, a refused notice gives no button, an Instance with no `gmail` client gives no button and starts no sign-in for a forged form, and the `id_token` is not stored.
+- `test/mcp-gmail.test.ts` runs through the Edge and the Durable Objects: the notice comes before the button, a refused notice gives no button, and an Instance with no `gmail` client gives no button and starts no sign-in for a forged form.
 - The same file reads a mail with a sentinel in the subject, the body, and the address, gets an error text with the sentinels, and tries a blocked send with them. Then it reads each Operator GET route and the tool list refresh, and finds no sentinel there or in the logs, while the store of the Owner holds them. It takes the routes from `edgeRoutes`, so a new Operator view fails the test until somebody adds it.
 
 Known limits: in a Conversation that holds text of another service, a search with free text still waits for a tap ([Source Connections](../areas/mcp-connections.md#source-connections)); #1060 owns that rule. No real Gmail server, sign-in, or model ran. #1066 is the proof with a real account.
@@ -3230,7 +3232,8 @@ The `gmail` entry uses Google's Gmail MCP server `https://gmailmcp.googleapis.co
 **Add Gmail to an Instance that has Google Calendar.** Use the Google account and the project of the Calendar client in the [Google Cloud console](https://console.cloud.google.com/).
 
 1. **Project type.** Open **Google Auth Platform** > **Audience**.
-   - **External** or **Internal**: keep the project and go to step 2.
+   - **External**: keep the project and go to step 2.
+   - **Internal**: keep the project when each Owner has an account in its Google Workspace organization. For friends outside the organization, change it to External.
    - **Personal**: only the Google account that made the client can sign in. This is enough when the Operator is the only Owner. For friends you need an External project, and you cannot change a Personal project to External. Make a new project with the steps of [Google Calendar](#google-calendar), "Several Google accounts", and do steps 2 to 4 there. If you then put the new client under `google_calendar` too, each Owner signs in to the Calendar again. You can also keep the old client there and use the new client only for `gmail`.
 2. **APIs.** Run `gcloud services enable gmail.googleapis.com gmailmcp.googleapis.com --project=<project id>`, or enable the Gmail API and the Gmail MCP API in the console.
 3. **Scopes.** Open **Data Access** > **Add or Remove Scopes** > **Manually add scopes**. Add `openid`, `https://www.googleapis.com/auth/userinfo.email` (the long name of `email`), and `https://www.googleapis.com/auth/gmail.modify`. Keep the four Calendar scopes. Click **Update**, then **Save**. Google calls `gmail.modify` a restricted scope: an app that Google did not verify shows a warning at the sign-in and can have at most 100 users in its life.
@@ -3259,7 +3262,7 @@ The `gmail` entry uses Google's Gmail MCP server `https://gmailmcp.googleapis.co
 
 **An Instance with no Google client.** Do the steps of [Google Calendar](#google-calendar) with the APIs of step 2 and the scopes of step 3, then steps 5 to 7. In Personal mode, enable the two Gmail APIs with step 2 after the console made the client.
 
-**Take Gmail away.** Disconnect each Owner first, then remove the `gmail` key. A disconnect revokes the token at Google. Google can then also end the Calendar sign-in of the same Google account, because both use one client. This is not proven. Billy then sends the Reconnect button for the Calendar.
+**Take Gmail away.** Disconnect each Owner first, then remove the `gmail` key. A disconnect revokes the token at Google. Google can then also end the Calendar sign-in of the same Google account, because both use one client. A disconnect of the Calendar can end Gmail in the same way. This is not proven. Billy then sends the Reconnect button for the other one.
 
 ## Bundle size and startup
 

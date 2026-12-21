@@ -5,8 +5,8 @@ import { emailOfIdToken } from "../../src/mcp/oauth-id-token.ts";
 
 describe("the email of an id token", () => {
   it("is the email claim", () => {
-    expect(emailOfIdToken(fakeIdTokenOf({ email: "ana@example.com" }))).toBe(
-      "ana@example.com"
+    expect(emailOfIdToken(fakeIdTokenOf({ email: "żaneta@example.com" }))).toBe(
+      "żaneta@example.com"
     );
   });
 

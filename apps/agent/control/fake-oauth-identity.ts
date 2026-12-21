@@ -1,13 +1,10 @@
+import { base64UrlOf } from "../src/base64-url.ts";
+
 export const fakeOAuthAccountName = "Pat Reader";
 
 export const fakeIdTokenOf = (claims: Readonly<Record<string, unknown>>) =>
   [{ alg: "none" }, claims, {}]
-    .map((part) =>
-      btoa(JSON.stringify(part))
-        .replaceAll("+", "-")
-        .replaceAll("/", "_")
-        .replaceAll("=", "")
-    )
+    .map((part) => base64UrlOf(new TextEncoder().encode(JSON.stringify(part))))
     .join(".");
 
 export const identityFieldsOf = ({

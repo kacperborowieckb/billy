@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import type { McpCatalogEntry } from "../mcp/mcp-catalog.ts";
 import { connectDataNoticeOf } from "../mcp/mcp-connect-notice.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
@@ -32,6 +33,22 @@ export const requestReconnectButtons = Effect.fnUntraced(
     }
   }
 );
+
+const ownerGotDataNotice = Effect.fnUntraced(function* ownerGotDataNotice(
+  entry: McpCatalogEntry,
+  conversationId: string
+) {
+  const text = connectDataNoticeOf(
+    entry,
+    defaultBehaviorConfig.traceRetentionDays
+  );
+  if (text === undefined) {
+    return true;
+  }
+  const channel = yield* Channel;
+  const told = yield* channel.send({ conversationId, text });
+  return told._tag === "Confirmed";
+});
 
 export const sendConnectButtons = Effect.fnUntraced(
   function* sendConnectButtons(
@@ -68,16 +85,9 @@ export const sendConnectButtons = Effect.fnUntraced(
         (yield* connections.stateOf(catalogId)) === "needs_sign_in"
           ? "Reconnect"
           : "Connect";
-      const notice =
-        verb === "Connect"
-          ? connectDataNoticeOf(entry, defaultBehaviorConfig.traceRetentionDays)
-          : undefined;
       if (
-        notice !== undefined &&
-        (yield* channel.send({
-          conversationId: destination.conversationId,
-          text: notice,
-        }))._tag !== "Confirmed"
+        verb === "Connect" &&
+        !(yield* ownerGotDataNotice(entry, destination.conversationId))
       ) {
         yield* sendFailure;
         continue;
