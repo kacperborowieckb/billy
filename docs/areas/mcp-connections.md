@@ -231,7 +231,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - The named source must be another one than the destination. It is a Source Connection of the run, or an own account that the run read.
 - Text with no source (a forwarded message, an `untrusted` Note, `untrusted` File text) does not open such a read by itself. After a read of an own account in the same run, also a bounded one, a read of another own account runs.
 - A Quiet Look whose news holds a calendar event starts with the calendar as an own account that the run read, because code read the event for it. So its free text search of the mail runs. Its web stays closed.
-- The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal.
+- The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal, except a [private addition](#private-additions) that the Owner asked for.
 - The run becomes `untrusted`, as after each MCP result.
 - The read for an Owner Summary and the first read of a watch or a Stored Script follow the same rule.
 - **Runs that read an own account.** The reply Turn, the Brief and each other Proactive Turn, a Scheduled Task, a Trigger Turn, a Quiet Look, and a Background Job have the read tools of the Connections. A Goal Job and the check before a Reminder have none.
