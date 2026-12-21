@@ -145,6 +145,9 @@ const startsWithOutsideText = ({ plan, news }: PickedGoal) =>
   plan.notesTrustLevel === "untrusted" ||
   news.some(({ trustLevel }) => trustLevel === "untrusted");
 
+const ownAccountsOf = (news: readonly LookNews[]) =>
+  news.flatMap(({ ownAccount }) => ownAccount ?? []);
+
 const accessOf = (
   rule: GoalPlan["webSearch"],
   picked: PickedGoal
@@ -289,6 +292,7 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
       trustLevel: "owner",
       historyTrustLevel: "owner",
       requestSourceConnections: [],
+      ownAccountsRead: ownAccountsOf(news),
       inputs: messages,
       turnContext: "",
     },

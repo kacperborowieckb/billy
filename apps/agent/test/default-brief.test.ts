@@ -296,6 +296,9 @@ describe("a Brief that fires", () => {
       "In the Brief, point out the events of today that overlap."
     );
     expect(instructionsAndContext).toContain(
+      "Name only the mail that needs the Owner"
+    );
+    expect(instructionsAndContext).toContain(
       "Do not close one to tidy up: offer to close a stale one with make_proposal."
     );
     for (const phrase of [...sideSessionRulePhrases, offeredChangeRulePhrase]) {

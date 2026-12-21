@@ -8,6 +8,7 @@ import {
   fakeGmailOwner,
   fakeGmailThreadIds,
 } from "../control/mcp-flow/fake-gmail-inbox.ts";
+import { mailSearchOf } from "../control/mcp-flow/fake-gmail-search.ts";
 import {
   createFakeGmailMailbox,
   fakeGmailTools,
@@ -119,18 +120,50 @@ describe("the fake Gmail server", () => {
     ["subject:invoice is:unread", [fakeGmailThreadIds.invoiceQuestion]],
     ["has:attachment", [fakeGmailThreadIds.invoiceQuestion]],
     ["category:promotions -from:garden", [fakeGmailThreadIds.shopNewsletter]],
+    [
+      "in:inbox (from:garden OR from:papershop)",
+      [
+        fakeGmailThreadIds.shopNewsletter,
+        fakeGmailThreadIds.newsletter,
+        fakeGmailThreadIds.longReport,
+      ],
+    ],
+    [
+      "from:ana OR from:marek is:unread subject:(question invoice)",
+      [fakeGmailThreadIds.invoiceQuestion],
+    ],
+    [
+      "{from:garden from:papershop} -subject:(notebooks)",
+      [fakeGmailThreadIds.newsletter, fakeGmailThreadIds.longReport],
+    ],
+    ["from:me AND after:2026/12/14", [fakeGmailThreadIds.trip]],
     ["in:trash", []],
   ])("finds the threads for %s", (query, threadIds) => {
     expect(threadIdsFor(query)).toEqual(threadIds);
   });
 
-  it("refuses a search term that it does not know", () => {
-    expect(
-      createFakeGmailMailbox().answerTool("search_threads", {
-        query: "older_than:2d",
-      })
-    ).toMatchObject({ isError: true });
+  it("measures the age of a mail from now", () => {
+    const now = Date.parse("2026-12-16T09:00:00Z");
+    const idsWithin = (query: string) =>
+      fakeGmailInbox
+        .filter(mailSearchOf(query, now))
+        .map(({ threadId }) => threadId);
+
+    expect(idsWithin("newer_than:1d from:marek")).toEqual([
+      fakeGmailThreadIds.invoiceQuestion,
+    ]);
+    expect(idsWithin("older_than:1d from:marek")).toEqual([]);
+    expect(idsWithin("newer_than:12h")).toEqual([]);
   });
+
+  it.each(["filename:pdf", "has:drive", 'subject:"invoice', "(from:ana"])(
+    "refuses %s, which it cannot read",
+    (query) => {
+      expect(
+        createFakeGmailMailbox().answerTool("search_threads", { query })
+      ).toMatchObject({ isError: true });
+    }
+  );
 
   it("asks before a send, runs it after Allow once, and records both", () => {
     const { answerTool, writes } = createFakeGmailMailbox();

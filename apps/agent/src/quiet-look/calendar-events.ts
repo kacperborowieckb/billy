@@ -5,7 +5,7 @@ import { readForOwner } from "../mcp/mcp-owner-read.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { daysOfCalendarAhead } from "./quiet-look-values.ts";
 
-const calendarConnection = "google_calendar";
+export const calendarConnection = "google_calendar";
 
 const listEventsTool = "list_events";
 
