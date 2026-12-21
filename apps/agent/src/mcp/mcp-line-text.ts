@@ -33,6 +33,16 @@ const decodeRecord = Schema.decodeUnknownOption(
 
 const decodeText = Schema.decodeUnknownOption(Schema.String);
 
+export const firstObjectIn = (resultText: string, listField: string) =>
+  decodeRecord(resultText).pipe(
+    Option.flatMap((record) => {
+      const list = record[listField];
+      return Array.isArray(list) && list[0] !== undefined
+        ? Option.some(JSON.stringify(list[0]))
+        : Option.none<string>();
+    })
+  );
+
 export const shownFieldIn = (
   resultText: string,
   field: string,

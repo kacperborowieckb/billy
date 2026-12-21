@@ -9,7 +9,7 @@ import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { outcomeAfterDeclaredConfirmation } from "./mcp-confirmation-answer.ts";
 import { forgetMcpEarlierState } from "./mcp-earlier-state.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
-import { mcpInverseArgumentsOf } from "./mcp-inverse-call.ts";
+import { mcpInverseCallsOf } from "./mcp-inverse-call.ts";
 import type { InvertedCall } from "./mcp-inverse-call.ts";
 import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
@@ -53,7 +53,7 @@ const serviceChangeOf = (
   if (outcome._tag !== "Result" || outcome.isError || inverse === undefined) {
     return;
   }
-  const args = mcpInverseArgumentsOf(inverse, {
+  const [args, ...moreArguments] = mcpInverseCallsOf(inverse, {
     args: (input.arguments ?? {}) as InvertedCall["args"],
     result: outcome,
     earlier: mcpEarlierStateOfCall(services, input),
@@ -66,6 +66,7 @@ const serviceChangeOf = (
         changedBy: input.tool,
         tool: inverse.tool,
         arguments: args,
+        ...(moreArguments.length === 0 ? {} : { moreArguments }),
       };
 };
 
@@ -105,11 +106,12 @@ const unconfirmed = new ToolFailed({
   unconfirmed: true,
 });
 
-const failureOf = (
-  outcome: McpCallOutcome
-):
-  | { readonly failure: ToolFailed; readonly needsSignIn?: true }
-  | undefined => {
+interface UndoFailure {
+  readonly failure: ToolFailed;
+  readonly needsSignIn?: true;
+}
+
+const failureOf = (outcome: McpCallOutcome): UndoFailure | undefined => {
   switch (outcome._tag) {
     case "Result": {
       return outcome.isError
@@ -140,11 +142,26 @@ const failureOf = (
   }
 };
 
+const failureOfAll = (
+  results: readonly (UndoFailure | undefined)[]
+): UndoFailure | undefined => {
+  const failures = results.filter((result) => result !== undefined);
+  const [first] = failures;
+  const partlyDone = failures.length < results.length;
+  const needsSignIn = failures.some((failed) => failed.needsSignIn);
+  return first !== undefined &&
+    (partlyDone || failures.some(({ failure }) => failure.unconfirmed))
+    ? { failure: unconfirmed, ...(needsSignIn ? { needsSignIn } : {}) }
+    : first;
+};
+
+const concurrentInverseCalls = 5;
+
 export const reverseServiceChange = Effect.fnUntraced(
   function* reverseServiceChange(
     services: McpToolServices,
     eventId: string,
-    { catalogId, tool, arguments: args }: ServiceChange
+    { catalogId, tool, arguments: args, moreArguments = [] }: ServiceChange
   ) {
     const entry = mcpEntryOf(services.catalog, catalogId);
     if (entry === undefined) {
@@ -160,33 +177,43 @@ export const reverseServiceChange = Effect.fnUntraced(
       return yield* refused(serviceUndoUnavailableMessage);
     }
     const listed = mcpCatalogToolOf(entry, tool);
-    const call = {
-      catalogId,
-      tool,
-      arguments: argumentsWithOwnerConfirmation({
-        confirmationArgument: listed?.confirmationArgument,
-        inputSchema: copy.inputSchema,
-        args,
-        approvedByOwner: true,
-      }),
-      expectedFingerprint: mcpCallFingerprintOf(copy),
-      connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
-      callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
-    };
-    const outcome = yield* outcomeAfterDeclaredConfirmation(services, {
-      declared: listed?.confirmationAnswer,
-      call,
-      outcome: yield* services.hub.callTool(call),
+    const sendInverse = Effect.fnUntraced(function* sendInverse(
+      inverseArguments: ServiceChange["arguments"]
+    ) {
+      const call = {
+        catalogId,
+        tool,
+        arguments: argumentsWithOwnerConfirmation({
+          confirmationArgument: listed?.confirmationArgument,
+          inputSchema: copy.inputSchema,
+          args: inverseArguments,
+          approvedByOwner: true,
+        }),
+        expectedFingerprint: mcpCallFingerprintOf(copy),
+        connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
+        callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
+      };
+      const outcome = yield* outcomeAfterDeclaredConfirmation(services, {
+        declared: listed?.confirmationAnswer,
+        call,
+        outcome: yield* services.hub.callTool(call),
+      });
+      const failure = failureOf(outcome);
+      yield* journalMcpCall(services.journal, {
+        _tag: "McpToolCalled",
+        eventId,
+        catalogId,
+        tool,
+        callClass: mcpCallClass(services, input),
+        status: failure === undefined ? "done" : "failed",
+      });
+      return failure;
     });
-    const failed = failureOf(outcome);
-    yield* journalMcpCall(services.journal, {
-      _tag: "McpToolCalled",
-      eventId,
-      catalogId,
-      tool,
-      callClass: mcpCallClass(services, input),
-      status: failed === undefined ? "done" : "failed",
-    });
+    const failed = failureOfAll(
+      yield* Effect.forEach([args, ...moreArguments], sendInverse, {
+        concurrency: concurrentInverseCalls,
+      })
+    );
     if (failed?.needsSignIn) {
       yield* services.requestConnect(eventId, catalogId).pipe(Effect.orDie);
     }

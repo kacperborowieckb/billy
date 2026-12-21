@@ -68,6 +68,15 @@ export const gmailJournalLines = [
   'McpConnectionRemoved {"catalogId":"gmail","revocation":"revoked"}',
 ];
 
+export const gmailChangeJournalLines = [
+  'McpToolCalled {"catalogId":"gmail","tool":"unlabel_thread","callClass":"Undoable","status":"done"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"label_message","callClass":"Undoable","status":"done"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"label_thread","callClass":"Undoable","status":"done"}',
+  "ApprovalPending",
+  '"answer":"approve"',
+  'McpToolCalled {"catalogId":"gmail","tool":"trash_thread","callClass":"Lasting","status":"done"}',
+];
+
 const firstMissingInOrder = (
   lines: readonly string[],
   expected: readonly string[]

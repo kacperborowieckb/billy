@@ -1,6 +1,20 @@
-import { Predicate, Schema } from "effect";
+import { Schema } from "effect";
 
 import { McpEarlierReadSchema } from "./mcp-earlier-read.ts";
+import { McpListChangeSchema } from "./mcp-list-change.ts";
+import {
+  acceptsEachValueOf,
+  acceptsFixedValue,
+  isObjectArgument,
+  mcpArgumentDeclarationOf,
+  requiredOf,
+  takesAnyId,
+  takesAnyIdList,
+} from "./mcp-pinned-definition.ts";
+import type {
+  McpPinnedDefinitionSchema,
+  PinnedInputSchema,
+} from "./mcp-pinned-definition.ts";
 
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 
@@ -16,6 +30,9 @@ export const McpInverseSourceSchema = Schema.TaggedUnion({
     oneForEachOf: McpFieldNameSchema,
   },
   EarlierValues: { of: McpFieldNameSchema },
+  ListId: {},
+  ItemsToPutBack: {},
+  ItemsToTakeAway: {},
 });
 
 export const McpInverseSchema = Schema.Struct({
@@ -25,19 +42,12 @@ export const McpInverseSchema = Schema.Struct({
   ),
   onlyArguments: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
   earlierRead: Schema.optionalKey(McpEarlierReadSchema),
-});
-
-export const McpPinnedDefinitionSchema = Schema.Struct({
-  description: Schema.String,
-  inputSchema: Schema.Record(Schema.String, Schema.Json),
+  listChange: Schema.optionalKey(McpListChangeSchema),
 });
 
 export type McpInverse = typeof McpInverseSchema.Type;
 
 export type McpInverseSource = typeof McpInverseSourceSchema.Type;
-
-export type PinnedInputSchema =
-  (typeof McpPinnedDefinitionSchema.Type)["inputSchema"];
 
 export interface McpInverseTool {
   readonly name: string;
@@ -47,93 +57,10 @@ export interface McpInverseTool {
   readonly inverse?: McpInverse | undefined;
 }
 
-export const mcpArgumentDeclarationOf = (
-  inputSchema: PinnedInputSchema,
-  argument: string
-) => {
-  const { properties } = inputSchema;
-  if (!Predicate.isObject(properties) || !Object.hasOwn(properties, argument)) {
-    return;
-  }
-  const declared = (properties as Record<string, unknown>)[argument];
-  return Predicate.isObject(declared)
-    ? (declared as Readonly<Record<string, unknown>>)
-    : undefined;
-};
-
-const requiredOf = ({ required }: PinnedInputSchema): readonly unknown[] =>
-  Array.isArray(required) ? required : [];
-
-const idTypes: ReadonlySet<unknown> = new Set(["string", "integer"]);
-
-const keywordsThatLimitNothing: ReadonlySet<string> = new Set([
-  "type",
-  "enum",
-  "description",
-  "title",
-  "examples",
-  "default",
-  "$comment",
-  "x-google-enum-descriptions",
-]);
-
-const limitsOf = (declared: Readonly<Record<string, unknown>>) =>
-  Object.entries(declared).filter(
-    ([keyword]) => !keywordsThatLimitNothing.has(keyword)
-  );
-
-const keepsEachLimitOf = (
-  target: Readonly<Record<string, unknown>>,
-  source: Readonly<Record<string, unknown>>
-) =>
-  limitsOf(target).every(
-    ([keyword, limit]) =>
-      JSON.stringify(source[keyword]) === JSON.stringify(limit)
-  );
-
-const takesAnyId = (declared: Readonly<Record<string, unknown>>) =>
-  idTypes.has(declared["type"]) &&
-  declared["enum"] === undefined &&
-  limitsOf(declared).length === 0;
-
-const acceptsEachValueOf = (
-  target: Readonly<Record<string, unknown>>,
-  source: Readonly<Record<string, unknown>>
-) => {
-  if (
-    typeof source["type"] !== "string" ||
-    source["type"] !== target["type"] ||
-    !keepsEachLimitOf(target, source)
-  ) {
-    return false;
-  }
-  const { enum: accepted } = target;
-  if (!Array.isArray(accepted)) {
-    return true;
-  }
-  const given = source["enum"];
-  return Array.isArray(given) && given.every((one) => accepted.includes(one));
-};
-
-const listLimitKeywords: ReadonlySet<string> = new Set([
-  "minItems",
-  "maxItems",
-]);
-
-const takesAnyIdList = (declared: Readonly<Record<string, unknown>>) => {
-  const { items } = declared;
-  return (
-    declared["type"] === "array" &&
-    Predicate.isObject(items) &&
-    takesAnyId(items as Readonly<Record<string, unknown>>) &&
-    limitsOf(declared).every(
-      ([keyword]) => keyword === "items" || listLimitKeywords.has(keyword)
-    )
-  );
-};
-
-const isObjectArgument = (declared: Readonly<Record<string, unknown>>) =>
-  declared["type"] === "object";
+const listSourceProblemsOf = (argument: string, inverse: McpInverse) =>
+  inverse.listChange === undefined
+    ? [`the argument ${argument} takes a list, but no list change is declared`]
+    : [];
 
 interface MappedSource {
   readonly argument: string;
@@ -185,6 +112,27 @@ const sourceProblemsOf = (
           : []),
       ];
     }
+    case "ListId": {
+      return [
+        ...(takesAnyId(declared)
+          ? []
+          : [
+              `the argument ${argument} takes the id of a list, but it is not a string or an integer with no limit`,
+            ]),
+        ...listSourceProblemsOf(argument, inverse),
+      ];
+    }
+    case "ItemsToPutBack":
+    case "ItemsToTakeAway": {
+      return [
+        ...(takesAnyIdList(declared)
+          ? []
+          : [
+              `the argument ${argument} takes list items, but it is not a list of strings with no limit but its length`,
+            ]),
+        ...listSourceProblemsOf(argument, inverse),
+      ];
+    }
     case "CallArgument": {
       const given = mcpArgumentDeclarationOf(source, from.argument);
       if (given === undefined) {
@@ -210,8 +158,17 @@ const alwaysGivenBy = (source: PinnedInputSchema, from: McpInverseSource) => {
     case "EarlierValues": {
       return requiredOf(source).includes(from.of);
     }
-    default: {
+    case "ItemsToPutBack":
+    case "ItemsToTakeAway": {
+      return false;
+    }
+    case "ResultField":
+    case "ResultIds":
+    case "ListId": {
       return true;
+    }
+    default: {
+      return from satisfies never;
     }
   }
 };
@@ -244,6 +201,39 @@ const argumentProblemsOf = (
   return problems;
 };
 
+const changedListArgumentsOf = ({ listChange }: McpInverse) =>
+  [listChange?.adds, listChange?.removes].filter(
+    (argument) => argument !== undefined
+  );
+
+const listChangeProblemsOf = (
+  source: PinnedInputSchema,
+  inverse: McpInverse
+) => {
+  const readsLists =
+    inverse.earlierRead !== undefined && "items" in inverse.earlierRead.values;
+  if (inverse.listChange === undefined) {
+    return readsLists
+      ? ["its earlier read gives lists, but no list change is declared"]
+      : [];
+  }
+  const changed = changedListArgumentsOf(inverse);
+  return [
+    ...(readsLists
+      ? []
+      : ["it declares a list change, but no earlier read gives the lists"]),
+    ...(changed.length === 0
+      ? ["its list change names no argument of the call"]
+      : []),
+    ...changed
+      .filter(
+        (argument) =>
+          mcpArgumentDeclarationOf(source, argument)?.["type"] !== "array"
+      )
+      .map((argument) => `the call has no list argument ${argument}`),
+  ];
+};
+
 const callArgumentsOf = (inverse: McpInverse) => [
   ...Object.values(inverse.arguments).flatMap((from) => {
     switch (from._tag) {
@@ -262,6 +252,7 @@ const callArgumentsOf = (inverse: McpInverse) => [
     }
   }),
   ...Object.values(inverse.earlierRead?.arguments ?? {}),
+  ...changedListArgumentsOf(inverse),
 ];
 
 const onlyArgumentsProblemsOf = (
@@ -310,7 +301,14 @@ const earlierReadProblemsOf = (
     ];
   }
   const readSchema = read.pinnedDefinition.inputSchema;
-  return Object.entries(earlierRead.arguments).flatMap(
+  const fixedProblems = Object.entries(
+    earlierRead.fixedArguments ?? {}
+  ).flatMap(([readArgument, value]) =>
+    acceptsFixedValue(mcpArgumentDeclarationOf(readSchema, readArgument), value)
+      ? []
+      : [`its earlier read does not accept the fixed argument ${readArgument}`]
+  );
+  const mappedProblems = Object.entries(earlierRead.arguments).flatMap(
     ([readArgument, callArgument]) => [
       ...(mcpArgumentDeclarationOf(readSchema, readArgument) === undefined
         ? [`its earlier read has no argument ${readArgument}`]
@@ -320,6 +318,7 @@ const earlierReadProblemsOf = (
         : []),
     ]
   );
+  return [...fixedProblems, ...mappedProblems];
 };
 
 export const mcpInverseProblemsOf = (
@@ -360,6 +359,7 @@ export const mcpInverseProblemsOf = (
       inverse
     ),
     ...onlyArgumentsProblemsOf(sourceSchema, inverse),
+    ...listChangeProblemsOf(sourceSchema, inverse),
     ...earlierReadProblemsOf(tools, sourceSchema, inverse),
   ].map((problem) => `${declared} that does not fit: ${problem}`);
 };

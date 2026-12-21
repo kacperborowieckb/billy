@@ -7,6 +7,10 @@ import { createFakeGmailConfirmations } from "./fake-gmail-confirmation.ts";
 import type { FakeGmailConfirmation } from "./fake-gmail-confirmation.ts";
 import { fakeGmailInbox, fakeGmailOwner } from "./fake-gmail-inbox.ts";
 import type { FakeMail } from "./fake-gmail-inbox.ts";
+import {
+  createFakeGmailLabels,
+  fakeGmailLabelList,
+} from "./fake-gmail-labels.ts";
 import { createFakeGmailOutbound } from "./fake-gmail-outbound.ts";
 import type { FakeGmailDraft } from "./fake-gmail-outbound.ts";
 import {
@@ -59,7 +63,7 @@ const factsOf = (mail: FakeMail) => ({
     ({ name, address }) => ({ displayName: name, emailAddress: address })
   ),
   date: mail.date,
-  labelIds: mail.labelIds,
+  ...(mail.labelIds.length === 0 ? {} : { labelIds: mail.labelIds }),
   viewUrl: viewUrlOf(mail.threadId),
 });
 
@@ -182,14 +186,7 @@ const answerRead = (
         : structuredResult(messageIn(mail, args["messageFormat"]));
     }
     case "list_labels": {
-      const labelIds = [...new Set(mails.flatMap((mail) => mail.labelIds))];
-      return structuredResult({
-        labels: labelIds.map((labelId) => ({
-          labelId,
-          name: labelId,
-          labelType: "SYSTEM",
-        })),
-      });
+      return structuredResult(fakeGmailLabelList);
     }
     default: {
       return structuredResult({});
@@ -218,13 +215,26 @@ export const createFakeGmailMailbox = ({
     }
     return "content" in answer ? answer : structuredResult(answer);
   };
+  const labels = createFakeGmailLabels(mails);
+  const answerLabelWrite = (tool: string, args: ToolArguments) => {
+    const answer = labels.write(tool, args);
+    if (answer === undefined) {
+      return;
+    }
+    return answer._tag === "Refused"
+      ? textResult(answer.message, true)
+      : structuredResult(answer.result);
+  };
   const answerAllowedWrite = (tool: string, args: ToolArguments) =>
-    answerWrite?.(tool, args) ?? structuredResult(outbound.write(tool, args));
+    answerWrite?.(tool, args) ??
+    answerLabelWrite(tool, args) ??
+    structuredResult(outbound.write(tool, args));
   return {
     writes,
     sent: outbound.sent,
     drafts: outbound.drafts,
     changeDraft: outbound.changeDraft,
+    labels: labels.labels,
     answerTool: (
       tool: string,
       args: ToolArguments,
@@ -233,7 +243,7 @@ export const createFakeGmailMailbox = ({
       if (readTools.has(tool)) {
         return tool === "get_draft"
           ? answerDraftRead(args)
-          : answerRead(mails, tool, args);
+          : answerRead(labels.mails(), tool, args);
       }
       const confirmation = confirm(tool, args, params);
       writes.push({ tool, arguments: args, outcome: confirmation._tag });
@@ -260,5 +270,6 @@ export const createFakeGmail = (client: FakeRegisteredClient) => {
     calls: server.calls,
     writes: mailbox.writes,
     sent: mailbox.sent,
+    labels: mailbox.labels,
   };
 };

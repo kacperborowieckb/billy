@@ -8,7 +8,7 @@ import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { mcpChangeSummaryOf, shownMcpChangesIn } from "./mcp-change-summary.ts";
 import { failureReasonOf } from "./mcp-failure.ts";
-import { quotedFieldIn, shownFieldIn } from "./mcp-line-text.ts";
+import { firstObjectIn, quotedFieldIn, shownFieldIn } from "./mcp-line-text.ts";
 import { mcpNameSummaryOf, shownTargetOf } from "./mcp-name-summary.ts";
 import type { ReadTarget } from "./mcp-name-summary.ts";
 import { readForOwner } from "./mcp-owner-read.ts";
@@ -165,6 +165,7 @@ const nameSummaryOf = Effect.fnUntraced(function* nameSummaryOf(
   const args = input.arguments ?? {};
   const readArguments = requiredReadArgumentsOf(read.readArgumentOf, args).pipe(
     Option.map((required) => ({
+      ...read.fixedArguments,
       ...required,
       ...givenReadArgumentsOf(read.optionalReadArgumentOf, args),
     }))
@@ -173,6 +174,11 @@ const nameSummaryOf = Effect.fnUntraced(function* nameSummaryOf(
     ? yield* readOf(readArguments.value)
     : Option.none<string>();
   const target = resultText.pipe(
+    Option.flatMap((text) =>
+      read.firstOf === undefined
+        ? Option.some(text)
+        : firstObjectIn(text, read.firstOf)
+    ),
     Option.flatMap((text) => {
       const when = Option.getOrUndefined(
         read.whenField === undefined

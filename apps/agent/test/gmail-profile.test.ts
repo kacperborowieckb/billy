@@ -50,6 +50,14 @@ const answerOf = (choice: string) => ({
 const stateOf = (question: object) =>
   (question as { readonly requestState?: string }).requestState;
 
+const namesOf = (kind: string) =>
+  copies
+    .filter(
+      (tool) => mcpToolKindOf(gmailCatalogEntry, { tool, args: {} }) === kind
+    )
+    .map(({ name }) => name)
+    .toSorted();
+
 describe("the Gmail profile", () => {
   it("records the definitions of the live tool list", () => {
     expect(
@@ -64,27 +72,22 @@ describe("the Gmail profile", () => {
     );
   });
 
-  it("opens the reads, asks for each mail that leaves, and blocks every other tool", () => {
-    const kinds = copies.map((tool) => ({
-      name: tool.name,
-      kind: mcpToolKindOf(gmailCatalogEntry, { tool, args: {} }),
-    }));
-
-    expect(
-      kinds
-        .filter(({ kind }) => kind === "read")
-        .map(({ name }) => name)
-        .toSorted()
-    ).toEqual(readNames);
-    expect(
-      kinds
-        .filter(({ kind }) => kind !== "read" && kind !== "blocked")
-        .toSorted((left, right) => left.name.localeCompare(right.name))
-    ).toEqual([
-      { name: "create_draft", kind: "destructive" },
-      { name: "forward", kind: "destructive" },
-      { name: "reply", kind: "destructive" },
-      { name: "send_message", kind: "destructive" },
+  it("opens the reads, the label changes, the mail tools, and the trash, and blocks every other tool", () => {
+    expect(namesOf("read")).toEqual(readNames);
+    expect(namesOf("write")).toEqual([
+      "label_message",
+      "label_thread",
+      "unlabel_message",
+      "unlabel_thread",
+      "update_message_labels",
+    ]);
+    expect(namesOf("destructive")).toEqual([
+      "create_draft",
+      "forward",
+      "reply",
+      "send_message",
+      "trash_message",
+      "trash_thread",
     ]);
   });
 });

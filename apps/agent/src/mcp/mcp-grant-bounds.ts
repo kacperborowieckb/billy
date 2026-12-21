@@ -1,7 +1,8 @@
 import { Option, Predicate, Schema } from "effect";
 
 import { queuedEffects } from "../receipt/queued-send-line.ts";
-import type { McpInverse, McpPinnedDefinitionSchema } from "./mcp-inverse.ts";
+import type { McpInverse } from "./mcp-inverse.ts";
+import type { McpPinnedDefinitionSchema } from "./mcp-pinned-definition.ts";
 import {
   mcpResultIdsAt,
   mcpResultObjectOf,
@@ -66,11 +67,17 @@ export const McpGrantBoundsSchema = Schema.Record(
 
 export type McpGrantBounds = typeof McpGrantBoundsSchema.Type;
 
-export const McpOutcomeSchema = Schema.Struct({
-  confirmedId: Schema.NonEmptyArray(McpFieldNameSchema),
-  failure: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
-  effect: Schema.optionalKey(Schema.Literals(queuedEffects)),
-});
+export const McpOutcomeSchema = Schema.Union([
+  Schema.Struct({
+    confirmedId: Schema.NonEmptyArray(McpFieldNameSchema),
+    failure: Schema.optionalKey(Schema.NonEmptyArray(McpFieldNameSchema)),
+    effect: Schema.optionalKey(Schema.Literals(queuedEffects)),
+  }),
+  Schema.Struct({
+    confirmedWithoutError: Schema.Literal(true),
+    effect: Schema.optionalKey(Schema.Literals(queuedEffects)),
+  }),
+]);
 
 export type McpOutcome = typeof McpOutcomeSchema.Type;
 
@@ -182,6 +189,9 @@ export const mcpOutcomeResultOf = (
   }
   if (outcome === undefined) {
     return "unconfirmed";
+  }
+  if ("confirmedWithoutError" in outcome) {
+    return "confirmed";
   }
   const content = mcpResultObjectOf(result);
   if (Option.isNone(content)) {

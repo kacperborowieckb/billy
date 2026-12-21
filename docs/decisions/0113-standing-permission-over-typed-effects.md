@@ -47,7 +47,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 ### 1. Terms
 
 - **Grant bound**: a limit on one argument of a call that a Grant covers. The Reviewed Profile declares which arguments of a tool a Grant can bound and the bound kind of each. The model sets none of it.
-- **Outcome declaration**: the part of the Reviewed Profile of a tool that says how code reads the result of its effect: the path in the structured result that gives `confirmed` with an id, and the result shape that is a failure.
+- **Outcome declaration**: the part of the Reviewed Profile of a tool that says how code reads the result of its effect: the path in the structured result that gives `confirmed` with an id (or, for a tool whose documented result holds no id, the rule that each result with no error is `confirmed`), and the result shape that is a failure.
 - **Stored Script**: a frozen Script version that a Schedule or a Trigger fire runs with no model. Its card confines what it can reach. Only a Grant or the Undoable rule gives it authority to change things with no tap.
 - **Run without Owner words**: a Job Turn, a Trigger Turn, a Scheduled Task Turn, or a Stored Script run. The phrase is used in this record and the area docs. It is not a new term of CONTEXT.md, because "Owner words" already says what it means.
 
@@ -95,7 +95,7 @@ A Grant comes only from a tap of the Owner. No tool creates or widens a Grant wi
 
 ### 6. Outcome declaration
 
-- **The Reviewed Profile declares how code reads the result** of an effect: the path in the structured result that gives `confirmed` with an id, and the result shape that is a failure.
+- **The Reviewed Profile declares how code reads the result** of an effect: the path in the structured result that gives `confirmed` with an id (or, for a tool whose documented result holds no id, the rule that each result with no error is `confirmed`), and the result shape that is a failure.
 - **A tool with no Outcome declaration gets no Grant**, and its card has no `Always` button. A result of its call outside an approved card path is `unconfirmed`, and Billy does not say that it is done.
 - **The Outbox gives `sent`** (or the confirmed line, for example `Added: Yoga, Tue 18:00, Personal.`) only from a result that matches the Outcome declaration. Other results give `failed` or `unconfirmed` as today.
 
