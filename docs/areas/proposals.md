@@ -84,7 +84,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 A tool can make a card from its checked input (`codeOfferOf`). Its Pending Approval is a Choice Proposal with `cardText`. The mail card is the first one ([MCP Connections](mcp-connections.md#the-card-of-a-mail)).
 
 - The model gives only the arguments of the tool. Code writes the text, the names of the Choices, and the frozen calls.
-- Each Turn that can ask the Owner can make one, also in answer to a request of the Owner. In answer to the Owner it does not count for the [limit](#draft-and-delivery) of Proposals. In a run that Billy starts it counts as each other Proposal.
+- Each Turn that can ask the Owner can make one, also in answer to a request of the Owner. In answer to the Owner and in a Background Job it does not count for the [limit](#draft-and-delivery) of Proposals. In a run that Billy starts it counts as each other Proposal.
 - The card shows `cardText` in full. It has no Details and no Reject. The limit of one Approval line does not hold for it. In Telegram a long card continues in more messages, and the buttons are under the last part. When a part does not arrive, nothing waits for a tap.
 - Code refuses a card that holds an Operator secret. It never changes the text of a card.
 - An action can hold a `contentFingerprint`. The tool compares it with a new read right before the call.

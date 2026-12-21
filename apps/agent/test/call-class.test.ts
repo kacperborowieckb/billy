@@ -238,6 +238,10 @@ const localCallsThatAsked = [
 ];
 
 const serviceToolsThatAsked = new Set([
+  "gmail create_draft",
+  "gmail forward",
+  "gmail reply",
+  "gmail send_message",
   "google_calendar delete_event",
   "google_calendar respond_to_event",
   ...[

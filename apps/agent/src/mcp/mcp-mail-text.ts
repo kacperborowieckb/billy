@@ -26,7 +26,7 @@ export const withoutAddresses = (
 const emoji = /\p{RGI_Emoji}/gv;
 
 const joinersInsideAWord =
-  /(?<=[[\p{L}\p{M}]--\p{Script=Latin}])[‌‍](?=[[\p{L}\p{M}]--\p{Script=Latin}])/gv;
+  /(?<=[[\p{L}\p{M}]--\p{Script=Latin}])[\u200C\u200D](?=[[\p{L}\p{M}]--\p{Script=Latin}])/gv;
 
 const otherControlCharacters = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 

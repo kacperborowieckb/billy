@@ -304,7 +304,7 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 - **A forward** (`Forward`). The card says that the original mail goes with it, and names its attachments. The saved draft holds the text of the original mail and no attachment, and the card says so. With no text, or with a text over `mcpResultMaxCharacters`, there is no Save as draft.
 - **No card.** Code refuses the call with a reason for the model when the card cannot show the mail exactly: HTML, an attachment, a signature, or a thread argument in the call; a recipient that is not a plain address; an invisible or control character; no recipient; an original mail that code cannot read; a draft that has formatting or an attachment, or is over `mcpResultMaxCharacters`.
 - **The reads of the card** follow the [destination rule](#the-destination-rule). When the run may not read the mail service, there is no card. The read text does not go to the model.
-- **The only way out.** The call runs only with the tap on its card. A direct call, a stored call, a Script, a Background Job, and an action of `make_proposal` cannot send a mail or save a draft.
+- **The only way out.** The call runs only with the tap on its card. A direct call, a stored call, a Script, a Background Job, and an action of `make_proposal` cannot send a mail or save a draft without that tap.
 - **A run that Billy starts** can only offer the card. It has the same content and the same tap.
 - **The result.** Billy says "Sent." only when the result holds the id of the Outcome declaration. An error says that the mail was not sent. A timeout, a lost connection, or a result with no id says that Billy cannot confirm it. Code sends no mail again by itself. Code writes these words, and no model call runs after the tap. A card of a Background Job is different: the job gets the outcome in code words (`not confirmed` for an unclear one) and goes on.
 
@@ -510,6 +510,8 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 
 - The threading of a reply that goes out through the send tool, and a stable raw form of a draft, are proven only on the fake Gmail server. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) is the proof with a real account.
 - Gmail adds the original mail to a draft that is a reply (`replyToMessageId` of `create_draft`), so a draft that Save as draft made can hold more text than the card. Nothing is sent, and a later send of that draft gets its own card.
+- A read of a mail gives no Reply-To address, so a reply goes to the From address. The card shows it.
+- An original subject with an invisible character gives no card for a reply or a forward.
 - A draft that Gmail on the web made has HTML, so Billy does not send it. The Owner sends it in Gmail.
 - No real Gmail sign-in or call is proven yet. The proof uses a fake server with the real tool definitions. Google can end the Google Calendar sign-in of the same account when Billy revokes the Gmail token of the same client, because Google revokes a combined authorization as a whole. Then the Owner signs in to the Calendar again. The same can happen to Gmail after a disconnect of the Calendar.
 - Only the tool description asks for the URL in a reply that uses a Web Search result. No code check enforces it.

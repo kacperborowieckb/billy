@@ -12,7 +12,7 @@ It supersedes one line of [0113](0113-standing-permission-over-typed-effects.md)
 
 **A mail always needs a tap, and one tap is enough.** A sent mail cannot be taken back, and two questions for one mail teach the Owner to tap without reading.
 
-1. **The card is the mail.** Code writes the card with the exact recipients, the subject, and the full text, and freezes the call that sends the same values. When code cannot show them exactly, there is no card.
+1. **The card is the mail.** Code writes the card with the exact recipients, the subject, and the full text, and freezes the call that sends the same values. One value differs: Gmail writes the subject of a forward itself, and the card says so. When code cannot show them exactly, there is no card.
 2. **One tap.** Send also answers the confirm question of Google with "allow once". Billy never picks "always allow".
 3. **No Grant.** A tool with a mail card cannot declare Grant bounds.
 4. **No other way out.** The send runs only with the tap on its card, in each run and for each caller.
