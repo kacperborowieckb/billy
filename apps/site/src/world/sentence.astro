@@ -62,31 +62,32 @@ const parts = [
     display: inline-block;
     inline-size: auto;
     block-size: var(--tall);
-    margin: -0.3em 0.08em -0.3em 0.2em;
+    margin: -0.3em 0.04em -0.3em 0.14em;
     vertical-align: -0.24em;
     rotate: calc(var(--tilt) - 24deg);
-    scale: 0.9;
-    opacity: 0;
+    scale: 0;
+    opacity: 1;
     filter: drop-shadow(0 0.06em 0.09em color-mix(in srgb, var(--color-ink) 60%, transparent));
     transform-origin: 50% 90%;
-    transition:
-      scale var(--duration-word) var(--easing-receive),
-      rotate var(--duration-word) var(--easing-receive),
-      opacity var(--duration-greet) var(--easing-standard);
   }
 
   .cut.is-said {
     rotate: var(--tilt);
     scale: 1;
-    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cut {
+      transition:
+        scale 620ms cubic-bezier(0.3, 1.6, 0.5, 1),
+        rotate 620ms cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
   }
 
   @media (hover: hover) and (pointer: fine) {
     .cut.is-said:hover {
       rotate: calc(var(--tilt) * -1.6);
       scale: 1.12;
-      transition-duration: var(--duration-standard);
-      transition-timing-function: var(--easing-standard);
     }
   }
 </style>

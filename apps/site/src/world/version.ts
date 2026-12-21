@@ -1,3 +1,5 @@
+import type { NavLink } from "../components/nav-links";
+import { navLinks } from "../components/nav-links";
 import { stops } from "./story";
 import type { Sky, Stop, StopId } from "./story";
 
@@ -9,86 +11,101 @@ export const skies = [
   "night",
 ] as const satisfies readonly Sky[];
 
-export type Closing = "columns" | "giant" | "ground";
-
-export interface Version {
-  label: string;
-  path: string;
-  tone: "light" | "dark";
+export interface Journey {
   stops: readonly StopId[];
   notes: number;
   latestSky: Sky;
   lastClock: string;
-  closing: Closing;
-  closingPainting?: Sky;
   hasScenery: boolean;
   hasComposer: boolean;
   hasWalk: boolean;
   hasPromises: boolean;
 }
 
+export interface Version {
+  label: string;
+  path: string;
+  tone: "light" | "dark";
+  links: readonly NavLink[];
+  journey?: Journey;
+}
+
 const wholeDay = ["train", "money", "clinic", "trip", "wine", "dad"] as const;
 const shortDay = ["train", "money", "clinic", "dad"] as const;
 
+const linksOn = (path: string, links: readonly NavLink[] = navLinks) =>
+  links.map(({ href, label }) => ({ href: href.replace("/", path), label }));
+
 export const versions = {
-  night: {
-    label: "Night",
+  original: {
+    label: "Original",
     path: "/",
     tone: "dark",
-    stops: wholeDay,
-    notes: 6,
-    latestSky: "night",
-    lastClock: "21:00",
-    closing: "columns",
-    closingPainting: "night",
-    hasScenery: true,
-    hasComposer: true,
-    hasWalk: true,
-    hasPromises: true,
+    links: navLinks,
+    journey: {
+      stops: wholeDay,
+      notes: 6,
+      latestSky: "night",
+      lastClock: "21:00",
+      hasScenery: true,
+      hasComposer: true,
+      hasWalk: true,
+      hasPromises: true,
+    },
   },
   dusk: {
     label: "Dusk",
     path: "/versions/dusk",
     tone: "light",
-    stops: wholeDay,
-    notes: 6,
-    latestSky: "pines",
-    lastClock: "20:45",
-    closing: "columns",
-    closingPainting: "pines",
-    hasScenery: true,
-    hasComposer: true,
-    hasWalk: true,
-    hasPromises: true,
-  },
-  daylight: {
-    label: "Daylight",
-    path: "/versions/daylight",
-    tone: "light",
-    stops: shortDay,
-    notes: 4,
-    latestSky: "meadow",
-    lastClock: "18:30",
-    closing: "giant",
-    closingPainting: "lake",
-    hasScenery: true,
-    hasComposer: false,
-    hasWalk: false,
-    hasPromises: true,
+    links: linksOn("/versions/dusk"),
+    journey: {
+      stops: wholeDay,
+      notes: 6,
+      latestSky: "pines",
+      lastClock: "20:45",
+      hasScenery: true,
+      hasComposer: true,
+      hasWalk: true,
+      hasPromises: true,
+    },
   },
   paper: {
     label: "Paper",
     path: "/versions/paper",
     tone: "light",
-    stops: shortDay,
-    notes: 4,
-    latestSky: "meadow",
-    lastClock: "18:30",
-    closing: "ground",
-    hasScenery: false,
-    hasComposer: false,
-    hasWalk: false,
-    hasPromises: false,
+    links: linksOn("/versions/paper"),
+    journey: {
+      stops: shortDay,
+      notes: 4,
+      latestSky: "meadow",
+      lastClock: "18:30",
+      hasScenery: false,
+      hasComposer: false,
+      hasWalk: false,
+      hasPromises: false,
+    },
+  },
+  window: {
+    label: "Window",
+    path: "/versions/window",
+    tone: "light",
+    links: linksOn("/versions/window", [
+      { href: "/#day", label: "A week with Billy" },
+      { href: "/#yes", label: "Your yes" },
+      { href: "/#faq", label: "Questions" },
+      { href: "/#self-host", label: "Self-host" },
+    ]),
+  },
+  list: {
+    label: "List",
+    path: "/versions/list",
+    tone: "light",
+    links: linksOn("/versions/list", [
+      { href: "/#day", label: "Your list" },
+      { href: "/#yes", label: "Your yes" },
+      { href: "/#faq", label: "Questions" },
+      { href: "/#self-host", label: "Self-host" },
+    ]),
   },
 } as const satisfies Record<string, Version>;
 
@@ -96,17 +113,19 @@ export type VersionName = keyof typeof versions;
 
 export const versionNames = Object.keys(versions) as VersionName[];
 
-export const versionNamed = (name = "night"): Version =>
-  versions[name as VersionName] ?? versions.night;
+export const journeyNamed = (name = "original"): Journey => {
+  const version: Version = versions[name as VersionName] ?? versions.original;
+  return version.journey ?? versions.original.journey;
+};
 
-const noLaterThan = (latest: Sky, sky: Sky) =>
+export const noLaterThan = (latest: Sky, sky: Sky) =>
   skies.indexOf(sky) > skies.indexOf(latest) ? latest : sky;
 
-export const stopsOf = (version: Version): readonly Stop[] =>
+export const stopsOf = (journey: Journey): readonly Stop[] =>
   stops
-    .filter(({ id }) => version.stops.includes(id))
+    .filter(({ id }) => journey.stops.includes(id))
     .map((stop, index, chosen) => ({
       ...stop,
-      sky: noLaterThan(version.latestSky, stop.sky),
-      clock: index === chosen.length - 1 ? version.lastClock : stop.clock,
+      sky: noLaterThan(journey.latestSky, stop.sky),
+      clock: index === chosen.length - 1 ? journey.lastClock : stop.clock,
     }));

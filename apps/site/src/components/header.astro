@@ -35,7 +35,7 @@ const { links = [], page = "/", getHref = `${page}#get`, hasMenu = false } = Ast
       {
         hasMenu && (
           <div class="mobile">
-            <MobileNav page={page} client:media="(max-width: 760px)" />
+            <MobileNav links={links} getHref={getHref} client:media="(max-width: 760px)" />
           </div>
         )
       }
@@ -86,6 +86,10 @@ const { links = [], page = "/", getHref = `${page}#get`, hasMenu = false } = Ast
       opacity var(--nightfall),
       visibility var(--nightfall);
     content: "";
+  }
+
+  .masthead:global(.is-night)::before {
+    background: var(--color-night);
   }
 
   .masthead:global(.is-covering)::before {

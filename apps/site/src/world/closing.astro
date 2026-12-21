@@ -1,0 +1,268 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+import { sourceUrl } from "../components/nav-links";
+import Friend from "./friend.astro";
+import { tornEdge } from "./torn-edge";
+import type { Version } from "./version";
+
+interface Props {
+  version: Version;
+}
+
+const { version } = Astro.props;
+const edge = tornEdge(23);
+
+const columns = [
+  { title: "Billy", links: version.links },
+  {
+    title: "App",
+    links: [
+      { href: `${sourceUrl}/tree/main/apps/mobile`, label: "iPhone app" },
+      { href: `${sourceUrl}/tree/main/apps/agent`, label: "Billy himself" },
+      { href: `${version.path}#yes`, label: "Approvals and Undo" },
+    ],
+  },
+  {
+    title: "Run it",
+    links: [
+      { href: `${sourceUrl}#readme`, label: "Set Billy up" },
+      { href: sourceUrl, label: "GitHub" },
+      { href: `${sourceUrl}/commits/main`, label: "What is new" },
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      { href: `${sourceUrl}/issues`, label: "Report a problem" },
+      { href: `${sourceUrl}/blob/main/CONTRIBUTING.md`, label: "Contribute" },
+    ],
+  },
+];
+---
+
+<div class="night landscape closing" data-night={version.tone === "light" ? "torn" : ""}>
+  <canvas class="living" aria-hidden="true" data-landscape></canvas>
+  {version.tone === "light" && <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="rim" d={`${edge.rim}V-2H0Z`} /><path class="page" d={`${edge.page}V-2H0Z`} /></svg>}
+
+  <section class="wrap get" id="self-host" aria-labelledby="get-title">
+    <div class="last-word">
+      <p class="word" id="get" data-letters aria-label="Tell Billy.">{["Tell", "Billy."].map((part) => <span class="tumble" aria-hidden="true">{[...part].map((letter) => <span class="letter" data-letter>{letter}</span>)}</span>)}</p>
+      <Friend size="clamp(72px, 9vw, 132px)" asleep />
+    </div>
+    <div class="own">
+      <h2 id="get-title">Billy is free on your own account.</h2>
+      <p>He is open source. Host him yourself on Cloudflare, and everything he knows stays with you.</p>
+      <a class={buttonVariants({ size: "lg", className: "go light" })} href={sourceUrl}>Get Billy<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
+    </div>
+  </section>
+
+  <footer class="wrap foot">
+    <div class="columns">
+      <div>
+        <a class="brand" href={version.path}>Billy</a>
+        <p>A personal agent you text like a colleague.</p>
+      </div>
+      {
+        columns.map(({ title, links }) => (
+          <nav aria-label={title}>
+            <h3>{title}</h3>
+            <ul>
+              {links.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}
+            </ul>
+          </nav>
+        ))
+      }
+    </div>
+    <p class="legal"><span>© 2026 Billy, open source</span><span>The people, prices and times on this page are examples.</span></p>
+  </footer>
+</div>
+
+<style>
+  .closing {
+    --border: color-mix(in srgb, var(--color-on-night) 18%, transparent);
+    --landscape: url("/night.webp");
+    --framing: 75% bottom;
+    z-index: 2;
+    display: grid;
+    align-content: end;
+    min-block-size: 100svh;
+    padding-block: calc(var(--space-9) + 24px) calc(clamp(96px, 11vw, 170px) + var(--safe-bottom));
+    background: linear-gradient(var(--color-night), var(--color-night-high));
+    color: var(--color-on-night);
+  }
+
+  .closing::before,
+  .closing > .living {
+    inset: auto 0 0;
+    block-size: min(100%, 100svh);
+    mask-image: linear-gradient(transparent, var(--color-ink) 46%);
+    animation: none;
+    translate: none;
+  }
+
+  .closing:has(> :global(.is-live))::before {
+    display: none;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .closing::after {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: -1;
+      block-size: 72px;
+      background: linear-gradient(transparent, var(--color-night-high));
+      pointer-events: none;
+      content: "";
+    }
+  }
+
+  .edge {
+    position: absolute;
+    inset: -1px 0 auto;
+    inline-size: 100%;
+    block-size: 60px;
+  }
+
+  .rim {
+    fill: var(--color-surface-raised);
+  }
+
+  .page {
+    fill: var(--page);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .get {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-items: end;
+    gap: var(--space-5) var(--space-7);
+    padding-block: var(--space-7) var(--space-6);
+  }
+
+  .last-word {
+    display: flex;
+    align-items: end;
+    gap: clamp(8px, 1.5vw, 24px);
+  }
+
+  .word {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.24em;
+    scroll-margin-block-start: 22svh;
+    font: 400 clamp(60px, 10.4vw, 148px) / 0.98 var(--font-display);
+    letter-spacing: -0.04em;
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .tumble {
+    display: inline-flex;
+  }
+
+  .letter {
+    display: inline-block;
+    transform-origin: 50% 80%;
+  }
+
+  .get h2 {
+    font: 400 26px / 1.15 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .own p {
+    margin-block: var(--space-2) var(--space-4);
+    color: var(--color-on-night-muted);
+  }
+
+  .get :global(.light) {
+    background: var(--color-on-night);
+    color: var(--color-night);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: 4fr repeat(4, 2fr);
+    gap: var(--space-6);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--border);
+  }
+
+  .brand {
+    color: var(--color-on-night);
+    font: 400 34px / 1 var(--font-display);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .columns p {
+    max-inline-size: 20ch;
+    margin-block-start: var(--space-3);
+    font: 400 20px / 1.35 var(--font-display);
+  }
+
+  .columns h3 {
+    margin-block-end: var(--space-3);
+    color: var(--color-on-night-muted);
+    font: 500 14px / 1 var(--font-sans);
+  }
+
+  .columns ul {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .columns ul a {
+    color: var(--color-on-night);
+    font-size: 15px;
+    text-decoration: none;
+  }
+
+  @media (pointer: coarse) {
+    .columns ul {
+      gap: 0;
+    }
+
+    .columns ul a {
+      display: block;
+      padding-block: 10px;
+    }
+  }
+
+  .columns ul a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    color: var(--color-on-night-muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 1023px) {
+    .columns {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .columns > div:first-child {
+      grid-column: span 2;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .get {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

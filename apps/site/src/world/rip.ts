@@ -1,16 +1,24 @@
 import { frame } from "motion";
 
 import { isReduced } from "../scripts/watch";
+import {
+  arrivalAt,
+  catchUp,
+  eased as ease,
+  mix,
+  stepAlong,
+  walkAt,
+  walkLegs,
+} from "./pace";
 import { find, findAll, unit } from "./scenes";
 
 const places = 8;
-const stopInViewports = 1.5;
 const tornTop = 0.14;
 const tornBottom = 0.77;
-const ripStarts = 0.3;
-const openingInViewports = 1.1;
-const followRate = 6;
-const strollShare = 0.22;
+const ripStarts = 0.12;
+const openingInViewports = 0.9;
+const readingInViewports = 0.2;
+const wordTravel = 0.24;
 const floatTurns = 11;
 const floatHeight = 9;
 const daylight: Record<string, number> = { pines: 0.84, night: 0.56 };
@@ -18,16 +26,10 @@ const daylight: Record<string, number> = { pines: 0.84, night: 0.56 };
 const daylightAt = (sky?: HTMLElement) =>
   daylight[sky?.dataset.place ?? ""] ?? 1;
 
-const mix = (from: number, to: number, share: number) =>
-  from + (to - from) * share;
-const ease = (from: number, to: number, value: number) => {
-  const share = unit((value - from) / (to - from));
-  return share * share * (3 - 2 * share);
-};
-
 export const startRip = () => {
   const root = find("[data-rip]");
   const spots = (root.dataset.rip ?? "").split(" ").map(Number);
+  const legs = walkLegs(spots);
   const stage = find("[data-stage]", root);
   const strip = find("[data-strip]", root);
   const above = find("[data-above]", root);
@@ -50,16 +52,13 @@ export const startRip = () => {
       masthead.getBoundingClientRect().bottom
     );
     const open = ease(ripStarts, openingInViewports, walked);
-    const step = Math.max(
-      0,
-      Math.min(
-        spots.length - 1,
-        (walked - openingInViewports - 0.4) / stopInViewports
-      )
+    const step = stepAlong(
+      legs,
+      walked - openingInViewports - readingInViewports
     );
     const index = Math.min(Math.floor(step), spots.length - 2);
-    const share = ease(0.14, 0.86, step - index);
-    const walk = mix(share, step - index, strollShare);
+    const share = arrivalAt(step - index);
+    const walk = walkAt(step - index);
     const spot = mix(spots[index] ?? 0, spots[index + 1] ?? 0, walk);
     const middle =
       ((spot + 0.5) / places) * strip.clientWidth - window.innerWidth / 2;
@@ -80,7 +79,7 @@ export const startRip = () => {
         const away = step - place;
         const strength = 1 - ease(0.32, 0.48, Math.abs(away));
         words.style.opacity = String(strength * ease(0.5, 0.95, open));
-        words.style.transform = `translate3d(0, ${(1 - strength) * Math.sign(-away) * 22}px, 0)`;
+        words.style.transform = `translate3d(${-away * window.innerWidth * wordTravel}px, 0, 0)`;
       }
     }
   };
@@ -93,9 +92,7 @@ export const startRip = () => {
     if (goal < -2 || (Math.abs(gap) < 0.0002 && !isResized)) {
       return;
     }
-    walked = isReduced()
-      ? goal
-      : walked + gap * (1 - Math.exp((-delta / 1000) * followRate));
+    walked = isReduced() ? goal : walked + catchUp(gap, delta);
     frame.render(draw);
   }, true);
   draw();

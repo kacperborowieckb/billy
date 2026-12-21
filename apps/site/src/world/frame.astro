@@ -1,0 +1,29 @@
+---
+import Header from "../components/header.astro";
+import Base from "../layouts/base.astro";
+import Closing from "./closing.astro";
+import Picker from "./picker.astro";
+import { versions } from "./version";
+import type { VersionName } from "./version";
+import "./look.css";
+
+interface Props {
+  name: VersionName;
+}
+
+const { name } = Astro.props;
+const version = versions[name];
+---
+
+<Base
+  title="Billy - Tell him. He’ll do it all."
+  description="Billy is a personal assistant in one chat. He writes first, does the errand, and asks only for your yes."
+  version={name}
+  tone={version.tone}
+>
+  <slot name="head" slot="head" />
+  <Header links={version.links} page={version.path} hasMenu />
+  <slot />
+  <Closing version={version} />
+  {import.meta.env.DEV && <Picker name={name} />}
+</Base>

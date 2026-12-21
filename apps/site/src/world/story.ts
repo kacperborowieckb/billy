@@ -16,8 +16,6 @@ export interface Stop {
   script: readonly Step[];
 }
 
-export const stepInViewports = 1.6;
-
 const besideTalk = 0.063;
 const besideBilly = 0.047;
 const placeOnStrip = (slot: number, nudge = 0) =>

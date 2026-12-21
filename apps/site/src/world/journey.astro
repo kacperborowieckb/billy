@@ -4,9 +4,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { symbol } from "../scripts/symbols";
 import { errands } from "./errands";
 import Friend from "./friend.astro";
-import { stepInViewports } from "./story";
+import { journeyLegs, totalOf } from "./pace";
+import { homeTurn } from "./story";
 import { stopsOf } from "./version";
-import type { Version } from "./version";
+import type { Journey as JourneyPlan } from "./version";
 import "./notes.css";
 import "./places.css";
 import "./progress.css";
@@ -14,19 +15,21 @@ import "./things.css";
 import "./type.css";
 
 interface Props {
-  version: Version;
+  journey: JourneyPlan;
 }
 
-const { version } = Astro.props;
-const stops = stopsOf(version);
+const { journey } = Astro.props;
+const stops = stopsOf(journey);
+const legs = journeyLegs([homeTurn, ...stops.map(({ turn }) => turn)]);
+const [toTheFirstStop = 0] = legs;
 ---
 
-  <main class="journey" id="main" style={`--stops: ${stops.length}; --step: ${stepInViewports * 100}svh`} data-journey>
+  <main class="journey" id="main" style={`--to-day: ${toTheFirstStop * 100}svh; --to-finale: ${totalOf(legs) * 100}svh`} data-journey>
     <div class="day" id="day" aria-hidden="true"></div>
     <div class="edge top" aria-hidden="true" data-edge="top"></div>
     <div class="edge bottom" aria-hidden="true" data-edge="bottom"></div>
     <div class="stage" data-stage>
-      <div class="sky" data-place="river" data-sky>{version.hasScenery && <canvas class="water" aria-hidden="true" data-landscape></canvas>}</div>
+      <div class="sky" data-place="river" data-sky>{journey.hasScenery && <canvas class="water" aria-hidden="true" data-landscape></canvas>}</div>
       <div class="ground-at-rest" aria-hidden="true"></div>
       <canvas class="ground" aria-hidden="true" data-ground></canvas>
 
@@ -39,7 +42,7 @@ const stops = stopsOf(version);
         <div class="result" aria-hidden="true" data-working></div>
         <p class="cue">Hand me a note. I’ll do the rest.</p>
         <div class="slips" role="group" aria-label="Things on your mind">
-          {errands.slice(0, version.notes).map(({ id, ask }) => <button class="note slip-note" type="button" data-errand={id}>{ask}</button>)}
+          {errands.slice(0, journey.notes).map(({ id, ask }) => <button class="note slip-note" type="button" data-errand={id}>{ask}</button>)}
         </div>
       </section>
 
@@ -48,7 +51,7 @@ const stops = stopsOf(version);
       <div class="talk" aria-hidden="true" data-chat>
         <div class="chat-thread" data-thread></div>
         {
-          version.hasComposer && (
+          journey.hasComposer && (
             <div class="phone-composer" data-composer>
               <span class="glass glass-circle" set:html={symbol("paperclip")} />
               <span class="glass phone-field"><span data-field>Message Billy</span></span>
@@ -83,13 +86,13 @@ const stops = stopsOf(version);
 <style>
   .journey {
     position: relative;
-    block-size: calc((var(--stops) + 1) * var(--step) + 195svh);
+    block-size: calc(var(--to-finale) + 150svh);
   }
 
   .day {
     position: absolute;
-    inset: var(--step) 0 auto;
-    block-size: calc(var(--stops) * var(--step));
+    inset: var(--to-day) 0 auto;
+    block-size: calc(var(--to-finale) - var(--to-day));
     pointer-events: none;
   }
 

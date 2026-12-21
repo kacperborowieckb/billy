@@ -5,8 +5,8 @@ import { movingQuery, whileMatches } from "../scripts/media";
 
 import "lenis/dist/lenis.css";
 
-const catchUp = 0.085;
-const anchorSeconds = 1.6;
+const catchUp = 0.13;
+const anchorSeconds = 1.2;
 
 export const startGlide = () => {
   whileMatches(movingQuery, () => {

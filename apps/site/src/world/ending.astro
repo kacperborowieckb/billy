@@ -1,12 +1,9 @@
 ---
 import { approvalStack } from "../scripts/markup";
-import Columns from "./closing/columns.astro";
-import Giant from "./closing/giant.astro";
-import Ground from "./closing/ground.astro";
 import Questions from "./questions.astro";
 import Rip from "./rip.astro";
 import Sentence from "./sentence.astro";
-import type { Version } from "./version";
+import type { Journey, Version } from "./version";
 
 const promises = [
   { title: "He shows his work", text: "Every errand leaves a receipt. Open it and see each step." },
@@ -15,17 +12,16 @@ const promises = [
 ] as const;
 
 interface Props {
-  version: Version;
+  journey: Journey;
+  tone: Version["tone"];
 }
 
-const { version } = Astro.props;
+const { journey, tone } = Astro.props;
 ---
 
-<div class:list={["night landscape ending", { "is-grounded": version.closing === "ground" }]} data-night={version.tone} data-painting={version.closingPainting}>
-  {version.closingPainting && <canvas class="living" aria-hidden="true" data-landscape></canvas>}
-
+<div class="ending" data-rise data-dark={tone === "dark" ? "" : undefined}>
   <section class="wrap part" id="abilities" aria-labelledby="abilities-title">
-    {version.hasWalk ? <Rip><Sentence /></Rip> : <Sentence />}
+    {journey.hasWalk ? <Rip latestSky={journey.latestSky}><Sentence /></Rip> : <Sentence />}
   </section>
 
   <section class="wrap part" id="yes" aria-labelledby="yes-title">
@@ -40,7 +36,7 @@ const { version } = Astro.props;
       </div>
     </div>
     {
-      version.hasPromises && (
+      journey.hasPromises && (
         <ul class="promises-kept">
           {promises.map(({ title, text }) => (
             <li>
@@ -55,9 +51,6 @@ const { version } = Astro.props;
 
   <Questions />
 
-  {version.closing === "columns" && <Columns page={version.path} />}
-  {version.closing === "giant" && <Giant />}
-  {version.closing === "ground" && <Ground />}
 </div>
 
 <script>
@@ -72,51 +65,14 @@ const { version } = Astro.props;
     position: relative;
     z-index: 2;
     margin-block-start: calc(-1 * var(--night-rise));
-    padding-block: calc(var(--space-8) + var(--night-rise)) calc(clamp(96px, 11vw, 170px) + var(--safe-bottom));
-    background: linear-gradient(var(--page) calc(100% - 110svh), var(--page-end));
+    padding-block: calc(var(--space-8) + var(--night-rise)) clamp(24px, 4vw, 64px);
+    overflow: clip;
+    background: var(--page);
     color: var(--on-page);
-  }
-
-  .ending[data-painting="pines"] {
-    padding-block-end: calc(clamp(260px, 42svh, 460px) + var(--safe-bottom));
-  }
-
-  .ending.is-grounded {
-    padding-block-end: 0;
   }
 
   .ending .wrap {
     max-inline-size: calc(var(--column) + 2 * var(--page-gutter));
-  }
-
-  .ending::before,
-  .ending > .living {
-    inset: auto 0 0;
-    block-size: var(--closing-height);
-    mask-image: linear-gradient(transparent, var(--color-ink) 46%);
-    animation: none;
-    translate: none;
-  }
-
-  .ending::before {
-    --landscape: var(--closing-painting);
-    --framing: 75% bottom;
-  }
-
-  @media (hover: none) and (pointer: coarse) {
-    .ending[data-night="dark"]::after {
-      position: absolute;
-      inset: auto 0 0;
-      z-index: -1;
-      block-size: 72px;
-      background: linear-gradient(transparent, var(--page-end));
-      pointer-events: none;
-      content: "";
-    }
-  }
-
-  .ending:has(> :global(.is-live))::before {
-    display: none;
   }
 
   ul {

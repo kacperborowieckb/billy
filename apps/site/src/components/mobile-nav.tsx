@@ -12,10 +12,17 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-import { linksIn, sourceUrl } from "./nav-links";
+import { sourceUrl } from "./nav-links";
+import type { NavLink } from "./nav-links";
 
 // The navigation on narrow screens: a menu button that opens a sheet.
-export const MobileNav = ({ page = "/" }: { page?: string }) => {
+export const MobileNav = ({
+  links,
+  getHref,
+}: {
+  links: readonly NavLink[];
+  getHref: string;
+}) => {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -37,7 +44,7 @@ export const MobileNav = ({ page = "/" }: { page?: string }) => {
           </SheetDescription>
         </SheetHeader>
         <nav aria-label="Mobile" className="flex flex-col gap-1">
-          {linksIn(page).map((link) => (
+          {links.map((link) => (
             <Button
               key={link.href}
               asChild
@@ -53,7 +60,7 @@ export const MobileNav = ({ page = "/" }: { page?: string }) => {
         <Separator className="my-2" />
         <div className="flex flex-col gap-2">
           <Button asChild size="lg">
-            <a href={`${page}#get`} onClick={close}>
+            <a href={getHref} onClick={close}>
               Get Billy
             </a>
           </Button>

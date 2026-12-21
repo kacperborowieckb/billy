@@ -68,18 +68,18 @@ const wakeLetters = (line: HTMLElement, letters: readonly HTMLElement[]) => {
   );
 };
 
-const lightPainting = ({ dataset }: HTMLElement) =>
-  dataset.painting === "pines" ? "pines" : "lake";
-
 export const startNight = () => {
   const night = document.querySelector<HTMLElement>("[data-night]");
   const line = night?.querySelector<HTMLElement>("[data-letters]");
   if (!(night && line)) {
     return;
   }
-  riseOverTheDay(night);
+  const rising = document.querySelector<HTMLElement>(
+    "[data-rise], [data-night]:not([data-night='torn'])"
+  );
+  if (rising) {
+    riseOverTheDay(rising);
+  }
   wakeLetters(line, [...line.querySelectorAll<HTMLElement>("[data-letter]")]);
-  const isNight = night.dataset.night !== "light";
-  const painting = isNight ? paintings.night : paintings[lightPainting(night)];
-  bringToLife(night, { paintings: [painting], isNight });
+  bringToLife(night, { paintings: [paintings.night], isNight: true });
 };

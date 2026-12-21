@@ -9,16 +9,24 @@ import { createEdges } from "./edges";
 import { startGlide } from "./glide";
 import { createGround } from "./ground";
 import type { GroundView } from "./ground";
+import {
+  arrivalAt,
+  catchUp,
+  eased as ease,
+  journeyLegs,
+  mix,
+  stepAlong,
+  walkAt,
+} from "./pace";
 import { find, findAll, unit } from "./scenes";
-import { homeAgain, homeTurn, stepInViewports } from "./story";
+import { homeAgain, homeTurn } from "./story";
 import type { Stop } from "./story";
 import { createTalk } from "./talk";
-import { skies, stopsOf, versionNamed } from "./version";
+import { journeyNamed, skies, stopsOf } from "./version";
 
 type Color = GroundView["tint"];
 
-const followRate = 6;
-const strollShare = 0.22;
+const wordTravel = 0.16;
 const floatHeight = 7;
 const floatTurns = 95;
 const waveStart = 1.12;
@@ -26,10 +34,11 @@ const waveEnd = -0.12;
 const inkReach = 240;
 const softEdge = 40;
 const minutesToTheFinale = 45;
-const version = versionNamed(document.documentElement.dataset.version);
-const stops = stopsOf(version);
+const plan = journeyNamed(document.documentElement.dataset.version);
+const stops = stopsOf(plan);
 const last = stops.length;
 const finale = last + 1;
+const legs = journeyLegs([homeTurn, ...stops.map(({ turn }) => turn)]);
 const tints: Record<Stop["sky"], Color> = {
   river: [1, 0.98, 0.95],
   lake: [1, 1, 1],
@@ -57,12 +66,6 @@ const wholeShown = [sky, whole];
 const dayShown = [chat, clockFace];
 const talk = createTalk(chat);
 
-const mix = (from: number, to: number, share: number) =>
-  from + (to - from) * share;
-const ease = (from: number, to: number, value: number) => {
-  const share = unit((value - from) / (to - from));
-  return share * share * (3 - 2 * share);
-};
 const minutesOf = (time: string) => {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
   return hours * 60 + minutes;
@@ -79,8 +82,8 @@ const track = [
   })),
   {
     turn: homeAgain,
-    sky: version.latestSky,
-    minute: minutesOf(version.lastClock) + minutesToTheFinale,
+    sky: plan.latestSky,
+    minute: minutesOf(plan.lastClock) + minutesToTheFinale,
   },
 ] satisfies readonly {
   turn: number;
@@ -98,14 +101,13 @@ interface Course {
 
 const scrolledStep = () => {
   const { top } = journey.getBoundingClientRect();
-  const raw = -top / (stage.clientHeight * stepInViewports);
-  return Math.max(0, Math.min(finale, raw));
+  return stepAlong(legs, -top / stage.clientHeight);
 };
 
 const courseAt = (step: number): Course => {
   const index = Math.min(Math.floor(step), finale - 1);
-  const share = ease(0.14, 0.86, step - index);
-  const walk = mix(share, step - index, strollShare);
+  const share = arrivalAt(step - index);
+  const walk = walkAt(step - index);
   return { step, index, share, walk, arrived: index + share };
 };
 
@@ -287,14 +289,14 @@ const place = (course: Course) => {
   for (const [index, word] of words.entries()) {
     const stop = index + 1;
     const strength =
-      ease(stop - 0.46, stop - 0.28, step) *
-      (1 - ease(stop + 0.32, stop + 0.48, step));
+      ease(stop - 0.48, stop - 0.36, step) *
+      (1 - ease(stop + 0.37, stop + 0.49, step));
     talking = Math.max(talking, strength);
     writeIfChanged(word, "opacity", String(strength));
     writeIfChanged(
       word,
       "translate",
-      `0 ${(1 - strength) * (step < stop ? 22 : -22)}px`
+      `${(stop - step) * layout.width * wordTravel}px 0`
     );
     present(word, strength);
   }
@@ -322,9 +324,7 @@ const follow = ({ delta }: { delta: number }) => {
   const gap = goal - course.step;
   const isSettled = Math.abs(gap) < 0.0004;
   course = courseAt(
-    isReduced() || isSettled
-      ? goal
-      : course.step + gap * (1 - Math.exp((-delta / 1000) * followRate))
+    isReduced() || isSettled ? goal : course.step + catchUp(gap, delta)
   );
 };
 
@@ -411,7 +411,7 @@ const startSky = async () => {
 startGlide();
 startDesk();
 startWorld();
-if (version.hasScenery) {
+if (plan.hasScenery) {
   startEdges();
   startSky();
 }

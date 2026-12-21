@@ -1,42 +1,22 @@
-html {
+html[data-version] {
   --page: var(--color-night);
-  --page-end: var(--color-night-high);
   --page-line: color-mix(in srgb, var(--color-on-night) 18%, transparent);
   --on-page: var(--color-on-night);
   --on-page-muted: var(--color-on-night-muted);
-  --call: var(--color-on-night);
-  --on-call: var(--color-night);
-  --closing-height: min(100%, 100svh);
   --torn-rim: var(--color-dawn);
-  --closing-painting: url("/night.webp");
 }
 
 html[data-tone="light"] {
   --page: var(--color-surface-sunken);
-  --page-end: var(--color-surface-sunken);
   --page-line: color-mix(in srgb, var(--color-ink) 16%, transparent);
   --on-page: var(--color-ink);
   --on-page-muted: var(--color-ink-muted);
-  --call: var(--color-forest);
-  --on-call: var(--color-on-forest);
   --torn-rim: var(--color-surface-raised);
   background: var(--page);
 }
 
 html[data-version="dusk"] {
   --page: color-mix(in srgb, var(--color-dusk) 62%, var(--color-surface));
-  --page-end: var(--page);
-  --closing-painting: url("/pines.webp");
-  --on-page-muted: color-mix(in srgb, var(--color-ink) 82%, var(--color-dusk));
-}
-
-html[data-version="daylight"] {
-  --closing-painting: url("/lake.webp");
-  --closing-height: 36vw;
-}
-
-html[data-version="paper"] {
-  --closing-painting: none;
 }
 
 html[data-version="paper"] .sky {
@@ -47,8 +27,36 @@ html[data-version="paper"] .sky::after {
   content: none;
 }
 
-@media (max-width: 760px) {
-  html[data-version="daylight"] {
-    --closing-height: 480px;
+html[data-version="window"] {
+  --frame: 38vw;
+  --talks-gutter: clamp(32px, 5vw, 110px);
+}
+
+@media (min-width: 1101px) {
+  html[data-version="window"] {
+    --column: 100%;
+  }
+
+  html[data-version="window"] .masthead {
+    transition:
+      --ink var(--nightfall),
+      padding var(--duration-greet) var(--easing-standard);
+  }
+
+  html[data-version="window"] .bar {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
+
+  html[data-version="window"] .link {
+    white-space: nowrap;
+  }
+
+  html[data-version="window"] .masthead:not(.is-night) {
+    padding-inline: calc(var(--frame) + var(--talks-gutter)) var(--talks-gutter);
+  }
+
+  html[data-version="window"] .masthead.is-night {
+    padding-inline: max(var(--page-gutter), (100vw - var(--size-page)) / 2);
   }
 }

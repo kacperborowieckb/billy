@@ -1,7 +1,15 @@
 ---
 import Friend from "./friend.astro";
+import { totalOf, walkLegs } from "./pace";
 import { tornEdge } from "./torn-edge";
+import { noLaterThan } from "./version";
+import type { Journey } from "./version";
 
+interface Props {
+  latestSky: Journey["latestSky"];
+}
+
+const { latestSky } = Astro.props;
 const stops = [
   { place: "lake", spot: 2, word: "The bill.", line: "Too high? He asks for less." },
   { place: "meadow", spot: 3, word: "The call.", line: "He waits on hold. You do not." },
@@ -12,9 +20,9 @@ const top = tornEdge(17);
 const bottom = tornEdge(41);
 ---
 
-<div class="rip" style={`--stops: ${stops.length}`} data-rip={stops.map(({ spot }) => spot).join(" ")}>
+<div class="rip" style={`--walk: ${totalOf(walkLegs(stops.map(({ spot }) => spot))) * 100}svh`} data-rip={stops.map(({ spot }) => spot).join(" ")}>
   <div class="stage" data-stage>
-    {stops.map(({ place }, index) => <div class="sky" data-place={place} data-sky style={index ? "opacity: 0" : ""} />)}
+    {stops.map(({ place }, index) => <div class="sky" data-place={noLaterThan(latestSky, place)} data-sky style={index ? "opacity: 0" : ""} />)}
     <div class="strip" data-strip></div>
     <div class="walker" data-walker><Friend size="100%" /></div>
     <div class="sheet above" data-above>
@@ -45,7 +53,7 @@ const bottom = tornEdge(41);
   .rip {
     --zoom: 4.4;
     --tear: 50%;
-    block-size: calc((var(--stops) - 1) * 150svh + 320svh);
+    block-size: calc(var(--walk) + 240svh);
     margin-inline: calc(50% - 50vw);
   }
 
