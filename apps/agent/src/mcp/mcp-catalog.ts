@@ -7,8 +7,12 @@ import { McpApprovalReadSchema } from "./mcp-approval-read.ts";
 import { McpArgumentRequirementSchema } from "./mcp-argument-requirement.ts";
 import {
   McpAuthorizationRequestSchema,
-  refusedParameterNamesOf,
+  authorizationProblemsOf,
 } from "./mcp-authorization-request.ts";
+import {
+  McpBlockedItemsSchema,
+  mcpBlockedItemsProblemsOf,
+} from "./mcp-blocked-items.ts";
 import { McpDataNoticeSchema } from "./mcp-connect-notice.ts";
 import {
   McpGrantBoundsSchema,
@@ -17,12 +21,9 @@ import {
   mcpGrantProblemsOf,
 } from "./mcp-grant-bounds.ts";
 import { McpIdShapeSchema } from "./mcp-id-shape.ts";
-import {
-  McpInverseSchema,
-  McpPinnedDefinitionSchema,
-  mcpInverseProblemsOf,
-} from "./mcp-inverse.ts";
+import { McpInverseSchema, mcpInverseProblemsOf } from "./mcp-inverse.ts";
 import { mcpMailCardProblemsOf, McpMailCardSchema } from "./mcp-mail-card.ts";
+import { McpPinnedDefinitionSchema } from "./mcp-pinned-definition.ts";
 import { McpSelectedKindSchema } from "./mcp-selected-kind.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
@@ -74,6 +75,7 @@ const McpCatalogToolSchema = Schema.Struct({
   name: McpToolNameSchema,
   kind: Schema.optionalKey(Schema.Literals(mcpToolKinds)),
   kindBySelection: Schema.optionalKey(McpSelectedKindSchema),
+  blockedItems: Schema.optionalKey(McpBlockedItemsSchema),
   ...mcpAlwaysAskFields,
   grantBounds: Schema.optionalKey(McpGrantBoundsSchema),
   outcome: Schema.optionalKey(McpOutcomeSchema),
@@ -275,26 +277,6 @@ const summaryProblemsOf = (catalogId: string, tool: McpCatalogTool) => {
   return problems;
 };
 
-const authorizationProblemsOf = ({
-  catalogId,
-  signIn,
-  authorizationRequest,
-}: McpCatalogEntry) => {
-  if (authorizationRequest === undefined) {
-    return [];
-  }
-  const problems = refusedParameterNamesOf(authorizationRequest).map(
-    (name) =>
-      `${catalogId} sets the authorization parameter ${name}, which is invalid or which the MCP Hub sets`
-  );
-  if (signIn?._tag === "ApiKey") {
-    problems.push(
-      `${catalogId} declares an authorization request, but it signs in with an API key`
-    );
-  }
-  return problems;
-};
-
 const approvalReadProblemsOf = (
   { catalogId, tools }: McpCatalogEntry,
   { name, approvalRead }: McpCatalogTool
@@ -339,6 +321,7 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
       problems.push(
         ...summaryProblemsOf(catalogId, tool),
         ...approvalReadProblemsOf(decoded.success, tool),
+        ...mcpBlockedItemsProblemsOf(catalogId, tool),
         ...mcpInverseProblemsOf(catalogId, tools, tool),
         ...mcpGrantProblemsOf(catalogId, tool),
         ...mcpMailCardProblemsOf(catalogId, tools, tool),

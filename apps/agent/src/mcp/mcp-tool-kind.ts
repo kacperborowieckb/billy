@@ -4,6 +4,7 @@ import {
   mcpAnnotationKindOf,
 } from "./mcp-annotation-kind.ts";
 import type { McpToolKind } from "./mcp-annotation-kind.ts";
+import { holdsBlockedMcpItem } from "./mcp-blocked-items.ts";
 import { mcpCatalogToolOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry, McpCatalogTool } from "./mcp-catalog.ts";
 import { selectedMcpKindOf } from "./mcp-selected-kind.ts";
@@ -43,6 +44,9 @@ export const mcpToolKindOf = (
   const listed = mcpCatalogToolOf(entry, call.tool.name);
   if (listed === undefined) {
     return mcpAnnotationKindOf(call.tool.annotations);
+  }
+  if (holdsBlockedMcpItem(listed.blockedItems, call.args)) {
+    return "blocked";
   }
   const profiled = profiledKindOf(listed, call);
   return mcpCallAlwaysAsks(listed, call.args)

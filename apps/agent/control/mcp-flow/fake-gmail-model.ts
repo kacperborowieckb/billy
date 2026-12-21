@@ -5,6 +5,8 @@ import {
   connectMcpServerToolName,
   disconnectMcpConnectionToolName,
 } from "../../src/mcp/mcp-tool-names.ts";
+import { fakeGmailChanges } from "./fake-gmail-changes.ts";
+import type { FakeGmailChange } from "./fake-gmail-changes.ts";
 import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 export const fakeGmailConnectMessage = "connect my Gmail";
@@ -116,6 +118,18 @@ const answerReplyRequest = (toolResult: string | undefined) =>
     () => cardAnnouncement
   );
 
+const answerChange =
+  ({ tool, arguments: args, reply }: FakeGmailChange) =>
+  (toolResult: string | undefined) =>
+    toolResult === undefined ? gmailCall(tool, args) : say(reply);
+
+const changeAnswers = Object.fromEntries(
+  Object.values(fakeGmailChanges).map((change: FakeGmailChange) => [
+    change.request,
+    answerChange(change),
+  ])
+);
+
 const answers: Readonly<
   Record<
     string,
@@ -134,6 +148,7 @@ const answers: Readonly<
     toolResult === undefined
       ? gmailCall("send_message", fakeGmailMailToBen)
       : cardAnnouncement,
+  ...changeAnswers,
   [fakeGmailDisconnectMessage]: (toolResult) =>
     toolResult === undefined
       ? toolCall(disconnectMcpConnectionToolName, { connection })

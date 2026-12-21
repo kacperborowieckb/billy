@@ -242,6 +242,8 @@ const serviceToolsThatAsked = new Set([
   "gmail forward",
   "gmail reply",
   "gmail send_message",
+  "gmail trash_message",
+  "gmail trash_thread",
   "google_calendar delete_event",
   "google_calendar respond_to_event",
   ...[

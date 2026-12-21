@@ -26,11 +26,10 @@ import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 const { catalogId, displayName } = gmailCatalogEntry;
 
-const connectGmail = Effect.fnUntraced(function* connectGmail(
+export const connectGmail = Effect.fnUntraced(function* connectGmail(
   { owner }: FlowRun,
   signIn: SignInMethodRun
 ) {
-  yield* Console.log("\n== 17. Connect Gmail");
   yield* owner.say(fakeGmailConnectMessage);
   yield* owner.nextMessage("Gmail connect reply");
   const notice = yield* owner.nextMessage("Gmail data notice");
@@ -61,10 +60,9 @@ const connectGmail = Effect.fnUntraced(function* connectGmail(
   );
 });
 
-const askAboutTheTrip = Effect.fnUntraced(function* askAboutTheTrip({
+export const askAboutTheTrip = Effect.fnUntraced(function* askAboutTheTrip({
   owner,
 }: FlowRun) {
-  yield* Console.log("\n== 18. Ask about a mail");
   yield* owner.say(fakeGmailTripQuestion);
   const answer = yield* owner.nextMessage("answer from the mail");
   yield* expectText("answer from the mail", answer, fakeGmailTripAnswer);
@@ -206,7 +204,9 @@ export const gmailFlow = Effect.fnUntraced(function* gmailFlow(
   run: FlowRun,
   signIn: SignInMethodRun
 ) {
+  yield* Console.log("\n== 17. Connect Gmail");
   yield* connectGmail(run, signIn);
+  yield* Console.log("\n== 18. Ask about a mail");
   yield* askAboutTheTrip(run);
   yield* sendTheReply(run);
   yield* saveTheMailAsDraft(run);

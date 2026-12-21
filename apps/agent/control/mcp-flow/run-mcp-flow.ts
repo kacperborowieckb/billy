@@ -24,6 +24,7 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { createRunsWithUndo } from "./flow-create-undoable.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
+import { gmailChangesFlow } from "./flow-gmail-changes.ts";
 import { gmailFlow } from "./flow-gmail.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
@@ -46,6 +47,7 @@ import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 const flowWorkerMain = "mcp-flow/worker.ts";
 const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
 const flowTelegramUserId = 535_353;
+const gmailOnlyTelegramUserId = 535_354;
 
 const createdTitle = "Project Hail Mary";
 const insertedText = "Piranesi";
@@ -96,12 +98,13 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
 
 const signInRunOf = (
   { owner, workerUrl, botToken }: FlowRun,
-  buttonUrl: URL
+  buttonUrl: URL,
+  telegramUserId = flowTelegramUserId
 ) => ({
   owner,
   workerUrl,
   botToken,
-  telegramUserId: flowTelegramUserId,
+  telegramUserId,
   buttonUrl,
 });
 
@@ -349,9 +352,8 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* Console.log(
     `Local Worker: ${workerUrl.origin} (temporary storage, fake Telegram, fake model, fake Notion, no network)`
   );
-  const run = yield* flowRunFor({ workerUrl, secrets, fakes })(
-    flowTelegramUserId
-  );
+  const addFlowOwner = flowRunFor({ workerUrl, secrets, fakes });
+  const run = yield* addFlowOwner(flowTelegramUserId);
 
   const buttonUrl = yield* connect(run).pipe(
     expectReviews(run, "the connect", [])
@@ -386,5 +388,10 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* gmailFlow(run, signInRunOf(run, buttonUrl)).pipe(
     expectReviews(run, "the Gmail flow", [])
   );
+  const gmailOnlyRun = yield* addFlowOwner(gmailOnlyTelegramUserId);
+  yield* gmailChangesFlow(
+    gmailOnlyRun,
+    signInRunOf(gmailOnlyRun, buttonUrl, gmailOnlyTelegramUserId)
+  ).pipe(expectReviews(gmailOnlyRun, "the Gmail changes", []));
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

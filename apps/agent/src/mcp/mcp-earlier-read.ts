@@ -1,5 +1,7 @@
 import { Option, Predicate, Schema } from "effect";
 
+import type { McpEarlierList } from "./mcp-list-change.ts";
+
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const tagNamePattern = /^[a-z][a-z0-9-]{0,31}$/u;
 const idPattern =
@@ -18,12 +20,26 @@ const McpTagNameSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(tagNamePattern))
 );
 
+const McpTaggedValuesSchema = Schema.Struct({
+  field: McpFieldNameSchema,
+  tag: McpTagNameSchema,
+});
+
+const McpListValuesSchema = Schema.Struct({
+  objects: Schema.optionalKey(McpFieldNameSchema),
+  id: McpFieldNameSchema,
+  items: McpFieldNameSchema,
+});
+
 export const McpEarlierReadSchema = Schema.Struct({
   tool: Schema.String,
   arguments: Schema.Record(McpFieldNameSchema, McpFieldNameSchema).pipe(
     Schema.check(Schema.isMinProperties(1))
   ),
-  values: Schema.Struct({ field: McpFieldNameSchema, tag: McpTagNameSchema }),
+  fixedArguments: Schema.optionalKey(
+    Schema.Record(McpFieldNameSchema, Schema.Json)
+  ),
+  values: Schema.Union([McpTaggedValuesSchema, McpListValuesSchema]),
   parent: Schema.optionalKey(
     Schema.Struct({
       field: McpFieldNameSchema,
@@ -38,6 +54,7 @@ export type McpEarlierRead = typeof McpEarlierReadSchema.Type;
 export interface McpEarlierState {
   readonly values: Readonly<Record<string, Schema.Json>>;
   readonly parent: string | undefined;
+  readonly lists?: readonly McpEarlierList[] | undefined;
 }
 
 const decodeEnvelope = Schema.decodeUnknownOption(
@@ -116,34 +133,66 @@ const parentBefore = (
     : Option.some(readParentIdOf(found));
 };
 
-export const mcpEarlierStateOf = (
-  read: McpEarlierRead,
-  resultText: string
+const decodeObjects = Schema.decodeUnknownOption(
+  Schema.NonEmptyArray(Schema.Record(Schema.String, Schema.Unknown))
+);
+
+const decodeListId = Schema.decodeUnknownOption(Schema.NonEmptyString);
+
+const decodeListItems = Schema.decodeUnknownOption(Schema.Array(Schema.String));
+
+const listStateOf = (
+  { objects, id, items }: typeof McpListValuesSchema.Type,
+  envelope: Readonly<Record<string, unknown>>
 ): Option.Option<McpEarlierState> =>
-  Option.gen(function* earlierState() {
-    const envelope = yield* decodeEnvelope(resultText);
-    const text = yield* Option.fromNullishOr(
-      fieldTextOf(envelope, read.values.field)
-    );
-    const block = yield* Option.fromNullishOr(
-      firstBlockOf(text, read.values.tag)
-    );
+  decodeObjects(objects === undefined ? [envelope] : envelope[objects]).pipe(
+    Option.flatMap((found) =>
+      Option.all(
+        found.map((object) =>
+          Option.all({
+            id: decodeListId(object[id]),
+            items: decodeListItems(object[items] ?? []),
+          })
+        )
+      )
+    ),
+    Option.map((lists) => ({ values: {}, parent: undefined, lists }))
+  );
+
+const taggedStateOf = (
+  read: McpEarlierRead,
+  { field, tag }: typeof McpTaggedValuesSchema.Type,
+  envelope: Readonly<Record<string, unknown>>
+): Option.Option<McpEarlierState> =>
+  Option.gen(function* taggedState() {
+    const text = yield* Option.fromNullishOr(fieldTextOf(envelope, field));
+    const block = yield* Option.fromNullishOr(firstBlockOf(text, tag));
     const values = yield* decodeValues(block.inner.trim());
     const parent = yield* parentBefore(
       read,
       envelope,
-      read.parent?.field === read.values.field
-        ? block.start
-        : Number.POSITIVE_INFINITY
+      read.parent?.field === field ? block.start : Number.POSITIVE_INFINITY
     );
     return { values, parent };
   });
+
+export const mcpEarlierStateOf = (
+  read: McpEarlierRead,
+  resultText: string
+): Option.Option<McpEarlierState> =>
+  decodeEnvelope(resultText).pipe(
+    Option.flatMap((envelope) =>
+      "tag" in read.values
+        ? taggedStateOf(read, read.values, envelope)
+        : listStateOf(read.values, envelope)
+    )
+  );
 
 export const mcpEarlierReadArgumentsOf = (
   read: McpEarlierRead,
   args: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> | undefined => {
-  const readArguments: Record<string, unknown> = {};
+  const readArguments: Record<string, unknown> = { ...read.fixedArguments };
   for (const [readArgument, callArgument] of Object.entries(read.arguments)) {
     const value = args[callArgument];
     if (value === undefined) {
