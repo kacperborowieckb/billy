@@ -7,6 +7,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { Note } from "../notes/notes.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
+import { calendarConnection } from "./calendar-events.ts";
 import type { CalendarEvent } from "./calendar-events.ts";
 import type { GoalHelp } from "./goal-help.ts";
 import {
@@ -22,6 +23,7 @@ export interface LookNews extends LookSubject {
   readonly text: string;
   readonly when?: string;
   readonly trustLevel: TrustLevel;
+  readonly ownAccount?: string;
 }
 
 export interface LookSources {
@@ -122,6 +124,7 @@ const eventNews = (
   text: event.summary,
   when: localTimeOf(event.startsAt, timeZone),
   trustLevel: "untrusted",
+  ownAccount: calendarConnection,
 });
 
 const dueAtOf = ({ openLoop }: Note) =>

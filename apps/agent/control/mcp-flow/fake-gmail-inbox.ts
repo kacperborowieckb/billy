@@ -41,6 +41,14 @@ export const fakeGmailThreadIds = {
   instructions: "18f0a1b2c3d4e509",
 } as const;
 
+export type FakeGmailThreadName = keyof typeof fakeGmailThreadIds;
+
+export const fakeGmailThreadNames = Object.keys(
+  fakeGmailThreadIds
+) as readonly FakeGmailThreadName[];
+
+export const fakeGmailAppointmentAt = "2026-12-22T15:30:00Z";
+
 export const fakeGmailTripAnswer =
   "The train to Porto leaves on Friday at 9:40";
 
