@@ -63,3 +63,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0122: Billy can suggest a watch for a goal, and one tap starts it](0122-suggested-watch.md)
 - [0123: Billy learns from each piece of help that it started, and code counts](0123-lessons-from-self-started-help.md)
 - [0124: A reply row or a Write-back is `untrusted` only for the outside text of its own run, and a Compaction writes an `owner` Summary](0124-reply-row-trust-follows-its-own-run.md)
+- [0125: Own accounts can be read one after the other, and private text closes the web](0125-own-accounts-together-and-the-web-after-private-text.md)

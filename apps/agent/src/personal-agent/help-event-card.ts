@@ -54,6 +54,7 @@ export const sendHelpEventCard = Effect.fnUntraced(function* sendHelpEventCard({
       turnEventId: eventId,
       trustLevel,
       sourceConnections: [],
+      ownAccountsRead: [],
       isFoundUrl: () => false,
       ownerWords: undefined,
       tools: {

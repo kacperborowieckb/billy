@@ -205,6 +205,7 @@ const asksTheOwner = (tool: GatedTool, input: unknown) => {
           input,
           readOutsideText,
           sourceConnections: destinations,
+          ownAccountsRead: [],
           isFoundUrl: () => false,
           approvalMode,
         })._tag === "AskOwner"

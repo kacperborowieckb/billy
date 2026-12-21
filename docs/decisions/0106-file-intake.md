@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0125](0125-own-accounts-together-and-the-web-after-private-text.md): in a run with `untrusted` File text, a `Read` call to an own account also runs with no tap after a read of another own account.
+
 Date: 2026-12-08
 
 Issue [#654](https://github.com/kacperborowieckb/billy/issues/654), spec [#653](https://github.com/kacperborowieckb/billy/issues/653), part of [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner accepted the decisions of the spec on 2026-12-07. Terms follow [CONTEXT.md](../../CONTEXT.md).

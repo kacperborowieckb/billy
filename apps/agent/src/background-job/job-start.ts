@@ -48,6 +48,7 @@ export const jobStartOf = (burst: Burst): Option.Option<JobStartOfBurst> => {
     trust: {
       trustLevel: trustLevelOfBurst(burst),
       sourceConnections: [],
+      ownAccountsRead: [],
       gotUntrustedFileText: holdsUntrustedFileText(forwards),
     },
   });

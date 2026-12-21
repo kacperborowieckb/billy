@@ -42,6 +42,7 @@ export type WorkCall = Pick<
   | "markedUntrusted"
   | "ownerWords"
   | "boundedRead"
+  | "ownAccountRead"
   | "ownerApproval"
   | "followUpFocus"
   | "granted"

@@ -116,7 +116,7 @@ The Trace of each run records the start reason of that run in `startReason`. Thi
 
 ## The gate
 
-The gate is one function of code. It decides each call from the call class of the call, its Owner tap, the declarations of the tool that the rules below name, the Owner words of the Turn, the approval mode of the run, and, for the source rule, the Source Connections of the run and whether the run read outside text. It does not get the Trust Level ([0102](../decisions/0102-gate-decides-by-value-source.md)). For an `Undoable` call, the value source of its deciding values then decides the Receipt and the limit.
+The gate is one function of code. It decides each call from the call class of the call, its Owner tap, the declarations of the tool that the rules below name, the Owner words of the Turn, the approval mode of the run, and, for the source rule, the Source Connections of the run, the own accounts that the run read, and whether the run read outside text. It does not get the Trust Level ([0102](../decisions/0102-gate-decides-by-value-source.md)). For an `Undoable` call, the value source of its deciding values then decides the Receipt and the limit.
 
 ### Approval modes
 
@@ -130,7 +130,7 @@ The gate is one function of code. It decides each call from the call class of th
 
 0. A tool that works only in an Owner message Turn (`ownerTurnOnly`, today `forget_preview`) is denied in a Turn with no Owner words and in a run that is not in `AskOwner` mode, with the denial code `owner_turn_only`. The tool is also in the tool set of a Burst with a forward and of the reply Turn after a tap, with the same definition, so the prompt cache keeps its prefix. There the tool itself refuses with the same reason ([decision 0091](../decisions/0091-forget-preview-stays-in-the-tool-set.md)).
 1. In a run that cannot ask the Owner, a call that is not `Read` or `Blocked` and sends data to an outside destination never runs. A Side Session makes it a Proposal ([proposals.md](proposals.md)). Compaction denies it with the reason of a `Blocked` call.
-2. **The source rule.** In a run that read outside text, a call that is not `Blocked` and sends data to a destination that is not a Source Connection follows [mcp-connections.md](mcp-connections.md). A `Read` call that sends only Bounded values runs (see "Bounded reads"). Each other such call asks the Owner in `AskOwner` mode, and is denied in the other modes.
+2. **The source rule.** In a run that read outside text, a call that is not `Blocked` and sends data to a destination that is not a Source Connection follows [mcp-connections.md](mcp-connections.md). A `Read` call that sends only Bounded values runs (see "Bounded reads"). A `Read` call to an own account runs after text of another named source ([own accounts together](mcp-connections.md#own-accounts-together)). After a read of an own account, `web-search` is not an open source ([the web after private text](mcp-connections.md#the-web-after-private-text)). Each other such call asks the Owner in `AskOwner` mode, and is denied in the other modes.
 3. `Read` runs.
 4. `Blocked` is denied. The model gets the reason as the tool result. The call counts as a failed changing call for the outcome-refusal rules.
 5. A call with an Owner tap follows the table of [Owner tap](#owner-tap). The Lasting card job never sees a call that asks this way. The Grant check comes before this rule, so the Grant text job can see such a call first.
@@ -153,7 +153,7 @@ In such a run:
 
 - A call that is not `Read` or `Blocked` and has a deciding value waits for the Owner, also an `Undoable` one with Owner words. A Side Session makes it a Proposal. A run that cannot ask denies it. A call with no deciding value, and a tool with the Owner tap `InTheRun`, follow the normal rules. The refusals of the gate come first.
 - A Grant covers no call.
-- No destination is a Source Connection, so the source rule asks or denies for each call that sends data outside, except a Bounded read.
+- No destination is a Source Connection, so the source rule asks or denies for each call that sends data outside, except a Bounded read and a `Read` call to an own account after a read of another one.
 - A change that the Owner approves keeps the File ids of the drafting Turn, so a Forget of the File finds what it wrote.
 
 A later run that only has the Stub in its history follows the normal rules.
@@ -408,7 +408,8 @@ These are rules for the model, not checks of code. Every value of the planned ca
 - **Ids that code read.** These are the ids that `resultIds` of the profile gives, with their declared shape, from a call that ran with the class `read` and got no service error. Only the first 50 ids of one result count. The Personal Agent keeps the newest 1,000 of each Connection in the table `mcp_read_ids`. An id that a call of the same run read counts at once. A removal of the Connection deletes its ids. A call that ends after the removal keeps none.
 - A **bounded read** is a call that ran only because of this rule (the gate decision `RunBoundedRead`). A `read` with only Bounded values can also run for another reason, for example in an `owner` run or to a Source Connection. Such a call is not a bounded read.
 - The result of a bounded read is Untrusted Content like each MCP result, and the run becomes `untrusted`. It does not make its Connection a Source Connection. Its output has `boundedRead: true`, and only the gate sets it. Code reads the sources from that output in the run, after a reset, and in the stored rows.
-- So after only bounded reads of a Connection, each other call to it follows the source rule. A read with a text argument and each call that is not `read` ask the Owner, or a Side Session denies them. A Connection that is a source for another reason stays a source.
+- So after only bounded reads of a Connection, each other call to it follows the source rule. Each call that is not `read` asks the Owner, or a Side Session denies it or makes it a Proposal. A read with a text argument does too, except after text of another named source ([own accounts together](mcp-connections.md#own-accounts-together)). A Connection that is a source for another reason stays a source.
+- A bounded read closes the web for the run ([mcp-connections.md](mcp-connections.md#the-web-after-private-text)).
 - Every other source rule stays: for a read with another argument, for a tool with no pin, for each call that is not `read`, and for Web Search ([mcp-connections.md](mcp-connections.md)). See [0093](../decisions/0093-bounded-read-adds-no-source.md).
 
 ## Stored form of an exposed Turn
@@ -550,7 +551,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 
 ## Metrics
 
-- The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `call_class`, `undoable_change`, `bounded_read`, `found_url` (a `read_page` call of a Found URL after outside text), `follow_up`, or `owner_words` (a change that needs the Owner words and ran in them). Old data points can have the paths `auto_review`, `code_input`, and `marked_untrusted`. It holds the Owner Id, the Event id, the tool, and the call class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
+- The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `call_class`, `undoable_change`, `bounded_read`, `own_account_read` (a `Read` call to an own account after text of another named source), `found_url` (a `read_page` call of a Found URL after outside text), `follow_up`, or `owner_words` (a change that needs the Owner words and ran in them). Old data points can have the paths `auto_review`, `code_input`, and `marked_untrusted`. It holds the Owner Id, the Event id, the tool, and the call class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
 - The Operator metric `denied_call` records each denial with its code.
 - The Operator metric `approval_answer` records one data point for each answer to a Pending Approval. For a Batch it is one data point, with the number of its calls as its first double, so `pnpm control doctor` counts one tap.
 

@@ -46,7 +46,6 @@ import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 const flowWorkerMain = "mcp-flow/worker.ts";
 const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
 const flowTelegramUserId = 535_353;
-const gmailTelegramUserId = 535_354;
 
 const createdTitle = "Project Hail Mary";
 const insertedText = "Piranesi";
@@ -97,13 +96,12 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
 
 const signInRunOf = (
   { owner, workerUrl, botToken }: FlowRun,
-  buttonUrl: URL,
-  telegramUserId = flowTelegramUserId
+  buttonUrl: URL
 ) => ({
   owner,
   workerUrl,
   botToken,
-  telegramUserId,
+  telegramUserId: flowTelegramUserId,
   buttonUrl,
 });
 
@@ -351,8 +349,9 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* Console.log(
     `Local Worker: ${workerUrl.origin} (temporary storage, fake Telegram, fake model, fake Notion, no network)`
   );
-  const runOf = flowRunFor({ workerUrl, secrets, fakes });
-  const run = yield* runOf(flowTelegramUserId);
+  const run = yield* flowRunFor({ workerUrl, secrets, fakes })(
+    flowTelegramUserId
+  );
 
   const buttonUrl = yield* connect(run).pipe(
     expectReviews(run, "the connect", [])
@@ -384,10 +383,8 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* Console.log("\n== 16. Journal");
   yield* checkFlowJournal(yield* run.observe, run.owner.seen);
 
-  const gmailRun = yield* runOf(gmailTelegramUserId);
-  yield* gmailFlow(
-    gmailRun,
-    signInRunOf(gmailRun, buttonUrl, gmailTelegramUserId)
-  ).pipe(expectReviews(gmailRun, "the Gmail flow", []));
+  yield* gmailFlow(run, signInRunOf(run, buttonUrl)).pipe(
+    expectReviews(run, "the Gmail flow", [])
+  );
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

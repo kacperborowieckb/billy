@@ -27,6 +27,7 @@ import {
   say,
 } from "./mcp-approval-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const multiTurnTimeout = { timeout: 90_000 };
 
@@ -298,13 +299,13 @@ describe("A watch over a connected service", () => {
   );
 
   it(
-    "asks to look before it reads a service that the outside text did not come from",
+    "asks to look before it reads a service after outside text that no service gave",
     multiTurnTimeout,
     async () => {
       const ownerId = await ownerWithServices(4203);
+      await seedUntrustedHistory(ownerId);
       serviceHolds("Lunch with Ana");
       scriptModel([
-        mcpCallOf(secondTestMcpCatalogId, "list_changes"),
         { callTool: triggerToolName, input: setUpInput },
         { say: "Tap Look first." },
       ]);
@@ -344,11 +345,11 @@ describe("A watch over a connected service", () => {
     multiTurnTimeout,
     async () => {
       const ownerId = await ownerWithServices(4204);
+      await seedUntrustedHistory(ownerId);
       fakeMcpServer.answerWith((name) =>
         name === "search" ? textResult("down", true) : undefined
       );
       scriptModel([
-        mcpCallOf(secondTestMcpCatalogId, "list_changes"),
         { callTool: triggerToolName, input: setUpInput },
         { say: "Tap Look first." },
       ]);
@@ -470,6 +471,7 @@ describe("A watch over a connected service", () => {
       serviceHolds("Lunch with Ana");
       await startServiceWatch(4207, ownerId);
       const watchId = await watchIdOf(ownerId);
+      await seedUntrustedHistory(ownerId);
       fakeMcpServer.answerWith((name) =>
         name === "search"
           ? textResult(JSON.stringify({ results: [] }))
@@ -477,7 +479,6 @@ describe("A watch over a connected service", () => {
       );
 
       scriptModel([
-        mcpCallOf(testMcpCatalogId, "list_changes"),
         {
           callTool: triggerToolName,
           input: {

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0125](0125-own-accounts-together-and-the-web-after-private-text.md): an own account read also adds no Source Connection, and a read of a Connection closes the web for the next `search_web` of the run.
+
 Date: 2026-12-11
 
 Issue [#887](https://github.com/kacperborowieckb/billy/issues/887), spec [#886](https://github.com/kacperborowieckb/billy/issues/886), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565) (phase 3). The repository owner grilled the spec on 2026-12-11 (Q1 to Q6). A rule that the spec does not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md).

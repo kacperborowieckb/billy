@@ -104,6 +104,7 @@ interface TurnShape {
   readonly approvalMode?: ApprovalMode;
   readonly ownerWords?: string | undefined;
   readonly foundUrls?: readonly string[];
+  readonly ownAccountsRead?: readonly string[];
 }
 
 const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
@@ -112,6 +113,7 @@ const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
     current: () => trust,
     change: () => Option.none(),
     sourceConnections: () => [],
+    ownAccountsRead: () => turn.ownAccountsRead ?? [],
     isFoundUrl: (url) => (turn.foundUrls ?? []).includes(url),
     ownerWords: () => Option.fromNullishOr(words),
     gotUntrustedFileText: () => false,
@@ -184,6 +186,14 @@ const gatePaths: readonly GatePath[] = [
     turn: { trust: "untrusted" },
     gate: "RunBoundedRead",
     settled: "RunBoundedRead",
+    jobs: [],
+  },
+  {
+    name: "a read with a text of a second own account",
+    tool: { callClass: "Read", outsideDestinations: ["notion"] },
+    turn: { trust: "untrusted", ownAccountsRead: ["calendar"] },
+    gate: "RunOwnAccountRead",
+    settled: "RunOwnAccountRead",
     jobs: [],
   },
   {
@@ -412,6 +422,7 @@ const decisionTags = Object.keys({
   Run: true,
   RunInOwnerWords: true,
   RunBoundedRead: true,
+  RunOwnAccountRead: true,
   RunFoundUrl: true,
   RunGranted: true,
   RunUndoableChange: true,
@@ -455,6 +466,7 @@ describe("the gate paths that call the reviewer", () => {
           input,
           readOutsideText: turn?.trust === "untrusted",
           sourceConnections: [],
+          ownAccountsRead: turnGate.trust.ownAccountsRead(),
           isFoundUrl: turnGate.trust.isFoundUrl,
           approvalMode: turnGate.approvalMode,
           ownerWords: Option.getOrUndefined(turnGate.trust.ownerWords()),

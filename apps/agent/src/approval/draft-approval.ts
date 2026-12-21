@@ -8,13 +8,13 @@ import type { ApprovalOrigin } from "./approval-origin.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
 import type { ApprovalSummaryOf, CodeCard } from "./approval-summary.ts";
 import { Grants } from "./grants.ts";
+import { mayReadDestinations } from "./outside-destinations.ts";
 import {
   isPendingApprovalId,
   pendingApprovalIdLength,
 } from "./pending-approval-id.ts";
 import { PendingApprovals } from "./pending-approvals.ts";
 import type { DraftApproval } from "./pending-approvals.ts";
-import { sendsOutsideTextElsewhere } from "./tool-gate.ts";
 
 const waitingForApprovalOpening =
   "This call did not run. It waits for the Owner's Approval, id ";
@@ -83,6 +83,7 @@ export interface ApprovalDrafting {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownAccountsRead: readonly string[];
   readonly isFoundUrl: (url: string) => boolean;
   readonly ownerWords: string | undefined;
   readonly tools: AgentTools;
@@ -122,6 +123,7 @@ export interface CheckableCall {
   readonly input: unknown;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownAccountsRead: readonly string[];
   readonly isFoundUrl: (url: string) => boolean;
 }
 
@@ -131,6 +133,7 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   input,
   trustLevel,
   sourceConnections,
+  ownAccountsRead,
   isFoundUrl,
 }: CheckableCall) {
   const redactor = yield* Redactor;
@@ -151,11 +154,12 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   const access = {
     trustLevel,
     isFoundUrl,
-    mayReachDestinations: !sendsOutsideTextElsewhere({
+    mayReachDestinations: mayReadDestinations({
       tool,
       input,
       readOutsideText: trustLevel === "untrusted",
       sourceConnections,
+      ownAccountsRead,
     }),
   };
   const ownerSummary = yield* tool
@@ -239,6 +243,7 @@ export const draftCallApproval = Effect.fnUntraced(
       turnEventId,
       trustLevel,
       sourceConnections,
+      ownAccountsRead,
       isFoundUrl,
       expiryMillis,
       origin,
@@ -253,6 +258,7 @@ export const draftCallApproval = Effect.fnUntraced(
       input: call.input,
       trustLevel,
       sourceConnections,
+      ownAccountsRead,
       isFoundUrl,
     });
     const grant = yield* offeredGrantOf(tool, call.input, origin);

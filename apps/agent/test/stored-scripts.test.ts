@@ -11,10 +11,7 @@ import { Grants } from "../src/approval/grants.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Files } from "../src/file/files.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import {
-  secondTestMcpCatalogId,
-  testMcpCatalogId,
-} from "../src/mcp/mcp-test-catalog.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { storedScriptToolName } from "../src/stored-script/stored-script-values.ts";
 import { rowsOf } from "./device-client.ts";
@@ -37,6 +34,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const calendar = calendarCatalogEntry.catalogId;
 const ana = "ana@example.com";
@@ -629,22 +627,17 @@ describe("Stored Script setup after outside text", timeout, () => {
   it("asks to look first, then drafts the Start card with no model call", async () => {
     fakeMcpServer.useTools(fakeMcpTools);
     const ownerId = await ownerInWarsaw(9140);
-    const hub = env.MCP_HUB.getByName(ownerId);
-    await Promise.all(
-      [testMcpCatalogId, secondTestMcpCatalogId].map((catalogId) =>
-        hub.addConnection(
-          catalogId,
-          defaultBehaviorConfig.mcpConnectTimeoutMillis
-        )
-      )
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
     );
+    await seedUntrustedHistory(ownerId);
     fakeMcpServer.answerWith((name) =>
       name === "search"
         ? textResult(JSON.stringify({ results: [{ id: "p1", title: "A" }] }))
         : undefined
     );
     scriptModel([
-      mcpCallOf(secondTestMcpCatalogId, "list_changes"),
       {
         callTool: storedScriptToolName,
         input: {

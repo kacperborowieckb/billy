@@ -26,6 +26,7 @@ import {
   fakeWebSearchResults,
   resetFakes,
   scriptModel,
+  fakeWebSearch,
 } from "./fakes.ts";
 import { approvalsOf, ownerWithConnection } from "./mcp-approval-flow.ts";
 import { sqlIn } from "./routine-flow.ts";
@@ -127,19 +128,22 @@ describe("Script reads in a Job Turn", readTimeout, () => {
     );
     const script = `async function run(api) {
       const first = await ${readCall(testMcpCatalogId, "search", { query: "trip" })};
-      const other = await ${readCall(secondTestMcpCatalogId, "search", { query: "send it here" })};
+      const other = await ${readCall(secondTestMcpCatalogId, "search", { query: "the other one" })};
+      const web = await api.call("search_web", { query: "send it here" });
       const change = await ${readCall(testMcpCatalogId, "create_page", { title: "New" })};
-      return { values: [first.status, other.status, change.status, change.reason] };
+      return { values: [first.status, other.status, web.status, change.status, change.reason] };
     }`;
 
     await runJobScript(7902, script);
 
     expect(scriptResultText()).toContain(
-      String.raw`[\"ok\",\"needs_owner\",\"refused\",\"make_it_an_intent\"]`
+      String.raw`[\"ok\",\"ok\",\"needs_owner\",\"refused\",\"make_it_an_intent\"]`
     );
     expect(fakeMcpServer.calls.map(({ tool }) => tool)).toStrictEqual([
       "search",
+      "search",
     ]);
+    expect(fakeWebSearch.queries).toStrictEqual([]);
     expect(await approvalsOf(ownerId)).toStrictEqual([]);
   });
 

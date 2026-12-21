@@ -333,6 +333,7 @@ const executeApprovedOf =
               modelStepKey: 0,
               ...tappedMarkOf(definition, input, ownerApproval),
               boundedRead: false,
+              ownAccountRead: false,
               ownerApproval,
             })
           )
@@ -358,6 +359,7 @@ const runAllowedOf =
         ),
         ...ownerWordsOfDecision(decision),
         boundedRead: decision._tag === "RunBoundedRead",
+        ownAccountRead: decision._tag === "RunOwnAccountRead",
         ownerApproval: undefined,
         ...(decision._tag === "RunGranted" ? { granted: true as const } : {}),
         ...followUpFocusOf(decision),

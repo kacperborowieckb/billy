@@ -5,6 +5,10 @@ import { textFoundInWords } from "../routine/owner-words.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
 import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
+import {
+  reachesOnlyOwnAccountsAfterAnotherSource,
+  sendsOutsideTextElsewhere,
+} from "./outside-destinations.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
 import { holdsTextOutsideOwnerWords } from "./standing-instruction.ts";
 import type { StandingInstruction } from "./standing-instruction.ts";
@@ -50,6 +54,7 @@ export interface GatedCall {
   readonly input: unknown;
   readonly readOutsideText: boolean;
   readonly sourceConnections: readonly string[];
+  readonly ownAccountsRead: readonly string[];
   readonly isFoundUrl: (url: string) => boolean;
   readonly approvalMode: ApprovalMode;
   readonly ownerWords?: string | undefined;
@@ -60,6 +65,7 @@ export type SettledGateDecision =
   | { readonly _tag: "Run" }
   | { readonly _tag: "RunInOwnerWords"; readonly ownerWords?: string }
   | { readonly _tag: "RunBoundedRead" }
+  | { readonly _tag: "RunOwnAccountRead" }
   | { readonly _tag: "RunFoundUrl" }
   | { readonly _tag: "RunGranted" }
   | { readonly _tag: "RunUndoableChange"; readonly ownerWords?: string }
@@ -81,6 +87,7 @@ export const untappedPaths = [
   "undoable_change",
   "auto_review",
   "bounded_read",
+  "own_account_read",
   "found_url",
   "follow_up",
   "owner_words",
@@ -94,6 +101,7 @@ const untappedPathOfDecision: Readonly<
 > = {
   Run: "call_class",
   RunBoundedRead: "bounded_read",
+  RunOwnAccountRead: "own_account_read",
   RunFoundUrl: "found_url",
   RunGranted: "grant",
   RunUndoableChange: "undoable_change",
@@ -155,6 +163,8 @@ const runUndoableChange = ({
     : { _tag: "RunUndoableChange", ownerWords };
 
 const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
+
+const runOwnAccountRead: SettledGateDecision = { _tag: "RunOwnAccountRead" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
@@ -231,20 +241,6 @@ const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   code: "other_connection",
 };
 
-export const sendsOutsideTextElsewhere = ({
-  tool,
-  input,
-  readOutsideText,
-  sourceConnections,
-}: Pick<
-  GatedCall,
-  "tool" | "input" | "readOutsideText" | "sourceConnections"
->) =>
-  readOutsideText &&
-  tool
-    .outsideDestinationsOf(input)
-    .some((destination) => !sourceConnections.includes(destination));
-
 const lastingChangeDecision = ({ approvalMode }: GatedCall): GateDecision => {
   if (approvalMode === "AskOwner") {
     return askReviewer;
@@ -315,13 +311,16 @@ const unattendedOutsideWriteDecision = (
 };
 
 const untrustedDataElsewhereDecision = (
-  { tool, input, approvalMode }: GatedCall,
+  call: GatedCall,
   callClass: CallClass
 ): SettledGateDecision => {
-  if (callClass === "Read" && tool.sendsOnlyBoundedValues(input)) {
+  if (callClass === "Read" && call.tool.sendsOnlyBoundedValues(call.input)) {
     return runBoundedRead;
   }
-  return approvalMode === "AskOwner"
+  if (callClass === "Read" && reachesOnlyOwnAccountsAfterAnotherSource(call)) {
+    return runOwnAccountRead;
+  }
+  return call.approvalMode === "AskOwner"
     ? askOwner
     : callToAnotherConnectionWithoutOwner;
 };

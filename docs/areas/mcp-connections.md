@@ -12,6 +12,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 - The **Call Fingerprint** of a tool is the fingerprint of its definition with its annotations `readOnlyHint` and `destructiveHint`.
 - A **destination** is where a call sends data outside: the catalog id of a Connection, or `web-search`.
 - A **Source Connection** is a destination that gave Untrusted Content to the request of a Turn.
+- An **own account** is each Connection of the Owner. Web Search and a page are not own accounts.
 - An **Owner Summary** is a second Approval line with facts that code read from a service. Only the Owner sees it.
 - A **Server Question** is a kind of Pending Approval that holds the question of an MCP server in the middle of a call.
 
@@ -199,7 +200,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - Each tool declares where a call sends data outside, from its checked input. `call_mcp_tool` names the Connection of the call. `search_web` names `web-search`. `read_page` names `page:<host>`. No other tool names a destination.
 - A call that code refuses before the server sends nothing, so it names no destination. `find_mcp_tools` and `connect_mcp_server` name no destination.
 - A destination becomes a source of a request when it gave Untrusted Content to it: a `call_mcp_tool` result inside the marker (also an error text of the server), a `find_mcp_tools` definition that is not pinned, a `search_web` result, or a `read_page` result with page text (the host of its final URL). Code reads the id from the checked input of the call, never from text of the server or of the model; for a page, from the final URL that Browser Run gave.
-- A result of a bounded read makes no source ([approvals-and-trust.md](approvals-and-trust.md), [0093](../decisions/0093-bounded-read-adds-no-source.md)).
+- A result of a bounded read makes no source ([approvals-and-trust.md](approvals-and-trust.md), [0093](../decisions/0093-bounded-read-adds-no-source.md)). A result of an own account read makes none either (see [Own accounts together](#own-accounts-together)).
 - The sources of a Turn are the sources of the rows that its request sends or its Run block quotes, and of the tool results of the Turn. They only grow in a Turn.
 - **Stored.** Each Conversation row has the column `source_connections`. The reply of a run and a Write-back hold the sources of that run. The Summary of a Compaction holds the sources of each row that it read. Each other row holds none.
 - Turn progress keeps the sources of the request, so a Side Session that resumes after a reset keeps them.
@@ -207,13 +208,31 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ### The destination rule
 
-- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`.
+- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`. A `Read` call to an own account can be an exception ([Own accounts together](#own-accounts-together)).
 - A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)), except an `Undoable` write of a Trigger Turn or a Scheduled Task Turn: when this rule stops it, it becomes a Proposal.
 - The rule comes after the Grant check and before the Lasting card job of Auto-review. The card job never sees such a call. The Grant text job can see it first, when a live Grant can cover it ([approvals-and-trust.md](approvals-and-trust.md#grants)).
-- A call to a source runs by its call class and its Owner tap. `read_page` is the exception: after outside text it runs with no tap only for a Found URL ([Page read](#page-read)).
-- A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later call with a text to it still follows this rule.
+- A call to a source runs by its call class and its Owner tap. There are two exceptions. `read_page` runs with no tap after outside text only for a Found URL ([Page read](#page-read)). `web-search` is not an open source after a read of an own account ([The web after private text](#the-web-after-private-text)).
+- A `read` call that sends only Bounded values runs in each of these cases ([approvals-and-trust.md](approvals-and-trust.md)). Its result does not make the destination a source, so a later write to it still follows this rule.
 - An `owner` Turn can call each Connection by the call class and the Owner tap of each call until a result makes it `untrusted`. Calls of one model step all run with the Trust Level from before the step.
 - After the Owner approves a call to a destination, that destination is a source of the reply Turn and of the later Turns that send its rows.
+
+### Own accounts together
+
+[Decision 0125](../decisions/0125-own-accounts-together-and-the-web-after-private-text.md).
+
+- In a run that has text of a named source, a `Read` call to another own account runs with no tap, in each approval mode. The named source is a Connection, `web-search`, or a page. The gate decision is `RunOwnAccountRead`, and the metric path is `own_account_read`.
+- The named source must be another one than the destination. It is a Source Connection of the run, or an own account that the run read.
+- Text with no source (a forwarded message, an `untrusted` Note, `untrusted` File text) does not open such a read by itself. After a read of an own account in the same run, also a bounded one, a read of another own account runs.
+- The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal.
+- The run becomes `untrusted`, as after each MCP result.
+- The read for an Owner Summary and the first read of a watch or a Stored Script follow the same rule.
+
+### The web after private text
+
+- A run that got a `call_mcp_tool` result with Untrusted Content has a closed web: a Web Search asks in an Owner message Turn and in a Job Turn of a job that the Owner asked for, and a run that Billy starts denies it (`other_connection`). This holds also when the run searched before the read, and also after a bounded read.
+- A URL from the text of an own account is not a Found URL. So a `read_page` call of it asks, and a run that Billy starts denies it.
+- The own accounts of a run come from its tool results, also after a reset. A Background Job keeps them for its later Job Turns ([background-jobs.md](background-jobs.md)). A Trigger Turn over a service starts with that service as read. After a reset, a run with an `untrusted` `run_script` result has a closed web, because the result does not name what the Script read.
+- The rows of earlier Turns do not close the web. They follow the source rule.
 
 ## Side Sessions
 
@@ -333,7 +352,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - The Operator sets the provider in `WEB_SEARCH_PROVIDER`: `exa` (shipped), `ceramic`, or `linkup`. `linkup` is the choice for zero data retention: Exa keeps the queries ([0110](../decisions/0110-web-search-ships-exa.md)). A Turn with a missing or unknown value fails and names the value.
 - Code sends the query that the model writes, with no rewrite to keywords ([0110](../decisions/0110-web-search-ships-exa.md)).
 - Each result has a URL, a title, and a short description, each inside the Untrusted Content markers. No page content.
-- Each call that code sends names the destination `web-search`. A catalog id cannot hold `-`, so this id is never a Connection.
+- Each call that code sends names the destination `web-search`. A catalog id cannot hold `-`, so this id is never a Connection. After a read of an own account in the run, a search asks or is denied ([The web after private text](#the-web-after-private-text)).
 - The Approval line is `Web search with <provider>: "<query>"`. A character that the Owner cannot see is written as its code point.
 - An approved search runs once.
 - **Usage.** Each search that code sends writes one Usage row with the task `web_search`, no model id, no tokens, the Event id of the Turn, and the cost `webSearchCostUsd` of the provider (list prices: `exa` $0.007, `linkup` $0.005, `ceramic` $0.00025). A search that the provider answered writes the row: `ok`, `empty`, and `failed` with `invalid_response`. A search that the provider did not answer (`timed_out`, `http_error`, `request_failed`, `binding_unavailable`) writes no row. The [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) counts the row. A Job Turn search counts in the cost of its job.
@@ -485,6 +504,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - A server that nobody reviewed can mark a send, a payment, or a delete as not destructive. The call still waits for the Owner when it is `Lasting`, but an `Undoable` one runs. A new tool of a reviewed server has no marks until the Operator adds them.
 - The Notion mention mark reads only the arguments. It does not see a template or a copied page. `notion-create-attachment` with a source URL makes Notion request that URL, and it is `change`.
 - The destination rule does not stop data that goes to a source. An instruction in content of A can send data to B when both are sources, and a `read` to A can carry Owner data to A. A forwarded message next to a source Connection can steer a call to that Connection with no button.
+- Text of one own account can steer a read of another one with no button. A search in a later Turn can carry private text from a reply of Billy, when an earlier row has `web-search` as a source ([0125](../decisions/0125-own-accounts-together-and-the-web-after-private-text.md)).
 - A Pending Approval that a Turn Context Block lists adds no source. The reply row of the Turn that made it holds the sources.
 - No real Notion server ran the Owner Summary reads, and no real Calendar server ran the name read. A reply format that differs shows the failed-read line. A restore line shows no comments and names the page by the argument of the model. When Notion cuts the change list itself, the count of the other changes is too low. Two objects with the same name look the same. An event with no title shows as a name that code could not read. The line does not say whether an event id means one event of a series or the whole series. The state can change between the read and the press.
 - The era that Google negotiates and its expiry of `requestState` are not proven. A late answer that the server refuses is a failed call.
@@ -504,7 +524,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 ## Why
 
 - **A separate hub and a lazy connect.** Wakes, alarms, and presses stay free of network work, and SDK types stay behind one port. One queue for each entry makes each sign-in, refresh, and disconnect one state machine. See [0036](../decisions/archive/0036-mcp-connections.md).
-- **Code decides where data goes.** Sent data cannot be taken back, and a reviewer model is weakest against text in arguments. The source rule keeps the reads of one service free and asks when data can move to a second service. See [0040](../decisions/archive/0040-source-connections.md).
+- **Code decides where data goes.** Sent data cannot be taken back, and a reviewer model is weakest against text in arguments. The source rule asks when data can move to a second destination. See [0040](../decisions/archive/0040-source-connections.md). A read of a second own account shows nothing to a stranger, so it runs. A web query can carry private text out, so the web closes after a private read. See [0125](../decisions/0125-own-accounts-together-and-the-web-after-private-text.md).
 - **Annotations give the kind, marks keep the button.** When every write asks, the Owner taps without reading. Sends, permission changes, payments, and deletes reach other people or cannot be undone, so they always ask. See [0046](../decisions/archive/0046-annotation-risk-classes.md).
 - **One data file for each server.** A server review must be one command and one diff, and the draft takes no safety decision. See [0048](../decisions/archive/0048-reviewed-profile-data-files.md).
 - **Two stored lines.** The Owner can confirm only what the Owner sees, and the model must never get server text through a Pending Approval. See [0049](../decisions/archive/0049-owner-summary-from-service-reads.md) and [0057](../decisions/archive/0057-calendar-approval-lines-name-the-event.md).

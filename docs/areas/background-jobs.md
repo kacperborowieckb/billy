@@ -79,7 +79,7 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Trust
 
-- **One Trust Level for the job.** The job row keeps the Trust Level, whether the job got `untrusted` File text, and its Source Connections. Code reads the results of each model step into them and never lowers them. So a job that read one `untrusted` Note stays `untrusted` in each later Job Turn.
+- **One Trust Level for the job.** The job row keeps the Trust Level, whether the job got `untrusted` File text, its Source Connections, and the own accounts that it read (`own_accounts_read`). Code reads the results of each model step into them and never lowers them. So a job that read one `untrusted` Note stays `untrusted` in each later Job Turn. A job that read an own account has a closed web in each later Job Turn ([mcp-connections.md](mcp-connections.md#the-web-after-private-text)).
 - **No Owner words.** A Job Turn has no Owner words, so each change has the value source `Outside`, and a Grant covers a call only when each value other than its bounds is a Bounded value that code checks ([Approvals and trust](approvals-and-trust.md#grants)). A covered call waits in the Outbox, and its `Sends in 20 s` line is in the `receipt` job message.
 
 ## Calls that wait for the Owner
