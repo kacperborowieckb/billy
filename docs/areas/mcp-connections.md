@@ -129,7 +129,7 @@ The kind then gives the call class and the Owner tap ([approvals-and-trust.md](a
 4. A `write` tool whose profile names an inverse, with both tools pinned, is `Undoable`.
 5. Each other call is `Lasting`.
 
-A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it follows its call class, so an `Undoable` one runs and a `Lasting` one waits for the Owner.
+A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it follows its call class, so an `Undoable` one runs and a `Lasting` one waits for the Owner, except a [private addition](#private-additions).
 
 - A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `destructive` by itself.
 - A call that code refuses before the server is `Read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
