@@ -107,6 +107,10 @@ import {
   isFakeCalendarMessage,
 } from "./mcp-flow/fake-calendar-model.ts";
 import {
+  fakeGmailMessage,
+  isFakeGmailMessage,
+} from "./mcp-flow/fake-gmail-model.ts";
+import {
   fakeNotionAnswerMessage,
   fakeNotionMessage,
   isFakeNotionAnswer,
@@ -324,6 +328,9 @@ const fakeConversationMessage = (
   }
   if (isFakeCalendarMessage(request)) {
     return fakeCalendarMessage(request, toolResult, systemText);
+  }
+  if (isFakeGmailMessage(request)) {
+    return fakeGmailMessage(request, toolResult);
   }
   if (isFakeConnectMessage(request)) {
     return fakeConnectMessage(request, toolResult);

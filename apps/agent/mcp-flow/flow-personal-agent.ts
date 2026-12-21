@@ -4,6 +4,7 @@ import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
+import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Journal } from "../src/journal/journal.ts";
@@ -23,6 +24,7 @@ const neverQuiet = { start: "00:00", end: "00:00" };
 const flowCatalog: McpCatalog = [
   pinnedToFakeNotion(notionCatalogEntry.tools.map(({ name }) => name)),
   pinnedToFakeCalendar(calendarCatalogEntry.tools.map(({ name }) => name)),
+  gmailCatalogEntry,
   clientTestMcpCatalogEntry(flowTestServerUrl),
   apiKeyTestMcpCatalogEntry(flowTestServerUrl),
 ];

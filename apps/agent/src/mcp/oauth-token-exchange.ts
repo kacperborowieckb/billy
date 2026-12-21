@@ -5,6 +5,7 @@ import { failureReasonOf } from "./mcp-failure.ts";
 import type { FetchFunction } from "./mcp-outbound-guard.ts";
 import { clientAuthenticationOf } from "./oauth-client-authentication.ts";
 import { withinDeadline } from "./oauth-deadline.ts";
+import { emailOfIdToken } from "./oauth-id-token.ts";
 import type { StoredClient, StoredTokens } from "./sealed-credentials.ts";
 
 export const TokenResponseSchema = Schema.Struct({
@@ -15,6 +16,7 @@ export const TokenResponseSchema = Schema.Struct({
   scope: Schema.optionalKey(Schema.String),
   account_name: Schema.optionalKey(Schema.String),
   workspace_name: Schema.optionalKey(Schema.String),
+  id_token: Schema.optionalKey(Schema.String),
 });
 
 export const decodeTokenResponse =
@@ -108,6 +110,7 @@ export const exchangeCode = async ({
     const {
       account_name: accountName,
       workspace_name: workspaceName,
+      id_token: idToken,
       token_type: _tokenType,
       ...granted
     } = response;
@@ -122,7 +125,10 @@ export const exchangeCode = async ({
     );
     return {
       tokens: { ...granted, token_type: "Bearer" },
-      accountLabel: accountLabelOf([accountName, workspaceName], redact),
+      accountLabel: accountLabelOf(
+        [accountName, workspaceName, emailOfIdToken(idToken)],
+        redact
+      ),
     };
   } catch (error) {
     throw error instanceof TokenExchangeFailedError

@@ -62,6 +62,7 @@ const expectConnected = Effect.fnUntraced(function* expectConnected(
     message.text.includes(`Connected ${serverName}`),
     `the message does not contain "Connected ${serverName}": ${message.text}`
   );
+  return message;
 });
 
 export const signInWithPreRegisteredClient = Effect.fnUntraced(
@@ -109,10 +110,11 @@ export const signInWithPreRegisteredClient = Effect.fnUntraced(
       callback.status === 200,
       `${callback.status} ${callback.body}`
     );
-    yield* expectConnected(run, requested.displayName);
+    const connected = yield* expectConnected(run, requested.displayName);
     yield* Console.log(
       "The fake server accepts only the Operator client with client_secret_basic, and the Connection is ready."
     );
+    return connected;
   }
 );
 

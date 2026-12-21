@@ -40,7 +40,7 @@ The current rules for the outside services of an Owner: MCP Connections, the MCP
 
 - A Reviewed Profile is one JSON file, `apps/agent/src/mcp/profiles/<catalog id>.json`. The `McpCatalogEntry` Schema decodes it and refuses unknown keys. `reviewed-profiles.ts` imports each file. A test fails when the list and the folder differ.
 - A catalog id matches `^[a-z][a-z0-9_]{0,31}$`.
-- An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, the poll rhythm (`pollSeconds`, at least 60; with none, no Trigger watches the server), and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
+- An entry holds the id, the display name, the description, the server URL, the Sign-in Method, the authorization request, the poll rhythm (`pollSeconds`, at least 60; with none, no Trigger watches the server), the data notice, and the tools. The field list is in [the profiles README](../../apps/agent/src/mcp/profiles/README.md).
 - For each tool, the Operator writes only the exceptions: `kind`, `kindBySelection`, the marks `send`, `permissionChange`, `payment`, and `deletion`, `summary`, `shortSummary`, `approvalRead`, `resultIds`, `idArguments`, `timeArguments`, `confirmationArgument`, `confirmationAnswer`, `argumentRequirement`, `modelNote`, `pinnedDefinition`, `inverse`, and `reasonToKeep`.
 - **Result ids.** A `read` tool can declare the shape of the ids in its result: a UUID, a lowercase hex string of a fixed length from 16 to 64, or a safe integer. No shape can hold words.
 - **Test entries.** The test-only entries exist only when the Worker variable `MCP_TEST_SERVER_URL` is not empty. The Operator route `POST /operator/mcp-connections` adds a Connection with no sign-in. The add runs in the queue of the entry and never replaces `needs sign-in`. The test setup and `pnpm control request --mcp` use it. `pnpm control mcp-flow` runs the real Edge, Personal Agent, and MCP Hub against a fake Notion server. The deployed Worker does not include the flow Worker.
@@ -98,6 +98,11 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - `create_event` has `send` when it has attendees. `update_event` has `send` when it adds or removes attendees.
   - `create_event` and `update_event` have `permissionChange` when they set `visibility` or `guestPermissions` (`WhenAnySet`).
   - A move or an edit of the Owner's own event follows the annotations, also when Google emails the guests about it.
+- **Gmail** (`gmail`, `https://gmailmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`, no poll rhythm, so no Trigger watches it). It has its own Connection and sign-in next to Google Calendar, and the data notice for `mail`.
+  - It asks for `gmail.modify`, the smallest Gmail scope that covers read, search, drafts, send, labels, and trash, and for `openid` and `email`, which give the address for the account label. It asks for no settings scope. It sends `access_type=offline` and `prompt=consent`.
+  - The definitions come from the list that the server gives with no sign-in, read on 2026-12-21: 30 tools.
+  - Seven reads have a pin and the class `read`: `search_threads`, `get_thread`, `get_message`, `list_labels`, `list_filters`, `list_drafts`, and `get_draft`.
+  - Each other tool is `blocked`. A later ticket of [#1058](https://github.com/kacperborowieckb/billy/issues/1058) opens a tool when it proves it. `send_message`, `reply`, and `forward` already have `send`, and `trash_message` and `trash_thread` have `deletion`.
 
 ## The class of an MCP call
 
@@ -364,6 +369,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 - `connect_mcp_server` (`read`, Owner message Turns only) checks the catalog id, refuses a `ready` Connection, and stores a connect request for the Turn. It changes nothing else.
 - After the reply of the Turn is confirmed, code sends the Connect button as its own message through the Channel capability Owner proof link (`sendOwnerProofLink`). Telegram uses a `login_url` button to `EDGE_PUBLIC_URL` plus `/mcp/connect?c=<catalog id>&r=<routing id>`. The app shows a button that opens the same path on its Instance with an app Owner proof token ([Mobile Channel](mobile-channel.md#owner-proof-link-in-the-app)). If the button cannot be sent, code sends a text that asks the Owner to try again.
+- **Data notice.** An entry whose service holds private text can have `dataNotice` with `text`, the noun for that text, for example `mail`. Before a Connect button of such an entry, code sends one message of its own: Billy sends the text that it reads to the AI model, the debug records (Traces) keep it for the retention period (`traceRetentionDays`, 30 days), and the person who runs the Instance has no view that shows it. The message is separate, so the app shows it too. When Telegram or the app does not confirm it, code sends no button, only the text that asks the Owner to try again. A Reconnect button has no notice.
 - Only a successful call of the tool in the Turn, or a tool result that says that code adds a Reconnect button, makes the button. The button for a Connection in `needs sign-in` says "Reconnect <name>". A request is keyed by Turn and catalog id, so a Turn has each button once.
 - The model never writes a link. The system text tells it to call `connect_mcp_server` first for each service that is not ready, also after an earlier button, and never to say that a button comes in another case. The tool is a Deferred tool, so this rule is in the system text and not in the tool description, and it names the input `connection`.
 - **An entry that the Instance has not set up.** An entry with `PreRegisteredClient` is set up only when `MCP_OAUTH_CLIENTS` holds a readable client for its catalog id. `connect_mcp_server` refuses it with "<service> is not set up on this Instance." and stores no connect request. A Connection that exists keeps its line and its state.
@@ -414,7 +420,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - **Replay.** The hub writes `settled:<nonce>` (15 minutes), the sealed tokens, and `latest-exchange:<catalog id>` in one storage write. A second callback with the same state finds the marker. It shows the success page, or it finishes the connect with the saved tokens and makes no token request. A replay of an earlier attempt that a later attempt replaced is refused. A replay must pass the same `iss` check.
 - **After the exchange.** The hub connects with the new token, lists the tools, records the Connection, and calls `receiveMcpConnected` with the nonce as the completion id. If the call fails, the hub removes the record. A failed connect after the exchange sets `failed`, and the sealed tokens stay until a new connect replaces them.
 - The Personal Agent checks the completion id, stores the tool copy, sets `ready`, and writes `McpConnectionAdded` (event id `mcp-connection-added:<completion id>`) in one transaction. Then it sends "Connected <name> (account <label>)". A known completion only sets `ready`.
-- The account label is `account_name`, else `workspace_name`, of the token response, with control characters removed and cut at 80 characters. The hub replaces the client secret, the code, the code verifier, and the tokens in it with `[redacted]`. With no label the message is "Connected <name>".
+- The account label is `account_name`, else `workspace_name`, else the `email` claim of the `id_token`, of the token response, with control characters removed and cut at 80 characters. The hub replaces the client secret, the code, the code verifier, and the tokens in it with `[redacted]`. With no label the message is "Connected <name>". Code reads the `id_token` only for the label: it comes from the token endpoint over TLS, code checks no signature, gives it no authority, and does not store it.
 
 ### The sealed store
 
@@ -464,6 +470,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ## Known limits
 
+- No real Gmail sign-in or call is proven yet. The proof uses a fake server with the real tool definitions. Google can end the Google Calendar sign-in of the same account when Billy revokes the Gmail token of the same client, because Google revokes a combined authorization as a whole. Then the Owner signs in to the Calendar again.
 - Only the tool description asks for the URL in a reply that uses a Web Search result. No code check enforces it.
 - A server can change the meaning of a tool with wording only, for example in the description of an argument, and the re-pinned call then runs. The model did not read the new text in that Turn, so the call cannot do more than the same call with the old text, but it can do something else than the Owner expects. The pins and the stop on a changed meaning are the control.
 - The outbound guard checks the host text. It cannot stop a name that resolves to a private address. Treat it as one layer.
