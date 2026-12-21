@@ -60,6 +60,13 @@ const expectedLines = [
   '"answer":"reject"',
 ];
 
+export const gmailJournalLines = [
+  'McpConnectionAdded {"catalogId":"gmail"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"search_threads","callClass":"Read","status":"done"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"get_thread","callClass":"Read","status":"done"}',
+  'McpConnectionRemoved {"catalogId":"gmail","revocation":"revoked"}',
+];
+
 const firstMissingInOrder = (
   lines: readonly string[],
   expected: readonly string[]
@@ -75,7 +82,8 @@ const firstMissingInOrder = (
 
 export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
   observation: FlowObservation,
-  seenTexts: readonly string[]
+  seenTexts: readonly string[],
+  expected: readonly string[] = expectedLines
 ) {
   const lines = observation.journal
     .filter(({ _tag }) => shownTags.test(String(_tag)))
@@ -86,7 +94,7 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
       ...lines.map((line) => `  ${line}`),
     ].join("\n")
   );
-  const missing = firstMissingInOrder(lines, expectedLines);
+  const missing = firstMissingInOrder(lines, expected);
   yield* flowCheck(
     "Journal entries",
     missing === undefined,

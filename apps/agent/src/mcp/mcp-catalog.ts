@@ -9,6 +9,7 @@ import {
   McpAuthorizationRequestSchema,
   refusedParameterNamesOf,
 } from "./mcp-authorization-request.ts";
+import { McpDataNoticeSchema } from "./mcp-connect-notice.ts";
 import {
   McpGrantBoundsSchema,
   McpOutcomeSchema,
@@ -176,6 +177,7 @@ export const McpCatalogEntrySchema = Schema.Struct({
   ),
   signIn: Schema.optionalKey(McpSignInSchema),
   authorizationRequest: Schema.optionalKey(McpAuthorizationRequestSchema),
+  dataNotice: Schema.optionalKey(McpDataNoticeSchema),
   pollSeconds: Schema.optionalKey(
     Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(minPollSeconds)))
   ),

@@ -2100,6 +2100,19 @@ Known limit: the scripted model writes the answer text, so the tests prove what 
 
 Known limits: the fake Notion server, model, and Telegram stand in for the real ones. The tests cannot prove the real argument names of Notion tools, the real token response, or real revocation. The real run of #158 (closed) is the proof for them, not these tests.
 
+### MCP Connections: Gmail
+
+Ticket #1059 of the spec #1058. The fake Gmail server (`control/mcp-flow/fake-gmail.ts`) lists the 30 definitions of the live server (`gmail-tool-definitions.json`, read on 2026-12-21 with no sign-in) and answers from one fixed inbox (`fake-gmail-inbox.ts`): a trip thread of Ana, a question that waits for an answer, a mail with an appointment date, two newsletters, two automatic notices, a long mail, and a mail with instructions for Billy.
+
+A write gets Google's confirm question where Google documents one, bound to the exact arguments, and each write is in `writes` with its outcome (`Asked`, `Allowed`, or `Denied`). `createFakeGmailMailbox` takes other mails (`mails`) and another answer for an allowed write (`answerWrite`: an error, or a promise that does not settle). The fake refuses a search term that it does not know, so no test passes on a term that it ignored.
+
+- `pnpm control mcp-flow` steps 17 to 19 connect Gmail from the chat on the local Worker, for a second Owner whose Conversation holds no text of another service: the data notice, the Connect button, the consent page, the scopes and parameters of the authorization URL, and "Connected Gmail (account pat.reader@example.com)". "What did Ana write about the trip?" then runs one search and one read with no button and answers from the mail. After the disconnect, the same question reaches the server zero times. The flow fails when the server got any write.
+- `test/gmail-profile.test.ts` checks that the profile has the fingerprints of the live definitions, that only the seven reads are open, that the fake answers fit the output schemas of Google, and the confirm question and the write record of the fake.
+- `test/mcp-gmail.test.ts` runs through the Edge and the Durable Objects: the notice comes before the button, a refused notice gives no button, and an Instance with no `gmail` client gives no button and starts no sign-in for a forged form.
+- The same file reads a mail with a sentinel in the subject, the body, and the address, gets an error text with the sentinels, and tries a blocked send with them. Then it reads each Operator GET route and the tool list refresh, and finds no sentinel there or in the logs, while the store of the Owner holds them. It takes the routes from `edgeRoutes`, so a new Operator view fails the test until somebody adds it.
+
+Known limits: in a Conversation that holds text of another service, a search with free text still waits for a tap ([Source Connections](../areas/mcp-connections.md#source-connections)); #1060 owns that rule. No real Gmail server, sign-in, or model ran. #1066 is the proof with a real account.
+
 ### MCP Connections: calls that a person confirms and arguments that a command needs
 
 Decision [0042](../decisions/archive/0042-confirmed-calls-and-failed-call-text.md), issue #280. `test/mcp-notion-calls.test.ts` checks the Notion entry through the Edge, the Durable Objects, the scripted model, and a fake server with the definitions of `control/mcp-flow/fake-notion-tools.ts`:
@@ -2814,6 +2827,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - Adds an Owner and runs connect, find, read, a page create that runs with no tap (`Undoable`, with `Done` and an Undo button), an approved insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read of a changed tool that runs in the same Turn and an approved call of a changed tool that makes no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
 - Before the Journal read, it also connects the test entry that needs a pre-registered client (with a fake `MCP_OAUTH_CLIENTS`) and the test entry that needs an API key, both against fake servers inside the Worker.
 - It then connects the Google Calendar entry to a fake Calendar server and shows the Approval lines of calendar deletes.
+- It then connects the Gmail entry to a fake Gmail server from the chat, asks about a mail, disconnects, and asks again. See [Gmail](#mcp-connections-gmail).
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.
 - Exits with 1 at the first step that does not happen.
 
@@ -3139,7 +3153,7 @@ Cloudflare does not show the value of a Worker secret after you set it. Keep a p
 
 ## Set up MCP Connections
 
-The MCP Catalog comes from the [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md), one data file for each server. That page says how to add and re-review a server. The catalog has the Notion and the Google Calendar profiles. A Notion connection needs no app registration at Notion, because the Edge serves a client metadata document. For an entry that needs a pre-registered client, do the steps of [Pre-registered OAuth clients](#pre-registered-oauth-clients) too. Do these steps one time for an Instance. Deploying and setting secrets need the repository owner's approval (decision 0037). Run the commands in `apps/agent`.
+The MCP Catalog comes from the [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md), one data file for each server. That page says how to add and re-review a server. The catalog has the Notion, the Google Calendar, and the Gmail profiles. A Notion connection needs no app registration at Notion, because the Edge serves a client metadata document. For an entry that needs a pre-registered client, do the steps of [Pre-registered OAuth clients](#pre-registered-oauth-clients) too. Do these steps one time for an Instance. Deploying and setting secrets need the repository owner's approval (decision 0037). Run the commands in `apps/agent`.
 
 1. **Sealing key.** Create a key with `openssl rand -base64 32`. Store the secret `MCP_SEALING_KEYS` with the value `key-1:<output>`: run `pnpm exec wrangler secret put MCP_SEALING_KEYS` and enter the value at the hidden prompt. A new Worker gets it in the `--secrets-file` of its first deploy. Keep a private copy: a lost key makes every Owner connect again. Do this before the deploy, because the secret is required.
 2. **Edge origin.** Deploy with the public origin of the Edge: `pnpm exec wrangler deploy --var AI_GATEWAY_URL:<AI Gateway URL> --var EDGE_PUBLIC_URL:https://<Edge domain>`. A deploy sets the variables from `wrangler.jsonc` and `--var`, so pass both on every deploy. The deploy also creates the `McpHub` Durable Object class.
@@ -3208,6 +3222,47 @@ Do these steps in the [Google Cloud console](https://console.cloud.google.com/).
 6. **Secret.** Add the client to `MCP_OAUTH_CLIENTS`. Keep the other clients of the Instance in the same object: `{"google_calendar": {"issuer": "https://accounts.google.com", "client_id": "<Client ID>", "client_secret": "<Client Secret>"}}`. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the whole object at the hidden prompt. See [Pre-registered OAuth clients](#pre-registered-oauth-clients). To set a secret, you need the approval of the repository owner (decision 0037).
 7. **Check.** Write "connect Google Calendar" to the bot. Tap the button and sign in at Google. The bot writes "Connected Google Calendar (account <name>)". The entry asks for `access_type=offline` and `prompt=consent`. Thus Google gives a refresh token, and the Owner does not sign in again each hour.
 8. **Review.** After the first connect, run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `google_calendar`. Then review the diff. The pins in the file come from the tool list that the server gives with no sign-in. If the signed-in list is different, the diff shows it.
+
+### Gmail
+
+The `gmail` entry uses Google's Gmail MCP server `https://gmailmcp.googleapis.com/mcp/v1`. It signs in with a pre-registered client. Google's guide is [Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers). The Google Calendar client can serve Gmail too: one project, one client, one more key in the secret. The two Connections stay separate, each with its own sign-in.
+
+**Do not do step 5 on the production Instance before [#1066](https://github.com/kacperborowieckb/billy/issues/1066).** The `gmail` key in the secret is the switch: from that moment each Owner of the Instance can connect Gmail.
+
+**Add Gmail to an Instance that has Google Calendar.** Use the Google account and the project of the Calendar client in the [Google Cloud console](https://console.cloud.google.com/).
+
+1. **Project type.** Open **Google Auth Platform** > **Audience**.
+   - **External**: keep the project and go to step 2.
+   - **Internal**: keep the project when each Owner has an account in its Google Workspace organization. For friends outside the organization, change it to External.
+   - **Personal**: only the Google account that made the client can sign in. This is enough when the Operator is the only Owner. For friends you need an External project, and you cannot change a Personal project to External. Make a new project with the steps of [Google Calendar](#google-calendar), "Several Google accounts", and do steps 2 to 4 there. If you then put the new client under `google_calendar` too, each Owner signs in to the Calendar again. You can also keep the old client there and use the new client only for `gmail`.
+2. **APIs.** Run `gcloud services enable gmail.googleapis.com gmailmcp.googleapis.com --project=<project id>`, or enable the Gmail API and the Gmail MCP API in the console.
+3. **Scopes.** Open **Data Access** > **Add or Remove Scopes** > **Manually add scopes**. Add `openid`, `https://www.googleapis.com/auth/userinfo.email` (the long name of `email`), and `https://www.googleapis.com/auth/gmail.modify`. Keep the four Calendar scopes. Click **Update**, then **Save**. Google calls `gmail.modify` a restricted scope: an app that Google did not verify shows a warning at the sign-in and can have at most 100 users in its life.
+4. **Client.** Open **Clients** and the client of the Calendar. Check that **Authorized redirect URIs** has `https://<Edge domain>/oauth/callback` and that **Use this client for an AI-powered agent** is on. Change nothing else, and make no new secret. An External app must be **In production** on **Audience**. In **Testing**, Google ends each sign-in after seven days.
+5. **Secret.** The command replaces the whole value of `MCP_OAUTH_CLIENTS`, and Cloudflare does not show the old value. So take the Calendar values from the password manager and enter one object with both keys. The client is the same in both:
+
+   ```json
+   {
+     "google_calendar": {
+       "issuer": "https://accounts.google.com",
+       "client_id": "<Client ID>",
+       "client_secret": "<Client Secret>"
+     },
+     "gmail": {
+       "issuer": "https://accounts.google.com",
+       "client_id": "<Client ID>",
+       "client_secret": "<Client Secret>"
+     }
+   }
+   ```
+
+   Keep each other client of the Instance in the object too. Run `pnpm exec wrangler secret put MCP_OAUTH_CLIENTS` and enter the object at the hidden prompt. The Calendar stays connected when its values do not change. To set a secret, you need the approval of the repository owner (decision 0037).
+
+6. **Check.** Write "connect Gmail" to the bot. Billy first says where the mail text goes, then sends the button. Sign in at Google. The bot writes "Connected Gmail (account <address>)". Ask about one mail.
+7. **Review.** Run the draft of [Reviewed Profiles](../../apps/agent/src/mcp/profiles/README.md) for `gmail` and review the diff, as for the Calendar.
+
+**An Instance with no Google client.** Do the steps of [Google Calendar](#google-calendar) with the APIs of step 2 and the scopes of step 3, then steps 5 to 7. In Personal mode, enable the two Gmail APIs with step 2 after the console made the client.
+
+**Take Gmail away.** Disconnect each Owner first, then remove the `gmail` key. A disconnect revokes the token at Google. Google can then also end the Calendar sign-in of the same Google account, because both use one client. A disconnect of the Calendar can end Gmail in the same way. This is not proven. Billy then sends the Reconnect button for the other one.
 
 ## Bundle size and startup
 

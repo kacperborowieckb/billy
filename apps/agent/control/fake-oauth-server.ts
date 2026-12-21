@@ -45,6 +45,7 @@ export const createFakeOAuthServer = () => {
     withRefreshToken: true,
     withAccountName: true,
     workspaceName: undefined as string | undefined,
+    idTokenEmail: undefined as string | undefined,
     requiresToken: false,
     tokenEndpoint: undefined as string | undefined,
     authorizationQuery: "",
@@ -265,6 +266,9 @@ export const createFakeOAuthServer = () => {
     sendWorkspaceName: (name: string | undefined) => {
       state.workspaceName = name;
     },
+    sendIdTokenEmail: (email: string | undefined) => {
+      state.idTokenEmail = email;
+    },
     supportClientIdMetadata: (supported: boolean) => {
       state.supportsClientIdMetadata = supported;
     },
@@ -302,6 +306,7 @@ export const createFakeOAuthServer = () => {
       revocation.reset();
       state.withAccountName = true;
       state.workspaceName = undefined;
+      state.idTokenEmail = undefined;
       state.requiresToken = false;
       state.tokenEndpoint = undefined;
       state.authorizationQuery = "";

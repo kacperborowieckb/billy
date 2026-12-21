@@ -1,0 +1,280 @@
+{
+  "catalogId": "gmail",
+  "displayName": "Gmail",
+  "description": "The Owner's Gmail mailbox: search and read mail, threads, drafts, and labels.",
+  "serverUrl": "https://gmailmcp.googleapis.com/mcp/v1",
+  "signIn": {
+    "_tag": "PreRegisteredClient"
+  },
+  "authorizationRequest": {
+    "scopes": [
+      "openid",
+      "email",
+      "https://www.googleapis.com/auth/gmail.modify"
+    ],
+    "parameters": {
+      "access_type": "offline",
+      "prompt": "consent"
+    }
+  },
+  "dataNotice": {
+    "text": "mail"
+  },
+  "tools": [
+    {
+      "name": "apply_sensitive_message_label",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "ET0IAkXIEKdButZldVFS7btGFa8FrAIcjZD7PbQNCR8"
+      }
+    },
+    {
+      "name": "apply_sensitive_thread_label",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "rjx2347yM3k8uhzWiQg7KWD9RbYxU_65G34QnGmfOIo"
+      }
+    },
+    {
+      "name": "create_draft",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "9d8YyDh8cq_LA89pEjo5REyF88M4ai-1xQlB5LZSlT8"
+      }
+    },
+    {
+      "name": "create_filter",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "7j_RWniYJc4BTlUPFrBNXjkoJuTXYvfXyZyqHIAtzRk"
+      }
+    },
+    {
+      "name": "create_label",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "TuKHNzjU4aSeuHf2ENQoEFdnprSH0k-AcRF6_9yi0_o"
+      }
+    },
+    {
+      "name": "forward",
+      "kind": "blocked",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "eFoULry8YRv-YIPc8Ib3SM8BKBO1puGsqIbmi7DN52g"
+      }
+    },
+    {
+      "name": "get_draft",
+      "fingerprint": "Fd9L3XhP6TvePLZw98ebPBTawvcxa3PnZQ22UaFug_M",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "Fd9L3XhP6TvePLZw98ebPBTawvcxa3PnZQ22UaFug_M"
+      }
+    },
+    {
+      "name": "get_message",
+      "fingerprint": "mad0d4vGkTAeV6ilt4PHpjoQZYufI6lfldBLrXo4SxI",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "mad0d4vGkTAeV6ilt4PHpjoQZYufI6lfldBLrXo4SxI"
+      }
+    },
+    {
+      "name": "get_thread",
+      "fingerprint": "zhsxRSBhFVkLtMODr0j-xQzzXydWzGjmZh5WRNL8RKE",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "zhsxRSBhFVkLtMODr0j-xQzzXydWzGjmZh5WRNL8RKE"
+      }
+    },
+    {
+      "name": "label_message",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "UX0nzOkstiLNdYI0ZpKVumZ951MiPmlOlcvVre1VR88"
+      }
+    },
+    {
+      "name": "label_thread",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "G2LeP1ztCBEcANmvCch30rreaj9mVmOGGydJaXuFaZA"
+      }
+    },
+    {
+      "name": "list_drafts",
+      "fingerprint": "1yV_e8lyY5fpGh5KXEezkM065YAjVhkLCKDelPb4J1o",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "1yV_e8lyY5fpGh5KXEezkM065YAjVhkLCKDelPb4J1o"
+      }
+    },
+    {
+      "name": "list_filters",
+      "fingerprint": "IFzUPYCzD3bKTKBeVmJ7VBB89lsQ8-poQQf1WpguT5Y",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "IFzUPYCzD3bKTKBeVmJ7VBB89lsQ8-poQQf1WpguT5Y"
+      }
+    },
+    {
+      "name": "list_labels",
+      "fingerprint": "GK2bGklb7fV4m7dOui-z6Rrau2ji-sMR5OrPaGLggE0",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "GK2bGklb7fV4m7dOui-z6Rrau2ji-sMR5OrPaGLggE0"
+      }
+    },
+    {
+      "name": "mark_message_spam",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "uz5kVthg7rLUd-eY0sBTsxNsqxUXW1qgbLtbegijlQs"
+      }
+    },
+    {
+      "name": "mark_thread_spam",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "C0uBWdrN-YxwJJ0qGnLNCMY7EvkEuc5PrKH06gA5jkE"
+      }
+    },
+    {
+      "name": "reply",
+      "kind": "blocked",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "1dq7tcSpRQ1dVx5a__a_HQra-tc5tkBEJl9WQ-V6YD8"
+      }
+    },
+    {
+      "name": "search_threads",
+      "fingerprint": "dm-yVQDeLdywH83Cfy1yzNSSATnsTqEIq3qWrpnZgys",
+      "drafted": {
+        "annotationKind": "read",
+        "fingerprint": "dm-yVQDeLdywH83Cfy1yzNSSATnsTqEIq3qWrpnZgys"
+      }
+    },
+    {
+      "name": "send_message",
+      "kind": "blocked",
+      "send": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "xTqVHckiPNZFFTfcFeDTQj4nsVWWAtk94I4SxpttWss"
+      }
+    },
+    {
+      "name": "trash_message",
+      "kind": "blocked",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "6BXz5fzzv-fdToW4DZgWzWgkT9YX1erD7fHMd0BoFfw"
+      }
+    },
+    {
+      "name": "trash_thread",
+      "kind": "blocked",
+      "deletion": {
+        "_tag": "Always"
+      },
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "z2a0pUbHYrZT4ZwU0wBohrRLQzeYMxcU_y4IJFKHVAY"
+      }
+    },
+    {
+      "name": "unlabel_message",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "Br7fGOP3C-n-mWmsOyhE-lNEA5F8DHRZOuDun6iCY6w"
+      }
+    },
+    {
+      "name": "unlabel_thread",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "destructive",
+        "fingerprint": "_pO7vmZO1slFDDdGG8429rSA1xY8ZeP9ThBuzkG2IzY"
+      }
+    },
+    {
+      "name": "unmark_message_spam",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "MYp5SJ0Mx8UBZ34xn8Z-5SkQbO7ulfKe5qBU0iRrq-s"
+      }
+    },
+    {
+      "name": "unmark_thread_spam",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "_STBmpEXBmPET7m2vObpiYUBbSolVD4u5som_WDsD54"
+      }
+    },
+    {
+      "name": "untrash_message",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "VfZRpFa8s_KNtiLCC3mVWghYCOkz64n0Wqtz-bTId1g"
+      }
+    },
+    {
+      "name": "untrash_thread",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "gA63vKrDLuPSsME2-48zUhcm_qE2a9iS17FeKtYcCYU"
+      }
+    },
+    {
+      "name": "update_draft",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "PWFT7Pos9MwjfBW7AIeIxHjt_PV4wFJMHK6ZEvCu3tM"
+      }
+    },
+    {
+      "name": "update_label",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "pm3Fzrh_sjCvKbQZvh8k5XYHT1rpxX7ZDGq9QlGsRLw"
+      }
+    },
+    {
+      "name": "update_message_labels",
+      "kind": "blocked",
+      "drafted": {
+        "annotationKind": "write",
+        "fingerprint": "YgpdlFskQwg1MEgy9NHE9cq5CNSuM_ARKIZB9Zat_bU"
+      }
+    }
+  ]
+}

@@ -58,7 +58,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Approval: call classes, Trust Levels, one gate in code, Auto-review, Batches, and Pending Approvals with Channel buttons ([approvals and trust](../areas/approvals-and-trust.md)).
 - Call classes and Receipts: an undoable local change runs with no button and shows in a Receipt, and the Owner can undo it ([Receipts and undo](../areas/receipts-and-undo.md)).
 - Proposals and Choices: offers that wait for a tap ([Proposals and Choices](../areas/proposals.md)).
-- MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat ([MCP Connections](../areas/mcp-connections.md)). Reviewed servers: Notion and Google Calendar, then Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)).
+- MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat ([MCP Connections](../areas/mcp-connections.md)). Reviewed servers: Notion, Google Calendar, and Gmail with its reads. The Gmail changes come with [#1058](https://github.com/kacperborowieckb/billy/issues/1058).
 - Web Search ([Web Search](../areas/mcp-connections.md#web-search)).
 - Production: one Instance on Cloudflare, deployed from `main` after verification.
 
@@ -107,7 +107,7 @@ The MVP is done when all of these are true:
 ## Order of the work
 
 1. Measure: the production Instance with daily use, and Eval Cases for the built journeys. Done.
-2. Extend: MCP Connections, Proposals, Receipts and call classes, the Identity. Done. Gmail ([#316](https://github.com/kacperborowieckb/billy/issues/316)) is open.
+2. Extend: MCP Connections, Proposals, Receipts and call classes, the Identity. Done. Gmail ([#1058](https://github.com/kacperborowieckb/billy/issues/1058)) is open.
 3. Run on its own: onboarding ([#562](https://github.com/kacperborowieckb/billy/issues/562)) and Routines ([#187](https://github.com/kacperborowieckb/billy/issues/187), [0094](../decisions/0094-routines-trackers-and-coaching.md)), so that Billy can write first without a request.
 4. Testers: invites ([#560](https://github.com/kacperborowieckb/billy/issues/560)) and the cost limit for each Owner ([#561](https://github.com/kacperborowieckb/billy/issues/561)), so that friends can use Billy safely. Forget is done.
 5. The Mobile Channel ([#578](https://github.com/kacperborowieckb/billy/issues/578)). It started on 2026-12-04, in parallel with steps 3 and 4. New features (Routines, check-ins, progress) name how they show in both Channels.
