@@ -354,7 +354,7 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 - When such a call gets `input_required` with a supported form whose field is the declared field and whose values hold the declared value, code calls `retryTool` once and sends `accept` with that value. No model call runs, no card is made, and the Journal gets the call once.
 - Each other shape keeps the rules above: an approved call makes a Server Question card, and an Undo changes nothing. A second `input_required` after the answer also keeps them. A denial of the service is an error result.
 - A tool with a [mail card](#the-card-of-a-mail) never makes a Server Question card. A question of another shape ends the call as failed, and nothing was sent.
-- Gmail `send_message`, `reply`, and `forward` declare `approval_choice` with `ALLOW_ONCE`. Billy never picks "always allow".
+- Gmail `send_message`, `reply`, `forward`, `trash_message`, and `trash_thread` declare `approval_choice` with `ALLOW_ONCE`. Billy never picks "always allow".
 - Google Calendar `delete_event` declares `approval_choice` with `ALLOW_ONCE`. The shape comes from Google's guide [Handle user approvals with form elicitation](https://developers.google.com/workspace/guides/mcp-elicitation): the field `approval_choice` is a string enum, and a delete offers `ALLOW_ONCE` and `DENY_ONCE`. The production traces do not store the form.
 
 ### What the Owner and the model see
