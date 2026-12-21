@@ -4,35 +4,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeGmailInbox } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import type { FakeMail } from "../control/mcp-flow/fake-gmail-inbox.ts";
-import {
-  createFakeGmailMailbox,
-  fakeGmailOrigin,
-  fakeGmailTools,
-} from "../control/mcp-flow/fake-gmail.ts";
-import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
+import { createFakeGmailMailbox } from "../control/mcp-flow/fake-gmail.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
 import { edgeRoutes } from "../src/edge/routes.ts";
-import {
-  callMcpToolToolName,
-  connectMcpServerToolName,
-} from "../src/mcp/mcp-tool-names.ts";
+import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import { connectButtonFailedText } from "../src/personal-agent/connect-buttons.ts";
 import {
   fakeMcpServer,
-  fakeOperatorClients,
   fakeTelegram,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import {
+  accountAddress,
+  connectedGmailOwner,
+  gmailCall,
+  gmailCatalogId as catalogId,
+  loginForGmail,
+  sentTexts,
+  setUpGmailClient,
+} from "./gmail-connection.ts";
 import { logTextOf } from "./log-text.ts";
+import { approvalsOf, press } from "./mcp-approval-flow.ts";
+import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { authorizationUrlOf, postConsent } from "./mcp-connect-requests.ts";
 import {
-  authorizationUrlOf,
-  loginOf,
-  postConsent,
-  startedAuthorizationOf,
-} from "./mcp-connect-requests.ts";
-import {
-  approvedCallback,
   everythingStoredFor,
   newTelegramUserId,
   ownerWhoWroteToTheAgent,
@@ -44,50 +40,8 @@ import {
   textUpdate,
 } from "./telegram-requests.ts";
 
-const { catalogId } = gmailCatalogEntry;
-
-const accountAddress = "pat.reader@example.com";
-
 const dataNotice =
   "Before you connect Gmail: when I read your mail, I send the text to the AI model that writes my answers. My debug records keep the text for 30 days. The person who runs this Billy has no view that shows it.";
-
-const setUpGmailClient = () => {
-  fakeOperatorClients.secret = JSON.stringify({
-    [catalogId]: {
-      issuer: fakeGmailOrigin,
-      client_id: "gmail-client-1059",
-      client_secret: "gmail-client-secret-1059",
-    },
-  });
-};
-
-const loginForGmail = async (telegramUserId: number, ownerId: string) => {
-  const login = await loginOf(telegramUserId, ownerId);
-  login.set("c", catalogId);
-  return login;
-};
-
-const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
-
-const connectedGmailOwner = async () => {
-  setUpGmailClient();
-  fakeMcpServer.useTools(fakeGmailTools);
-  fakeMcpServer.oauth.sendAccountName(false);
-  fakeMcpServer.oauth.sendIdTokenEmail(accountAddress);
-  const telegramUserId = newTelegramUserId();
-  const ownerId = await ownerWhoWroteToTheAgent(telegramUserId);
-  const authorization = await startedAuthorizationOf(
-    await postConsent(await loginForGmail(telegramUserId, ownerId))
-  );
-  const callback = await approvedCallback(authorization);
-  expect(callback.status).toBe(200);
-  await vi.waitFor(() =>
-    expect(sentTexts().at(-1)).toBe(
-      `Connected Gmail (account ${accountAddress})`
-    )
-  );
-  return { ownerId, telegramUserId, authorization };
-};
 
 const askToConnect = async (telegramUserId: number) => {
   scriptModel([
@@ -98,11 +52,6 @@ const askToConnect = async (telegramUserId: number) => {
     textUpdate({ fromUserId: telegramUserId, text: "connect my Gmail" })
   );
 };
-
-const gmailCall = (tool: string, args: Record<string, unknown>) => ({
-  callTool: callMcpToolToolName,
-  input: { connection: catalogId, tool, arguments: args },
-});
 
 beforeEach(() => {
   resetFakes();
@@ -212,7 +161,7 @@ const newestTraceIdOf = (text: string) =>
   )(text).traces.at(-1)?.sequence;
 
 describe("the Operator views after mail was read", () => {
-  it("show no text, subject, or address of a mail, and the blocked send reaches no server", async () => {
+  it("show no text, subject, or address of a mail, and no part of a send card", async () => {
     const lines: string[] = [];
     const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
       lines.push(logTextOf(parts));
@@ -251,12 +200,20 @@ describe("the Operator views after mail was read", () => {
         text: "What did the sentinel sender write?",
       })
     );
+    const card = await vi.waitFor(async () => {
+      const [approval] = await approvalsOf(ownerId);
+      expect(approval).toMatchObject({ state: "pending" });
+      expect(approval?.channel_message_id).toBeTruthy();
+      return approval as ApprovalRow;
+    });
+    expect(sentTexts().at(-1)).toContain(sentinels.body);
+    await press(
+      telegramUserId,
+      `choose0:${card.pending_approval_id}`,
+      Number(card.channel_message_id)
+    );
     await vi.waitFor(() =>
-      expect(sentTexts().at(-1)).toBe(
-        `${answer}
-
-Not done: change in Gmail`
-      )
+      expect(mailbox.sent).toMatchObject([{ body: sentinels.body }])
     );
 
     const since = DateTime.formatIso(
@@ -304,7 +261,8 @@ Not done: change in Gmail`
       "search_threads",
       "get_thread",
       "get_message",
+      "send_message",
+      "send_message",
     ]);
-    expect(mailbox.writes).toEqual([]);
   });
 });

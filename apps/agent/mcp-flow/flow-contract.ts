@@ -25,6 +25,7 @@ export const FlowObservationSchema = Schema.Struct({
       outcome: Schema.String,
     })
   ),
+  gmailSent: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
 export type FlowObservation = typeof FlowObservationSchema.Type;

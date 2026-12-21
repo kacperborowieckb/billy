@@ -11,7 +11,13 @@ import type {
   OutgoingOwnerProofLink,
 } from "../channel.ts";
 import { approvalBlocksOf } from "./approval-keyboard.ts";
-import type { InlineKeyboard } from "./approval-keyboard.ts";
+import type { ApprovalBlock, InlineKeyboard } from "./approval-keyboard.ts";
+import {
+  approvalNotSentStatus,
+  approvalTextLimit,
+  statusLineSeparator,
+  telegramParts,
+} from "./telegram-text.ts";
 import { undoKeyboardOf } from "./undo-keyboard.ts";
 
 export interface TelegramConfig {
@@ -46,32 +52,6 @@ const withPossibleMessage = (
   mayBeInChat: boolean
 ): FailedDelivery =>
   mayBeInChat ? { ...failure, mayBeInChat: true } : failure;
-
-export const telegramTextLimit = 4096;
-
-const cutPosition = (text: string) => {
-  const window = text.slice(0, telegramTextLimit);
-  const lastBreak = Math.max(window.lastIndexOf("\n"), window.lastIndexOf(" "));
-  const cut = lastBreak > 0 ? lastBreak : telegramTextLimit;
-  const splitsSurrogatePair = /[\uD800-\uDBFF]/u.test(text.charAt(cut - 1));
-  return splitsSurrogatePair ? cut - 1 : cut;
-};
-
-const splitAtLimit = (text: string): readonly string[] => {
-  if (text.length <= telegramTextLimit) {
-    return [text];
-  }
-  const cut = cutPosition(text);
-  return [
-    text.slice(0, cut).trimEnd(),
-    ...splitAtLimit(text.slice(cut).trimStart()),
-  ];
-};
-
-const hasText = (part: string) => part.trim().length > 0;
-
-export const telegramParts = (text: string): readonly string[] =>
-  splitAtLimit(text).filter(hasText);
 
 export const noLinkPreview = {
   link_preview_options: { is_disabled: true },
@@ -262,14 +242,6 @@ export const sendOwnerProofLink =
           ],
         });
 
-export const approvalNotSentStatus =
-  "Cancelled: the reply did not send in full, so nothing waits for your Approval.";
-
-const statusLineSeparator = "\n\n";
-
-export const approvalTextLimit =
-  telegramTextLimit - statusLineSeparator.length - approvalNotSentStatus.length;
-
 interface SentApprovalMessage {
   readonly conversationId: string;
   readonly channelMessageId: string;
@@ -299,6 +271,26 @@ const cancelApprovalMessage = (
     (config.fetch ?? fetch)(editMessageTextRequest(config, message))
   ).pipe(Effect.ignore);
 
+const sendCardParts = Effect.fnUntraced(function* sendCardParts(
+  config: TelegramConfig,
+  { conversationId }: OutgoingApprovalMessage,
+  { earlierTexts }: ApprovalBlock
+) {
+  const sentIds: string[] = [];
+  for (const text of earlierTexts ?? []) {
+    const sent = yield* sendPart(config, {
+      conversationId,
+      text,
+      withoutLinkPreview: true,
+    });
+    if (sent._tag === "Failed") {
+      return { sentIds, failure: sent };
+    }
+    sentIds.push(sent.channelMessageId);
+  }
+  return { sentIds, failure: undefined };
+});
+
 export const sendWithApprovals = (config: TelegramConfig) =>
   Effect.fnUntraced(function* sendWithApprovalsEffect(
     message: OutgoingApprovalMessage
@@ -321,16 +313,21 @@ export const sendWithApprovals = (config: TelegramConfig) =>
     const approvalMessages: ApprovalMessage[] = [];
     const sentMessages: SentApprovalMessage[] = [];
     let channelMessageId = "";
+    const cardPartIds: string[] = [];
     for (const [index, block] of blocks.entries()) {
-      const sent = yield* sendPart(config, {
-        conversationId: message.conversationId,
-        ...(message.inReplyTo === undefined
-          ? {}
-          : { inReplyTo: message.inReplyTo }),
-        text: block.text,
-        keyboard: block.keyboard,
-        withoutLinkPreview: true,
-      });
+      const earlierParts = yield* sendCardParts(config, message, block);
+      cardPartIds.push(...earlierParts.sentIds);
+      const sent =
+        earlierParts.failure ??
+        (yield* sendPart(config, {
+          conversationId: message.conversationId,
+          ...(message.inReplyTo === undefined
+            ? {}
+            : { inReplyTo: message.inReplyTo }),
+          text: block.text,
+          keyboard: block.keyboard,
+          withoutLinkPreview: true,
+        }));
       if (sent._tag === "Failed") {
         yield* Effect.forEach(
           sentMessages,
@@ -344,6 +341,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
           ),
           textParts.length > 0 ||
             sentMessages.length > 0 ||
+            cardPartIds.length > 0 ||
             sent.mayBeInChat === true
         );
         const lastTextId = sentTextMessageIds.at(-1);
@@ -372,6 +370,7 @@ export const sendWithApprovals = (config: TelegramConfig) =>
     }
     const earlierChannelMessageIds = [
       ...sentTextMessageIds,
+      ...cardPartIds,
       ...sentMessages.slice(0, -1).map((sent) => sent.channelMessageId),
     ];
     return {

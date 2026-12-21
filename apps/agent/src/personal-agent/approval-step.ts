@@ -51,7 +51,9 @@ const offersChoices = (tools: AgentTools, { name }: ApprovalRequestedCall) =>
   toolNamed(tools, name)?.offeredActionTools !== undefined;
 
 const choiceProposalCountOf = (drafts: readonly DraftApproval[]) =>
-  drafts.filter(({ proposal }) => proposal !== undefined).length;
+  drafts.filter(
+    ({ proposal }) => proposal !== undefined && proposal.cardText === undefined
+  ).length;
 
 const draftOrRefusal = (
   { asking, earlierDrafts, ...turn }: ApprovalStep,

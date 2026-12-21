@@ -5,6 +5,7 @@ import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import { approvalPathLog } from "../approval/approval-log.ts";
 import {
   holdsStoredActions,
+  showsCodeCard,
   toolNamesOf,
 } from "../approval/pending-approval.ts";
 import type {
@@ -238,8 +239,14 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
   approval: PendingApproval,
   { call, answerEventId, serverAnswer }: ApprovedCallRun
 ) {
-  const { callId, toolName, frozenInput, expectedFingerprint, ownerSummary } =
-    call;
+  const {
+    callId,
+    toolName,
+    frozenInput,
+    expectedFingerprint,
+    contentFingerprint,
+    ownerSummary,
+  } = call;
   const redactor = yield* Redactor;
   const turnTools = yield* turnToolsOf(settings, approval);
   const couldNotStart = (reason: string) =>
@@ -266,6 +273,8 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
       toolCallId: callId,
       expectedFingerprint,
       ownerSummary,
+      contentFingerprint,
+      shownInCodeCard: showsCodeCard(approval),
       questionTurn: {
         turnEventId: answerEventId,
         trustLevel: approval.trustLevel,

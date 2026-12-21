@@ -93,4 +93,8 @@ export class FlowMcpHub extends McpHub {
   gmailWrites() {
     return Promise.resolve(JSON.stringify(this.gmail.writes));
   }
+
+  gmailSent() {
+    return Promise.resolve(JSON.stringify(this.gmail.sent));
+  }
 }

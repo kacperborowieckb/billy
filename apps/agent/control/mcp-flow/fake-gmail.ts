@@ -7,6 +7,8 @@ import { createFakeGmailConfirmations } from "./fake-gmail-confirmation.ts";
 import type { FakeGmailConfirmation } from "./fake-gmail-confirmation.ts";
 import { fakeGmailInbox, fakeGmailOwner } from "./fake-gmail-inbox.ts";
 import type { FakeMail } from "./fake-gmail-inbox.ts";
+import { createFakeGmailOutbound } from "./fake-gmail-outbound.ts";
+import type { FakeGmailDraft } from "./fake-gmail-outbound.ts";
 import {
   FakeGmailQueryUnsupportedError,
   mailSearchOf,
@@ -29,6 +31,7 @@ type WriteAnswer = (tool: string, args: ToolArguments) => object | undefined;
 
 interface FakeGmailMailboxOptions {
   readonly mails?: readonly FakeMail[];
+  readonly drafts?: readonly FakeGmailDraft[];
   readonly answerWrite?: WriteAnswer;
 }
 
@@ -188,9 +191,6 @@ const answerRead = (
         })),
       });
     }
-    case "get_draft": {
-      return notFound;
-    }
     default: {
       return structuredResult({});
     }
@@ -205,21 +205,35 @@ const readTools = new Set(
 
 export const createFakeGmailMailbox = ({
   mails = fakeGmailInbox,
+  drafts = [],
   answerWrite,
 }: FakeGmailMailboxOptions = {}) => {
   const confirm = createFakeGmailConfirmations();
+  const outbound = createFakeGmailOutbound(mails, drafts);
   const writes: FakeGmailWrite[] = [];
+  const answerDraftRead = (args: ToolArguments) => {
+    const answer = outbound.readDraft(args);
+    if (answer === undefined) {
+      return notFound;
+    }
+    return "content" in answer ? answer : structuredResult(answer);
+  };
   const answerAllowedWrite = (tool: string, args: ToolArguments) =>
-    answerWrite?.(tool, args) ?? structuredResult({});
+    answerWrite?.(tool, args) ?? structuredResult(outbound.write(tool, args));
   return {
     writes,
+    sent: outbound.sent,
+    drafts: outbound.drafts,
+    changeDraft: outbound.changeDraft,
     answerTool: (
       tool: string,
       args: ToolArguments,
       params?: FakeMcpCallParams
     ): object => {
       if (readTools.has(tool)) {
-        return answerRead(mails, tool, args);
+        return tool === "get_draft"
+          ? answerDraftRead(args)
+          : answerRead(mails, tool, args);
       }
       const confirmation = confirm(tool, args, params);
       writes.push({ tool, arguments: args, outcome: confirmation._tag });
@@ -241,5 +255,10 @@ export const createFakeGmail = (client: FakeRegisteredClient) => {
   server.oauth.acceptOnlyClient(client);
   server.oauth.sendAccountName(false);
   server.oauth.sendIdTokenEmail(fakeGmailOwner.address);
-  return { fetch: server.fetch, calls: server.calls, writes: mailbox.writes };
+  return {
+    fetch: server.fetch,
+    calls: server.calls,
+    writes: mailbox.writes,
+    sent: mailbox.sent,
+  };
 };

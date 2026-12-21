@@ -64,7 +64,7 @@ describe("the Gmail profile", () => {
     );
   });
 
-  it("opens the reads and blocks every other tool", () => {
+  it("opens the reads, asks for each mail that leaves, and blocks every other tool", () => {
     const kinds = copies.map((tool) => ({
       name: tool.name,
       kind: mcpToolKindOf(gmailCatalogEntry, { tool, args: {} }),
@@ -77,8 +77,15 @@ describe("the Gmail profile", () => {
         .toSorted()
     ).toEqual(readNames);
     expect(
-      kinds.filter(({ kind }) => kind !== "read" && kind !== "blocked")
-    ).toEqual([]);
+      kinds
+        .filter(({ kind }) => kind !== "read" && kind !== "blocked")
+        .toSorted((left, right) => left.name.localeCompare(right.name))
+    ).toEqual([
+      { name: "create_draft", kind: "destructive" },
+      { name: "forward", kind: "destructive" },
+      { name: "reply", kind: "destructive" },
+      { name: "send_message", kind: "destructive" },
+    ]);
   });
 });
 

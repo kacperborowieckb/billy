@@ -29,6 +29,7 @@ export const ProposedActionSchema = Schema.Struct({
   ownerSummary: Schema.optionalKey(Schema.String),
   expectedFingerprint: Schema.optionalKey(Schema.String),
   targetFingerprint: Schema.optionalKey(Schema.String),
+  contentFingerprint: Schema.optionalKey(Schema.String),
   callClass: Schema.optionalKey(Schema.Literals(callClasses)),
   reviewerReason: Schema.optionalKey(Schema.String),
   quick: Schema.Boolean,
@@ -36,14 +37,24 @@ export const ProposedActionSchema = Schema.Struct({
 
 export type ProposedAction = typeof ProposedActionSchema.Type;
 
+const ChoiceRepliesSchema = Schema.Struct({
+  executed: Schema.String,
+  failed: Schema.String,
+  unconfirmed: Schema.String,
+});
+
+export type ChoiceReplies = typeof ChoiceRepliesSchema.Type;
+
 export const ProposalChoiceSchema = Schema.Struct({
   name: Schema.String,
   actions: Schema.Array(ProposedActionSchema),
+  replies: Schema.optionalKey(ChoiceRepliesSchema),
 });
 
 export type ProposalChoice = typeof ProposalChoiceSchema.Type;
 
 export const ProposalOfferSchema = Schema.Struct({
+  cardText: Schema.optionalKey(Schema.String),
   choices: Schema.Array(ProposalChoiceSchema),
 });
 

@@ -16,11 +16,13 @@ import {
   mcpContainerLookupProblemsOf,
   mcpGrantProblemsOf,
 } from "./mcp-grant-bounds.ts";
+import { McpIdShapeSchema } from "./mcp-id-shape.ts";
 import {
   McpInverseSchema,
   McpPinnedDefinitionSchema,
   mcpInverseProblemsOf,
 } from "./mcp-inverse.ts";
+import { mcpMailCardProblemsOf, McpMailCardSchema } from "./mcp-mail-card.ts";
 import { McpSelectedKindSchema } from "./mcp-selected-kind.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
@@ -29,47 +31,6 @@ import {
   summaryOptionalPartPattern,
   summaryPlaceholderPattern,
 } from "./mcp-summary-template.ts";
-
-const maxHexIdLength = 64;
-const minHexIdLength = 16;
-
-export const McpIdShapeSchema = Schema.TaggedUnion({
-  Uuid: {},
-  Hex: {
-    length: Schema.Int.pipe(
-      Schema.check(
-        Schema.isBetween({ minimum: minHexIdLength, maximum: maxHexIdLength })
-      )
-    ),
-  },
-  Number: {},
-});
-
-export type McpIdShape = typeof McpIdShapeSchema.Type;
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-
-export const matchesMcpIdShape = (shape: McpIdShape, value: unknown) => {
-  switch (shape._tag) {
-    case "Uuid": {
-      return typeof value === "string" && uuidPattern.test(value);
-    }
-    case "Hex": {
-      return (
-        typeof value === "string" &&
-        value.length === shape.length &&
-        /^[0-9a-f]+$/u.test(value)
-      );
-    }
-    case "Number": {
-      return typeof value === "number" && Number.isSafeInteger(value);
-    }
-    default: {
-      return shape satisfies never;
-    }
-  }
-};
 
 const minPollSeconds = 60;
 const catalogIdPattern = /^[a-z][a-z0-9_]{0,31}$/u;
@@ -116,6 +77,7 @@ const McpCatalogToolSchema = Schema.Struct({
   ...mcpAlwaysAskFields,
   grantBounds: Schema.optionalKey(McpGrantBoundsSchema),
   outcome: Schema.optionalKey(McpOutcomeSchema),
+  mailCard: Schema.optionalKey(McpMailCardSchema),
   confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
   confirmationAnswer: Schema.optionalKey(McpConfirmationAnswerSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
@@ -379,21 +341,23 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
         ...approvalReadProblemsOf(decoded.success, tool),
         ...mcpInverseProblemsOf(catalogId, tools, tool),
         ...mcpGrantProblemsOf(catalogId, tool),
+        ...mcpMailCardProblemsOf(catalogId, tools, tool),
         ...mcpContainerLookupProblemsOf(catalogId, tools, tool)
       );
-      if (tool.idArguments !== undefined && tool.fingerprint === undefined) {
-        problems.push(
-          `${catalogId} declares id arguments for ${tool.name}, which has no pin`
-        );
-      }
-      if (tool.timeArguments !== undefined && tool.fingerprint === undefined) {
-        problems.push(
-          `${catalogId} declares time arguments for ${tool.name}, which has no pin`
-        );
+      const unpinned = tool.fingerprint === undefined;
+      for (const [declared, words] of [
+        [tool.idArguments, "id arguments"],
+        [tool.timeArguments, "time arguments"],
+      ] as const) {
+        if (declared !== undefined && unpinned) {
+          problems.push(
+            `${catalogId} declares ${words} for ${tool.name}, which has no pin`
+          );
+        }
       }
       if (
         tool.containerArgument !== undefined &&
-        (tool.kind !== "read" || tool.fingerprint === undefined)
+        (tool.kind !== "read" || unpinned)
       ) {
         problems.push(
           `${catalogId} declares a container argument for ${tool.name}, which is not a pinned read tool`

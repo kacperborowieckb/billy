@@ -12,7 +12,7 @@ import { telegramChannel } from "../../src/channels/telegram/telegram-channel.ts
 import {
   telegramParts,
   telegramTextLimit,
-} from "../../src/channels/telegram/telegram-send.ts";
+} from "../../src/channels/telegram/telegram-text.ts";
 import { textMessageFrom } from "../../src/channels/telegram/update.ts";
 
 const fakeTelegramApi = (refuseFrom = Number.POSITIVE_INFINITY) => {

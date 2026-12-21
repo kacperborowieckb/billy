@@ -70,10 +70,13 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
       },
     ];
   }
-  const actions = (selectedChoiceOf(approval) ?? approval.proposal.choices[0])
-    ?.actions;
+  const selected = selectedChoiceOf(approval);
+  const offered =
+    selected === undefined || selected.actions.length === 0
+      ? approval.proposal.choices[0]
+      : selected;
   const run = yield* (yield* ProposalActionRuns).endedRunOf(approval);
-  return (actions ?? []).map(({ summary }, actionIndex): JobCall => ({
+  return (offered?.actions ?? []).map(({ summary }, actionIndex): JobCall => ({
     stepNumber,
     summary,
     outcome:

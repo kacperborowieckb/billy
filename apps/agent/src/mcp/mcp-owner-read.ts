@@ -3,6 +3,7 @@ import { Clock, Effect, Option } from "effect";
 import { journalMcpCall } from "./mcp-call-journal.ts";
 import { isPinnedMcpTool, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCallOutcome } from "./mcp-hub-contract.ts";
+import type { McpResultContent } from "./mcp-result-path.ts";
 import { mcpCallFingerprintOf } from "./mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "./mcp-tool-fingerprint.ts";
 import { callRefusalOf, mcpCallKind, mcpCopyOf } from "./mcp-tool-services.ts";
@@ -50,38 +51,45 @@ const statusOfRead = (outcome: Option.Option<McpCallOutcome>) => {
   }
 };
 
-export const readForOwner = Effect.fnUntraced(function* readForOwner(
-  { services, eventId, deadlineMillis }: McpOwnerReading,
-  call: McpCallInput
-) {
-  const copy = reviewedReadOf(services, call);
-  const millisLeft = deadlineMillis - (yield* Clock.currentTimeMillis);
-  if (Option.isNone(copy) || millisLeft <= 0) {
-    return Option.none<string>();
-  }
-  const outcome = yield* services.hub
-    .callTool({
+export const readResultForOwner = Effect.fnUntraced(
+  function* readForOwnerEffect(
+    { services, eventId, deadlineMillis }: McpOwnerReading,
+    call: McpCallInput
+  ) {
+    const copy = reviewedReadOf(services, call);
+    const millisLeft = deadlineMillis - (yield* Clock.currentTimeMillis);
+    if (Option.isNone(copy) || millisLeft <= 0) {
+      return Option.none<McpResultContent>();
+    }
+    const outcome = yield* services.hub
+      .callTool({
+        catalogId: call.connection,
+        tool: call.tool,
+        arguments: call.arguments ?? {},
+        expectedFingerprint: mcpCallFingerprintOf(copy.value),
+        connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
+        callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
+      })
+      .pipe(Effect.timeoutOption(millisLeft));
+    yield* journalMcpCall(services.journal, {
+      _tag: "McpToolCalled",
+      eventId,
       catalogId: call.connection,
       tool: call.tool,
-      arguments: call.arguments ?? {},
-      expectedFingerprint: mcpCallFingerprintOf(copy.value),
-      connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
-      callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
-    })
-    .pipe(Effect.timeoutOption(millisLeft));
-  yield* journalMcpCall(services.journal, {
-    _tag: "McpToolCalled",
-    eventId,
-    catalogId: call.connection,
-    tool: call.tool,
-    callClass: "Read",
-    status: statusOfRead(outcome),
-  });
-  return outcome.pipe(
-    Option.flatMap((result) =>
-      result._tag === "Result" && !result.isError
-        ? Option.some(result.text)
-        : Option.none()
-    )
+      callClass: "Read",
+      status: statusOfRead(outcome),
+    });
+    return outcome.pipe(
+      Option.flatMap((result) =>
+        result._tag === "Result" && !result.isError
+          ? Option.some<McpResultContent>(result)
+          : Option.none()
+      )
+    );
+  }
+);
+
+export const readForOwner = (reading: McpOwnerReading, call: McpCallInput) =>
+  readResultForOwner(reading, call).pipe(
+    Effect.map(Option.map(({ text }) => text))
   );
-});

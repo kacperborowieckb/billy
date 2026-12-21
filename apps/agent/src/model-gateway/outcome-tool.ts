@@ -60,6 +60,7 @@ export const outcomeTool = <Input>(
   ownerSummaryOf: () => Effect.succeedNone,
   shortLineOf: () => Effect.succeedNone,
   codeCardOf: () => Effect.succeedNone,
+  codeOfferOf: () => Effect.succeedNone,
   ownerValuesNeededOf: ownerValuesNeededCheckOf(undefined),
   executeApproved: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),

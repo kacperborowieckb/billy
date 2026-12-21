@@ -3,6 +3,8 @@ import { Effect, Option, Schema } from "effect";
 
 import type { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { codeOfferOf } from "./code-offer.ts";
+import type { CodeOfferOf, InputCodeOffer } from "./code-offer.ts";
 
 export interface InputApprovalSummary<Input> {
   readonly isInput: (value: unknown) => value is Input;
@@ -145,12 +147,14 @@ export interface ShownLines {
   readonly ownerSummaryOf: OwnerSummaryOf;
   readonly shortLineOf: ShortLineOf;
   readonly codeCardOf: CodeCardOf;
+  readonly codeOfferOf: CodeOfferOf;
 }
 
 export interface ShownLineDefinitions<Input> {
   readonly ownerSummary?: InputOwnerSummary<Input>;
   readonly shortLine?: InputShortLine<Input>;
   readonly codeCard?: InputCodeCard<Input>;
+  readonly codeOffer?: InputCodeOffer<Input>;
 }
 
 export const shownLinesOf = <Input>(
@@ -159,4 +163,5 @@ export const shownLinesOf = <Input>(
   ownerSummaryOf: ownerSummaryOf(definition.ownerSummary),
   shortLineOf: shortLineOf(definition.shortLine),
   codeCardOf: codeCardOf(definition.codeCard),
+  codeOfferOf: codeOfferOf(definition.codeOffer),
 });

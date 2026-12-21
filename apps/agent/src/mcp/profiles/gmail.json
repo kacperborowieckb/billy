@@ -1,7 +1,7 @@
 {
   "catalogId": "gmail",
   "displayName": "Gmail",
-  "description": "The Owner's Gmail mailbox: search and read mail, threads, drafts, and labels.",
+  "description": "The Owner's Gmail mailbox: search and read mail, threads, drafts, and labels. Send, answer, and forward a mail after the Owner taps its card.",
   "serverUrl": "https://gmailmcp.googleapis.com/mcp/v1",
   "signIn": {
     "_tag": "PreRegisteredClient"
@@ -39,7 +39,15 @@
     },
     {
       "name": "create_draft",
-      "kind": "blocked",
+      "kind": "destructive",
+      "mailCard": {
+        "_tag": "OnlyFromCard"
+      },
+      "outcome": {
+        "confirmedId": ["id"]
+      },
+      "modelNote": "Do not call this. The card of a mail has a Save as draft button.",
+      "fingerprint": "9d8YyDh8cq_LA89pEjo5REyF88M4ai-1xQlB5LZSlT8",
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "9d8YyDh8cq_LA89pEjo5REyF88M4ai-1xQlB5LZSlT8"
@@ -63,10 +71,24 @@
     },
     {
       "name": "forward",
-      "kind": "blocked",
+      "kind": "write",
       "send": {
         "_tag": "Always"
       },
+      "mailCard": {
+        "_tag": "Forward",
+        "readMailTool": "get_message",
+        "saveTool": "create_draft"
+      },
+      "outcome": {
+        "confirmedId": ["id"]
+      },
+      "confirmationAnswer": {
+        "field": "approval_choice",
+        "value": "ALLOW_ONCE"
+      },
+      "modelNote": "Code shows the Owner a card with the recipients and your forwardText. Only a tap sends it. The original mail and its attachments go with it. Plain text only.",
+      "fingerprint": "eFoULry8YRv-YIPc8Ib3SM8BKBO1puGsqIbmi7DN52g",
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "eFoULry8YRv-YIPc8Ib3SM8BKBO1puGsqIbmi7DN52g"
@@ -154,10 +176,32 @@
     },
     {
       "name": "reply",
-      "kind": "blocked",
+      "kind": "write",
       "send": {
         "_tag": "Always"
       },
+      "mailCard": {
+        "_tag": "Reply",
+        "readMailTool": "get_message",
+        "sendTool": "send_message",
+        "saveTool": "create_draft",
+        "sentMail": {
+          "readTool": "search_threads",
+          "arguments": {
+            "query": "in:sent",
+            "pageSize": 1
+          }
+        }
+      },
+      "outcome": {
+        "confirmedId": ["id"]
+      },
+      "confirmationAnswer": {
+        "field": "approval_choice",
+        "value": "ALLOW_ONCE"
+      },
+      "modelNote": "Code finds the recipients in the original mail and shows the Owner a card with the exact reply. Only a tap sends it. Plain text only: no HTML, attachment, or signature.",
+      "fingerprint": "1dq7tcSpRQ1dVx5a__a_HQra-tc5tkBEJl9WQ-V6YD8",
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "1dq7tcSpRQ1dVx5a__a_HQra-tc5tkBEJl9WQ-V6YD8"
@@ -173,10 +217,24 @@
     },
     {
       "name": "send_message",
-      "kind": "blocked",
+      "kind": "write",
       "send": {
         "_tag": "Always"
       },
+      "mailCard": {
+        "_tag": "Compose",
+        "readDraftTool": "get_draft",
+        "saveTool": "create_draft"
+      },
+      "outcome": {
+        "confirmedId": ["id"]
+      },
+      "confirmationAnswer": {
+        "field": "approval_choice",
+        "value": "ALLOW_ONCE"
+      },
+      "modelNote": "Code shows the Owner a card with the exact mail. Only a tap sends it. Plain text only: no HTML, attachment, or signature. To answer a mail use reply. With draftId, give no other argument.",
+      "fingerprint": "xTqVHckiPNZFFTfcFeDTQj4nsVWWAtk94I4SxpttWss",
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "xTqVHckiPNZFFTfcFeDTQj4nsVWWAtk94I4SxpttWss"
