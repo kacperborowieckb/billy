@@ -2,7 +2,7 @@ import type { JSONValue } from "ai";
 import { Effect, Option } from "effect";
 
 import type { OfferedCall } from "../approval/code-offer.ts";
-import { ToolFailed } from "../model-gateway/tool-failed.ts";
+import type { ToolFailed } from "../model-gateway/tool-failed.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { quotedServiceText } from "./mcp-line-text.ts";
 import {
@@ -23,10 +23,6 @@ import type { MailToAnswer } from "./mcp-mail-read.ts";
 import { mailTextOf, withoutAddresses } from "./mcp-mail-text.ts";
 import type { McpOwnerReading } from "./mcp-owner-read.ts";
 import type { McpCallInput } from "./mcp-tool-services.ts";
-
-export const savedOnlyFromCardReason = noCard(
-  "Code saves a draft only when the Owner taps Save as draft on the card of a mail. To make that card, call the tool that sends the mail. Nothing is sent before the tap."
-).message;
 
 export interface ShownMail extends Recipients {
   readonly heading: string;
@@ -310,9 +306,6 @@ export const mailOfferOf = (
   source: OfferSource,
   card: McpMailCard
 ): Effect.Effect<MailOffer, ToolFailed> => {
-  if (card._tag === "OnlyFromCard") {
-    return Effect.fail(new ToolFailed({ message: savedOnlyFromCardReason }));
-  }
   if (card._tag === "Reply") {
     return replyOffer(source, card);
   }
@@ -325,4 +318,4 @@ export const mailOfferOf = (
 };
 
 export const needsRead = (card: McpMailCard, call: McpCallInput) =>
-  card._tag !== "OnlyFromCard" && offerSourceTag(card, call) !== "Compose";
+  offerSourceTag(card, call) !== "Compose";

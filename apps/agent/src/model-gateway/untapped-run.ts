@@ -2,8 +2,9 @@ import { Effect } from "effect";
 
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
 import type { CallClass } from "../approval/call-class.ts";
-import { untappedPathOf } from "../approval/tool-gate.ts";
-import type { GateDecision, UntappedPath } from "../approval/tool-gate.ts";
+import type { GateDecision } from "../approval/tool-gate.ts";
+import { untappedPathOf } from "../approval/untapped-path.ts";
+import type { UntappedPath } from "../approval/untapped-path.ts";
 
 export interface UntappedRun {
   readonly input: unknown;

@@ -1,4 +1,5 @@
 import { Console, Effect, Option, Ref } from "effect";
+import type { Duration } from "effect";
 
 import type { FakeTelegramMessage, startLocalFakes } from "../local-fakes.ts";
 import { pressTelegramButton, sendTelegramUpdate } from "../telegram-update.ts";
@@ -6,6 +7,8 @@ import { expectText } from "./flow-checks.ts";
 import { McpFlowFailed } from "./flow-failed.ts";
 
 const waitTimeout = "30 seconds";
+
+const dueWaitTimeout = "90 seconds";
 
 export type LocalFakes = Effect.Success<ReturnType<typeof startLocalFakes>>;
 
@@ -16,9 +19,13 @@ export interface FlowOwnerOptions {
   readonly fakes: LocalFakes;
 }
 
-const within = <Value>(step: string, wait: Effect.Effect<Value>) =>
+const within = <Value>(
+  step: string,
+  wait: Effect.Effect<Value>,
+  timeout: Duration.Input = waitTimeout
+) =>
   wait.pipe(
-    Effect.timeoutOption(waitTimeout),
+    Effect.timeoutOption(timeout),
     Effect.flatMap(
       Option.match({
         onNone: () =>
@@ -39,8 +46,8 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
   const nextId = yield* Ref.make(0);
   const seen: string[] = [];
 
-  const nextMessage = (step: string) =>
-    within(step, fakes.nextTelegramMessage).pipe(
+  const messageWithin = (step: string, timeout?: Duration.Input) =>
+    within(step, fakes.nextTelegramMessage, timeout).pipe(
       Effect.tap((message) => {
         seen.push(message.text);
         const buttons = (message.buttons ?? [])
@@ -51,6 +58,8 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
         );
       })
     );
+
+  const nextMessage = (step: string) => messageWithin(step);
 
   const press = Effect.fnUntraced(function* press(
     message: Pick<FakeTelegramMessage, "buttons" | "messageId">,
@@ -117,6 +126,7 @@ export const flowOwner = Effect.fnUntraced(function* flowOwner({
     press,
     reject,
     nextMessage,
+    nextMessageAtDueTime: (step: string) => messageWithin(step, dueWaitTimeout),
     nextEdit,
     nextKeyboard: (step: string) =>
       within(step, fakes.nextKeyboard).pipe(

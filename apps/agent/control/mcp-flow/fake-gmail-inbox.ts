@@ -49,6 +49,8 @@ export const fakeGmailThreadNames = Object.keys(
 
 export const fakeGmailAppointmentAt = "2026-12-22T15:30:00Z";
 
+export const fakeGmailTripMailId = "18f0a1b2c3d4e603";
+
 export const fakeGmailTripAnswer =
   "The train to Porto leaves on Friday at 9:40";
 
@@ -92,7 +94,7 @@ export const fakeGmailInbox: readonly FakeMail[] = [
     labelIds: ["SENT"],
   },
   {
-    id: "18f0a1b2c3d4e603",
+    id: fakeGmailTripMailId,
     threadId: fakeGmailThreadIds.trip,
     from: ana,
     to: [fakeGmailOwner],

@@ -20,6 +20,10 @@ export const LastingCardAnswerSchema = Schema.Union([
   Schema.Struct({ answer: Schema.Literal("refuse"), reason: NonBlankString }),
 ]);
 
+export const PrivateAdditionAnswerSchema = GrantTextAnswerSchema;
+
+export type PrivateAdditionAnswer = typeof PrivateAdditionAnswerSchema.Type;
+
 export type LastingCardAnswer = typeof LastingCardAnswerSchema.Type;
 
 export type ReviewAnswer = GrantTextAnswer | LastingCardAnswer;
@@ -35,6 +39,10 @@ export class Reviewer extends Context.Service<
       request: ReviewRequest,
       eventId?: string
     ) => Effect.Effect<LastingCardAnswer, ReviewFailed>;
+    readonly reviewPrivateAddition: (
+      request: ReviewRequest,
+      eventId?: string
+    ) => Effect.Effect<PrivateAdditionAnswer, ReviewFailed>;
   }
 >()("Reviewer") {}
 
@@ -60,4 +68,6 @@ export const reviewOfJob: Readonly<Record<ReviewJob, ReviewOfJob>> = {
     reviewer.reviewGrantText(request, eventId),
   lasting_card: (reviewer, request, eventId) =>
     reviewer.reviewLastingCard(request, eventId),
+  private_addition: (reviewer, request, eventId) =>
+    reviewer.reviewPrivateAddition(request, eventId),
 };

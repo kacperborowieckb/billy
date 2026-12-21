@@ -21,6 +21,7 @@ export interface ReadUrl {
 export interface GatedTool extends CallClassified {
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
+  readonly isPrivateAddition: (input: unknown) => boolean;
   readonly readUrlOf: (input: unknown) => ReadUrl | undefined;
   readonly storesStandingInstruction: (
     input: unknown
@@ -69,6 +70,7 @@ export type SettledGateDecision =
   | { readonly _tag: "RunFoundUrl" }
   | { readonly _tag: "RunGranted" }
   | { readonly _tag: "RunUndoableChange"; readonly ownerWords?: string }
+  | { readonly _tag: "RunPrivateAddition" }
   | { readonly _tag: "RunFollowUp"; readonly focus: FocusOutcome }
   | { readonly _tag: "AskOwner"; readonly reviewerReason?: string }
   | {
@@ -80,45 +82,14 @@ export type SettledGateDecision =
 export type GateDecision =
   | SettledGateDecision
   | { readonly _tag: "AskReviewer" }
+  | { readonly _tag: "CheckOwnerAsked" }
   | { readonly _tag: "CheckOwnerWords"; readonly ownerWords: string };
-
-export const untappedPaths = [
-  "call_class",
-  "undoable_change",
-  "auto_review",
-  "bounded_read",
-  "own_account_read",
-  "found_url",
-  "follow_up",
-  "owner_words",
-  "grant",
-] as const;
-
-export type UntappedPath = (typeof untappedPaths)[number];
-
-const untappedPathOfDecision: Readonly<
-  Record<GateDecision["_tag"], UntappedPath | undefined>
-> = {
-  Run: "call_class",
-  RunBoundedRead: "bounded_read",
-  RunOwnAccountRead: "own_account_read",
-  RunFoundUrl: "found_url",
-  RunGranted: "grant",
-  RunUndoableChange: "undoable_change",
-  RunFollowUp: "follow_up",
-  RunInOwnerWords: "owner_words",
-  CheckOwnerWords: "owner_words",
-  AskReviewer: undefined,
-  AskOwner: undefined,
-  Deny: undefined,
-};
-
-export const untappedPathOf = ({ _tag }: GateDecision) =>
-  untappedPathOfDecision[_tag];
 
 export type GrantTextVerdict =
   | { readonly _tag: "Allow" }
   | { readonly _tag: "Ask"; readonly reason?: string };
+
+export type PrivateAdditionVerdict = GrantTextVerdict;
 
 export type LastingCardVerdict =
   | { readonly _tag: "Ask" }
@@ -165,6 +136,12 @@ const runUndoableChange = ({
 const runBoundedRead: SettledGateDecision = { _tag: "RunBoundedRead" };
 
 const runOwnAccountRead: SettledGateDecision = { _tag: "RunOwnAccountRead" };
+
+export const runPrivateAddition: SettledGateDecision = {
+  _tag: "RunPrivateAddition",
+};
+
+const checkOwnerAsked: GateDecision = { _tag: "CheckOwnerAsked" };
 
 const askReviewer: GateDecision = { _tag: "AskReviewer" };
 
@@ -241,8 +218,19 @@ const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   code: "other_connection",
 };
 
-const lastingChangeDecision = ({ approvalMode }: GatedCall): GateDecision => {
+const isOwnersPrivateAddition = ({
+  tool,
+  input,
+  ownerWords,
+}: Pick<GatedCall, "tool" | "input" | "ownerWords">) =>
+  ownerWords !== undefined && tool.isPrivateAddition(input);
+
+const lastingChangeDecision = (call: GatedCall): GateDecision => {
+  const { approvalMode, readOutsideText } = call;
   if (approvalMode === "AskOwner") {
+    if (isOwnersPrivateAddition(call)) {
+      return readOutsideText ? checkOwnerAsked : runPrivateAddition;
+    }
     return askReviewer;
   }
   return approvalMode === "Propose" ? askOwner : lastingChangeWithoutOwner;
@@ -313,16 +301,17 @@ const unattendedOutsideWriteDecision = (
 const untrustedDataElsewhereDecision = (
   call: GatedCall,
   callClass: CallClass
-): SettledGateDecision => {
+): GateDecision => {
   if (callClass === "Read" && call.tool.sendsOnlyBoundedValues(call.input)) {
     return runBoundedRead;
   }
   if (callClass === "Read" && reachesOnlyOwnAccountsAfterAnotherSource(call)) {
     return runOwnAccountRead;
   }
-  return call.approvalMode === "AskOwner"
-    ? askOwner
-    : callToAnotherConnectionWithoutOwner;
+  if (call.approvalMode !== "AskOwner") {
+    return callToAnotherConnectionWithoutOwner;
+  }
+  return isOwnersPrivateAddition(call) ? checkOwnerAsked : askOwner;
 };
 
 export const urlNotFoundWithoutOwnerReason =

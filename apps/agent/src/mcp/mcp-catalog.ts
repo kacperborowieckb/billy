@@ -24,6 +24,10 @@ import { McpIdShapeSchema } from "./mcp-id-shape.ts";
 import { McpInverseSchema, mcpInverseProblemsOf } from "./mcp-inverse.ts";
 import { mcpMailCardProblemsOf, McpMailCardSchema } from "./mcp-mail-card.ts";
 import { McpPinnedDefinitionSchema } from "./mcp-pinned-definition.ts";
+import {
+  McpPrivateAdditionSchema,
+  mcpPrivateAdditionProblemsOf,
+} from "./mcp-private-addition.ts";
 import { McpSelectedKindSchema } from "./mcp-selected-kind.ts";
 import { McpSignInSchema } from "./mcp-sign-in.ts";
 import {
@@ -80,6 +84,7 @@ const McpCatalogToolSchema = Schema.Struct({
   grantBounds: Schema.optionalKey(McpGrantBoundsSchema),
   outcome: Schema.optionalKey(McpOutcomeSchema),
   mailCard: Schema.optionalKey(McpMailCardSchema),
+  privateAddition: Schema.optionalKey(McpPrivateAdditionSchema),
   confirmationArgument: Schema.optionalKey(McpFieldNameSchema),
   confirmationAnswer: Schema.optionalKey(McpConfirmationAnswerSchema),
   argumentRequirement: Schema.optionalKey(McpArgumentRequirementSchema),
@@ -325,6 +330,7 @@ export const mcpCatalogProblems = (entries: readonly unknown[]) => {
         ...mcpInverseProblemsOf(catalogId, tools, tool),
         ...mcpGrantProblemsOf(catalogId, tool),
         ...mcpMailCardProblemsOf(catalogId, tools, tool),
+        ...mcpPrivateAdditionProblemsOf(catalogId, tools, tool),
         ...mcpContainerLookupProblemsOf(catalogId, tools, tool)
       );
       const unpinned = tool.fingerprint === undefined;

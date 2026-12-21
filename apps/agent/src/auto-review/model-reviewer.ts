@@ -8,10 +8,12 @@ import type { ReviewRequest } from "./review-request.ts";
 import {
   grantTextReviewerInstructions,
   lastingCardReviewerInstructions,
+  privateAdditionReviewerInstructions,
 } from "./reviewer-instructions.ts";
 import {
   GrantTextAnswerSchema,
   LastingCardAnswerSchema,
+  PrivateAdditionAnswerSchema,
   Reviewer,
 } from "./reviewer.ts";
 import type { ReviewAnswer } from "./reviewer.ts";
@@ -33,6 +35,13 @@ const grantTextJob: ReviewJobOfModel<typeof GrantTextAnswerSchema.Type> = {
 const lastingCardJob: ReviewJobOfModel<typeof LastingCardAnswerSchema.Type> = {
   instructions: lastingCardReviewerInstructions,
   answerSchema: LastingCardAnswerSchema,
+};
+
+const privateAdditionJob: ReviewJobOfModel<
+  typeof PrivateAdditionAnswerSchema.Type
+> = {
+  instructions: privateAdditionReviewerInstructions,
+  answerSchema: PrivateAdditionAnswerSchema,
 };
 
 const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
@@ -76,6 +85,7 @@ const makeModelReviewer = Effect.gen(function* makeModelReviewerEffect() {
   return {
     reviewGrantText: answerOf(grantTextJob),
     reviewLastingCard: answerOf(lastingCardJob),
+    reviewPrivateAddition: answerOf(privateAdditionJob),
   };
 });
 

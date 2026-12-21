@@ -16,7 +16,6 @@ export const McpMailCardSchema = Schema.TaggedUnion({
     sentMail: McpSentMailLookupSchema,
   },
   Forward: { readMailTool: ToolNameSchema, saveTool: ToolNameSchema },
-  OnlyFromCard: {},
 });
 
 export type McpMailCard = typeof McpMailCardSchema.Type;
@@ -26,6 +25,7 @@ interface MailCardTool {
   readonly kind?: string;
   readonly fingerprint?: string;
   readonly mailCard?: McpMailCard;
+  readonly privateAddition?: unknown;
   readonly grantBounds?: unknown;
   readonly outcome?: unknown;
 }
@@ -40,27 +40,6 @@ const readToolsOf = (card: McpMailCard): readonly string[] => {
     }
     case "Forward": {
       return [card.readMailTool];
-    }
-    case "OnlyFromCard": {
-      return [];
-    }
-    default: {
-      return card satisfies never;
-    }
-  }
-};
-
-const changingToolsOf = (card: McpMailCard): readonly string[] => {
-  switch (card._tag) {
-    case "Compose":
-    case "Forward": {
-      return [card.saveTool];
-    }
-    case "Reply": {
-      return [card.sendTool, card.saveTool];
-    }
-    case "OnlyFromCard": {
-      return [];
     }
     default: {
       return card satisfies never;
@@ -90,6 +69,12 @@ export const mcpMailCardProblemsOf = (
     const tool = named(toolName);
     return tool?.fingerprint !== undefined && tool.mailCard !== undefined;
   };
+  const isPinnedSaveTool = (toolName: string) => {
+    const tool = named(toolName);
+    return (
+      tool?.fingerprint !== undefined && tool.privateAddition !== undefined
+    );
+  };
   return [
     ...(fingerprint === undefined
       ? [`${catalogId} declares a mail card for ${name}, which has no pin`]
@@ -110,11 +95,15 @@ export const mcpMailCardProblemsOf = (
         (toolName) =>
           `${catalogId} declares a mail card for ${name} with ${toolName}, which is not a pinned read tool`
       ),
-    ...changingToolsOf(mailCard)
-      .filter((toolName) => !isPinnedMailTool(toolName))
-      .map(
-        (toolName) =>
-          `${catalogId} declares a mail card for ${name} with ${toolName}, which is not a pinned tool with a mail card`
-      ),
+    ...(mailCard._tag !== "Reply" || isPinnedMailTool(mailCard.sendTool)
+      ? []
+      : [
+          `${catalogId} declares a mail card for ${name} with ${mailCard.sendTool}, which is not a pinned tool with a mail card`,
+        ]),
+    ...(isPinnedSaveTool(mailCard.saveTool)
+      ? []
+      : [
+          `${catalogId} declares a mail card for ${name} with ${mailCard.saveTool}, which is not a pinned tool with a private addition`,
+        ]),
   ];
 };

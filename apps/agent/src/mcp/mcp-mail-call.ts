@@ -2,9 +2,9 @@ import { Clock, Effect, Option, Predicate } from "effect";
 
 import type { OwnerApproval } from "../model-gateway/tool-call.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
-import { savedOnlyFromCardReason } from "./mcp-mail-kinds.ts";
 import { mcpMailCardOf } from "./mcp-mail-offer.ts";
 import { readMailDraft } from "./mcp-mail-read.ts";
+import { declaresPrivateAddition } from "./mcp-own-items.ts";
 import { mcpCallClass } from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
@@ -23,15 +23,10 @@ export const unknownMailQuestionReason =
 export const mailActionRefusalOf = (
   services: Pick<McpToolServices, "catalog">,
   call: McpCallInput
-) => {
-  const card = mcpMailCardOf(services, call);
-  if (card === undefined) {
-    return;
-  }
-  return card._tag === "OnlyFromCard"
-    ? savedOnlyFromCardReason
+) =>
+  mcpMailCardOf(services, call) === undefined
+    ? undefined
     : mailAsProposalActionReason;
-};
 
 export const nothingSentFailure = (reason: string) =>
   new ToolFailed({
@@ -87,4 +82,5 @@ export const needsConfirmedResult = (
   ownerApproval: OwnerApproval | undefined
 ) =>
   mcpMailCardOf(services, call) !== undefined ||
+  declaresPrivateAddition(services, call) ||
   (ownerApproval === undefined && mcpCallClass(services, call) === "Undoable");

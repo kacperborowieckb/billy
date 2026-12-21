@@ -25,6 +25,12 @@ export const fakeGmailMailToBen = {
   body: "Hi Ben, the hotel is booked for two nights.",
 };
 
+export const fakeGmailDraftRequest = "Save a draft to Ana that says yes";
+
+export const fakeGmailDraftText = "Yes, Friday works.";
+
+export const fakeGmailDraftReply = "The draft for Ana is ready.";
+
 export const fakeGmailDisconnectMessage = "disconnect my Gmail";
 
 const connection = gmailCatalogEntry.catalogId;
@@ -61,6 +67,7 @@ const ThreadSchema = Schema.Struct({
     Schema.Struct({
       id: Schema.String,
       sender: Schema.String,
+      subject: Schema.String,
       plaintextBody: Schema.String,
     })
   ),
@@ -130,6 +137,21 @@ const changeAnswers = Object.fromEntries(
   ])
 );
 
+const answerDraftRequest = (toolResult: string | undefined) =>
+  withTripThread(
+    toolResult,
+    ({ messages }) => {
+      const original = messages.at(-1);
+      return gmailCall("create_draft", {
+        to: [original?.sender],
+        subject: original?.subject,
+        body: fakeGmailDraftText,
+        replyToMessageId: original?.id,
+      });
+    },
+    () => say(fakeGmailDraftReply)
+  );
+
 const answers: Readonly<
   Record<
     string,
@@ -149,6 +171,7 @@ const answers: Readonly<
       ? gmailCall("send_message", fakeGmailMailToBen)
       : cardAnnouncement,
   ...changeAnswers,
+  [fakeGmailDraftRequest]: answerDraftRequest,
   [fakeGmailDisconnectMessage]: (toolResult) =>
     toolResult === undefined
       ? toolCall(disconnectMcpConnectionToolName, { connection })

@@ -1,7 +1,7 @@
 {
   "catalogId": "gmail",
   "displayName": "Gmail",
-  "description": "The Owner's Gmail mailbox: search and read mail, threads, drafts, and labels. Send, answer, and forward a mail after the Owner taps its card.",
+  "description": "The Owner's Gmail mailbox: search and read mail, threads, drafts, and labels. Save and change drafts. Send, answer, and forward a mail after the Owner taps its card.",
   "serverUrl": "https://gmailmcp.googleapis.com/mcp/v1",
   "signIn": {
     "_tag": "PreRegisteredClient"
@@ -39,14 +39,33 @@
     },
     {
       "name": "create_draft",
-      "kind": "destructive",
-      "mailCard": {
-        "_tag": "OnlyFromCard"
+      "kind": "write",
+      "privateAddition": {
+        "item": "draft",
+        "onlyArguments": [
+          "to",
+          "cc",
+          "bcc",
+          "subject",
+          "body",
+          "replyToMessageId"
+        ],
+        "itemRead": {
+          "tool": "get_draft",
+          "idArgument": "draftId",
+          "versionField": "messageId",
+          "nameField": "subject"
+        },
+        "link": {
+          "field": "viewUrl",
+          "origin": "https://mail.google.com"
+        }
       },
       "outcome": {
         "confirmedId": ["id"]
       },
-      "modelNote": "Do not call this. The card of a mail has a Save as draft button.",
+      "summary": "save a draft[ to {to}][, cc {cc}][, bcc {bcc}][, subject {subject}]",
+      "modelNote": "Use this only when the Owner asks for a draft. It sends nothing. To send a mail, call the tool that sends it. Plain text only. For a draft of an answer, give replyToMessageId, the recipients, and the subject.",
       "fingerprint": "9d8YyDh8cq_LA89pEjo5REyF88M4ai-1xQlB5LZSlT8",
       "drafted": {
         "annotationKind": "write",
@@ -96,6 +115,7 @@
     },
     {
       "name": "get_draft",
+      "kind": "read",
       "fingerprint": "Fd9L3XhP6TvePLZw98ebPBTawvcxa3PnZQ22UaFug_M",
       "drafted": {
         "annotationKind": "read",
@@ -721,7 +741,39 @@
     },
     {
       "name": "update_draft",
-      "kind": "blocked",
+      "kind": "write",
+      "privateAddition": {
+        "item": "draft",
+        "onlyArguments": ["draftId", "to", "cc", "bcc", "subject", "body"],
+        "ownItemArgument": "draftId",
+        "itemRead": {
+          "tool": "get_draft",
+          "idArgument": "draftId",
+          "versionField": "messageId",
+          "nameField": "subject"
+        },
+        "link": {
+          "field": "viewUrl",
+          "origin": "https://mail.google.com"
+        }
+      },
+      "outcome": {
+        "confirmedId": ["id"]
+      },
+      "summary": "change the draft {draftId}[, to {to}][, cc {cc}][, bcc {bcc}][, subject {subject}] (Gmail removes the attachments of the draft)",
+      "approvalRead": {
+        "_tag": "Name",
+        "readTool": "get_draft",
+        "readArgumentOf": {
+          "draftId": "draftId"
+        },
+        "optionalReadArgumentOf": {},
+        "nameField": "subject",
+        "targetArgument": "draftId",
+        "one": "draft"
+      },
+      "modelNote": "Use this only when the Owner asks to change a draft. An argument that you leave out keeps its value. A new body replaces the whole text. Plain text only.",
+      "fingerprint": "PWFT7Pos9MwjfBW7AIeIxHjt_PV4wFJMHK6ZEvCu3tM",
       "drafted": {
         "annotationKind": "write",
         "fingerprint": "PWFT7Pos9MwjfBW7AIeIxHjt_PV4wFJMHK6ZEvCu3tM"

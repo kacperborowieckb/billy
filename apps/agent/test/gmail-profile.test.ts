@@ -73,17 +73,18 @@ describe("the Gmail profile", () => {
     );
   });
 
-  it("opens the reads, the label changes, the mail tools, and the trash, and blocks every other tool", () => {
+  it("opens the reads, the label changes, the drafts, the mail tools, and the trash, and blocks every other tool", () => {
     expect(namesOf("read")).toEqual(readNames);
     expect(namesOf("write")).toEqual([
+      "create_draft",
       "label_message",
       "label_thread",
       "unlabel_message",
       "unlabel_thread",
+      "update_draft",
       "update_message_labels",
     ]);
     expect(namesOf("destructive")).toEqual([
-      "create_draft",
       "forward",
       "reply",
       "send_message",

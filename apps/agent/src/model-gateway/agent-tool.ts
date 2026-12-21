@@ -266,6 +266,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly inputSchema: FlexibleSchema<Input>;
     readonly outsideDestinations?: InputDestinations<Input>;
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
+    readonly privateAddition?: InputCheck<Input>;
     readonly readUrl?: InputReadUrl<Input>;
     readonly storedInput?: InputStored<Input>;
     readonly grant?: InputGrant<Input>;
@@ -405,6 +406,7 @@ export const agentTool = <Input, Output>(
     ...classified,
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
+    isPrivateAddition: inputCheckOf(definition.privateAddition),
     readUrlOf: readUrlOfInput(definition.readUrl),
     grantOf: grantOfInput(definition.grant),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),

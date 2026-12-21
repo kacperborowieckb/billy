@@ -153,6 +153,9 @@ const fakeScheduledTaskTurnMessage = (
       ? fakeCalendarMessage(prompt, toolResult, systemText)
       : fakeScheduledTaskMessage(prompt);
   }
+  if (isFakeGmailMessage(prompt)) {
+    return fakeGmailMessage(prompt, toolResult);
+  }
   return prompt.startsWith(fakeWebSearchPrefix)
     ? fakeWebSearchMessage(prompt, toolResult)
     : fakeScheduledTaskMessage(prompt);
