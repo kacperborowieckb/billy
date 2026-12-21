@@ -1,3 +1,5 @@
+const awayFromTheEdges = "-20% 0px -20% 0px";
+
 // Played and ambient motion runs only while its section is on screen, the
 // tab is visible, and the person has not asked for reduced motion. This
 // calls back whenever that answer changes, and marks the section
@@ -32,7 +34,7 @@ export const whenActive = (
       visible = Boolean(entry?.isIntersecting);
       update();
     },
-    { threshold: 0.25 }
+    { rootMargin: awayFromTheEdges }
   ).observe(section);
   document.addEventListener("visibilitychange", update);
   reducedMotion().addEventListener("change", update);

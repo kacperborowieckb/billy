@@ -14,7 +14,6 @@
 <path transform="translate(70 58)" d="M-6 0C-6 -5.52 -3.31 -10 0 -10C3.31 -10 6 -5.52 6 0C6 2.76 5.33 5.26 4.24 7.07C3.16 8.88 1.66 10 0 10C-1.66 10 -3.16 8.88 -4.24 7.07C-5.33 5.26 -6 2.76 -6 0Z"/>
 <path transform="translate(99 56) scale(.97 .96)" d="M-6 0C-6 -5.52 -3.31 -10 0 -10C3.31 -10 6 -5.52 6 0C6 2.76 5.33 5.26 4.24 7.07C3.16 8.88 1.66 10 0 10C-1.66 10 -3.16 8.88 -4.24 7.07C-5.33 5.26 -6 2.76 -6 0Z"/>
 </g>
-<path class="w-mouth" d="M79 72Q85 79 91 71" fill="none" stroke="#fff9df" stroke-width="4" stroke-linecap="round"/>
 <path class="w-left-fin" fill="url(#wisp-fin)" d="M47 86C46 75 58 73 66 81C73 88 70 95 64 96C56 97 48 93 47 86Z"/>
 <path class="w-right-fin" fill="url(#wisp-fin)" d="M108 90C110 82 120 83 130 77C137 73 139 83 132 91C126 99 104 104 108 90Z"/>
 <g class="w-rays" opacity="0" stroke="#ffedac" stroke-width="3.5" stroke-linecap="round"><path d="M119 10l-6-6m23 0v-10m16 16 6-6m-2 23h9m-48 0h-9"/></g>

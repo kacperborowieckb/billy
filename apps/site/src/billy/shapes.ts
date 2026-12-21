@@ -14,20 +14,23 @@ const asleep: Shape = [
   0, 6, -2, 6, -4, 5, -5.5, 4, -7, 3, -8, 2, -8, 1,
 ];
 
+const focused: Shape = open.map((value, index) =>
+  index % 2 === 1 && value < 0 ? value * 0.34 : value
+);
+
 const round = (value: number) => Math.round(value * 100) / 100;
 
-export const eyeShape = (happiness: number, sleepiness: number) => {
-  const points = open.map((from, index) => {
+export const eyeShape = (
+  happiness: number,
+  sleepiness: number,
+  focus: number
+) => {
+  const points = open.map((wide, index) => {
+    const from = wide + ((focused[index] ?? wide) - wide) * focus;
     const awake = from + ((happy[index] ?? from) - from) * happiness;
     return round(awake + ((asleep[index] ?? awake) - awake) * sleepiness);
   });
   return `M${points.slice(0, 2).join(" ")}C${points.slice(2).join(" ")}Z`;
-};
-
-export const mouthShape = (smile: number) => {
-  const left = round(79 - smile * 1.5);
-  const right = round(91 + smile * 1.5);
-  return `M${left} 72Q85 ${round(79 + smile * 2.5)} ${right} 71`;
 };
 
 const clothBegins = 58;

@@ -1,0 +1,54 @@
+[data-place] {
+  background: url("/river.webp") 60% bottom / cover;
+}
+
+[data-place="lake"] {
+  background-image: url("/lake.webp");
+}
+
+[data-place="meadow"] {
+  background-image: url("/meadow.webp");
+}
+
+[data-place="pines"] {
+  background-image: url("/pines.webp");
+}
+
+[data-place="night"] {
+  background-image: url("/night.webp");
+}
+
+.water {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  transition: opacity var(--duration-greet) var(--easing-standard);
+}
+
+.is-living > .water {
+  opacity: 1;
+}
+
+.promises {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 5vw, 80px);
+  max-inline-size: 1180px;
+  margin-inline: auto;
+  padding: clamp(80px, 12vw, 170px) var(--page-gutter)
+    calc(clamp(80px, 12vw, 170px) + var(--night-rise));
+}
+
+.promises p {
+  color: var(--color-forest-ink);
+  font: 500 clamp(25px, 2.3vw, 33px) / 1.16 var(--font-display);
+  letter-spacing: -0.022em;
+}
+
+@media (max-width: 760px) {
+  .promises {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

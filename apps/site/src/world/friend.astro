@@ -1,0 +1,13 @@
+---
+import { wisp } from "../wisp";
+
+interface Props {
+  size?: string;
+  class?: string;
+  asleep?: boolean;
+}
+
+const { size = "120px", class: className, asleep = false, ...rest } = Astro.props;
+---
+
+<span class:list={["friend", className]} style={`--friend: ${size}`} aria-hidden="true" data-billy={asleep ? "asleep" : ""} {...rest}><Fragment set:html={wisp(142)} /></span>

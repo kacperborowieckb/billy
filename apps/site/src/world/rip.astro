@@ -1,0 +1,176 @@
+---
+import Friend from "./friend.astro";
+import { tornEdge } from "./torn-edge";
+
+const stops = [
+  { place: "lake", spot: 2, word: "The bill.", line: "Too high? He asks for less." },
+  { place: "meadow", spot: 3, word: "The call.", line: "He waits on hold. You do not." },
+  { place: "pines", spot: 5, word: "The table.", line: "Four friends, one Friday that works." },
+  { place: "night", spot: 6, word: "The form.", line: "Filled in before you remember it." },
+] as const;
+const top = tornEdge(17);
+const bottom = tornEdge(41);
+---
+
+<div class="rip" style={`--stops: ${stops.length}`} data-rip={stops.map(({ spot }) => spot).join(" ")}>
+  <div class="stage" data-stage>
+    {stops.map(({ place }, index) => <div class="sky" data-place={place} data-sky style={index ? "opacity: 0" : ""} />)}
+    <div class="strip" data-strip></div>
+    <div class="walker" data-walker><Friend size="100%" /></div>
+    <div class="sheet above" data-above>
+      <div class="opening" data-opening><slot /></div>
+      <svg viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="rim" d={`${top.rim}V8H0Z`} /><path class="page" d={`${top.page}V-2H0Z`} /></svg>
+    </div>
+    <div class="sheet below" data-below>
+      <svg viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="rim" d={`${bottom.page}V54H0Z`} /><path class="page" d={`${bottom.rim}V62H0Z`} /></svg>
+      {
+        stops.map(({ word, line }) => (
+          <div class="said-here" data-said>
+            <h3>{word}</h3>
+            <p>{line}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</div>
+
+<script>
+  import { startRip } from "./rip";
+
+  startRip();
+</script>
+
+<style>
+  .rip {
+    --zoom: 4.4;
+    --tear: 50%;
+    block-size: calc((var(--stops) - 1) * 150svh + 320svh);
+    margin-inline: calc(50% - 50vw);
+  }
+
+  .stage {
+    position: sticky;
+    inset-block-start: 0;
+    overflow: hidden;
+    block-size: 100svh;
+    isolation: isolate;
+  }
+
+  .sky {
+    position: absolute;
+    inset: 12svh 0 22svh;
+    background-position: 50% 20%;
+  }
+
+  .sky[data-place="night"] {
+    background-position: 50% 0;
+  }
+
+  .strip {
+    position: absolute;
+    inset: 70svh auto auto 0;
+    inline-size: calc(var(--zoom) * 100vw);
+    aspect-ratio: 8192 / 896;
+    background: url("/world.webp") 0 0 / 100% 100%;
+    translate: 0 -50%;
+  }
+
+  .walker {
+    --size: clamp(76px, 15svh, 132px);
+    position: absolute;
+    inset: calc(72svh - var(--size) * 0.8) auto auto calc(50% + min(15vw, 190px));
+    inline-size: var(--size);
+    block-size: var(--size);
+  }
+
+  .sheet {
+    position: absolute;
+    inset-inline: 0;
+    background: var(--color-night);
+  }
+
+  .above {
+    inset-block-end: calc(100% - var(--tear));
+    block-size: 100svh;
+  }
+
+  .below {
+    inset-block-start: var(--tear);
+    block-size: 100svh;
+  }
+
+  svg {
+    position: absolute;
+    inset-inline: 0;
+    inline-size: 100%;
+    block-size: 60px;
+    overflow: visible;
+  }
+
+  .above svg {
+    inset-block-start: calc(100% - 2px);
+  }
+
+  .below svg {
+    inset-block-end: calc(100% - 2px);
+  }
+
+  .rim {
+    fill: var(--color-dawn);
+  }
+
+  .page {
+    fill: var(--color-night);
+  }
+
+  .opening {
+    position: absolute;
+    inset: auto var(--page-gutter) 84px;
+  }
+
+  .said-here {
+    position: absolute;
+    inset: 0 var(--page-gutter) auto;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    opacity: 0;
+    text-align: center;
+  }
+
+  h3 {
+    font: 400 clamp(52px, min(9vw, 13svh), 124px) / 0.95 var(--font-display);
+    letter-spacing: -0.045em;
+  }
+
+  p {
+    color: var(--color-on-night-muted);
+    font-size: clamp(16px, 1.4vw, 20px);
+  }
+
+  @media (max-height: 500px) and (orientation: landscape) {
+    .rip {
+      --tear: 66%;
+    }
+
+    .opening {
+      inset-block-end: 40px;
+    }
+
+    h3 {
+      font-size: 38px;
+    }
+  }
+
+  @media (max-width: 760px) and (min-height: 501px), (max-width: 760px) and (orientation: portrait) {
+    .rip {
+      --zoom: 11;
+    }
+
+    .walker {
+      --size: 78px;
+      inset-inline-start: calc(50% + 14vw);
+    }
+  }
+</style>

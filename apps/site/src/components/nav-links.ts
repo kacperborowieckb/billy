@@ -1,9 +1,9 @@
 // The site's main navigation, shared by the header and the mobile sheet.
 export const navLinks = [
-  { href: "/#keeps", label: "Features" },
-  { href: "/#app", label: "App" },
+  { href: "/#day", label: "A day with Billy" },
+  { href: "/#abilities", label: "What he does" },
+  { href: "/#faq", label: "Questions" },
   { href: "/#self-host", label: "Self-host" },
-  { href: "/#faq", label: "FAQ" },
 ] as const;
 
 export const sourceUrl = "https://github.com/kacperborowieckb/billy";

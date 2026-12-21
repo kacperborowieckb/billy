@@ -1,0 +1,49 @@
+---
+import Popup from "../../concepts/abilities/popup.astro";
+import Concept from "../../concepts/concept.astro";
+import "../../world/places.css";
+import "../../world/type.css";
+
+---
+
+<Concept title="The pop-up book" description="What Billy does, as a paper book that stands up.">
+  <main class="versions">
+    <h1 class="visually-hidden">The pop-up book</h1>
+    <section class="wrap version" id="book">
+      <p class="name">The pop-up book</p>
+      <Popup />
+    </section>
+  </main>
+</Concept>
+
+<script>
+  import { startBillys } from "../../billy/billy";
+
+  startBillys();
+</script>
+
+<style>
+  .versions {
+    overflow-x: clip;
+    padding-block: 60px 120px;
+    background: var(--color-night);
+    color: var(--color-on-night);
+  }
+
+  .version {
+    padding-block: clamp(56px, 8vw, 110px);
+  }
+
+  .name {
+    margin-block-end: 14px;
+    color: var(--color-on-night-muted);
+    font-size: 15px;
+  }
+
+  .version h2 {
+    max-inline-size: 15ch;
+    margin-block-end: clamp(28px, 3.4vw, 48px);
+    font: 400 clamp(38px, 5.2vw, 72px) / 1.02 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+</style>

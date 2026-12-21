@@ -1,0 +1,562 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+import Phone from "../../components/phone.astro";
+import Closing from "../../concepts/closing.astro";
+import Concept from "../../concepts/concept.astro";
+import DayReceipt from "../../concepts/day-receipt.astro";
+import Friend from "../../world/friend.astro";
+import { neverAgain, notices, proofs, receiptOfTheDay } from "../../concepts/quiet-story";
+import { talks } from "../../concepts/talks";
+import "../../world/places.css";
+
+const asks = ["Don’t let me be late", "Where does my money go?", "What does Anna like?", "Take us somewhere warm"];
+const links = [
+  { href: "#never", label: "Never again" },
+  { href: "#proof", label: "What you get" },
+  { href: "#thursday", label: "A Thursday" },
+];
+---
+
+<Concept title="Hand it to Billy" description="Billy is a personal assistant in one chat. Hand something to him and get it back done. After a few days he writes first." links={links}>
+  <main>
+    <section class="open" data-open>
+      <div class="say">
+        <h1 class="scene-title">Hand it to Billy.</h1>
+        <p class="scene-text">One chat for everything on your mind. You get it back done, and you always have the last word.</p>
+        <a class={buttonVariants({ size: "lg", className: "go" })} href="#get">Get Billy</a>
+        <div class="notes" role="group" aria-label="Hand one of these to Billy">
+          {talks.map((_, index) => <button type="button" aria-pressed={index === 0 ? "true" : "false"} data-pick>{asks[index]}</button>)}
+        </div>
+      </div>
+      <div class="show">
+        <Friend class="host" size="clamp(84px, 9vw, 132px)" data-host />
+        <div class="picture" data-place="river" data-picture>
+          <canvas class="water" aria-hidden="true" data-landscape></canvas>
+          <Phone />
+        </div>
+      </div>
+    </section>
+
+    <section class="never" id="never" data-never>
+      <h2 class="scene-title">Things you will never do again.</h2>
+      <div class="lines">
+        <ul>{neverAgain.map((thing) => <li data-thing><span>{thing}</span></li>)}</ul>
+        <Friend class="eraser" size="var(--eraser)" data-eraser />
+      </div>
+    </section>
+
+    <section class="proof" id="proof" data-proof>
+      <h2 class="scene-title">You said it. He did it.</h2>
+      <div class="pair">
+        <div class="picture" data-place={proofs[0]?.place} data-proof-picture>
+          <canvas class="water" aria-hidden="true" data-landscape></canvas>
+          {
+            proofs.map(({ said, reply }, index) => (
+              <div class:list={["exchange", { "is-on": index === 0 }]} data-exchange>
+                <p class="mine">{said}</p>
+                <p class="said">{reply}</p>
+              </div>
+            ))
+          }
+        </div>
+        <div class="rows">
+          {
+            proofs.map(({ said, got, figure, tag }, index) => (
+              <button type="button" class:list={["row", { "is-on": index === 0 }]} aria-pressed={index === 0 ? "true" : "false"} data-row>
+                <i class="progress" aria-hidden="true" />
+                <span class="told"><small>You said: “{said}”</small><b>{got}</b></span>
+                <span class="amount"><span class="figure">{figure}</span><span class="tag">{tag}</span></span>
+              </button>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="thursday" id="thursday" style={`--count: ${notices.length}`} data-thursday>
+      <div class="pin">
+        <div class="picture" data-place="river" data-sky><canvas class="water" aria-hidden="true" data-landscape></canvas></div>
+        <div class="hour">
+          <h2 class="scene-heading">Then he starts to write first.</h2>
+          <p class="figure" aria-hidden="true" data-hour>6:40</p>
+        </div>
+        <ol class="notices">
+          {notices.map(({ time, text }) => <li data-notice><Friend size="44px" /><div><p class="who"><b>Billy</b><time>{time}</time></p><p>{text}</p></div></li>)}
+        </ol>
+      </div>
+    </section>
+
+    <section class="yes" data-yes>
+      <Friend size="clamp(96px, 10vw, 148px)" data-nodder />
+      <h2 class="scene-title">Nothing leaves without your yes.</h2>
+      <p class="scene-text">He pays, sends and signs only after you agree. Every step is on a receipt, and what can be undone has an Undo.</p>
+      <button class="pill-button" type="button" data-agree>Yes</button>
+    </section>
+  </main>
+
+  <Closing word="Good night." title="Start with the thing you keep putting off." text="Say hello, connect your calendar and your email, and go to bed. He writes first in the morning.">
+    <DayReceipt entries={receiptOfTheDay} />
+  </Closing>
+
+  <script>
+    import "../../concepts/quiet";
+  </script>
+</Concept>
+
+<style>
+  main {
+    --gap: clamp(90px, 13vw, 190px);
+    --frame: min(1240px, 100% - 2 * var(--page-gutter));
+    padding-block-end: calc(var(--gap) + var(--night-rise));
+    background: var(--color-surface);
+  }
+
+  .scene-title {
+    font-size: clamp(44px, min(6.4vw, 11vh), 96px);
+    line-height: 0.98;
+  }
+
+  .picture {
+    position: relative;
+    overflow: clip;
+    border-radius: clamp(24px, 2.8vw, 40px);
+    isolation: isolate;
+  }
+
+  .open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    align-items: end;
+    gap: clamp(28px, 4vw, 72px);
+    inline-size: var(--frame);
+    block-size: clamp(600px, 100svh, 940px);
+    margin-inline: auto;
+    padding-block: calc(var(--header-height) + clamp(56px, 9svh, 96px)) clamp(20px, 4svh, 40px);
+  }
+
+  .say {
+    display: grid;
+    grid-template-rows: auto auto auto 1fr;
+    justify-items: start;
+    gap: var(--space-5);
+    block-size: 100%;
+  }
+
+  .say .scene-text {
+    max-inline-size: 34ch;
+  }
+
+  .notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-self: end;
+    max-inline-size: 460px;
+  }
+
+  .notes button {
+    min-block-size: var(--size-touch);
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 3px 3px 14px 3px;
+    background: var(--color-dawn);
+    color: var(--color-ink);
+    font: 400 18px / 1.2 var(--font-display);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-standard) var(--easing-standard),
+      color var(--duration-standard) var(--easing-standard),
+      rotate var(--duration-standard) var(--easing-standard);
+  }
+
+  .notes button:nth-child(2) {
+    background: var(--color-sky);
+  }
+
+  .notes button:nth-child(3) {
+    background: var(--color-plate);
+  }
+
+  .notes button:nth-child(4) {
+    background: var(--color-dusk);
+  }
+
+  .notes button:hover {
+    rotate: -1.5deg;
+  }
+
+  .notes button[aria-pressed="true"] {
+    background: var(--color-forest);
+    color: var(--color-on-forest);
+  }
+
+  .show {
+    position: relative;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  .show .picture {
+    block-size: 100%;
+    display: grid;
+    justify-items: center;
+  }
+
+  .show :global(.phone) {
+    --pw: clamp(250px, min(26vw, 42svh), 372px);
+    --phone-scale: calc(var(--pw) / 381px);
+    margin-block-start: clamp(34px, 6svh, 64px);
+  }
+
+  .show :global(.host) {
+    position: absolute;
+    inset: auto 7% calc(100% - 14px) auto;
+    z-index: 1;
+  }
+
+  .never,
+  .proof {
+    inline-size: var(--frame);
+    margin-inline: auto;
+    padding-block-start: var(--gap);
+  }
+
+  .never {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: clamp(28px, 4vw, 72px);
+  }
+
+  .never h2 {
+    position: sticky;
+    inset-block-start: 16svh;
+    align-self: start;
+    max-inline-size: 8ch;
+  }
+
+  .lines {
+    --eraser: clamp(52px, 5.4vw, 78px);
+    position: relative;
+  }
+
+  .lines ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lines li {
+    padding-block: clamp(10px, 1.5vw, 20px);
+    color: color-mix(in srgb, var(--color-forest-ink) calc(100% - 42% * var(--struck, 1)), var(--color-surface));
+    font: 500 clamp(26px, 3.2vw, 48px) / 1.12 var(--font-display);
+    letter-spacing: -0.028em;
+  }
+
+  .lines span {
+    background: linear-gradient(var(--color-forest), var(--color-forest)) 0 58% / calc(100% * var(--struck, 1)) 3px no-repeat;
+    box-decoration-break: clone;
+  }
+
+  .lines :global(.eraser) {
+    position: absolute;
+    inset: 0 auto auto 0;
+    opacity: 0;
+  }
+
+  .proof {
+    display: grid;
+    gap: clamp(32px, 4.5vw, 64px);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    gap: clamp(28px, 4.5vw, 72px);
+  }
+
+  .pair .picture {
+    min-block-size: clamp(440px, 64svh, 620px);
+  }
+
+  .exchange {
+    position: absolute;
+    inset: auto clamp(16px, 2vw, 28px) clamp(16px, 2vw, 28px);
+    display: grid;
+    gap: 10px;
+    opacity: 0;
+    translate: 0 14px;
+    transition:
+      opacity 260ms,
+      translate 260ms;
+  }
+
+  .exchange.is-on {
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity 600ms 700ms,
+      translate 700ms 700ms var(--easing-standard);
+  }
+
+  .exchange .mine {
+    justify-self: end;
+  }
+
+  .rows {
+    display: grid;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-5);
+    padding: 26px 0;
+    border: 0;
+    border-block-start: 1px solid var(--color-line-strong);
+    background: none;
+    color: var(--color-forest-ink);
+    text-align: start;
+    cursor: pointer;
+    opacity: 0.66;
+    transition: opacity 500ms;
+  }
+
+  .row.is-on,
+  .row:hover {
+    opacity: 1;
+  }
+
+  .progress {
+    position: absolute;
+    inset: -2px 0 auto;
+    block-size: 3px;
+    background: var(--color-forest);
+    scale: var(--progress, 0) 1;
+    transform-origin: left;
+  }
+
+  .told {
+    display: grid;
+    gap: 8px;
+  }
+
+  .told small {
+    color: var(--color-ink-muted);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .told b {
+    font: 500 clamp(22px, 2vw, 29px) / 1.14 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .amount {
+    display: grid;
+    justify-items: end;
+  }
+
+  .amount .figure {
+    font-size: clamp(42px, 5vw, 76px);
+  }
+
+  .tag {
+    margin-block-start: -4px;
+    padding: 7px 13px;
+    border-radius: 50% / 46%;
+    background: var(--color-dawn-low);
+    color: var(--color-ink);
+    font-size: 13px;
+    rotate: -4deg;
+  }
+
+  .row:nth-child(2) .tag {
+    background: var(--color-sky-low);
+    rotate: 3deg;
+  }
+
+  .row:nth-child(3) .tag {
+    background: var(--color-dusk);
+  }
+
+  .thursday {
+    block-size: calc((var(--count) * 0.7 + 1.1) * 100svh);
+    margin-block-start: var(--gap);
+  }
+
+  .pin {
+    position: sticky;
+    inset-block-start: 0;
+    display: grid;
+    justify-items: center;
+    align-content: space-between;
+    block-size: 100svh;
+    padding-block: clamp(100px, 14svh, 140px) clamp(40px, 7svh, 80px);
+    overflow: clip;
+  }
+
+  .pin .picture {
+    position: absolute;
+    inset: var(--inset, 0px);
+    border-radius: calc(var(--inset, 0px) * 2);
+  }
+
+  .hour {
+    position: relative;
+    color: var(--ink, var(--color-forest-ink));
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .hour::before {
+    position: absolute;
+    inset: -50% -30%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--color-surface) 66%, transparent), transparent);
+    opacity: calc(1 - var(--night, 0));
+    content: "";
+  }
+
+  .hour > * {
+    position: relative;
+  }
+
+  .hour h2 {
+    color: inherit;
+    font-size: clamp(24px, 2.4vw, 34px);
+  }
+
+  .hour .figure {
+    color: inherit;
+    font-size: clamp(88px, min(15vw, 24svh), 220px);
+    letter-spacing: -0.05em;
+  }
+
+  .notices {
+    display: grid;
+    align-items: end;
+    inline-size: min(540px, 100% - 2 * var(--page-gutter));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notices li {
+    display: grid;
+    grid-area: 1 / 1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px 16px 14px;
+    border-radius: 26px;
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-float);
+    color: var(--color-ink);
+    font-size: 17px;
+    line-height: 1.4;
+    transform-origin: 50% 100%;
+  }
+
+  .who {
+    display: flex;
+    justify-content: space-between;
+    font-size: 15px;
+  }
+
+  .who time {
+    color: var(--color-ink-muted);
+    font-size: 14px;
+  }
+
+  .yes {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-5);
+    inline-size: var(--frame);
+    margin-inline: auto;
+    padding-block-start: var(--gap);
+    text-align: center;
+  }
+
+  .yes h2 {
+    max-inline-size: 13ch;
+  }
+
+  .yes .pill-button {
+    min-inline-size: 148px;
+    min-block-size: 56px;
+    font-size: 18px;
+  }
+
+  @media (max-width: 860px) {
+    .open,
+    .never,
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .open {
+      block-size: auto;
+      padding-block-start: calc(var(--header-height) + 30px);
+    }
+
+    .say {
+      justify-items: center;
+      gap: var(--space-4);
+      text-align: center;
+    }
+
+    .notes {
+      justify-content: center;
+      gap: 8px;
+      margin-block-start: 4px;
+    }
+
+    .notes button {
+      padding-inline: 12px;
+      font-size: 16px;
+    }
+
+    .show {
+      block-size: 560px;
+      margin-block-start: 66px;
+    }
+
+    .never h2 {
+      position: static;
+    }
+
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .amount {
+      justify-items: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thursday {
+      block-size: auto;
+    }
+
+    .pin {
+      position: relative;
+      gap: var(--space-6);
+      block-size: auto;
+    }
+
+    .notices {
+      gap: 14px;
+    }
+
+    .notices li {
+      grid-area: auto;
+    }
+  }
+</style>

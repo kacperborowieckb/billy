@@ -1,0 +1,341 @@
+.thing {
+  inline-size: min(440px, 100%);
+  padding: 24px 26px;
+  border-radius: 20px;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: start;
+  justify-self: center;
+}
+
+.thing p {
+  text-wrap: pretty;
+}
+
+.thing ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thing-label {
+  color: var(--color-ink-muted);
+  font-size: 15px;
+}
+
+.thing .huge {
+  margin-block: 8px 6px;
+  color: var(--color-forest);
+  font-size: clamp(60px, 7vw, 92px);
+}
+
+.result .huge {
+  font-size: 68px;
+}
+
+.thing .fine {
+  color: var(--color-ink-muted);
+  font-size: 14px;
+}
+
+.thing.slip {
+  --bite: 12px;
+  inline-size: min(330px, 100%);
+  padding-block-end: 34px;
+  border-radius: 6px 6px 0 0;
+  box-shadow: none;
+  mask: conic-gradient(
+      from -45deg at bottom,
+      transparent,
+      var(--color-ink) 1deg 89deg,
+      transparent 90deg
+    )
+    50% 100% / calc(2 * var(--bite)) 100% repeat-x;
+}
+
+.slip ul {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1.5px dashed var(--color-line-strong);
+  color: var(--color-ink-muted);
+  font-size: 15px;
+}
+
+.thing.ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  inline-size: min(540px, 100%);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (min-width: 900px) {
+  .result .ticket {
+    margin-inline: -40px;
+    inline-size: 540px;
+  }
+}
+
+.ticket > div {
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+}
+
+.ticket .stub {
+  border-inline-start: 2px dashed var(--color-line-strong);
+  background: var(--color-forest);
+  color: var(--color-on-forest);
+}
+
+.stub .figure {
+  font-size: 30px;
+}
+
+.stub .fine {
+  margin-block: 8px 12px;
+  color: inherit;
+}
+
+.stub b {
+  font-size: 14px;
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+  color: var(--color-forest-ink);
+  font-size: clamp(38px, 4vw, 52px);
+}
+
+.route i {
+  flex: 1;
+  border-block-start: 2px dotted var(--color-forest);
+}
+
+.thing.sign {
+  inline-size: min(350px, 100%);
+  padding-block: 30px;
+  border: 1px solid var(--color-honey-line);
+  border-radius: 8px;
+  outline: 1px solid var(--color-honey-line);
+  outline-offset: -8px;
+  background: var(--color-honey);
+  color: var(--color-on-honey);
+  text-align: center;
+}
+
+.sign .figure {
+  font-size: 48px;
+}
+
+.sign .when {
+  margin-block: 6px 12px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-block: 10px;
+  font-size: 15px;
+}
+
+.bar-row i {
+  inline-size: var(--share);
+  block-size: 34px;
+  border-radius: 6px;
+  background: var(--color-line-strong);
+}
+
+.bar-row .figure {
+  font-size: 30px;
+}
+
+.bar-row.is-new i {
+  background: var(--color-forest);
+}
+
+.bar-row.is-new .figure {
+  color: var(--color-forest);
+}
+
+.list .figure,
+.plan > .figure,
+.form > .figure,
+.week > .figure,
+.card-b .figure {
+  margin-block-end: 10px;
+  font-size: 30px;
+}
+
+.list li {
+  display: grid;
+  padding: 10px 0 10px 34px;
+  border-block-start: 1px solid var(--color-line);
+  background: radial-gradient(
+      circle at 10px 50%,
+      var(--color-forest) 5px,
+      var(--color-forest-soft) 5.5px 10px,
+      transparent 10.5px
+    )
+    no-repeat;
+}
+
+.list li span {
+  color: var(--color-ink-muted);
+  font-size: 15px;
+}
+
+.weeks {
+  display: flex;
+  align-items: end;
+  gap: 7px;
+  block-size: 112px;
+  margin-block: 4px 12px;
+}
+
+.weeks i {
+  flex: 1;
+  block-size: var(--share);
+  border-radius: 7px;
+  background: var(--color-forest);
+  color: var(--color-on-forest);
+  font-size: 14px;
+  font-style: normal;
+  line-height: 28px;
+  text-align: center;
+}
+
+.bank li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--color-line);
+}
+
+.thing.bank,
+.thing.form,
+.thing.week {
+  inline-size: min(500px, 100%);
+  padding: clamp(22px, 3vw, 36px);
+  border-radius: var(--radius-scene);
+}
+
+.form dl {
+  margin: 0 0 18px;
+}
+
+.form dl div {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 10px;
+  padding-block: 11px;
+  border-block-start: 1px solid var(--color-line);
+}
+
+.form dt {
+  color: var(--color-ink-muted);
+}
+
+.form dd {
+  margin: 0;
+}
+
+.sign[data-sign] {
+  position: relative;
+  display: grid;
+  align-items: end;
+  inline-size: 100%;
+  block-size: 92px;
+  padding: 0 14px 12px;
+  border: 0;
+  border-block-end: 2px solid var(--color-forest);
+  border-radius: 10px 10px 0 0;
+  background: var(--color-forest-soft);
+  color: var(--color-forest);
+  font: 600 15px / 1 var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+
+.sign svg {
+  position: absolute;
+  inset: 8px auto auto 12px;
+  block-size: 62px;
+  fill: none;
+  stroke: var(--color-forest-ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sign path {
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: 1.05;
+  transition: stroke-dashoffset 1400ms var(--easing-float);
+}
+
+.sign.is-signed path {
+  stroke-dashoffset: 0;
+}
+
+.sign.is-signed span {
+  justify-self: end;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign path {
+    transition: none;
+  }
+}
+
+.thing.card-a,
+.thing.card-b {
+  inline-size: min(390px, 92%);
+  font-size: 18px;
+}
+
+.card-a {
+  justify-self: start;
+  rotate: -2deg;
+}
+
+.card-a .mine {
+  margin: 14px 0 0 auto;
+}
+
+.card-b {
+  justify-self: end;
+  margin-block-start: -12px;
+  padding-block: 34px;
+  rotate: 2.5deg;
+  background: var(--color-dawn);
+}
+
+.card-b .figure {
+  font-size: 44px;
+}
+
+@media (max-width: 480px) {
+  .thing {
+    padding: 18px 20px;
+    font-size: 15px;
+  }
+
+  .ticket > div {
+    padding: 16px;
+  }
+}

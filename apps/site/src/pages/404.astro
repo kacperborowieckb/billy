@@ -1,12 +1,13 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
 import Header from "../components/header.astro";
+import { navLinks } from "../components/nav-links";
 import Base from "../layouts/base.astro";
 ---
 
-<Base title="Not found — Billy" description="This page does not exist.">
+<Base title="Not found - Billy" description="This page does not exist.">
   <div class="sky">
-    <Header />
+    <Header links={navLinks} hasMenu />
     <main id="main" class="wrap lost">
       <h1 class="display-section">Billy looked everywhere.</h1>
       <p class="lede">This page does not exist. The home page does.</p>

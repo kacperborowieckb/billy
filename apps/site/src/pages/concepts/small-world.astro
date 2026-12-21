@@ -1,0 +1,234 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+import Phone from "../../components/phone.astro";
+import Closing from "../../concepts/closing.astro";
+import Concept from "../../concepts/concept.astro";
+import Friend from "../../world/friend.astro";
+import Promises from "../../concepts/promises.astro";
+import { talks } from "../../concepts/talks";
+import "../../world/places.css";
+---
+
+<Concept title="Your small world, looked after" description="Billy is a personal assistant in one chat. He looks after your mornings, your money, your people and your plans." links={[]}>
+  <main>
+    <section class="open" data-open>
+      <div class="say">
+        <h1 class="scene-title">Your small world, looked after.</h1>
+        <p class="scene-text">One chat. Billy does the rest, and asks for your yes.</p>
+        <a class={buttonVariants({ size: "lg", className: "go" })} href="#get">Get Billy</a>
+      </div>
+      <div class="scene">
+        <div class="globe" data-globe>
+          <div class="source" data-place="river" data-source><canvas class="water" aria-hidden="true" data-landscape></canvas></div>
+          <canvas class="ball" aria-hidden="true" data-ball></canvas>
+          <Friend class="keeper" size="clamp(70px, 10.5svh, 108px)" data-keeper />
+        </div>
+        <Phone />
+      </div>
+      <div class="pick-side">
+        <div class="picks" role="group" aria-label="Choose a part of your world">
+          {talks.map(({ label }, index) => <button type="button" aria-pressed={index === 0 ? "true" : "false"} data-pick>{label}</button>)}
+        </div>
+        <div class="told" aria-live="polite">
+          {talks.map(({ line }, index) => <p class:list={["tell", { "is-on": index === 0 }]} data-tell>{line}</p>)}
+        </div>
+      </div>
+    </section>
+    <Promises />
+    <Closing word="Good night." title="He keeps watch." text="Open source, and yours. Run him on your own server, or let us do it." />
+  </main>
+
+  <script>
+    import "../../concepts/small-world";
+  </script>
+</Concept>
+
+<style>
+  main {
+    background: var(--color-surface);
+  }
+
+  .open {
+    --ball: min(80svh, 47vw, 780px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(20px, 3.4vw, 56px);
+    block-size: max(100svh, 620px);
+    padding: calc(var(--header-height) + 20px) clamp(20px, 4vw, 64px) 20px;
+    overflow: clip;
+  }
+
+  .say {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+  }
+
+  .scene-title {
+    font-size: clamp(38px, 4.5vw, 76px);
+    line-height: 0.99;
+  }
+
+  .scene {
+    display: grid;
+    place-items: center;
+  }
+
+  .scene > :global(*) {
+    grid-area: 1 / 1;
+  }
+
+  .scene :global(.phone) {
+    --pw: calc(var(--ball) * 0.395);
+    --phone-scale: calc(var(--pw) / 381px);
+    z-index: 1;
+  }
+
+  .globe {
+    position: relative;
+    inline-size: var(--ball);
+    aspect-ratio: 1;
+  }
+
+  .globe::after {
+    position: absolute;
+    inset: auto 14% -3%;
+    z-index: -1;
+    block-size: 8%;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-forest-ink) 30%, transparent);
+    filter: blur(20px);
+    content: "";
+  }
+
+  .source {
+    position: absolute;
+    inset: 0 -32%;
+    visibility: hidden;
+  }
+
+  .globe:not(.is-round) .source {
+    inset: 0;
+    overflow: clip;
+    border-radius: 50%;
+    visibility: visible;
+  }
+
+  .ball {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .globe :global(.keeper) {
+    position: absolute;
+    inset: auto auto calc(100% - 1.8svh) 50%;
+    translate: -50% 0;
+    transform-origin: 50% calc(var(--ball) / 2 + 100%);
+    rotate: var(--walk, 30deg);
+  }
+
+  .pick-side {
+    display: grid;
+    gap: 22px;
+    justify-self: end;
+    inline-size: min(250px, 100%);
+  }
+
+  .picks {
+    display: grid;
+    justify-items: start;
+  }
+
+  .picks button {
+    min-block-size: var(--size-touch);
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: color-mix(in srgb, var(--color-forest-ink) 58%, var(--color-surface));
+    font: 500 clamp(28px, 2.7vw, 42px) / 1.1 var(--font-display);
+    letter-spacing: -0.028em;
+    cursor: pointer;
+    transition: color 400ms var(--easing-standard);
+  }
+
+  .picks button:hover,
+  .picks button[aria-pressed="true"] {
+    color: var(--color-forest-ink);
+  }
+
+  .told {
+    display: grid;
+  }
+
+  .tell {
+    grid-area: 1 / 1;
+    color: var(--color-forest-ink);
+    font-size: 17px;
+    line-height: 1.45;
+    opacity: 0;
+    transition: opacity 220ms;
+  }
+
+  .tell.is-on {
+    opacity: 1;
+    transition: opacity 700ms 320ms;
+  }
+
+  @media (max-width: 860px) {
+    .open {
+      --ball: min(94vw, 54svh);
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      block-size: max(100svh, 700px);
+      padding: calc(var(--header-height) + 10px) 16px 20px;
+    }
+
+    .say,
+    .pick-side {
+      justify-items: center;
+      justify-self: center;
+      inline-size: 100%;
+      text-align: center;
+    }
+
+    .say > :global(.go),
+    .say .scene-text {
+      display: none;
+    }
+
+    .scene-title {
+      font-size: clamp(36px, 10.4vw, 56px);
+    }
+
+    .scene {
+      margin-block-start: 5svh;
+    }
+
+    .scene :global(.phone) {
+      --pw: calc(var(--ball) * 0.5);
+    }
+
+    .pick-side {
+      gap: 4px;
+    }
+
+    .picks {
+      display: flex;
+      gap: 20px;
+    }
+
+    .picks button {
+      font-size: 23px;
+    }
+
+    .tell {
+      min-block-size: 3em;
+      font-size: 15.5px;
+    }
+  }
+</style>

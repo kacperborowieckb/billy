@@ -20,7 +20,7 @@ export const paintings = {
   night: {
     name: "night",
     focus: [0.75, 1],
-    narrowFocus: [0.92, 1],
+    narrowFocus: [0.84, 1],
     chimney: [0.9, 0.719],
   },
 } as const satisfies Record<string, Painting>;

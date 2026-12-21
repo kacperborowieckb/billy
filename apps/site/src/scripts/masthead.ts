@@ -1,7 +1,7 @@
 import { createSegments } from "./segments";
 
 const middleOfTheScreen = "-45% 0px -55% 0px";
-const behindTheBar = "-40px 0px -100% 0px";
+const behindTheBar = "0px 0px -99% 0px";
 
 const followSections = (links: readonly HTMLAnchorElement[]) => {
   const list = links[0]?.parentElement;
@@ -57,8 +57,11 @@ export const startMasthead = () => {
   const night = document.querySelector<HTMLElement>("[data-night]");
   if (night) {
     new IntersectionObserver(
-      ([entry]) =>
-        masthead.classList.toggle("is-night", Boolean(entry?.isIntersecting)),
+      ([entry]) => {
+        const isBehind = Boolean(entry?.isIntersecting);
+        masthead.classList.toggle("is-night", isBehind);
+        masthead.classList.toggle("is-covering", isBehind);
+      },
       { rootMargin: behindTheBar }
     ).observe(night);
   }

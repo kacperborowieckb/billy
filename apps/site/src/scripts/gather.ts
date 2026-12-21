@@ -98,12 +98,12 @@ export const startGather = () => {
 
     const measure = () => {
       const home = frame.getBoundingClientRect();
-      const mouthX = billy.offsetLeft + billy.offsetWidth * 0.6;
-      const mouthY = billy.offsetTop + billy.offsetHeight * 0.5;
+      const catchX = billy.offsetLeft + billy.offsetWidth * 0.6;
+      const catchY = billy.offsetTop + billy.offsetHeight * 0.5;
       for (const scrap of scraps) {
         const { element } = scrap;
-        scrap.awayX = mouthX - element.offsetLeft - element.offsetWidth / 2;
-        scrap.awayY = mouthY - element.offsetTop - element.offsetHeight / 2;
+        scrap.awayX = catchX - element.offsetLeft - element.offsetWidth / 2;
+        scrap.awayY = catchY - element.offsetTop - element.offsetHeight / 2;
       }
       if (home.width) {
         render();

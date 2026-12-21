@@ -1,0 +1,92 @@
+---
+const parts = [
+  { lead: "Say it", last: "once.", art: "phone", width: 134, height: 244, tall: 1.2, tilt: -5 },
+  { lead: "Billy does the dull", last: "parts,", art: "shops", width: 1054, height: 554, tall: 1.05, tilt: 3 },
+  { lead: "and your Sunday stays", last: "free.", art: "oak", width: 651, height: 670, tall: 1.3, tilt: 4 },
+] as const;
+---
+
+<h2 class="sentence" id="abilities-title">
+  {
+    parts.map(({ lead, last, art, width, height, tall, tilt }) => (
+      <>
+        {lead.split(" ").map((word) => <><span class="word" data-word>{word}</span>{" "}</>)}
+        <span class="pair"><span class="word" data-word>{last}</span><img class="cut" src={`/cutouts/${art}.webp`} width={width} height={height} alt="" style={`--tall: ${tall}em; --tilt: ${tilt}deg`} data-word /></span>{" "}
+      </>
+    ))
+  }
+</h2>
+
+<script>
+  import { findAll, onScroll, unit } from "./scenes";
+
+  const words = findAll("[data-word]");
+  onScroll(() => {
+    const line = window.innerHeight * 0.78;
+    const places = words.map((word) => {
+      const { top, left } = word.getBoundingClientRect();
+      return { top, left };
+    });
+    for (const [index, word] of words.entries()) {
+      const { top = 0, left = 0 } = places[index] ?? {};
+      const late = (left / window.innerWidth) * window.innerHeight * 0.1;
+      word.classList.toggle("is-said", unit((line - top - late) / 60) > 0.5);
+    }
+  });
+</script>
+
+<style>
+  .sentence {
+    max-inline-size: 23ch;
+    margin-inline: auto;
+    font: 400 clamp(29px, 3.7vw, 54px) / 1.36 var(--font-display);
+    letter-spacing: -0.03em;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .pair {
+    white-space: nowrap;
+  }
+
+  .word {
+    opacity: 0.16;
+    transition: opacity var(--duration-greet) var(--easing-standard);
+  }
+
+  .word.is-said {
+    opacity: 1;
+  }
+
+  .cut {
+    display: inline-block;
+    inline-size: auto;
+    block-size: var(--tall);
+    margin: -0.3em 0.08em -0.3em 0.2em;
+    vertical-align: -0.24em;
+    rotate: calc(var(--tilt) - 24deg);
+    scale: 0.9;
+    opacity: 0;
+    filter: drop-shadow(0 0.06em 0.09em color-mix(in srgb, var(--color-ink) 60%, transparent));
+    transform-origin: 50% 90%;
+    transition:
+      scale var(--duration-word) var(--easing-receive),
+      rotate var(--duration-word) var(--easing-receive),
+      opacity var(--duration-greet) var(--easing-standard);
+  }
+
+  .cut.is-said {
+    rotate: var(--tilt);
+    scale: 1;
+    opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .cut.is-said:hover {
+      rotate: calc(var(--tilt) * -1.6);
+      scale: 1.12;
+      transition-duration: var(--duration-standard);
+      transition-timing-function: var(--easing-standard);
+    }
+  }
+</style>

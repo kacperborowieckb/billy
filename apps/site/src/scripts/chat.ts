@@ -48,7 +48,7 @@ const scrollUp = (moving: readonly HTMLElement[], tops: readonly number[]) => {
 };
 
 export const createChat = (thread: HTMLElement, avatar = true) => {
-  const screen = thread.closest(".phone-screen");
+  const screen = thread.closest(".phone-screen, [data-chat]");
   const composer = screen?.querySelector<HTMLElement>("[data-composer]");
   const field = screen?.querySelector<HTMLElement>("[data-field]");
   const send = screen?.querySelector<HTMLElement>("[data-send]");

@@ -1,0 +1,65 @@
+.note {
+  position: relative;
+  min-block-size: 96px;
+  padding: 22px;
+  border: 0;
+  border-radius: 4px 4px 20px 4px;
+  background: var(--color-dawn);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font: 500 23px / 1.14 var(--font-display);
+  letter-spacing: -0.01em;
+  text-align: start;
+  text-wrap: balance;
+  cursor: pointer;
+  rotate: var(--tilt, 0deg);
+  transition:
+    opacity var(--duration-standard) var(--easing-standard),
+    rotate var(--duration-standard) var(--easing-standard),
+    scale var(--duration-standard) var(--easing-standard);
+}
+
+.note:nth-child(3n + 2) {
+  background: var(--color-surface);
+}
+
+.note:nth-child(3n) {
+  background: var(--color-dusk);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .note:hover {
+    rotate: 0deg;
+    scale: 1.05;
+  }
+}
+
+.note:active {
+  scale: 0.97;
+  transition-duration: var(--duration-quick);
+}
+
+@media (max-width: 1180px) {
+  .note {
+    min-block-size: 80px;
+    padding: 16px;
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 340px) {
+  .slips .note {
+    padding: 8px 10px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 860px) {
+  .note {
+    min-block-size: 0;
+    padding: 12px;
+    border-radius: 4px 4px 14px 4px;
+    font-size: 17px;
+    rotate: 0deg;
+  }
+}

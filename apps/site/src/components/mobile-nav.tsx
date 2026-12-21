@@ -28,9 +28,9 @@ export const MobileNav = () => {
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="w-[min(320px,85vw)] gap-2 overflow-y-auto p-4"
+        className="w-[calc(min(320px,85vw)+var(--safe-gutter))] gap-2 overflow-y-auto pt-[calc(1rem+var(--safe-top))] pr-[calc(1rem+var(--safe-gutter))] pb-[calc(1rem+var(--safe-bottom))] pl-4"
       >
-        <SheetHeader className="p-2">
+        <SheetHeader className="px-3 py-2">
           <SheetTitle>Menu</SheetTitle>
           <SheetDescription className="sr-only">
             Pages on this site
@@ -53,7 +53,7 @@ export const MobileNav = () => {
         <Separator className="my-2" />
         <div className="flex flex-col gap-2">
           <Button asChild size="lg">
-            <a href="/#self-host" onClick={close}>
+            <a href="/#get" onClick={close}>
               Get Billy
             </a>
           </Button>

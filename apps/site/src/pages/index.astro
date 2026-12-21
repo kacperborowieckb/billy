@@ -1,27 +1,19 @@
 ---
-import Explorer from "../components/explorer.astro";
-import Faq from "../components/faq.astro";
-import Footer from "../components/footer.astro";
 import Header from "../components/header.astro";
-import Hero from "../components/hero.astro";
-import Keeps from "../components/keeps.astro";
-import SelfHost from "../components/self-host.astro";
-import Yes from "../components/yes.astro";
+import { navLinks } from "../components/nav-links";
 import Base from "../layouts/base.astro";
+import Journey from "../world/journey.astro";
 ---
 
 <Base
-  title="Billy — a personal agent you text"
-  description="Notes, reminders, and follow-ups in one chat. Billy remembers what you tell him, starts the conversation when he can help, and does the work."
+  title="Billy - Tell him. He’ll do it all."
+  description="Billy is a personal assistant in one chat. He writes first, does the errand, and asks only for your yes."
 >
-  <Header />
-  <main id="main">
-    <Hero />
-    <Keeps />
-    <Explorer />
-    <Yes />
-    <SelfHost />
-    <Faq />
-  </main>
-  <Footer />
+  <Fragment slot="head">
+    <link rel="preload" as="image" type="image/webp" href="/world-at-rest.webp" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/river.webp" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/webp" href="/world.webp" />
+  </Fragment>
+  <Header links={navLinks} hasMenu />
+  <Journey />
 </Base>

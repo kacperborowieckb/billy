@@ -1,0 +1,87 @@
+---
+interface Props {
+  entries: readonly (readonly [time: string, what: string, agreed?: string])[];
+}
+
+const { entries } = Astro.props;
+---
+
+<section id="receipt" class="day-receipt">
+  <div class="sum">
+    <h2 class="scene-heading">Billy did {entries.length} things.<br />You called your dad.</h2>
+    <p>Every day ends with a receipt. You can open each line, and what can be undone has an Undo.</p>
+  </div>
+  <ol>
+    {entries.map(([time, what, agreed]) => <li><time>{time}</time><span>{what}</span>{agreed && <small>{agreed}</small>}</li>)}
+  </ol>
+</section>
+
+<style>
+  .day-receipt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: var(--space-8);
+    padding-block: var(--space-8);
+  }
+
+  .sum {
+    position: sticky;
+    inset-block-start: 120px;
+    align-self: start;
+  }
+
+  h2 {
+    color: var(--color-on-night);
+  }
+
+  p {
+    max-inline-size: 36ch;
+    margin-block-start: var(--space-5);
+    color: var(--color-on-night-muted);
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+    align-items: baseline;
+    padding-block: 15px;
+    border-block-start: 1px solid color-mix(in srgb, var(--color-on-night) 15%, transparent);
+    font: 400 clamp(19px, 1.9vw, 24px) / 1.3 var(--font-display);
+  }
+
+  time {
+    color: var(--color-on-night-muted);
+    font: 400 15px / 1.9 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    color: var(--color-dawn-low);
+    font: 400 14px / 1.5 var(--font-sans);
+  }
+
+  @media (max-width: 760px) {
+    .day-receipt {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-6);
+    }
+
+    .sum {
+      position: static;
+    }
+
+    li {
+      grid-template-columns: 62px minmax(0, 1fr);
+    }
+
+    small {
+      grid-column: 2;
+    }
+  }
+</style>

@@ -1,0 +1,415 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+
+import { navLinks, sourceUrl } from "../components/nav-links";
+import { approvalStack } from "../scripts/markup";
+import Friend from "./friend.astro";
+import Questions from "./questions.astro";
+import Rip from "./rip.astro";
+import Sentence from "./sentence.astro";
+
+const promises = [
+  { title: "He shows his work", text: "Every errand leaves a receipt. Open it and see each step." },
+  { title: "Quiet when you want quiet", text: "Tell him “less of this”, and there is less of it." },
+  { title: "What he knows is yours", text: "Ask what he remembers. Tell him to forget it, and it is gone." },
+] as const;
+
+const columns = [
+  { title: "On this page", links: [...navLinks.slice(0, 2), { href: "/#yes", label: "Your yes" }, ...navLinks.slice(2)] },
+  {
+    title: "App",
+    links: [
+      { href: `${sourceUrl}/tree/main/apps/mobile`, label: "iPhone app" },
+      { href: `${sourceUrl}/tree/main/apps/agent`, label: "Billy himself" },
+    ],
+  },
+  {
+    title: "Run it",
+    links: [
+      { href: `${sourceUrl}#readme`, label: "Set Billy up" },
+      { href: sourceUrl, label: "GitHub" },
+      { href: `${sourceUrl}/commits/main`, label: "What is new" },
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      { href: `${sourceUrl}/issues`, label: "Report a problem" },
+      { href: `${sourceUrl}/blob/main/CONTRIBUTING.md`, label: "Contribute" },
+    ],
+  },
+] as const;
+---
+
+<div class="night landscape ending" data-night>
+  <canvas class="living" aria-hidden="true" data-landscape></canvas>
+
+  <section class="wrap part" id="abilities" aria-labelledby="abilities-title">
+    <Rip><Sentence /></Rip>
+  </section>
+
+  <section class="wrap part" id="yes" aria-labelledby="yes-title">
+    <div class="asked">
+      <header>
+        <h2 id="yes-title">Nothing happens without your yes.</h2>
+        <p>Anything with your money or your name waits for you. Changed your mind? Undo it.</p>
+      </header>
+      <div class="question" role="group" aria-label="Try it: approve or reject a payment" tabindex="-1" data-question>
+        <div class="paper-ask" set:html={approvalStack({ summary: "Pay €142.60 for the electricity. It is due tomorrow.", status: "Approved" }, "button")} />
+        <p class="his-word" aria-live="polite" data-his-word></p>
+      </div>
+    </div>
+    <ul class="promises-kept">
+      {
+        promises.map(({ title, text }) => (
+          <li>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <Questions />
+
+  <section class="wrap get" id="self-host" aria-labelledby="get-title">
+    <div class="last-word">
+      <p class="word" id="get" data-letters aria-label="Tell Billy.">{["Tell", "Billy."].map((part) => <span class="tumble" aria-hidden="true">{[...part].map((letter) => <span class="letter" data-letter>{letter}</span>)}</span>)}</p>
+      <Friend size="clamp(72px, 10vw, 108px)" asleep />
+    </div>
+    <div class="own">
+      <h2 id="get-title">Billy is free on your own account.</h2>
+      <p>He is open source. Host him yourself on Cloudflare, and everything he knows stays with you.</p>
+      <a class={buttonVariants({ size: "lg", className: "go light" })} href={sourceUrl}>Get Billy on GitHub<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
+    </div>
+  </section>
+
+  <footer class="wrap foot">
+    <div class="columns">
+      <div>
+        <a class="brand" href="/">Billy</a>
+        <p>A personal agent you text like a colleague.</p>
+      </div>
+      {
+        columns.map(({ title, links }) => (
+          <nav aria-label={title}>
+            <h3>{title}</h3>
+            <ul>
+              {links.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}
+            </ul>
+          </nav>
+        ))
+      }
+    </div>
+    <p class="legal"><span>© 2026 Billy, open source</span><span>The people, prices and times on this page are examples.</span></p>
+  </footer>
+</div>
+
+<script>
+  import { startQuestion } from "./question";
+
+  startQuestion();
+</script>
+
+<style>
+  .ending {
+    --border: color-mix(in srgb, var(--color-on-night) 18%, transparent);
+    position: relative;
+    z-index: 2;
+    margin-block-start: calc(-1 * var(--night-rise));
+    padding-block: calc(var(--space-8) + var(--night-rise)) calc(clamp(96px, 11vw, 170px) + var(--safe-bottom));
+    background: linear-gradient(var(--color-night) calc(100% - 110svh), var(--color-night-high));
+    color: var(--color-on-night);
+  }
+
+  .ending .wrap {
+    max-inline-size: calc(var(--column) + 2 * var(--page-gutter));
+  }
+
+  .ending::before,
+  .ending > .living {
+    inset: auto 0 0;
+    block-size: min(100%, 100svh);
+    mask-image: linear-gradient(transparent, var(--color-ink) 46%);
+    animation: none;
+    translate: none;
+  }
+
+  .ending::before {
+    --landscape: url("/night.webp");
+    --framing: 75% bottom;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .ending::after {
+      position: absolute;
+      inset: auto 0 0;
+      z-index: -1;
+      block-size: 72px;
+      background: linear-gradient(transparent, var(--color-night));
+      pointer-events: none;
+      content: "";
+    }
+  }
+
+  .ending:has(> :global(.is-live))::before {
+    display: none;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .part {
+    padding-block: clamp(56px, 8vw, 110px);
+  }
+
+  .part header {
+    display: grid;
+    gap: var(--space-4);
+    margin-block-end: clamp(36px, 4.5vw, 64px);
+  }
+
+  .part h2 {
+    max-inline-size: 15ch;
+    font: 400 clamp(38px, 5.2vw, 72px) / 1.02 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  .part header p {
+    max-inline-size: 50ch;
+    color: var(--color-on-night-muted);
+    font-size: 18px;
+  }
+
+  #abilities {
+    scroll-margin-block-start: 48px;
+    padding-block-start: 0;
+  }
+
+  .asked {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: center;
+    gap: var(--space-7);
+    margin-block-end: clamp(36px, 4.5vw, 64px);
+  }
+
+  .asked header {
+    margin: 0;
+  }
+
+  .question {
+    color: var(--color-ink);
+    outline: none;
+  }
+
+  .paper-ask {
+    font: var(--text-body);
+    zoom: 1.15;
+    rotate: -2deg;
+  }
+
+  .his-word {
+    inline-size: fit-content;
+    margin-block-start: var(--space-3);
+    padding: 10px 16px;
+    border-radius: 20px;
+    border-start-start-radius: var(--radius-tail);
+    background: var(--color-surface-raised);
+    font-size: 17px;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  .his-word:empty {
+    display: none;
+  }
+
+  .question :global(.chat-stack) {
+    align-items: stretch;
+    max-inline-size: none;
+  }
+
+  .question :global(.card-button) {
+    min-block-size: calc(var(--size-touch) / 1.15);
+    border: 0;
+    cursor: pointer;
+  }
+
+  .question :global(.card-button:active) {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .question :global(.card-button:hover) {
+      background: color-mix(in srgb, var(--color-forest) 16%, var(--color-forest-soft));
+    }
+
+    .question :global(.card-button.is-primary:hover) {
+      background: var(--color-forest-ink);
+    }
+  }
+
+  .promises-kept {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 56px);
+  }
+
+  .promises-kept li {
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--border);
+  }
+
+  .promises-kept h3 {
+    margin-block-end: var(--space-3);
+    font: 400 clamp(22px, 2.4vw, 26px) / 1.15 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .promises-kept p {
+    color: var(--color-on-night-muted);
+  }
+
+  .get {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    align-items: end;
+    gap: var(--space-5) var(--space-7);
+    padding-block: var(--space-7) var(--space-6);
+  }
+
+  .last-word {
+    display: flex;
+    align-items: end;
+    gap: clamp(8px, 1.5vw, 24px);
+  }
+
+  .word {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.24em;
+    scroll-margin-block-start: 22svh;
+    font: 400 clamp(60px, 11.2vw, 116px) / 0.98 var(--font-display);
+    letter-spacing: -0.04em;
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .tumble {
+    display: inline-flex;
+  }
+
+  .letter {
+    display: inline-block;
+    transform-origin: 50% 80%;
+  }
+
+  .get h2 {
+    font: 400 26px / 1.15 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .own p {
+    margin-block: var(--space-2) var(--space-4);
+    color: var(--color-on-night-muted);
+  }
+
+  .get :global(.light) {
+    background: var(--color-on-night);
+    color: var(--color-night);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: 3fr repeat(4, 2fr);
+    gap: var(--space-6) var(--space-5);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--border);
+  }
+
+  .brand {
+    color: var(--color-on-night);
+    font: 400 34px / 1 var(--font-display);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .columns p {
+    max-inline-size: 20ch;
+    margin-block-start: var(--space-3);
+    font: 400 20px / 1.35 var(--font-display);
+  }
+
+  .columns h3 {
+    margin-block-end: var(--space-3);
+    color: var(--color-on-night-muted);
+    font: 500 14px / 1 var(--font-sans);
+  }
+
+  .columns ul {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .columns ul a {
+    color: var(--color-on-night);
+    font-size: 15px;
+    text-decoration: none;
+  }
+
+  @media (pointer: coarse) {
+    .columns ul {
+      gap: 0;
+    }
+
+    .columns ul a {
+      display: block;
+      padding-block: 10px;
+    }
+  }
+
+  .columns ul a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    color: var(--color-on-night-muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 1023px) {
+    .columns {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .columns > div:first-child {
+      grid-column: span 2;
+    }
+  }
+
+  @media (max-width: 940px) {
+    .get {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .asked {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .promises-kept {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

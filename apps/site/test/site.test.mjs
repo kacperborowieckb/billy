@@ -6,6 +6,14 @@ import { test } from "node:test";
 const dist = new URL("../dist/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, dist), "utf-8");
 const pages = ["index.html", "404.html"];
+const concepts = [
+  "day-plus",
+  "popup-book",
+  "quiet",
+  "sentence",
+  "small-world",
+  "waterline",
+].map((name) => `concepts/${name}/index.html`);
 
 const walk = (url) =>
   readdirSync(url, { withFileTypes: true }).flatMap((entry) =>
@@ -22,7 +30,7 @@ const sourceFiles = walk(new URL("../src/", import.meta.url)).map(
 
 test("the build has exactly the expected pages", () => {
   const html = walk(dist).filter((path) => path.endsWith(".html"));
-  assert.deepEqual(html.toSorted(), pages.toSorted());
+  assert.deepEqual(html.toSorted(), [...pages, ...concepts].toSorted());
 });
 
 test("each page has one h1, a language, a title, and a description", () => {
@@ -95,12 +103,31 @@ test("in-page links and labels point at elements that exist", () => {
   }
 });
 
+test("the menu lists the sections in page order", () => {
+  const html = read("index.html");
+  const [menu] = html.match(/<nav aria-label="Main"[\s\S]*?<\/nav>/u);
+  const places = [...menu.matchAll(/href="\/#(?<id>[^"]+)"/gu)].map(
+    ({ groups }) => html.indexOf(`id="${groups.id}"`)
+  );
+  assert.ok(places.length > 1);
+  assert.deepEqual(
+    places,
+    places.toSorted((first, second) => first - second)
+  );
+});
+
 test("every custom property the CSS reads without a fallback is defined", () => {
   const css = walk(dist)
     .filter((path) => path.endsWith(".css"))
     .map((path) => read(path))
     .join("\n");
-  const html = pages.map(read).join("\n");
+  const html = [
+    ...pages,
+    ...concepts,
+    ...walk(dist).filter((path) => path.endsWith(".js")),
+  ]
+    .map(read)
+    .join("\n");
   const defined = new Set(
     [...`${css}\n${html}`.matchAll(/(?<name>--[\w-]+)\s*:/gu)].map(
       (match) => match.groups.name

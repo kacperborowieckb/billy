@@ -1,0 +1,21 @@
+---
+import Desk from "../../concepts/desk.astro";
+import Thursday from "../../concepts/thursday.astro";
+---
+
+<Thursday isAfterDesk>
+  <div class="first"><Desk /></div>
+
+  <script>
+    import { startDesk } from "../../concepts/desk";
+
+    startDesk();
+  </script>
+</Thursday>
+
+<style>
+  .first {
+    position: relative;
+    z-index: 1;
+  }
+</style>

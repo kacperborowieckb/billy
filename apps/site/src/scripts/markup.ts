@@ -53,16 +53,25 @@ const kindSymbols: Record<SetKind, SymbolName> = {
   sent: "paperplane",
 };
 
-const checkMark = (size = "") => symbol("check", `chat-check ${size}`);
+export const checkMark = (size = "") => symbol("check", `chat-check ${size}`);
 
 const button = (
   label: string,
-  { outcome = label, primary = false, mark = "", className = "card-button" }
+  {
+    outcome = label,
+    primary = false,
+    mark = "",
+    className = "card-button",
+    tag = "span",
+  }
 ) =>
-  `<span class="${className}${primary ? " is-primary" : ""}" data-press="${label}" data-outcome="${outcome}"${mark ? ` data-mark="${mark}"` : ""}>${label}</span>`;
+  `<${tag}${tag === "button" ? ' type="button"' : ""} class="${className}${primary ? " is-primary" : ""}" data-press="${label}" data-outcome="${outcome}"${mark ? ` data-mark="${mark}"` : ""}>${label}</${tag}>`;
 
-const actionsOf = (actions: readonly SetAction[], stacked = false) =>
-  `<div class="chat-actions${stacked ? " is-stacked" : ""}"><div>${actions.map((action) => button(action.label, action)).join("")}</div></div>`;
+const actionsOf = (
+  actions: readonly SetAction[],
+  { stacked = false, tag = "span" } = {}
+) =>
+  `<div class="chat-actions${stacked ? " is-stacked" : ""}"><div>${actions.map((action) => button(action.label, { ...action, tag })).join("")}</div></div>`;
 
 const setFooter = ({ kind, detail, canUndo }: SetItem) =>
   `<span class="chat-set"><span class="chat-set-status"><span class="chat-set-layer chat-set-detail">${symbol(kindSymbols[kind])}<span>${detail}</span></span><span class="chat-set-layer chat-set-result">${checkMark()}${symbol("undo")}<span data-result></span></span></span>${canUndo ? button("Undo", { outcome: "Undone", mark: "undone", className: "plain-button" }) : ""}</span>`;
@@ -76,10 +85,13 @@ export const stackOf = ({ text, item, rich }: Message, avatar = "") =>
 export const typingStack = (avatar = "") =>
   `<div class="chat-stack"><div class="chat-bubble-wrap">${avatar}<div class="chat-bubble is-typing"><i></i><i></i><i></i></div></div></div>`;
 
-export const approvalStack = ({ summary, status }: Approval) =>
-  `<div class="chat-stack" data-choice><div class="approval"><p class="approval-head">This waits for your Approval:</p><div class="approval-body"><p>${summary}</p><p class="approval-status" data-result>${status}</p></div>${actionsOf(
-    [{ label: "Approve", outcome: status, primary: true }, { label: "Reject" }],
-    true
+export const approvalStack = ({ summary, status }: Approval, tag = "span") =>
+  `<div class="chat-stack" data-choice><div class="approval"><p class="approval-head">This waits for your Approval:</p><div class="approval-body"><p>${summary}</p><p class="approval-status"><span data-result>${status}</span></p></div>${actionsOf(
+    [
+      { label: "Approve", outcome: status, primary: true },
+      { label: "Reject", outcome: "Rejected" },
+    ],
+    { stacked: true, tag }
   )}</div></div>`;
 
 export interface Loop {

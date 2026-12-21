@@ -168,6 +168,7 @@ export const createLandscape = async (
   let ripples: Ripple[] = [];
   let seconds = 0;
   let isRunning = false;
+  let route: readonly number[] = loaded.map((_, index) => index);
 
   const bind = (unit: number, texture: WebGLTexture) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -175,9 +176,9 @@ export const createLandscape = async (
   };
 
   const draw = () => {
-    const index = Math.min(Math.floor(position.get()), loaded.length - 1);
-    const current = loaded[index];
-    const next = loaded[index + 1] ?? current;
+    const index = Math.min(Math.floor(position.get()), route.length - 1);
+    const current = loaded[route[index] ?? 0];
+    const next = loaded[route[index + 1] ?? -1] ?? current;
     if (!(current && next)) {
       return;
     }
@@ -257,6 +258,10 @@ export const createLandscape = async (
     lanternGlow,
     ripple(x: number, y: number) {
       ripples = [...ripples, { x, y, born: seconds }].slice(-rippleSlots);
+    },
+    seconds: () => seconds,
+    setRoute(next: readonly number[]) {
+      route = next;
     },
     setRunning(shouldRun: boolean) {
       if (shouldRun === isRunning) {

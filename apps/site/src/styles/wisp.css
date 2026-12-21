@@ -318,3 +318,13 @@ footer .wisp {
 .wisp path {
   animation-fill-mode: backwards !important;
 }
+
+.wisp {
+  overflow: visible;
+}
+
+.w-dough {
+  fill: var(--color-plate);
+  stroke: var(--color-honey-line);
+  stroke-width: 2;
+}

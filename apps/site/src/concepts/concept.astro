@@ -1,0 +1,39 @@
+---
+import wispIcon from "../../art/wisp.svg?url";
+import Header from "../components/header.astro";
+import { wispGradients } from "../wisp";
+import "../styles/ui.css";
+import "../styles/site.css";
+import "../styles/chat.css";
+import "../styles/wisp.css";
+import "../styles/playful.css";
+import "../styles/motion.css";
+import "../world/type.css";
+
+interface Props {
+  title: string;
+  description: string;
+  links?: readonly { href: string; label: string }[];
+}
+
+const { title, description, links } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={wispIcon} />
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" set:html={wispGradients} />
+    {links && <Header links={links} getHref="#get" hasMenu={false} />}
+    <slot />
+  </body>
+</html>

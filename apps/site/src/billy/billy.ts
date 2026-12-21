@@ -5,7 +5,9 @@ import { springs } from "../scripts/springs";
 import { isReduced, whenActive } from "../scripts/watch";
 import { acts, airActs, idleActs, rest, starActs } from "./acts";
 import type { Act, Channel, Pose } from "./acts";
-import { eyeShape, floatingShape, mouthShape } from "./shapes";
+import { eyeShape, floatingShape } from "./shapes";
+import { anotherWork, moveOf } from "./works";
+import type { Move, Work } from "./works";
 
 const noticeDistance = 340;
 const gazeLimit = 5;
@@ -15,7 +17,7 @@ const raysSeconds = 0.6;
 const glintSeconds = 0.9;
 const glintEvery = 2.8;
 const channels = Object.keys(rest) as Channel[];
-const starPose: Pose = { star: 1, rightRaise: 1, smile: 0.7 };
+const starPose: Pose = { star: 1, rightRaise: 1 };
 const sleepPose: Pose = { asleep: 1, lean: 8, lift: 5, stretch: -0.04 };
 
 interface Point {
@@ -25,6 +27,7 @@ interface Point {
 
 export interface Billy {
   play: (act: keyof typeof acts) => void;
+  work: (isWorking: boolean) => void;
   holdStar: (held: boolean) => void;
   watch: (point?: Point) => void;
   glide: (pose: Pose) => void;
@@ -40,7 +43,6 @@ const partsOf = (host: HTMLElement) => {
   const part = (name: string) => host.querySelector<SVGElement>(`.w-${name}`);
   const body = part("billy");
   const eyes = part("eyes");
-  const mouth = part("mouth");
   const leftFin = part("left-fin");
   const rightFin = part("right-fin");
   const star = part("light");
@@ -49,7 +51,7 @@ const partsOf = (host: HTMLElement) => {
   const glint = part("glint");
   const twinkles = [...host.querySelectorAll<SVGElement>(".w-twinkle")];
   if (
-    !(body && eyes && mouth && leftFin && rightFin) ||
+    !(body && eyes && leftFin && rightFin) ||
     !(star && rays && glow && glint)
   ) {
     return;
@@ -62,11 +64,11 @@ const partsOf = (host: HTMLElement) => {
     place: path.getAttribute("transform") ?? "",
   }));
   return {
+    light: lightBefore(leftFin),
     body,
     cloth,
     eyes,
     eyeballs,
-    mouth,
     leftFin,
     rightFin,
     star,
@@ -94,56 +96,65 @@ const shineStar = ({ glow, glint, twinkles }: Parts, seconds: number) => {
   }
 };
 
+const lightBefore = (leftFin: SVGElement) => {
+  const light = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  leftFin.before(light);
+  return light;
+};
+
 const draw = (
   parts: Parts,
   pose: Record<Channel, number>,
-  moments: { seconds: number; blink: number; rays: number }
+  moments: { seconds: number; blink: number; rays: number; move: Move }
 ) => {
-  const { seconds } = moments;
+  const { seconds, move } = moments;
   const breath = Math.sin(seconds * (pose.asleep > 0.5 ? 1.5 : 2.1));
   const height = 1 + pose.stretch + breath * 0.012;
   const width = 1 - pose.stretch * 0.6 - breath * 0.008;
   parts.body.setAttribute(
     "transform",
-    `translate(66 0) scale(${pose.turn} 1) translate(-66 0) translate(0 ${pose.lift - breath * 1.2}) rotate(${pose.lean} 70 112) translate(66 112) scale(${width} ${height}) translate(-66 -112)`
+    `translate(66 0) scale(${pose.turn} 1) translate(-66 0) translate(0 ${pose.lift + move.lift - breath * 1.2}) rotate(${pose.lean + move.lean} 70 112) translate(66 112) scale(${width} ${height}) translate(-66 -112)`
   );
   if (pose.drift > 0) {
     for (const { path, shape } of parts.cloth) {
       path.setAttribute("d", floatingShape(shape, seconds, pose.drift));
     }
   }
-  const happiness = unit(pose.happy);
+  const happiness = unit(pose.happy + move.happy);
   const sleepiness = unit(pose.asleep);
   const lid = 1 - moments.blink * 0.92 * (1 - happiness) * (1 - sleepiness);
-  const eye = eyeShape(happiness, sleepiness);
-  for (const { path, place } of parts.eyeballs) {
-    path.setAttribute("transform", `${place} scale(1 ${lid})`);
+  const busy = unit(pose.busy);
+  const focus = unit(pose.focus);
+  const eye = eyeShape(happiness, sleepiness, focus);
+  for (const [index, { path, place }] of parts.eyeballs.entries()) {
+    const brow = (index === 0 ? 6 : -6) * focus;
+    path.setAttribute("transform", `${place} rotate(${brow}) scale(1 ${lid})`);
     path.setAttribute("d", eye);
   }
   parts.eyes.setAttribute(
     "transform",
-    `translate(${pose.lookX} ${pose.lookY - pose.smile})`
-  );
-  parts.mouth.setAttribute("d", mouthShape(unit(pose.smile)));
-  parts.mouth.setAttribute(
-    "transform",
-    `translate(${pose.lookX * 0.6} ${pose.lookY * 0.5})`
+    `translate(${pose.lookX + move.lookX} ${pose.lookY + move.lookY})`
   );
   parts.leftFin.setAttribute(
     "transform",
-    `translate(${pose.leftRaise * -29} ${pose.leftRaise * -26 + breath * 0.8}) rotate(${pose.leftRaise * 40 + pose.leftWave} 62 92)`
+    `translate(${pose.leftRaise * -29 + move.leftX} ${pose.leftRaise * -26 + breath * 0.8 + move.leftY}) rotate(${pose.leftRaise * 40 + pose.leftWave} 62 92)`
   );
+  const rightHand = `translate(${move.rightX} ${pose.rightRaise * -8 - breath * 0.8 + move.rightY})`;
+  parts.light.setAttribute("opacity", String(busy));
   parts.rightFin.setAttribute(
     "transform",
-    `translate(0 ${pose.rightRaise * -8 - breath * 0.8}) rotate(${pose.rightRaise * -36} 112 91)`
+    `${rightHand} rotate(${pose.rightRaise * -36} 112 91) translate(112 0) scale(${1 - pose.rightFront * 1.8} 1) translate(-112 0)`
   );
   shineStar(parts, seconds);
   const shine = 1 + Math.sin(seconds * 2.4) * 0.05;
   const star = unit(pose.star);
+  const front = unit(pose.starFront);
+  const starX = 133 - front * 49;
+  const starY = 37 - pose.starLift + front * 47;
   parts.star.setAttribute("opacity", String(Math.min(1, star * 2)));
   parts.star.setAttribute(
     "transform",
-    `translate(133 ${37 - pose.starLift}) rotate(${Math.sin(seconds * 1.3) * 9 + (1 - star) * -90 + pose.starLift * 5}) scale(${pose.star * 1.3 * shine}) translate(-134 -55)`
+    `translate(${starX} ${starY}) rotate(${Math.sin(seconds * 1.3) * 9 + (1 - star) * -90 + pose.starLift * 5}) scale(${pose.star * 1.3 * shine * move.star}) translate(-134 -55)`
   );
   parts.rays.setAttribute("opacity", String(moments.rays));
   parts.rays.setAttribute(
@@ -177,6 +188,9 @@ const createBilly = (host: HTMLElement): Billy | undefined => {
   let carried: Pose = {};
   let wasNear = false;
   let act: Act | undefined;
+  let work: Work | undefined;
+  let workBegan = 0;
+  let lastWork: Work | undefined;
   let actBegan = 0;
   let nextAct = seconds + between(3, 6);
   let turn = Math.floor(between(0, idleActs.length));
@@ -242,7 +256,7 @@ const createBilly = (host: HTMLElement): Billy | undefined => {
     }
     wasNear = isOver;
     if (isOver) {
-      return { asleep: 0, smile: 1, happy: 1 };
+      return { asleep: 0, happy: 1 };
     }
     const gaze = gazeAt(pointer, box);
     if (gaze.near === 0 || seconds - pointerSeen > attentionSeconds) {
@@ -252,13 +266,12 @@ const createBilly = (host: HTMLElement): Billy | undefined => {
     return {
       ...gaze.pose,
       asleep: 0,
-      smile: Math.max(0.35, gaze.near),
       happy: gaze.near > 0.82 ? 1 : 0,
     };
   };
 
   const decide = () => {
-    if (!(act || sleeps) && seconds > nextAct) {
+    if (!(act || sleeps || work) && seconds > nextAct) {
       const grounded = hasStar ? starActs : idleActs;
       const repertoire = carried.drift ? airActs : grounded;
       turn += 1;
@@ -267,7 +280,12 @@ const createBilly = (host: HTMLElement): Billy | undefined => {
     if (seconds > blinkBegan + blinkSeconds) {
       blinkBegan = seconds + (Math.random() < 0.2 ? 0.12 : between(2.2, 5.5));
     }
-    const target = { ...rest, ...moodOf(), ...attention(), ...actPose() };
+    const target = {
+      ...rest,
+      ...moodOf(),
+      ...(work ? { asleep: 0, happy: 0, ...work.pose, busy: 1 } : attention()),
+      ...actPose(),
+    };
     for (const channel of channels) {
       pose[channel].set(target[channel]);
     }
@@ -277,8 +295,11 @@ const createBilly = (host: HTMLElement): Billy | undefined => {
     const now = Object.fromEntries(
       channels.map((channel) => [channel, pose[channel].get()])
     ) as Record<Channel, number>;
+    const worked = seconds - workBegan;
+    lastWork?.paint?.(parts.light, worked);
     draw(parts, now, {
       seconds,
+      move: moveOf(lastWork, worked, unit(now.busy)),
       blink: pulse(seconds - blinkBegan, blinkSeconds),
       rays: pulse(seconds - raysBegan, raysSeconds),
     });
@@ -321,6 +342,16 @@ const createBilly = (host: HTMLElement): Billy | undefined => {
 
   return {
     play: (name) => begin(acts[name]),
+    work(isWorking) {
+      work = isWorking ? anotherWork(lastWork) : undefined;
+      act = undefined;
+      if (work) {
+        lastWork = work;
+        workBegan = seconds;
+        parts.light.innerHTML = work.light ?? "";
+      }
+      nextAct = seconds + between(3.5, 7);
+    },
     holdStar(held) {
       if (held === hasStar) {
         return;

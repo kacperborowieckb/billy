@@ -94,6 +94,7 @@ export const bringToLife = async (
   if (options.isNight) {
     followLantern(host, canvas, landscape);
   }
-  whenActive(host, (active) => landscape.setRunning(active));
+  whenActive(host);
+  whenActive(canvas, (active) => landscape.setRunning(active));
   return landscape;
 };
