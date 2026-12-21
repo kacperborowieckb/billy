@@ -2,15 +2,23 @@
 import { buttonVariants } from "@/components/ui/button";
 
 import { symbol } from "../scripts/symbols";
-import Ending from "./ending.astro";
 import { errands } from "./errands";
 import Friend from "./friend.astro";
-import { stepInViewports, stops } from "./story";
+import { stepInViewports } from "./story";
+import { stopsOf } from "./version";
+import type { Version } from "./version";
 import "./notes.css";
 import "./places.css";
 import "./progress.css";
 import "./things.css";
 import "./type.css";
+
+interface Props {
+  version: Version;
+}
+
+const { version } = Astro.props;
+const stops = stopsOf(version);
 ---
 
   <main class="journey" id="main" style={`--stops: ${stops.length}; --step: ${stepInViewports * 100}svh`} data-journey>
@@ -18,7 +26,7 @@ import "./type.css";
     <div class="edge top" aria-hidden="true" data-edge="top"></div>
     <div class="edge bottom" aria-hidden="true" data-edge="bottom"></div>
     <div class="stage" data-stage>
-      <div class="sky" data-place="river" data-sky><canvas class="water" aria-hidden="true" data-landscape></canvas></div>
+      <div class="sky" data-place="river" data-sky>{version.hasScenery && <canvas class="water" aria-hidden="true" data-landscape></canvas>}</div>
       <div class="ground-at-rest" aria-hidden="true"></div>
       <canvas class="ground" aria-hidden="true" data-ground></canvas>
 
@@ -31,7 +39,7 @@ import "./type.css";
         <div class="result" aria-hidden="true" data-working></div>
         <p class="cue">Hand me a note. I’ll do the rest.</p>
         <div class="slips" role="group" aria-label="Things on your mind">
-          {errands.map(({ id, ask }) => <button class="note slip-note" type="button" data-errand={id}>{ask}</button>)}
+          {errands.slice(0, version.notes).map(({ id, ask }) => <button class="note slip-note" type="button" data-errand={id}>{ask}</button>)}
         </div>
       </section>
 
@@ -39,12 +47,16 @@ import "./type.css";
 
       <div class="talk" aria-hidden="true" data-chat>
         <div class="chat-thread" data-thread></div>
-        <div class="phone-composer" data-composer>
-          <span class="glass glass-circle" set:html={symbol("paperclip")} />
-          <span class="glass phone-field"><span data-field>Message Billy</span></span>
-          <span class="glass glass-circle phone-mic" set:html={symbol("mic")} />
-          <span class="phone-send" data-send set:html={symbol("arrowUp")} />
-        </div>
+        {
+          version.hasComposer && (
+            <div class="phone-composer" data-composer>
+              <span class="glass glass-circle" set:html={symbol("paperclip")} />
+              <span class="glass phone-field"><span data-field>Message Billy</span></span>
+              <span class="glass glass-circle phone-mic" set:html={symbol("mic")} />
+              <span class="phone-send" data-send set:html={symbol("arrowUp")} />
+            </div>
+          )
+        }
       </div>
 
       {
@@ -67,8 +79,6 @@ import "./type.css";
       </section>
     </div>
   </main>
-
-  <Ending />
 
 <style>
   .journey {
@@ -178,7 +188,7 @@ import "./type.css";
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(transparent 70%, var(--color-night)),
+      linear-gradient(transparent 70%, var(--page)),
       radial-gradient(circle at 50% var(--world-y, 56svh), color-mix(in srgb, var(--color-sky) 34%, transparent), transparent min(62svh, 80vw));
     opacity: var(--whole, 0);
     pointer-events: none;
@@ -451,7 +461,7 @@ import "./type.css";
 
   .whole h2 {
     color: var(--color-on-night);
-    font-size: clamp(25px, min(3.6vw, 5.4svh), 50px);
+    font-size: clamp(24px, min(3.3vw, 4.9svh), 46px);
   }
 
   .whole p {

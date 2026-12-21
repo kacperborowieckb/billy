@@ -11,13 +11,15 @@ import "../styles/motion.css";
 interface Props {
   title: string;
   description: string;
+  version?: string;
+  tone?: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, version, tone } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-version={version} data-tone={tone}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

@@ -3,7 +3,10 @@ import type { Step } from "../scripts/markup";
 
 export type Sky = "river" | "lake" | "meadow" | "pines" | "night";
 
+export type StopId = "train" | "money" | "clinic" | "trip" | "wine" | "dad";
+
 export interface Stop {
+  id: StopId;
   title: string;
   line: string;
   clock: string;
@@ -22,6 +25,7 @@ const placeOnStrip = (slot: number, nudge = 0) =>
 
 export const stops: readonly Stop[] = [
   {
+    id: "train",
     title: "Billy writes first.",
     line: "Your train was cancelled at 6:31. At 6:34 it was no longer your problem.",
     clock: "6:40",
@@ -45,6 +49,7 @@ export const stops: readonly Stop[] = [
     ],
   },
   {
+    id: "money",
     title: "He finds your money.",
     line: "And he asks before he touches it. Always.",
     clock: "11:10",
@@ -72,6 +77,7 @@ export const stops: readonly Stop[] = [
     ],
   },
   {
+    id: "clinic",
     title: "He waits on hold.",
     line: "The clinic only takes calls. Billy calls, waits, and gets the time that fits you.",
     clock: "14:25",
@@ -97,6 +103,7 @@ export const stops: readonly Stop[] = [
     ],
   },
   {
+    id: "trip",
     title: "He makes it happen.",
     line: "From a wish to two tickets, before dinner.",
     clock: "16:30",
@@ -126,6 +133,7 @@ export const stops: readonly Stop[] = [
     ],
   },
   {
+    id: "wine",
     title: "You said it once, in March.",
     line: "He kept it until the evening when it mattered.",
     clock: "18:05",
@@ -154,6 +162,7 @@ export const stops: readonly Stop[] = [
     ],
   },
   {
+    id: "dad",
     title: "Some things are yours to do.",
     line: "He knows which ones, and he keeps the evening free for them.",
     clock: "21:00",

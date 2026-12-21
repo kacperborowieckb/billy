@@ -1,0 +1,49 @@
+---
+import { shortLinks } from "./links";
+---
+
+<footer class="line">
+  <ul>
+    {shortLinks.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}
+  </ul>
+  <p>© 2026 Billy. The people, prices and times here are examples.</p>
+</footer>
+
+<style>
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--page-line);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: block;
+    padding-block: 10px;
+    color: var(--on-page);
+    font-size: 15px;
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  p {
+    color: var(--on-page-muted);
+    font-size: 13px;
+  }
+</style>

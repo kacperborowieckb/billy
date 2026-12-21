@@ -1,19 +1,5 @@
 ---
-import Header from "../components/header.astro";
-import { navLinks } from "../components/nav-links";
-import Base from "../layouts/base.astro";
-import Journey from "../world/journey.astro";
+import Home from "../world/home.astro";
 ---
 
-<Base
-  title="Billy - Tell him. He’ll do it all."
-  description="Billy is a personal assistant in one chat. He writes first, does the errand, and asks only for your yes."
->
-  <Fragment slot="head">
-    <link rel="preload" as="image" type="image/webp" href="/world-at-rest.webp" fetchpriority="high" />
-    <link rel="preload" as="image" type="image/webp" href="/river.webp" fetchpriority="high" />
-    <link rel="preload" as="image" type="image/webp" href="/world.webp" />
-  </Fragment>
-  <Header links={navLinks} hasMenu />
-  <Journey />
-</Base>
+<Home name="night" />

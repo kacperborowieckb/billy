@@ -10,9 +10,10 @@ import { startGlide } from "./glide";
 import { createGround } from "./ground";
 import type { GroundView } from "./ground";
 import { find, findAll, unit } from "./scenes";
-import { homeAgain, homeTurn, stepInViewports, stops } from "./story";
+import { homeAgain, homeTurn, stepInViewports } from "./story";
 import type { Stop } from "./story";
 import { createTalk } from "./talk";
+import { skies, stopsOf, versionNamed } from "./version";
 
 type Color = GroundView["tint"];
 
@@ -24,9 +25,11 @@ const waveStart = 1.12;
 const waveEnd = -0.12;
 const inkReach = 240;
 const softEdge = 40;
+const minutesToTheFinale = 45;
+const version = versionNamed(document.documentElement.dataset.version);
+const stops = stopsOf(version);
 const last = stops.length;
 const finale = last + 1;
-const skies = ["river", "lake", "meadow", "pines", "night"] as const;
 const tints: Record<Stop["sky"], Color> = {
   river: [1, 0.98, 0.95],
   lake: [1, 1, 1],
@@ -74,8 +77,12 @@ const track = [
     sky: above,
     minute: minutesOf(clock),
   })),
-  { turn: homeAgain, sky: "night", minute: minutesOf("22:30") },
-] as const satisfies readonly {
+  {
+    turn: homeAgain,
+    sky: version.latestSky,
+    minute: minutesOf(version.lastClock) + minutesToTheFinale,
+  },
+] satisfies readonly {
   turn: number;
   sky: Stop["sky"];
   minute: number;
@@ -187,9 +194,10 @@ const underTheBar = ({ height, centerY }: Layout) => {
 const waveAt = (course: Course) => {
   const nightShare = unit(skyOf(course) - skies.indexOf("pines"));
   const { skyTop: top, skyHeight: height } = measured;
-  return sky.classList.contains("is-living")
-    ? top + height * mix(waveStart, waveEnd, nightShare)
-    : top + height * Number(nightShare < 0.5);
+  if (sky.classList.contains("is-living")) {
+    return top + height * mix(waveStart, waveEnd, nightShare);
+  }
+  return nightShare < 0.5 ? Number.POSITIVE_INFINITY : top;
 };
 
 const darkenBelow = (wave: number) => {
@@ -403,5 +411,7 @@ const startSky = async () => {
 startGlide();
 startDesk();
 startWorld();
-startEdges();
-startSky();
+if (version.hasScenery) {
+  startEdges();
+  startSky();
+}

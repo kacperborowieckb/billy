@@ -1,0 +1,35 @@
+---
+import Header from "../components/header.astro";
+import { linksIn } from "../components/nav-links";
+import Base from "../layouts/base.astro";
+import Ending from "./ending.astro";
+import Journey from "./journey.astro";
+import Picker from "./picker.astro";
+import { versions } from "./version";
+import type { VersionName } from "./version";
+import "./look.css";
+
+interface Props {
+  name: VersionName;
+}
+
+const { name } = Astro.props;
+const version = versions[name];
+---
+
+<Base
+  title="Billy - Tell him. He’ll do it all."
+  description="Billy is a personal assistant in one chat. He writes first, does the errand, and asks only for your yes."
+  version={name}
+  tone={version.tone}
+>
+  <Fragment slot="head">
+    <link rel="preload" as="image" type="image/webp" href="/world-at-rest.webp" fetchpriority="high" />
+    {version.hasScenery && <link rel="preload" as="image" type="image/webp" href="/river.webp" fetchpriority="high" />}
+    <link rel="preload" as="image" type="image/webp" href="/world.webp" />
+  </Fragment>
+  <Header links={linksIn(version.path)} page={version.path} hasMenu />
+  <Journey version={version} />
+  <Ending version={version} />
+  {import.meta.env.DEV && <Picker name={name} />}
+</Base>

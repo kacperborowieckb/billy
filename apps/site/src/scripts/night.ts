@@ -68,6 +68,9 @@ const wakeLetters = (line: HTMLElement, letters: readonly HTMLElement[]) => {
   );
 };
 
+const lightPainting = ({ dataset }: HTMLElement) =>
+  dataset.painting === "pines" ? "pines" : "lake";
+
 export const startNight = () => {
   const night = document.querySelector<HTMLElement>("[data-night]");
   const line = night?.querySelector<HTMLElement>("[data-letters]");
@@ -76,5 +79,7 @@ export const startNight = () => {
   }
   riseOverTheDay(night);
   wakeLetters(line, [...line.querySelectorAll<HTMLElement>("[data-letter]")]);
-  bringToLife(night, { paintings: [paintings.night], isNight: true });
+  const isNight = night.dataset.night !== "light";
+  const painting = isNight ? paintings.night : paintings[lightPainting(night)];
+  bringToLife(night, { paintings: [painting], isNight });
 };

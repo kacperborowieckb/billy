@@ -1,0 +1,54 @@
+html {
+  --page: var(--color-night);
+  --page-end: var(--color-night-high);
+  --page-line: color-mix(in srgb, var(--color-on-night) 18%, transparent);
+  --on-page: var(--color-on-night);
+  --on-page-muted: var(--color-on-night-muted);
+  --call: var(--color-on-night);
+  --on-call: var(--color-night);
+  --closing-height: min(100%, 100svh);
+  --torn-rim: var(--color-dawn);
+  --closing-painting: url("/night.webp");
+}
+
+html[data-tone="light"] {
+  --page: var(--color-surface-sunken);
+  --page-end: var(--color-surface-sunken);
+  --page-line: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  --on-page: var(--color-ink);
+  --on-page-muted: var(--color-ink-muted);
+  --call: var(--color-forest);
+  --on-call: var(--color-on-forest);
+  --torn-rim: var(--color-surface-raised);
+  background: var(--page);
+}
+
+html[data-version="dusk"] {
+  --page: color-mix(in srgb, var(--color-dusk) 62%, var(--color-surface));
+  --page-end: var(--page);
+  --closing-painting: url("/pines.webp");
+  --on-page-muted: color-mix(in srgb, var(--color-ink) 82%, var(--color-dusk));
+}
+
+html[data-version="daylight"] {
+  --closing-painting: url("/lake.webp");
+  --closing-height: 36vw;
+}
+
+html[data-version="paper"] {
+  --closing-painting: none;
+}
+
+html[data-version="paper"] .sky {
+  background: var(--page);
+}
+
+html[data-version="paper"] .sky::after {
+  content: none;
+}
+
+@media (max-width: 760px) {
+  html[data-version="daylight"] {
+    --closing-height: 480px;
+  }
+}

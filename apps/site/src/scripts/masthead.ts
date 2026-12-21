@@ -59,7 +59,10 @@ export const startMasthead = () => {
     new IntersectionObserver(
       ([entry]) => {
         const isBehind = Boolean(entry?.isIntersecting);
-        masthead.classList.toggle("is-night", isBehind);
+        masthead.classList.toggle(
+          "is-night",
+          isBehind && night.dataset.night !== "light"
+        );
         masthead.classList.toggle("is-covering", isBehind);
       },
       { rootMargin: behindTheBar }

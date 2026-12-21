@@ -1,0 +1,14 @@
+---
+import Home from "../../world/home.astro";
+import { versionNames } from "../../world/version";
+import type { VersionName } from "../../world/version";
+
+export const getStaticPaths = () =>
+  import.meta.env.DEV ? versionNames.filter((name) => name !== "night").map((name) => ({ params: { name }, props: { name } })) : [];
+
+interface Props {
+  name: VersionName;
+}
+---
+
+<Home name={Astro.props.name} />

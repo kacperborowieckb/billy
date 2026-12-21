@@ -6,4 +6,7 @@ export const navLinks = [
   { href: "/#self-host", label: "Self-host" },
 ] as const;
 
+export const linksIn = (page: string) =>
+  navLinks.map(({ href, label }) => ({ href: href.replace("/", page), label }));
+
 export const sourceUrl = "https://github.com/kacperborowieckb/billy";

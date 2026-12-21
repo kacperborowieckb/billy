@@ -5,16 +5,17 @@ import { buttonVariants } from "./ui/button";
 
 interface Props {
   links?: readonly { href: string; label: string }[];
+  page?: string;
   getHref?: string;
   hasMenu?: boolean;
 }
 
-const { links = [], getHref = "/#get", hasMenu = false } = Astro.props;
+const { links = [], page = "/", getHref = `${page}#get`, hasMenu = false } = Astro.props;
 ---
 
 <div class="masthead" data-masthead>
   <header class="bar">
-    <a class="brand" href="/" aria-label="Billy, home">
+    <a class="brand" href={page} aria-label="Billy, home">
       <span class="billy" data-billy><Fragment set:html={wisp(30)} /></span>
       Billy
     </a>
@@ -34,7 +35,7 @@ const { links = [], getHref = "/#get", hasMenu = false } = Astro.props;
       {
         hasMenu && (
           <div class="mobile">
-            <MobileNav client:media="(max-width: 760px)" />
+            <MobileNav page={page} client:media="(max-width: 760px)" />
           </div>
         )
       }
@@ -77,7 +78,7 @@ const { links = [], getHref = "/#get", hasMenu = false } = Astro.props;
     inset: calc(-1 * var(--masthead-gap) - var(--safe-top)) 0 auto;
     z-index: -1;
     block-size: calc(var(--header-height) + var(--safe-top) + 8px);
-    background: var(--color-night);
+    background: var(--page, var(--color-night));
     mask-image: linear-gradient(var(--color-ink) 72%, transparent);
     visibility: hidden;
     opacity: 0;
