@@ -64,7 +64,7 @@
       "outcome": {
         "confirmedId": ["id"]
       },
-      "summary": "save a draft[ to {to}][, cc {cc}][, bcc {bcc}][, subject {subject}]",
+      "summary": "save a draft[ to {to}][, cc {cc}][, bcc {bcc}][, subject {subject}][, text {body}]",
       "modelNote": "Use this only when the Owner asks for a draft. It sends nothing. To send a mail, call the tool that sends it. Plain text only. For a draft of an answer, give replyToMessageId, the recipients, and the subject.",
       "fingerprint": "9d8YyDh8cq_LA89pEjo5REyF88M4ai-1xQlB5LZSlT8",
       "drafted": {
@@ -760,7 +760,7 @@
       "outcome": {
         "confirmedId": ["id"]
       },
-      "summary": "change the draft {draftId}[, to {to}][, cc {cc}][, bcc {bcc}][, subject {subject}] (Gmail removes the attachments of the draft)",
+      "summary": "change the draft {draftId}[, to {to}][, cc {cc}][, bcc {bcc}][, subject {subject}][, new text {body}] (Gmail removes the attachments of the draft)",
       "approvalRead": {
         "_tag": "Name",
         "readTool": "get_draft",

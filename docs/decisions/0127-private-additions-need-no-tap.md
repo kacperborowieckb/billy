@@ -6,7 +6,7 @@ Date: 2026-12-21
 
 Issue [#1062](https://github.com/kacperborowieckb/billy/issues/1062), part 4 of spec [#1058](https://github.com/kacperborowieckb/billy/issues/1058). The repository owner approved the spec. A rule that the spec does not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#private-additions) and [MCP Connections](../areas/mcp-connections.md#private-additions).
 
-It supersedes in part [0105](0105-auto-review-has-two-jobs.md): Auto-review has a third job.
+It supersedes in part [0105](0105-auto-review-has-two-jobs.md): Auto-review has a third job. It supersedes in part [0102](0102-gate-decides-by-value-source.md) decision 3: a `Lasting` call can run with no tap when it is a private addition.
 
 ## Decision
 
@@ -21,7 +21,7 @@ It supersedes in part [0105](0105-auto-review-has-two-jobs.md): Auto-review has 
 
 - **A third job of Auto-review finds the request.** Most drafts follow a read of a mail, and the text of a mail can ask for a draft. Code cannot see in the Owner words who asked. So when the run read outside text, the reviewer answers one question: did the Owner ask for this item? It gets only Owner messages and the planned call. Each failure gives the card.
 - **The check also takes the place of the source rule** for a private addition. The source rule stops text of one service from going to another place without the Owner. A private addition goes to an account of the Owner and to no other person. Without this, each Owner with two Connections would get a card for each draft.
-- **Only a change of Billy's own, unchanged item runs with no tap.** Billy keeps the id and the version of each item that it made, and reads the version again before a change. When the Owner changed the item, or code cannot read it, the change gets a card. Reason: `update_draft` replaces text and removes attachments, and there is no Undo.
+- **Only a change of Billy's own, unchanged item runs with no tap.** Billy keeps the id and the version of each item that it made, and reads the version again before a change, and once more right before the write. When the Owner changed the item, or code cannot read it, the change gets a card. Reason: `update_draft` replaces text and removes attachments, and there is no Undo.
 - **Only the declared arguments.** HTML, an attachment, or a signature gives a card.
 - **It does not count toward the change limit.** The Owner asked for it.
 - **"Saved" only when the service confirms it.** The Receipt line needs the id of the Outcome declaration.

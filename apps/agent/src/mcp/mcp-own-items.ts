@@ -1,6 +1,7 @@
 import { Clock, Effect, Option, Predicate } from "effect";
 
 import type { OwnerApproval } from "../model-gateway/tool-call.ts";
+import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -162,6 +163,34 @@ export const checkOwnMcpItem = Effect.fnUntraced(
   Effect.catchCause((cause) =>
     Effect.logError("The item of an MCP change was not checked", cause)
   )
+);
+
+export const itemChangedByOwnerReason =
+  "The item changed after the check, or code could not read it again. The call did not run, and nothing was changed. Call the tool again: the Owner then gets a card.";
+
+export const checkOwnItemBeforeChange = Effect.fnUntraced(
+  function* checkOwnItemBeforeChange(
+    services: McpToolServices,
+    {
+      eventId,
+      call,
+      ownerApproval,
+    }: Pick<AddedItem, "eventId" | "call"> & {
+      readonly ownerApproval: OwnerApproval | undefined;
+    }
+  ) {
+    const addition = privateAdditionOf(services, call);
+    if (
+      addition?.ownItemArgument === undefined ||
+      ownerApproval !== undefined
+    ) {
+      return;
+    }
+    yield* checkOwnMcpItem(services, eventId, call);
+    if (!changesOnlyUnchangedOwnItem(services, addition, call)) {
+      return yield* new ToolFailed({ message: itemChangedByOwnerReason });
+    }
+  }
 );
 
 interface AddedItem {

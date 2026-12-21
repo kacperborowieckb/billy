@@ -38,6 +38,7 @@ import {
 } from "./mcp-mail-call.ts";
 import { mcpMailOfferOf } from "./mcp-mail-offer.ts";
 import {
+  checkOwnItemBeforeChange,
   checkOwnMcpItem,
   isPrivateMcpAddition,
   withKeptMcpAddition,
@@ -292,11 +293,9 @@ export const callMcpToolTool = (
             return ready.output;
           }
           const { entry, expectedFingerprint } = ready;
-          yield* checkMailCall(services, {
-            eventId,
-            call: input,
-            ownerApproval,
-          });
+          const cardCall = { eventId, call: input, ownerApproval };
+          yield* checkMailCall(services, cardCall);
+          yield* checkOwnItemBeforeChange(services, cardCall);
           if (granted === true) {
             return yield* queuedSendOutputOf(services, {
               eventId,

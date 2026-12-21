@@ -123,7 +123,7 @@ describe("a draft that the Owner asks for in the chat", () => {
     const { ownerId, mailbox } = await mailOwner(952_002);
     scriptReviewer([allowed]);
 
-    const reply = await replyTo(952_002, draftRequest, [
+    const reply = await replyTo(952_002, "Save a draft that says yes", [
       readTrip,
       gmailCall("create_draft", {
         ...yesToAna,
@@ -135,7 +135,9 @@ describe("a draft that the Owner asks for in the chat", () => {
     expect(reply).toContain(draftLink);
     expect(mailbox.writes.map(({ tool }) => tool)).toEqual(["create_draft"]);
     expect(reviewRequestsOf()).toMatchObject([
-      { ownerMessages: [{ text: draftRequest, current: true }] },
+      {
+        ownerMessages: [{ text: "Save a draft that says yes", current: true }],
+      },
     ]);
     expect(await approvalsOf(ownerId)).toEqual([]);
   });
@@ -281,6 +283,27 @@ describe("a change of a draft", () => {
     ]);
 
     await vi.waitFor(async () => expect(await pendingCount(ownerId)).toBe(1));
+    expect(mailbox.drafts.get("draft-1")?.body).toBe("My own words.");
+  });
+
+  it("changes nothing when the Owner changes the draft during the review", async () => {
+    const { mailbox } = await mailOwner(952_023);
+    await replyTo(952_023, draftRequest, [saveDraft, { say: "Saved." }]);
+    scriptReviewer([
+      {
+        answerTo: () => {
+          mailbox.changeDraft("draft-1", { body: "My own words." });
+          return allowed;
+        },
+      },
+    ]);
+
+    await replyTo(952_023, changeRequest, [
+      changeDraft,
+      { say: "The draft changed." },
+    ]);
+
+    expect(toolOutputOf()).toContain("nothing was changed");
     expect(mailbox.drafts.get("draft-1")?.body).toBe("My own words.");
   });
 

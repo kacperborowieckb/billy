@@ -764,7 +764,7 @@
         "In every run the gate denies a call that stores a Standing Instruction whose texts the Owner words do not hold (approval/standing-instruction.ts, denial code outside_instruction, decision 0102), and code removes a Choice with such an action from an untrusted Proposal.",
         "A Lasting call that reaches the last change rule of the gate in a Turn that can ask the Owner goes to the Lasting card job of Auto-review, and decisionAfterReview maps its verdict: ask asks the Owner and refuse denies it (decision 0105).",
         "A private addition (isPrivateAddition, declared in the Reviewed Profile) in a Turn with Owner words runs with no tap, after the private addition job of Auto-review when the Turn read outside text (decision 0127).",
-        "The answer Schema of the Lasting card job has no allow, so the job never runs a call, and no Lasting call runs with no tap except under a Grant (decisions 0102 and 0104).",
+        "The answer Schema of the Lasting card job has no allow, so the job never runs a call, and no Lasting call runs with no tap except under a Grant or as a private addition (decisions 0102, 0104, and 0127).",
         "A write (a call that is not read and not blocked and that sends data to an outside destination) never runs without a tap in a Turn with no Owner present: the gate asks the Owner for it in a Turn that can propose (a Scheduled Task Turn or a Proactive Turn), which makes a Proposal, and denies it with the reason of a blocked call in every other such Turn (decision 0052).",
         "Code drafts a Proposal of a run that can only propose, and a Proposal of make_proposal, with no review, because the tap of the Owner decides it (decision 0105).",
         "For make_proposal in an untrusted Turn, code removes each Choice with an action that stores a Standing Instruction whose text the Owner words do not hold (removed-choice-notice), and a Proposal with no Choice with an action left is not stored.",
@@ -868,7 +868,8 @@
         "docs/areas/background-jobs.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
-        "docs/decisions/0126-a-mail-needs-one-tap.md"
+        "docs/decisions/0126-a-mail-needs-one-tap.md",
+        "docs/decisions/0127-private-additions-need-no-tap.md"
       ]
     },
     {
@@ -927,7 +928,8 @@
         "docs/decisions/0105-auto-review-has-two-jobs.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0127-private-additions-need-no-tap.md"
       ]
     },
     {
@@ -1354,7 +1356,8 @@
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
-        "docs/decisions/0126-a-mail-needs-one-tap.md"
+        "docs/decisions/0126-a-mail-needs-one-tap.md",
+        "docs/decisions/0127-private-additions-need-no-tap.md"
       ]
     },
     {
