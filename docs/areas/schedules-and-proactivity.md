@@ -396,7 +396,8 @@ A Follow-up Habit is a preference for how Billy sets its own follow-ups. The cod
 - The model can set `ownerAskedForSchedule` wrongly. The Schedule then is an Owner Schedule: Owner limit, no Quiet Hours, no send Budget.
 - `change_schedule` can give an Owner Schedule a prompt that the model wrote. The origin stays `owner_asked`.
 - A Brief that merges a follow-up with a Focus starts `untrusted`. It then follows the read rules of an `untrusted` run, for example for a calendar that is not a Source Connection ([mcp-connections.md](mcp-connections.md)).
-- A long mail is cut at the limit of a tool result (8,000 characters). The Brief does not see a request after that point, and it does not say that it did not see it.
+- A tool result is cut at `mcpResultMaxCharacters` (8,000 characters). The Brief does not see a request at the end of a longer mail. A search that finds more than about 9 conversations is also cut, so the Brief can miss the older ones. It does not say that something was cut.
+- Each read of a mail uses the tool steps of the Turn (`maxToolSteps`). A Brief that reads many mails one after the other can reach the limit and fail. In the paid run, the model made its reads in one step.
 - When the Run block of a Brief holds outside text with no source, for example a quoted forwarded message, a free text mail search is denied until the Brief has read another own account, for example the calendar. An Owner with only Gmail can then get a Brief that says nothing about mail.
 - The Write-back of a `model_text` run is `untrusted`, also when its message holds no outside text.
 - A Focus of a Side Session is never stored, also one that only says what to check. The run loads only the linked Open Loops and has the fixed tool set.

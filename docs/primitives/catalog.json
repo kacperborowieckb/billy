@@ -1735,6 +1735,8 @@
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
+        "docs/areas/mcp-connections.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
     },
