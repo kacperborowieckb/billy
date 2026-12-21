@@ -52,7 +52,7 @@ const statusOfRead = (outcome: Option.Option<McpCallOutcome>) => {
 };
 
 export const readResultForOwner = Effect.fnUntraced(
-  function* readForOwnerEffect(
+  function* readResultForOwner(
     { services, eventId, deadlineMillis }: McpOwnerReading,
     call: McpCallInput
   ) {

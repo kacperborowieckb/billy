@@ -297,7 +297,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built ([#1061](https://github.com/kacperborowieckb/billy/issues/1061)). A Reviewed Profile gives a tool that sends mail a `mailCard`. A call of that tool then sends nothing. Code makes a [card that code writes](proposals.md#a-card-that-code-writes) with the choices **Send**, **Save as draft**, and **No**.
 
 - **What it shows.** To, Cc, and Bcc with exact addresses, the subject, and the full text. The recipients come from the call or from a read of the mail service, never from words of the model.
-- **What the tap sends.** The frozen call holds each shown field, so the sent mail equals the card.
+- **What the tap sends.** The frozen call holds each shown field, so the sent mail equals the card. One field differs: Gmail writes the subject of a forward itself, and the card says so.
 - **A new mail** (`Compose`). The card shows the arguments of the call.
 - **A draft of the Owner** (`Compose` with `draftId`). Code reads the draft and shows it. It stores a fingerprint of the content. Right before the send, code reads the draft again. When the content differs or cannot be read, nothing is sent. The card has no Save as draft.
 - **A reply** (`Reply`). Code reads the original mail. A reply goes to its sender. A reply to all goes also to its other recipients, without the Owner's own address, which code takes from a sent mail. When code cannot find that address, it stays on the card. A reply to a mail that the Owner sent goes to the recipients of that mail. The frozen call is the send tool with the exact recipients, the subject with `Re:`, and the id of the original mail.
@@ -306,7 +306,7 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 - **The reads of the card** follow the [destination rule](#the-destination-rule). When the run may not read the mail service, there is no card. The read text does not go to the model.
 - **The only way out.** The call runs only with the tap on its card. A direct call, a stored call, a Script, a Background Job, and an action of `make_proposal` cannot send a mail or save a draft.
 - **A run that Billy starts** can only offer the card. It has the same content and the same tap.
-- **The result.** Billy says "Sent." only when the result holds the id of the Outcome declaration. An error says that the mail was not sent. A timeout, a lost connection, or a result with no id says that Billy cannot confirm it. Code sends no mail again by itself. Code writes these words, and no model call runs after the tap.
+- **The result.** Billy says "Sent." only when the result holds the id of the Outcome declaration. An error says that the mail was not sent. A timeout, a lost connection, or a result with no id says that Billy cannot confirm it. Code sends no mail again by itself. Code writes these words, and no model call runs after the tap. A card of a Background Job is different: the job gets the outcome in code words (`not confirmed` for an unclear one) and goes on.
 
 ## Server Questions
 
@@ -509,6 +509,7 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 ## Known limits
 
 - The threading of a reply that goes out through the send tool, and a stable raw form of a draft, are proven only on the fake Gmail server. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) is the proof with a real account.
+- Gmail adds the original mail to a draft that is a reply (`replyToMessageId` of `create_draft`), so a draft that Save as draft made can hold more text than the card. Nothing is sent, and a later send of that draft gets its own card.
 - A draft that Gmail on the web made has HTML, so Billy does not send it. The Owner sends it in Gmail.
 - No real Gmail sign-in or call is proven yet. The proof uses a fake server with the real tool definitions. Google can end the Google Calendar sign-in of the same account when Billy revokes the Gmail token of the same client, because Google revokes a combined authorization as a whole. Then the Owner signs in to the Calendar again. The same can happen to Gmail after a disconnect of the Calendar.
 - Only the tool description asks for the URL in a reply that uses a Web Search result. No code check enforces it.

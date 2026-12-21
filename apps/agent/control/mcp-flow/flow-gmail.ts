@@ -6,7 +6,7 @@ import { connectDataNoticeOf } from "../../src/mcp/mcp-connect-notice.ts";
 import {
   savedDraftReplies,
   sentMailReplies,
-} from "../../src/mcp/mcp-mail-offer.ts";
+} from "../../src/mcp/mcp-mail-words.ts";
 import { fakeGmailOwner, fakeGmailTripAnswer } from "./fake-gmail-inbox.ts";
 import {
   fakeGmailConnectMessage,

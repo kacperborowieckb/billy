@@ -5,6 +5,7 @@ The current rules for offers that wait for a tap of the Owner. Terms follow [CON
 ## Terms
 
 - A **Proposal** is a Pending Approval that Billy offers without an Owner request. Nothing changes before a tap, at each Trust Level.
+- A [card that code writes](#a-card-that-code-writes) has the stored form of a Choice Proposal, also when it answers a request of the Owner.
 - It has two forms:
   - **MCP write Proposal.** A Side Session run sends one MCP write as a Proposal. It has Approve, Reject, and Details. In a Trigger Turn and a Scheduled Task Turn, an `Undoable` MCP write runs with no tap up to the change limit when the source rule lets it, and only the other writes become Proposals ([Approvals and trust](approvals-and-trust.md#runs-without-owner-words)). A write that a Grant covers under the rule of a run without Owner words waits in the Outbox in place of a Proposal ([Approvals and trust](approvals-and-trust.md#grants), [#909](https://github.com/kacperborowieckb/billy/issues/909)).
   - **Choice Proposal.** A call of `make_proposal` offers one to five Choices. Its Pending Approval has the kind `choice_proposal`.
@@ -83,7 +84,7 @@ A Proactive Turn of a Schedule with `setBy: agent` has a fixed tool set that inc
 A tool can make a card from its checked input (`codeOfferOf`). Its Pending Approval is a Choice Proposal with `cardText`. The mail card is the first one ([MCP Connections](mcp-connections.md#the-card-of-a-mail)).
 
 - The model gives only the arguments of the tool. Code writes the text, the names of the Choices, and the frozen calls.
-- Each Turn that can ask the Owner can make one, also in answer to a request of the Owner. It does not count for the limit of Proposals in one message.
+- Each Turn that can ask the Owner can make one, also in answer to a request of the Owner. In answer to the Owner it does not count for the [limit](#draft-and-delivery) of Proposals. In a run that Billy starts it counts as each other Proposal.
 - The card shows `cardText` in full. It has no Details and no Reject. The limit of one Approval line does not hold for it. In Telegram a long card continues in more messages, and the buttons are under the last part. When a part does not arrive, nothing waits for a tap.
 - Code refuses a card that holds an Operator secret. It never changes the text of a card.
 - An action can hold a `contentFingerprint`. The tool compares it with a new read right before the call.
@@ -102,7 +103,7 @@ A Proposal gets no Auto-review, at any Trust Level and in any Turn kind: the tap
 - `make_proposal` has the call class `AlwaysAsk`. The gate stops it, and code drafts on the draft path of every Pending Approval ([0027](../decisions/archive/0027-actions-and-approval.md), [0028](../decisions/archive/0028-approval-requests-in-telegram.md)).
 - The draft opens only when the Delivery of the run is `Sent` or `Unconfirmed`. A failed send, a failed model call, and a Restart delete the drafts.
 - A Turn cannot end silent while a draft waits. A Side Session has no `stay_silent` and no `react`.
-- **Limit.** `maxProposalsPerRun` (3) counts the drafts of both forms in each message and run, also in an Owner message Turn. Over the limit, code refuses with its own reason and no draft exists.
+- **Limit.** `maxProposalsPerRun` (3) counts the drafts of both forms in each message and run, also in an Owner message Turn, where a [card that code writes](#a-card-that-code-writes) does not count. Over the limit, code refuses with its own reason and no draft exists.
 - **Origin.** A Side Session Proposal stores the origin `SideSessionRun` with the Event of the run. A Proactive Turn stores the Event of its Proactive Message.
 - Quiet Hours hold, fold, and merge decide before any model call. A held run drafts its Proposals when it runs after the hold. A merged Proactive Message is one run.
 - A Proactive Message with Proposals counts as one send for the Budget.

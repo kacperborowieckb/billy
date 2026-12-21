@@ -8,29 +8,14 @@ import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { noCard } from "./mcp-mail-arguments.ts";
 import { mailOfferOf, needsRead } from "./mcp-mail-kinds.ts";
 import type { ShownMail } from "./mcp-mail-kinds.ts";
+import {
+  mailChoiceNames,
+  savedDraftReplies,
+  sentMailReplies,
+} from "./mcp-mail-words.ts";
 import type { McpOwnerReading } from "./mcp-owner-read.ts";
 import { callRefusalOf, pinnedMcpCopyOf } from "./mcp-tool-services.ts";
 import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
-
-export const mailChoiceNames = {
-  send: "Send",
-  save: "Save as draft",
-  no: "No",
-} as const;
-
-export const sentMailReplies = {
-  executed: "Sent.",
-  failed: "The mail was not sent",
-  unconfirmed:
-    "I cannot confirm that the mail left. I do not try it again. Look in your sent mail first.",
-};
-
-export const savedDraftReplies = {
-  executed: "Saved as a draft. Nothing was sent.",
-  failed: "The draft was not saved, and nothing was sent",
-  unconfirmed:
-    "I cannot confirm that the draft was saved. Nothing was sent. Look in your drafts first.",
-};
 
 const addressLineOf = (label: string, addresses: readonly string[]) =>
   addresses.length === 0 ? [] : [`${label}: ${addresses.join(", ")}`];

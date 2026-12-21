@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0126](0126-a-mail-needs-one-tap.md): section 11: a mail gets no Grant, so Gmail send as a proof tool stays unbuilt.
+
 Date: 2026-12-11
 
 Issue [#907](https://github.com/kacperborowieckb/billy/issues/907), spec [#906](https://github.com/kacperborowieckb/billy/issues/906), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565) (phase 4, "More autonomy"). The repository owner grilled the spec on 2026-12-11. A rule that the spec does not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md).

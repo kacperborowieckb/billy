@@ -27,6 +27,7 @@ interface MailCardTool {
   readonly fingerprint?: string;
   readonly mailCard?: McpMailCard;
   readonly grantBounds?: unknown;
+  readonly outcome?: unknown;
 }
 
 const readToolsOf = (card: McpMailCard): readonly string[] => {
@@ -40,8 +41,11 @@ const readToolsOf = (card: McpMailCard): readonly string[] => {
     case "Forward": {
       return [card.readMailTool];
     }
-    default: {
+    case "OnlyFromCard": {
       return [];
+    }
+    default: {
+      return card satisfies never;
     }
   }
 };
@@ -55,8 +59,11 @@ const changingToolsOf = (card: McpMailCard): readonly string[] => {
     case "Reply": {
       return [card.sendTool, card.saveTool];
     }
-    default: {
+    case "OnlyFromCard": {
       return [];
+    }
+    default: {
+      return card satisfies never;
     }
   }
 };
@@ -64,7 +71,7 @@ const changingToolsOf = (card: McpMailCard): readonly string[] => {
 export const mcpMailCardProblemsOf = (
   catalogId: string,
   tools: readonly MailCardTool[],
-  { name, fingerprint, mailCard, grantBounds }: MailCardTool
+  { name, fingerprint, mailCard, grantBounds, outcome }: MailCardTool
 ) => {
   if (mailCard === undefined) {
     return [];
@@ -86,6 +93,11 @@ export const mcpMailCardProblemsOf = (
   return [
     ...(fingerprint === undefined
       ? [`${catalogId} declares a mail card for ${name}, which has no pin`]
+      : []),
+    ...(outcome === undefined
+      ? [
+          `${catalogId} declares a mail card for ${name}, which has no Outcome declaration`,
+        ]
       : []),
     ...(grantBounds === undefined
       ? []

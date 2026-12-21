@@ -350,7 +350,7 @@ describe("the MCP Catalog", () => {
     }
   );
 
-  it("fails for a mail card with no pin, with Grant bounds, or with a tool that has no card", () => {
+  it("fails for a mail card with no pin, with no Outcome declaration, with Grant bounds, or with a tool that has no card", () => {
     const recipientBounds = {
       grantBounds: { exactArguments: ["to"], freeArguments: ["body"] },
     };
@@ -360,6 +360,9 @@ describe("the MCP Catalog", () => {
       mcpCatalogProblems(
         gmailToolsWith("send_message", { fingerprint: undefined })
       )
+    ).not.toEqual([]);
+    expect(
+      mcpCatalogProblems(gmailToolsWith("forward", { outcome: undefined }))
     ).not.toEqual([]);
     expect(
       mcpCatalogProblems(gmailToolsWith("send_message", recipientBounds))

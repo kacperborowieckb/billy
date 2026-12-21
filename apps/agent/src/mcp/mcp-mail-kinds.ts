@@ -224,12 +224,18 @@ const attachmentsNoteOf = ({
   return `The attachments of the original mail go with it (${attachmentCount})${listed}. A saved draft does not have them.`;
 };
 
-const forwardNotesOf = (original: MailToAnswer) => {
+const forwardNotesOf = (
+  { displayName }: McpCatalogEntry,
+  original: MailToAnswer,
+  canSave: boolean
+) => {
   const from = shownNameOf(original.sender ?? "") ?? "an unknown sender";
   const subject = shownNameOf(original.subject) ?? "with no subject";
   return [
     `The original mail goes with it: from ${from}, ${subject}.`,
     ...(original.attachmentCount === 0 ? [] : [attachmentsNoteOf(original)]),
+    `${displayName} writes the subject of the sent mail, so it can differ from the subject below.`,
+    ...(canSave ? ["A saved draft holds the text of the original mail."] : []),
   ];
 };
 
@@ -272,7 +278,7 @@ const forwardOffer = Effect.fnUntraced(function* forwardOffer(
     shown: {
       ...mail,
       heading: "Forward this mail?",
-      notes: forwardNotesOf(original),
+      notes: forwardNotesOf(source.entry, original, canSave),
     },
     send: {
       tool: source.call.tool,

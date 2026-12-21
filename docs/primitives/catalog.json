@@ -866,7 +866,8 @@
         "docs/decisions/0111-page-read-and-found-url.md",
         "docs/areas/background-jobs.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
-        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
+        "docs/decisions/0126-a-mail-needs-one-tap.md"
       ]
     },
     {
@@ -1348,7 +1349,8 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0126-a-mail-needs-one-tap.md"
       ]
     },
     {

@@ -1,4 +1,8 @@
-import { runInDurableObject } from "cloudflare:test";
+import {
+  abortAllDurableObjects,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +17,7 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import {
   savedDraftReplies,
   sentMailReplies,
-} from "../src/mcp/mcp-mail-offer.ts";
+} from "../src/mcp/mcp-mail-words.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
@@ -217,6 +221,8 @@ describe("the card of a mail", () => {
         "Gmail: Forward this mail?",
         'The original mail goes with it: from "marek@example.org", "Question about invoice 2026-118".',
         'The attachments of the original mail go with it (1): "invoice-2026-118.pdf". A saved draft does not have them.',
+        "Gmail writes the subject of the sent mail, so it can differ from the subject below.",
+        "A saved draft holds the text of the original mail.",
         "",
         `To: ${ana}`,
         "Subject: Fwd: Question about invoice 2026-118",
@@ -417,6 +423,26 @@ describe("a send that Gmail does not confirm", () => {
       ).toHaveLength(1);
     }
   );
+
+  it("is not confirmed after a Restart during the send, and is not sent again", async () => {
+    const { ownerId, mailbox, tap } = await offeredMail(951_024, mailToAna, {
+      answerWrite: neverAnswers,
+    });
+    const allowedWrites = () =>
+      mailbox.writes.filter(({ outcome }) => outcome === "Allowed");
+    await tap("Send");
+    await vi.waitFor(() => expect(allowedWrites()).toHaveLength(1));
+
+    await abortAllDurableObjects();
+    await runDurableObjectAlarm(await agentOf(ownerId));
+
+    await waitForReply(sentMailReplies.unconfirmed);
+    await tap("Send");
+    await runDurableObjectAlarm(await agentOf(ownerId));
+    await settledState(ownerId, "unconfirmed");
+    expect(sentTexts()).not.toContain(sentMailReplies.executed);
+    expect(allowedWrites()).toHaveLength(1);
+  });
 });
 
 describe("a mail that code cannot show in full", () => {
