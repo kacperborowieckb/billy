@@ -6,7 +6,11 @@ import type { TrustLevel } from "../notes/note.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import type { ApprovalOrigin } from "./approval-origin.ts";
 import { fitsOneApprovalRow } from "./approval-summary.ts";
-import type { ApprovalSummaryOf, CodeCard } from "./approval-summary.ts";
+import type {
+  ApprovalSummaryOf,
+  CodeCard,
+  OwnerSummaryAccess,
+} from "./approval-summary.ts";
 import { Grants } from "./grants.ts";
 import { mayReadDestinations } from "./outside-destinations.ts";
 import {
@@ -127,6 +131,25 @@ export interface CheckableCall {
   readonly isFoundUrl: (url: string) => boolean;
 }
 
+export const shownAccessOf = ({
+  tool,
+  input,
+  trustLevel,
+  sourceConnections,
+  ownAccountsRead,
+  isFoundUrl,
+}: Omit<CheckableCall, "summaryOf">): OwnerSummaryAccess => ({
+  trustLevel,
+  isFoundUrl,
+  mayReachDestinations: mayReadDestinations({
+    tool,
+    input,
+    readOutsideText: trustLevel === "untrusted",
+    sourceConnections,
+    ownAccountsRead,
+  }),
+});
+
 export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   tool,
   summaryOf,
@@ -151,17 +174,14 @@ export const checkedCallOf = Effect.fnUntraced(function* checkedCallOf({
   if (!fitsOneApprovalRow(shownSummary)) {
     return yield* callRefused(summaryTooLongRefusal);
   }
-  const access = {
+  const access = shownAccessOf({
+    tool,
+    input,
     trustLevel,
+    sourceConnections,
+    ownAccountsRead,
     isFoundUrl,
-    mayReachDestinations: mayReadDestinations({
-      tool,
-      input,
-      readOutsideText: trustLevel === "untrusted",
-      sourceConnections,
-      ownAccountsRead,
-    }),
-  };
+  });
   const ownerSummary = yield* tool
     .ownerSummaryOf(input, access)
     .pipe(

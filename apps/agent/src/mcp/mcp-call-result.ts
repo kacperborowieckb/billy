@@ -113,16 +113,16 @@ export interface CheckedOutput {
   readonly output: McpCallOutput;
   readonly outcome: McpCallOutcome;
   readonly declaration: McpOutcome | undefined;
-  readonly untappedChange: boolean;
+  readonly needsConfirmation: boolean;
 }
 
 export const checkedOutputOf = ({
   output,
   outcome,
   declaration,
-  untappedChange,
+  needsConfirmation,
 }: CheckedOutput): McpCallOutput =>
-  !untappedChange ||
+  !needsConfirmation ||
   output.status !== "done" ||
   outcome._tag !== "Result" ||
   mcpOutcomeResultOf(declaration, outcome) === "confirmed"

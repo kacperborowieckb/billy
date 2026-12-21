@@ -12,13 +12,9 @@ import { textWithUndoneLines } from "../undo-offer.ts";
 import { editedApprovalBlockOf } from "./approval-keyboard.ts";
 import type { InlineKeyboard } from "./approval-keyboard.ts";
 import { lineSelectionKeyboardOf } from "./batch-keyboard.ts";
-import {
-  failed,
-  noLinkPreview,
-  telegramParts,
-  telegramTextLimit,
-} from "./telegram-send.ts";
+import { failed, noLinkPreview } from "./telegram-send.ts";
 import type { TelegramConfig } from "./telegram-send.ts";
+import { telegramParts, telegramTextLimit } from "./telegram-text.ts";
 import { undoKeyboardOf } from "./undo-keyboard.ts";
 
 const telegramRequest = (

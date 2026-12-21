@@ -11,6 +11,9 @@ export const approvedRunOutcomeOf = (
   output: McpCallOutput
 ): ApprovalRunOutcome => {
   if (output.status === "done") {
+    if (output.unconfirmed === true) {
+      return { result: "unconfirmed" };
+    }
     return { result: "executed", output };
   }
   if (

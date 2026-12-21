@@ -28,6 +28,7 @@ const observe = async (request: Request, env: Env) => {
     journal: JSON.parse(await agent.journal()),
     serverCalls: JSON.parse(await flowHubOf(env, ownerId).serverCalls()),
     gmailWrites: JSON.parse(await flowHubOf(env, ownerId).gmailWrites()),
+    gmailSent: JSON.parse(await flowHubOf(env, ownerId).gmailSent()),
   });
 };
 

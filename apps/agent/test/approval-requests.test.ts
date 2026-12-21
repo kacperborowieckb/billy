@@ -10,7 +10,7 @@ import { askForGrantToolName } from "../src/approval/ask-for-grant-tool-name.ts"
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { approvalNotSentStatus } from "../src/channels/telegram/telegram-send.ts";
+import { approvalNotSentStatus } from "../src/channels/telegram/telegram-text.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {

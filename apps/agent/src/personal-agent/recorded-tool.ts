@@ -9,6 +9,7 @@ import type {
   ShownLineDefinitions,
 } from "../approval/approval-summary.ts";
 import type { OwnerTap } from "../approval/call-class.ts";
+import type { InputCodeOffer } from "../approval/code-offer.ts";
 import type { CallGrant } from "../approval/grant.ts";
 import type { ReadUrl } from "../approval/tool-gate.ts";
 import {
@@ -84,6 +85,7 @@ export type RecordedToolDefinition<
     readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"];
     readonly shortLineOf?: InputShortLine<Input>["of"];
     readonly codeCardOf?: InputCodeCard<Input>["of"];
+    readonly codeOfferOf?: InputCodeOffer<Input>["of"];
     readonly followUp?: InputFollowUp<Input>;
     readonly hasExternalEffect?: true;
     readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
@@ -153,15 +155,20 @@ const shownLineDefinitionsOf = <Input extends JSONValue>({
   ownerSummaryOf,
   shortLineOf,
   codeCardOf,
+  codeOfferOf,
 }: {
   readonly inputSchema: Schema.Codec<Input, unknown>;
   readonly ownerSummaryOf?: InputOwnerSummary<Input>["of"] | undefined;
   readonly shortLineOf?: InputShortLine<Input>["of"] | undefined;
   readonly codeCardOf?: InputCodeCard<Input>["of"] | undefined;
+  readonly codeOfferOf?: InputCodeOffer<Input>["of"] | undefined;
 }): ShownLineDefinitions<Input> => ({
   ...(codeCardOf === undefined
     ? {}
     : { codeCard: { isInput: Schema.is(inputSchema), of: codeCardOf } }),
+  ...(codeOfferOf === undefined
+    ? {}
+    : { codeOffer: { isInput: Schema.is(inputSchema), of: codeOfferOf } }),
   ...(ownerSummaryOf === undefined
     ? {}
     : {

@@ -11,9 +11,13 @@ import {
 import type { ProposalOffer, ProposalRun } from "./proposal.ts";
 
 const shownProposalOf = (offer: ProposalOffer): ShownProposal => {
+  const choiceLabels = offer.choices.map(({ name }) => name);
+  if (offer.cardText !== undefined) {
+    return { choiceLabels, offersReject: false, offersDetails: false };
+  }
   const quick = isQuickOffer(offer);
   return {
-    choiceLabels: offer.choices.map(({ name }) => name),
+    choiceLabels,
     offersReject: !quick && offer.choices.length === 1,
     offersDetails: !quick,
   };
@@ -40,7 +44,8 @@ export const approvalRequestOf = (
   if (draft.proposal !== undefined) {
     return {
       ...shared,
-      summary: shownProposalLinesOf(draft.proposal, run),
+      summary:
+        draft.proposal.cardText ?? shownProposalLinesOf(draft.proposal, run),
       proposal: shownProposalOf(draft.proposal),
     };
   }

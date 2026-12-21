@@ -21,6 +21,8 @@ export interface OwnerApproval {
   readonly pendingApprovalId?: string | undefined;
   readonly expectedFingerprint: string | undefined;
   readonly ownerSummary?: string | undefined;
+  readonly contentFingerprint?: string | undefined;
+  readonly shownInCodeCard?: boolean;
   readonly questionTurn: QuestionTurn;
   readonly serverAnswer?: AnsweredServerQuestion | undefined;
 }

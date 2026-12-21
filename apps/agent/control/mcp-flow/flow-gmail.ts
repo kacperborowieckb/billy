@@ -1,11 +1,20 @@
 import { Console, Effect } from "effect";
 
+import type { FlowObservation } from "../../mcp-flow/flow-contract.ts";
 import { defaultBehaviorConfig } from "../../src/behavior/behavior-config.ts";
 import { connectDataNoticeOf } from "../../src/mcp/mcp-connect-notice.ts";
+import {
+  savedDraftReplies,
+  sentMailReplies,
+} from "../../src/mcp/mcp-mail-words.ts";
 import { fakeGmailOwner, fakeGmailTripAnswer } from "./fake-gmail-inbox.ts";
 import {
   fakeGmailConnectMessage,
   fakeGmailDisconnectMessage,
+  fakeGmailMailRequest,
+  fakeGmailMailToBen,
+  fakeGmailReplyRequest,
+  fakeGmailReplyText,
   fakeGmailTripQuestion,
 } from "./fake-gmail-model.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
@@ -66,11 +75,95 @@ const askAboutTheTrip = Effect.fnUntraced(function* askAboutTheTrip({
   );
 });
 
+const replyCardText = [
+  "Gmail: Send this reply?",
+  "",
+  "To: ana@example.com",
+  "Subject: Re: Our trip to Porto",
+  "",
+  fakeGmailReplyText,
+].join("\n");
+
+const mailCardButtons = "Send, Save as draft, No";
+
+const sendTheReply = Effect.fnUntraced(function* sendTheReply({
+  owner,
+  observe,
+}: FlowRun) {
+  yield* Console.log("\n== 19. Send a reply with one tap");
+  yield* owner.say(fakeGmailReplyRequest);
+  yield* owner.nextMessage("reply before the mail card");
+  const card = yield* owner.nextMessage("mail card");
+  yield* flowCheck(
+    "mail card",
+    card.text === replyCardText,
+    `the card is "${card.text}"`
+  );
+  const labels = (card.buttons ?? []).map(({ text }) => text).join(", ");
+  yield* flowCheck(
+    "mail card buttons",
+    labels === mailCardButtons,
+    `the buttons are ${labels}`
+  );
+  const before = yield* observe;
+  yield* flowCheck(
+    "Gmail writes before the tap",
+    before.gmailWrites.length === 0,
+    `the server got ${JSON.stringify(before.gmailWrites)}`
+  );
+  yield* owner.press(card, "Send");
+  yield* owner.nextEdit("Send of the reply");
+  yield* expectText(
+    "answer after the send",
+    yield* owner.nextMessage("answer after the send"),
+    sentMailReplies.executed
+  );
+  const { gmailSent } = yield* observe;
+  yield* flowCheck(
+    "sent mail",
+    gmailSent.length === 1 &&
+      gmailSent[0]?.["body"] === fakeGmailReplyText &&
+      JSON.stringify(gmailSent[0]?.["to"]) === '["ana@example.com"]',
+    `the server sent ${JSON.stringify(gmailSent)}`
+  );
+  yield* Console.log("One mail left after the tap, and it equals the card.");
+});
+
+const saveTheMailAsDraft = Effect.fnUntraced(function* saveTheMailAsDraft({
+  owner,
+  observe,
+}: FlowRun) {
+  yield* Console.log("\n== 20. Save a mail as a draft");
+  yield* owner.say(fakeGmailMailRequest);
+  yield* owner.nextMessage("reply before the second mail card");
+  const card = yield* owner.nextMessage("second mail card");
+  yield* expectText("second mail card", card, fakeGmailMailToBen.body);
+  yield* owner.press(card, "Save as draft");
+  yield* owner.nextEdit("Save as draft");
+  yield* expectText(
+    "answer after Save as draft",
+    yield* owner.nextMessage("answer after Save as draft"),
+    savedDraftReplies.executed
+  );
+  const { gmailSent } = yield* observe;
+  yield* flowCheck(
+    "sent mail after Save as draft",
+    gmailSent.length === 1,
+    `the server sent ${JSON.stringify(gmailSent)}`
+  );
+});
+
+const allowedWrites = (observation: FlowObservation) =>
+  observation.gmailWrites
+    .filter(({ outcome }) => outcome === "Allowed")
+    .map(({ tool }) => tool)
+    .join(", ");
+
 const disconnectGmail = Effect.fnUntraced(function* disconnectGmail(
   run: FlowRun
 ) {
   const { owner, observe } = run;
-  yield* Console.log("\n== 19. Disconnect Gmail");
+  yield* Console.log("\n== 21. Disconnect Gmail");
   yield* owner.say(fakeGmailDisconnectMessage);
   yield* owner.nextMessage("Gmail disconnect reply");
   const approval = yield* owner.nextMessage("Gmail disconnect request");
@@ -101,11 +194,11 @@ const disconnectGmail = Effect.fnUntraced(function* disconnectGmail(
   );
   yield* flowCheck(
     "Gmail writes",
-    after.gmailWrites.length === 0,
-    `the server got ${JSON.stringify(after.gmailWrites)}`
+    allowedWrites(after) === "send_message, create_draft",
+    `the server ran ${allowedWrites(after)}`
   );
   yield* Console.log(
-    "The fake Gmail server got no call after the disconnect, and no write at all."
+    "The fake Gmail server got no call after the disconnect, and only the two writes that the Owner tapped."
   );
 });
 
@@ -115,6 +208,8 @@ export const gmailFlow = Effect.fnUntraced(function* gmailFlow(
 ) {
   yield* connectGmail(run, signIn);
   yield* askAboutTheTrip(run);
+  yield* sendTheReply(run);
+  yield* saveTheMailAsDraft(run);
   yield* disconnectGmail(run);
   yield* checkFlowJournal(
     yield* run.observe,

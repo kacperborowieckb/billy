@@ -16,7 +16,7 @@ import {
   approvalBlocksOf,
   editedApprovalBlockOf,
 } from "../../src/channels/telegram/approval-keyboard.ts";
-import { telegramTextLimit } from "../../src/channels/telegram/telegram-send.ts";
+import { telegramTextLimit } from "../../src/channels/telegram/telegram-text.ts";
 import { Redactor } from "../../src/tracing/redactor.ts";
 
 const redactorWith = (secrets: readonly string[]) =>

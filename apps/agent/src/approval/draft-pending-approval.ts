@@ -1,9 +1,14 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { ApprovalRequestedCall } from "../model-gateway/model-step.ts";
-import { draftCallApproval, noSummaryRefusal } from "./draft-approval.ts";
+import {
+  draftCallApproval,
+  noSummaryRefusal,
+  shownAccessOf,
+} from "./draft-approval.ts";
 import type { ApprovalDrafting, DraftOutcome } from "./draft-approval.ts";
+import { draftCodeOffer } from "./draft-code-offer.ts";
 import { draftChoiceProposal } from "./draft-proposal.ts";
 
 export const draftApproval = (
@@ -17,7 +22,23 @@ export const draftApproval = (
       reason: noSummaryRefusal,
     });
   }
-  return tool.offeredActionTools === undefined
-    ? draftCallApproval(drafting, tool, call)
-    : draftChoiceProposal(drafting, tool.offeredActionTools, call);
+  if (tool.offeredActionTools !== undefined) {
+    return draftChoiceProposal(drafting, tool.offeredActionTools, call);
+  }
+  return tool
+    .codeOfferOf(
+      call.input,
+      shownAccessOf({ ...drafting, tool, input: call.input })
+    )
+    .pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => draftCallApproval(drafting, tool, call),
+          onSome: (offer) => draftCodeOffer(drafting, { tool, call }, offer),
+        })
+      ),
+      Effect.catchTag("ToolFailed", ({ message }) =>
+        Effect.succeed<DraftOutcome>({ _tag: "Refused", reason: message })
+      )
+    );
 };
