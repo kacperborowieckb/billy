@@ -156,13 +156,14 @@ describe("the fake Gmail server", () => {
     expect(idsWithin("newer_than:12h")).toEqual([]);
   });
 
-  it("refuses a search term that it does not know", () => {
-    expect(
-      createFakeGmailMailbox().answerTool("search_threads", {
-        query: "filename:pdf",
-      })
-    ).toMatchObject({ isError: true });
-  });
+  it.each(["filename:pdf", "has:drive", 'subject:"invoice', "(from:ana"])(
+    "refuses %s, which it cannot read",
+    (query) => {
+      expect(
+        createFakeGmailMailbox().answerTool("search_threads", { query })
+      ).toMatchObject({ isError: true });
+    }
+  );
 
   it("asks before a send, runs it after Allow once, and records both", () => {
     const { answerTool, writes } = createFakeGmailMailbox();

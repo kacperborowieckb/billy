@@ -233,13 +233,13 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal.
 - The run becomes `untrusted`, as after each MCP result.
 - The read for an Owner Summary and the first read of a watch or a Stored Script follow the same rule.
-- **Runs that read an own account.** The reply Turn, the Brief and each other Proactive Turn, a Scheduled Task, a Quiet Look, and a Background Job have the read tools of the Connections. A Goal Job and the check before a Reminder have none.
+- **Runs that read an own account.** The reply Turn, the Brief and each other Proactive Turn, a Scheduled Task, a Trigger Turn, a Quiet Look, and a Background Job have the read tools of the Connections. A Goal Job and the check before a Reminder have none.
 
 ### The web after private text
 
 - A run that got a `call_mcp_tool` result with Untrusted Content has a closed web: a Web Search asks in an Owner message Turn and in a Job Turn of a job that the Owner asked for, and a run that Billy starts denies it (`other_connection`). This holds also when the run searched before the read, and also after a bounded read.
 - A URL from the text of an own account is not a Found URL. So a `read_page` call of it asks, and a run that Billy starts denies it.
-- The own accounts of a run come from its tool results, also after a reset. A Background Job keeps them for its later Job Turns ([background-jobs.md](background-jobs.md)). A Trigger Turn over a service starts with that service as read. After a reset, a run with an `untrusted` `run_script` result has a closed web, because the result does not name what the Script read.
+- The own accounts of a run come from its tool results, also after a reset. A Background Job keeps them for its later Job Turns ([background-jobs.md](background-jobs.md)). A Trigger Turn over a service starts with that service as read, and a Quiet Look about a calendar event starts with the calendar as read. After a reset, a run with an `untrusted` `run_script` result has a closed web, because the result does not name what the Script read.
 - The rows of earlier Turns do not close the web. They follow the source rule.
 
 ## Side Sessions

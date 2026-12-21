@@ -88,8 +88,12 @@ const operators: Readonly<Record<string, SearchOperator>> = {
       mail,
       `category_${value.toLowerCase() === "primary" ? "personal" : value}`
     ),
-  has: (value) => (mail) =>
-    value === "attachment" && (mail.attachments ?? []).length > 0,
+  has: (value) => {
+    if (value !== "attachment") {
+      throw new FakeGmailQueryUnsupportedError(`has:${value}`);
+    }
+    return (mail) => (mail.attachments ?? []).length > 0;
+  },
   after,
   newer: after,
   before,
@@ -138,10 +142,23 @@ interface OpenGroup {
   readonly operator: string | undefined;
 }
 
-const queryTestOf = (query: string, nowMillis: number): MailTest => {
-  const tokens = [...query.matchAll(tokenPattern)].map(
-    ({ groups }) => groups ?? {}
-  );
+type SearchToken = Readonly<Record<string, string | undefined>>;
+
+const tokensOf = (query: string): readonly SearchToken[] => {
+  if (query.split('"').length % 2 === 0) {
+    throw new FakeGmailQueryUnsupportedError(query);
+  }
+  return [...query.matchAll(tokenPattern)].map(({ groups }) => groups ?? {});
+};
+
+const asksForTrash = ({ operator, word }: SearchToken) =>
+  operator?.toLowerCase() === "in" &&
+  ["trash", "anywhere"].includes(word?.toLowerCase() ?? "");
+
+const queryTestOf = (
+  tokens: readonly SearchToken[],
+  nowMillis: number
+): MailTest => {
   let position = 0;
 
   const groupTest = ({ closedBy, operator }: OpenGroup): MailTest => {
@@ -199,8 +216,9 @@ export const mailSearchOf = (
   query: string,
   nowMillis = Date.now()
 ): MailTest => {
-  const matchesQuery = queryTestOf(query, nowMillis);
-  const showsTrash = /(?:^|\s)in:(?:trash|anywhere)\b/iu.test(query);
+  const tokens = tokensOf(query);
+  const matchesQuery = queryTestOf(tokens, nowMillis);
+  const showsTrash = tokens.some(asksForTrash);
   return (mail) =>
     (showsTrash || !hasLabel(mail, "trash")) && matchesQuery(mail);
 };
