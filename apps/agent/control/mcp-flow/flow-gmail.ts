@@ -199,7 +199,7 @@ const saveTheAskedDraft = Effect.fnUntraced(function* saveTheAskedDraft({
   owner,
   observe,
 }: FlowRun) {
-  yield* Console.log("\n== 21. Save a draft with no tap");
+  yield* Console.log("\n== 20b. Save a draft with no tap");
   const before = yield* observe;
   yield* owner.say(fakeGmailDraftRequest);
   const reply = yield* owner.nextMessage("answer after the draft");
@@ -218,7 +218,7 @@ const saveTheAskedDraft = Effect.fnUntraced(function* saveTheAskedDraft({
 
 const proposeTheScheduledDraft = Effect.fnUntraced(
   function* proposeTheScheduledDraft({ owner, observe }: FlowRun) {
-    yield* Console.log("\n== 22. The same call in a Scheduled Task waits");
+    yield* Console.log("\n== 20c. The same call in a Scheduled Task waits");
     const before = yield* observe;
     yield* owner.say(`${fakeScheduledTaskPrefix}${fakeGmailDraftRequest}`);
     yield* owner.nextMessage("answer after the new Scheduled Task");
@@ -253,7 +253,7 @@ const disconnectGmail = Effect.fnUntraced(function* disconnectGmail(
   run: FlowRun
 ) {
   const { owner, observe } = run;
-  yield* Console.log("\n== 23. Disconnect Gmail");
+  yield* Console.log("\n== 21. Disconnect Gmail");
   yield* owner.say(fakeGmailDisconnectMessage);
   yield* owner.nextMessage("Gmail disconnect reply");
   const approval = yield* owner.nextMessage("Gmail disconnect request");

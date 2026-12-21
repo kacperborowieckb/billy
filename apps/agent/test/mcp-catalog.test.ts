@@ -384,6 +384,10 @@ describe("the MCP Catalog", () => {
     ["another kind", { kind: "destructive" }],
     ["no pin", { fingerprint: undefined }],
     ["no Outcome declaration", { outcome: undefined }],
+    [
+      "an Outcome declaration with no id",
+      { outcome: { confirmedWithoutError: true } },
+    ],
     ["a send", { send: { recipients: ["to"] } }],
   ])("fails for a private addition with %s", (_, change) => {
     expect(

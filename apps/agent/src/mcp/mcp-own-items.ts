@@ -175,6 +175,7 @@ const confirmedResultOf = ({ entry, call, outcome }: AddedItem) => {
   const declaration = mcpCatalogToolOf(entry, call.tool)?.outcome;
   if (
     declaration === undefined ||
+    !("confirmedId" in declaration) ||
     outcome._tag !== "Result" ||
     mcpOutcomeResultOf(declaration, outcome) !== "confirmed"
   ) {

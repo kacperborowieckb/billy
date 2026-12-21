@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Predicate, Schema } from "effect";
 
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const itemWordPattern = /^[a-z][a-z ]{0,31}$/u;
@@ -77,7 +77,9 @@ export const mcpPrivateAdditionProblemsOf = (
   return [
     ...(tool.kind === "write" ? [] : ["its kind is not write"]),
     ...(tool.fingerprint === undefined ? ["it has no pin"] : []),
-    ...(tool.outcome === undefined ? ["it has no Outcome declaration"] : []),
+    ...(Predicate.hasProperty(tool.outcome, "confirmedId")
+      ? []
+      : ["its Outcome declaration names no id"]),
     ...(reachesFurther(tool)
       ? ["it also declares that the call sends, deletes, shares, or pays"]
       : []),

@@ -37,12 +37,12 @@ const connection = gmailCatalogEntry.catalogId;
 
 const say = (content: string) => ({ role: "assistant", content });
 
-const toolCall = (name: string, input: unknown) => ({
+const toolCall = (name: string, input: unknown, id = name) => ({
   role: "assistant",
   content: null,
   tool_calls: [
     {
-      id: `gmail-${name}`,
+      id: `gmail-${id}`,
       type: "function",
       function: { name, arguments: JSON.stringify(input) },
     },
@@ -50,7 +50,7 @@ const toolCall = (name: string, input: unknown) => ({
 });
 
 const gmailCall = (tool: string, args: Readonly<Record<string, unknown>>) =>
-  toolCall(callMcpToolToolName, { connection, tool, arguments: args });
+  toolCall(callMcpToolToolName, { connection, tool, arguments: args }, tool);
 
 const decodeCallOutput = Schema.decodeUnknownOption(
   Schema.fromJsonString(
