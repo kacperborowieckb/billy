@@ -65,6 +65,11 @@ export const gmailJournalLines = [
   "ApprovalPending",
   'McpToolCalled {"catalogId":"gmail","tool":"create_draft","callClass":"Lasting","status":"done"}',
   '"result":"executed"',
+  'AutoReviewed {"toolName":"call_mcp_tool","job":"private_addition","answer":"allow"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"create_draft","callClass":"Lasting","status":"done"}',
+  "ApprovalPending",
+  'McpToolCalled {"catalogId":"gmail","tool":"create_draft","callClass":"Lasting","status":"done"}',
+  '"result":"executed"',
   'McpConnectionRemoved {"catalogId":"gmail","revocation":"revoked"}',
 ];
 

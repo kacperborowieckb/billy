@@ -1,5 +1,5 @@
 import { and, desc, eq, lte } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Schema } from "effect";
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { mcpConnectionStates } from "../personal-agent/storage-values.ts";
@@ -10,6 +10,7 @@ import type { OperatorClients } from "./mcp-operator-clients.ts";
 import {
   mcpConnectRequests,
   mcpConnections,
+  mcpOwnItems,
   mcpReadIds,
   mcpTools,
 } from "./mcp-schema.ts";
@@ -200,6 +201,40 @@ const makeMcpConnections = (
         })
       );
 
+    const ownItemVersionOf = (catalogId: string, itemId: string) =>
+      database
+        .select({ version: mcpOwnItems.version })
+        .from(mcpOwnItems)
+        .where(
+          and(
+            eq(mcpOwnItems.catalogId, catalogId),
+            eq(mcpOwnItems.itemId, itemId)
+          )
+        )
+        .pipe(
+          Effect.map(([kept]) =>
+            Option.fromNullishOr(kept).pipe(
+              Option.map(({ version }) => version)
+            )
+          )
+        );
+
+    const keepOwnItem = (catalogId: string, itemId: string, version: string) =>
+      database.transaction(() =>
+        Effect.gen(function* keepOwnItemEffect() {
+          if ((yield* stateOf(catalogId)) === undefined) {
+            return;
+          }
+          yield* database
+            .insert(mcpOwnItems)
+            .values({ catalogId, itemId, version })
+            .onConflictDoUpdate({
+              target: [mcpOwnItems.catalogId, mcpOwnItems.itemId],
+              set: { version },
+            });
+        })
+      );
+
     const requestConnect = (eventId: string, catalogId: string) =>
       database
         .insert(mcpConnectRequests)
@@ -234,6 +269,9 @@ const makeMcpConnections = (
           yield* database
             .delete(mcpReadIds)
             .where(eq(mcpReadIds.catalogId, catalogId));
+          yield* database
+            .delete(mcpOwnItems)
+            .where(eq(mcpOwnItems.catalogId, catalogId));
           return removed.length > 0;
         })
       );
@@ -251,6 +289,8 @@ const makeMcpConnections = (
       replaceTools,
       readIds,
       rememberReadIds,
+      ownItemVersionOf,
+      keepOwnItem,
       requestConnect,
       connectRequestsOf,
       settleConnectRequests,

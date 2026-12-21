@@ -280,7 +280,11 @@ export type ProactiveOutcome = (typeof proactiveOutcomes)[number];
 
 export const reviewAnswers = ["allow", "ask", "refuse"] as const;
 
-export const reviewJobs = ["grant_text", "lasting_card"] as const;
+export const reviewJobs = [
+  "grant_text",
+  "lasting_card",
+  "private_addition",
+] as const;
 
 export type ReviewJob = (typeof reviewJobs)[number];
 

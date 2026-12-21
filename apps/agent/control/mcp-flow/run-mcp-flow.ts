@@ -10,6 +10,7 @@ import { startLocalFakes } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarOrigin } from "./fake-calendar.ts";
+import { fakeGmailDraftRequest } from "./fake-gmail-model.ts";
 import { fakeGmailOrigin } from "./fake-gmail.ts";
 import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
@@ -386,7 +387,9 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* checkFlowJournal(yield* run.observe, run.owner.seen);
 
   yield* gmailFlow(run, signInRunOf(run, buttonUrl)).pipe(
-    expectReviews(run, "the Gmail flow", [])
+    expectReviews(run, "the Gmail flow", {
+      privateAdditions: [fakeGmailDraftRequest],
+    })
   );
   const gmailOnlyRun = yield* addFlowOwner(gmailOnlyTelegramUserId);
   yield* gmailChangesFlow(

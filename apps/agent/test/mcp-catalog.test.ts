@@ -40,7 +40,13 @@ const gmailToolsWith = (
   {
     ...gmailCatalogEntry,
     tools: gmailCatalogEntry.tools.map((tool) =>
-      tool.name === name ? { ...tool, ...change } : tool
+      tool.name === name
+        ? Object.fromEntries(
+            Object.entries({ ...tool, ...change }).filter(
+              ([, value]) => value !== undefined
+            )
+          )
+        : tool
     ),
   },
 ];
@@ -369,9 +375,34 @@ describe("the MCP Catalog", () => {
     ).not.toEqual([]);
     expect(
       mcpCatalogProblems(
-        gmailToolsWith("create_draft", { mailCard: undefined })
+        gmailToolsWith("create_draft", { privateAddition: undefined })
       )
     ).not.toEqual([]);
+  });
+
+  it.each([
+    ["another kind", { kind: "destructive" }],
+    ["no pin", { fingerprint: undefined }],
+    ["no Outcome declaration", { outcome: undefined }],
+    [
+      "an Outcome declaration with no id",
+      { outcome: { confirmedWithoutError: true } },
+    ],
+    ["a send", { send: { recipients: ["to"] } }],
+  ])("fails for a private addition with %s", (_, change) => {
+    expect(
+      mcpCatalogProblems(gmailToolsWith("update_draft", change))
+    ).not.toEqual([]);
+  });
+
+  it("fails for a private addition with a read that has no pin", () => {
+    expect(
+      mcpCatalogProblems(
+        gmailToolsWith("get_draft", { fingerprint: undefined })
+      )
+    ).toContain(
+      "gmail declares a private addition for create_draft, but it reads the item with get_draft, which is not a pinned read"
+    );
   });
 
   it("reads the name of a Notion page edit, the titles of a Notion delete, and the changes of a version restore", () => {

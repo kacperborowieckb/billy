@@ -45,6 +45,12 @@ const draftNotReadableAsRaw = textResult(
   true
 );
 
+const savedDraftView = ({ id }: FakeGmailDraft) => ({
+  id,
+  threadId: `${id}-thread`,
+  viewUrl: `https://mail.google.com/mail/u/0/#drafts/${id}`,
+});
+
 const draftView = (draft: FakeGmailDraft, version: number) => ({
   id: draft.id,
   messageId: `${draft.id}-message-${version}`,
@@ -62,7 +68,13 @@ export const createFakeGmailOutbound = (
 ) => {
   const sent: FakeSentMail[] = [];
   const drafts = new Map(firstDrafts.map((draft) => [draft.id, draft]));
-  let version = 1;
+  const versions = new Map<string, number>();
+  const versionOf = (id: string) => versions.get(id) ?? 1;
+
+  const changeDraft = (id: string, change: Partial<FakeGmailDraft>) => {
+    versions.set(id, versionOf(id) + 1);
+    drafts.set(id, { ...drafts.get(id), ...change, id });
+  };
 
   const saveDraft = (args: ToolArguments) => {
     const draft: FakeGmailDraft = {
@@ -73,7 +85,22 @@ export const createFakeGmailOutbound = (
       ...replyFieldOf(args["replyToMessageId"]),
     };
     drafts.set(draft.id, draft);
-    return { id: draft.id, threadId: `${draft.id}-thread` };
+    return savedDraftView(draft);
+  };
+
+  const updateDraft = ({ draftId, ...change }: ToolArguments) => {
+    const draft = drafts.get(textOf(draftId));
+    if (draft === undefined) {
+      return textResult("NOT_FOUND: The draft does not exist.", true);
+    }
+    const given = Object.entries(change).filter(
+      ([, value]) => textOf(value) !== "" || textsOf(value).length > 0
+    );
+    changeDraft(draft.id, {
+      ...Object.fromEntries(given),
+      attachmentNames: [],
+    });
+    return savedDraftView(draft);
   };
 
   const send = (mail: FakeSentMail) => {
@@ -119,7 +146,7 @@ export const createFakeGmailOutbound = (
     if (draft === undefined) {
       return;
     }
-    const view = draftView(draft, version);
+    const view = draftView(draft, versionOf(draft.id));
     if (messageFormat === "RAW") {
       return (draft.attachmentNames ?? []).length > 0
         ? draftNotReadableAsRaw
@@ -137,10 +164,7 @@ export const createFakeGmailOutbound = (
     sent,
     drafts,
     readDraft,
-    changeDraft: (id: string, change: Partial<FakeGmailDraft>) => {
-      version += 1;
-      drafts.set(id, { ...drafts.get(id), ...change, id });
-    },
+    changeDraft,
     write: (tool: string, args: ToolArguments): object => {
       switch (tool) {
         case "send_message": {
@@ -151,6 +175,9 @@ export const createFakeGmailOutbound = (
         }
         case "create_draft": {
           return saveDraft(args);
+        }
+        case "update_draft": {
+          return updateDraft(args);
         }
         default: {
           return {};

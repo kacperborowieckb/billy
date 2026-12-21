@@ -95,6 +95,9 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
     copies,
     readIds,
     earlierStates: new Map(),
+    unchangedOwnItems: new Set<string>(),
+    ownItemVersionOf: connections.ownItemVersionOf,
+    keepOwnItem: connections.keepOwnItem,
     rememberReadIds: (catalogId: string, ids: readonly string[]) =>
       connections.rememberReadIds(catalogId, ids).pipe(
         Effect.tap(() =>

@@ -46,6 +46,7 @@ const gatedTool = (tool: CallClassified) => ({
     undefined,
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
+  isPrivateAddition: () => false,
   readUrlOf: noReadUrl,
   storesStandingInstruction: storingNoStandingInstruction,
   followUpOf: () => Option.none(),
@@ -246,6 +247,72 @@ const tagsOf = (
         runWithoutOwnerWords,
       })._tag
   );
+
+const privateAdditionTool = {
+  ...writeToolOf("lasting_outbound"),
+  isPrivateAddition: () => true,
+};
+
+const privateAdditionTagOf = (
+  call: Partial<
+    Pick<GatedCall, "approvalMode" | "ownerWords" | "readOutsideText" | "tool">
+  >
+) =>
+  gateDecisionOf({
+    tool: privateAdditionTool,
+    input: {},
+    readOutsideText: false,
+    sourceConnections: ["connection-a"],
+    ownAccountsRead: [],
+    isFoundUrl: () => false,
+    approvalMode: "AskOwner",
+    ownerWords: "save a draft to Ana that says yes",
+    ...call,
+  })._tag;
+
+const tagAfterAnotherSource = (tool: GatedTool) =>
+  privateAdditionTagOf({
+    tool: { ...tool, outsideDestinationsOf: () => ["connection-b"] },
+    readOutsideText: true,
+  });
+
+describe("The gate for a private addition", () => {
+  it("runs in the chat of the Owner, and checks the request after outside text", () => {
+    expect(privateAdditionTagOf({})).toBe("RunPrivateAddition");
+    expect(privateAdditionTagOf({ readOutsideText: true })).toBe(
+      "CheckOwnerAsked"
+    );
+  });
+
+  it("asks when the run has no words of the Owner, and in a run that Billy starts", () => {
+    expect(privateAdditionTagOf({ ownerWords: undefined })).toBe("AskReviewer");
+    for (const readOutsideText of [false, true]) {
+      expect(
+        privateAdditionTagOf({ readOutsideText, approvalMode: "Propose" })
+      ).toBe("AskOwner");
+      expect(
+        privateAdditionTagOf({ readOutsideText, approvalMode: "Unavailable" })
+      ).toBe("Deny");
+    }
+  });
+
+  it("keeps the rule of today for a tool with no declaration", () => {
+    const tool = writeToolOf("lasting_outbound");
+
+    for (const readOutsideText of [false, true]) {
+      expect(privateAdditionTagOf({ tool, readOutsideText })).toBe(
+        "AskReviewer"
+      );
+    }
+  });
+
+  it("checks the request also after text of another source, and asks for a tool with no declaration", () => {
+    expect(tagAfterAnotherSource(privateAdditionTool)).toBe("CheckOwnerAsked");
+    expect(tagAfterAnotherSource(writeToolOf("lasting_outbound"))).toBe(
+      "AskOwner"
+    );
+  });
+});
 
 describe("The gate by the kind of a write", () => {
   it.each<{

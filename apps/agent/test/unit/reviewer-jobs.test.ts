@@ -11,6 +11,7 @@ import type {
   FollowUpCall,
   GateDecision,
   GrantTextVerdict,
+  PrivateAdditionVerdict,
 } from "../../src/approval/tool-gate.ts";
 import type { TurnTrust } from "../../src/approval/turn-trust.ts";
 import { agentTool } from "../../src/model-gateway/agent-tool.ts";
@@ -47,6 +48,7 @@ interface ToolShape {
   readonly ownerTurnOnly?: true;
   readonly outsideDestinations?: readonly string[];
   readonly sendsOnlyBoundedValues?: boolean;
+  readonly privateAddition?: true;
   readonly readUrl?: string;
   readonly followUp?: FollowUpCall;
   readonly ownerValuesNeeded?: DecidingArguments;
@@ -85,6 +87,7 @@ const toolOf = (shape: ToolShape): AgentTool => ({
   ...(shape.ownerTurnOnly === undefined ? {} : { ownerTurnOnly: true }),
   outsideDestinationsOf: () => shape.outsideDestinations ?? [],
   sendsOnlyBoundedValues: () => shape.sendsOnlyBoundedValues ?? false,
+  isPrivateAddition: () => shape.privateAddition === true,
   readUrlOf: () =>
     shape.readUrl === undefined
       ? undefined
@@ -131,6 +134,7 @@ interface GatePath {
   readonly turn?: TurnShape;
   readonly stopped?: true;
   readonly grantText?: GrantTextVerdict;
+  readonly privateAddition?: PrivateAdditionVerdict;
   readonly live?: false;
   readonly gate: GateDecision["_tag"];
   readonly settled: GateDecision["_tag"];
@@ -300,6 +304,40 @@ const gatePaths: readonly GatePath[] = [
     jobs: ["lasting_card"],
   },
   {
+    name: "a private addition in the chat",
+    tool: { privateAddition: true },
+    gate: "RunPrivateAddition",
+    settled: "RunPrivateAddition",
+    jobs: [],
+  },
+  {
+    name: "a private addition after outside text that the Owner asked for",
+    tool: { privateAddition: true },
+    turn: { trust: "untrusted" },
+    privateAddition: { _tag: "Allow" },
+    gate: "CheckOwnerAsked",
+    settled: "RunPrivateAddition",
+    jobs: ["private_addition"],
+  },
+  {
+    name: "a private addition after outside text that the Owner did not ask for",
+    tool: { privateAddition: true },
+    turn: { trust: "untrusted" },
+    privateAddition: { _tag: "Ask", reason: "You asked to read." },
+    gate: "CheckOwnerAsked",
+    settled: "AskOwner",
+    jobs: ["private_addition"],
+    reason: "You asked to read.",
+  },
+  {
+    name: "a private addition in a run that proposes",
+    tool: { privateAddition: true },
+    turn: { approvalMode: "Propose" },
+    gate: "AskOwner",
+    settled: "AskOwner",
+    jobs: [],
+  },
+  {
     name: "a Lasting call in a run that proposes",
     tool: {},
     turn: { approvalMode: "Propose" },
@@ -391,7 +429,12 @@ const gatePaths: readonly GatePath[] = [
 
 const reviewOf = (
   jobs: ReviewJob[],
-  { stopped, grantText, live }: Pick<GatePath, "stopped" | "grantText" | "live">
+  {
+    stopped,
+    grantText,
+    privateAddition,
+    live,
+  }: Pick<GatePath, "stopped" | "grantText" | "privateAddition" | "live">
 ): CallReview => ({
   ...alwaysAskReview,
   stopsTurn: () => stopped === true,
@@ -404,6 +447,11 @@ const reviewOf = (
     Effect.sync(() => {
       jobs.push("lasting_card");
       return { _tag: "Ask" } as const;
+    }),
+  privateAdditionVerdictOf: () =>
+    Effect.sync(() => {
+      jobs.push("private_addition");
+      return privateAddition ?? { _tag: "Ask" };
     }),
   coveringGrant: () =>
     live === false
@@ -426,6 +474,8 @@ const decisionTags = Object.keys({
   RunFoundUrl: true,
   RunGranted: true,
   RunUndoableChange: true,
+  RunPrivateAddition: true,
+  CheckOwnerAsked: true,
   RunFollowUp: true,
   AskOwner: true,
   Deny: true,

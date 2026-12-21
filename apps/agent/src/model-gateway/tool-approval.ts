@@ -16,6 +16,7 @@ import {
   reviewStoppedReason,
   runGranted,
   runInOwnerWords,
+  runPrivateAddition,
   runsAChangeWithoutTapOf,
   unaskedChangeLimitReason,
 } from "../approval/tool-gate.ts";
@@ -24,6 +25,7 @@ import type {
   GateDecision,
   GrantTextVerdict,
   LastingCardVerdict,
+  PrivateAdditionVerdict,
   SettledGateDecision,
 } from "../approval/tool-gate.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
@@ -72,6 +74,9 @@ export interface CallReview {
   readonly lastingCardVerdictOf: (
     call: ReviewedCall
   ) => Effect.Effect<LastingCardVerdict>;
+  readonly privateAdditionVerdictOf: (
+    call: ReviewedCall
+  ) => Effect.Effect<PrivateAdditionVerdict>;
   readonly stopsTurn: () => boolean;
   readonly changeLimitReached: Effect.Effect<boolean>;
   readonly admitUndoableChange: (
@@ -93,6 +98,7 @@ export interface CallReview {
 export const alwaysAskReview: CallReview = {
   grantTextVerdictOf: () => Effect.succeed({ _tag: "Ask" }),
   lastingCardVerdictOf: () => Effect.succeed({ _tag: "Ask" }),
+  privateAdditionVerdictOf: () => Effect.succeed({ _tag: "Ask" }),
   stopsTurn: () => false,
   changeLimitReached: Effect.succeed(false),
   admitUndoableChange: () => Effect.succeedNone,
@@ -175,6 +181,8 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "AskOwner" &&
   decision._tag !== "AskReviewer" &&
   decision._tag !== "RunFollowUp" &&
+  decision._tag !== "RunPrivateAddition" &&
+  decision._tag !== "CheckOwnerAsked" &&
   changesWithoutTap(tool, input);
 
 const ownerWordsDecisionOf = (
@@ -294,10 +302,34 @@ const changeLimitDecisionOf = ({
         code: "change_limit",
       };
 
+const askAfterReview = (reason: string | undefined): SettledGateDecision =>
+  reason === undefined
+    ? { _tag: "AskOwner" }
+    : { _tag: "AskOwner", reviewerReason: reason };
+
+const admittedDecisionOf = (
+  { call, callReview }: DecidedCall,
+  source: ValueSource,
+  decision: SettledGateDecision
+) =>
+  callReview.admitUndoableChange(call, source).pipe(
+    Effect.map(
+      Option.match({
+        onNone: () => decision,
+        onSome: (reason): SettledGateDecision => ({
+          _tag: "Deny",
+          reason,
+          code: "operator_secret",
+        }),
+      })
+    )
+  );
+
 const ungrantedDecisionOf = Effect.fnUntraced(function* ungrantedDecisionOf(
-  { tool, call, turnGate, callReview }: DecidedCall,
+  decided: DecidedCall,
   source: ValueSource
 ) {
+  const { tool, call, turnGate, callReview } = decided;
   const decision = gateOf(tool, call.input, turnGate);
   if (
     turnGate.trust.gotUntrustedFileText() &&
@@ -322,15 +354,18 @@ const ungrantedDecisionOf = Effect.fnUntraced(function* ungrantedDecisionOf(
   if (decision._tag === "AskReviewer") {
     return decisionAfterReview(yield* callReview.lastingCardVerdictOf(call));
   }
-  if (decision._tag !== "RunUndoableChange") {
-    return decision;
+  if (decision._tag === "CheckOwnerAsked") {
+    const verdict = yield* callReview.privateAdditionVerdictOf(call);
+    return verdict._tag === "Allow"
+      ? yield* admittedDecisionOf(decided, "OwnerWords", runPrivateAddition)
+      : askAfterReview(verdict.reason);
   }
-  const refusal = yield* callReview.admitUndoableChange(call, source);
-  return Option.match(refusal, {
-    onNone: () => decision,
-    onSome: (reason) =>
-      ({ _tag: "Deny", reason, code: "operator_secret" }) as const,
-  });
+  if (decision._tag === "RunPrivateAddition") {
+    return yield* admittedDecisionOf(decided, "OwnerWords", decision);
+  }
+  return decision._tag === "RunUndoableChange"
+    ? yield* admittedDecisionOf(decided, source, decision)
+    : decision;
 });
 
 const withGrantAskReason = (

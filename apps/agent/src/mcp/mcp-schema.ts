@@ -47,6 +47,16 @@ export const mcpTools = sqliteTable(
   (table) => [primaryKey({ columns: [table.catalogId, table.name] })]
 );
 
+export const mcpOwnItems = sqliteTable(
+  "mcp_own_items",
+  {
+    catalogId: text("catalog_id").notNull(),
+    itemId: text("item_id").notNull(),
+    version: text("version").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.catalogId, table.itemId] })]
+);
+
 export const mcpReadIds = sqliteTable(
   "mcp_read_ids",
   {

@@ -67,6 +67,7 @@ A `saved` item holds in every run:
 - A Routine change, pause, hold, resume, or coaching op that ran with no tap: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
 - A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time> for <titles of the Open Loops>", for example 'Follow-up set: Thu 09:00 for "Call the insurer"'. A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - A change of a Goal Plan that ran with no tap: "Goal Plan started: <goal>", or "Goal Plan changed", "Goal Plan paused", "Goal Plan continued", "Goal Plan ended", or "Goal reached, plan ended" ([goals.md](goals.md#in-the-chat)).
+- A private addition that ran with no tap: 'Saved in Gmail: draft "Re: Our trip to Porto" <link>', or "Changed in Gmail: ..." for a change of an item that Billy made. The name is text of the service, and the link is there only when the service gave one of the declared origin. It has no Undo button, because the tool has no reviewed inverse ([mcp-connections.md](mcp-connections.md#private-additions)).
 
 ### `undone`: a successful undo
 

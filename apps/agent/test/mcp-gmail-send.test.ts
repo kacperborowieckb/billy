@@ -499,12 +499,10 @@ describe("a mail that code cannot show in full", () => {
     expect(mailbox.writes).toEqual([]);
   });
 
-  it.each([
-    ["a send", 951_036, "send_message"],
-    ["a draft", 951_037, "create_draft"],
-  ])("refuses %s as an action of make_proposal", async (_, userId, tool) => {
+  it("refuses a send as an action of make_proposal", async () => {
+    const userId = 951_036;
     const { ownerId, mailbox } = await mailOwner(userId);
-    const { callTool, input } = gmailCall(tool, {
+    const { callTool, input } = gmailCall("send_message", {
       to: [ana],
       subject: "Hi",
       body: "Hi",

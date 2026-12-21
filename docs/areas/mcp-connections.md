@@ -105,10 +105,11 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - It asks for `gmail.modify`, the smallest Gmail scope that covers read, search, drafts, send, labels, and trash, and for `openid` and `email`, which give the address for the account label. It asks for no settings scope. It sends `access_type=offline` and `prompt=consent`.
   - The definitions come from the list that the server gives with no sign-in, read on 2026-12-21: 30 tools.
   - Seven reads have a pin and the class `read`: `search_threads`, `get_thread`, `get_message`, `list_labels`, `list_filters`, `list_drafts`, and `get_draft`.
-  - `send_message`, `reply`, and `forward` have a pin, `send`, an Outcome declaration (the `id` of the result), the confirm answer `ALLOW_ONCE`, and a [mail card](#the-card-of-a-mail). `create_draft` has a pin and runs only from that card.
+  - `send_message`, `reply`, and `forward` have a pin, `send`, an Outcome declaration (the `id` of the result), the confirm answer `ALLOW_ONCE`, and a [mail card](#the-card-of-a-mail).
+  - `create_draft` and `update_draft` have a pin, an Outcome declaration (the `id` of the result), and a [private addition](#private-additions). So "save a draft to Ana that says yes" saves a draft with no tap.
   - Five label tools have the class `Undoable`: `label_thread`, `unlabel_thread`, `label_message`, `unlabel_message`, and `update_message_labels`. They archive (take `INBOX` away), label, and mark as read or unread, with no tap. The inverse is `update_message_labels` for each changed mail, from the labels that `get_thread` or `get_message` read before the write (`METADATA_ONLY`, so with no mail text). A call that adds or removes `TRASH` or `SPAM` is `Blocked` (`blockedItems`), so no label change is a way around the tap of the trash.
   - `trash_thread` and `trash_message` have `deletion`, so each call waits for one tap. The card names the conversation or the mail by its subject. The tap also answers the confirm question of Google with "allow once" ([Declared confirm questions](#declared-confirm-questions)). The trash has no Undo in Billy: the Owner can take a mail out of the trash in Gmail.
-  - Each other tool is `blocked`: filters, spam actions, sensitive labels, new and changed label settings, and `untrash_thread` and `untrash_message` stay so. A later ticket of [#1058](https://github.com/kacperborowieckb/billy/issues/1058) opens the other draft tools when it proves them.
+  - Each other tool is `blocked`: filters, spam actions, sensitive labels, new and changed label settings, and `untrash_thread` and `untrash_message` stay so.
 
 ## The class of an MCP call
 
@@ -128,7 +129,7 @@ The kind then gives the call class and the Owner tap ([approvals-and-trust.md](a
 4. A `write` tool whose profile names an inverse, with both tools pinned, is `Undoable`.
 5. Each other call is `Lasting`.
 
-A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it follows its call class, so an `Undoable` one runs and a `Lasting` one waits for the Owner.
+A `destructive` call has the Owner tap `BeforeEveryRun`, so it asks. A `write` call has none: it follows its call class, so an `Undoable` one runs and a `Lasting` one waits for the Owner, except a [private addition](#private-additions).
 
 - A definition that is not pinned is Untrusted Content, so a Turn that reads it is `untrusted`. It does not make a call `destructive` by itself.
 - A call that code refuses before the server is `Read` for the gate, so it never makes a Pending Approval. These are a call that fails the argument check, names an unknown tool, or targets a Connection that is not `ready`.
@@ -214,7 +215,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 ### The destination rule
 
-- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`. A `Read` call to an own account can be an exception ([Own accounts together](#own-accounts-together)).
+- In an `untrusted` Turn, a call that sends data to a destination that is not a source asks the Owner with a button. This holds for each call class except `Blocked`, also for `Read`. A `Read` call to an own account can be an exception ([Own accounts together](#own-accounts-together)). In a run with Owner words, a [private addition](#private-additions) goes to its Auto-review job in place of the button.
 - A Side Session denies such a `read` call with a reason that code writes (denial code `other_connection`). A write in a Side Session becomes a Proposal or is denied before this rule applies ([proposals.md](proposals.md)), except an `Undoable` write of a Trigger Turn or a Scheduled Task Turn: when this rule stops it, it becomes a Proposal.
 - The rule comes after the Grant check and before the Lasting card job of Auto-review. The card job never sees such a call. The Grant text job can see it first, when a live Grant can cover it ([approvals-and-trust.md](approvals-and-trust.md#grants)).
 - A call to a source runs by its call class and its Owner tap. There are two exceptions. `read_page` runs with no tap after outside text only for a Found URL ([Page read](#page-read)). `web-search` is not an open source after a read of an own account ([The web after private text](#the-web-after-private-text)).
@@ -230,7 +231,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - The named source must be another one than the destination. It is a Source Connection of the run, or an own account that the run read.
 - Text with no source (a forwarded message, an `untrusted` Note, `untrusted` File text) does not open such a read by itself. After a read of an own account in the same run, also a bounded one, a read of another own account runs.
 - A Quiet Look whose news holds a calendar event starts with the calendar as an own account that the run read, because code read the event for it. So its free text search of the mail runs. Its web stays closed.
-- The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal.
+- The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal, except a [private addition](#private-additions) that the Owner asked for.
 - The run becomes `untrusted`, as after each MCP result.
 - The read for an Owner Summary and the first read of a watch or a Stored Script follow the same rule.
 - **Runs that read an own account.** The reply Turn, the Brief and each other Proactive Turn, a Scheduled Task, a Trigger Turn, a Quiet Look, and a Background Job have the read tools of the Connections. A Goal Job and the check before a Reminder have none.
@@ -311,9 +312,18 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 - **A forward** (`Forward`). The card says that the original mail goes with it, and names its attachments. The saved draft holds the text of the original mail and no attachment, and the card says so. With no text, or with a text over `mcpResultMaxCharacters`, there is no Save as draft.
 - **No card.** Code refuses the call with a reason for the model when the card cannot show the mail exactly: HTML, an attachment, a signature, or a thread argument in the call; a recipient that is not a plain address; an invisible or control character; no recipient; an original mail that code cannot read; a draft that has formatting or an attachment, or is over `mcpResultMaxCharacters`.
 - **The reads of the card** follow the [destination rule](#the-destination-rule). When the run may not read the mail service, there is no card. The read text does not go to the model.
-- **The only way out.** The call runs only with the tap on its card. A direct call, a stored call, a Script, a Background Job, and an action of `make_proposal` cannot send a mail or save a draft without that tap.
+- **The only way out.** The call runs only with the tap on its card. A direct call, a stored call, a Script, a Background Job, and an action of `make_proposal` cannot send a mail without that tap. A draft follows its own rule ([Private additions](#private-additions)).
 - **A run that Billy starts** can only offer the card. It has the same content and the same tap.
 - **The result.** Billy says "Sent." only when the result holds the id of the Outcome declaration. An error says that the mail was not sent. A timeout, a lost connection, or a result with no id says that Billy cannot confirm it. Code sends no mail again by itself. Code writes these words, and no model call runs after the tap. A card of a Background Job is different: the job gets the outcome in code words (`not confirmed` for an unclear one) and goes on.
+
+## Private additions
+
+Accepted in [decision 0127](../decisions/0127-private-additions-need-no-tap.md) and built ([#1062](https://github.com/kacperborowieckb/billy/issues/1062)). A Reviewed Profile gives a tool a `privateAddition` when its result reaches no other person and the Owner can delete it in the service. When the gate runs such a call with no tap is in [Approvals and trust](approvals-and-trust.md#private-additions).
+
+- **The declaration.** It names the `item` in one word, the `onlyArguments` that such a call may set, the read of the item (`itemRead`: the tool, its id argument, and the fields with the version and the name), and optionally the `link` (the result field and the only origin that code shows). `ownItemArgument` names the item that a changing tool changes. The tool needs the kind `write`, a pin, and an Outcome declaration with an id. It has no mark that always asks and no mail card. The catalog check refuses each other form.
+- **What is a private addition.** The live definition matches the pin, and each argument that is set is in `onlyArguments`. For Gmail these are the recipients, the subject, and the plain text. A draft with HTML, an attachment, or a signature gets a card.
+- **Billy's own items.** After a confirmed addition, code reads the item and keeps its id and version in the table `mcp_own_items`. The Save as draft choice of a mail card does this too. Before a change, code reads the version again, once before the gate and once right before the write. When the item changed between the two reads, nothing is changed and the model gets the reason. When it is the same, only Billy wrote the item, and the change is a private addition. When the Owner changed it, when Billy did not make it, or when code cannot read it, the change gets a card. After a change on such a card, the next change also gets a card. A disconnect deletes the ids.
+- **The result.** The Receipt says "Saved in Gmail: draft "<subject>" <link>" or "Changed in Gmail: ..." ([Receipts and undo](receipts-and-undo.md#saved-a-change-that-billy-made-by-itself)). The name comes from the read of the item. With no id in the result there is no line, and the model gets the notice that the result is not confirmed.
 
 ## Server Questions
 
@@ -517,6 +527,8 @@ Accepted in [decision 0126](../decisions/0126-a-mail-needs-one-tap.md) and built
 
 - The threading of a reply that goes out through the send tool, and a stable raw form of a draft, are proven only on the fake Gmail server. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) is the proof with a real account.
 - Gmail adds the original mail to a draft that is a reply (`replyToMessageId` of `create_draft`), so a draft that Save as draft made can hold more text than the card. Nothing is sent, and a later send of that draft gets its own card.
+- That Gmail gives a draft a new `messageId` for each change is proven only on the fake Gmail server. Code uses it as the version of a draft. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) is the proof with a real account.
+- Gmail has no change of a draft with a condition on its version. So an edit of the Owner in the short time between the last version check and the write, or between the write and the read of the new version, is not seen.
 - A read of a mail gives no Reply-To address, so a reply goes to the From address. The card shows it.
 - An original subject with an invisible character gives no card for a reply or a forward.
 - A draft that Gmail on the web made has HTML, so Billy does not send it. The Owner sends it in Gmail.

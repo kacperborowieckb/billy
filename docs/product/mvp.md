@@ -58,7 +58,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 - Approval: call classes, Trust Levels, one gate in code, Auto-review, Batches, and Pending Approvals with Channel buttons ([approvals and trust](../areas/approvals-and-trust.md)).
 - Call classes and Receipts: an undoable local change runs with no button and shows in a Receipt, and the Owner can undo it ([Receipts and undo](../areas/receipts-and-undo.md)).
 - Proposals and Choices: offers that wait for a tap ([Proposals and Choices](../areas/proposals.md)).
-- MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat ([MCP Connections](../areas/mcp-connections.md)). Reviewed servers: Notion, Google Calendar, and Gmail with its reads, label changes, trash, and the card of a mail. The other Gmail parts come with [#1058](https://github.com/kacperborowieckb/billy/issues/1058).
+- MCP Connections: remote MCP servers from a typed MCP Catalog, connected from the chat ([MCP Connections](../areas/mcp-connections.md)). Reviewed servers: Notion, Google Calendar, and Gmail with its reads, label changes, trash, drafts, and the card of a mail. The other Gmail parts come with [#1058](https://github.com/kacperborowieckb/billy/issues/1058).
 - Web Search ([Web Search](../areas/mcp-connections.md#web-search)).
 - Production: one Instance on Cloudflare, deployed from `main` after verification.
 

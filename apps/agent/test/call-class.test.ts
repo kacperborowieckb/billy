@@ -168,6 +168,8 @@ const serviceTable = [
   serviceRow("Lasting", serviceInput("google_calendar", "update_event")),
   serviceRow("Lasting", serviceInput("google_calendar", "respond_to_event")),
   serviceRow("Lasting", serviceInput("google_calendar", "delete_event")),
+  serviceRow("Lasting", serviceInput("gmail", "create_draft")),
+  serviceRow("Lasting", serviceInput("gmail", "update_draft")),
   serviceRow("Read", serviceInput("notion", "notion-search")),
   serviceRow("Lasting", serviceInput("notion", "notion-create-pages")),
   serviceRow("Lasting", serviceInput("notion", "notion-delete-pages")),
@@ -238,7 +240,6 @@ const localCallsThatAsked = [
 ];
 
 const serviceToolsThatAsked = new Set([
-  "gmail create_draft",
   "gmail forward",
   "gmail reply",
   "gmail send_message",

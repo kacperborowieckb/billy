@@ -50,7 +50,7 @@ const askBecause = (fallback: ReviewFallback): Reviewed => ({
   fallback,
 });
 
-const grantTextVerdictOf = ({ answer, reason }: Reviewed): GrantTextVerdict => {
+const allowVerdictOf = ({ answer, reason }: Reviewed): GrantTextVerdict => {
   if (answer === "allow") {
     return { _tag: "Allow" };
   }
@@ -175,7 +175,8 @@ export const turnReviewOf = Effect.fnUntraced(function* turnReviewOf(
       reviewed(job, call).pipe(Effect.map(verdictOf), Effect.provide(context));
 
   return {
-    grantTextVerdictOf: verdictOfJob("grant_text", grantTextVerdictOf),
+    grantTextVerdictOf: verdictOfJob("grant_text", allowVerdictOf),
+    privateAdditionVerdictOf: verdictOfJob("private_addition", allowVerdictOf),
     lastingCardVerdictOf: verdictOfJob("lasting_card", lastingCardVerdictOf),
     coveringGrant: grantReview.coveringGrant,
     admitGrant: grantReview.admitGrant,

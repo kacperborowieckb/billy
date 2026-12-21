@@ -37,6 +37,12 @@ import {
   needsConfirmedResult,
 } from "./mcp-mail-call.ts";
 import { mcpMailOfferOf } from "./mcp-mail-offer.ts";
+import {
+  checkOwnItemBeforeChange,
+  checkOwnMcpItem,
+  isPrivateMcpAddition,
+  withKeptMcpAddition,
+} from "./mcp-own-items.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { queuedSendOutputOf } from "./mcp-queued-send.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
@@ -221,6 +227,9 @@ export const callMcpToolTool = (
       sendsOnlyBoundedValues: ofChosenCall(services, false, (call) =>
         isBoundedMcpCall(services, call)
       ),
+      isPrivateAddition: ofChosenCall(services, false, (call) =>
+        isPrivateMcpAddition(services, call)
+      ),
       storedInputOf: (input) => storedMcpCallInputOf(services, input),
       grantOf: ofChosenCall(services, undefined, (call) =>
         mcpCallGrantOf(services, call)
@@ -231,7 +240,13 @@ export const callMcpToolTool = (
       chosenInputOf: (input) =>
         chosenCallOrRefusal(services, input).pipe(
           Effect.tap((call) =>
-            readMcpEarlierStateAgain(services, eventId, call)
+            Effect.all(
+              [
+                readMcpEarlierStateAgain(services, eventId, call),
+                checkOwnMcpItem(services, eventId, call),
+              ],
+              { discard: true }
+            )
           )
         ),
       actionInputOf: (input) => actionCallOf(services, eventId, input),
@@ -278,11 +293,9 @@ export const callMcpToolTool = (
             return ready.output;
           }
           const { entry, expectedFingerprint } = ready;
-          yield* checkMailCall(services, {
-            eventId,
-            call: input,
-            ownerApproval,
-          });
+          const cardCall = { eventId, call: input, ownerApproval };
+          yield* checkMailCall(services, cardCall);
+          yield* checkOwnItemBeforeChange(services, cardCall);
           if (granted === true) {
             return yield* queuedSendOutputOf(services, {
               eventId,
@@ -392,7 +405,8 @@ export const callMcpToolTool = (
             ownerApproval,
             toolCallId,
           });
-          return output;
+          const added = { eventId, entry, call: input, outcome, ownerApproval };
+          return yield* withKeptMcpAddition(services, added, output);
         }),
     }
   );

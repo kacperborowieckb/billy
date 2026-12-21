@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import {
   grantTextReviewerMarker,
+  privateAdditionReviewerMarker,
   reviewerMarker,
 } from "../src/auto-review/reviewer-instructions.ts";
 import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
@@ -38,19 +39,38 @@ const decodeRequest = Schema.decodeUnknownSync(
   Schema.fromJsonString(ReviewRequestSchema)
 );
 
-const jobOf = (messages: ChatMessages): ReviewJob =>
-  messages.some(
-    (message) =>
-      message.role === "system" &&
-      String(message.content).startsWith(grantTextReviewerMarker)
-  )
-    ? "grant_text"
-    : "lasting_card";
+const jobMarkers: readonly (readonly [string, ReviewJob])[] = [
+  [grantTextReviewerMarker, "grant_text"],
+  [privateAdditionReviewerMarker, "private_addition"],
+];
+
+const jobOf = (messages: ChatMessages): ReviewJob => {
+  const instructions = messages
+    .filter(({ role }) => role === "system")
+    .map(({ content }) => String(content));
+  const [, job] =
+    jobMarkers.find(([marker]) =>
+      instructions.some((text) => text.startsWith(marker))
+    ) ?? [];
+  return job ?? "lasting_card";
+};
 
 const defaultAnswers: Readonly<Record<ReviewJob, ReviewAnswer>> = {
   grant_text: { answer: "ask", reason: fakeAskReason },
   lasting_card: { answer: "ask" },
+  private_addition: { answer: "ask", reason: fakeAskReason },
 };
+
+const asksForDraft = (texts: readonly string[]) =>
+  texts.some((text) => /\bdraft\b/iu.test(text));
+
+const defaultAnswerOf = (
+  job: ReviewJob,
+  currentTexts: readonly string[]
+): ReviewAnswer =>
+  job === "private_addition" && asksForDraft(currentTexts)
+    ? { answer: "allow" }
+    : defaultAnswers[job];
 
 export const fakeReviewOf = (
   messages: ChatMessages,
@@ -60,15 +80,16 @@ export const fakeReviewOf = (
     String(messages.find((message) => message.role === "user")?.content)
   );
   const job = jobOf(messages);
-  const answer = scripted ?? defaultAnswers[job];
+  const currentTexts = request.ownerMessages.flatMap((owner) =>
+    owner.current && "text" in owner ? [owner.text] : []
+  );
+  const answer = scripted ?? defaultAnswerOf(job, currentTexts);
   return {
     review: {
       tool: request.plannedCall.tool,
       job,
       answer: answer.answer,
-      currentTexts: request.ownerMessages.flatMap((owner) =>
-        owner.current && "text" in owner ? [owner.text] : []
-      ),
+      currentTexts,
     } satisfies FakeReview,
     message: { role: "assistant", content: JSON.stringify(answer) },
   };

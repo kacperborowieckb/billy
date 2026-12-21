@@ -37,6 +37,7 @@ export const outcomeTool = <Input>(
   ...callClassified({ callClass: "Read" }),
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
+  isPrivateAddition: () => false,
   readUrlOf: noReadUrl,
   expectedFingerprintOf: noExpectedFingerprint,
   targetFingerprintOf: noTargetFingerprint,
