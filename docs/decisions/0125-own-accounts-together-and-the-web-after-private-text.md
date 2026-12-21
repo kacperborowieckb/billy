@@ -11,6 +11,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - [0040](archive/0040-source-connections.md): after outside text, each call that sends data to a destination that is not a source asks the Owner or is denied. A `Read` call to an own account is now an exception. `web-search` as a source no longer lets a search run after a read of an own account.
 - [0093](0093-bounded-read-adds-no-source.md): after only bounded reads of a Connection, a read with a text argument asks. It now runs when the run also has text of another named source.
 - [0112](0112-composed-reads.md): a Connection that gave a result to a Script read is a source, except after a bounded read. An own account read is now also an exception.
+- [0106](0106-file-intake.md), "Nothing leaves without a tap": in a run with `untrusted` File text, a `Read` call to an own account now also runs after a read of another own account. Web Search and writes still ask or are denied.
 
 ## Facts that the decision uses
 
@@ -31,7 +32,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 ### Rules chosen in this record
 
-- **Text with no source opens nothing.** A forwarded message, an `untrusted` Note, and `untrusted` File text name no source. After only such text, a read of an own account with a text argument still asks or is denied. Reason: a stranger wrote the text to Billy, and no read of the Owner's request came before it.
+- **Text with no source opens nothing.** A forwarded message, an `untrusted` Note, and `untrusted` File text name no source. After only such text, a read of an own account with a text argument still asks or is denied. Reason: a stranger wrote the text to Billy, and the run has not yet read a service for the Owner.
 - **Web text also opens the read of an own account.** The spec says "a run that read outside text".
 - **The web closes for the run, not for the Conversation.** The rows of earlier Turns follow the source rule as before. A later Turn sees only a Stub of the private result and the reply of Billy. When each later Turn also had a closed web, every search in the chat would ask until the next Compaction.
 - **The Look card follows the rule.** The set-up of a watch or a Stored Script reads with no Look card when the rule lets the read run. The Start card still asks.
@@ -42,6 +43,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 - A reply can hold private text. A search in a later run can carry that text when a row of that run has `web-search` as a source. This includes the answer Turn after the Owner approves a search, and a run that Billy starts whose Run block quotes such a reply. In these runs the private result itself is only a Stub.
 - A Background Job that runs during the deploy starts with no own account in its column. When it read an account and searched the web before the deploy, it can still search.
 - After private text, a read of a Found URL still runs. The choice of one URL from a search result can carry a few bits (see 0111).
+- A forwarded message or File text can still get such a read in two steps: a bounded read of one own account, then a text read of a second one. The query reaches only a service of the Owner.
 - Text of one own account can steer a read of another one. The service gets the query, and the Owner sees no card.
 
 ## Rejected options

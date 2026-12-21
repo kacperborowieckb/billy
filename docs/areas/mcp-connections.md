@@ -222,7 +222,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 
 - In a run that has text of a named source, a `Read` call to another own account runs with no tap, in each approval mode. The named source is a Connection, `web-search`, or a page. The gate decision is `RunOwnAccountRead`, and the metric path is `own_account_read`.
 - The named source must be another one than the destination. It is a Source Connection of the run, or an own account that the run read.
-- Text with no source (a forwarded message, an `untrusted` Note, `untrusted` File text) does not open such a read.
+- Text with no source (a forwarded message, an `untrusted` Note, `untrusted` File text) does not open such a read by itself. After a read of an own account in the same run, also a bounded one, a read of another own account runs.
 - The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal.
 - The run becomes `untrusted`, as after each MCP result.
 - The read for an Owner Summary and the first read of a watch or a Stored Script follow the same rule.
