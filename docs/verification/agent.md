@@ -1890,6 +1890,7 @@ After a deploy, a real Calendar request read with `pnpm control trace` must not 
   - a Background Job keeps the web closed in the next Job Turn.
 - `test/unit/own-accounts-turn-trust.test.ts` checks the own accounts of a run after a reset, after a stored Script result, and for a Trigger Turn over a service.
 - The [control CLI](#control-cli) command with the prefix `mcp-second: ` shows both rules on the local Worker.
+- `pnpm control mcp-flow` step 18 searches and reads Gmail with no tap in a Conversation with Notion and Calendar text.
 - No real model and no real server ran an own account read.
 
 ### MCP Connections: a bounded read
@@ -2122,12 +2123,14 @@ Ticket #1059 of the spec #1058. The fake Gmail server (`control/mcp-flow/fake-gm
 
 A write gets Google's confirm question where Google documents one, bound to the exact arguments, and each write is in `writes` with its outcome (`Asked`, `Allowed`, or `Denied`). `createFakeGmailMailbox` takes other mails (`mails`) and another answer for an allowed write (`answerWrite`: an error, or a promise that does not settle). The fake refuses a search term that it does not know, so no test passes on a term that it ignored.
 
-- `pnpm control mcp-flow` steps 17 to 19 connect Gmail from the chat on the local Worker, for a second Owner whose Conversation holds no text of another service: the data notice, the Connect button, the consent page, the scopes and parameters of the authorization URL, and "Connected Gmail (account pat.reader@example.com)". "What did Ana write about the trip?" then runs one search and one read with no button and answers from the mail. After the disconnect, the same question reaches the server zero times. The flow fails when the server got any write.
+- `pnpm control mcp-flow` steps 17 to 19 connect Gmail from the chat on the local Worker, for the Owner of the earlier steps, whose Conversation holds Notion and Calendar text: the data notice, the Connect button, the consent page, the scopes and parameters of the authorization URL, and "Connected Gmail (account pat.reader@example.com)". "What did Ana write about the trip?" then runs one search and one read with no button and answers from the mail. After the disconnect, the same question reaches the server zero times. The flow fails when the server got any write.
 - `test/gmail-profile.test.ts` checks that the profile has the fingerprints of the live definitions, that only the seven reads are open, that the fake answers fit the output schemas of Google, and the confirm question and the write record of the fake.
 - `test/mcp-gmail.test.ts` runs through the Edge and the Durable Objects: the notice comes before the button, a refused notice gives no button, and an Instance with no `gmail` client gives no button and starts no sign-in for a forged form.
 - The same file reads a mail with a sentinel in the subject, the body, and the address, gets an error text with the sentinels, and tries a blocked send with them. Then it reads each Operator GET route and the tool list refresh, and finds no sentinel there or in the logs, while the store of the Owner holds them. It takes the routes from `edgeRoutes`, so a new Operator view fails the test until somebody adds it.
 
-Known limits: in a Conversation that holds text of another service, a search with free text still waits for a tap ([Source Connections](../areas/mcp-connections.md#source-connections)); #1060 owns that rule. No real Gmail server, sign-in, or model ran. #1066 is the proof with a real account.
+The search has free text and still runs with no tap, because Gmail is an own account ([Own accounts together](../areas/mcp-connections.md#own-accounts-together), #1060).
+
+Known limits: no real Gmail server, sign-in, or model ran. #1066 is the proof with a real account.
 
 ### MCP Connections: calls that a person confirms and arguments that a command needs
 
