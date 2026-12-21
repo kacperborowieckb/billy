@@ -1017,7 +1017,8 @@
         "docs/areas/conversation-and-turns.md",
         "docs/areas/mcp-connections.md",
         "docs/decisions/0110-web-search-ships-exa.md",
-        "docs/decisions/0112-composed-reads.md"
+        "docs/decisions/0112-composed-reads.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
       ]
     },
     {
@@ -1527,7 +1528,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
-        "docs/decisions/0121-goal-job.md"
+        "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
       ]
     },
     {

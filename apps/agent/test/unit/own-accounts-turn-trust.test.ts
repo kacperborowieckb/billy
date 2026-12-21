@@ -117,6 +117,12 @@ describe("The own accounts that a run read, after a reset", () => {
     ]);
   });
 
+  it("stay after File text, which takes away every source", () => {
+    expect(
+      readsAfter(readOf(testMcpCatalogId), { gotUntrustedFileText: true })
+    ).toEqual({ sources: [], ownAccounts: [testMcpCatalogId] });
+  });
+
   it("do not come from an earlier Turn of the Conversation", () => {
     expect(
       readsAfter([], {

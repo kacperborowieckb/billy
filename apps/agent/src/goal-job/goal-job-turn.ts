@@ -5,6 +5,7 @@ import { turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
+import { jobTrustOf } from "../background-job/job-trust.ts";
 import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
 import { JobTurnTarget } from "../background-job/job-turn-target.ts";
 import type {
@@ -207,12 +208,7 @@ const continueGoalJob = Effect.fnUntraced(function* continueGoalJob(
     !closed.some(({ role }) => role === "tool")
   );
   const jobs = yield* BackgroundJobs;
-  yield* jobs.raiseTrust(job.jobId, {
-    trustLevel: trust.current(),
-    sourceConnections: trust.sourceConnections(),
-    ownAccountsRead: trust.ownAccountsRead(),
-    gotUntrustedFileText: trust.gotUntrustedFileText(),
-  });
+  yield* jobs.raiseTrust(job.jobId, jobTrustOf(trust));
   const continued = yield* jobs.recordContinued(job.jobId, stepNumber, {
     notepad: encodeGoalJobMessages([...messages, ...noteMessageOf(notes)]),
     cards: undefined,
