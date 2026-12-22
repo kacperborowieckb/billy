@@ -75,8 +75,8 @@ const composedOffer = Effect.fnUntraced(function* composedOffer(
   } satisfies MailOffer;
 });
 
-export const possibleAttachmentNote =
-  "I cannot see if this draft has an attachment. If it has one, the attachment goes with the mail.";
+export const unseenPartNote =
+  "I cannot see if this draft has an attachment or another part that is not shown here. If it has one, it goes with the mail.";
 
 const draftOffer = Effect.fnUntraced(function* draftOffer(
   { reading, call }: OfferSource,
@@ -95,7 +95,7 @@ const draftOffer = Effect.fnUntraced(function* draftOffer(
       "Code could not read this draft. It is gone, or the mail service did not answer. Tell the Owner to send it in the mail service."
     );
   }
-  const { hasFormatting, mayHaveAttachment, fingerprint, ...content } =
+  const { hasFormatting, mayHoldUnseenPart, fingerprint, ...content } =
     found.value;
   if (hasFormatting) {
     return yield* noCard(
@@ -114,7 +114,7 @@ const draftOffer = Effect.fnUntraced(function* draftOffer(
       heading: "Send this draft?",
       notes: [
         "If you do not send it, the draft stays as it is.",
-        ...(mayHaveAttachment ? [possibleAttachmentNote] : []),
+        ...(mayHoldUnseenPart ? [unseenPartNote] : []),
       ],
     },
     send: {

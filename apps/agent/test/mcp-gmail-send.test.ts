@@ -14,7 +14,7 @@ import {
 import type { FakeMail } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import { createFakeGmailMailbox } from "../control/mcp-flow/fake-gmail.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
-import { possibleAttachmentNote } from "../src/mcp/mcp-mail-kinds.ts";
+import { unseenPartNote } from "../src/mcp/mcp-mail-kinds.ts";
 import {
   savedDraftReplies,
   sentMailReplies,
@@ -371,7 +371,7 @@ describe("the card of a draft in Gmail", () => {
       });
 
       expect(card.text).toContain("Friday works.");
-      expect(card.text.includes(possibleAttachmentNote)).toBe(refusesRaw);
+      expect(card.text.includes(unseenPartNote)).toBe(refusesRaw);
       await tap("Send");
       await waitForReply(sentMailReplies.executed);
       expect(mailbox.sent).toMatchObject([
@@ -379,6 +379,14 @@ describe("the card of a draft in Gmail", () => {
       ]);
     }
   );
+
+  it("says on the card that a draft can have an attachment", async () => {
+    const { card } = await offeredMail(951_018, sendDraft, {
+      drafts: [{ ...draft, attachmentNames: ["plan.pdf"] }],
+    });
+
+    expect(card.text).toContain(unseenPartNote);
+  });
 
   it("does not send an opened draft that changed after the card", async () => {
     const opened = { ...draft, refusesRaw: true };
@@ -520,6 +528,11 @@ describe("a mail that code cannot show in full", () => {
   it.each([
     ["formatting", 951_038, { htmlBody: "<b>Hi</b>" }],
     ["other text in its HTML", 951_039, { htmlBody: "<div>Bye</div>" }],
+    [
+      "an attachment and no text",
+      951_017,
+      { body: "", attachmentNames: ["plan.pdf"] },
+    ],
   ])("gets no card for a draft with %s", async (_, userId, change) => {
     const { ownerId, mailbox } = await mailOwner(userId, {
       drafts: [

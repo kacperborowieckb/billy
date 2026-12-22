@@ -86,6 +86,7 @@ describe("the HTML that Gmail saves for a plain draft", () => {
     ["a style", '<div style="display:none">Look here</div>'],
     ["a comment", "<div>Look here<!-- more --></div>"],
     ["other text", "<div>Look there</div>"],
+    ["an unknown entity", "<div>Look here&copy;</div>"],
     ["more text", "<div>Look here</div><div>and there</div>"],
   ])("is not plain text with %s", (_, html) => {
     expect(isHtmlOfPlainText(html, "Look here")).toBe(false);

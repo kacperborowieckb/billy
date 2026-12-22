@@ -78,7 +78,7 @@ export interface MailDraft {
   readonly subject: string;
   readonly text: string;
   readonly hasFormatting: boolean;
-  readonly mayHaveAttachment: boolean;
+  readonly mayHoldUnseenPart: boolean;
   readonly fingerprint: string;
 }
 
@@ -158,9 +158,6 @@ export const readMailDraft = Effect.fnUntraced(function* readMailDraft(
     plaintextBody,
     htmlBody,
   } = draft.value;
-  if (Option.isNone(raw) && messageId === null) {
-    return Option.none<MailDraft>();
-  }
   const html = htmlBody ?? "";
   const shown = {
     to: toRecipients ?? [],
@@ -169,10 +166,13 @@ export const readMailDraft = Effect.fnUntraced(function* readMailDraft(
     subject: subject ?? "",
     text: mailTextOf(plaintextBody ?? ""),
   };
+  if (Option.isNone(raw) && (messageId === null || shown.text.trim() === "")) {
+    return Option.none<MailDraft>();
+  }
   return Option.some<MailDraft>({
     ...shown,
     hasFormatting: html !== "" && !isHtmlOfPlainText(html, shown.text),
-    mayHaveAttachment: Option.isNone(raw),
+    mayHoldUnseenPart: Option.isNone(raw),
     fingerprint: yield* fingerprintOfTargetState({
       ...shown,
       messageId,

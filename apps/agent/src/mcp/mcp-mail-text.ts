@@ -42,11 +42,13 @@ const hasUnseenCharacter = (text: string) => {
 
 export const mailTextOf = (text: string) => text.replaceAll(/\r\n?/gu, "\n");
 
-const lineTags = /<(?:\/?(?:div|p)(?: dir="(?:ltr|auto)")?|br ?\/?)>/giu;
+const lineTags = /<(?:\/?(?:div|p)(?: dir="(?:ltr|auto)")?|br ?\/?)>/gu;
 
-const inlineTags = /<\/?span>/giu;
+const inlineTags = /<\/?span>/gu;
 
 const htmlEntities = /&(?:amp|lt|gt|quot|#39|nbsp);/gu;
+
+const anyEntity = /&#?\w+;/u;
 
 const characterOfEntity: Readonly<Record<string, string>> = {
   "&amp;": "&",
@@ -65,6 +67,7 @@ export const isHtmlOfPlainText = (html: string, text: string) => {
     .replaceAll(inlineTags, "");
   return (
     !withoutLayout.includes("<") &&
+    !anyEntity.test(withoutLayout.replaceAll(htmlEntities, " ")) &&
     wordsIn(
       withoutLayout.replaceAll(
         htmlEntities,
