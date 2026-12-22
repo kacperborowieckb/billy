@@ -63,4 +63,6 @@ export interface SitePage {
   readonly status: number;
   readonly title: string;
   readonly parts: readonly SitePart[];
+  readonly redirectTo?: string;
+  readonly later?: SitePage | { readonly redirectTo: string };
 }

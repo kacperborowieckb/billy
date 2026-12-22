@@ -11,7 +11,10 @@ export { OwnerComputer } from "../src/browser/owner-computer.ts";
 export { McpHub } from "../src/mcp/mcp-hub.ts";
 
 const servicesWithFakeBrowser = (env: Env, ownerId: OwnerId) =>
-  Layer.mergeAll(liveTurnServices(env, ownerId), fakeBrowserEngine);
+  Layer.mergeAll(
+    liveTurnServices(env, ownerId),
+    fakeBrowserEngine(env.BROWSER_EXCLUDED_SITES)
+  );
 
 export class FakeBrowserPersonalAgent extends PersonalAgent {
   protected override readonly turnServices = servicesWithFakeBrowser;

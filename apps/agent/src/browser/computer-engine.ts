@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { BrowserEngine } from "./browser-engine.ts";
-import type { BrowserEngineFacts, BrowserVisitor } from "./browser-engine.ts";
+import type { BrowserEngineFacts } from "./browser-engine.ts";
 import {
   BrowserFailed,
   browserFailedOf,
@@ -11,7 +11,8 @@ import {
 } from "./browser-failed.ts";
 import { browserSessionOf, valueOfAnswer } from "./browser-session-rpc.ts";
 import type { BrowserSessionRpc } from "./browser-session-rpc.ts";
-import type { OwnerComputer } from "./owner-computer.ts";
+import type { ExcludedSites } from "./excluded-sites.ts";
+import type { ComputerVisit, OwnerComputer } from "./owner-computer.ts";
 
 const facts: BrowserEngineFacts = {
   name: "computer",
@@ -24,11 +25,11 @@ const facts: BrowserEngineFacts = {
 
 const openOn = async (
   computer: DurableObjectStub<OwnerComputer>,
-  visitor: BrowserVisitor
+  visit: ComputerVisit
 ) => {
   const opened = Promise.withResolvers<BrowserSessionRpc>();
   const closed = Promise.withResolvers<null>();
-  const use = computer.useBrowser(visitor, async (session) => {
+  const use = computer.useBrowser(visit, async (session) => {
     opened.resolve(session);
     await closed.promise;
   });
@@ -51,14 +52,20 @@ const openOn = async (
 
 export const computerEngine = (
   computers: DurableObjectNamespace<OwnerComputer>,
-  ownerId: OwnerId
+  ownerId: OwnerId,
+  excludedSites: ExcludedSites
 ) =>
   Layer.succeed(BrowserEngine, {
     facts,
+    excludedSites,
     open: (visitor) =>
       Effect.acquireRelease(
         Effect.tryPromise({
-          try: () => openOn(computers.getByName(ownerId), visitor),
+          try: () =>
+            openOn(computers.getByName(ownerId), {
+              ...visitor,
+              excludedSites,
+            }),
           catch: (error) => browserFailedOf(error, "engine_unavailable"),
         }),
         ({ close }) => Effect.promise(close)

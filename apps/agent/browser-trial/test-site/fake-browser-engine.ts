@@ -17,6 +17,8 @@ import type {
   BrowserLook,
 } from "../../src/browser/browser-look.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
+import { isOnExcludedSite } from "../../src/browser/excluded-sites.ts";
+import type { ExcludedSites } from "../../src/browser/excluded-sites.ts";
 import { personalDataOf } from "../../src/browser/personal-data.ts";
 import type {
   SiteButton,
@@ -27,6 +29,8 @@ import type {
 } from "./site-page.ts";
 import {
   laterTextAfterMillis,
+  lostConnectionPath,
+  testExcludedSite,
   testSitePageOf,
   testSitePath,
 } from "./test-site.ts";
@@ -41,6 +45,13 @@ interface FakeElement {
 
 const failed = (reason: BrowserFailureReason, detail: string) =>
   new BrowserFailed({ reason, detail });
+
+const excluded = (url: string) =>
+  new BrowserFailed({
+    reason: "excluded_site",
+    detail: "the fake engine does not open this site",
+    url,
+  });
 
 const statesOf = ({
   disabled = false,
@@ -87,15 +98,43 @@ const shownTextOf = (part: SitePart): readonly string[] => {
 const blankPage: SitePage = { status: 200, title: "", parts: [] };
 
 class FakeTab {
+  readonly #excludedSites: ExcludedSites;
   readonly #typed = new Map<string, string>();
   #earlier: string[] = [];
   #url: string | undefined;
-  #page = blankPage;
+  #firstPage = blankPage;
   #shownAt = 0;
   #visitedBefore = false;
   #elements: readonly FakeElement[] = [];
+  #isDropped = false;
+
+  constructor(excludedSites: ExcludedSites) {
+    this.#excludedSites = excludedSites;
+  }
+
+  get #page() {
+    const { later } = this.#firstPage;
+    if (
+      later === undefined ||
+      Date.now() - this.#shownAt < laterTextAfterMillis
+    ) {
+      return this.#firstPage;
+    }
+    if ("parts" in later) {
+      return later;
+    }
+    this.#open(later.redirectTo);
+    return this.#firstPage;
+  }
+
+  #failWhenDropped() {
+    if (this.#isDropped) {
+      throw failed("connection_dropped", "the fake connection dropped");
+    }
+  }
 
   look(screenshot: boolean): BrowserLook {
+    this.#failWhenDropped();
     this.#elements = this.#page.parts.flatMap((part) => this.#elementsOf(part));
     return {
       url: this.#url ?? "about:blank",
@@ -111,6 +150,7 @@ class FakeTab {
   }
 
   run(step: BrowserStep) {
+    this.#failWhenDropped();
     try {
       this.#act(step);
     } finally {
@@ -181,7 +221,15 @@ class FakeTab {
 
   #open(address: string) {
     const url = new URL(address, this.#url).toString();
-    if (!new URL(url).pathname.startsWith(testSitePath)) {
+    if (isOnExcludedSite(url, this.#excludedSites)) {
+      throw excluded(url);
+    }
+    const { pathname } = new URL(url);
+    if (pathname === lostConnectionPath) {
+      this.#isDropped = true;
+      this.#failWhenDropped();
+    }
+    if (!pathname.startsWith(testSitePath)) {
       throw failed(
         "page_unreachable",
         "the fake engine has only the test site"
@@ -194,8 +242,13 @@ class FakeTab {
   }
 
   #show(url: string) {
+    const page = testSitePageOf({ url, visitedBefore: this.#visitedBefore });
+    if (page.redirectTo !== undefined) {
+      this.#open(page.redirectTo);
+      return;
+    }
     this.#url = url;
-    this.#page = testSitePageOf({ url, visitedBefore: this.#visitedBefore });
+    this.#firstPage = page;
     this.#shownAt = Date.now();
     this.#visitedBefore = true;
     this.#typed.clear();
@@ -341,20 +394,24 @@ const attempt = <Value>(work: () => Value) =>
         : failed("command_refused", String(error)),
   });
 
-const fakeSession = (): BrowserSession => {
-  const tab = new FakeTab();
+const fakeSession = (excludedSites: ExcludedSites): BrowserSession => {
+  const tab = new FakeTab(excludedSites);
   return {
     look: ({ screenshot }) => attempt(() => tab.look(screenshot)),
     run: (step) => attempt(() => tab.run(step)),
   };
 };
 
-export const fakeBrowserEngine = Layer.succeed(BrowserEngine, {
-  facts: {
-    name: "fake",
-    hourCostUsd: 0,
-    signsRequests: false,
-    failureReasons: browserFailureReasons,
-  },
-  open: () => Effect.sync(fakeSession),
-});
+export const fakeBrowserEngine = (shippedSites: ExcludedSites = []) => {
+  const excludedSites = [...shippedSites, testExcludedSite];
+  return Layer.succeed(BrowserEngine, {
+    facts: {
+      name: "fake",
+      hourCostUsd: 0,
+      signsRequests: false,
+      failureReasons: browserFailureReasons,
+    },
+    excludedSites,
+    open: () => Effect.sync(() => fakeSession(excludedSites)),
+  });
+};

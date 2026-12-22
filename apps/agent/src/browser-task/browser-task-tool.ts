@@ -92,7 +92,9 @@ export interface BrowserTaskToolServices extends Omit<
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
   readonly behavior: Pick<
     BehaviorConfig,
-    "jobTurnMaxToolSteps" | "pageReadMaxCharacters"
+    | "browserLatePageWaitMillis"
+    | "jobTurnMaxToolSteps"
+    | "pageReadMaxCharacters"
   >;
 }
 
@@ -208,7 +210,11 @@ export const browserTaskTool = (
         const result = yield* runBrowserTask({
           task,
           knownUrls: knownUrlsOf(input),
-          limits: { maxSteps: behavior.jobTurnMaxToolSteps, deadlineAtMillis },
+          limits: {
+            maxSteps: behavior.jobTurnMaxToolSteps,
+            deadlineAtMillis,
+            latePageWaitMillis: behavior.browserLatePageWaitMillis,
+          },
           engine: browserEngine,
           nextMove: nextMoveFromModel({
             modelGateway,

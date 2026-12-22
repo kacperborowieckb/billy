@@ -1,6 +1,10 @@
 import { markUntrustedContent } from "../notes/note.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
-import { commitReasonTexts } from "./browser-task-result.ts";
+import {
+  blockReasonTexts,
+  commitReasonTexts,
+  failureReasonTexts,
+} from "./browser-task-result.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 
 const noticeOf = (result: BrowserTaskResult) => {
@@ -12,13 +16,13 @@ const noticeOf = (result: BrowserTaskResult) => {
       return "The site does not show the answer. Say so, name the URL that was looked at, and never make up an answer.";
     }
     case "blocked": {
-      return "The site did not let the browser look. Say so, give the URL, and never make up an answer.";
+      return `Billy could not look at the site. ${blockReasonTexts[result.reason]} Tell the Owner this reason and give the URL, so that they can continue themselves. Do not look at this site again with this or another tool, and never make up an answer.`;
     }
     case "needs_owner": {
       return `The task stopped before a step that only the Owner can do. ${commitReasonTexts[result.reason]} Tell the Owner this reason and give the URL, so that they can continue themselves. Do not start the task again for this step.`;
     }
     case "failed": {
-      return "The task failed, so there is no answer from the site. Say so, and never answer as if you had seen the page.";
+      return `The task failed, so there is no answer from the site. ${failureReasonTexts[result.reason]} Tell the Owner this reason${result.page === undefined ? "" : " and give the URL, so that they can continue themselves"}. Never answer as if you had seen the page.`;
     }
     default: {
       return result satisfies never;
@@ -56,7 +60,7 @@ export const ownerCaptionOf = (
       return `I looked here: ${url}`;
     }
     case "blocked": {
-      return `This site did not let me look: ${url}`;
+      return `I could not look here. ${blockReasonTexts[result.reason]} Continue yourself: ${url}`;
     }
     case "needs_owner": {
       return `I stopped here. ${commitReasonTexts[result.reason]} Continue yourself: ${url}`;

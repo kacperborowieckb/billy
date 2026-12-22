@@ -9,6 +9,11 @@ import {
   BrowserEngineNameSchema,
   browserEngineVar,
 } from "../src/browser/browser-engine-name.ts";
+import {
+  ExcludedSitesInvalid,
+  ExcludedSitesSchema,
+  excludedSitesVar,
+} from "../src/browser/excluded-sites.ts";
 import { webSearchProviders } from "../src/personal-agent/storage-values.ts";
 import {
   compactionRateFinding,
@@ -133,6 +138,8 @@ const decodeWebSearchProvider = Schema.decodeUnknownOption(
 
 const decodeBrowserEngine = Schema.decodeUnknownOption(BrowserEngineNameSchema);
 
+const decodeExcludedSites = Schema.decodeUnknownOption(ExcludedSitesSchema);
+
 const checkWebSearchProvider = (config: WranglerConfig) => {
   const provider = decodeWebSearchProvider(config.vars?.[webSearchProviderVar]);
   return finding(
@@ -148,6 +155,17 @@ const checkBrowserEngine = (config: WranglerConfig) => {
     Option.match(name, {
       onNone: () => new BrowserEngineInvalid().message,
       onSome: (engine) => `${browserEngineVar}: ${engine}`,
+    })
+  );
+};
+
+const checkExcludedSites = (config: WranglerConfig) => {
+  const sites = decodeExcludedSites(config.vars?.[excludedSitesVar]);
+  return finding(
+    Option.isSome(sites),
+    Option.match(sites, {
+      onNone: () => new ExcludedSitesInvalid().message,
+      onSome: ({ length }) => `${excludedSitesVar}: ${length} domains`,
     })
   );
 };
@@ -192,6 +210,7 @@ export const diagnose = (configPath: string): Diagnosis => {
       checkAi(config),
       checkWebSearchProvider(config),
       checkBrowserEngine(config),
+      checkExcludedSites(config),
     ],
     secrets: checkSecrets(config, configPath),
   };

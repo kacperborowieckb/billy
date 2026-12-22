@@ -3,6 +3,7 @@ import { Effect, Layer } from "effect";
 import { z } from "zod";
 
 import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
+import { laterTextAfterMillis } from "../browser-trial/test-site/test-site.ts";
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { noDecidingValues } from "../src/approval/deciding-values.ts";
@@ -102,7 +103,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
       Layer.provide(Layer.succeed(ModelRetryDelay, 1)),
       Layer.provide(fakeModelProvider)
     ),
-    fakeBrowserEngine,
+    fakeBrowserEngine(env.BROWSER_EXCLUDED_SITES),
     mcpHubClient(env.MCP_HUB, ownerId),
     FileExtractor.layer(() => {
       fakeTranscription.calls += 1;
@@ -229,6 +230,7 @@ export class PersonalAgent extends LivePersonalAgent {
 
   protected override readonly behavior = {
     ...defaultBehaviorConfig,
+    browserLatePageWaitMillis: laterTextAfterMillis + 1000,
     typingRepeatMillis: testTypingRepeatMillis,
     endedJobInstanceDeleteDelayMillis: 200,
     get jobCostCapUsd() {

@@ -1,13 +1,20 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { testSitePath } from "../browser-trial/test-site/test-site.ts";
+import {
+  excludedPageUrl,
+  testSitePath,
+} from "../browser-trial/test-site/test-site.ts";
 import { browseGoalNotOwnerWordsReason } from "../src/approval/browse-request.ts";
 import { untrustedCallToAnotherConnectionReason } from "../src/approval/tool-gate.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
-import { commitReasonTexts } from "../src/browser-task/browser-task-result.ts";
+import {
+  blockReasonTexts,
+  commitReasonTexts,
+  failureReasonTexts,
+} from "../src/browser-task/browser-task-result.ts";
 import type { CommitReason } from "../src/browser-task/step-class.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
@@ -85,6 +92,14 @@ const promptsOfBrowser = () =>
 
 const lastJobPrompt = () =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt);
+
+const recordedTask = async (ownerId: string) => {
+  const [entry] = await rowsOf<{ record: string }>(
+    ownerId,
+    "SELECT record FROM journal_entries WHERE kind = 'BrowserTaskRan'"
+  );
+  return JSON.parse(entry?.record ?? "{}");
+};
 
 const runJob = async (
   telegramUserId: number,
@@ -213,6 +228,181 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
         outcome: "needs_owner",
         reason,
         steps: ["open"],
+      });
+    }
+  );
+
+  const blockedVisits = [
+    { reason: "block_page", page: "blocked", steps: [] },
+    { reason: "challenge", page: "challenge", steps: [] },
+    { reason: "challenge", page: "question", steps: [click(1)] },
+    { reason: "block_page", page: "contact", steps: [finish("blocked")] },
+  ] as const;
+
+  it.each(blockedVisits.map((visit, index) => ({ ...visit, index })))(
+    "ends at the page $page as blocked and sends the reason $reason and the link to the Owner",
+    async ({ reason, page, steps, index }) => {
+      const telegramUserId = 9450 + index;
+      const ownerId = await addOwner(telegramUserId);
+      await runJob(
+        telegramUserId,
+        [browse(page), ...steps],
+        "The site did not let me look."
+      );
+
+      await waitFor(() =>
+        expect(captions()).toEqual([
+          `I could not look here. ${blockReasonTexts[reason]} Continue yourself: ${siteUrl}/${page}`,
+        ])
+      );
+      expect(promptsOfBrowser()).toHaveLength(steps.length);
+      expect(lastJobPrompt()).toContain(blockReasonTexts[reason]);
+      expect(await recordedTask(ownerId)).toMatchObject({
+        host: "site.test",
+        outcome: "blocked",
+        reason,
+        steps: ["open"],
+      });
+    }
+  );
+
+  it("opens nothing for a start page on a shipped excluded site and gives the reason and the link", async () => {
+    const ownerId = await addOwner(9460);
+    const startUrl = "https://www.amazon.pl/dp/B0TEST";
+    await runJob(
+      9460,
+      [
+        {
+          callTool: runBrowserTaskToolName,
+          input: { goal: "Find the price", startUrl, locale: "pl-PL" },
+        },
+      ],
+      `I do not use this site: ${startUrl}`
+    );
+
+    expect(promptsOfBrowser()).toEqual([]);
+    expect(lastJobPrompt()).toContain(blockReasonTexts.excluded_site);
+    expect(lastJobPrompt()).toContain(startUrl);
+    expect(await recordedTask(ownerId)).toMatchObject({
+      host: "www.amazon.pl",
+      outcome: "blocked",
+      reason: "excluded_site",
+      steps: [],
+    });
+  });
+
+  it.each([
+    ["a link", 1],
+    ["a new window", 2],
+    ["a redirect", 3],
+  ])(
+    "ends before %s opens an excluded site, with the link to that page",
+    async (_name, element) => {
+      const telegramUserId = 9460 + element;
+      const ownerId = await addOwner(telegramUserId);
+      await runJob(
+        telegramUserId,
+        [browse("excluded-links"), click(element)],
+        "I do not use that site."
+      );
+
+      expect(lastJobPrompt()).toContain(blockReasonTexts.excluded_site);
+      expect(lastJobPrompt()).toContain(excludedPageUrl);
+      expect(await recordedTask(ownerId)).toMatchObject({
+        host: new URL(excludedPageUrl).host,
+        outcome: "blocked",
+        reason: "excluded_site",
+      });
+    }
+  );
+
+  it("counts a page as open that shows its content after a block status", async () => {
+    await addOwner(9465);
+    await runJob(
+      9465,
+      [browse("late"), finish("found", ["A table for 2 is free at 20:30."])],
+      "A table is free at 20:30."
+    );
+
+    await waitFor(() =>
+      expect(captions()).toEqual([`Source: ${siteUrl}/late`])
+    );
+    expect(promptsOfBrowser()).toHaveLength(1);
+  });
+
+  it("connects again after a dropped connection and answers only from a new look", async () => {
+    const ownerId = await addOwner(9466);
+    await runJob(
+      9466,
+      [
+        browse(""),
+        click(1),
+        move("go_back"),
+        click(9),
+        finish("found", ["Welcome back"]),
+        finish("found", ["This is your first visit"]),
+      ],
+      "This is the first visit."
+    );
+
+    const prompts = promptsOfBrowser().map(({ prompt }) =>
+      JSON.stringify(prompt)
+    );
+    expect(prompts[2]).toContain("Welcome back");
+    expect(prompts[3]).toContain("The connection to the browser dropped.");
+    expect(prompts[3]).not.toContain("Welcome back");
+    expect(prompts[4]).toContain("finish - refused");
+    expect(await recordedTask(ownerId)).toMatchObject({
+      host: "site.test",
+      outcome: "found",
+      steps: ["open", "click", "back", "open"],
+    });
+  });
+
+  it("ends as failed with the reason, the link, and the host when the connection drops again", async () => {
+    const ownerId = await addOwner(9467);
+    await runJob(
+      9467,
+      [browse(""), click(9), click(9)],
+      "The browser stopped, so I have no answer."
+    );
+
+    expect(lastJobPrompt()).toContain(failureReasonTexts.connection_dropped);
+    expect(lastJobPrompt()).toContain(`${siteUrl}/`);
+    expect(captions()).toEqual([]);
+    expect(await recordedTask(ownerId)).toMatchObject({
+      host: "site.test",
+      outcome: "failed",
+      reason: "connection_dropped",
+    });
+  });
+
+  it.each([
+    ["page_error", `${siteUrl}/server-error`],
+    ["page_unreachable", "https://other.test/closed"],
+  ] as const)(
+    "names %s and gives the link when the page of the answer did not work",
+    async (reason, startUrl) => {
+      const telegramUserId = reason === "page_error" ? 9468 : 9469;
+      const ownerId = await addOwner(telegramUserId);
+      await runJob(
+        telegramUserId,
+        [
+          {
+            callTool: runBrowserTaskToolName,
+            input: { goal: "Find it on the site", startUrl, locale: "en-GB" },
+          },
+          finish("not_found"),
+        ],
+        "The page did not work."
+      );
+
+      expect(lastJobPrompt()).toContain(failureReasonTexts[reason]);
+      expect(lastJobPrompt()).toContain(startUrl);
+      expect(await recordedTask(ownerId)).toMatchObject({
+        host: new URL(startUrl).host,
+        outcome: "failed",
+        reason,
       });
     }
   );

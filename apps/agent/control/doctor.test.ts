@@ -90,6 +90,11 @@ describe("doctor", () => {
       change: ['"BROWSER_ENGINE": "computer",', '"BROWSER_ENGINE": "firefox",'],
       line: "problem  BROWSER_ENGINE: missing or not one of computer, browser-run",
     },
+    {
+      name: "a list of excluded sites with an address in it",
+      change: ['"amazon.com",', '"https://amazon.com",'],
+      line: "problem  BROWSER_EXCLUDED_SITES: missing or not a list of domains such as example.com",
+    },
   ])("reports $name as a problem", ({ change: [from = "", to = ""], line }) => {
     const shipped = readFileSync(wranglerConfigPath, "utf-8");
     const config = shipped.replace(from, to);

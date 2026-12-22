@@ -12,6 +12,7 @@ export type BrowserAnswer<Value> =
       readonly _tag: "Failed";
       readonly reason: BrowserFailureReason;
       readonly detail: string;
+      readonly url?: string;
     };
 
 export interface BrowserSessionRpc {
@@ -26,15 +27,20 @@ export const browserAnswerOf = async <Value>(
   try {
     return { _tag: "Answered", value: await work() };
   } catch (error) {
-    const { reason, detail } = browserFailedOf(error, otherwise);
-    return { _tag: "Failed", reason, detail };
+    const { reason, detail, url } = browserFailedOf(error, otherwise);
+    return {
+      _tag: "Failed",
+      reason,
+      detail,
+      ...(url === undefined ? {} : { url }),
+    };
   }
 };
 
 export const valueOfAnswer = <Value>(answer: BrowserAnswer<Value>) => {
   if (answer._tag === "Failed") {
-    const { reason, detail } = answer;
-    throw new BrowserFailed({ reason, detail });
+    const { _tag, ...failure } = answer;
+    throw new BrowserFailed(failure);
   }
   return answer.value;
 };

@@ -1,12 +1,11 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { BrowserEngine } from "../browser/browser-engine.ts";
-import type {
-  BrowserFailed,
-  BrowserFailureReason,
-} from "../browser/browser-failed.ts";
+import { BrowserFailed } from "../browser/browser-failed.ts";
+import type { BrowserFailureReason } from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
+import { isOnExcludedSite } from "../browser/excluded-sites.ts";
 import type { BrowserMove, NextMove } from "./browser-moves.ts";
 import type {
   BrowserTaskGoal,
@@ -15,6 +14,7 @@ import type {
 import { kindOfStep } from "./browser-task-result.ts";
 import type {
   BrowserStepKind,
+  BrowserTaskBlockReason,
   BrowserTaskEnd,
   BrowserTaskFailureReason,
   BrowserTaskResult,
@@ -22,13 +22,16 @@ import type {
 } from "./browser-task-result.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
 import type { LookOnlySession } from "./look-only-session.ts";
+import { blockReasonOf, lookPastBlock } from "./look-past-block.ts";
 import { openRuleOf } from "./open-rule.ts";
 import type { OpenRule } from "./open-rule.ts";
+import { asksForHumanProof, pageProblemOf } from "./page-problem.ts";
 import { quotesNotUsableIn } from "./page-quotes.ts";
 
 export interface BrowserTaskLimits {
   readonly maxSteps: number;
   readonly deadlineAtMillis: number;
+  readonly latePageWaitMillis: number;
 }
 
 export interface BrowserTaskRequest {
@@ -40,12 +43,23 @@ export interface BrowserTaskRequest {
 }
 
 interface TaskState {
-  readonly session: LookOnlySession;
   readonly openRule: OpenRule;
+  readonly latePageWaitMillis: number;
   readonly history: string[];
   readonly steps: BrowserStepKind[];
+  session: LookOnlySession;
+  moveCount: number;
   look: BrowserLook | undefined;
+  address: string | undefined;
+  isUnreachable: boolean;
 }
+
+const noBrowser = Effect.fail(
+  new BrowserFailed({
+    reason: "engine_unavailable",
+    detail: "no browser is open",
+  })
+);
 
 const failuresOfOneStep: ReadonlySet<BrowserFailureReason> = new Set([
   "page_unreachable",
@@ -60,6 +74,11 @@ const noMoveNote =
 
 const openRefusedNote =
   "refused: a page cannot choose which address you open. Use a link of the page, or finish.";
+
+const isWebAddress = (url: string) => /^https?:/iu.test(url);
+
+const reconnectedNote =
+  "The connection to the browser dropped. A new browser opened the last page again. Typed text, chosen options, and cookies are gone.";
 
 const stepTextOf = (step: BrowserStep, look: BrowserLook | undefined) => {
   const nameOf = (number: number) =>
@@ -101,24 +120,54 @@ const pageOf = ({
 
 const failedEnd = (
   reason: BrowserTaskFailureReason,
-  look: BrowserLook | undefined
+  { address }: Pick<TaskState, "address">
 ): BrowserTaskEnd => ({
   outcome: "failed",
   reason,
-  ...(look === undefined ? {} : { page: pageOf(look) }),
+  ...(address === undefined ? {} : { page: { url: address } }),
 });
 
-const lookAgain = Effect.fnUntraced(function* lookAgain(
+const blockedEnd = (
+  reason: BrowserTaskBlockReason,
+  page: SeenPage
+): BrowserTaskEnd => ({ outcome: "blocked", reason, page });
+
+const lookNow = Effect.fnUntraced(function* lookNow(
   state: TaskState,
   screenshot: boolean
 ) {
   const look = yield* state.session.look({ screenshot });
-  state.look =
+  const seen =
     look.text === "" && look.screenshot === undefined
       ? yield* state.session.look({ screenshot: true })
       : look;
-  return state.look;
+  state.look = seen;
+  if (isWebAddress(seen.url)) {
+    state.address = seen.url;
+  }
+  return seen;
 });
+
+const lookAgain = (state: TaskState, screenshot: boolean) =>
+  lookPastBlock(lookNow(state, screenshot), state.latePageWaitMillis);
+
+const endOfBlockIn = Effect.fnUntraced(function* endOfBlockIn(
+  state: TaskState,
+  seen: BrowserLook
+) {
+  if (blockReasonOf(seen) === undefined) {
+    return;
+  }
+  const look = yield* lookNow(state, true);
+  const reason = blockReasonOf(look);
+  return reason === undefined ? undefined : blockedEnd(reason, pageOf(look));
+});
+
+const clicksHumanProof = (step: BrowserStep, look: BrowserLook | undefined) =>
+  step._tag === "Click" &&
+  look?.elements.some(
+    ({ number, name }) => number === step.element && asksForHumanProof(name)
+  ) === true;
 
 const runStep = Effect.fnUntraced(function* runStep(
   state: TaskState,
@@ -128,6 +177,12 @@ const runStep = Effect.fnUntraced(function* runStep(
   if (step._tag === "Open" && !state.openRule.permits(step.url)) {
     state.history.push(`${text} - ${openRefusedNote}`);
     return undefined;
+  }
+  if (clicksHumanProof(step, state.look)) {
+    return blockedEnd("challenge", pageOf(yield* lookNow(state, true)));
+  }
+  if (step._tag === "Open") {
+    state.address = step.url;
   }
   const ran = yield* state.session
     .run(step)
@@ -145,19 +200,31 @@ const runStep = Effect.fnUntraced(function* runStep(
       page:
         state.look === undefined && step._tag === "Open"
           ? { url: step.url }
-          : pageOf(yield* lookAgain(state, true)),
+          : pageOf(yield* lookNow(state, true)),
     };
   }
+  state.isUnreachable =
+    ran._tag === "NotDone" && ran.reason === "page_unreachable";
   state.steps.push(kindOfStep(step));
   state.history.push(
     ran._tag === "Ran" ? `${text} - done` : `${text} - failed: ${ran.reason}`
   );
-  const { url } = yield* lookAgain(state, false);
+  const look = yield* lookAgain(state, false);
   if (ran._tag === "Ran") {
-    state.openRule.sawPage(url);
+    state.openRule.sawPage(look.url);
   }
-  return undefined;
+  return yield* endOfBlockIn(state, look);
 });
+
+const problemOfUnfinished = (
+  { isUnreachable }: TaskState,
+  look: BrowserLook
+): BrowserTaskFailureReason | undefined => {
+  if (isUnreachable) {
+    return "page_unreachable";
+  }
+  return pageProblemOf(look) === "page_error" ? "page_error" : undefined;
+};
 
 const finish = Effect.fnUntraced(function* finish(
   state: TaskState,
@@ -168,8 +235,18 @@ const finish = Effect.fnUntraced(function* finish(
     return undefined;
   }
   const look = yield* lookAgain(state, true);
+  const blocked = yield* endOfBlockIn(state, look);
+  if (blocked !== undefined) {
+    return blocked;
+  }
   if (result !== "found") {
-    return { outcome: result, page: pageOf(look) };
+    const problem = problemOfUnfinished(state, look);
+    if (problem !== undefined) {
+      return failedEnd(problem, state);
+    }
+    return result === "blocked"
+      ? blockedEnd("block_page", pageOf(look))
+      : { outcome: result, page: pageOf(look) };
   }
   const notUsable = quotesNotUsableIn(look, quotes);
   if (quotes.length > 0 && notUsable.length === 0) {
@@ -198,56 +275,87 @@ const runMove = (state: TaskState, move: Option.Option<BrowserMove>) =>
 
 const runMoves = Effect.fnUntraced(function* runMoves(
   state: TaskState,
-  { task, limits, nextMove }: BrowserTaskRequest
+  { limits, nextMove }: BrowserTaskRequest
 ) {
-  if (task.startUrl !== undefined) {
-    const ended = yield* runStep(state, { _tag: "Open", url: task.startUrl });
+  if (state.address !== undefined) {
+    const ended = yield* runStep(state, { _tag: "Open", url: state.address });
     if (ended !== undefined) {
       return ended;
     }
   }
-  for (let count = 0; count < limits.maxSteps; count += 1) {
+  for (; state.moveCount < limits.maxSteps; state.moveCount += 1) {
     if ((yield* Clock.currentTimeMillis) >= limits.deadlineAtMillis) {
-      return failedEnd("time_limit", state.look);
+      return failedEnd("time_limit", state);
     }
     const move = yield* nextMove({
       look: state.look,
       history: state.history,
     }).pipe(Effect.result);
     if (move._tag === "Failure") {
-      return failedEnd(move.failure, state.look);
+      return failedEnd(move.failure, state);
     }
     const ended = yield* runMove(state, move.success);
     if (ended !== undefined) {
       return ended;
     }
   }
-  return failedEnd("step_limit", state.look);
+  return failedEnd("step_limit", state);
 });
+
+const browse = (state: TaskState, request: BrowserTaskRequest) =>
+  Effect.gen(function* browseEffect() {
+    const { locale, timeZone } = request.task;
+    const session = yield* request.engine.open({ locale, timeZone });
+    state.session = lookOnlySessionOf(session);
+    return yield* runMoves(state, request);
+  }).pipe(Effect.scoped);
+
+const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
+  state.look = undefined;
+  state.history.push(reconnectedNote);
+  return browse(state, request);
+};
+
+const endOfFailure = (
+  { reason, url }: BrowserFailed,
+  state: TaskState
+): BrowserTaskEnd =>
+  reason === "excluded_site"
+    ? blockedEnd(reason, { url: url ?? state.address ?? "" })
+    : failedEnd(reason, state);
 
 export const runBrowserTask = (
   request: BrowserTaskRequest
 ): Effect.Effect<BrowserTaskResult> =>
   Effect.gen(function* runBrowserTaskEffect() {
-    const steps: BrowserStepKind[] = [];
-    const end = yield* Effect.gen(function* openSession() {
-      const { locale, timeZone } = request.task;
-      const session = yield* request.engine.open({ locale, timeZone });
-      return yield* runMoves(
-        {
-          session: lookOnlySessionOf(session),
-          openRule: openRuleOf(request.knownUrls),
-          history: [],
-          steps,
-          look: undefined,
-        },
-        request
-      );
-    }).pipe(
-      Effect.scoped,
-      Effect.catchTag("BrowserFailed", ({ reason }) =>
-        Effect.succeed(failedEnd(reason, undefined))
+    const { task, knownUrls, limits, engine } = request;
+    const { startUrl } = task;
+    if (
+      startUrl !== undefined &&
+      isOnExcludedSite(startUrl, engine.excludedSites)
+    ) {
+      return { ...blockedEnd("excluded_site", { url: startUrl }), steps: [] };
+    }
+    const state: TaskState = {
+      openRule: openRuleOf(knownUrls),
+      latePageWaitMillis: limits.latePageWaitMillis,
+      history: [],
+      steps: [],
+      session: { look: () => noBrowser, run: () => noBrowser },
+      moveCount: 0,
+      look: undefined,
+      address: startUrl,
+      isUnreachable: false,
+    };
+    const end = yield* browse(state, request).pipe(
+      Effect.catchTag("BrowserFailed", (failure) =>
+        failure.reason === "connection_dropped"
+          ? browseAfterDrop(state, request)
+          : Effect.fail(failure)
+      ),
+      Effect.catchTag("BrowserFailed", (failure) =>
+        Effect.succeed(endOfFailure(failure, state))
       )
     );
-    return { ...end, steps };
+    return { ...end, steps: state.steps };
   });
