@@ -12,6 +12,7 @@ import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { BrowserEngine } from "../browser/browser-engine.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
 import type { McpConnections } from "../mcp/mcp-connections.ts";
@@ -228,6 +229,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   };
   const trust = turnTrustGiven(trustSource, []);
   const ledger = yield* UsageLedger;
+  const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
   const tools = jobTurnToolsOf(
     {
       ...(yield* agentToolServices),
@@ -235,6 +237,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       extractor: yield* FileExtractor,
       modelGateway: yield* ModelGateway,
       browserEngine: yield* BrowserEngine,
+      browserTaskQueue: yield* BrowserTaskQueue,
       recordExtractUsage: (extractEventId, modelId, usage) =>
         ledger
           .record(
@@ -250,6 +253,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       deadlineAtMillis,
       trustLevel: () => trust.current(),
       ownerWords: ownerWordsOfJob(steeredJob),
+      isJobRunning,
     }
   );
   const keepTrust = Effect.suspend(() =>
@@ -292,7 +296,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       deadlineAtMillis,
     }),
     keepTrust,
-    isRunning: jobs.isRunning(jobId).pipe(Effect.orDie),
+    isRunning: isJobRunning,
   });
   yield* keepTrust;
   const context = yield* Effect.context<

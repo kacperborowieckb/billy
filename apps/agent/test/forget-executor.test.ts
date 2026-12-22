@@ -2,6 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { ForgetExecutor } from "../src/forget/forget-executor.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
@@ -9,6 +10,7 @@ import { forgetStepRetryMinutes } from "../src/forget/forget-steps.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { deviceClient } from "./device-client.ts";
 import { newCode, openSocket, pair } from "./device-requests.ts";
+import { runningMachineOf } from "./fake-machine.ts";
 import {
   fakeForgetSteps,
   fakeModel,
@@ -285,7 +287,8 @@ describe("the Forget executor", () => {
     expect(tombstone.noteIds).toEqual([falcon]);
     expect(tombstone.profileEntryIds).toEqual(["entry-1"]);
     expect(tombstone.scheduleIds).toEqual(["schedule-1", "schedule-text"]);
-    expect(tombstone.openSteps).toEqual([]);
+    expect(tombstone.openSteps).toEqual([ownerComputerStepName]);
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toEqual([]);
     const counted = (store: string) =>
       tombstone.storeCounts
         .filter((count: { store: string }) => count.store === store)
@@ -499,9 +502,33 @@ describe("the Forget executor", () => {
     expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(0);
     const done = await rowsOf<{ record: string }>(
       ownerId,
-      "SELECT record FROM journal_entries WHERE kind = 'ForgetStepDone'"
+      "SELECT record FROM journal_entries WHERE kind = 'ForgetStepDone' AND json_extract(record, '$.step') = 'directory-copy'"
     );
     expect(done).toHaveLength(1);
     expect(forgetStepRetryMinutes).toBeGreaterThan(0);
+  }, 20_000);
+
+  it("destroys the Owner Computer of the Owner and no other one, and tries again while it does not stop", async () => {
+    const { ownerId, falcon } = await seedFalcon(300_010);
+    const machine = runningMachineOf(ownerId);
+    const otherMachine = runningMachineOf("another-owner");
+    machine.stops = false;
+    const approval = await previewAndGetApproval(300_010, ownerId, falcon);
+
+    await tapApprove(300_010, approval);
+    await waitForReplies(3);
+
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+      ownerComputerStepName
+    );
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(1);
+
+    machine.stops = true;
+    await runInDurableObject(await agentOf(ownerId), async (instance) => {
+      await instance.fireDueSchedules();
+    });
+    expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toHaveLength(0);
+    expect(machine.running).toBe(false);
+    expect(otherMachine.running).toBe(true);
   }, 20_000);
 });

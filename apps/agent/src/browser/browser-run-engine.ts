@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Clock, Effect, Layer, Schema } from "effect";
 
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { BrowserEngine } from "./browser-engine.ts";
@@ -90,12 +90,21 @@ export const browserRunEngine = (
   Layer.succeed(BrowserEngine, {
     facts,
     excludedSites,
-    open: (visitor) =>
+    open: (visitor, recordMachineTime) =>
       Effect.gen(function* openBrowserRun() {
-        const sessionId = yield* Effect.acquireRelease(
-          attempt(() => acquireSession(browser)),
+        const { sessionId } = yield* Effect.acquireRelease(
+          Effect.all({
+            sessionId: attempt(() => acquireSession(browser)),
+            startedAt: Clock.currentTimeMillis,
+          }),
           (acquired) =>
-            Effect.ignoreCause(attempt(() => releaseSession(browser, acquired)))
+            attempt(() => releaseSession(browser, acquired.sessionId)).pipe(
+              Effect.ignoreCause,
+              Effect.andThen(Clock.currentTimeMillis),
+              Effect.flatMap((endedAt) =>
+                recordMachineTime(endedAt - acquired.startedAt)
+              )
+            )
         );
         const connection = yield* Effect.acquireRelease(
           attempt(() => connect(browser, sessionId)),

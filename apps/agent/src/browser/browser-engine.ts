@@ -22,6 +22,8 @@ export interface BrowserSession {
   readonly run: (step: BrowserStep) => Effect.Effect<void, BrowserFailed>;
 }
 
+export type RecordMachineTime = (millis: number) => Effect.Effect<void>;
+
 export interface BrowserEngineFacts {
   readonly name: string;
   readonly hourCostUsd: number;
@@ -35,7 +37,15 @@ export class BrowserEngine extends Context.Service<
     readonly facts: BrowserEngineFacts;
     readonly excludedSites: ExcludedSites;
     readonly open: (
-      visitor: BrowserVisitor
+      visitor: BrowserVisitor,
+      recordMachineTime: RecordMachineTime
     ) => Effect.Effect<BrowserSession, BrowserFailed, Scope.Scope>;
   }
 >()("BrowserEngine") {}
+
+const millisPerHour = 3_600_000;
+
+export const machineCostUsdOf = (
+  { hourCostUsd }: Pick<BrowserEngineFacts, "hourCostUsd">,
+  machineMillis: number
+) => (machineMillis / millisPerHour) * hourCostUsd;

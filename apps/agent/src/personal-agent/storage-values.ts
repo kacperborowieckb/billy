@@ -187,6 +187,7 @@ export const toolCostTasks = [
   "trigger_check",
   "web_search",
   "page_read",
+  "browser_task",
 ] as const;
 
 export type ToolCostTask = (typeof toolCostTasks)[number];

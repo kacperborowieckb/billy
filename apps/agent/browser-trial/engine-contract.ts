@@ -1,4 +1,4 @@
-import { Cause, Data, Effect } from "effect";
+import { Cause, Clock, Data, Effect } from "effect";
 
 import { BrowserEngine } from "../src/browser/browser-engine.ts";
 import type { BrowserSession } from "../src/browser/browser-engine.ts";
@@ -408,13 +408,8 @@ const checks: Readonly<Record<string, Check>> = {
   ),
 };
 
-const runCheck = (name: string, check: Check, siteOrigin: string) =>
-  Effect.gen(function* runCheckEffect() {
-    const engine = yield* BrowserEngine;
-    const session = yield* engine.open(visitor);
-    yield* check(visitOf(session, siteOrigin));
-  }).pipe(
-    Effect.scoped,
+const lineOf = <E, R>(name: string, check: Effect.Effect<void, E, R>) =>
+  check.pipe(
     Effect.matchCause({
       onSuccess: (): ContractLine => ({ check: name, passed: true }),
       onFailure: (cause): ContractLine => ({
@@ -425,10 +420,53 @@ const runCheck = (name: string, check: Check, siteOrigin: string) =>
     })
   );
 
+const runCheck = (name: string, check: Check, siteOrigin: string) =>
+  lineOf(
+    name,
+    Effect.gen(function* runCheckEffect() {
+      const engine = yield* BrowserEngine;
+      const session = yield* engine.open(visitor, () => Effect.void);
+      yield* check(visitOf(session, siteOrigin));
+    }).pipe(Effect.scoped)
+  );
+
+const sessionMillis = 200;
+
+const recordsMachineTime = Effect.gen(function* recordsMachineTimeEffect() {
+  const engine = yield* BrowserEngine;
+  const recorded: number[] = [];
+  const startedAt = yield* Clock.currentTimeMillis;
+  yield* engine
+    .open(visitor, (millis) => Effect.sync(() => recorded.push(millis)))
+    .pipe(
+      Effect.andThen(Effect.sleep(sessionMillis)),
+      Effect.tap(() => expect(recorded.length === 0, "no early row", recorded)),
+      Effect.scoped
+    );
+  const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
+  const [machineMillis = 0] = recorded;
+  yield* expect(
+    recorded.length === 1 &&
+      machineMillis >= sessionMillis &&
+      machineMillis <= elapsed,
+    `one machine time from ${sessionMillis} to ${elapsed} ms`,
+    recorded
+  );
+});
+
 export const runEngineContract = <E, R>(
   siteOrigin: string,
   report: (line: ContractLine) => Effect.Effect<void, E, R>
 ) =>
-  Effect.forEach(Object.entries(checks), ([name, check]) =>
-    Effect.tap(runCheck(name, check, siteOrigin), report)
+  Effect.forEach(
+    [
+      ...Object.entries(checks).map(([name, check]) =>
+        runCheck(name, check, siteOrigin)
+      ),
+      lineOf(
+        "The machine time is recorded one time, when the session ends",
+        recordsMachineTime
+      ),
+    ],
+    (line) => Effect.tap(line, report)
   );

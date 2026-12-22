@@ -33,6 +33,8 @@ const ownFailureReasons = [
   "page_error",
   "step_limit",
   "time_limit",
+  "cost_limit",
+  "stopped",
   "model_failed",
 ] as const;
 
@@ -117,6 +119,8 @@ export const blockReasonTexts: Readonly<
 export const failureReasonTexts: Readonly<
   Record<BrowserTaskFailureReason, string>
 > = {
+  stopped: "The task was stopped.",
+  cost_limit: "The cost limit of the Owner is reached.",
   engine_unavailable: "The browser did not start.",
   rate_limited: "The browser service is at its limit now.",
   connection_dropped: "The connection to the browser dropped.",

@@ -17,6 +17,7 @@ export class FakeMachine {
   readonly starts: ContainerStartupOptions[] = [];
   running = false;
   chromeAnswers = true;
+  stops = true;
   dropsAt: string | undefined;
   inactivityTimeoutMillis = 0;
 
@@ -30,6 +31,9 @@ export class FakeMachine {
   }
 
   destroy() {
+    if (!this.stops) {
+      return Promise.reject(new Error("the machine does not stop"));
+    }
     this.running = false;
     return Promise.resolve();
   }
@@ -76,5 +80,11 @@ const machines = new Map<string, FakeMachine>();
 export const fakeMachineOf = (owner: string) => {
   const machine = machines.get(owner) ?? new FakeMachine(owner);
   machines.set(owner, machine);
+  return machine;
+};
+
+export const runningMachineOf = (owner: string) => {
+  const machine = fakeMachineOf(owner);
+  machine.running = true;
   return machine;
 };

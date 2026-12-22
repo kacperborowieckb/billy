@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { Effect, Layer } from "effect";
 import { z } from "zod";
 
-import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
 import { laterTextAfterMillis } from "../browser-trial/test-site/test-site.ts";
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
@@ -39,6 +38,7 @@ import {
 import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
+import { fakeOwnerBrowserLayer } from "./fake-owner-browser.ts";
 import {
   fakeBurstWait,
   fakeCompletion,
@@ -103,7 +103,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
       Layer.provide(Layer.succeed(ModelRetryDelay, 1)),
       Layer.provide(fakeModelProvider)
     ),
-    fakeBrowserEngine(env.BROWSER_EXCLUDED_SITES),
+    fakeOwnerBrowserLayer(env.BROWSER_EXCLUDED_SITES),
     mcpHubClient(env.MCP_HUB, ownerId),
     FileExtractor.layer(() => {
       fakeTranscription.calls += 1;

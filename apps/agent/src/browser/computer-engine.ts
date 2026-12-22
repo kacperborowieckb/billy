@@ -23,29 +23,41 @@ const facts: BrowserEngineFacts = {
   ),
 };
 
-const openOn = async (
+const askForBrowser = (
   computer: DurableObjectStub<OwnerComputer>,
   visit: ComputerVisit
 ) => {
   const opened = Promise.withResolvers<BrowserSessionRpc>();
-  const closed = Promise.withResolvers<null>();
-  const use = computer.useBrowser(visit, async (session) => {
-    opened.resolve(session);
-    await closed.promise;
+  const closed = Promise.withResolvers<undefined>();
+  let machineStartedAt: number | undefined;
+  const answer = computer.useBrowser(visit, {
+    untilClosed: () => closed.promise,
+    machineStarts: () => {
+      machineStartedAt = Date.now();
+      return Promise.resolve();
+    },
+    use: async (session) => {
+      opened.resolve(session);
+      await closed.promise;
+    },
   });
   const ended = (async () => {
-    valueOfAnswer(await use);
+    valueOfAnswer(await answer);
     throw new BrowserFailed({
       reason: "connection_dropped",
       detail: "the Owner Computer ended the session",
     });
   })();
-  const session = await Promise.race([opened.promise, ended]);
+  const machineMillis = ended
+    .catch(() => null)
+    .then(() =>
+      machineStartedAt === undefined ? undefined : Date.now() - machineStartedAt
+    );
   return {
-    session,
-    close: async () => {
-      closed.resolve(null);
-      await ended.catch(() => null);
+    session: Promise.race([opened.promise, ended]),
+    close: () => {
+      closed.resolve(undefined);
+      return machineMillis;
     },
   };
 };
@@ -58,16 +70,29 @@ export const computerEngine = (
   Layer.succeed(BrowserEngine, {
     facts,
     excludedSites,
-    open: (visitor) =>
+    open: (visitor, recordMachineTime) =>
       Effect.acquireRelease(
-        Effect.tryPromise({
-          try: () =>
-            openOn(computers.getByName(ownerId), {
-              ...visitor,
-              excludedSites,
-            }),
-          catch: (error) => browserFailedOf(error, "engine_unavailable"),
-        }),
-        ({ close }) => Effect.promise(close)
-      ).pipe(Effect.map(({ session }) => browserSessionOf(session))),
+        Effect.sync(() =>
+          askForBrowser(computers.getByName(ownerId), {
+            ...visitor,
+            excludedSites,
+          })
+        ),
+        ({ close }) =>
+          Effect.promise(close).pipe(
+            Effect.flatMap((machineMillis) =>
+              machineMillis === undefined
+                ? Effect.void
+                : recordMachineTime(machineMillis)
+            )
+          )
+      ).pipe(
+        Effect.flatMap(({ session }) =>
+          Effect.tryPromise({
+            try: () => session,
+            catch: (error) => browserFailedOf(error, "engine_unavailable"),
+          })
+        ),
+        Effect.map(browserSessionOf)
+      ),
   });

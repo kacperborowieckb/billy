@@ -7,6 +7,13 @@ import type { BrowserLook } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
 import { isOnExcludedSite } from "../browser/excluded-sites.ts";
 import type { BrowserMove, NextMove } from "./browser-moves.ts";
+import {
+  beforeDeadline,
+  moveOfRunningJob,
+  taskTurn,
+  untilStopped,
+} from "./browser-task-control.ts";
+import type { BrowserTaskControl } from "./browser-task-control.ts";
 import type {
   BrowserTaskGoal,
   BrowserTaskView,
@@ -39,6 +46,7 @@ export interface BrowserTaskRequest {
   readonly knownUrls: readonly string[];
   readonly limits: BrowserTaskLimits;
   readonly engine: BrowserEngine["Service"];
+  readonly control: BrowserTaskControl;
   readonly nextMove: NextMove<BrowserTaskView, BrowserTaskFailureReason>;
 }
 
@@ -305,9 +313,19 @@ const runMoves = Effect.fnUntraced(function* runMoves(
 const browse = (state: TaskState, request: BrowserTaskRequest) =>
   Effect.gen(function* browseEffect() {
     const { locale, timeZone } = request.task;
-    const session = yield* request.engine.open({ locale, timeZone });
+    const session = yield* beforeDeadline(
+      request.engine.open(
+        { locale, timeZone },
+        request.control.recordMachineTime
+      ),
+      request.limits.deadlineAtMillis
+    );
     state.session = lookOnlySessionOf(session);
-    return yield* runMoves(state, request);
+    return yield* runMoves(state, {
+      ...request,
+      nextMove: (view) =>
+        moveOfRunningJob(request.nextMove(view), request.control),
+    });
   }).pipe(Effect.scoped);
 
 const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
@@ -347,14 +365,27 @@ export const runBrowserTask = (
       address: startUrl,
       isUnreachable: false,
     };
-    const end = yield* browse(state, request).pipe(
-      Effect.catchTag("BrowserFailed", (failure) =>
-        failure.reason === "connection_dropped"
-          ? browseAfterDrop(state, request)
-          : Effect.fail(failure)
-      ),
+    const end = yield* Effect.gen(function* browseInTurn() {
+      yield* taskTurn(request.control, limits.deadlineAtMillis);
+      return yield* browse(state, request).pipe(
+        Effect.catchTag("BrowserFailed", (failure) =>
+          failure.reason === "connection_dropped"
+            ? browseAfterDrop(state, request)
+            : Effect.fail(failure)
+        )
+      );
+    }).pipe(
+      Effect.scoped,
       Effect.catchTag("BrowserFailed", (failure) =>
         Effect.succeed(endOfFailure(failure, state))
+      ),
+      Effect.catchTag("BrowserTaskNotStarted", ({ reason }) =>
+        Effect.succeed(failedEnd(reason, state))
+      ),
+      Effect.raceFirst(
+        Effect.map(untilStopped(request.control), () =>
+          failedEnd("stopped", state)
+        )
       )
     );
     return { ...end, steps: state.steps };

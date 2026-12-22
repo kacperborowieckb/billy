@@ -10,6 +10,7 @@ import { InstanceDeleteRetry } from "../background-job/instance-delete-retry.ts"
 import { JobWorkflows } from "../background-job/job-workflows.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
@@ -68,6 +69,7 @@ export interface AgentSettings {
   readonly mcpCatalog: () => McpCatalog;
   readonly operatorClients: OperatorClients;
   readonly forgetSteps: () => readonly ForgetStep[];
+  readonly destroyComputer: () => Promise<void>;
   readonly fileBucket: () => FileBucket;
   readonly scriptSandbox: () => ScriptSandbox;
   readonly jobWorkflows: () => JobWorkflowBinding;
@@ -84,6 +86,7 @@ export const personalAgentLayer = (
     mcpCatalog,
     operatorClients,
     forgetSteps,
+    destroyComputer,
     fileBucket,
     scriptSandbox,
     jobWorkflows,
@@ -124,8 +127,13 @@ export const personalAgentLayer = (
       )
     )
   );
-  const forgetSteppedLayer = ForgetSteps.layer(forgetSteps).pipe(
-    Layer.provide(Layer.merge(fileObjects, backgroundJobs))
+  const forgetSteppedLayer = ForgetSteps.layer(
+    destroyComputer,
+    forgetSteps
+  ).pipe(
+    Layer.provide(
+      Layer.mergeAll(fileObjects, backgroundJobs, BrowserTaskQueue.layer)
+    )
   );
   const forgetExecutor = ForgetExecutor.layer.pipe(
     Layer.provide(
@@ -145,6 +153,7 @@ export const personalAgentLayer = (
   return Layer.mergeAll(
     schedules,
     backgroundJobs,
+    BrowserTaskQueue.layer,
     Routines.layer.pipe(Layer.provide(schedules)),
     CoachingSignals.layer,
     forgetSteppedLayer,
