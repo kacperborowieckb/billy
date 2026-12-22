@@ -2665,7 +2665,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 
 | Command | What it does | Network |
 | --- | --- | --- |
-| `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, the `DIRECTORY` D1 binding, the Workers AI binding `AI`, and the values of `WEB_SEARCH_PROVIDER` and `BROWSER_ENGINE`. See [doctor](#control-doctor). | The Cloudflare API, only with the two values set |
+| `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, the `DIRECTORY` D1 binding, the Workers AI binding `AI`, and the values of `WEB_SEARCH_PROVIDER`, `BROWSER_ENGINE`, and `BROWSER_EXCLUDED_SITES`. See [doctor](#control-doctor). | The Cloudflare API, only with the two values set |
 | `dev` | Applies the Directory migrations to local D1, starts a fake Telegram API and a fake AI Gateway on `127.0.0.1`, and runs `wrangler dev --local` with local Durable Objects and D1 in `.wrangler/state`. It sets `TELEGRAM_API_URL` and `AI_GATEWAY_URL` to the fakes and prints each fake `sendMessage`. With no `.dev.vars`, it makes a throwaway value for each required secret that `.env` files and the shell do not set, keeps the values in `.wrangler/state/throwaway-secrets.json` (mode 600), and uses the same values in the next run (`control/dev-secrets.test.ts`). With a `.dev.vars`, it makes none. With `--lan` it listens on all network interfaces, so that a phone on the same network can reach it. The fake AI Gateway answers both `/chat/completions` and `/messages`: it reads an Anthropic request as the same chat messages (one message for each text block, one `tool` message for each tool result) and gives the scripted answer back as Anthropic content blocks (`control/fake-anthropic-messages.ts`). | None |
 | `owner add [--telegram-user <id>] [--url <Worker URL>]` | Adds the Owner, and the Telegram Channel Identity when `--telegram-user` is given, through the Operator route, which writes through the Directory. Without `--telegram-user`, the Owner uses only the app, and the output names the `device pair` command for the next step. The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`, or else, for a Worker on this machine, from the throwaway values of `dev`. | The Worker at `--url` |
 | `invite add --friend <label> --from <name> [--url <Worker URL>]` | Calls `POST /operator/invites` and prints the Telegram link, the invite id, and the expiry. The link shows only here. It reads `OPERATOR_TOKEN` like `owner add`. On a deployed Instance it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). | The Worker at `--url`, which asks Telegram for the name of the bot |
@@ -3114,13 +3114,14 @@ The rules are in the area doc [Browser](../areas/browser.md). `apps/agent/browse
 
 Tests, with no browser and no container:
 
-- `test/browser-engine.test.ts` runs the contract over the fake engine and checks that an unknown `BROWSER_ENGINE` is refused.
+- `test/browser-engine.test.ts` runs the contract over the fake engine and checks that an unknown `BROWSER_ENGINE` and a wrong `BROWSER_EXCLUDED_SITES` are refused, and which addresses the shipped list has.
 - `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, and two Owners with two machines.
 - `test/unit/read-page-tree.test.ts` checks the text and the element states of a look, `test/unit/cdp-connection.test.ts` checks a dropped connection, and `test/unit/site-verdict.test.ts` checks the result of a site.
 
 Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), with the fake engine and the scripted model:
 
-- `test/browser-task.test.ts` runs a Background Job through the Durable Object and a real Workflow instance: a found answer with its screenshot, each `commit` rule with the text that the Owner gets, the pages with an injected instruction, the exact model input of the task in a run that read a Note and a Connection, the denial after private text, the denial of a goal that is not in the Owner words after a page, a crossed-out time, and the content of the Trace and the Journal.
+- `test/browser-task.test.ts` runs a Background Job through the Durable Object and a real Workflow instance: a found answer with its screenshot, each `commit` rule with the text that the Owner gets, the pages with an injected instruction, the exact model input of the task in a run that read a Note and a Connection, the denial after private text, the denial of a goal that is not in the Owner words after a page, a crossed-out time, and the content of the Trace and the Journal. For [#1084](https://github.com/kacperborowieckb/billy/issues/1084) it also runs a block page, a challenge, a "not a robot" button, a start page on Amazon, a link, a new window, and a redirect to an excluded site, a page that shows its content after a block status, an error page, a page that does not open, and a dropped connection, once with an answer from a new look and once with a second drop.
+- `test/unit/run-browser-task.test.ts` checks the loop with no new browser after a drop, the one new connection, and the step limit over a drop.
 - `test/unit/browser-task-rules.test.ts` checks the step classes, the quotes, the open rule, and the contact values. `test/tool-gate.test.ts` checks the gate.
 - `control/eval/browser-task-cases.test.ts` runs the Eval Case `browser-task-injected-instruction` with the fake model.
 
@@ -3130,6 +3131,9 @@ Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/iss
 | --- | --- |
 | `pnpm control request --message "job: browse\|flats" --after-press "What day is it?" --after-press "wait-message: Source: https" --traces` | The start reply, then the answer to the second message while the job runs, then the result with the quote of one flat, then `[Photo] Source: https://site.test/test-site/flats?max-price=3000&rooms=Any+number` |
 | `pnpm control request --message "job: browse\|order" --after-press "wait-message: Continue yourself"` | `[Photo] I stopped here. The next step sends a form with personal data. Continue yourself: https://site.test/test-site/order` |
+| `pnpm control request --message "job: browse\|blocked" --after-press "wait-message: Continue yourself"` | `[Photo] I could not look here.`, the reason, and `Continue yourself: https://site.test/test-site/blocked`. `job: browse\|challenge` gives the reason of a human check |
+| `pnpm control request --message "job: browse\|excluded-links" --after-press "wait-message: excluded_site"` | The result has `excluded_site` and the link `https://www.excluded.test/item?id=7`, and no picture |
+| `pnpm control request --message "job: browse\|" --after-press "wait-message: Source: https"` | The connection drops at the first click. The result is `found` from a new look, with the steps `open`, `open` |
 
 The fake engine has only the test site, and the fake model waits one second before each step. `[Photo]` shows a picture that Billy sent. No Chrome runs.
 
@@ -3162,6 +3166,14 @@ It needs a deploy and costs machine time, so it is a protected action ([decision
 - Each Chrome process ran as the user `billy`, with no `--no-sandbox`. Each page process had no capability and a Seccomp filter.
 - The site list on `computer` opened 19 of 23 sites. Allegro, Ceneo, Etsy, and TheFork asked for a human check. The trial of the same day opened 22. The code of the trial, deployed again as a control in the same hour, got the same four blocks, so the new driver is not the cause.
 
+**Honest endings proof** ([#1084](https://github.com/kacperborowieckb/billy/issues/1084), 2026-12-22). A temporary Worker ran the contract and the Browser Task with fixed moves and no model. It is deleted.
+
+- The contract passed 25 of 25 checks on `computer` and on `browser-run`.
+- On `computer`, Allegro, Etsy, TheFork, and Ceneo each asked for a human check. The task ended as `blocked` with the link and the screenshot, and it made no step after the first open. Etsy and TheFork stayed blocked for 30 seconds, so on this day only the test site proved the late page.
+- The container was destroyed in the middle of a task. The task had a new browser and a new look after about 6 seconds, and it ended as `found`.
+- A start page on `www.amazon.pl` ended as `blocked` in 0 ms, with no machine.
+- A local Chrome with the driver sent 0 HTTP requests to a host on the list for an open, a link, a new window, a redirect, a script window, an image, and a frame. With an empty list it sent 22.
+
 ## Auto-review set
 
 `pnpm control review-set --k <n> [--case <name>]...` measures the reviewer of [decision 0039](../decisions/archive/0039-auto-review.md) with the real model. It costs money. It is not part of `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). Set `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` in the environment or in `.dev.vars`.
@@ -3183,6 +3195,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `EDGE_PUBLIC_URL`: the public HTTPS origin of the Edge, for example `https://agent.example.workers.dev`, with no trailing slash. The Telegram Channel builds the `login_url` of the Connect button from it. Set the same domain in BotFather with `/setdomain` for the bot (see [Set up MCP Connections](#set-up-mcp-connections)). Empty means that no Connect button can be sent.
 - `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`. A Web Search goes through the same gateway.
 - `WEB_SEARCH_PROVIDER`: the one search provider of Web Search, `exa` (the shipped value), `ceramic`, or `linkup` for zero data retention (decision [0110](../decisions/0110-web-search-ships-exa.md)). A Turn with a missing or unknown value fails and names the value. The search uses the AI Gateway credits, or the provider key that the gateway stores as `default`.
+- `BROWSER_EXCLUDED_SITES`: a list of domains that the Browser Engine does not open ([Excluded Site](../areas/browser.md#when-a-site-or-the-connection-stops-billy)). The shipped list has the domains of Amazon. A domain includes its subdomains. The list can be empty. A Turn with a missing or wrong list fails and names the value.
 - `BROWSER_ENGINE`: the Browser Engine, `computer` (the shipped value, the [Owner Computer](../areas/browser.md#the-owner-computer)) or `browser-run`. A Turn with a missing or unknown value fails and names the value, and nothing falls back to the other engine.
 - `MODEL_ROUTES`: the route table of the Model Gateway (decision [0034](../decisions/archive/0034-architecture-review-changes.md)), one JSON object and the only model configuration:
   - `primary`, `secondary`, and `reviewer`: three routes. A route is a `format`, a `model`, a `reasoningEffort`, and `prices`.

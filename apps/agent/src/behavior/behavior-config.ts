@@ -117,7 +117,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   pageReadMaxCharacters: 20_000,
   pageReadTimeoutMillis: 30_000,
   pageNavigationTimeoutMillis: 20_000,
-  browserLatePageWaitMillis: 10_000,
+  browserLatePageWaitMillis: 8000,
   browserRunHourCostUsd: 0.09,
   ownerComputerHourCostUsd: 0.2,
   sideSessionRecentChatMessages: 6,

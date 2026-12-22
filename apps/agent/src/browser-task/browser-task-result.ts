@@ -108,7 +108,8 @@ export const commitReasonTexts: Readonly<Record<CommitReason, string>> = {
 export const blockReasonTexts: Readonly<
   Record<BrowserTaskBlockReason, string>
 > = {
-  block_page: "The site refused the visit.",
+  block_page:
+    "The site showed a block page or a check for people in place of its content.",
   challenge: "The site asks for proof that a person is there.",
   excluded_site: "The terms of this site do not permit automated visits.",
 };

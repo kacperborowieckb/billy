@@ -2,6 +2,8 @@ import type { BrowserLook } from "../browser/browser-look.ts";
 
 export type PageProblem = "block_page" | "challenge" | "page_error";
 
+export type SeenText = Pick<BrowserLook, "url" | "status" | "title" | "text">;
+
 const problemPageMaxLength = 1500;
 const firstErrorStatus = 400;
 const refusalStatuses: ReadonlySet<number> = new Set([
@@ -14,16 +16,20 @@ const challengeSigns =
 const refusalSigns =
   /access denied|pardon our interruption|you have been blocked|request was blocked|dostęp (?:został )?zablokowany|odmowa dostępu/iu;
 
+const isChallengeAddress = (url: string) =>
+  /\/captcha\b/iu.test(URL.parse(url)?.pathname ?? "");
+
 export const pageProblemOf = ({
+  url,
   status,
   title,
   text,
-}: Pick<BrowserLook, "status" | "title" | "text">): PageProblem | undefined => {
+}: SeenText): PageProblem | undefined => {
   if (text.length >= problemPageMaxLength) {
     return undefined;
   }
   const words = `${title} ${text}`;
-  if (challengeSigns.test(words)) {
+  if (isChallengeAddress(url) || challengeSigns.test(words)) {
     return "challenge";
   }
   if (

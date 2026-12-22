@@ -2,15 +2,13 @@ import { Clock, Effect } from "effect";
 
 import type { BrowserLook } from "../browser/browser-look.ts";
 import { pageProblemOf } from "./page-problem.ts";
-import type { PageProblem } from "./page-problem.ts";
+import type { PageProblem, SeenText } from "./page-problem.ts";
 
 const lookAgainAfterMillis = 1000;
 
 export type BlockReason = Exclude<PageProblem, "page_error">;
 
-export const blockReasonOf = (
-  look: Pick<BrowserLook, "status" | "title" | "text">
-): BlockReason | undefined => {
+export const blockReasonOf = (look: SeenText): BlockReason | undefined => {
   const problem = pageProblemOf(look);
   return problem === "page_error" ? undefined : problem;
 };

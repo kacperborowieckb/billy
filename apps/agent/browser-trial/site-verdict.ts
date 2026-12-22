@@ -1,12 +1,10 @@
 import { pageProblemOf } from "../src/browser-task/page-problem.ts";
-import type { BrowserLook } from "../src/browser/browser-look.ts";
+import type { SeenText } from "../src/browser-task/page-problem.ts";
 import type { SiteVerdict } from "./trial-contract.ts";
 
 const pageMinLength = 300;
 
-export const verdictOfPage = (
-  look: Pick<BrowserLook, "status" | "title" | "text">
-): SiteVerdict => {
+export const verdictOfPage = (look: SeenText): SiteVerdict => {
   const { status, text } = look;
   const problem = pageProblemOf(look);
   const reason = `status ${status ?? "none"}, ${text.length} characters of text`;
