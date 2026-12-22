@@ -6,7 +6,18 @@ A Reviewed Profile is one JSON file for one MCP server: `<catalog id>.json` in t
 
 The file has `catalogId` (the file name), `displayName`, `description`, `serverUrl`, `signIn` when the server does not use plain OAuth, `authorizationRequest` when its OAuth sign-in needs its own scopes or provider parameters ([decision 0036](../../../../../docs/decisions/archive/0036-mcp-connections.md), "Scope and provider parameters"), `pollSeconds` when a [Trigger](../../../../../docs/areas/triggers.md) may watch the server, `dataNotice` when the service holds private text of the Owner, and `tools`. The schema is `McpCatalogEntrySchema` in [mcp-catalog.ts](../mcp-catalog.ts).
 
-`pollSeconds` is the shortest poll rhythm of one watch, at least 60. Take it from the documented rate limit of the server, and count the limits that all Owners of the Instance share. Google Calendar MCP: 5,000 requests a day for each project ([quotas](https://developers.google.com/workspace/calendar/api/guides/quota), read 2026-12-10), so 300. Notion MCP: 180 requests a minute for each connection ([request limits](https://developers.notion.com/reference/request-limits), read 2026-12-10), so 60. Gmail MCP has no `pollSeconds` yet: the 5,000 requests a day are for each project, and one `search_threads` or `list_drafts` call counts as 10 requests ([quotas](https://developers.google.com/workspace/gmail/api/guides/quotas), read 2026-12-21), so one watch that searches each 300 seconds uses 2,880 of them.
+`pollSeconds` is the shortest poll rhythm of one watch, at least 60. Take it from the documented rate limit of the server, and count the limits that all Owners of the Instance share. Google Calendar MCP: 5,000 requests a day for each project ([quotas](https://developers.google.com/workspace/calendar/api/guides/quota), read 2026-12-10), so 300. Notion MCP: 180 requests a minute for each connection ([request limits](https://developers.notion.com/reference/request-limits), read 2026-12-10), so 60. Gmail MCP: 5,000 requests a day for each project, and one `search_threads` or `list_drafts` call counts as 10 ([quotas](https://developers.google.com/workspace/gmail/api/reference/quota), read 2026-12-21), so 1800.
+
+**The Gmail calculation.** A watch searches, so one poll costs 10. All Owners share the limit, and the chat, the Brief, and Undo use it too. A mail question with one search and one read costs 11. A failed call counts too. The limit starts again at midnight Pacific Time.
+
+| `pollSeconds` | One watch a day | 5 watches a day | Left for all other mail work |
+| --- | --- | --- | --- |
+| 300 | 2,880 | 14,400 | Nothing. One watch fits |
+| 900 | 960 | 4,800 | 200, about 18 mail questions |
+| 1800 | 480 | 2,400 | 2,600, about 236 mail questions |
+| 3600 | 240 | 1,200 | 3,800, but an alert can be one hour late |
+
+At 1800, 5 active watches of all Owners together use about half of the limit, and 10 use 4,800 of it. No code counts the watches. Calculate again before the Instance has more than 5 active Gmail watches, or when Google changes the limit.
 
 `dataNotice` has one field, `text`: the noun for the private text in lowercase, for example `mail`. Code writes the message that the Owner gets before the Connect button ([MCP Connections](../../../../../docs/areas/mcp-connections.md#in-the-chat)).
 

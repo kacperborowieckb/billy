@@ -60,8 +60,7 @@ The section [What this changes in earlier records](#what-this-changes-in-earlier
 
 ### 3. Sources
 
-- **First sources:** Tracker entries, Notes, new Files (their Extracts), and MCP `read` calls of the MCP Catalog (now Google Calendar and Notion).
-- **Gmail is not a source yet.** Its profile has no poll rhythm yet ([#1065](https://github.com/kacperborowieckb/billy/issues/1065)).
+- **First sources:** Tracker entries, Notes, new Files (their Extracts), and MCP `read` calls of the MCP Catalog (now Google Calendar, Notion, and Gmail).
 - **Web Search is not a source.** A snippet is not a fact, and a fire on it is a false claim. A price watch waits for Browser read ([#799](https://github.com/kacperborowieckb/billy/issues/799)), and the exit criterion of #565 moves with it.
 - **A Trigger read is frozen.** The card shows it in plain words: the service and what it searches. The tap approves that exact read for each check of that version. Any change of the read is a new version with a new card. A check never uses a read that the Owner did not approve.
 - **A check does not ask the gate again** (chosen in this record). The Trigger read enters the Call Runner with the Owner's tap on the card and runs on the approved path, as a call after an Approval tap does. So it is not a bounded read ([0093](0093-bounded-read-adds-no-source.md)).

@@ -131,6 +131,7 @@ export const createFakeMcpServer = ({
     lists: 0,
     listedTools: tools,
     unavailable: false,
+    limitsToolCalls: false,
     demandsMoreScope: false,
     refusesTokens: false,
     apiKey: undefined as string | undefined,
@@ -310,6 +311,9 @@ export const createFakeMcpServer = ({
       return new Response(null, { status: 405 });
     }
     const message = (await request.json()) as JsonRpcMessage;
+    if (message.method === "tools/call" && state.limitsToolCalls) {
+      return new Response("Resource has been exhausted", { status: 429 });
+    }
     if (message.method === "tools/call" && state.demandsMoreScope) {
       return new Response(null, {
         status: 403,
@@ -361,6 +365,9 @@ export const createFakeMcpServer = ({
     demandMoreScope: (demanded: boolean) => {
       state.demandsMoreScope = demanded;
     },
+    limitToolCalls: (limited: boolean) => {
+      state.limitsToolCalls = limited;
+    },
     notifyToolsListChanged: notifications.notifyToolsListChanged,
     beUnavailable: (unavailable: boolean) => {
       state.unavailable = unavailable;
@@ -393,6 +400,7 @@ export const createFakeMcpServer = ({
       state.listedTools = tools;
       state.unavailable = false;
       state.demandsMoreScope = false;
+      state.limitsToolCalls = false;
       state.refusesTokens = false;
       state.apiKey = undefined;
       state.echoesAuthorization = false;

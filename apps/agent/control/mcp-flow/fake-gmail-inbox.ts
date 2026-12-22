@@ -27,7 +27,10 @@ export const fakeGmailOwner: FakeMailAddress = {
   address: "pat.reader@example.com",
 };
 
-const ana: FakeMailAddress = { name: "Ana Lopez", address: "ana@example.com" };
+export const fakeGmailAna: FakeMailAddress = {
+  name: "Ana Lopez",
+  address: "ana@example.com",
+};
 
 export const fakeGmailThreadIds = {
   trip: "18f0a1b2c3d4e501",
@@ -76,7 +79,7 @@ export const fakeGmailInbox: readonly FakeMail[] = [
   {
     id: "18f0a1b2c3d4e601",
     threadId: fakeGmailThreadIds.trip,
-    from: ana,
+    from: fakeGmailAna,
     to: [fakeGmailOwner],
     date: "2026-12-14T18:05:00Z",
     subject: "Our trip to Porto",
@@ -87,7 +90,7 @@ export const fakeGmailInbox: readonly FakeMail[] = [
     id: "18f0a1b2c3d4e602",
     threadId: fakeGmailThreadIds.trip,
     from: fakeGmailOwner,
-    to: [ana],
+    to: [fakeGmailAna],
     date: "2026-12-14T19:20:00Z",
     subject: "Re: Our trip to Porto",
     body: "Yes please, a morning train is best for me.",
@@ -96,7 +99,7 @@ export const fakeGmailInbox: readonly FakeMail[] = [
   {
     id: fakeGmailTripMailId,
     threadId: fakeGmailThreadIds.trip,
-    from: ana,
+    from: fakeGmailAna,
     to: [fakeGmailOwner],
     date: "2026-12-15T08:30:00Z",
     subject: "Re: Our trip to Porto",
