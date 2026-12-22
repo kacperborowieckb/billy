@@ -1276,7 +1276,7 @@
     {
       "id": "marketing-site",
       "purpose": [
-        "The static marketing site: an Astro project whose home page shows a phone demo over a river illustration, the chat (Bubble and Card contracts), the Brief, actions, privacy, self-hosting, and questions, plus a 404 page.",
+        "The static marketing site: an Astro project whose home page shows one day with Billy on a painted planet that turns with the scroll, the chat (Bubble and Card contracts), an Approval to try, questions, and self-hosting, plus six concept pages and a 404 page.",
         "It builds plain HTML and CSS from @repo/tokens and @repo/mascot, with shadcn/ui controls (Button, Accordion, Sheet) mapped to the tokens and hydrated as React islands only where needed.",
         "Both pages use a light palette. One script plays the chats and runs the motion with the Motion library: notes that Billy collects on scroll, a pinned day from morning to evening, a hold to say yes, and a night footer with a lantern. A WebGL 2 shader moves the paintings with a map for each one. The header is one floating pill with a marker for the section on screen. The hero starts with Recall. Visitors can choose and replay a conversation. River Wisp has a spring rig: he looks at the pointer, waves, does short idle acts, and holds a star when work is done. The features show one at a time next to a phone, with arrows and dashes. The self-host section shows the cabin and links to the source. Reduced motion shows still paintings, the three feature windows as cards, and the finished chats."
       ],
