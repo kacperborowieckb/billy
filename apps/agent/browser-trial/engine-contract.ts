@@ -198,6 +198,17 @@ const checks: Readonly<Record<string, Check>> = {
       yield* expectFailure(session.run({ _tag: "Back" }), "no_earlier_page");
     }
   ),
+  "Back skips a page that did not open": Effect.fnUntraced(
+    function* skipsErrorPage({ open, session, lookAfter }) {
+      yield* open("calendar");
+      yield* expectFailure(
+        session.run({ _tag: "Open", url: "https://no-site.invalid/" }),
+        "page_unreachable"
+      );
+      yield* open("flats");
+      yield* expectText(yield* lookAfter({ _tag: "Back" }), "Times on Monday");
+    }
+  ),
   "Scroll keeps the page": Effect.fnUntraced(function* scrolls({
     open,
     lookAfter,

@@ -13,7 +13,7 @@ const answers: Readonly<Record<string, unknown>> = {
 
 export class FakeMachine {
   readonly owner: string | undefined;
-  readonly images = { chrome: {} };
+  readonly images = { chrome: "chrome-image" };
   readonly starts: ContainerStartupOptions[] = [];
   running = false;
   chromeAnswers = true;

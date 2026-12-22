@@ -2665,7 +2665,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 
 | Command | What it does | Network |
 | --- | --- | --- |
-| `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, the `DIRECTORY` D1 binding, the Workers AI binding `AI`, and the value of `WEB_SEARCH_PROVIDER`. See [doctor](#control-doctor). | The Cloudflare API, only with the two values set |
+| `doctor` | Checks `wrangler.jsonc`: Worker name, entry, compatibility date, the `PERSONAL_AGENT` binding with SQLite storage, the `DIRECTORY` D1 binding, the Workers AI binding `AI`, and the values of `WEB_SEARCH_PROVIDER` and `BROWSER_ENGINE`. See [doctor](#control-doctor). | The Cloudflare API, only with the two values set |
 | `dev` | Applies the Directory migrations to local D1, starts a fake Telegram API and a fake AI Gateway on `127.0.0.1`, and runs `wrangler dev --local` with local Durable Objects and D1 in `.wrangler/state`. It sets `TELEGRAM_API_URL` and `AI_GATEWAY_URL` to the fakes and prints each fake `sendMessage`. With no `.dev.vars`, it makes a throwaway value for each required secret that `.env` files and the shell do not set, keeps the values in `.wrangler/state/throwaway-secrets.json` (mode 600), and uses the same values in the next run (`control/dev-secrets.test.ts`). With a `.dev.vars`, it makes none. With `--lan` it listens on all network interfaces, so that a phone on the same network can reach it. The fake AI Gateway answers both `/chat/completions` and `/messages`: it reads an Anthropic request as the same chat messages (one message for each text block, one `tool` message for each tool result) and gives the scripted answer back as Anthropic content blocks (`control/fake-anthropic-messages.ts`). | None |
 | `owner add [--telegram-user <id>] [--url <Worker URL>]` | Adds the Owner, and the Telegram Channel Identity when `--telegram-user` is given, through the Operator route, which writes through the Directory. Without `--telegram-user`, the Owner uses only the app, and the output names the `device pair` command for the next step. The default URL is the local Worker of `dev`. It reads `OPERATOR_TOKEN` from the environment, or else from `.dev.vars`, or else, for a Worker on this machine, from the throwaway values of `dev`. | The Worker at `--url` |
 | `invite add --friend <label> --from <name> [--url <Worker URL>]` | Calls `POST /operator/invites` and prints the Telegram link, the invite id, and the expiry. The link shows only here. It reads `OPERATOR_TOKEN` like `owner add`. On a deployed Instance it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). | The Worker at `--url`, which asks Telegram for the name of the bot |
@@ -2692,7 +2692,8 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `eval --k <n> [--case <name>]...` | Runs each Eval Case k times against the real model and reports pass^k, the failed checks, and the tokens. See [Eval](#eval). It costs money, so it is not in `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `review-set --k <n> [--case <name>]...` | Runs each case of the fixed Auto-review set k times against the real reviewer model. See [Auto-review set](#auto-review-set). It costs money, so an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `map [--check]` | Writes the [Feature Map](agent-feature-map.md) from the Edge route table in `src/edge/routes.ts`. With `--check`, it exits with 1 when the map is out of date. Run `map` after a route change. | None |
-| `bundle` | Builds the Worker with `wrangler deploy --dry-run`, then profiles startup with `wrangler check startup`. It exits with 1 when the bundle is over the size limit. | None |
+| `browser look`, `browser contract`, `browser sites` | Looks at one page through a Browser Engine, runs the contract of the engine, or opens the 23 sites. Without `--url`, `look` and `contract` start a local Worker with the fake engine and the test site. See [Browser](#browser). | None without `--url`. With it, the trial Worker, with the key in `BROWSER_TRIAL_KEY` |
+| `bundle` | Builds the Worker with `wrangler deploy --dry-run --containers-rollout none`, so it needs no Docker, then profiles startup with `wrangler check startup`. It exits with 1 when the bundle is over the size limit. | None |
 
 ### Control doctor
 
@@ -3106,19 +3107,44 @@ The proof of [#891](https://github.com/kacperborowieckb/billy/issues/891) asks c
 3. Notion (needs the sign-in of the repository owner): `device chat --message "Which Notion pages have no summary?"`. Billy sends the Connect button; open its link and sign in to a test Notion workspace with a few pages, some with no summary. Send the question again. The answer names those pages with no card, and `trace --last 1` shows a `run_script` call with the reads.
 4. `device list`, then `device revoke` for each Device of the run, and `cost-limit --window daily --limit 0` and `--window monthly --limit 0`.
 
-## Browser site list
+## Browser
 
-The site list shows which of 23 everyday sites open in a Browser Engine ([decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md)). `apps/agent/browser-sites` holds the list, a small trial Worker that opens the sites through the Chrome DevTools Protocol, and the image of the machine. The Worker is not a part of Billy. It needs a deploy and costs machine time, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). One run takes about 4 minutes and costs about 0.02 USD.
+The rules are in the area doc [Browser](../areas/browser.md). `apps/agent/browser-trial` holds the proof tools: a test site, a contract that each Browser Engine passes, a fake engine, and a list of 23 everyday sites. They run in a small trial Worker that is not a part of Billy.
 
-From `apps/agent`, with Docker running:
+Tests, with no browser and no container:
 
-1. Write the lists of step 5 before you start, so that you delete only what you made.
-2. Put `TRIAL_KEY=<random value>` in a file outside Git, then `pnpm exec wrangler deploy --config browser-sites/wrangler.jsonc --secrets-file <file>`. It builds the image and deploys the Worker `billy-browser-trial`. The first start after a deploy of a new image can take 2 minutes, and the new URL can answer 404 for some seconds.
-3. `BROWSER_SITES_KEY=<random value> pnpm control browser-sites --engine computer --url <Worker URL> --screenshots <directory>`. Use `--engine browser-run` for Browser Run. It prints one line for each site (`opened`, `blocked`, or `failed`, with the reason), one line for each connection event, and the totals.
-4. Compare each screenshot with its line. Code decides from the text of the page and its status, so a block page in an unknown form can show as `opened`.
-5. Clean up, also after a failure: `pnpm exec wrangler delete --config browser-sites/wrangler.jsonc`, `wrangler containers delete <id>`, and `wrangler containers images delete <image>:<tag>` for each image of the Worker. Then remove the local images and the build cache of this build. Check with `wrangler containers list`, `wrangler containers images list`, and the list of Workers in the account.
+- `test/browser-engine.test.ts` runs the contract over the fake engine and checks that an unknown `BROWSER_ENGINE` is refused.
+- `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, and two Owners with two machines.
+- `test/unit/read-page-tree.test.ts` checks the text and the element states of a look, `test/unit/cdp-connection.test.ts` checks a dropped connection, and `test/unit/site-verdict.test.ts` checks the result of a site.
 
-`test/unit/site-verdict.test.ts` checks the result of a page, and `test/unit/cdp-connection.test.ts` checks that a dropped connection fails each waiting command. No test in CI starts Chrome.
+No test in CI starts Chrome. After a change of `src/browser` or `owner-computer`, run the contract against the real engines.
+
+**With no deploy.** `pnpm control browser contract` runs the contract, and `pnpm control browser look --page /calendar` prints the look of one page of the test site. Without `--url` they start a local Worker with the fake engine.
+
+### Browser with real engines
+
+It needs a deploy and costs machine time, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). From `apps/agent`, with Docker running:
+
+1. Write the lists of step 6 before you start, so that you delete only what you made.
+2. Put `TRIAL_KEY=<random value>` in a file outside Git, then `pnpm exec wrangler deploy --config browser-trial/wrangler.jsonc --secrets-file <file>`. It builds the image and deploys the Worker `billy-browser-trial` with the engine `computer`. For the other engine, deploy again with `--var BROWSER_ENGINE:browser-run`. The first start after a deploy of a new image can take 2 minutes, and the new URL can answer 404 for some seconds.
+3. Set `BROWSER_TRIAL_KEY` to the same value in the environment. `pnpm control browser contract --url <Worker URL>` runs the contract. Each check opens its own session, so one run takes some minutes.
+4. `pnpm control browser look --page <page URL> --url <Worker URL> --screenshot <file>` looks at one real page.
+5. `pnpm control browser sites --url <Worker URL> --screenshots <directory>` opens the 23 sites. It prints one line for each site (`opened`, `blocked`, or `failed`, with the reason) and the totals. Compare each screenshot with its line. Code decides from the text of the page and its status, so a block page in an unknown form can show as `opened`.
+6. Clean up, also after a failure: `pnpm exec wrangler delete --config browser-trial/wrangler.jsonc`, `wrangler containers delete <id>`, and `wrangler containers images delete <image>:<tag>` for each image of the Worker. Then remove the local images and the build cache of this build. Check with `wrangler containers list`, `wrangler containers images list`, and the list of Workers in the account.
+
+**Real engine proof** ([#1082](https://github.com/kacperborowieckb/billy/issues/1082), 2026-12-22). A temporary Worker ran with each value of `BROWSER_ENGINE` and is deleted.
+
+| Check | `computer` | `browser-run` |
+| --- | --- | --- |
+| Contract on the test site | 14 of 14 | 14 of 14 |
+| One look at `www.booking.com` | the page in Polish | the page in English |
+| Request headers at `httpbingo.org` | `Accept-Language: pl-PL,pl;q=0.9`, the normal user agent of Chrome, no signature | `Accept-Language: pl-PL`, `HeadlessChrome` in the user agent, a signature |
+| A session with no command for 200 seconds | still works | still works |
+
+- The value `firefox` gave the answer `BROWSER_ENGINE: missing or not one of computer, browser-run`, and no engine started.
+- Two Owners at the same time had two machines with different boot ids. The processes of each machine had the time zone, the language, ids of Cloudflare, and the usual shell values in their environment, and no secret.
+- Each Chrome process ran as the user `billy`, with no `--no-sandbox`. Each page process had no capability and a Seccomp filter.
+- The site list on `computer` opened 19 of 23 sites. Allegro, Ceneo, Etsy, and TheFork asked for a human check. The trial of the same day opened 22. The code of the trial, deployed again as a control in the same hour, got the same four blocks, so the new driver is not the cause.
 
 ## Auto-review set
 
@@ -3141,6 +3167,7 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
 - `EDGE_PUBLIC_URL`: the public HTTPS origin of the Edge, for example `https://agent.example.workers.dev`, with no trailing slash. The Telegram Channel builds the `login_url` of the Connect button from it. Set the same domain in BotFather with `/setdomain` for the bot (see [Set up MCP Connections](#set-up-mcp-connections)). Empty means that no Connect button can be sent.
 - `AI_GATEWAY_ID`: the gateway that the request names in `cf-aig-gateway-id`. A Web Search goes through the same gateway.
 - `WEB_SEARCH_PROVIDER`: the one search provider of Web Search, `exa` (the shipped value), `ceramic`, or `linkup` for zero data retention (decision [0110](../decisions/0110-web-search-ships-exa.md)). A Turn with a missing or unknown value fails and names the value. The search uses the AI Gateway credits, or the provider key that the gateway stores as `default`.
+- `BROWSER_ENGINE`: the Browser Engine, `computer` (the shipped value, the [Owner Computer](../areas/browser.md#the-owner-computer)) or `browser-run`. A Turn with a missing or unknown value fails and names the value, and nothing falls back to the other engine.
 - `MODEL_ROUTES`: the route table of the Model Gateway (decision [0034](../decisions/archive/0034-architecture-review-changes.md)), one JSON object and the only model configuration:
   - `primary`, `secondary`, and `reviewer`: three routes. A route is a `format`, a `model`, a `reasoningEffort`, and `prices`.
   - `prices`: USD per million tokens for input, cached input, cache write, and output (`inputUsdPerMillion`, `cachedInputUsdPerMillion`, `cacheWriteUsdPerMillion`, `outputUsdPerMillion`), and an optional `longPrompt` with `aboveInputTokens` and the same four prices (decision [0084](../decisions/0084-model-call-cost-and-cost-budgets.md)).
@@ -3206,6 +3233,19 @@ Cloudflare does not show the value of a Worker secret after you set it. Keep a p
 2. **Set.** A new Worker gets it in the `--secrets-file` of its first deploy. For a deployed Worker, run `pnpm exec wrangler secret put OPERATOR_TOKEN` in `apps/agent` and enter the value at the hidden prompt. The command deploys a new version of the Worker at once.
 3. **Use.** `owner add`, `failures`, `query-misses`, and `mcp-fingerprints` read the token from the environment, or else from `.dev.vars`. For a Worker on this machine they can also read the throwaway value of `dev`. For a deployed Instance, run `read -rs OPERATOR_TOKEN && export OPERATOR_TOKEN`. The shell shows no prompt and hides the input. Enter the value. This keeps the value out of the shell history. Run the command with `--url`, and then run `unset OPERATOR_TOKEN`. Keep `.dev.vars` for the local token.
 4. **Replace.** When the copy is lost, or another person can have the value, do steps 1 and 2 again. The new version accepts only the new token. The Worker stores no data that depends on the old one.
+
+## Deploy the Owner Computer
+
+A deploy of the Worker also deploys the Owner Computer: the Durable Object class `OwnerComputer` (migration `v3`) and the container with its image. This is also true for an Instance with `BROWSER_ENGINE` set to `browser-run`, because the setting changes only which engine Billy uses.
+
+- **Workers Paid plan.** Cloudflare Containers need it. It is already the supported plan ([decision 0008](../decisions/0008-workers-paid-plan.md)). Browser Run is also on this plan.
+- **A public beta.** The scheduling policy `durable_object`, with which the Durable Object picks the image, is in public beta at Cloudflare. It needs no request for access.
+- **Docker, or an image in the registry.** `wrangler deploy` builds `owner-computer/Dockerfile` for `linux/amd64` and pushes the image to the Cloudflare registry of the account, so Docker must run on the machine that deploys. Without Docker, use an image that is already in that registry: replace `dockerfile` with `image` and the name with its digest in `containers` of `wrangler.jsonc`.
+- **The rights of the login.** `wrangler login` must have the scope `containers:write`. A login from before Containers can miss it. `pnpm exec wrangler whoami` shows the scopes.
+- **Time.** The first start after a deploy of a new image can take about 2 minutes, because Cloudflare copies the image first. Later starts take 2 to 10 seconds.
+- **Price.** A machine costs at most about 0.20 USD for each hour that it runs, and nothing when it does not run.
+- **Chrome updates.** The image takes the current Chrome at its build. For a new Chrome, build without the cache (`docker builder prune`) and deploy.
+- **A deploy with no Docker for the same image.** `wrangler deploy --containers-rollout none` skips the build and keeps the image of the last deploy. It worked for a trial Worker that already had the image. The first deploy cannot use it, because no image exists yet.
 
 ## Set up MCP Connections
 

@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-22
 
-Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md). Nothing of it is in the product yet. It is about the engine `computer` of [0128](0128-the-owner-computer-and-the-browser-engine.md). Browser Run always signs its requests, and code cannot change that.
+Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md). The built rules are in the area doc [Browser](../areas/browser.md). It is about the engine `computer` of [0128](0128-the-owner-computer-and-the-browser-engine.md). Browser Run always signs its requests, and code cannot change that.
 
 ## Decision
 
@@ -47,4 +47,4 @@ Three facts for the later work:
 
 ## Rollback
 
-Nothing is deployed. To stop unsigned visits later, set the engine to `browser-run`.
+To stop unsigned visits, set the engine to `browser-run`.

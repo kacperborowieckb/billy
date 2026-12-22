@@ -17,6 +17,11 @@ const blankPage = "about:blank";
 
 export const browserWindow = { width: 1366, height: 900 };
 
+const startingChromeFailures: ReadonlySet<string> = new Set([
+  "net::ERR_CERT_VERIFIER_CHANGED",
+  "net::ERR_NETWORK_CHANGED",
+]);
+
 const TargetsSchema = Schema.Struct({
   targetInfos: Schema.Array(
     Schema.Struct({ targetId: Schema.String, type: Schema.String })
@@ -54,6 +59,7 @@ export class BrowserTab {
   readonly #nodes = new PageNodes((method, params) =>
     this.#send(method, params)
   );
+  readonly #errorPages = new Set<number>();
   #found: readonly FoundElement[] = [];
 
   private constructor(
@@ -211,7 +217,7 @@ export class BrowserTab {
 
   async #currentPage() {
     const { currentIndex, entries } = await this.#history();
-    return entries[currentIndex] ?? { url: blankPage, title: "" };
+    return entries[currentIndex] ?? { id: -1, url: blankPage, title: "" };
   }
 
   async #screenshot() {
@@ -224,15 +230,32 @@ export class BrowserTab {
   }
 
   async #open(url: string) {
+    const failure = await this.#navigate(url);
+    const lastFailure =
+      failure !== undefined && startingChromeFailures.has(failure)
+        ? await this.#navigate(url)
+        : failure;
+    if (lastFailure !== undefined) {
+      throw new BrowserFailed({
+        reason: "page_unreachable",
+        detail: lastFailure,
+      });
+    }
+  }
+
+  async #navigate(url: string) {
+    const before = await this.#currentPage();
     const { errorText } = Schema.decodeUnknownSync(NavigationSchema)(
       await this.#send("Page.navigate", { url })
     );
     if (errorText !== undefined) {
-      throw new BrowserFailed({
-        reason: "page_unreachable",
-        detail: errorText,
-      });
+      await this.#activity.settled();
+      const errorPage = await this.#currentPage();
+      if (errorPage.id !== before.id) {
+        this.#errorPages.add(errorPage.id);
+      }
     }
+    return errorText;
   }
 
   #usable(number: number) {
@@ -325,8 +348,12 @@ export class BrowserTab {
 
   async #back() {
     const { currentIndex, entries } = await this.#history();
-    const earlier = entries[currentIndex - 1];
-    if (earlier === undefined || earlier.url === blankPage) {
+    const earlier = entries
+      .slice(0, currentIndex)
+      .findLast(
+        ({ id, url }) => url !== blankPage && !this.#errorPages.has(id)
+      );
+    if (earlier === undefined) {
       throw new BrowserFailed({
         reason: "no_earlier_page",
         detail: "this is the first page",
