@@ -700,7 +700,7 @@
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
         "An agent tool also tells the change that a call of an input makes (changeOf) and the result that an output of a change gives (changeResultOf: ran, changed nothing, listed as saved, not run, unconfirmed, or waits) and the changes that Billy saved by itself that an output reports (savedItemsOf), for the Receipt (decisions 0071 and 0076).",
         "Before a change call runs, the approval status asks the call review whether the run is at its change limit, and it admits each undoable change with the value source of the call (#689).",
-        "The Usage ledger also records the rows of tool calls that cost money and are no model call (recordToolCost): script_run for each Script run, trigger_check for each Trigger and local day, web_search for each search that the provider answered, page_read for each page read with browser time, and browser_task for the machine time of each Browser Task, each with no model id, no tokens, and its cost.",
+        "The Usage ledger also records the rows of tool calls that cost money and are no model call (recordToolCost): script_run for each Script run, trigger_check for each Trigger and local day, web_search for each search that the provider answered, page_read for each page read with browser time, and browser_task for the machine time of each session of a Browser Task, each with no model id, no tokens, and its cost.",
         "addToolCost adds a cost to the row of the same task and Event, or writes one: a page watch adds the browser time of each check to its trigger_check row of the day."
       ],
       "roots": ["apps/agent/src/model-gateway"],
@@ -1074,7 +1074,7 @@
       "purpose": [
         "The Browser Task: run_browser_task, a Read tool of a Job Turn, runs one goal on public sites as a loop of look and move over the Browser Engine, and gives one result: found, not_found, blocked, needs_owner, or failed.",
         "run-browser-task is the loop, browser-moves holds the closed moves of the model, browser-task-result holds the outcomes and the reasons, and browser-task-model makes one background_job model call for each move.",
-        "browser-task-control ends a task at a Stop, at a reached Owner Cost Limit, and at the deadline of the wait. browser-task-queue lets one task of the Owner run at a time, and a Forget ends each task through it. The machine time writes one browser_task Usage row.",
+        "browser-task-control ends a task at a Stop, at a reached Owner Cost Limit, and at the deadline of the wait. browser-task-queue lets one task of the Owner run at a time, and a Forget ends each task through it. The machine time of each session writes one browser_task Usage row.",
         "step-class gives each step the class look or commit from the element of the last look. look-only-session is the only way from the loop to the engine, and it refuses each commit step.",
         "open-rule permits, after the first page, only the known URLs and the pages that the task saw. page-quotes checks each quote of found against the last look. contact-values finds an email address or a phone number in a text.",
         "The input is closed: the goal, a start URL, the locale, the time zone, and the time. The task reads no Note, Profile, File, or Connection.",
