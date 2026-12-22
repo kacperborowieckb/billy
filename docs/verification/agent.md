@@ -3187,6 +3187,7 @@ It needs a deploy and costs machine time, so it is a protected action ([decision
 | Restart of the Durable Object that runs the task | off at the next check, 1 second later |
 | Restart of the Durable Object of the computer | off after 60 to 95 seconds with no caller |
 
+- A deploy of a new version during a task did not cut the task in this run, so the restarts above are the proof for a cut.
 - The contract passed on both engines (19 of 19), with the check that the machine time is recorded one time.
 - After all cases, `wrangler containers list` showed 0 live instances, and no Durable Object of the computer had stored data. `wrangler containers instances` keeps a row with the Durable Object name (the Owner Id) and the state `inactive`. It has no Owner content, and `wrangler` has no command to delete it.
 - `wrangler containers instances` showed `inactive` also for a machine that ran. Use the live count of `wrangler containers list`, which is up to 30 seconds late.
