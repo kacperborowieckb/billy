@@ -43,7 +43,7 @@ const evalTurnServices = (env: Env, ownerId: OwnerId) =>
     liveTurnServices(env, ownerId),
     evalWebSearch(env.WEB_SEARCH_PROVIDER),
     evalPageReader,
-    fakeBrowserEngine
+    fakeBrowserEngine(env.BROWSER_EXCLUDED_SITES)
   );
 
 const evalNotionEntry = pinnedToFakeNotion(

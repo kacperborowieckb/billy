@@ -4,6 +4,7 @@ import type { Effect, Scope } from "effect";
 import type { BrowserFailed, BrowserFailureReason } from "./browser-failed.ts";
 import type { BrowserLook } from "./browser-look.ts";
 import type { BrowserStep } from "./browser-step.ts";
+import type { ExcludedSites } from "./excluded-sites.ts";
 
 export interface BrowserVisitor {
   readonly locale: string;
@@ -32,6 +33,7 @@ export class BrowserEngine extends Context.Service<
   BrowserEngine,
   {
     readonly facts: BrowserEngineFacts;
+    readonly excludedSites: ExcludedSites;
     readonly open: (
       visitor: BrowserVisitor
     ) => Effect.Effect<BrowserSession, BrowserFailed, Scope.Scope>;

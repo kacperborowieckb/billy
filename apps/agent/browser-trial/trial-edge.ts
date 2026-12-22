@@ -3,6 +3,7 @@ import type { Layer } from "effect";
 
 import { BrowserEngineInvalid } from "../src/browser/browser-engine-name.ts";
 import type { BrowserEngine } from "../src/browser/browser-engine.ts";
+import { ExcludedSitesInvalid } from "../src/browser/excluded-sites.ts";
 import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
 import { runEngineContract } from "./engine-contract.ts";
 import {
@@ -99,7 +100,10 @@ const engineOrRefusal = (engineOf: () => Engine) => {
   try {
     return engineOf();
   } catch (error) {
-    if (error instanceof BrowserEngineInvalid) {
+    if (
+      error instanceof BrowserEngineInvalid ||
+      error instanceof ExcludedSitesInvalid
+    ) {
       return new Response(error.message, { status: 500 });
     }
     throw error;

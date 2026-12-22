@@ -10,6 +10,7 @@ export const browserFailureReasons = [
   "element_not_usable",
   "no_earlier_page",
   "command_refused",
+  "excluded_site",
 ] as const;
 
 export type BrowserFailureReason = (typeof browserFailureReasons)[number];
@@ -17,6 +18,7 @@ export type BrowserFailureReason = (typeof browserFailureReasons)[number];
 export class BrowserFailed extends Data.TaggedError("BrowserFailed")<{
   readonly reason: BrowserFailureReason;
   readonly detail: string;
+  readonly url?: string;
 }> {
   override get message() {
     return `${this.reason}: ${this.detail}`;

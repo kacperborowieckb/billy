@@ -2,6 +2,7 @@ import { Data, Effect, Layer, Option, Schema } from "effect";
 
 import { modelReviewerLayer } from "../auto-review/model-reviewer.ts";
 import { BrowserEngineNameSchema } from "../browser/browser-engine-name.ts";
+import { ExcludedSitesSchema } from "../browser/excluded-sites.ts";
 import { liveBrowserEngine } from "../browser/live-browser-engine.ts";
 import {
   channelEnvFields,
@@ -42,6 +43,7 @@ const TurnEnvSchema = Schema.Struct({
   MODEL_BILLING: BillingModeSchema,
   WEB_SEARCH_PROVIDER: WebSearchProviderSchema,
   BROWSER_ENGINE: BrowserEngineNameSchema,
+  BROWSER_EXCLUDED_SITES: ExcludedSitesSchema,
 });
 
 export type TurnEnv = typeof TurnEnvSchema.Type;
@@ -102,7 +104,14 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           provider: config.WEB_SEARCH_PROVIDER,
         }),
         bindingPageReader(env.BROWSER),
-        liveBrowserEngine(config.BROWSER_ENGINE, env, ownerId)
+        liveBrowserEngine(
+          {
+            engine: config.BROWSER_ENGINE,
+            excludedSites: config.BROWSER_EXCLUDED_SITES,
+          },
+          env,
+          ownerId
+        )
       )
     )
   );

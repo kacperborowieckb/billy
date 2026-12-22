@@ -23,7 +23,7 @@ const withBrowserOf = (
       Effect.as("done"),
       Effect.catchTag("BrowserFailed", ({ reason }) => Effect.succeed(reason)),
       Effect.provide(
-        computerEngine(env.OWNER_COMPUTER, OwnerIdSchema.make(owner))
+        computerEngine(env.OWNER_COMPUTER, OwnerIdSchema.make(owner), [])
       )
     )
   );

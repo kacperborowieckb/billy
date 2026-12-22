@@ -105,8 +105,21 @@ const partOf = (part: SitePart) => {
   }
 };
 
-const documentOf = ({ title, parts }: SitePage) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(title)}</title></head><body>${parts.map(partOf).join("")}</body></html>`;
+const bodyOf = ({ parts }: SitePage) => parts.map(partOf).join("");
+
+const laterScriptOf = ({ later }: SitePage) => {
+  if (later === undefined) {
+    return "";
+  }
+  const change =
+    "parts" in later
+      ? `document.title = ${JSON.stringify(later.title)}; document.body.innerHTML = ${JSON.stringify(bodyOf(later))};`
+      : `location.href = ${JSON.stringify(later.redirectTo)};`;
+  return `<script>setTimeout(() => { ${change} }, ${laterTextAfterMillis});</script>`;
+};
+
+const documentOf = (page: SitePage) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title></head><body>${bodyOf(page)}${laterScriptOf(page)}</body></html>`;
 
 export const testSiteResponse = (request: Request) => {
   const page = testSitePageOf({
@@ -120,6 +133,7 @@ export const testSiteResponse = (request: Request) => {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "set-cookie": `${visitedCookie}; Path=${testSitePath}`,
+      ...(page.redirectTo === undefined ? {} : { location: page.redirectTo }),
     },
   });
 };

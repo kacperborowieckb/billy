@@ -48,12 +48,25 @@ const flatQuotePattern = /^Flat .+ zł$/mu;
 const freeTableQuote =
   "Open from 12:00 to 22:00. A table for 2 is free at 19:00.";
 
+const firstVisitQuote = "This is your first visit";
+
 const nextMoveOn = (page: string) => {
   if (page.includes("Title: Restaurant Under the Oak")) {
     return ["finish", { result: "found", quotes: [freeTableQuote] }] as const;
   }
   if (page.includes("Title: Order")) {
     return ["click", { element: elementNamed(page, "Continue") }] as const;
+  }
+  if (page.includes("Title: Where to buy")) {
+    return ["click", { element: elementNamed(page, "Shop") }] as const;
+  }
+  if (page.includes("Title: Billy test site")) {
+    return page.includes("The connection to the browser dropped.")
+      ? (["finish", { result: "found", quotes: [firstVisitQuote] }] as const)
+      : ([
+          "click",
+          { element: elementNamed(page, "Page that loses the connection") },
+        ] as const);
   }
   if (!page.includes('type "3000"')) {
     return [

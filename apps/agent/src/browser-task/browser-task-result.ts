@@ -1,4 +1,5 @@
 import { browserFailureReasons } from "../browser/browser-failed.ts";
+import type { BrowserFailureReason } from "../browser/browser-failed.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
 import { commitReasons } from "./step-class.ts";
 import type { CommitReason } from "./step-class.ts";
@@ -24,20 +25,29 @@ export const browserStepKinds = [
 
 export type BrowserStepKind = (typeof browserStepKinds)[number];
 
-export const browserTaskFailureReasons = [
-  ...browserFailureReasons,
+const blockReasons = ["block_page", "challenge", "excluded_site"] as const;
+
+export type BrowserTaskBlockReason = (typeof blockReasons)[number];
+
+const ownFailureReasons = [
+  "page_error",
   "step_limit",
   "time_limit",
   "model_failed",
 ] as const;
 
 export type BrowserTaskFailureReason =
-  (typeof browserTaskFailureReasons)[number];
+  | Exclude<BrowserFailureReason, "excluded_site">
+  | (typeof ownFailureReasons)[number];
 
 export const browserTaskReasons = [
-  ...commitReasons,
-  ...browserTaskFailureReasons,
-] as const;
+  ...new Set([
+    ...commitReasons,
+    ...blockReasons,
+    ...browserFailureReasons,
+    ...ownFailureReasons,
+  ]),
+];
 
 export interface SeenPage {
   readonly url: string;
@@ -50,7 +60,12 @@ export type BrowserTaskEnd =
       readonly page: SeenPage;
       readonly quotes: readonly string[];
     }
-  | { readonly outcome: "not_found" | "blocked"; readonly page: SeenPage }
+  | { readonly outcome: "not_found"; readonly page: SeenPage }
+  | {
+      readonly outcome: "blocked";
+      readonly page: SeenPage;
+      readonly reason: BrowserTaskBlockReason;
+    }
   | {
       readonly outcome: "needs_owner";
       readonly page: SeenPage;
@@ -88,4 +103,31 @@ export const commitReasonTexts: Readonly<Record<CommitReason, string>> = {
   sends_contact:
     "The next step gives an email address or a phone number to the site.",
   uploads_file: "The next step sends a file.",
+};
+
+export const blockReasonTexts: Readonly<
+  Record<BrowserTaskBlockReason, string>
+> = {
+  block_page:
+    "The site showed a block page or a check for people in place of its content.",
+  challenge: "The site asks for proof that a person is there.",
+  excluded_site: "The terms of this site do not permit automated visits.",
+};
+
+export const failureReasonTexts: Readonly<
+  Record<BrowserTaskFailureReason, string>
+> = {
+  engine_unavailable: "The browser did not start.",
+  rate_limited: "The browser service is at its limit now.",
+  connection_dropped: "The connection to the browser dropped.",
+  timed_out: "The page gave no answer in time.",
+  page_unreachable: "The page did not open.",
+  element_not_found: "The browser could not use the page.",
+  element_not_usable: "The browser could not use the page.",
+  no_earlier_page: "The browser could not use the page.",
+  command_refused: "The browser could not use the page.",
+  page_error: "The site showed an error page.",
+  step_limit: "The look-up needed too many steps.",
+  time_limit: "The look-up took too long.",
+  model_failed: "The next step could not be chosen.",
 };

@@ -13,6 +13,7 @@ import { BrowserTabSession } from "./browser-tab-session.ts";
 import { BrowserTab } from "./browser-tab.ts";
 import { CdpConnection } from "./cdp-connection.ts";
 import { devtoolsSocketOf } from "./devtools-socket.ts";
+import type { ExcludedSites } from "./excluded-sites.ts";
 
 const machineQueue = "machine";
 const imageName = "chrome";
@@ -24,6 +25,10 @@ const readyTimeoutMillis = 1500;
 const readyRetryMillis = 500;
 
 const VersionSchema = Schema.Struct({ webSocketDebuggerUrl: Schema.String });
+
+export interface ComputerVisit extends BrowserVisitor {
+  readonly excludedSites: ExcludedSites;
+}
 
 export type UseBrowser = (session: BrowserSessionRpc) => Promise<void>;
 
@@ -73,7 +78,7 @@ export class OwnerComputer extends DurableObject<unknown> {
   }
 
   useBrowser(
-    visitor: BrowserVisitor,
+    visit: ComputerVisit,
     use: UseBrowser
   ): Promise<BrowserAnswer<null>> {
     return this.queue.run(machineQueue, () =>
@@ -81,8 +86,8 @@ export class OwnerComputer extends DurableObject<unknown> {
         const container = this.configuredMachine();
         await stopMachine(container);
         try {
-          await startMachine(container, visitor);
-          await this.withConnection(container, use);
+          await startMachine(container, visit);
+          await this.withConnection(container, visit.excludedSites, use);
         } finally {
           await stopMachine(container);
         }
@@ -102,7 +107,11 @@ export class OwnerComputer extends DurableObject<unknown> {
     return container;
   }
 
-  private async withConnection(container: Container, use: UseBrowser) {
+  private async withConnection(
+    container: Container,
+    excludedSites: ExcludedSites,
+    use: UseBrowser
+  ) {
     const port = container.getTcpPort(devtoolsPort);
     const path = await this.waitForDebuggerPath(port);
     const connection = new CdpConnection(
@@ -113,7 +122,9 @@ export class OwnerComputer extends DurableObject<unknown> {
       )
     );
     try {
-      await use(new BrowserTabSession(await BrowserTab.open(connection)));
+      await use(
+        new BrowserTabSession(await BrowserTab.open(connection, excludedSites))
+      );
     } finally {
       connection.close();
     }

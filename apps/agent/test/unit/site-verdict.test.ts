@@ -54,14 +54,37 @@ describe(verdictOfPage, () => {
       text: "",
       result: "failed",
     },
+    {
+      page: "at the address of a captcha that is in a frame",
+      url: "https://shop.example/Captcha/Add?ReturnUrl=%2F",
+      status: 200,
+      text: "Przejdź dalej",
+      result: "blocked",
+    },
+    {
+      page: "with a short text and a note about reCAPTCHA",
+      status: 200,
+      text: `${"Open from 9 to 17. ".repeat(20)} This site is protected by reCAPTCHA.`,
+      result: "opened",
+    },
+    {
+      page: "with an error status and a short text",
+      status: 404,
+      text: "This page does not exist.",
+      result: "failed",
+    },
     { page: "with no answer", status: undefined, text: "", result: "failed" },
-  ])("gives $result for a page $page", ({ status, text, result }) => {
-    expect(
-      verdictOfPage({
-        ...(status === undefined ? {} : { status }),
-        title: "",
-        text,
-      }).result
-    ).toBe(result);
-  });
+  ])(
+    "gives $result for a page $page",
+    ({ url = "https://shop.example/", status, text, result }) => {
+      expect(
+        verdictOfPage({
+          url,
+          ...(status === undefined ? {} : { status }),
+          title: "",
+          text,
+        }).result
+      ).toBe(result);
+    }
+  );
 });

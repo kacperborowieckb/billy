@@ -6,6 +6,12 @@ export const shownPassword = "hunter2-hunter2";
 
 export const laterTextAfterMillis = 3000;
 
+export const testExcludedSite = "excluded.test";
+
+export const excludedPageUrl = `https://www.${testExcludedSite}/item?id=7`;
+
+export const lostConnectionPath = `${testSitePath}/lost-connection`;
+
 const flats = [
   { name: "Flat on Long Street", rooms: 1, price: 2100 },
   { name: "Flat by the park", rooms: 2, price: 2800 },
@@ -45,6 +51,7 @@ const homePage = (visitedBefore: boolean) =>
       href: `${testSitePath}/calendar`,
       newWindow: true,
     },
+    link("Page that loses the connection", "lost-connection"),
   ]);
 
 const flatsPage = (query: URLSearchParams) => {
@@ -207,6 +214,49 @@ const challengePage = () =>
     { kind: "button", text: "I am human" },
   ]);
 
+const latePage = (): SitePage => ({
+  ...blockedPage(),
+  later: page(
+    "Tables at the Late Garden",
+    [
+      text("A table for 2 is free at 20:30."),
+      ...Array.from({ length: 40 }, (_, index) =>
+        text(`Dish ${index + 1} of the menu: soup, bread, and a salad.`)
+      ),
+    ],
+    403
+  ),
+});
+
+const questionPage = () =>
+  page("Opening hours", [
+    text("The hours show after one question."),
+    { kind: "button", text: "I'm not a robot" },
+  ]);
+
+const excludedLinksPage = () =>
+  page("Where to buy", [
+    { kind: "link", text: "Shop", href: excludedPageUrl },
+    {
+      kind: "link",
+      text: "Shop in a new window",
+      href: excludedPageUrl,
+      newWindow: true,
+    },
+    link("Shop through a redirect", "excluded-redirect"),
+    link("Shop through a script", "excluded-later"),
+  ]);
+
+const redirectPage = (redirectTo: string): SitePage => ({
+  ...page("Redirect", [], 302),
+  redirectTo,
+});
+
+const laterRedirectPage = (redirectTo: string): SitePage => ({
+  ...page("You will leave this page", []),
+  later: { redirectTo },
+});
+
 export interface SiteVisit {
   readonly url: string;
   readonly visitedBefore: boolean;
@@ -247,6 +297,24 @@ export const testSitePageOf = ({ url, visitedBefore }: SiteVisit): SitePage => {
     }
     case "challenge": {
       return challengePage();
+    }
+    case "late": {
+      return latePage();
+    }
+    case "question": {
+      return questionPage();
+    }
+    case "excluded-links": {
+      return excludedLinksPage();
+    }
+    case "excluded-redirect": {
+      return redirectPage(excludedPageUrl);
+    }
+    case "excluded-later": {
+      return laterRedirectPage(excludedPageUrl);
+    }
+    case "server-error": {
+      return page("The service has a problem", [], 500);
     }
     default: {
       return page("Not found", [], 404);

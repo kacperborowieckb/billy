@@ -26,6 +26,13 @@ const isDocumentResponse = Schema.is(
   })
 );
 
+const isRestoredPage = Schema.is(
+  Schema.Struct({
+    type: Schema.Literal("BackForwardCacheRestore"),
+    frame: Schema.Struct({ id: Schema.String }),
+  })
+);
+
 const isWindowOpen = Schema.is(Schema.Struct({ url: Schema.String }));
 
 export class PageActivity {
@@ -84,6 +91,12 @@ export class PageActivity {
         this.#ready();
         break;
       }
+      case "Page.frameNavigated": {
+        if (isRestoredPage(params) && params.frame.id === this.#mainFrameId) {
+          this.#status = undefined;
+        }
+        break;
+      }
       case "Page.windowOpen": {
         if (isWindowOpen(params)) {
           this.#openedWindowUrl = params.url;
@@ -132,6 +145,7 @@ export class PageActivity {
       this.#requests.add(params.requestId);
       this.#documentRequest = params.requestId;
       this.#readySince = undefined;
+      this.#status = undefined;
     }
   }
 

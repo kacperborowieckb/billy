@@ -6,6 +6,7 @@ import type { BrowserEngine } from "./browser-engine.ts";
 import { browserRunEngine } from "./browser-run-engine.ts";
 import type { BrowserRunBinding } from "./browser-run-engine.ts";
 import { computerEngine } from "./computer-engine.ts";
+import type { ExcludedSites } from "./excluded-sites.ts";
 import type { OwnerComputer } from "./owner-computer.ts";
 
 export interface BrowserEngineBindings {
@@ -15,15 +16,25 @@ export interface BrowserEngineBindings {
 
 const engines: Record<
   BrowserEngineName,
-  (env: BrowserEngineBindings, ownerId: OwnerId) => Layer.Layer<BrowserEngine>
+  (
+    env: BrowserEngineBindings,
+    ownerId: OwnerId,
+    excludedSites: ExcludedSites
+  ) => Layer.Layer<BrowserEngine>
 > = {
-  computer: ({ OWNER_COMPUTER }, ownerId) =>
-    computerEngine(OWNER_COMPUTER, ownerId),
-  "browser-run": ({ BROWSER }) => browserRunEngine(BROWSER),
+  computer: ({ OWNER_COMPUTER }, ownerId, excludedSites) =>
+    computerEngine(OWNER_COMPUTER, ownerId, excludedSites),
+  "browser-run": ({ BROWSER }, _ownerId, excludedSites) =>
+    browserRunEngine(BROWSER, excludedSites),
 };
 
+export interface BrowserSettings {
+  readonly engine: BrowserEngineName;
+  readonly excludedSites: ExcludedSites;
+}
+
 export const liveBrowserEngine = (
-  name: BrowserEngineName,
+  { engine, excludedSites }: BrowserSettings,
   env: BrowserEngineBindings,
   ownerId: OwnerId
-) => engines[name](env, ownerId);
+) => engines[engine](env, ownerId, excludedSites);

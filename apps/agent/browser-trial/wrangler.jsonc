@@ -7,7 +7,10 @@
   "workers_dev": true,
   "preview_urls": false,
   "browser": { "binding": "BROWSER" },
-  "vars": { "BROWSER_ENGINE": "computer" },
+  "vars": {
+    "BROWSER_ENGINE": "computer",
+    "BROWSER_EXCLUDED_SITES": ["excluded.test"],
+  },
   "containers": [
     {
       "class_name": "OwnerComputer",

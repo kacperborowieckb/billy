@@ -13,6 +13,7 @@ import { BrowserTabSession } from "./browser-tab-session.ts";
 import { BrowserTab } from "./browser-tab.ts";
 import { CdpConnection } from "./cdp-connection.ts";
 import { devtoolsSocketOf } from "./devtools-socket.ts";
+import type { ExcludedSites } from "./excluded-sites.ts";
 
 export type BrowserRunBinding = Pick<BrowserRun, "fetch">;
 
@@ -57,8 +58,12 @@ const releaseSession = async (
   await response.body?.cancel();
 };
 
-const openTab = async (connection: CdpConnection, visitor: BrowserVisitor) => {
-  const tab = await BrowserTab.open(connection);
+const openTab = async (
+  connection: CdpConnection,
+  visitor: BrowserVisitor,
+  excludedSites: ExcludedSites
+) => {
+  const tab = await BrowserTab.open(connection, excludedSites);
   await tab.present(visitor);
   return browserSessionOf(new BrowserTabSession(tab));
 };
@@ -78,9 +83,13 @@ const attempt = <Value>(work: () => Promise<Value>) =>
     catch: (error) => browserFailedOf(error, "engine_unavailable"),
   });
 
-export const browserRunEngine = (browser: BrowserRunBinding) =>
+export const browserRunEngine = (
+  browser: BrowserRunBinding,
+  excludedSites: ExcludedSites
+) =>
   Layer.succeed(BrowserEngine, {
     facts,
+    excludedSites,
     open: (visitor) =>
       Effect.gen(function* openBrowserRun() {
         const sessionId = yield* Effect.acquireRelease(
@@ -92,6 +101,8 @@ export const browserRunEngine = (browser: BrowserRunBinding) =>
           attempt(() => connect(browser, sessionId)),
           (opened) => Effect.sync(() => opened.close())
         );
-        return yield* attempt(() => openTab(connection, visitor));
+        return yield* attempt(() =>
+          openTab(connection, visitor, excludedSites)
+        );
       }),
   });

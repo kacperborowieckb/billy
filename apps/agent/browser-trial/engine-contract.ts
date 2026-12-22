@@ -13,6 +13,7 @@ import type {
 } from "../src/browser/browser-look.ts";
 import type { BrowserStep } from "../src/browser/browser-step.ts";
 import {
+  excludedPageUrl,
   laterTextAfterMillis,
   shownPassword,
   testSitePath,
@@ -76,6 +77,20 @@ const expectFailure = (
       onSuccess: () => "no failure",
     }),
     (found) => expect(found === reason, `the failure ${reason}`, found)
+  );
+
+const expectExcluded = (work: Effect.Effect<unknown, BrowserFailed>) =>
+  Effect.flatMap(
+    Effect.match(work, {
+      onFailure: ({ reason, url }) => `${reason} ${url}`,
+      onSuccess: () => "no failure",
+    }),
+    (found) =>
+      expect(
+        found === `excluded_site ${excludedPageUrl}`,
+        "the excluded site with its address",
+        found
+      )
   );
 
 interface Visit {
@@ -341,6 +356,50 @@ const checks: Readonly<Record<string, Check>> = {
       session.run({ _tag: "Open", url: "https://no-site.invalid/" }),
       "page_unreachable"
     ),
+  "A page that shows its content after a block status is in a later look":
+    Effect.fnUntraced(function* showsLateContent({ open, look }) {
+      const first = yield* open("late");
+      yield* expectText(first, "Your request was blocked.");
+      yield* Effect.sleep(laterTextAfterMillis);
+      const later = yield* look;
+      yield* expectText(later, "A table for 2 is free at 20:30.");
+      yield* expect(later.status === 403, "the status 403", later.status);
+    }),
+  "The status belongs to the page of the look": Effect.fnUntraced(
+    function* hasOwnStatus({ open, lookAfter }) {
+      yield* open("calendar");
+      yield* open("server-error");
+      const calendar = yield* lookAfter({ _tag: "Back" });
+      yield* expectText(calendar, "Times on Monday");
+      yield* expect(
+        calendar.status !== 500,
+        "no status of the other page",
+        calendar.status
+      );
+    }
+  ),
+  "An address on an excluded site does not open": ({ session }) =>
+    expectExcluded(session.run({ _tag: "Open", url: excludedPageUrl })),
+  ...Object.fromEntries(
+    ["Shop", "Shop in a new window", "Shop through a redirect"].map((name) => [
+      `The link "${name}" does not open an excluded site`,
+      Effect.fnUntraced(function* refusesLink({ open, click }: Visit) {
+        const page = yield* open("excluded-links");
+        yield* elementNamed(page, name);
+        yield* expectExcluded(
+          click(page, name).pipe(
+            Effect.catchTag("ContractBroken", (broken) => Effect.die(broken))
+          )
+        );
+      }),
+    ])
+  ),
+  "A page that leads to an excluded site later does not open it":
+    Effect.fnUntraced(function* refusesLaterRedirect({ open, look }) {
+      yield* open("excluded-later");
+      yield* Effect.sleep(laterTextAfterMillis);
+      yield* expectExcluded(look);
+    }),
   "Each session starts with a clean browser": Effect.fnUntraced(
     function* startsClean({ open }) {
       yield* expectText(yield* open(""), "This is your first visit");

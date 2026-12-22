@@ -2,7 +2,7 @@
 
 The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), and [0130](../decisions/0130-site-identity.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
-This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)) and from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
+This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)) from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), and from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
 
 ## The Browser Task
 
@@ -17,17 +17,30 @@ This doc holds only the rules that are true in code. They come from the Browser 
   - a typed email address or phone number, a typed value that holds one, or an opened URL that holds an email address;
   - a step on a file upload.
 - **A `commit` step ends the task** as `needs_owner`. The Owner gets the reason, the link, and the screenshot. When the first address is itself the refused step, there is no page and no screenshot, and the Owner gets the reason and the link only in the result of the job.
-- **The result** has one outcome: `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with a fixed reason for the last two, the step kinds, and the final URL. Each string of a page is Untrusted Content.
+- **The result** has one outcome: `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with a fixed reason for the last three, the step kinds, and the final URL. Each string of a page is Untrusted Content.
 - **`found` needs exact quotes.** Before it accepts `found`, code takes a new look and checks that each quote is in it. A quote that is crossed out or disabled in that look is refused, and the task continues. So a time that the page shows only as crossed out is never given as free.
 - **The gate.** The call class is `Read`. In a run that read only the public web, the task runs when two rules hold. The start URL and each URL in the goal is in the words of the Owner or is a [Found URL](mcp-connections.md#page-read). And the goal is an exact part of the words that the Owner gave to the job (the goal and the later messages, no forwards), so a page cannot get a Note or a Profile fact through the goal. Code denies another goal with the code `outside_instruction` and asks for the exact words. After private text in the run, such as text of a Connection, code denies the call. It does not ask, because a Job Turn also denies a Page read there. The page of the result becomes the source `page:<host>`.
-- **The screenshot.** Code keeps the screenshot of the last look as a File of the job and sends it after the result message, with a caption that code writes (`Source: <url>`). A job sends the newest one of each host. When the Channel refuses the picture, the Owner gets the caption as text. A failed task has no screenshot.
-- **Records.** The Trace and the `BrowserTaskRan` Journal Entry have the host, the step kinds, the outcome, and the reason. After a failure of the engine, the host is empty. No record has the goal, a typed value, a full URL, or page text.
+- **The screenshot.** Code keeps the screenshot of the last look as a File of the job and sends it after the result message, with a caption that code writes (`Source: <url>`). A job sends the newest one of each host. When the Channel refuses the picture, the Owner gets the caption as text. A failed task and a task that ended at an excluded site have no screenshot: the Owner gets the reason and the link in the result of the job.
+- **Records.** The Trace and the `BrowserTaskRan` Journal Entry have the host, the step kinds, the outcome, and the reason. After a failure, the host is the host of the last address. It is empty only when the task had no address yet. No record has the goal, a typed value, a full URL, or page text.
+
+## When a site or the connection stops Billy
+
+- **Each ending has a reason and a link.** Code writes the reason text. For a failed task, the link is the last address of the task.
+- **A block ends the task as `blocked`.** `page-problem.ts` finds it from the look of a page with less than 1,500 characters of text: `challenge` (the page or its address asks for proof that a person is there) or `block_page` (the text or the status, such as 403, refuses the visit). The model can also end with `blocked`. A page that hides its check in a frame of another site shows as `block_page`, so that text names both.
+- **Billy does not try to pass a block.** Code ends the task as `challenge` before a click on an element such as "I'm not a robot". The task does not try the site again, and the result tells the model of the job not to look at the site with another tool.
+- **A late page counts as open.** Some sites answer with a block status and then show the real page. Code looks again each second for at most `browserLatePageWaitMillis` (8 seconds, the same time that a step waits for a quiet page) before it calls a page blocked.
+- **An excluded site** is a site that Billy does not automate, because its terms do not permit it. The Instance setting `BROWSER_EXCLUDED_SITES` is a list of domains, and it starts with the domains of Amazon. A domain includes its subdomains. An empty list is permitted. A missing or wrong list fails each Turn, as a wrong `BROWSER_ENGINE` does.
+  - A start URL on such a site starts no browser. The task ends as `blocked` with the reason `excluded_site` and the link.
+  - The engine refuses each request to such a site, also of an image or a frame. So a link, a redirect, a script, or a new window cannot open it in the middle of a task. When the page itself leads there, the task ends in the same way, with the link to the refused page.
+- **After a dropped connection**, the task opens the last address in a new browser and takes a new look, one time. The model sees that typed text and cookies are gone, and `found` still needs quotes from the new look. A second drop, or no new browser, ends the task as `failed`.
+- **An error page is not an answer.** When the model finds no answer on a page with an error status, or on a page that did not open, the task ends as `failed` with `page_error` or `page_unreachable`, not as `not_found`.
 
 ## The Browser Engine
 
 - **One contract.** `BrowserEngine` opens a browser session for a visitor (the locale and the time zone). A session gives a look and runs one step. The end of the session closes the browser. The engine also states its price for an hour, the reasons with which it can fail, and whether it signs its requests.
 - **One setting.** `BROWSER_ENGINE` is `computer` or `browser-run`, and nothing else changes with it. A missing or unknown value gives an error with the name of the setting and the permitted values. It never falls back to an engine. Each Turn reads the setting with the other settings of its environment, so a wrong value fails each Turn, as a wrong `WEB_SEARCH_PROVIDER` does. `pnpm control doctor` finds it before a deploy.
 - **One driver.** Code in the Worker controls both engines through the Chrome DevTools Protocol. An engine only starts, connects, and stops a Chrome.
+- **Excluded sites.** An engine gets the list of excluded sites when code makes it, and it opens none of them. No caller can go around the list.
 - **No headers in the contract.** No caller reads or sets a request header. What a browser tells a site about itself stays inside its engine, so a Site Identity can come later with no change of a caller.
 - **Language and time zone.** Both engines show the language and the time zone of the Owner to a site. The computer starts its Chrome with them. `browser-run` sets them, with the `Accept-Language` header and a window of 1366 by 900, on its tab. It keeps the user agent of Browser Run.
 
@@ -46,7 +59,7 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - **Back** skips a page that did not open.
 - **Numbers belong to the last look.** They end after each step, so each step needs a new look. A step on a number that the last look does not have, or on an element that changed since the look, fails with `element_not_found`. A disabled element or option fails with `element_not_usable`.
 - **One tab.** A page that opens a new window opens in the same tab. Downloads and permission questions of the browser are refused. Code closes each dialog of a page with "Cancel". The one exception is the question if the browser can leave the page: code accepts it, because else the page can hold the task.
-- **Failures.** Each failure has one fixed reason: `engine_unavailable`, `rate_limited` (only `browser-run`), `connection_dropped`, `timed_out`, `page_unreachable`, `element_not_found`, `element_not_usable`, `no_earlier_page`, or `command_refused`.
+- **Failures.** Each failure has one fixed reason: `engine_unavailable`, `rate_limited` (only `browser-run`), `connection_dropped`, `timed_out`, `page_unreachable`, `element_not_found`, `element_not_usable`, `no_earlier_page`, `command_refused`, or `excluded_site` (with the refused address).
 
 ## The Owner Computer
 
@@ -64,6 +77,9 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - When a page shows the same time as free on one day and as crossed out on a different day, the quote of the time alone passes. The model must quote the day and the time together.
 - A permission question of the browser is refused in the engine, so it never ends a task as `needs_owner`.
 - A Page can hide what a button does ([0129](../decisions/0129-the-browser-task-and-its-step-classes.md)). The task holds no private data, so the effect is small.
+- Code knows a block page from a list of English and Polish words, the address, and the status. An unknown form of a block page with status 200 goes to the model, which can end with `blocked`.
+- `read_page` does not use the list of excluded sites. Only the notice of a blocked task tells the model not to use another tool.
+- Chrome can open a network connection to the host of a link in advance. It sends no request to an excluded site.
 - There is no step for the Enter key or for a file upload.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).
 

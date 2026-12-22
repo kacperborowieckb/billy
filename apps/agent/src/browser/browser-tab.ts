@@ -6,16 +6,18 @@ import { isEnabled } from "./browser-look.ts";
 import type { BrowserLook } from "./browser-look.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
+import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
+import type { ExcludedSites } from "./excluded-sites.ts";
 import { PageActivity } from "./page-activity.ts";
 import { elementFailed, PageNodes } from "./page-nodes.ts";
 import { pageTreeOf, snapshotStyles } from "./page-snapshot.ts";
+import { attachToPage, blankPage, closeOtherPages } from "./page-target.ts";
 import { readPageTree } from "./read-page-tree.ts";
 import type { FoundElement } from "./read-page-tree.ts";
 import { actsAlike, isSameElement } from "./same-element.ts";
 
 const screenshotQuality = 60;
 const scrollPixels = 700;
-const blankPage = "about:blank";
 
 export const browserWindow = { width: 1366, height: 900 };
 
@@ -24,16 +26,6 @@ const startingChromeFailures: ReadonlySet<string> = new Set([
   "net::ERR_NETWORK_CHANGED",
 ]);
 
-const TargetsSchema = Schema.Struct({
-  targetInfos: Schema.Array(
-    Schema.Struct({ targetId: Schema.String, type: Schema.String })
-  ),
-});
-const TargetSchema = Schema.Struct({ targetId: Schema.String });
-const SessionSchema = Schema.Struct({ sessionId: Schema.String });
-const FrameTreeSchema = Schema.Struct({
-  frameTree: Schema.Struct({ frame: Schema.Struct({ id: Schema.String }) }),
-});
 const NavigationSchema = Schema.Struct({
   errorText: Schema.optional(Schema.String),
 });
@@ -56,6 +48,7 @@ export class BrowserTab {
   readonly #targetId: string;
   readonly #sessionId: string;
   readonly #activity: PageActivity;
+  readonly #guard: ExcludedSiteGuard;
   readonly #nodes = new PageNodes((method, params) =>
     this.#send(method, params)
   );
@@ -68,41 +61,35 @@ export class BrowserTab {
       targetId,
       sessionId,
       activity,
+      guard,
     }: {
       readonly targetId: string;
       readonly sessionId: string;
       readonly activity: PageActivity;
+      readonly guard: ExcludedSiteGuard;
     }
   ) {
     this.#connection = connection;
     this.#targetId = targetId;
     this.#sessionId = sessionId;
     this.#activity = activity;
+    this.#guard = guard;
   }
 
-  static async open(connection: CdpConnection) {
-    const { targetInfos } = Schema.decodeUnknownSync(TargetsSchema)(
-      await connection.send({ method: "Target.getTargets" })
+  static async open(connection: CdpConnection, excludedSites: ExcludedSites) {
+    const { targetId, sessionId, mainFrameId } = await attachToPage(connection);
+    const activity = new PageActivity(mainFrameId);
+    const guard = await ExcludedSiteGuard.start(
+      connection,
+      excludedSites,
+      mainFrameId
     );
-    const targetId =
-      targetInfos.find(({ type }) => type === "page")?.targetId ??
-      Schema.decodeUnknownSync(TargetSchema)(
-        await connection.send({
-          method: "Target.createTarget",
-          params: { url: blankPage },
-        })
-      ).targetId;
-    const { sessionId } = Schema.decodeUnknownSync(SessionSchema)(
-      await connection.send({
-        method: "Target.attachToTarget",
-        params: { targetId, flatten: true },
-      })
-    );
-    const { frameTree } = Schema.decodeUnknownSync(FrameTreeSchema)(
-      await connection.send({ method: "Page.getFrameTree", sessionId })
-    );
-    const activity = new PageActivity(frameTree.frame.id);
-    const tab = new BrowserTab(connection, { targetId, sessionId, activity });
+    const tab = new BrowserTab(connection, {
+      targetId,
+      sessionId,
+      activity,
+      guard,
+    });
     connection.listen((event) => {
       if (event.sessionId === sessionId) {
         activity.observe(event);
@@ -136,7 +123,15 @@ export class BrowserTab {
     });
   }
 
-  async look({ screenshot }: LookOptions): Promise<BrowserLook> {
+  look(options: LookOptions) {
+    return this.#guard.whileOnPermittedSites(() => this.#look(options));
+  }
+
+  run(step: BrowserStep) {
+    return this.#guard.whileOnPermittedSites(() => this.#run(step));
+  }
+
+  async #look({ screenshot }: LookOptions): Promise<BrowserLook> {
     const { text, found } = await this.#readPage();
     const { url, title } = await this.#currentPage();
     this.#found = found;
@@ -151,7 +146,7 @@ export class BrowserTab {
     };
   }
 
-  async run(step: BrowserStep) {
+  async #run(step: BrowserStep) {
     try {
       await this.#act(step);
     } finally {
@@ -401,28 +396,10 @@ export class BrowserTab {
     if (url === undefined) {
       return;
     }
-    await this.#closeOtherPages();
+    await closeOtherPages(this.#connection, this.#targetId);
     if (/^https?:/u.test(url)) {
       await this.#open(url);
       await this.#activity.settled();
     }
-  }
-
-  async #closeOtherPages() {
-    const { targetInfos } = Schema.decodeUnknownSync(TargetsSchema)(
-      await this.#connection.send({ method: "Target.getTargets" })
-    );
-    await Promise.all(
-      targetInfos
-        .filter(
-          ({ type, targetId }) => type === "page" && targetId !== this.#targetId
-        )
-        .map(({ targetId }) =>
-          this.#connection.send({
-            method: "Target.closeTarget",
-            params: { targetId },
-          })
-        )
-    );
   }
 }
