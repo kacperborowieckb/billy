@@ -1,0 +1,258 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { Config, Console, Data, Effect, Option, Schema, Stream } from "effect";
+import { Command, Flag } from "effect/cli";
+
+import { sites } from "../browser-trial/sites.ts";
+import { testSitePath } from "../browser-trial/test-site/test-site.ts";
+import {
+  contractRoute,
+  ContractLineSchema,
+  LookAnswerSchema,
+  lookRoute,
+  SiteLineSchema,
+  siteListRoute,
+} from "../browser-trial/trial-contract.ts";
+import type {
+  ContractLine,
+  LookAnswer,
+  SiteLine,
+} from "../browser-trial/trial-contract.ts";
+import type { BrowserElement } from "../src/browser/browser-look.ts";
+import { exitWithFailureWhen } from "./exit-code.ts";
+import { startLocalTrialWorker } from "./local-trial-worker.ts";
+import { operatorPost } from "./operator-request.ts";
+
+const keyVariable = "BROWSER_TRIAL_KEY";
+
+class TrialRefused extends Data.TaggedError("TrialRefused")<{
+  readonly detail: string;
+}> {
+  override get message() {
+    return `The browser trial Worker did not do the work: ${this.detail}`;
+  }
+}
+
+interface TrialWorker {
+  readonly workerUrl: string;
+  readonly token: string;
+}
+
+const deployedWorker = (workerUrl: string) =>
+  Effect.map(Config.String(keyVariable), (token): TrialWorker => ({
+    workerUrl,
+    token,
+  }));
+
+const trialWorkerOf = Effect.fnUntraced(function* trialWorkerOf(
+  url: Option.Option<string>
+) {
+  return Option.isSome(url)
+    ? yield* deployedWorker(url.value)
+    : yield* startLocalTrialWorker;
+});
+
+const post = Effect.fnUntraced(function* post(
+  { workerUrl, token }: TrialWorker,
+  route: string,
+  body: unknown
+) {
+  const response = yield* operatorPost({
+    workerUrl,
+    path: route,
+    token,
+    body,
+  });
+  if (response.ok) {
+    return response;
+  }
+  const text = yield* Effect.promise(() => response.text());
+  return yield* new TrialRefused({ detail: `${response.status} ${text}` });
+});
+
+const linesOf = <Line>(
+  response: Response,
+  decode: (text: string) => Effect.Effect<Line, unknown>
+) =>
+  Stream.fromReadableStream({
+    evaluate: () => response.body ?? new ReadableStream<Uint8Array>(),
+    onError: (cause) => new TrialRefused({ detail: String(cause) }),
+  }).pipe(
+    Stream.decodeText,
+    Stream.splitLines,
+    Stream.mapEffect((line) => decode(line))
+  );
+
+const save = (file: string, image: Uint8Array) =>
+  Effect.promise(async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, image);
+  });
+
+const url = Flag.String("url").pipe(
+  Flag.withDescription(
+    `The URL of the deployed browser trial Worker. ${keyVariable} holds its TRIAL_KEY. Without the flag, a local Worker runs with the fake engine, which has only the test site.`
+  ),
+  Flag.optional
+);
+
+const renderElement = ({
+  number,
+  kind,
+  name,
+  states,
+  value,
+  options,
+}: BrowserElement) =>
+  [
+    `  [${number}] ${kind} "${name}": ${states.join(", ")}`,
+    ...(value === undefined ? [] : [`value "${value}"`]),
+    ...(options === undefined
+      ? []
+      : [
+          `options ${options.map((option) => `"${option.name}" (${option.states.join(", ")})`).join(", ")}`,
+        ]),
+  ].join("; ");
+
+const renderLook = ({ engine, look }: LookAnswer) =>
+  [
+    `Engine: ${engine.name}, $${engine.hourCostUsd} an hour, ${engine.signsRequests ? "signs its requests" : "does not sign its requests"}`,
+    `Can fail with: ${engine.failureReasons.join(", ")}`,
+    `Page: ${look.title} (${look.url}, status ${look.status ?? "none"})`,
+    "Text:",
+    ...look.text.split("\n").map((line) => `  ${line}`),
+    `Elements: ${look.elements.length}`,
+    ...look.elements.map(renderElement),
+  ].join("\n");
+
+const lookCommand = Command.make(
+  "look",
+  {
+    page: Flag.String("page").pipe(
+      Flag.withDescription(
+        `The address of the page. An address that starts with / is a page of the test site, for example /calendar.`
+      )
+    ),
+    url,
+    screenshot: Flag.String("screenshot").pipe(
+      Flag.withDescription("The JPEG file for a screenshot of the page"),
+      Flag.optional
+    ),
+  },
+  ({ page, url: workerUrl, screenshot }) =>
+    Effect.gen(function* lookCommandEffect() {
+      const worker = yield* trialWorkerOf(workerUrl);
+      const address = page.startsWith("/")
+        ? new URL(`${testSitePath}${page}`, worker.workerUrl).toString()
+        : page;
+      const response = yield* post(worker, lookRoute, {
+        url: address,
+        screenshot: Option.isSome(screenshot),
+      });
+      const answer = yield* Schema.decodeUnknownEffect(LookAnswerSchema)(
+        yield* Effect.promise(() => response.json())
+      );
+      yield* Console.log(renderLook(answer));
+      if (Option.isSome(screenshot) && answer.look.screenshot !== undefined) {
+        yield* save(screenshot.value, answer.look.screenshot);
+      }
+    }).pipe(Effect.scoped)
+).pipe(
+  Command.withDescription(
+    "Open one page with the Browser Engine of the Worker and print the look: the address, the status, the visible text, and each element with its number and its states."
+  )
+);
+
+const decodeContractLine = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ContractLineSchema)
+);
+
+const renderContractLine = ({ check, passed, detail }: ContractLine) =>
+  `${passed ? "PASS" : "FAIL"}  ${check}${detail === undefined ? "" : `: ${detail}`}`;
+
+const contract = Command.make("contract", { url }, ({ url: workerUrl }) =>
+  Effect.gen(function* contractCommand() {
+    const worker = yield* trialWorkerOf(workerUrl);
+    const response = yield* post(worker, contractRoute, {});
+    const lines = yield* linesOf(response, decodeContractLine).pipe(
+      Stream.tap((line) => Console.log(renderContractLine(line))),
+      Stream.runCollect
+    );
+    const passed = lines.filter((line) => line.passed).length;
+    yield* Console.log(`${passed} of ${lines.length} checks passed`);
+    yield* exitWithFailureWhen(lines.length === 0 || passed < lines.length);
+  }).pipe(Effect.scoped)
+).pipe(
+  Command.withDescription(
+    "Run the contract checks of the Browser Engine on the test site, one browser session for each check. The checks are the same for each engine."
+  )
+);
+
+const decodeSiteLine = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(SiteLineSchema)
+);
+
+const renderSiteLine = (line: SiteLine) =>
+  [
+    line.result.padEnd(7),
+    new URL(line.url).host.padEnd(22),
+    `${line.seconds} s`.padEnd(7),
+    `status ${line.status ?? "none"}`.padEnd(11),
+    line.reason,
+  ].join("  ");
+
+const renderSummary = (lines: readonly SiteLine[]) => {
+  const count = (result: SiteLine["result"]) =>
+    lines.filter((line) => line.result === result).length;
+  const drops = lines.filter(({ reason }) =>
+    reason.startsWith("connection_dropped")
+  ).length;
+  return `Opened ${count("opened")} of ${lines.length}, blocked ${count("blocked")}, failed ${count("failed")}. Dropped connections: ${drops}.`;
+};
+
+const siteList = Command.make(
+  "sites",
+  {
+    url: Flag.String("url").pipe(
+      Flag.withDescription("The URL of the deployed browser trial Worker")
+    ),
+    screenshots: Flag.String("screenshots").pipe(
+      Flag.withDescription("The directory for one screenshot of each site")
+    ),
+  },
+  ({ url: workerUrl, screenshots }) =>
+    Effect.gen(function* siteListCommand() {
+      const response = yield* post(
+        yield* deployedWorker(workerUrl),
+        siteListRoute,
+        { sites }
+      );
+      const lines = yield* linesOf(response, decodeSiteLine).pipe(
+        Stream.tap((line) =>
+          Effect.andThen(
+            Console.log(renderSiteLine(line)),
+            line.screenshot === undefined
+              ? Effect.void
+              : save(
+                  path.join(screenshots, `${new URL(line.url).host}.jpg`),
+                  line.screenshot
+                )
+          )
+        ),
+        Stream.runCollect
+      );
+      yield* Console.log(renderSummary(lines));
+    })
+).pipe(
+  Command.withDescription(
+    `Open the ${sites.length} test sites from the deployed browser trial Worker, each in a new browser session, and print one line for each site (opened, blocked, or failed, with the reason). It uses the network and costs machine time. ${keyVariable} holds the TRIAL_KEY of the Worker.`
+  )
+);
+
+export const browser = Command.make("browser").pipe(
+  Command.withDescription(
+    "Look at a page through a Browser Engine, check the contract of the engine, or open the site list"
+  ),
+  Command.withSubcommands([lookCommand, contract, siteList])
+);

@@ -4,6 +4,11 @@ import nodePath from "node:path";
 import { Option, Schema } from "effect";
 import { unstable_getVarsForDev, unstable_readConfig } from "wrangler";
 
+import {
+  BrowserEngineInvalid,
+  BrowserEngineNameSchema,
+  browserEngineVar,
+} from "../src/browser/browser-engine-name.ts";
 import { webSearchProviders } from "../src/personal-agent/storage-values.ts";
 import {
   compactionRateFinding,
@@ -126,11 +131,24 @@ const decodeWebSearchProvider = Schema.decodeUnknownOption(
   Schema.Literals(webSearchProviders)
 );
 
+const decodeBrowserEngine = Schema.decodeUnknownOption(BrowserEngineNameSchema);
+
 const checkWebSearchProvider = (config: WranglerConfig) => {
   const provider = decodeWebSearchProvider(config.vars?.[webSearchProviderVar]);
   return finding(
     Option.isSome(provider),
     `${webSearchProviderVar}: ${Option.getOrElse(provider, () => `missing or not one of ${webSearchProviders.join(", ")}`)}`
+  );
+};
+
+const checkBrowserEngine = (config: WranglerConfig) => {
+  const name = decodeBrowserEngine(config.vars?.[browserEngineVar]);
+  return finding(
+    Option.isSome(name),
+    Option.match(name, {
+      onNone: () => new BrowserEngineInvalid().message,
+      onSome: (engine) => `${browserEngineVar}: ${engine}`,
+    })
   );
 };
 
@@ -173,6 +191,7 @@ export const diagnose = (configPath: string): Diagnosis => {
       checkDirectory(config),
       checkAi(config),
       checkWebSearchProvider(config),
+      checkBrowserEngine(config),
     ],
     secrets: checkSecrets(config, configPath),
   };

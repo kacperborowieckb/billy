@@ -1,0 +1,69 @@
+import { Schema } from "effect";
+
+export const elementKinds = [
+  "link",
+  "button",
+  "field",
+  "checkbox",
+  "radio",
+  "select",
+  "file_upload",
+] as const;
+
+export type ElementKind = (typeof elementKinds)[number];
+
+export const elementStates = [
+  "enabled",
+  "disabled",
+  "crossed_out",
+  "selected",
+] as const;
+
+export type ElementState = (typeof elementStates)[number];
+
+export const crossedOutMark = "~~";
+
+const States = Schema.Array(Schema.Literals(elementStates));
+
+const BrowserElementSchema = Schema.Struct({
+  number: Schema.Int,
+  kind: Schema.Literals(elementKinds),
+  name: Schema.String,
+  states: States,
+  value: Schema.optionalKey(Schema.String),
+  options: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: Schema.String, states: States }))
+  ),
+});
+
+export type BrowserElement = typeof BrowserElementSchema.Type;
+
+export const BrowserLookSchema = Schema.Struct({
+  url: Schema.String,
+  title: Schema.String,
+  status: Schema.optionalKey(Schema.Int),
+  text: Schema.String,
+  elements: Schema.Array(BrowserElementSchema),
+  screenshot: Schema.optionalKey(Schema.Uint8ArrayFromBase64),
+});
+
+export type BrowserLook = typeof BrowserLookSchema.Type;
+
+export const elementStatesOf = ({
+  disabled,
+  crossedOut,
+  selected,
+}: {
+  readonly disabled: boolean;
+  readonly crossedOut: boolean;
+  readonly selected: boolean;
+}): readonly ElementState[] => {
+  const marks: readonly ElementState[] = [
+    ...(disabled ? (["disabled"] as const) : []),
+    ...(crossedOut ? (["crossed_out"] as const) : []),
+  ];
+  return [
+    ...(marks.length === 0 ? (["enabled"] as const) : marks),
+    ...(selected ? (["selected"] as const) : []),
+  ];
+};

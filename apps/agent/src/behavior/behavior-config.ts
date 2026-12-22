@@ -34,6 +34,7 @@ export interface BehaviorConfig {
   readonly pageReadTimeoutMillis: number;
   readonly pageNavigationTimeoutMillis: number;
   readonly browserRunHourCostUsd: number;
+  readonly ownerComputerHourCostUsd: number;
   readonly sideSessionRecentChatMessages: number;
   readonly reminderGraceMillis: number;
   readonly reminderCheckLeadMillis: number;
@@ -116,6 +117,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   pageReadTimeoutMillis: 30_000,
   pageNavigationTimeoutMillis: 20_000,
   browserRunHourCostUsd: 0.09,
+  ownerComputerHourCostUsd: 0.2,
   sideSessionRecentChatMessages: 6,
   reminderGraceMillis: 5 * 60 * 1000,
   reminderCheckLeadMillis: 5 * 60 * 1000,

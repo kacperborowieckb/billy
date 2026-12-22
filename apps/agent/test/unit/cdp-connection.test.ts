@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CdpConnection } from "../../browser-sites/cdp-connection.ts";
+import { CdpConnection } from "../../src/browser/cdp-connection.ts";
 
 class SilentBrowserSocket extends EventTarget {
   readonly sent: string[] = [];

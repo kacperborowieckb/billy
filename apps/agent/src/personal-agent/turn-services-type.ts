@@ -1,6 +1,7 @@
 import type { Layer } from "effect";
 
 import type { Reviewer } from "../auto-review/reviewer.ts";
+import type { BrowserEngine } from "../browser/browser-engine.ts";
 import type { Channels } from "../channels/channels.ts";
 import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import type { DisplayTranscript } from "../display-transcript/display-transcript.ts";
@@ -14,6 +15,7 @@ import type { Redactor } from "../tracing/redactor.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
 
 export type TurnServices = Layer.Layer<
+  | BrowserEngine
   | Channels
   | FileExtractor
   | McpHubPort

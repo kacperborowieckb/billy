@@ -1,0 +1,39 @@
+import { Context } from "effect";
+import type { Effect, Scope } from "effect";
+
+import type { BrowserFailed, BrowserFailureReason } from "./browser-failed.ts";
+import type { BrowserLook } from "./browser-look.ts";
+import type { BrowserStep } from "./browser-step.ts";
+
+export interface BrowserVisitor {
+  readonly locale: string;
+  readonly timeZone: string;
+}
+
+export interface LookOptions {
+  readonly screenshot: boolean;
+}
+
+export interface BrowserSession {
+  readonly look: (
+    options: LookOptions
+  ) => Effect.Effect<BrowserLook, BrowserFailed>;
+  readonly run: (step: BrowserStep) => Effect.Effect<void, BrowserFailed>;
+}
+
+export interface BrowserEngineFacts {
+  readonly name: string;
+  readonly hourCostUsd: number;
+  readonly signsRequests: boolean;
+  readonly failureReasons: readonly BrowserFailureReason[];
+}
+
+export class BrowserEngine extends Context.Service<
+  BrowserEngine,
+  {
+    readonly facts: BrowserEngineFacts;
+    readonly open: (
+      visitor: BrowserVisitor
+    ) => Effect.Effect<BrowserSession, BrowserFailed, Scope.Scope>;
+  }
+>()("BrowserEngine") {}

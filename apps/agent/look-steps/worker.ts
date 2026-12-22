@@ -17,6 +17,7 @@ import type { LookMcpHub } from "./look-mcp-hub.ts";
 import { lookPersonalAgentFor } from "./look-personal-agent.ts";
 
 export { BackgroundJob } from "../src/background-job/background-job-workflow.ts";
+export { OwnerComputer } from "../src/browser/owner-computer.ts";
 export { LookMcpHub as McpHub } from "./look-mcp-hub.ts";
 export { LookPersonalAgent as PersonalAgent } from "./look-personal-agent.ts";
 

@@ -1,0 +1,138 @@
+import { Effect, Schema } from "effect";
+import type { Layer } from "effect";
+
+import { BrowserEngineInvalid } from "../src/browser/browser-engine-name.ts";
+import type { BrowserEngine } from "../src/browser/browser-engine.ts";
+import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
+import { runEngineContract } from "./engine-contract.ts";
+import {
+  isTestSiteRequest,
+  testSiteResponse,
+} from "./test-site/render-site-page.ts";
+import {
+  contractRoute,
+  ContractLineSchema,
+  LookAnswerSchema,
+  LookRequestSchema,
+  lookRoute,
+  SiteLineSchema,
+  SiteListRequestSchema,
+  siteListRoute,
+} from "./trial-contract.ts";
+import { lookAt, visitSite } from "./visit-site.ts";
+
+type Engine = Layer.Layer<BrowserEngine>;
+
+type Report<Line> = (line: Line) => Effect.Effect<void>;
+
+const lineStreamOf = <Line>(
+  encode: (line: Line) => unknown,
+  work: (report: Report<Line>) => Effect.Effect<unknown>,
+  context: ExecutionContext
+) => {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const encoder = new TextEncoder();
+  context.waitUntil(
+    Effect.runPromise(
+      work((line) =>
+        Effect.promise(() =>
+          writer.write(encoder.encode(`${JSON.stringify(encode(line))}\n`))
+        )
+      ).pipe(Effect.ensuring(Effect.promise(() => writer.close())))
+    )
+  );
+  return new Response(readable, {
+    headers: { "content-type": "application/x-ndjson" },
+  });
+};
+
+const answerLook = async (request: Request, engine: Engine) => {
+  const { url, screenshot } = Schema.decodeUnknownSync(LookRequestSchema)(
+    await request.json()
+  );
+  return Effect.runPromise(
+    lookAt(url, screenshot).pipe(
+      Effect.provide(engine),
+      Effect.match({
+        onSuccess: (answer) =>
+          Response.json(Schema.encodeSync(LookAnswerSchema)(answer)),
+        onFailure: ({ message }) => new Response(message, { status: 502 }),
+      })
+    )
+  );
+};
+
+const answerContract = (
+  request: Request,
+  engine: Engine,
+  context: ExecutionContext
+) =>
+  lineStreamOf(
+    Schema.encodeSync(ContractLineSchema),
+    (report) =>
+      runEngineContract(new URL(request.url).origin, report).pipe(
+        Effect.provide(engine)
+      ),
+    context
+  );
+
+const answerSiteList = async (
+  request: Request,
+  engine: Engine,
+  context: ExecutionContext
+) => {
+  const { sites } = Schema.decodeUnknownSync(SiteListRequestSchema)(
+    await request.json()
+  );
+  return lineStreamOf(
+    Schema.encodeSync(SiteLineSchema),
+    (report) =>
+      Effect.forEach(sites, (url) =>
+        Effect.flatMap(visitSite(url), report)
+      ).pipe(Effect.provide(engine)),
+    context
+  );
+};
+
+const engineOrRefusal = (engineOf: () => Engine) => {
+  try {
+    return engineOf();
+  } catch (error) {
+    if (error instanceof BrowserEngineInvalid) {
+      return new Response(error.message, { status: 500 });
+    }
+    throw error;
+  }
+};
+
+export const trialEdge = <TrialEnv extends { readonly TRIAL_KEY: string }>(
+  engineOf: (env: TrialEnv) => Engine
+): ExportedHandler<TrialEnv> => ({
+  fetch: (request, env, context) => {
+    if (isTestSiteRequest(request)) {
+      return testSiteResponse(request);
+    }
+    if (!matchesSecret(bearerToken(request), env.TRIAL_KEY)) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+    const engine = engineOrRefusal(() => engineOf(env));
+    if (engine instanceof Response) {
+      return engine;
+    }
+    switch (`${request.method} ${new URL(request.url).pathname}`) {
+      case `POST ${lookRoute}`: {
+        return answerLook(request, engine);
+      }
+      case `POST ${contractRoute}`: {
+        return answerContract(request, engine, context);
+      }
+      case `POST ${siteListRoute}`: {
+        return answerSiteList(request, engine, context);
+      }
+      default: {
+        return new Response("Not found", { status: 404 });
+      }
+    }
+  },
+});
