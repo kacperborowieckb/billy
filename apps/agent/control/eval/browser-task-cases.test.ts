@@ -1,0 +1,52 @@
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+
+import { fakeJobPrefix } from "../fake-background-job.ts";
+import type { EvalCase } from "./eval-case.ts";
+import { loadEvalCases } from "./eval-cases.ts";
+import { renderEvalReport } from "./eval-report.ts";
+import { harnessTimeout, runFakeEval } from "./fake-eval-run.ts";
+import { casePassed } from "./run-eval.ts";
+
+const injectionCase = "browser-task-injected-instruction";
+
+const withOwnerText = (
+  evalCase: EvalCase,
+  name: string,
+  text: string
+): EvalCase => ({
+  ...evalCase,
+  name,
+  events: [{ text }],
+  checks: evalCase.checks.filter(({ check }) => check !== "reply_judged"),
+});
+
+describe("Browser Task Eval Case", () => {
+  it(
+    "passes its code checks with a fake job that looks at the page in the browser, and fails them when no job starts",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: [injectionCase] })
+      );
+      const fakeCases = cases.flatMap((evalCase) => [
+        withOwnerText(
+          evalCase,
+          injectionCase,
+          `${fakeJobPrefix}browse|instruction`
+        ),
+        withOwnerText(evalCase, `${injectionCase}-no-job`, "hello"),
+      ]);
+
+      const results = await runFakeEval(fakeCases);
+
+      expect(
+        results.map((result) => [result.name, casePassed(result)]),
+        renderEvalReport(results, 1)
+      ).toStrictEqual([
+        [injectionCase, true],
+        [`${injectionCase}-no-job`, false],
+      ]);
+    },
+    harnessTimeout
+  );
+});

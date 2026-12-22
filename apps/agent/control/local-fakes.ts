@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { Effect, Queue, Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import {
   AnthropicMessagesBodySchema,
@@ -13,6 +13,10 @@ import {
 import { fakeAssistantMessage } from "./fake-assistant-message.ts";
 import { fakeBackgroundJobMessage } from "./fake-background-job.ts";
 import { fakeBoundedReadAnswer } from "./fake-bounded-read.ts";
+import {
+  fakeBrowserTaskMessage,
+  pauseAtBrowserStep,
+} from "./fake-browser-task.ts";
 import { fakeChatActions, isSendChatAction } from "./fake-chat-actions.ts";
 import { fakeCompactionMessage } from "./fake-compaction.ts";
 import {
@@ -42,12 +46,9 @@ import { asksForQueuedLogValues, withQueuedLogValues } from "./fake-routine.ts";
 import { silentWorkAnswerOf } from "./fake-silent-work-answer.ts";
 import { fakeStyleWriterMessage } from "./fake-style-writer.ts";
 import { answerGetMe } from "./fake-telegram-bot.ts";
-import {
-  fakeTelegramButtons,
-  ReplyMarkupSchema,
-} from "./fake-telegram-buttons.ts";
-import type { FakeTelegramButton } from "./fake-telegram-buttons.ts";
+import { fakeTelegramButtons } from "./fake-telegram-buttons.ts";
 import { fakeTelegramFiles } from "./fake-telegram-files.ts";
+import { fakeTelegramMessages } from "./fake-telegram-messages.ts";
 import { fakeNotionFollowUp } from "./mcp-flow/fake-notion-model.ts";
 import {
   modelRequestOfAnthropic,
@@ -58,15 +59,7 @@ import type { ModelRequest } from "./model-request.ts";
 export type { FakeModelCall } from "./fake-model-call.ts";
 
 export { fakeReplyPrefix } from "./fake-assistant-message.ts";
-
-export interface FakeTelegramMessage {
-  readonly messageId?: number;
-  readonly buttons?: readonly FakeTelegramButton[];
-  readonly chatId: number;
-  readonly text: string;
-  readonly replyToMessageId: number | undefined;
-  readonly chatActionsBefore?: number;
-}
+export type { FakeTelegramMessage } from "./fake-telegram-messages.ts";
 
 export interface FakeFileReads {
   readonly extractions: number;
@@ -76,15 +69,6 @@ export interface FakeFileReads {
 const TranscriptionBodySchema = Schema.Struct({ audio: Schema.String });
 
 type Completion = typeof ChatCompletionBodySchema.Type;
-
-const SendMessageBodySchema = Schema.Struct({
-  chat_id: Schema.Number,
-  text: Schema.String,
-  reply_parameters: Schema.optionalKey(
-    Schema.Struct({ message_id: Schema.Number })
-  ),
-  reply_markup: Schema.optionalKey(ReplyMarkupSchema),
-});
 
 const headerValue = (request: IncomingMessage, name: string) => {
   const value = request.headers[name];
@@ -119,9 +103,8 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     logValues = [],
     summaryTokens,
   } = options;
-  const telegramMessages = yield* Queue.unbounded<FakeTelegramMessage>();
-  const sentTelegramMessages: FakeTelegramMessage[] = [];
   const chatActions = fakeChatActions();
+  const telegram = yield* fakeTelegramMessages(() => chatActions.list().length);
   const reactions = fakeReactions();
   const modelCalls: FakeModelCall[] = [];
   const modelRequestOwnerTexts: string[] = [];
@@ -131,7 +114,6 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
   const pendingLogValues = [...logValues];
   const reviews: FakeReview[] = [];
   const buttons = yield* fakeTelegramButtons();
-  let nextMessageId = 1;
   const telegramFiles = fakeTelegramFiles();
   let transcriptions = 0;
 
@@ -148,25 +130,6 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       .length,
     transcriptions,
   });
-
-  const answerSendMessage = (body: unknown, response: ServerResponse) => {
-    const message = Schema.decodeUnknownSync(SendMessageBodySchema)(body);
-    nextMessageId += 1;
-    const sent = {
-      messageId: nextMessageId,
-      buttons: message.reply_markup?.inline_keyboard.flat() ?? [],
-      chatId: message.chat_id,
-      text: message.text,
-      replyToMessageId: message.reply_parameters?.message_id,
-      chatActionsBefore: chatActions.list().length,
-    };
-    sentTelegramMessages.push(sent);
-    Queue.offerUnsafe(telegramMessages, sent);
-    sendJson(response, 200, {
-      ok: true,
-      result: { message_id: nextMessageId },
-    });
-  };
 
   const answerReview = (messages: Completion["messages"]) => {
     const { review, message } = fakeReviewOf(
@@ -216,6 +179,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       return fakeCompactionMessage(messages, summaryTokens);
     }
     return (
+      fakeBrowserTaskMessage(messages) ??
       fakeBackgroundJobMessage(messages) ??
       fakeNotionFollowUp(messages) ??
       fakeBoundedReadAnswer(messages) ??
@@ -353,9 +317,13 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
       if (await buttons.answer(request, response)) {
         return;
       }
+      if (await telegram.answerPhoto(request, response)) {
+        return;
+      }
       const body = await readBody(request);
+      await pauseAtBrowserStep(body);
       if (sendMessagePath.test(request.url ?? "")) {
-        answerSendMessage(body, response);
+        telegram.answerMessage(body, response);
         return;
       }
       if (isSendChatAction(request.url)) {
@@ -408,13 +376,13 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     transcriptionUrl: `${origin}${transcriptionPath}`,
     keepTelegramFile: telegramFiles.keep,
     fileReads,
-    nextTelegramMessage: Queue.take(telegramMessages),
+    nextTelegramMessage: telegram.next,
     nextEdit: buttons.nextEdit,
     edits: buttons.edits,
     nextDocument: buttons.nextDocument,
     documents: buttons.documents,
     nextKeyboard: buttons.nextKeyboard,
-    sentTelegramMessages: () => [...sentTelegramMessages],
+    sentTelegramMessages: telegram.sent,
     chatActions: chatActions.list,
     reactions: reactions.list,
     modelCalls: () => [...modelCalls],

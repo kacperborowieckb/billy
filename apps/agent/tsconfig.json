@@ -23,6 +23,7 @@
     "mcp-flow",
     "look-steps",
     "browser-trial",
+    "control/browser-task-worker.ts",
     "control/fake-ai-worker.ts",
     "control/fake-metrics-worker.ts",
     "control/short-approval-expiry-worker.ts",

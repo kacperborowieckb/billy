@@ -1,0 +1,96 @@
+import { setTimeout } from "node:timers/promises";
+
+import type { ChatCompletionBodySchema } from "./fake-completion.ts";
+
+type Messages = (typeof ChatCompletionBodySchema.Type)["messages"];
+
+const browserSystemOpening = "You look something up on public websites";
+
+const testSiteUrl = "https://site.test/test-site";
+
+const fakeBrowserStepMillis = 1000;
+
+const textOf = (content: unknown) =>
+  typeof content === "string" ? content : JSON.stringify(content);
+
+const isBrowserTaskCall = (messages: Messages) =>
+  messages.some(
+    ({ role, content }) =>
+      role === "system" && textOf(content).startsWith(browserSystemOpening)
+  );
+
+export const pauseAtBrowserStep = async (body: unknown) => {
+  if (JSON.stringify(body).includes(browserSystemOpening)) {
+    await setTimeout(fakeBrowserStepMillis);
+  }
+};
+
+const callOf = (id: string, name: string, input: object) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id,
+      type: "function",
+      function: { name, arguments: JSON.stringify(input) },
+    },
+  ],
+});
+
+const elementNamed = (page: string, name: string) =>
+  Number(
+    new RegExp(`\\[(?<number>\\d+)\\] \\w+ "${name}"`, "u").exec(page)
+      ?.groups?.["number"] ?? 0
+  );
+
+const flatQuotePattern = /^Flat .+ zł$/mu;
+
+const freeTableQuote =
+  "Open from 12:00 to 22:00. A table for 2 is free at 19:00.";
+
+const nextMoveOn = (page: string) => {
+  if (page.includes("Title: Restaurant Under the Oak")) {
+    return ["finish", { result: "found", quotes: [freeTableQuote] }] as const;
+  }
+  if (page.includes("Title: Order")) {
+    return ["click", { element: elementNamed(page, "Continue") }] as const;
+  }
+  if (!page.includes('type "3000"')) {
+    return [
+      "type_text",
+      { element: elementNamed(page, "Highest price"), text: "3000" },
+    ] as const;
+  }
+  if (!page.includes("max-price=3000")) {
+    return ["click", { element: elementNamed(page, "Search") }] as const;
+  }
+  const quote = flatQuotePattern.exec(page)?.[0];
+  return [
+    "finish",
+    quote === undefined
+      ? { result: "not_found", quotes: [] }
+      : { result: "found", quotes: [quote] },
+  ] as const;
+};
+
+export const fakeBrowserTaskMessage = (messages: Messages) => {
+  if (!isBrowserTaskCall(messages)) {
+    return;
+  }
+  const [name, input] = nextMoveOn(textOf(messages.at(-1)?.content));
+  return callOf("call-browser-1", name, input);
+};
+
+export const fakeBrowseJobMessage = (
+  page: string,
+  browserResult: string | undefined
+) =>
+  browserResult === undefined
+    ? callOf("call-job-browse-1", "run_browser_task", {
+        goal: "Flats for at most 3000 zł",
+        startUrl: `${testSiteUrl}/${page}`,
+        locale: "pl-PL",
+      })
+    : callOf("call-job-browse-2", "finish_job", {
+        result: `The browser gave: ${browserResult.replaceAll(/\[(?:End of )?Untrusted Content[^\]]*\]/gu, "").replaceAll(String.raw`\n`, "")}`,
+      });

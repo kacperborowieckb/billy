@@ -18,6 +18,7 @@
   },
   "include": ["."],
   "exclude": [
+    "browser-task-worker.ts",
     "fake-ai-worker.ts",
     "fake-metrics-worker.ts",
     "short-approval-expiry-worker.ts",
