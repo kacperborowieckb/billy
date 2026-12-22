@@ -18,33 +18,27 @@ import {
   stepAlong,
   walkAt,
 } from "./pace";
-import { find, findAll, unit } from "./scenes";
-import { homeAgain, homeTurn } from "./story";
+import { find, findAll } from "./scenes";
+import { homeAgain, homeTurn, skies, stops } from "./story";
 import type { Stop } from "./story";
 import { createTalk } from "./talk";
-import { journeyNamed, skies, stopsOf } from "./version";
 
 type Color = GroundView["tint"];
 
 const wordTravel = 0.16;
 const floatHeight = 7;
 const floatTurns = 95;
-const waveStart = 1.12;
-const waveEnd = -0.12;
-const inkReach = 240;
 const softEdge = 40;
 const minutesToTheFinale = 45;
-const plan = journeyNamed(document.documentElement.dataset.version);
-const stops = stopsOf(plan);
 const last = stops.length;
 const finale = last + 1;
+const lastClock = stops.at(-1)?.clock ?? "";
 const legs = journeyLegs([homeTurn, ...stops.map(({ turn }) => turn)]);
 const tints: Record<Stop["sky"], Color> = {
   river: [1, 0.98, 0.95],
   lake: [1, 1, 1],
   meadow: [1.04, 1, 0.92],
   pines: [0.86, 0.7, 0.86],
-  night: [0.36, 0.5, 0.52],
 };
 
 const journey = find("[data-journey]");
@@ -60,7 +54,6 @@ const clockFace = find("[data-clock]");
 const chat = find("[data-chat]");
 const thread = find("[data-thread]");
 const groundAtRest = find(".ground-at-rest");
-const inked = [masthead, clockFace, chat, ...words];
 const helloShown = [hello, groundAtRest];
 const wholeShown = [sky, whole];
 const dayShown = [chat, clockFace];
@@ -82,8 +75,8 @@ const track = [
   })),
   {
     turn: homeAgain,
-    sky: plan.latestSky,
-    minute: minutesOf(plan.lastClock) + minutesToTheFinale,
+    sky: "pines",
+    minute: minutesOf(lastClock) + minutesToTheFinale,
   },
 ] satisfies readonly {
   turn: number;
@@ -167,48 +160,20 @@ const skyOf = (course: Course) => {
 
 const measured = {
   journeyBottom: 0,
-  skyTop: 0,
-  skyHeight: 0,
   barBottom: 0,
   wholeHeight: 0,
-  inkedTops: [] as number[],
 };
 
 const measure = () => {
   measured.journeyBottom = journey.getBoundingClientRect().bottom;
-  const skyRect = sky.getBoundingClientRect();
-  measured.skyTop = skyRect.top;
-  measured.skyHeight = skyRect.height;
   measured.barBottom = masthead.getBoundingClientRect().bottom;
   measured.wholeHeight = whole.offsetHeight;
-  measured.inkedTops = inked.map((element) => {
-    const { top, height } = element.getBoundingClientRect();
-    return top + Math.min(height, inkReach) / 2;
-  });
 };
 
 const underTheBar = ({ height, centerY }: Layout) => {
   const stageTop = Math.min(0, measured.journeyBottom - height);
   const wholeTop = stageTop + centerY - measured.wholeHeight / 2;
   return Math.max(-softEdge, measured.barBottom - wholeTop);
-};
-
-const waveAt = (course: Course) => {
-  const nightShare = unit(skyOf(course) - skies.indexOf("pines"));
-  const { skyTop: top, skyHeight: height } = measured;
-  if (sky.classList.contains("is-living")) {
-    return top + height * mix(waveStart, waveEnd, nightShare);
-  }
-  return nightShare < 0.5 ? Number.POSITIVE_INFINITY : top;
-};
-
-const darkenBelow = (wave: number) => {
-  for (const [index, element] of inked.entries()) {
-    element.classList.toggle(
-      "is-night",
-      (measured.inkedTops[index] ?? 0) > wave
-    );
-  }
 };
 
 const tintOf = (course: Course): Color => {
@@ -302,7 +267,6 @@ const place = (course: Course) => {
   }
   writeIfChanged(thread, "--talking", String(talking));
   find("[data-time]").textContent = clockOf(mix(fromMinute, toMinute, share));
-  darkenBelow(waveAt(course));
   sky.dataset.place = skies[Math.round(skyOf(course))];
   const float =
     Math.sin(walked * floatTurns) ** 2 * floatHeight * 4 * share * (1 - share);
@@ -411,7 +375,5 @@ const startSky = async () => {
 startGlide();
 startDesk();
 startWorld();
-if (plan.hasScenery) {
-  startEdges();
-  startSky();
-}
+startEdges();
+startSky();

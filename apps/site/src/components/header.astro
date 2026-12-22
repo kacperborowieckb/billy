@@ -5,17 +5,16 @@ import { buttonVariants } from "./ui/button";
 
 interface Props {
   links?: readonly { href: string; label: string }[];
-  page?: string;
   getHref?: string;
   hasMenu?: boolean;
 }
 
-const { links = [], page = "/", getHref = `${page}#get`, hasMenu = false } = Astro.props;
+const { links = [], getHref = "/#get", hasMenu = false } = Astro.props;
 ---
 
 <div class="masthead" data-masthead>
   <header class="bar">
-    <a class="brand" href={page} aria-label="Billy, home">
+    <a class="brand" href="/" aria-label="Billy, home">
       <span class="billy" data-billy><Fragment set:html={wisp(30)} /></span>
       Billy
     </a>

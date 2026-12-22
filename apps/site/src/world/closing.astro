@@ -1,26 +1,20 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
 
-import { sourceUrl } from "../components/nav-links";
+import { navLinks, sourceUrl } from "../components/nav-links";
 import Friend from "./friend.astro";
 import { tornEdge } from "./torn-edge";
-import type { Version } from "./version";
 
-interface Props {
-  version: Version;
-}
-
-const { version } = Astro.props;
 const edge = tornEdge(23);
 
 const columns = [
-  { title: "Billy", links: version.links },
+  { title: "Billy", links: navLinks },
   {
     title: "App",
     links: [
       { href: `${sourceUrl}/tree/main/apps/mobile`, label: "iPhone app" },
       { href: `${sourceUrl}/tree/main/apps/agent`, label: "Billy himself" },
-      { href: `${version.path}#yes`, label: "Approvals and Undo" },
+      { href: "/#yes", label: "Approvals and Undo" },
     ],
   },
   {
@@ -41,9 +35,9 @@ const columns = [
 ];
 ---
 
-<div class="night landscape closing" data-night={version.tone === "light" ? "torn" : ""}>
+<div class="night landscape closing" data-night="torn">
   <canvas class="living" aria-hidden="true" data-landscape></canvas>
-  {version.tone === "light" && <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="rim" d={`${edge.rim}V-2H0Z`} /><path class="page" d={`${edge.page}V-2H0Z`} /></svg>}
+  <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="rim" d={`${edge.rim}V-2H0Z`} /><path class="page" d={`${edge.page}V-2H0Z`} /></svg>
 
   <section class="wrap get" id="self-host" aria-labelledby="get-title">
     <div class="last-word">
@@ -60,7 +54,7 @@ const columns = [
   <footer class="wrap foot">
     <div class="columns">
       <div>
-        <a class="brand" href={version.path}>Billy</a>
+        <a class="brand" href="/">Billy</a>
         <p>A personal agent you text like a colleague.</p>
       </div>
       {

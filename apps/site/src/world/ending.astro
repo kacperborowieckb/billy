@@ -1,27 +1,18 @@
 ---
 import { approvalStack } from "../scripts/markup";
 import Questions from "./questions.astro";
-import Rip from "./rip.astro";
 import Sentence from "./sentence.astro";
-import type { Journey, Version } from "./version";
 
 const promises = [
   { title: "He shows his work", text: "Every errand leaves a receipt. Open it and see each step." },
   { title: "Quiet when you want quiet", text: "Tell him “less of this”, and there is less of it." },
   { title: "What he knows is yours", text: "Ask what he remembers. Tell him to forget it, and it is gone." },
 ] as const;
-
-interface Props {
-  journey: Journey;
-  tone: Version["tone"];
-}
-
-const { journey, tone } = Astro.props;
 ---
 
-<div class="ending" data-rise data-dark={tone === "dark" ? "" : undefined}>
+<div class="ending" data-rise>
   <section class="wrap part" id="abilities" aria-labelledby="abilities-title">
-    {journey.hasWalk ? <Rip latestSky={journey.latestSky}><Sentence /></Rip> : <Sentence />}
+    <Sentence />
   </section>
 
   <section class="wrap part" id="yes" aria-labelledby="yes-title">
@@ -35,18 +26,16 @@ const { journey, tone } = Astro.props;
         <p class="his-word" aria-live="polite" data-his-word></p>
       </div>
     </div>
-    {
-      journey.hasPromises && (
-        <ul class="promises-kept">
-          {promises.map(({ title, text }) => (
-            <li>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    <ul class="promises-kept">
+      {
+        promises.map(({ title, text }) => (
+          <li>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </li>
+        ))
+      }
+    </ul>
   </section>
 
   <Questions />

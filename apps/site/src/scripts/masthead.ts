@@ -2,7 +2,7 @@ import { createSegments } from "./segments";
 
 const middleOfTheScreen = "-45% 0px -55% 0px";
 const behindTheBar = "0px 0px -99% 0px";
-const darkPlaces = "[data-night], [data-dark]";
+const darkPlace = "[data-night]";
 
 const followSections = (links: readonly HTMLAnchorElement[]) => {
   const list = links[0]?.parentElement;
@@ -57,14 +57,12 @@ const followBackground = (masthead: HTMLElement) => {
       masthead.classList.toggle("is-covering", behind.size > 0);
       masthead.classList.toggle(
         "is-night",
-        [...behind].some((element) => element.matches(darkPlaces))
+        [...behind].some((element) => element.matches(darkPlace))
       );
     },
     { rootMargin: behindTheBar }
   );
-  for (const place of document.querySelectorAll(
-    `${darkPlaces}, [data-rise], [data-covers]`
-  )) {
+  for (const place of document.querySelectorAll(`${darkPlace}, [data-rise]`)) {
     observer.observe(place);
   }
 };

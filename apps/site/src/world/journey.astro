@@ -5,21 +5,13 @@ import { symbol } from "../scripts/symbols";
 import { errands } from "./errands";
 import Friend from "./friend.astro";
 import { journeyLegs, totalOf } from "./pace";
-import { homeTurn } from "./story";
-import { stopsOf } from "./version";
-import type { Journey as JourneyPlan } from "./version";
+import { homeTurn, stops } from "./story";
 import "./notes.css";
 import "./places.css";
 import "./progress.css";
 import "./things.css";
 import "./type.css";
 
-interface Props {
-  journey: JourneyPlan;
-}
-
-const { journey } = Astro.props;
-const stops = stopsOf(journey);
 const legs = journeyLegs([homeTurn, ...stops.map(({ turn }) => turn)]);
 const [toTheFirstStop = 0] = legs;
 ---
@@ -29,7 +21,7 @@ const [toTheFirstStop = 0] = legs;
     <div class="edge top" aria-hidden="true" data-edge="top"></div>
     <div class="edge bottom" aria-hidden="true" data-edge="bottom"></div>
     <div class="stage" data-stage>
-      <div class="sky" data-place="river" data-sky>{journey.hasScenery && <canvas class="water" aria-hidden="true" data-landscape></canvas>}</div>
+      <div class="sky" data-place="river" data-sky><canvas class="water" aria-hidden="true" data-landscape></canvas></div>
       <div class="ground-at-rest" aria-hidden="true"></div>
       <canvas class="ground" aria-hidden="true" data-ground></canvas>
 
@@ -42,7 +34,7 @@ const [toTheFirstStop = 0] = legs;
         <div class="result" aria-hidden="true" data-working></div>
         <p class="cue">Hand me a note. I’ll do the rest.</p>
         <div class="slips" role="group" aria-label="Things on your mind">
-          {errands.slice(0, journey.notes).map(({ id, ask }) => <button class="note slip-note" type="button" data-errand={id}>{ask}</button>)}
+          {errands.map(({ id, ask }) => <button class="note slip-note" type="button" data-errand={id}>{ask}</button>)}
         </div>
       </section>
 
@@ -50,16 +42,12 @@ const [toTheFirstStop = 0] = legs;
 
       <div class="talk" aria-hidden="true" data-chat>
         <div class="chat-thread" data-thread></div>
-        {
-          journey.hasComposer && (
-            <div class="phone-composer" data-composer>
-              <span class="glass glass-circle" set:html={symbol("paperclip")} />
-              <span class="glass phone-field"><span data-field>Message Billy</span></span>
-              <span class="glass glass-circle phone-mic" set:html={symbol("mic")} />
-              <span class="phone-send" data-send set:html={symbol("arrowUp")} />
-            </div>
-          )
-        }
+        <div class="phone-composer" data-composer>
+          <span class="glass glass-circle" set:html={symbol("paperclip")} />
+          <span class="glass phone-field"><span data-field>Message Billy</span></span>
+          <span class="glass glass-circle phone-mic" set:html={symbol("mic")} />
+          <span class="phone-send" data-send set:html={symbol("arrowUp")} />
+        </div>
       </div>
 
       {
@@ -133,18 +121,6 @@ const [toTheFirstStop = 0] = legs;
     container: stage / size;
     block-size: 100svh;
     overflow-x: clip;
-  }
-
-  .clock,
-  .talk,
-  .words {
-    transition: --ink var(--nightfall);
-  }
-
-  .clock:global(.is-night),
-  .talk:global(.is-night),
-  .words:global(.is-night) {
-    --ink: var(--color-on-night);
   }
 
   .sky,

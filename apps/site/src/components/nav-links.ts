@@ -6,7 +6,7 @@ export interface NavLink {
 
 export const navLinks = [
   { href: "/#day", label: "A day with Billy" },
-  { href: "/#abilities", label: "What he does" },
+  { href: "/#yes", label: "Your yes" },
   { href: "/#faq", label: "Questions" },
   { href: "/#self-host", label: "Self-host" },
 ] as const;

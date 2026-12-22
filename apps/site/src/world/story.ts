@@ -1,7 +1,9 @@
 import { receipt } from "../scripts/markup";
 import type { Step } from "../scripts/markup";
 
-export type Sky = "river" | "lake" | "meadow" | "pines" | "night";
+export const skies = ["river", "lake", "meadow", "pines"] as const;
+
+export type Sky = (typeof skies)[number];
 
 export type StopId = "train" | "money" | "clinic" | "trip" | "wine" | "dad";
 
@@ -163,8 +165,8 @@ export const stops: readonly Stop[] = [
     id: "dad",
     title: "Some things are yours to do.",
     line: "He knows which ones, and he keeps the evening free for them.",
-    clock: "21:00",
-    sky: "night",
+    clock: "20:45",
+    sky: "pines",
     turn: placeOnStrip(6),
     opening: [],
     script: [

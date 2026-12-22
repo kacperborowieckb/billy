@@ -1,5 +1,4 @@
 const stepInViewports = 1.25;
-const walkStepInViewports = 1.1;
 const catchUpPerSecond = 14;
 const steadyShare = 0.6;
 
@@ -53,6 +52,3 @@ export const journeyLegs = (turns: readonly number[]) => [
   ...legsOf({ places: turns, usualGap: 1 / 8, usualLeg: stepInViewports }),
   stepInViewports,
 ];
-
-export const walkLegs = (spots: readonly number[]) =>
-  legsOf({ places: spots, usualGap: 1, usualLeg: walkStepInViewports });
