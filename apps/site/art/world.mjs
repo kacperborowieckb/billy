@@ -865,27 +865,12 @@ const rim = 7 * cutoutScale;
 const rimColor = { r: 250, g: 240, b: 218 };
 const cutouts = {
   phone: { draw: () => phoneBox(100), wide: 260 },
-  clinic: { draw: () => clinic(100), wide: 440 },
   shops: {
     draw: () =>
       `${shop([100, 160, 168], ["#e2c48d", "#5a4634", "#b4603f", "#8c5a48"])}${shop([266, 176, 196], ["#8fae9c", "#2f5b54", "#2f6157", "#596a70"])}${shop([448, 152, 154], ["#d99d7c", "#6b3d33", "#c08a36", "#75565a"])}`,
     wide: 720,
   },
-  restaurant: { draw: () => restaurant(100), wide: 660 },
-  train: {
-    draw: () =>
-      `<clipPath id="rails"><rect x="96" y="0" width="572" height="${height}"/></clipPath><g clip-path="url(#rails)">${train(100)}</g>`,
-    wide: 780,
-  },
-  station: { draw: () => station(160), wide: 640 },
-  cottage: { draw: () => cottage(100), wide: 440 },
   oak: { draw: () => oak(260, 330), wide: 520 },
-  fir: { draw: () => fir(160, 300), wide: 320 },
-  pine: { draw: () => fir(140, 210, "middle"), wide: 280 },
-  bush: { draw: () => bush(120, 46), wide: 300 },
-  lamp: { draw: () => lamp(80, 130), wide: 160 },
-  bench: { draw: () => bench(80), wide: 240 },
-  picnic: { draw: () => blanket(80), wide: 300 },
 };
 
 const cutOut = async (name, { draw, wide }) => {

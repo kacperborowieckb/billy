@@ -6,14 +6,6 @@ import { test } from "node:test";
 const dist = new URL("../dist/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, dist), "utf-8");
 const pages = ["index.html", "404.html"];
-const concepts = [
-  "day-plus",
-  "popup-book",
-  "quiet",
-  "sentence",
-  "small-world",
-  "waterline",
-].map((name) => `concepts/${name}/index.html`);
 
 const walk = (url) =>
   readdirSync(url, { withFileTypes: true }).flatMap((entry) =>
@@ -30,7 +22,7 @@ const sourceFiles = walk(new URL("../src/", import.meta.url)).map(
 
 test("the build has exactly the expected pages", () => {
   const html = walk(dist).filter((path) => path.endsWith(".html"));
-  assert.deepEqual(html.toSorted(), [...pages, ...concepts].toSorted());
+  assert.deepEqual(html.toSorted(), pages.toSorted());
 });
 
 test("each page has one h1, a language, a title, and a description", () => {
@@ -121,11 +113,7 @@ test("every custom property the CSS reads without a fallback is defined", () => 
     .filter((path) => path.endsWith(".css"))
     .map((path) => read(path))
     .join("\n");
-  const html = [
-    ...pages,
-    ...concepts,
-    ...walk(dist).filter((path) => path.endsWith(".js")),
-  ]
+  const html = [...pages, ...walk(dist).filter((path) => path.endsWith(".js"))]
     .map(read)
     .join("\n");
   const defined = new Set(
