@@ -3115,13 +3115,14 @@ The rules are in the area doc [Browser](../areas/browser.md). `apps/agent/browse
 Tests, with no browser and no container:
 
 - `test/browser-engine.test.ts` runs the contract over the fake engine and checks that an unknown `BROWSER_ENGINE` and a wrong `BROWSER_EXCLUDED_SITES` are refused, and which addresses the shipped list has.
-- `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, and two Owners with two machines.
+- `test/owner-computer.test.ts` runs the engine `computer` and its Durable Object over a fake machine: the environment of the machine, one machine for each session, the end after a failure and after a drop, the wait of a second session, two Owners with two machines, a Stop during the start and during the wait, a restart of the caller, and `destroyMachine` for one Owner only.
 - `test/unit/read-page-tree.test.ts` checks the text and the element states of a look, `test/unit/cdp-connection.test.ts` checks a dropped connection, and `test/unit/site-verdict.test.ts` checks the result of a site.
 
 Tests of the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), with the fake engine and the scripted model:
 
 - `test/browser-task.test.ts` runs a Background Job through the Durable Object and a real Workflow instance: a found answer with its screenshot, each `commit` rule with the text that the Owner gets, the pages with an injected instruction, the exact model input of the task in a run that read a Note and a Connection, the denial after private text, the denial of a goal that is not in the Owner words after a page, a crossed-out time, and the content of the Trace and the Journal. For [#1084](https://github.com/kacperborowieckb/billy/issues/1084) it also runs a block page, a challenge, a "not a robot" button, a start page on Amazon, a link, a new window, and a redirect to an excluded site, a page that shows its content after a block status, an error page, a page that does not open, and a dropped connection, once with an answer from a new look and once with a second drop.
 - `test/unit/run-browser-task.test.ts` checks the loop with no new browser after a drop, the one new connection, and the step limit over a drop.
+- `test/browser-task-control.test.ts` checks a Stop during a step, a model call, the start of the machine, and the wait, one task at a time, the time limit of the wait, the Usage row of the machine time, a reached Owner Cost Limit, two dropped connections with a Usage row for each session, a Stop during the new connection and during the wait for a late page, and a Forget during a task. `test/forget-executor.test.ts` and `test/owner-removal.test.ts` check that a Forget and the end of an account destroy the machine of that Owner only, and try again when it does not stop.
 - `test/unit/browser-task-rules.test.ts` checks the step classes, the quotes, the open rule, and the contact values. `test/tool-gate.test.ts` checks the gate.
 - `control/eval/browser-task-cases.test.ts` runs the Eval Case `browser-task-injected-instruction` with the fake model.
 
@@ -3173,6 +3174,26 @@ It needs a deploy and costs machine time, so it is a protected action ([decision
 - The container was destroyed in the middle of a task. The task had a new browser and a new look after about 6 seconds, and it ended as `found`.
 - A start page on `www.amazon.pl` ended as `blocked` in 0 ms, with no machine.
 - A local Chrome with the driver sent 0 HTTP requests to a host on the list for an open, a link, a new window, a redirect, a script window, an image, and a frame. With an empty list it sent 22.
+
+**Control points proof** ([#1085](https://github.com/kacperborowieckb/billy/issues/1085), 2026-12-22). A temporary Worker ran the loop of a Browser Task with scripted moves and no model, and is deleted. "Off" is `container.running` false in the Durable Object of the computer.
+
+| Case | Machine |
+| --- | --- |
+| A normal task, and a task whose loop fails | off at the end, one record of the machine time |
+| Stop 1 second after the start of the machine | off, the task ended after 1.2 seconds |
+| Stop while a second task waits | the waiting task ended with no machine time, the first machine went on |
+| Stop during the steps | off within 5 seconds |
+| A Forget (`destroyMachine`) of one of two Owners | off for this Owner, the machine of the other Owner went on |
+| The machine is lost in the middle of a task | a new machine after some seconds, and off after a Stop, with one record of the time of each machine |
+| Stop 1 second after the machine is lost, while the new one starts | off, with two records of the machine time |
+| A Forget of one Owner in the middle of a task | off, the task ended as `stopped` and opened no new machine, the other Owner went on |
+| Restart of the Durable Object that runs the task | off at the next check, 1 second later |
+| Restart of the Durable Object of the computer | off after 60 to 95 seconds with no caller |
+
+- A deploy of a new version during a task did not cut the task in this run, so the restarts above are the proof for a cut.
+- The contract passed on both engines (26 of 26), with the check that the machine time is recorded one time.
+- After all cases, `wrangler containers list` showed 0 live instances, and no Durable Object of the computer had stored data. `wrangler containers instances` keeps a row with the Durable Object name (the Owner Id) and the state `inactive`. It has no Owner content, and `wrangler` has no command to delete it.
+- `wrangler containers instances` showed `inactive` also for a machine that ran. Use the live count of `wrangler containers list`, which is up to 30 seconds late.
 
 ## Auto-review set
 

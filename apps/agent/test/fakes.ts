@@ -40,6 +40,7 @@ import type {
   WebSearchResult,
 } from "../src/web-search/web-search.ts";
 import { fakeApp } from "./fake-app-channel.ts";
+import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
 
 export const fakeTelegramApiUrl = "https://telegram.fake";
 
@@ -1264,6 +1265,7 @@ export const resetFakes = () => {
   fakeApp.reset();
   fakeWebSearch.reset();
   fakeBrowser.reset();
+  fakeOwnerBrowser.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;
   fakeCatalogServer.url = undefined;

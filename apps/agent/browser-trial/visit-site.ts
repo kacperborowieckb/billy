@@ -12,7 +12,7 @@ const secondsBetween = (startedAt: number, endedAt: number) =>
 export const lookAt = (url: string, screenshot: boolean) =>
   Effect.gen(function* lookAtEffect() {
     const engine = yield* BrowserEngine;
-    const session = yield* engine.open(visitor);
+    const session = yield* engine.open(visitor, () => Effect.void);
     yield* session.run({ _tag: "Open", url });
     return {
       engine: engine.facts,

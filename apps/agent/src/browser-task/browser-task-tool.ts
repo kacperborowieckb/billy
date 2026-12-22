@@ -4,12 +4,14 @@ import type { BrowseRequest } from "../approval/browse-request.ts";
 import { isFoundAmong, urlsInText } from "../approval/found-urls.ts";
 import { resultSources } from "../approval/result-sources.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { machineCostUsdOf } from "../browser/browser-engine.ts";
 import type { BrowserEngine } from "../browser/browser-engine.ts";
 import type { Files, JobPicture } from "../file/files.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { attemptTimeoutMillis } from "../model-gateway/model-call-policy.ts";
 import type { ModelGateway } from "../model-gateway/model-gateway.ts";
+import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import { pageDestinationOf } from "../page-read/page-read-names.ts";
 import { pageHostOf, PageUrl } from "../page-read/page-url.ts";
@@ -27,6 +29,7 @@ import {
 } from "./browser-task-output.ts";
 import type { BrowserTaskOutput } from "./browser-task-output.ts";
 import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
+import type { BrowserTaskQueue } from "./browser-task-queue.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 import { holdsContactValue } from "./contact-values.ts";
 import { runBrowserTask } from "./run-browser-task.ts";
@@ -86,6 +89,9 @@ export interface BrowserTaskToolServices extends Omit<
   "eventId"
 > {
   readonly browserEngine: BrowserEngine["Service"];
+  readonly browserTaskQueue: BrowserTaskQueue["Service"];
+  readonly reachedCostLimit: Effect.Effect<boolean>;
+  readonly recordToolCost: RecordToolCost;
   readonly modelGateway: ModelGateway["Service"];
   readonly journal: Journal["Service"];
   readonly files: Files["Service"];
@@ -103,6 +109,7 @@ export interface BrowserTaskScope {
   readonly eventId: string;
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
+  readonly isJobRunning: Effect.Effect<boolean>;
 }
 
 const knownUrlsOf = ({ goal, startUrl }: TaskInput) => [
@@ -183,6 +190,9 @@ const keepPicture = (
 export const browserTaskTool = (
   {
     browserEngine,
+    browserTaskQueue,
+    reachedCostLimit,
+    recordToolCost,
     modelGateway,
     journal,
     files,
@@ -216,6 +226,18 @@ export const browserTaskTool = (
             latePageWaitMillis: behavior.browserLatePageWaitMillis,
           },
           engine: browserEngine,
+          control: {
+            turn: browserTaskQueue.turn,
+            untilEnded: browserTaskQueue.untilEnded,
+            reachedCostLimit,
+            isJobRunning: scope.isJobRunning,
+            recordMachineTime: (machineMillis) =>
+              recordToolCost({
+                task: "browser_task",
+                eventId: scope.eventId,
+                costUsd: machineCostUsdOf(browserEngine.facts, machineMillis),
+              }),
+          },
           nextMove: nextMoveFromModel({
             modelGateway,
             eventId: scope.eventId,

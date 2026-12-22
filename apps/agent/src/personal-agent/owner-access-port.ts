@@ -17,6 +17,7 @@ interface OwnerAccessHost {
   readonly access: ReturnType<typeof ownerAccess>;
   readonly connections: () => Iterable<Connection>;
   readonly backgroundJobs: () => BackgroundJobsPort;
+  readonly destroyComputer: () => Promise<void>;
   readonly startAgain: () => Promise<void>;
   readonly storage: Pick<
     DurableObjectStorage,
@@ -55,9 +56,10 @@ export class OwnerAccessPort extends RpcTarget {
   }
 
   async deleteOwnerData(): Promise<void> {
-    const { backgroundJobs, storage } = this.host;
+    const { backgroundJobs, destroyComputer, storage } = this.host;
     await this.end();
     await backgroundJobs().deleteEveryJob();
+    await destroyComputer();
     await storage.deleteAlarm();
     await storage.deleteAll();
     await storage.sync();

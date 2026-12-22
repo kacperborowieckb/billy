@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fakeBrowserEngine } from "../../browser-trial/test-site/fake-browser-engine.ts";
 import { testSitePath } from "../../browser-trial/test-site/test-site.ts";
 import type { BrowserMove } from "../../src/browser-task/browser-moves.ts";
+import type { BrowserTaskControl } from "../../src/browser-task/browser-task-control.ts";
 import { runBrowserTask } from "../../src/browser-task/run-browser-task.ts";
 import { BrowserEngine } from "../../src/browser/browser-engine.ts";
 import { BrowserFailed } from "../../src/browser/browser-failed.ts";
@@ -15,6 +16,14 @@ const linkThatDrops = 9;
 const clickThatDrops: BrowserMove = {
   _tag: "Step",
   step: { _tag: "Click", element: linkThatDrops },
+};
+
+const controlOfRunningJob: BrowserTaskControl = {
+  turn: Effect.void,
+  untilEnded: Effect.never,
+  reachedCostLimit: Effect.succeed(false),
+  isJobRunning: Effect.succeed(true),
+  recordMachineTime: () => Effect.void,
 };
 
 const runWithEngine = (
@@ -41,15 +50,16 @@ const runWithEngine = (
       },
       engine: {
         ...engine,
-        open: (visitor) => {
+        open: (visitor, recordMachineTime) => {
           opened += 1;
           return opened > 1 && opensAfterDrop !== undefined
             ? Effect.fail(
                 new BrowserFailed({ reason: opensAfterDrop, detail: "down" })
               )
-            : engine.open(visitor);
+            : engine.open(visitor, recordMachineTime);
         },
       },
+      control: controlOfRunningJob,
       nextMove: () => Effect.sync(() => Option.fromNullishOr(waiting.shift())),
     });
   }).pipe(Effect.provide(fakeBrowserEngine()));

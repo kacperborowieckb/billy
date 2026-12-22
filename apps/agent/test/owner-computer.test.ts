@@ -1,9 +1,12 @@
-import { env } from "cloudflare:test";
+import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { BrowserEngine } from "../src/browser/browser-engine.ts";
-import type { BrowserSession } from "../src/browser/browser-engine.ts";
+import type {
+  BrowserSession,
+  RecordMachineTime,
+} from "../src/browser/browser-engine.ts";
 import type { BrowserFailed } from "../src/browser/browser-failed.ts";
 import { computerEngine } from "../src/browser/computer-engine.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -13,11 +16,18 @@ const visitor = { locale: "pl-PL", timeZone: "Europe/Warsaw" };
 
 const withBrowserOf = (
   owner: string,
-  use: (session: BrowserSession) => Effect.Effect<unknown, BrowserFailed>
+  use: (session: BrowserSession) => Effect.Effect<unknown, BrowserFailed>,
+  {
+    signal,
+    recordMachineTime = () => Effect.void,
+  }: {
+    readonly signal?: AbortSignal;
+    readonly recordMachineTime?: RecordMachineTime;
+  } = {}
 ) =>
   Effect.runPromise(
     BrowserEngine.pipe(
-      Effect.flatMap((engine) => engine.open(visitor)),
+      Effect.flatMap((engine) => engine.open(visitor, recordMachineTime)),
       Effect.flatMap(use),
       Effect.scoped,
       Effect.as("done"),
@@ -25,7 +35,8 @@ const withBrowserOf = (
       Effect.provide(
         computerEngine(env.OWNER_COMPUTER, OwnerIdSchema.make(owner), [])
       )
-    )
+    ),
+    { signal }
   );
 
 const heldBrowserOf = async (owner: string) => {
@@ -39,6 +50,7 @@ const heldBrowserOf = async (owner: string) => {
   );
   await opened.promise;
   return {
+    result,
     release: async () => {
       released.resolve(null);
       await result;
@@ -123,5 +135,80 @@ describe("the Owner Computer", () => {
     await first.release();
     expect(machines.map(({ running }) => running)).toStrictEqual([false, true]);
     await second.release();
+  });
+
+  it("ends at once for a caller that stops while the machine starts, and records the machine time", async () => {
+    const machine = fakeMachineOf("stopped-start");
+    machine.chromeAnswers = false;
+    const recorded: number[] = [];
+    const stop = new AbortController();
+    const session = withBrowserOf("stopped-start", nothing, {
+      signal: stop.signal,
+      recordMachineTime: (millis) => Effect.sync(() => recorded.push(millis)),
+    });
+    await vi.waitFor(() => expect(machine.running).toBe(true));
+
+    stop.abort();
+    await expect(session).rejects.toThrow();
+    expect(machine.running).toBe(false);
+    expect(recorded).toHaveLength(1);
+  });
+
+  it("lets a caller stop while it waits, and starts no machine for it", async () => {
+    const machine = fakeMachineOf("stopped-wait");
+    const recorded: number[] = [];
+    const first = await heldBrowserOf("stopped-wait");
+    const stop = new AbortController();
+    const waiting = withBrowserOf("stopped-wait", nothing, {
+      signal: stop.signal,
+      recordMachineTime: (millis) => Effect.sync(() => recorded.push(millis)),
+    });
+    await scheduler.wait(50);
+
+    stop.abort();
+    await expect(waiting).rejects.toThrow();
+    expect(machine.running).toBe(true);
+    expect(recorded).toEqual([]);
+
+    await first.release();
+    await withBrowserOf("stopped-wait", nothing);
+    expect(machine.starts).toHaveLength(2);
+  });
+
+  it("destroys the machine when the Durable Object of its caller restarts", async () => {
+    const machine = fakeMachineOf("cut-caller");
+    const agent = env.PERSONAL_AGENT.getByName("cut-caller");
+    await runInDurableObject(agent, async () => {
+      const opened = Promise.withResolvers<null>();
+      void withBrowserOf("cut-caller", () =>
+        Effect.promise(() => {
+          opened.resolve(null);
+          return Promise.withResolvers<null>().promise;
+        })
+      ).catch(() => null);
+      await opened.promise;
+    });
+    expect(machine.running).toBe(true);
+
+    await runInDurableObject(agent, (_, state) => {
+      state.abort("a deploy");
+    }).catch(() => null);
+    await vi.waitFor(() => expect(machine.running).toBe(false));
+  });
+
+  it("destroys the machine of one Owner with its waiting sessions, and no other machine", async () => {
+    const mine = await heldBrowserOf("destroyed");
+    const waiting = withBrowserOf("destroyed", nothing);
+    const other = await heldBrowserOf("kept");
+    await scheduler.wait(50);
+
+    await env.OWNER_COMPUTER.getByName("destroyed").destroyMachine();
+
+    expect(fakeMachineOf("destroyed").running).toBe(false);
+    expect(fakeMachineOf("destroyed").starts).toHaveLength(1);
+    expect(await waiting).toBe("connection_dropped");
+    expect(fakeMachineOf("kept").running).toBe(true);
+    await mine.release();
+    await other.release();
   });
 });

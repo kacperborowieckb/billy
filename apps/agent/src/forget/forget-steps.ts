@@ -3,6 +3,8 @@ import { Context, DateTime, Duration, Effect, Layer, Option } from "effect";
 
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { backgroundJobsStep } from "../background-job/job-forget-step.ts";
+import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
+import { ownerComputerStep } from "../browser/owner-computer-forget-step.ts";
 import { FileObjects } from "../file/file-objects.ts";
 import { Journal } from "../journal/journal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -24,16 +26,23 @@ export class ForgetSteps extends Context.Service<
   ForgetSteps,
   { readonly steps: readonly ForgetStep[] }
 >()("ForgetSteps") {
-  static readonly layer = (extraStepsOf: () => readonly ForgetStep[]) =>
+  static readonly layer = (
+    destroyComputer: () => Promise<void>,
+    extraStepsOf: () => readonly ForgetStep[]
+  ) =>
     Layer.effect(
       ForgetSteps,
       Effect.gen(function* makeForgetSteps() {
         const { database } = yield* AgentStorage;
         const fileStep = fileObjectsStep(database, yield* FileObjects);
         const jobsStep = backgroundJobsStep(yield* BackgroundJobs);
+        const computerStep = ownerComputerStep(
+          yield* BrowserTaskQueue,
+          destroyComputer
+        );
         return {
           get steps() {
-            return [fileStep, jobsStep, ...extraStepsOf()];
+            return [fileStep, jobsStep, computerStep, ...extraStepsOf()];
           },
         };
       })

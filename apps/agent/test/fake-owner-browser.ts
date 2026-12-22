@@ -1,0 +1,120 @@
+import { Effect, Layer } from "effect";
+
+import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
+import { BrowserEngine } from "../src/browser/browser-engine.ts";
+import { BrowserFailed } from "../src/browser/browser-failed.ts";
+import type { BrowserStep } from "../src/browser/browser-step.ts";
+import type { ExcludedSites } from "../src/browser/excluded-sites.ts";
+
+interface Hold {
+  readonly arrived: PromiseWithResolvers<undefined>;
+  readonly released: PromiseWithResolvers<undefined>;
+}
+
+const heldStarts: Hold[] = [];
+
+const heldSteps = new Map<BrowserStep["_tag"], Hold>();
+
+const newHold = () => {
+  const hold: Hold = {
+    arrived: Promise.withResolvers<undefined>(),
+    released: Promise.withResolvers<undefined>(),
+  };
+  return {
+    hold,
+    arrived: hold.arrived.promise,
+    release: () => hold.released.resolve(undefined),
+  };
+};
+
+const passing = (hold: Hold | undefined) =>
+  hold === undefined
+    ? Effect.void
+    : Effect.promise(() => {
+        hold.arrived.resolve(undefined);
+        return hold.released.promise;
+      });
+
+export const fakeOwnerBrowser = {
+  starts: 0,
+  running: 0,
+  mostRunning: 0,
+  hourCostUsd: 0,
+  dropsAt: undefined as BrowserStep["_tag"] | undefined,
+  holdNextStart: () => {
+    const { hold, ...held } = newHold();
+    heldStarts.push(hold);
+    return held;
+  },
+  holdNext: (step: BrowserStep["_tag"]) => {
+    const { hold, ...held } = newHold();
+    heldSteps.set(step, hold);
+    return held;
+  },
+  reset: () => {
+    Object.assign(fakeOwnerBrowser, {
+      starts: 0,
+      running: 0,
+      mostRunning: 0,
+      hourCostUsd: 0,
+      dropsAt: undefined,
+    });
+    heldStarts.length = 0;
+    heldSteps.clear();
+  },
+};
+
+const machineRuns = Effect.acquireRelease(
+  Effect.sync(() => {
+    fakeOwnerBrowser.starts += 1;
+    fakeOwnerBrowser.running += 1;
+    fakeOwnerBrowser.mostRunning = Math.max(
+      fakeOwnerBrowser.mostRunning,
+      fakeOwnerBrowser.running
+    );
+  }),
+  () =>
+    Effect.sync(() => {
+      fakeOwnerBrowser.running -= 1;
+    })
+);
+
+const stepArrives = (step: BrowserStep["_tag"]) =>
+  Effect.suspend(() => {
+    const hold = heldSteps.get(step);
+    heldSteps.delete(step);
+    return fakeOwnerBrowser.dropsAt === step
+      ? Effect.fail(
+          new BrowserFailed({
+            reason: "connection_dropped",
+            detail: "the fake browser dropped",
+          })
+        )
+      : passing(hold);
+  });
+
+export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
+  Layer.effect(
+    BrowserEngine,
+    Effect.map(BrowserEngine, (engine) => ({
+      excludedSites: engine.excludedSites,
+      facts: {
+        ...engine.facts,
+        get hourCostUsd() {
+          return fakeOwnerBrowser.hourCostUsd;
+        },
+      },
+      open: Effect.fnUntraced(function* open(
+        ...request: Parameters<typeof engine.open>
+      ) {
+        yield* machineRuns;
+        const session = yield* engine.open(...request);
+        yield* passing(heldStarts.shift());
+        return {
+          look: session.look,
+          run: (step: BrowserStep) =>
+            Effect.andThen(stepArrives(step._tag), session.run(step)),
+        };
+      }),
+    }))
+  ).pipe(Layer.provide(fakeBrowserEngine(shippedSites)));

@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { Files } from "../src/file/files.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
@@ -143,7 +144,7 @@ describe("a Forget of a File", () => {
     );
     expect(JSON.parse(tombstone?.record ?? "{}")).toMatchObject({
       fileIds: [fileId],
-      openSteps: ["delete the stored files"],
+      openSteps: ["delete the stored files", ownerComputerStepName],
     });
     expect(await storedObjectsOf(ownerId)).toHaveLength(1);
 

@@ -1,4 +1,4 @@
-import { Effect, Layer } from "effect";
+import { Clock, Effect, Layer } from "effect";
 
 import { BrowserEngine } from "../../src/browser/browser-engine.ts";
 import type { BrowserSession } from "../../src/browser/browser-engine.ts";
@@ -412,6 +412,16 @@ export const fakeBrowserEngine = (shippedSites: ExcludedSites = []) => {
       failureReasons: browserFailureReasons,
     },
     excludedSites,
-    open: () => Effect.sync(() => fakeSession(excludedSites)),
+    open: (_visitor, recordMachineTime) =>
+      Effect.acquireRelease(
+        Effect.map(Clock.currentTimeMillis, (startedAt) => ({
+          startedAt,
+          session: fakeSession(excludedSites),
+        })),
+        ({ startedAt }) =>
+          Effect.flatMap(Clock.currentTimeMillis, (endedAt) =>
+            recordMachineTime(endedAt - startedAt)
+          )
+      ).pipe(Effect.map(({ session }) => session)),
   });
 };

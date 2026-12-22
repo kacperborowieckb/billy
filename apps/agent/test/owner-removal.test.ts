@@ -29,6 +29,7 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
+import { runningMachineOf } from "./fake-machine.ts";
 import { fakeTelegram, holdModel, resetFakes, scriptModel } from "./fakes.ts";
 import { keptPhoto } from "./kept-files.ts";
 import {
@@ -402,6 +403,8 @@ describe("The deletion after 30 days", () => {
       const otherHubKeys = await hubKeysOf(other.ownerId);
       const otherObjects = await objectKeysOf(other.ownerId);
       const otherTables = await directoryTablesHolding(other.ownerId);
+      const machine = runningMachineOf(friend.ownerId);
+      const otherMachine = runningMachineOf(other.ownerId);
       const { deleteAt } = await remove(friend.inviteId);
 
       await runDeletionAt(Date.parse(deleteAt) - 1000);
@@ -421,7 +424,9 @@ describe("The deletion after 30 days", () => {
         await agentStorageOf("an-agent-that-never-ran")
       );
       expect(await listedInvite(friend.inviteId)).toBeUndefined();
+      expect(machine.running).toBe(false);
 
+      expect(otherMachine.running).toBe(true);
       expect(await rowsOf(other.ownerId, "SELECT * FROM notes")).toEqual(
         otherNotes
       );
@@ -456,6 +461,28 @@ describe("The deletion after 30 days", () => {
 
       expect(await directoryTablesHolding(friend.ownerId)).toEqual([]);
       expect(await objectKeysOf(friend.ownerId)).toEqual([]);
+    },
+    slowTest
+  );
+
+  it(
+    "stays open while the Owner Computer does not stop, and destroys it at the next try",
+    async () => {
+      const friend = await friendWithData();
+      const machine = runningMachineOf(friend.ownerId);
+      machine.stops = false;
+      await remove(friend.inviteId);
+
+      await runDeletionAfterPeriod();
+      expect(await listedInvite(friend.inviteId)).toMatchObject({
+        state: "removed",
+        removal: { failedAttempts: 1, lastFailedStep: "personal_agent" },
+      });
+
+      machine.stops = true;
+      await runDeletionAfterPeriod();
+      expect(machine.running).toBe(false);
+      expect(await listedInvite(friend.inviteId)).toBeUndefined();
     },
     slowTest
   );

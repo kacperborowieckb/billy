@@ -42,12 +42,13 @@ export const bindingEntries: readonly StorageEntry[] = [
   }),
   bindingEntry("OWNER_COMPUTER", {
     scope: perOwnerObject,
-    content: noOwnerContent(
-      "The Durable Object class of the Owner Computer. It stores no row and no key. The disk of its machine holds the browser profile of the running session, and code destroys the machine at the end of each session"
-    ),
-    forget: keepBecause(
-      "Nothing stays after a session: code destroys the machine with its disk, and a machine that code lost stops by itself after 60 seconds"
-    ),
+    content: ownerContent("browser profile of the running session"),
+    forget: {
+      treatment: "delete",
+      findBy: [],
+      reason:
+        "The Durable Object stores no row and no key. Code destroys the machine with its disk at the end of each session, at each Forget, and at the end of the account",
+    },
     export: exportNone("Nothing stays after a session"),
   }),
   bindingEntry("DIRECTORY", {

@@ -131,6 +131,7 @@ export class PersonalAgent extends Agent<Env> {
         traceRetentionRetryNotBefore: () => this.traceRetentionRetryNotBefore,
         mcpCatalog: () => this.mcpCatalog,
         forgetSteps: () => this.forgetSteps,
+        destroyComputer: () => this.destroyComputer(),
         fileBucket: () => this.fileBucket,
         scriptSandbox: () => this.scriptSandbox,
         jobWorkflows: () => this.jobWorkflows,
@@ -216,10 +217,15 @@ export class PersonalAgent extends Agent<Env> {
       access: this.access,
       connections: () => this.getConnections(),
       backgroundJobs: () => this.backgroundJobs(),
+      destroyComputer: () => this.destroyComputer(),
       startAgain: () => this.rearmSchedules().then(() => this.queueTurn()),
       storage: this.ctx.storage,
       abort: (reason) => this.ctx.abort(reason),
     });
+  }
+
+  private async destroyComputer(): Promise<void> {
+    await this.env.OWNER_COMPUTER.getByName(this.ownerId).destroyMachine();
   }
 
   private async rearmSchedules(): Promise<void> {

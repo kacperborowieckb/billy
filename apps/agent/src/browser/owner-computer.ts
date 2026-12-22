@@ -14,6 +14,7 @@ import { BrowserTab } from "./browser-tab.ts";
 import { CdpConnection } from "./cdp-connection.ts";
 import { devtoolsSocketOf } from "./devtools-socket.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
+import { SessionEnd } from "./session-end.ts";
 
 const machineQueue = "machine";
 const imageName = "chrome";
@@ -30,7 +31,26 @@ export interface ComputerVisit extends BrowserVisitor {
   readonly excludedSites: ExcludedSites;
 }
 
-export type UseBrowser = (session: BrowserSessionRpc) => Promise<void>;
+export interface BrowserUser {
+  readonly untilClosed: () => Promise<void>;
+  readonly machineStarts: () => Promise<void>;
+  readonly use: (session: BrowserSessionRpc) => Promise<void>;
+}
+
+interface MachineSession {
+  readonly container: Container;
+  readonly visit: ComputerVisit;
+  readonly user: BrowserUser;
+  readonly session: SessionEnd;
+}
+
+const endWithItsUser = async (user: BrowserUser, session: SessionEnd) => {
+  try {
+    await user.untilClosed();
+  } finally {
+    session.end();
+  }
+};
 
 const debuggerPathOf = async (port: Fetcher) => {
   const response = await port.fetch("http://localhost/json/version", {
@@ -73,27 +93,71 @@ export class OwnerComputer extends DurableObject<unknown> {
 
   private readonly queue = new KeyedQueue();
 
+  private readonly sessions = new Set<SessionEnd>();
+
   protected machine(): Container | undefined {
     return this.ctx.container;
   }
 
-  useBrowser(
+  async useBrowser(
     visit: ComputerVisit,
-    use: UseBrowser
+    user: BrowserUser
   ): Promise<BrowserAnswer<null>> {
-    return this.queue.run(machineQueue, () =>
-      browserAnswerOf(async () => {
-        const container = this.configuredMachine();
-        await stopMachine(container);
-        try {
-          await startMachine(container, visit);
-          await this.withConnection(container, visit.excludedSites, use);
-        } finally {
-          await stopMachine(container);
-        }
+    const session = new SessionEnd();
+    this.sessions.add(session);
+    this.ctx.waitUntil(endWithItsUser(user, session).catch(() => null));
+    try {
+      return await browserAnswerOf(async () => {
+        await this.inTurn(session, () => this.runMachine(visit, user, session));
         return null;
-      }, "engine_unavailable")
-    );
+      }, "engine_unavailable");
+    } finally {
+      this.sessions.delete(session);
+    }
+  }
+
+  async destroyMachine(): Promise<void> {
+    for (const session of this.sessions) {
+      session.end();
+    }
+    await this.queue.run(machineQueue, async () => {
+      const container = this.machine();
+      if (container !== undefined) {
+        await stopMachine(container);
+      }
+    });
+  }
+
+  private async inTurn(session: SessionEnd, work: () => Promise<void>) {
+    let isWaiting = true;
+    const turn = this.queue.run(machineQueue, async () => {
+      isWaiting = false;
+      session.throwIfEnded();
+      await work();
+    });
+    await Promise.race([
+      turn,
+      session.promise.then(() => (isWaiting ? undefined : turn)),
+    ]);
+  }
+
+  private async runMachine(
+    visit: ComputerVisit,
+    user: BrowserUser,
+    session: SessionEnd
+  ) {
+    const container = this.configuredMachine();
+    await stopMachine(container);
+    try {
+      await user.machineStarts();
+      await startMachine(container, visit);
+      await Promise.race([
+        this.withConnection({ container, visit, user, session }),
+        session.promise,
+      ]);
+    } finally {
+      await stopMachine(container);
+    }
   }
 
   private configuredMachine() {
@@ -107,13 +171,15 @@ export class OwnerComputer extends DurableObject<unknown> {
     return container;
   }
 
-  private async withConnection(
-    container: Container,
-    excludedSites: ExcludedSites,
-    use: UseBrowser
-  ) {
+  private async withConnection({
+    container,
+    visit: { excludedSites },
+    user,
+    session,
+  }: MachineSession) {
     const port = container.getTcpPort(devtoolsPort);
-    const path = await this.waitForDebuggerPath(port);
+    const path = await this.waitForDebuggerPath(port, session);
+    session.throwIfEnded();
     const connection = new CdpConnection(
       devtoolsSocketOf(
         await port.fetch(`http://localhost${path}`, {
@@ -122,17 +188,21 @@ export class OwnerComputer extends DurableObject<unknown> {
       )
     );
     try {
-      await use(
-        new BrowserTabSession(await BrowserTab.open(connection, excludedSites))
-      );
+      session.throwIfEnded();
+      const tab = await BrowserTab.open(connection, excludedSites);
+      await Promise.race([
+        user.use(new BrowserTabSession(tab)),
+        session.promise,
+      ]);
     } finally {
       connection.close();
     }
   }
 
-  private async waitForDebuggerPath(port: Fetcher) {
+  private async waitForDebuggerPath(port: Fetcher, session: SessionEnd) {
     const deadline = Date.now() + this.startTimeoutMillis;
     while (Date.now() < deadline) {
+      session.throwIfEnded();
       try {
         // oxlint-disable-next-line no-await-in-loop
         return await debuggerPathOf(port);

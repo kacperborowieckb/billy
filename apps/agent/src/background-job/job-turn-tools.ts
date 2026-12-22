@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
@@ -76,6 +76,7 @@ export const FinishJobInput = Schema.Struct({
 export type JobTurnToolServices = OwnerMessageToolServices & {
   readonly modelGateway: BrowserTaskToolServices["modelGateway"];
   readonly browserEngine: BrowserTaskToolServices["browserEngine"];
+  readonly browserTaskQueue: BrowserTaskToolServices["browserTaskQueue"];
   readonly extractor: FileExtractor["Service"];
   readonly recordExtractUsage: (
     eventId: string,
@@ -90,6 +91,7 @@ export interface JobTurnScope {
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
   readonly trustLevel: () => TrustLevel;
+  readonly isJobRunning: Effect.Effect<boolean>;
 }
 
 const ownerTimeZoneOf = ({
@@ -100,6 +102,9 @@ const ownerTimeZoneOf = ({
     Effect.provideService(OwnerPreferences, preferences),
     Effect.orDie
   );
+
+const costLimitIsReached = ({ scriptRuns, behavior }: JobTurnToolServices) =>
+  Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
 
 const recallToolsOf = (
   services: JobTurnToolServices,
@@ -134,9 +139,7 @@ const fileWorkToolsOf = (
     {
       files: services.files,
       extractor: services.extractor,
-      reachedCostLimit: services.scriptRuns
-        .reachedCostLimitOf(services.behavior)
-        .pipe(Effect.map((reached) => reached._tag === "Some")),
+      reachedCostLimit: costLimitIsReached(services),
       recordExtractUsage: services.recordExtractUsage,
       progress: services.progress,
       redactor: services.redactor,
@@ -166,7 +169,11 @@ const outsideReadToolsOf = (
     [searchWebToolName]: searchWebTool(services, eventId),
     [readPageToolName]: readPageTool(services, eventId, "Deny"),
     [runBrowserTaskToolName]: browserTaskTool(
-      { ...services, ownerTimeZone: ownerTimeZoneOf(services) },
+      {
+        ...services,
+        ownerTimeZone: ownerTimeZoneOf(services),
+        reachedCostLimit: costLimitIsReached(services),
+      },
       scope
     ),
     [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),
