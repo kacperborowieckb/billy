@@ -101,9 +101,10 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - `create_event` has `send` when it has attendees. `update_event` has `send` when it adds or removes attendees.
   - `create_event` and `update_event` have `permissionChange` when they set `visibility` or `guestPermissions` (`WhenAnySet`).
   - A move or an edit of the Owner's own event follows the annotations, also when Google emails the guests about it.
-- **Gmail** (`gmail`, `https://gmailmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`, no poll rhythm, so no Trigger watches it). It has its own Connection and sign-in next to Google Calendar, and the data notice for `mail`.
+- **Gmail** (`gmail`, `https://gmailmcp.googleapis.com/mcp/v1`, `PreRegisteredClient`, poll rhythm 1800 seconds). It has its own Connection and sign-in next to Google Calendar, and the data notice for `mail`.
   - It asks for `gmail.modify`, the smallest Gmail scope that covers read, search, drafts, send, labels, and trash, and for `openid` and `email`, which give the address for the account label. It asks for no settings scope. It sends `access_type=offline` and `prompt=consent`.
   - The definitions come from the list that the server gives with no sign-in, read on 2026-12-21: 30 tools.
+  - A note on `search_threads` tells the model how to watch the mail of one person ([Triggers](triggers.md#a-watch-on-mail)).
   - Seven reads have a pin and the class `read`: `search_threads`, `get_thread`, `get_message`, `list_labels`, `list_filters`, `list_drafts`, and `get_draft`.
   - `send_message`, `reply`, and `forward` have a pin, `send`, an Outcome declaration (the `id` of the result), the confirm answer `ALLOW_ONCE`, and a [mail card](#the-card-of-a-mail).
   - `create_draft` and `update_draft` have a pin, an Outcome declaration (the `id` of the result), and a [private addition](#private-additions). So "save a draft to Ana that says yes" saves a draft with no tap.

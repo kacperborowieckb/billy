@@ -26,6 +26,7 @@ import { createRunsWithUndo } from "./flow-create-undoable.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
 import { gmailChangesFlow } from "./flow-gmail-changes.ts";
+import { gmailWatchFlow } from "./flow-gmail-watch.ts";
 import { gmailFlow } from "./flow-gmail.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
@@ -396,5 +397,8 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     gmailOnlyRun,
     signInRunOf(gmailOnlyRun, buttonUrl, gmailOnlyTelegramUserId)
   ).pipe(expectReviews(gmailOnlyRun, "the Gmail changes", []));
+  yield* gmailWatchFlow(gmailOnlyRun).pipe(
+    expectReviews(gmailOnlyRun, "the Gmail watch", [])
+  );
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

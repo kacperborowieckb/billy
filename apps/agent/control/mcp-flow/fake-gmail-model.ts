@@ -5,8 +5,11 @@ import {
   connectMcpServerToolName,
   disconnectMcpConnectionToolName,
 } from "../../src/mcp/mcp-tool-names.ts";
+import { triggerToolName } from "../../src/trigger/trigger-values.ts";
 import { fakeGmailChanges } from "./fake-gmail-changes.ts";
 import type { FakeGmailChange } from "./fake-gmail-changes.ts";
+import { fakeGmailAna } from "./fake-gmail-inbox.ts";
+import { fakeGmailWatchOf, fakeGmailWatchRequest } from "./fake-gmail-watch.ts";
 import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 export const fakeGmailConnectMessage = "connect my Gmail";
@@ -170,6 +173,10 @@ const answers: Readonly<
     toolResult === undefined
       ? gmailCall("send_message", fakeGmailMailToBen)
       : cardAnnouncement,
+  [fakeGmailWatchRequest]: (toolResult) =>
+    toolResult === undefined
+      ? toolCall(triggerToolName, fakeGmailWatchOf(fakeGmailAna))
+      : say("Tap Start to watch."),
   ...changeAnswers,
   [fakeGmailDraftRequest]: answerDraftRequest,
   [fakeGmailDisconnectMessage]: (toolResult) =>

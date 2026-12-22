@@ -43,7 +43,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 - **Record wake.** Database triggers on `notes`, `files`, `tracker_entries`, and a delete of `trackers` count a write for each `active` Trigger that watches that record. A replace of a Note and its undo count too, because the check then reads other Notes. A migration that rebuilds one of these tables must create the triggers again.
 - **When.** Code checks a record watch before the reply Turn of a Burst with a File, at the end of each Turn that the Personal Agent takes, and on its alarm, which is due at once while a check waits. One record check runs at a time.
-- **Poll.** A service watch is checked on the one alarm of the Personal Agent, after the due Schedules, one poll at a time. The rhythm is `pollSeconds` of the Reviewed Profile: Google Calendar 300 seconds (its MCP server allows 5,000 requests a day for the whole project), Notion 60 seconds. Code sets the next poll before it reads, so a failed or dead check waits one rhythm.
+- **Poll.** A service watch is checked on the one alarm of the Personal Agent, after the due Schedules, one poll at a time. The rhythm is `pollSeconds` of the Reviewed Profile: Google Calendar 300 seconds (its MCP server allows 5,000 requests a day for the whole project), Notion 60 seconds, Gmail 1800 seconds (one search costs 10 of the 5,000 requests a day, [the calculation](../../apps/agent/src/mcp/profiles/README.md#fields)). Code sets the next poll before it reads, so a failed or dead check waits one rhythm.
 - **Page poll.** A page watch is checked on the same alarm every hour. The model cannot change the rhythm. Code sets the next poll before it reads. A check reads only the frozen URL of the current version, which the Owner approved with the tap on [Start] or [Change], through the page read module, and gives the Script `api.readResult` with `text` (the Markdown, not cut) and `data: null`. A page over 500,000 characters is `result_too_large`.
 - **Approved read only.** A check sends the frozen call of the current version through the MCP Hub with the frozen Call Fingerprint and no new gate decision. It sends nothing when the Connection is not `ready`, the Connection got a new sign-in after the approval, the profile has no rhythm, the arguments no longer fit the tool, or the tool is no longer a `read`. The Hub sends nothing when the Call Fingerprint differs. There is no automatic re-pin.
 - **No model.** The stored Script runs on the Script runner by the stable id `trigger:<Trigger id>:<hash of the Script, limits, entrypoint, and compatibility date>` over a Snapshot of the declared sources, or over `api.readResult` (`text`, and `data`: the structured result or the parsed JSON, else `null`) for a service. A result over 500,000 characters, an error result, and a Server Question are failed checks.
@@ -51,6 +51,13 @@ This doc holds only the rules that are true in code. They come from a watch over
 - **Usage.** One `trigger_check` Usage row for each Trigger and local day, at `scriptRunCostUsd`. For a page watch, code adds the Browser Run time of each check of that day to the row, at `browserRunHourCostUsd`. A reached Owner Cost Limit does not stop checks. A dry run read of a page writes one `page_read` row, as `read_page` does.
 - **Journal.** A poll writes one `McpToolCalled` Journal Entry only when it fires or fails. A page check writes one `PageRead` Journal Entry (the host, the status, and the character count) only when it fires or fails. A dry run read of a page writes one each time.
 - **Failure.** A failed check never fires and changes no stored Fire key ([Failure](#failure)).
+
+## A watch on mail
+
+- A Gmail watch follows the rules of each service watch. Code has no rule for mail.
+- **The search and the Script.** The model note of `search_threads` gives the form. The search has the sender, 50 threads, and a fixed start day, two days before the setup. The Script takes each message of that sender from the day before the setup on, and the Fire key is the message id. So a mail stays a match when the Owner reads or archives it, and it is told once.
+- **Why the Script checks the sender and the date.** Gmail gives whole threads, so a new mail brings the older mails and the mails of other people in its thread.
+- **A reached request limit.** The one-day line of [Failure](#failure) comes only when the limit stays reached for 24 hours. Google starts it again each day, so a shorter stop is silent. Google documents an HTTP 429 for its limits for each minute, and no answer for the daily limit. An HTTP error fails the check as `failed`, and a tool error as `service_error`. Both try again at the next poll. A mail that came in that time fires at the first good poll.
 
 ## Failure
 
@@ -114,6 +121,9 @@ This doc holds only the rules that are true in code. They come from a watch over
 - A watch that fired more than 200 times can be forgotten only alone, one watch in a plan.
 - A frozen read cannot move its time window.
 - A read gives one result. A service that pages its result shows only the first page, so an item that moves off the page and back fires again.
+- A Gmail search shows at most 20 threads, or 50 when the call asks for them, and at most 5 mails of each thread. A watched mail outside them is not seen. Google does not document which 5 mails it shows. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) checks it on a real mailbox.
+- A mail that goes to the Trash and comes back fires again.
+- The request limit of Gmail is for all Owners of the Instance. When it is reached, all mail work stops until midnight Pacific Time.
 - A service that answers an error as a normal result looks like no match. The stored keys then leave, and the next good answer can fire again. The tool description asks the Script to throw on an unexpected shape.
 - A Reconnect to the same account also pauses the watch until a tap.
 - A Connection that got no sign-in since [#805](https://github.com/kacperborowieckb/billy/issues/805) has no `sign_in_id`. Its watches go on, and its next sign-in pauses them.
