@@ -16,6 +16,7 @@ import {
   fakeCalendarBatchMessage,
   fakeCalendarCreatePrefix,
   fakeCalendarDeletePrefix,
+  fakeCalendarReadAnswer,
   fakeCalendarReadPrefix,
 } from "./fake-calendar-model.ts";
 import {
@@ -70,19 +71,16 @@ export const rejectedCreate = Effect.fnUntraced(function* rejectedCreate(
   yield* owner.reject(approval, "Reject of the calendar create");
 });
 
-const approvedCalendarRead = Effect.fnUntraced(function* approvedCalendarRead(
-  run: FlowRun
-) {
-  const { owner } = run;
-  const approval = yield* approvalRequestOf(
-    run,
-    `${fakeCalendarReadPrefix}${planning}`,
-    calendarCatalogEntry.displayName
-  );
-  yield* owner.press(approval, "Approve");
-  yield* owner.nextEdit("Approve of the calendar read");
-  yield* owner.nextMessage("answer after the calendar read");
-});
+const calendarReadWithNoTap = Effect.fnUntraced(
+  function* calendarReadWithNoTap({ owner }: FlowRun) {
+    yield* owner.say(`${fakeCalendarReadPrefix}${planning}`);
+    yield* expectText(
+      "calendar read",
+      yield* owner.nextMessage("answer after the calendar read"),
+      fakeCalendarReadAnswer
+    );
+  }
+);
 
 const expectCalendarCalls = Effect.fnUntraced(function* expectCalendarCalls(
   run: FlowRun,
@@ -107,24 +105,24 @@ const expectCalendarCalls = Effect.fnUntraced(function* expectCalendarCalls(
 export const calendarLinesNameTheEvent = Effect.fnUntraced(
   function* calendarLinesNameTheEvent(run: FlowRun) {
     const { displayName } = calendarCatalogEntry;
-    const lineOf = (eventId: string) =>
-      `${displayName}: delete "${eventId}" on "${fakeCalendarTeamId}"`;
-    const unreadLineOf = (eventId: string) =>
-      `${lineOf(eventId)} (code could not read the event name)`;
-
-    yield* rejectedDelete(run, planning, unreadLineOf(planning));
-    yield* expectCalendarCalls(run, []);
-    yield* Console.log(
-      "The Conversation holds Notion text and no calendar text, so code read nothing."
-    );
-
-    yield* approvedCalendarRead(run);
     yield* rejectedDelete(
       run,
       planning,
       `${displayName}: delete "Team planning, Fri 4 Dec" on "${fakeCalendarTeamId}" (name and time from ${displayName})`
     );
-    yield* rejectedDelete(run, unknownEventId, unreadLineOf(unknownEventId));
+    yield* expectCalendarCalls(run, [planning]);
+    yield* Console.log(
+      "The Conversation holds Notion text and no calendar text. Code read the event name from the calendar, a second own account."
+    );
+
+    yield* calendarReadWithNoTap(run);
+    yield* expectCalendarCalls(run, [planning, planning]);
+    yield* Console.log("The calendar read ran with no tap.");
+    yield* rejectedDelete(
+      run,
+      unknownEventId,
+      `${displayName}: delete "${unknownEventId}" on "${fakeCalendarTeamId}" (code could not read the event name)`
+    );
     yield* expectCalendarCalls(run, [planning, planning, unknownEventId]);
     yield* rejectedCreate(
       run,

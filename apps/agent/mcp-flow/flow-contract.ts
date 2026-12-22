@@ -18,6 +18,15 @@ export const FlowObservationSchema = Schema.Struct({
   serverCalls: Schema.Array(
     Schema.Struct({ tool: Schema.String, arguments: Schema.Unknown })
   ),
+  gmailWrites: Schema.Array(
+    Schema.Struct({
+      tool: Schema.String,
+      arguments: Schema.Unknown,
+      outcome: Schema.String,
+    })
+  ),
+  gmailSent: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
+  gmailLabels: Schema.Record(Schema.String, Schema.Array(Schema.String)),
 });
 
 export type FlowObservation = typeof FlowObservationSchema.Type;

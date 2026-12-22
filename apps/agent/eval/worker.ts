@@ -1,5 +1,6 @@
 import { Data, Effect, Schema } from "effect";
 
+import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { edge } from "../src/edge/edge.ts";
@@ -14,7 +15,7 @@ import {
   ReviewEvalRequestSchema,
   SeedRequestSchema,
 } from "./eval-contract.ts";
-import type { SeedNotionPage } from "./eval-contract.ts";
+import type { SeedRequest } from "./eval-contract.ts";
 import { jobInstancesLeft } from "./eval-job-instances.ts";
 import { judgeExchanges } from "./eval-judge.ts";
 import type { EvalMcpHub } from "./eval-mcp-hub.ts";
@@ -33,35 +34,54 @@ const readBody = <Body>(
     Effect.flatMap(Schema.decodeUnknownEffect(schema))
   );
 
-class NotionNotConnected extends Data.TaggedError("NotionNotConnected")<{
+class EvalConnectionNotAdded extends Data.TaggedError(
+  "EvalConnectionNotAdded"
+)<{
+  readonly catalogId: string;
   readonly outcome: string;
 }> {
   override get message() {
-    return `The Eval Notion Connection was not added: ${this.outcome}`;
+    return `The Eval Connection ${this.catalogId} was not added: ${this.outcome}`;
   }
 }
 
-const connectEvalNotion = (
-  env: Env,
-  ownerId: string,
-  pages: readonly SeedNotionPage[]
-) =>
-  Effect.tryPromise(async () => {
-    const hub = (
-      env.MCP_HUB as unknown as DurableObjectNamespace<EvalMcpHub>
-    ).getByName(ownerId);
-    await hub.useNotionPages(pages);
-    return hub.addConnection(
-      notionCatalogEntry.catalogId,
+const evalMcpHubFor = (env: Env, ownerId: string) =>
+  (env.MCP_HUB as unknown as DurableObjectNamespace<EvalMcpHub>).getByName(
+    ownerId
+  );
+
+const addEvalConnection = (env: Env, ownerId: string, catalogId: string) =>
+  Effect.tryPromise(() =>
+    evalMcpHubFor(env, ownerId).addConnection(
+      catalogId,
       defaultBehaviorConfig.mcpConnectTimeoutMillis
-    );
-  }).pipe(
+    )
+  ).pipe(
     Effect.flatMap(({ outcome }) =>
       outcome === "added"
         ? Effect.void
-        : Effect.fail(new NotionNotConnected({ outcome }))
+        : Effect.fail(new EvalConnectionNotAdded({ catalogId, outcome }))
     )
   );
+
+const connectSeededServices = Effect.fnUntraced(function* connectSeededServices(
+  env: Env,
+  { ownerId, notionPages, gmailThreads }: SeedRequest
+) {
+  const hub = evalMcpHubFor(env, ownerId);
+  if (notionPages !== undefined) {
+    yield* Effect.tryPromise(async () => {
+      await hub.useNotionPages(notionPages);
+    });
+    yield* addEvalConnection(env, ownerId, notionCatalogEntry.catalogId);
+  }
+  if (gmailThreads !== undefined) {
+    yield* Effect.tryPromise(async () => {
+      await hub.useGmailThreads(gmailThreads);
+    });
+    yield* addEvalConnection(env, ownerId, gmailCatalogEntry.catalogId);
+  }
+});
 
 const evalHandlers: Record<
   string,
@@ -69,11 +89,7 @@ const evalHandlers: Record<
 > = {
   [evalRoutes.seed]: (request, env) =>
     readBody(request, SeedRequestSchema).pipe(
-      Effect.tap(({ ownerId, notionPages }) =>
-        notionPages === undefined
-          ? Effect.void
-          : connectEvalNotion(env, ownerId, notionPages)
-      ),
+      Effect.tap((seed) => connectSeededServices(env, seed)),
       Effect.flatMap((seed) =>
         Effect.promise(async () => {
           const agent = await evalPersonalAgentFor(

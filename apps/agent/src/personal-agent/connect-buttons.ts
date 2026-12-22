@@ -1,8 +1,11 @@
 import { OwnerProofEdgePathSchema } from "@repo/contracts/owner-proof";
 import { Effect } from "effect";
 
+import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import { Channel } from "../channels/channel.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
+import type { McpCatalogEntry } from "../mcp/mcp-catalog.ts";
+import { connectDataNoticeOf } from "../mcp/mcp-connect-notice.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import { destinationOf } from "./delivery-send.ts";
@@ -31,6 +34,22 @@ export const requestReconnectButtons = Effect.fnUntraced(
   }
 );
 
+const ownerGotDataNotice = Effect.fnUntraced(function* ownerGotDataNotice(
+  entry: McpCatalogEntry,
+  conversationId: string
+) {
+  const text = connectDataNoticeOf(
+    entry,
+    defaultBehaviorConfig.traceRetentionDays
+  );
+  if (text === undefined) {
+    return true;
+  }
+  const channel = yield* Channel;
+  const told = yield* channel.send({ conversationId, text });
+  return told._tag === "Confirmed";
+});
+
 export const sendConnectButtons = Effect.fnUntraced(
   function* sendConnectButtons(
     event: InboxEvent,
@@ -52,15 +71,27 @@ export const sendConnectButtons = Effect.fnUntraced(
     if (destination === undefined) {
       return;
     }
+    const sendFailure = channel.send({
+      conversationId: destination.conversationId,
+      text: connectButtonFailedText,
+    });
     for (const catalogId of requested) {
-      const name = mcpEntryOf(connections.catalog, catalogId)?.displayName;
-      if (name === undefined) {
+      const entry = mcpEntryOf(connections.catalog, catalogId);
+      if (entry === undefined) {
         continue;
       }
+      const name = entry.displayName;
       const verb =
         (yield* connections.stateOf(catalogId)) === "needs_sign_in"
           ? "Reconnect"
           : "Connect";
+      if (
+        verb === "Connect" &&
+        !(yield* ownerGotDataNotice(entry, destination.conversationId))
+      ) {
+        yield* sendFailure;
+        continue;
+      }
       const sent = yield* channel.sendOwnerProofLink({
         conversationId: destination.conversationId,
         text: `${verb} ${name}`,
@@ -68,10 +99,7 @@ export const sendConnectButtons = Effect.fnUntraced(
         edgePath: connectEdgePath(catalogId, hub.routingId),
       });
       if (sent._tag === "Failed") {
-        yield* channel.send({
-          conversationId: destination.conversationId,
-          text: connectButtonFailedText,
-        });
+        yield* sendFailure;
       }
     }
   }

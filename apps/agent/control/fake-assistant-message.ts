@@ -107,6 +107,10 @@ import {
   isFakeCalendarMessage,
 } from "./mcp-flow/fake-calendar-model.ts";
 import {
+  fakeGmailMessage,
+  isFakeGmailMessage,
+} from "./mcp-flow/fake-gmail-model.ts";
+import {
   fakeNotionAnswerMessage,
   fakeNotionMessage,
   isFakeNotionAnswer,
@@ -148,6 +152,9 @@ const fakeScheduledTaskTurnMessage = (
     return toolResult === undefined
       ? fakeCalendarMessage(prompt, toolResult, systemText)
       : fakeScheduledTaskMessage(prompt);
+  }
+  if (isFakeGmailMessage(prompt)) {
+    return fakeGmailMessage(prompt, toolResult);
   }
   return prompt.startsWith(fakeWebSearchPrefix)
     ? fakeWebSearchMessage(prompt, toolResult)
@@ -324,6 +331,9 @@ const fakeConversationMessage = (
   }
   if (isFakeCalendarMessage(request)) {
     return fakeCalendarMessage(request, toolResult, systemText);
+  }
+  if (isFakeGmailMessage(request)) {
+    return fakeGmailMessage(request, toolResult);
   }
   if (isFakeConnectMessage(request)) {
     return fakeConnectMessage(request, toolResult);

@@ -41,6 +41,7 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
   trust: {
     trustLevel: row.trustLevel,
     sourceConnections: decodeConnections(row.sourceConnections),
+    ownAccountsRead: decodeConnections(row.ownAccountsRead),
     gotUntrustedFileText: row.gotUntrustedFileText,
   },
   notepad: row.notepad,

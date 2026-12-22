@@ -222,6 +222,9 @@ export const withLineSelection = (
     ? { ...approval, lineSelection }
     : approval;
 
+export const showsCodeCard = (approval: PendingApproval) =>
+  isChoiceProposal(approval) && approval.proposal.cardText !== undefined;
+
 export const toolNamesOf = (approval: PendingApproval) =>
   holdsStoredActions(approval)
     ? toolNamesOfOffer(approval.proposal)
@@ -248,6 +251,7 @@ export interface ApprovedToolCall {
   readonly frozenInput: unknown;
   readonly expectedFingerprint: string | undefined;
   readonly targetFingerprint: string | undefined;
+  readonly contentFingerprint: string | undefined;
   readonly ownerSummary: string | undefined;
 }
 
@@ -264,6 +268,7 @@ export const approvedCallsOf = (
         frozenInput,
         expectedFingerprint: approval.expectedFingerprint ?? undefined,
         targetFingerprint: approval.targetFingerprint ?? undefined,
+        contentFingerprint: undefined,
         ownerSummary: approval.ownerSummary ?? undefined,
       },
     ];
@@ -276,6 +281,7 @@ export const approvedCallsOf = (
     frozenInput: action.frozenInput,
     expectedFingerprint: action.expectedFingerprint,
     targetFingerprint: action.targetFingerprint,
+    contentFingerprint: action.contentFingerprint,
     ownerSummary: action.ownerSummary,
   }));
   return calls.filter(({ actionIndex }) => runsAction(approval, actionIndex));

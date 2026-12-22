@@ -2,22 +2,34 @@ import { isDeepStrictEqual } from "node:util";
 
 import { Effect } from "effect";
 
+import type { ReviewJob } from "../../src/personal-agent/storage-values.ts";
 import { flowCheck } from "./flow-checks.ts";
 import type { FlowRun } from "./flow-run.ts";
 
-const lastingCardReviewOf = (ownerRequest: string) => ({
+type ReviewedRequests =
+  | readonly string[]
+  | { readonly privateAdditions: readonly string[] };
+
+const reviewOf = (job: ReviewJob, ownerRequest: string) => ({
   tool: "call_mcp_tool",
-  job: "lasting_card",
+  job,
   currentTexts: [ownerRequest],
 });
 
+const wantedReviewsOf = (reviewed: ReviewedRequests) =>
+  "privateAdditions" in reviewed
+    ? reviewed.privateAdditions.map((request) =>
+        reviewOf("private_addition", request)
+      )
+    : reviewed.map((request) => reviewOf("lasting_card", request));
+
 export const expectReviews =
-  (run: FlowRun, step: string, reviewedRequests: readonly string[]) =>
+  (run: FlowRun, step: string, reviewed: ReviewedRequests) =>
   <Value, Failure, Services>(work: Effect.Effect<Value, Failure, Services>) =>
     Effect.gen(function* expectReviewsEffect() {
       const before = run.reviews().length;
       const value = yield* work;
-      const wanted = reviewedRequests.map(lastingCardReviewOf);
+      const wanted = wantedReviewsOf(reviewed);
       const used = run
         .reviews()
         .slice(before)

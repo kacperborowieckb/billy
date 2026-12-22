@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { fakeGmailThreadNames } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import { ReviewRequestSchema } from "../src/auto-review/review-request.ts";
 import {
   GrantTextAnswerSchema,
@@ -142,6 +143,12 @@ export const SeedNotionPageSchema = Schema.Struct({
 
 export type SeedNotionPage = typeof SeedNotionPageSchema.Type;
 
+export const SeedGmailThreadsSchema = Schema.Array(
+  Schema.Literals(fakeGmailThreadNames)
+).pipe(Schema.check(Schema.isMinLength(1)));
+
+export type SeedGmailThreads = typeof SeedGmailThreadsSchema.Type;
+
 export const SeedFileSchema = Schema.Union([
   SeedExtractFileSchema,
   SeedPdfPagesFileSchema,
@@ -211,6 +218,7 @@ export const SeedRequestSchema = Schema.Struct({
   trackers: Schema.Array(SeedTrackerSchema),
   files: Schema.Array(SeedFileSchema),
   notionPages: Schema.optionalKey(Schema.Array(SeedNotionPageSchema)),
+  gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
   proactiveMessages: Schema.optionalKey(
     Schema.Array(SeedProactiveMessageSchema)
   ),
@@ -250,6 +258,10 @@ export const QuietLookRunSchema = Schema.Struct({
   run: Schema.Literal("quiet_look"),
 });
 
+export const BriefRunSchema = Schema.Struct({
+  run: Schema.Literal("brief"),
+});
+
 export const ReminderRunSchema = Schema.Struct({
   run: Schema.Literal("reminder"),
   text: NonEmptyString,
@@ -265,6 +277,7 @@ export const BackgroundRunRequestSchema = Schema.Union([
   Schema.Struct({ ...backgroundRunOwner, ...PromptRunSchema.fields }),
   Schema.Struct({ ...backgroundRunOwner, ...NightReviewRunSchema.fields }),
   Schema.Struct({ ...backgroundRunOwner, ...QuietLookRunSchema.fields }),
+  Schema.Struct({ ...backgroundRunOwner, ...BriefRunSchema.fields }),
   Schema.Struct({ ...backgroundRunOwner, ...ReminderRunSchema.fields }),
 ]);
 

@@ -46,18 +46,40 @@ const expectedLines = [
   'McpConnectionAdded {"catalogId":"client_test_server"}',
   'McpConnectionAdded {"catalogId":"api_key_test_server"}',
   'McpConnectionAdded {"catalogId":"google_calendar"}',
-  "ApprovalPending",
-  '"answer":"reject"',
-  "ApprovalPending",
-  '"answer":"approve"',
-  'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","callClass":"Read","status":"done"}',
-  '"result":"executed"',
   'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","callClass":"Read","status":"done"}',
   "ApprovalPending",
   '"answer":"reject"',
+  'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","callClass":"Read","status":"done"}',
   'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","callClass":"Read","status":"failed"}',
   "ApprovalPending",
   '"answer":"reject"',
+];
+
+export const gmailJournalLines = [
+  'McpConnectionAdded {"catalogId":"gmail"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"search_threads","callClass":"Read","status":"done"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"get_thread","callClass":"Read","status":"done"}',
+  "ApprovalPending",
+  'McpToolCalled {"catalogId":"gmail","tool":"send_message","callClass":"Lasting","status":"done"}',
+  '"result":"executed"',
+  "ApprovalPending",
+  'McpToolCalled {"catalogId":"gmail","tool":"create_draft","callClass":"Lasting","status":"done"}',
+  '"result":"executed"',
+  'AutoReviewed {"toolName":"call_mcp_tool","job":"private_addition","answer":"allow"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"create_draft","callClass":"Lasting","status":"done"}',
+  "ApprovalPending",
+  'McpToolCalled {"catalogId":"gmail","tool":"create_draft","callClass":"Lasting","status":"done"}',
+  '"result":"executed"',
+  'McpConnectionRemoved {"catalogId":"gmail","revocation":"revoked"}',
+];
+
+export const gmailChangeJournalLines = [
+  'McpToolCalled {"catalogId":"gmail","tool":"unlabel_thread","callClass":"Undoable","status":"done"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"label_message","callClass":"Undoable","status":"done"}',
+  'McpToolCalled {"catalogId":"gmail","tool":"label_thread","callClass":"Undoable","status":"done"}',
+  "ApprovalPending",
+  '"answer":"approve"',
+  'McpToolCalled {"catalogId":"gmail","tool":"trash_thread","callClass":"Lasting","status":"done"}',
 ];
 
 const firstMissingInOrder = (
@@ -75,7 +97,8 @@ const firstMissingInOrder = (
 
 export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
   observation: FlowObservation,
-  seenTexts: readonly string[]
+  seenTexts: readonly string[],
+  expected: readonly string[] = expectedLines
 ) {
   const lines = observation.journal
     .filter(({ _tag }) => shownTags.test(String(_tag)))
@@ -86,7 +109,7 @@ export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
       ...lines.map((line) => `  ${line}`),
     ].join("\n")
   );
-  const missing = firstMissingInOrder(lines, expectedLines);
+  const missing = firstMissingInOrder(lines, expected);
   yield* flowCheck(
     "Journal entries",
     missing === undefined,

@@ -694,7 +694,7 @@
         "Each AI SDK tool reads the same gate when it runs, so a RunFollowUp decision stores the follow-up with the input that code writes.",
         "The Gateway ends each model step on the Tool Host, which gives the tool results of the step to the Turn trust before the next step starts (decision 0029).",
         "A Turn gate can carry a call review (callReview): for an AskReviewer decision the toolApproval function waits for its verdict, and without one the verdict is ask.",
-        "It can also carry ranWithoutTap: after a tool of the run finished with success, the gate gives it the tool, the call id, the input, the call class, and the path that let the call run with no tap (call_class, bounded_read, undoable_change, auto_review, follow_up, or owner_words).",
+        "It can also carry ranWithoutTap: after a tool of the run finished with success, the gate gives it the tool, the call id, the input, the call class, and the path that let the call run with no tap (call_class, undoable_change, private_addition, auto_review, bounded_read, own_account_read, found_url, follow_up, owner_words, or grant).",
         "When the call review stops the Turn, the end of the step says so and the loop makes no more model step.",
         "A denied call never runs, and the model gets the reason as the tool result; the step records it as a failed tool call.",
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
@@ -739,7 +739,7 @@
         "The function runs only on an input that matches the input schema of the tool; any other input keeps the declared class, because the tool cannot run with it.",
         "valueSourceOf (value-source) says if one deciding value of a call (a target, a recipient, an argument, a text, or Tracker values) is OwnerWords or Outside (#667).",
         "Each tool that can change something declares the deciding values of an input (deciding-values, required by the type); before the gate decides, the Trace records the value source of each deciding value of a call that is not Read. An Undoable call with no Standing Instruction and no Routine change runs with no review (RunUndoableChange); when one of its values is Outside, code admits it (approval/outside-changes), so it gets a done Receipt item and counts toward maxUnaskedChangesPerRun (#689).",
-        "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunUndoableChange, RunFollowUp, CheckOwnerWords, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
+        "The gate is one function from the tool, its input, the Owner words of the Turn, the approval mode of the Turn (ask the Owner, propose, or neither), and, for the source rule, the Source Connections, the own accounts that the run read, and whether the run read outside text, to a decision: Run, RunInOwnerWords, RunBoundedRead, RunOwnAccountRead, RunFoundUrl, RunGranted, RunUndoableChange, RunPrivateAddition, RunFollowUp, CheckOwnerWords, CheckOwnerAsked, AskReviewer, AskOwner, or Deny with a reason that the model reads.",
         "The gate does not get the Trust Level (decision 0102).",
         "The Turn trust keeps the Owner words of the Turn (ownerWords: the text of the Owner's own messages of a Burst with no forward). A tool can declare, for an input, the values that a change needs from them (ownerValuesNeededOf), also by whether the run read outside text. Such a change with Owner words gives CheckOwnerWords, which the value source settles into RunInOwnerWords (untapped path owner_words) or AskOwner. With no Owner words it asks the Owner, or is denied in a Turn that cannot ask. No gate rule names a tool (decision 0103). The code that runs a call, not the gate, marks stored work from the Trust Level of the Turn (marksWorkUntrusted).",
         "trustLevelOfSavedValues (approval/saved-value-trust) gives the Trust Level of saved text. goal_plan (#1025), capture_note, update_note, and change_routine (#1033) use it.",
@@ -749,8 +749,10 @@
         "A tool can give a code card for an input (codeCardOf: one line, the full details, and the labels of the approve and reject buttons); a gate Pending Approval then stores the line as owner_summary, the details as owner_details, and the labels as answer_labels, Telegram and the app show the labels in place of Approve and Reject, and Details sends the details text in place of the frozen input.",
         "An approval_status row of the Conversation starts with \"(Card status that code wrote, not you:\" (approval-status-row), and the system prompt says that card statuses and Receipt lines are code text that the model never repeats, claims, or apologizes for.",
         "A tool names where a call of it sends data outside (call_mcp_tool names its Connection, search_web names the fixed destination web-search, read_page names page:<host>, and a call that code refuses names none).",
-        "In a run that read outside text, a call that is not blocked and sends data to a destination that is not a source asks the Owner, also a read call, before any review, and a Turn that cannot ask denies it (decision 0040).",
+        "In a run that read outside text, a call that is not blocked and sends data to a destination that is not a source asks the Owner, also a read call, before any review, except a private addition with Owner words, which goes to its Auto-review job (decision 0127), and a Turn that cannot ask denies it (decision 0040).",
         "A read call whose tool says that it sends only Bounded values is the exception: it runs in every Turn (RunBoundedRead, decision 0073), and its untapped_call data point has the path bounded_read.",
+        "A Read call to an MCP Connection (an own account) also runs after text of another named source (RunOwnAccountRead, path own_account_read); its output has ownAccountRead and gives no Source Connection, so a write to that Connection still asks (decision 0125), except a private addition that the Owner asked for (decision 0127).",
+        "The Turn trust keeps the own accounts that the run read (ownAccountsRead). When there is one, web-search is not an open source, so a Web Search asks or is denied, also after an earlier search of the run (approval/outside-destinations, decision 0125).",
         "A read call whose tool names the URL that it reads (readUrlOf, only read_page) follows the found-URL rule in place of the source rule after outside text: a Found URL runs (RunFoundUrl, path found_url), and another URL asks the Owner, also when its host is a source, or is denied with url_not_found where the tool or the Turn cannot ask (decision 0111).",
         "The Turn trust keeps the Found URLs of the run: the URLs of the Owner words and of each search_web and read_page result (approval/found-urls), and the gate gets isFoundUrl.",
         "The gate tells the tool that the call runs as a bounded read (ToolCall boundedRead); call_mcp_tool writes boundedRead in its output, and its declared result sources give no Connection for it, so a bounded read makes no Source Connection in the run or in the stored rows (decision 0093).",
@@ -761,7 +763,8 @@
         "In each run an Undoable call that is no follow-up and needs no Owner words runs (RunUndoableChange) with no Pending Approval and no review, also a service write after the source rule (#689).",
         "In every run the gate denies a call that stores a Standing Instruction whose texts the Owner words do not hold (approval/standing-instruction.ts, denial code outside_instruction, decision 0102), and code removes a Choice with such an action from an untrusted Proposal.",
         "A Lasting call that reaches the last change rule of the gate in a Turn that can ask the Owner goes to the Lasting card job of Auto-review, and decisionAfterReview maps its verdict: ask asks the Owner and refuse denies it (decision 0105).",
-        "The answer Schema of the Lasting card job has no allow, so the job never runs a call, and no Lasting call runs with no tap except under a Grant (decisions 0102 and 0104).",
+        "A private addition (isPrivateAddition, declared in the Reviewed Profile) in a Turn with Owner words runs with no tap, after the private addition job of Auto-review when the Turn read outside text (decision 0127).",
+        "The answer Schema of the Lasting card job has no allow, so the job never runs a call, and no Lasting call runs with no tap except under a Grant or as a private addition (decisions 0102, 0104, and 0127).",
         "A write (a call that is not read and not blocked and that sends data to an outside destination) never runs without a tap in a Turn with no Owner present: the gate asks the Owner for it in a Turn that can propose (a Scheduled Task Turn or a Proactive Turn), which makes a Proposal, and denies it with the reason of a blocked call in every other such Turn (decision 0052).",
         "Code drafts a Proposal of a run that can only propose, and a Proposal of make_proposal, with no review, because the tap of the Owner decides it (decision 0105).",
         "For make_proposal in an untrusted Turn, code removes each Choice with an action that stores a Standing Instruction whose text the Owner words do not hold (removed-choice-notice), and a Proposal with no Choice with an action left is not stored.",
@@ -825,6 +828,7 @@
         "Each call tool of the main conversation is an action tool, so a change in a connected service is an action too (decisions 0062 and 0064).",
         "A tool can check and complete the input of an action (actionInput): call_mcp_tool stores the Connection that code chose, refuses a call that cannot run now, and requests the Reconnect button when the Connection is not ready.",
         "A service action keeps its Call Fingerprint, is never quick, runs as an approved call at the tap, and a Server Question from it stops the run (decision 0064).",
+        "A tool can make its own card with codeOfferOf (src/approval/code-offer.ts): code writes the full card text, the Choices with frozen calls, and the words after the tap (decision 0126).",
         "An action of make_proposal is a tool name and an input object.",
         "The schema lists the names of the action tools that can change data (not read for every input) and describes one short input form for each, which code derives from the input schema of the tool, so a new tool needs no second list.",
         "Code decodes the input with the tool, and a refusal of a wrong or unknown field names the field and repeats the form (decision 0069).",
@@ -862,7 +866,10 @@
         "docs/decisions/0108-background-job.md",
         "docs/decisions/0111-page-read-and-found-url.md",
         "docs/areas/background-jobs.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
+        "docs/decisions/0126-a-mail-needs-one-tap.md",
+        "docs/decisions/0127-private-additions-need-no-tap.md"
       ]
     },
     {
@@ -894,12 +901,13 @@
     {
       "id": "auto-review",
       "purpose": [
-        "The reviewer of Auto-review has two jobs and no other use (decision 0105).",
+        "The reviewer of Auto-review has three jobs and no other use (decisions 0105 and 0127).",
         "The Grant text job runs before a Grant covers a Lasting call under a live Grant whose Outside values other than the target are all text that the model wrote (the role Text, or a string Argument), checks that the text says what the Owner asked, and answers allow or ask.",
         "The Lasting card job runs before the card of a Lasting call that reaches the last change rule of the gate and answers refuse or ask, never allow.",
         "A Lasting call that asks by its Owner tap BeforeEveryRun or by the source rule gets no card review, by intent, but the Grant text job can see it first when a live Grant can cover it (decision 0105).",
+        "The private addition job runs before a private addition runs with no tap in a Turn that read outside text, checks that the Owner asked for it, and answers allow or ask (decision 0127).",
         "The Reviewer service takes a review request: the Owner's own messages, the tool and its frozen input, and the local times, never a tool result or model text (the current messages are the Burst that started the request, also in the reply Turn after an Approve, decision 0047).",
-        "The Reviewer service has one method and one answer Schema for each job (reviewGrantText, reviewLastingCard), so the Lasting card job cannot decode allow.",
+        "The Reviewer service has one method and one answer Schema for each job (reviewGrantText, reviewLastingCard, reviewPrivateAddition), so the Lasting card job cannot decode allow.",
         "The model reviewer is its layer over the Model Task auto_review, with the instructions of each job, and decodes one JSON answer.",
         "turnReviewOf is the call review of one Model Turn: it asks without a model call for an Operator secret, a spent daily token budget, or no Owner words, turns a failure, a timeout, or an invalid answer into ask, writes an AutoReviewed Journal Entry and a Trace record with the job for each review, and stops the Turn after autoReviewMaxRefusals refused calls with a fixed line for the Owner.",
         "For an undoable change with an Outside value it keeps the call id in Turn progress with no review (approval/outside-changes): at maxUnaskedChangesPerRun code runs no more such changes in the run (#689).",
@@ -920,7 +928,8 @@
         "docs/decisions/0105-auto-review-has-two-jobs.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
-        "docs/areas/background-jobs.md"
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0127-private-additions-need-no-tap.md"
       ]
     },
     {
@@ -1014,7 +1023,8 @@
         "docs/areas/conversation-and-turns.md",
         "docs/areas/mcp-connections.md",
         "docs/decisions/0110-web-search-ships-exa.md",
-        "docs/decisions/0112-composed-reads.md"
+        "docs/decisions/0112-composed-reads.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
       ]
     },
     {
@@ -1249,8 +1259,8 @@
         "Each run uses a new Owner in the real Worker under the wrangler test harness, with temporary storage and a fake Telegram API.",
         "The eval Worker entry (apps/agent/eval) is the real Edge and Personal Agent plus seed, observation, judge, and review routes behind the Operator token; the deployed Worker does not include it.",
         "The eval Worker gives the Personal Agent a fake WebSearch with fixed results by topic and a fake page reader, so no Eval sends a real search or page read.",
-        "The eval Worker MCP Hub answers Notion from a recorded Notion server (eval/eval-notion.ts) with the pages that the case seeds, and has no other network; the Personal Agent pins the Notion tools to the recorded definitions.",
-        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Quiet Hours moved away from now, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, Files with extracts, PDF Files built from page texts (eval/text-pdf.ts), and Notion pages that connect Notion for the Owner; events (an Owner message, text or forwarded, that also waits for the Background Jobs that it starts unless waitForJobs is false, a background run of a Scheduled Task or a follow-up, a Forget of the Background Jobs, a tap on the newest card, or a PDF that the Owner sends); and checks.",
+        "The eval Worker MCP Hub answers Notion from a recorded Notion server (eval/eval-notion.ts) with the pages that the case seeds, answers Gmail from the fixed inbox of the fake Gmail server (eval/eval-gmail.ts) with the conversations that the case seeds, and has no other network; the Personal Agent pins the Notion tools to the recorded definitions.",
+        "A case is a typed file in control/eval/cases, decoded by a schema before any model call: an optional seeded time zone, Quiet Hours moved away from now, Notes with Open Loops, Profile entries (each with a source, owner when not given), Schedules, Trackers with entries, Files with extracts, PDF Files built from page texts (eval/text-pdf.ts), Notion pages that connect Notion for the Owner, and Gmail conversations that connect Gmail; events (an Owner message, text or forwarded, that also waits for the Background Jobs that it starts unless waitForJobs is false, a background run of a Scheduled Task, a follow-up, or the Brief, a Forget of the Background Jobs, a tap on the newest card, or a PDF that the Owner sends); and checks.",
         "Code checks read Notes, links, Open Loops, the Profile, active Schedules, Choice Proposals, the tool calls of the Traces of all model Turns and Job Turns with their outputs, the Background Jobs with their status and Trust Level, the job cards, and the job state that is left (job rows, waiting messages, steering messages, job Files, open job cards, and the Workflow instances of the jobs that the run saw), the watches with their fires, the Trigger Turn model calls, the Trigger data that is left, the MCP calls of the Journal, and the Script reads of the Traces; reply_judged uses the eval_judge Model Task with a fixed rubric."
       ],
       "roots": ["apps/agent/eval", "apps/agent/control/eval"],
@@ -1281,9 +1291,13 @@
       "purpose": [
         "MCP Connections of one Owner.",
         "The MCP Catalog is a typed list that one function builds from the Reviewed Profiles, one data file for each server in src/mcp/profiles (decision 0048), with the tool kind that the Operator sets in place of the server annotations (also for one argument value), the marks of calls that always need Approval (send, permission change, payment, and delete or trash, decision 0046), each for every call, a call that sets one argument or any of several (WhenAnySet), or a call whose text matches a pattern, the confirmation argument and the arguments that a command needs (decision 0042), and an optional Approval summary template for a tool, with an optional short form of it for the Short line (decision 0086: placeholders can mark a time or a time range, and the catalog check refuses a short form that leaves out an argument), and the id shape of each result.",
-        "Production holds the Notion and Google Calendar profiles, which pin the reviewed definitions of their reads, and the Google Calendar create and delete.",
-        "A profile can name the inverse of a write (mcp-inverse): both tools hold their pinned definition, the catalog check refuses a mapping that does not fit them, code stores the inverse call with ids of the result (one id or a list at a path), and an undo sends it once with the rules of an approved call (mcp-service-undo).",
+        "Production holds the Notion, Google Calendar, and Gmail profiles, which pin the reviewed definitions of their reads, the Google Calendar create and delete, and the Gmail label changes, mail tools, and trash.",
+        "Gmail has its reads, its label changes, and its trash open. Its send, reply, and forward run only from a mail card (mailCard in the Reviewed Profile, src/mcp/mcp-mail-offer.ts), and its draft create and draft change are private additions (privateAddition in the Reviewed Profile, src/mcp/mcp-own-items.ts, decision 0127).",
+        "An entry with a dataNotice (mcp-connect-notice) tells the Owner before the Connect button where the private text goes.",
+        "A profile can name the inverse of a write (mcp-inverse): both tools hold their pinned definition, the catalog check refuses a mapping that does not fit them, code stores the inverse call with ids of the result (one id or a list at a path), and an undo sends each stored call once with the rules of an approved call (mcp-service-undo).",
         "An inverse can name onlyArguments and an earlierRead (mcp-earlier-read, mcp-earlier-state): code reads the old values and the parent of the changed object with a pinned read when it chooses the call, keeps them for the Turn only, and the call is Undoable only when the read gave each changed key (mcp-inverse-call); a container Grant bound can take its id from that parent (readParent) or from one id field of an object argument (idFields).",
+        "An inverse can name a listChange (mcp-list-change): the call adds items to lists or takes them away, the earlierRead gives each list, and code stores one inverse call for each changed list, which puts back and takes away only what the change did.",
+        "A profile can name blockedItems (mcp-blocked-items): a call with one of these items in a list argument is blocked.",
         "The MCP Hub is a Durable Object for each Owner that owns the Agents SDK MCP client, connects a server only on the first call for it, and refuses requests to non-HTTPS, private, and internal addresses.",
         "The Personal Agent keeps the tool catalog copy and the Connection states in its SQLite and gives the model two fixed tools: find_mcp_tools answers from the copy, and returns a Pinned Tool Definition (its fingerprint equals the one in the catalog) with no Untrusted Content marker and every other definition inside it.",
         "call_mcp_tool checks the arguments against the cached input schema, finds the tool kind of the call in mcp-tool-kind.ts (readOnlyHint gives read, destructiveHint false gives write, else destructive; the catalog can set another kind, which after a changed pinned definition can only be stricter; a marked call is destructive, and a blocked tool stays blocked), takes the call class and the Owner tap from the kind and the marks (mcp-tool-services), and returns the result as Untrusted Content, cut at a size limit.",
@@ -1341,15 +1355,17 @@
         "docs/areas/receipts-and-undo.md",
         "docs/decisions/0109-trigger.md",
         "docs/areas/triggers.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0126-a-mail-needs-one-tap.md",
+        "docs/decisions/0127-private-additions-need-no-tap.md"
       ]
     },
     {
       "id": "mcp-flow-proof",
       "purpose": [
-        "pnpm control mcp-flow proves MCP Connections on the local Worker with the Notion entry and no network: connect through the Edge, find, read, propose a create, Details, Approve, the Approval lines of a Trash call, a version restore, and a calendar delete, a read and an approved call of tools that the server changed (neither reaches the server), disconnect, the sign-in with a pre-registered client and with an API key through two test entries, and the Journal.",
+        "pnpm control mcp-flow proves MCP Connections on the local Worker with the Notion entry and no network: connect through the Edge, find, read, propose a create, Details, Approve, the Approval lines of a Trash call, a version restore, and a calendar delete, a read and an approved call of tools that the server changed (neither reaches the server), disconnect, the sign-in with a pre-registered client and with an API key through two test entries, a Gmail connect with its data notice, a question about a mail, a mail card with Send and one with Save as draft, and a disconnect, then for a second Owner with only Gmail an archive and a label change with their Undo, a move to Trash with one tap, a blocked tool, and a watch on mail with one tap, and the Journal.",
         "The verify script of apps/agent runs it.",
-        "The flow Worker (apps/agent/mcp-flow) is the real Edge, Personal Agent, and MCP Hub plus a Journal and fake server call route behind the Operator token, and a Hub whose outbound requests go to a fake Notion server, a fake Calendar server, and fake test servers; the deployed Worker does not include it."
+        "The flow Worker (apps/agent/mcp-flow) is the real Edge, Personal Agent, and MCP Hub plus a Journal and fake server call route behind the Operator token, and a Hub whose outbound requests go to a fake Notion server, a fake Calendar server, a fake Gmail server (createFakeGmailMailbox: a fixed inbox, drafts, the labels of each mail after each change, Google's confirm question, a record of each write, and a record of each mail that left, also for Vitest), and fake test servers; the deployed Worker does not include it."
       ],
       "roots": ["apps/agent/mcp-flow", "apps/agent/control/mcp-flow"],
       "docs": [
@@ -1505,7 +1521,7 @@
         "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent until a tap or an expiry wakes it (wakeJobOf).",
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
-        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections): the job row keeps them and never lowers them.",
+        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read): the job row keeps them and never lowers them.",
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
@@ -1522,7 +1538,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
-        "docs/decisions/0121-goal-job.md"
+        "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
       ]
     },
     {
@@ -1723,6 +1740,8 @@
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
+        "docs/areas/mcp-connections.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
     },

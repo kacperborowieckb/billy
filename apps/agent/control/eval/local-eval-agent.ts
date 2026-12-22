@@ -80,6 +80,9 @@ const backgroundRunText = (event: BackgroundRunEvent) => {
     case "quiet_look": {
       return "No Owner message. A Quiet Look ran.";
     }
+    case "brief": {
+      return "No Owner message. The Brief ran.";
+    }
     case "reminder": {
       return `No Owner message. The Reminder "${event.text}" was due${event.modelIsDown === true ? " while the model was down" : ""}.`;
     }

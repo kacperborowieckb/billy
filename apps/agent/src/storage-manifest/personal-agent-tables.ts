@@ -350,6 +350,10 @@ const applicationTables: readonly StorageEntry[] = [
     forget: deleteRows("event_id"),
     export: exportNone("Working state that remembers which ids a Turn read"),
   }),
+  bookkeeping(
+    "mcp_own_items",
+    "A catalog id, and the id and version of an item that Billy made in a Connection"
+  ),
   personalAgentTable("owner_cost_limits", {
     scope: perOwnerObject,
     content: noOwnerContent(

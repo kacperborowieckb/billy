@@ -19,6 +19,7 @@ import {
   detailsCallbackData,
 } from "./approval-callback-data.ts";
 import { batchBlockOf, editedBatchBlockOf } from "./batch-keyboard.ts";
+import { approvalTextLimit, telegramParts } from "./telegram-text.ts";
 
 export type InlineKeyboardButton =
   | { readonly text: string; readonly callback_data: string }
@@ -176,6 +177,7 @@ const rowsOf = (
 };
 
 export interface ApprovalBlock {
+  readonly earlierTexts?: readonly string[];
   readonly text: string;
   readonly keyboard: InlineKeyboard;
   readonly pendingApprovalIds: readonly string[];
@@ -241,11 +243,19 @@ const gateBlocksOf = (
   return blocks;
 };
 
+const proposalTextsOf = (approval: ApprovalRequest) => {
+  const parts = telegramParts(
+    lineOf(approval, 0, [approval]),
+    approvalTextLimit - statusRoomOf(approval)
+  );
+  return { earlierTexts: parts.slice(0, -1), text: parts.at(-1) ?? "" };
+};
+
 const proposalBlockOf = (
   approval: ApprovalRequest,
   proposal: ShownProposal
 ): ApprovalBlock => ({
-  text: lineOf(approval, 0, [approval]),
+  ...proposalTextsOf(approval),
   keyboard: proposalRowsOf(proposal, approval.pendingApprovalId),
   pendingApprovalIds: [approval.pendingApprovalId],
 });
@@ -341,7 +351,10 @@ const editedProposalBlockOf = (
   approval: ShownApproval,
   proposal: ShownProposal
 ): ApprovalBlock => ({
-  text: shownLineOf(approval, 0, [approval]),
+  text: [
+    proposalTextsOf(approval).text,
+    ...(approval.status === undefined ? [] : [approval.status]),
+  ].join("\n"),
   keyboard:
     approval.status === undefined
       ? proposalRowsOf(proposal, approval.pendingApprovalId)

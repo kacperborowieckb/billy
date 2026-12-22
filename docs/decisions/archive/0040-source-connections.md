@@ -8,6 +8,8 @@ Partly superseded: [0073](0073-bounded-read.md) lets a `read` call that sends on
 
 Partly superseded: [0093](../0093-bounded-read-adds-no-source.md): the result of such a bounded read does not make its Connection a source.
 
+Partly superseded: [0125](../0125-own-accounts-together-and-the-web-after-private-text.md) lets a `Read` call to a second Connection run after text of a named source, and closes the web after a read of a Connection.
+
 Date: 2026-11-28
 
 Issue [#248](https://github.com/kacperborowieckb/billy/issues/248), spec [#255](https://github.com/kacperborowieckb/billy/issues/255). The repository owner decided the source rule on 2026-11-28. This record extends [0027](0027-actions-and-approval.md) and [0036](0036-mcp-connections.md).

@@ -63,14 +63,24 @@ export const sourceConnectionsOfRows = (
   rows: readonly { readonly sourceConnections: readonly string[] }[]
 ) => mergedSourceConnections(rows.map((row) => row.sourceConnections));
 
-export const sourceConnectionsOfResults = (
-  results: readonly ToolResultOfTurn[]
-) =>
-  mergedSourceConnections(
-    results
-      .filter((result) => holdsUntrustedContent(result.output))
-      .map(
-        ({ toolName, input, output }) =>
-          declaredResultSources.get(toolName)?.sourcesOf(input, output) ?? []
-      )
-  );
+const ofUntrustedResults =
+  (
+    of: (declared: ResultSources, result: ToolResultOfTurn) => readonly string[]
+  ) =>
+  (results: readonly ToolResultOfTurn[]) =>
+    mergedSourceConnections(
+      results.flatMap((result) => {
+        const declared = declaredResultSources.get(result.toolName);
+        return declared !== undefined && holdsUntrustedContent(result.output)
+          ? [of(declared, result)]
+          : [];
+      })
+    );
+
+export const sourceConnectionsOfResults = ofUntrustedResults(
+  ({ sourcesOf }, { input, output }) => sourcesOf(input, output)
+);
+
+export const ownAccountsOfResults = ofUntrustedResults(
+  ({ ownAccountsOf }, { input }) => ownAccountsOf(input)
+);

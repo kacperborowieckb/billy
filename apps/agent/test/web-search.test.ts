@@ -133,6 +133,15 @@ const callMcpSearch = {
   },
 };
 
+const addMcpCard = {
+  callTool: callMcpToolToolName,
+  input: {
+    connection: testMcpCatalogId,
+    tool: "add_card",
+    arguments: { id: "ferry", board: "home" },
+  },
+};
+
 const addMcpConnection = async (ownerId: string) =>
   expect(
     await env.MCP_HUB.getByName(ownerId).addConnection(
@@ -493,7 +502,7 @@ describe("Web Search as a source", multiTurnTimeout, () => {
     );
   });
 
-  it("asks for a call to an MCP Connection that is not a source", async () => {
+  it("asks for a change in an MCP Connection that is not a source, and runs its read", async () => {
     const ownerId = await addOwner(100_571);
     await addMcpConnection(ownerId);
 
@@ -502,14 +511,15 @@ describe("Web Search as a source", multiTurnTimeout, () => {
       steps: [
         search("ferry"),
         callMcpSearch,
-        { say: "The call waits for your Approval." },
+        addMcpCard,
+        { say: "The card waits for your Approval." },
       ],
     });
 
     expect(await onePendingApproval(ownerId)).toMatchObject({
       tool_name: callMcpToolToolName,
     });
-    expect(fakeMcpServer.calls).toEqual([]);
+    expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual(["search"]);
   });
 
   it("is stored when recovery after a reset writes the reply row", async () => {

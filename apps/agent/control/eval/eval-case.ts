@@ -1,12 +1,14 @@
 import { Schema } from "effect";
 
 import {
+  BriefRunSchema,
   FollowUpHabitSchema,
   NightReviewRunSchema,
   NonEmptyString,
   PromptRunSchema,
   QuietLookRunSchema,
   ReminderRunSchema,
+  SeedGmailThreadsSchema,
   SeedGoalSchema,
   SeedNoteSchema,
   SeedProfileEntrySchema,
@@ -35,6 +37,7 @@ export const BackgroundRunEventSchema = Schema.Union([
   Schema.Struct({ ...PromptRunSchema.fields, ...runOwner }),
   Schema.Struct({ ...NightReviewRunSchema.fields, ...runOwner }),
   Schema.Struct({ ...QuietLookRunSchema.fields, ...runOwner }),
+  Schema.Struct({ ...BriefRunSchema.fields, ...runOwner }),
   Schema.Struct({ ...ReminderRunSchema.fields, ...runOwner }),
 ]);
 
@@ -96,6 +99,7 @@ export const EvalCaseSchema = Schema.Struct({
       ),
       followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
       goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
+      gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
           Schema.check(Schema.isMinLength(1))

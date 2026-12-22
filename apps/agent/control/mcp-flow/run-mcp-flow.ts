@@ -8,9 +8,10 @@ import {
 } from "../../src/mcp/mcp-test-catalog.ts";
 import { startLocalFakes } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
-import { addOwner, renderAddedOwner } from "../operator.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarOrigin } from "./fake-calendar.ts";
+import { fakeGmailDraftRequest } from "./fake-gmail-model.ts";
+import { fakeGmailOrigin } from "./fake-gmail.ts";
 import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
 import { calendarGrants } from "./flow-calendar-grant.ts";
@@ -24,11 +25,13 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { createRunsWithUndo } from "./flow-create-undoable.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
+import { gmailChangesFlow } from "./flow-gmail-changes.ts";
+import { gmailWatchFlow } from "./flow-gmail-watch.ts";
+import { gmailFlow } from "./flow-gmail.ts";
 import { checkFlowJournal } from "./flow-journal.ts";
-import { readFlowObservation } from "./flow-observation.ts";
-import { flowOwner } from "./flow-owner.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
 import { expectReviews } from "./flow-reviews.ts";
+import { flowRunFor } from "./flow-run-for.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
 import { serverQuestionAsksTheOwner } from "./flow-server-question.ts";
@@ -41,11 +44,12 @@ import {
   flowTestServerUrl,
 } from "./flow-sign-in-secrets.ts";
 import { signInThroughEdge } from "./flow-sign-in.ts";
-import { changeFlowTool } from "./flow-tool-change.ts";
+import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 const flowWorkerMain = "mcp-flow/worker.ts";
 const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
 const flowTelegramUserId = 535_353;
+const gmailOnlyTelegramUserId = 535_354;
 
 const createdTitle = "Project Hail Mary";
 const insertedText = "Piranesi";
@@ -96,12 +100,13 @@ const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
 
 const signInRunOf = (
   { owner, workerUrl, botToken }: FlowRun,
-  buttonUrl: URL
+  buttonUrl: URL,
+  telegramUserId = flowTelegramUserId
 ) => ({
   owner,
   workerUrl,
   botToken,
-  telegramUserId: flowTelegramUserId,
+  telegramUserId,
   buttonUrl,
 });
 
@@ -333,6 +338,7 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
           [
             [clientTestMcpCatalogId, new URL(flowTestServerUrl).origin],
             [calendarCatalogEntry.catalogId, fakeCalendarOrigin],
+            [gmailCatalogEntry.catalogId, fakeGmailOrigin],
           ].map(([catalogId, issuer]) => [
             catalogId,
             {
@@ -348,33 +354,8 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* Console.log(
     `Local Worker: ${workerUrl.origin} (temporary storage, fake Telegram, fake model, fake Notion, no network)`
   );
-  const added = yield* addOwner({
-    workerUrl: workerUrl.origin,
-    token: secrets.OPERATOR_TOKEN,
-    telegramUserId: flowTelegramUserId,
-  });
-  yield* Console.log(renderAddedOwner(added));
-  const owner = yield* flowOwner({
-    workerUrl,
-    webhookSecret: secrets.TELEGRAM_WEBHOOK_SECRET,
-    telegramUserId: flowTelegramUserId,
-    fakes,
-  });
-  const operator = {
-    workerUrl,
-    token: secrets.OPERATOR_TOKEN,
-    ownerId: added.ownerId,
-  };
-  const observe = readFlowObservation(operator);
-  const run: FlowRun = {
-    owner,
-    workerUrl,
-    botToken: secrets.TELEGRAM_BOT_TOKEN,
-    device: { ...operator, workerUrl: workerUrl.origin },
-    observe,
-    reviews: fakes.reviews,
-    changeTool: (tool) => changeFlowTool({ ...operator, tool }),
-  };
+  const addFlowOwner = flowRunFor({ workerUrl, secrets, fakes });
+  const run = yield* addFlowOwner(flowTelegramUserId);
 
   const buttonUrl = yield* connect(run).pipe(
     expectReviews(run, "the connect", [])
@@ -404,6 +385,20 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   yield* calendarChangesNameTheEvent(run, buttonUrl);
 
   yield* Console.log("\n== 16. Journal");
-  yield* checkFlowJournal(yield* observe, owner.seen);
+  yield* checkFlowJournal(yield* run.observe, run.owner.seen);
+
+  yield* gmailFlow(run, signInRunOf(run, buttonUrl)).pipe(
+    expectReviews(run, "the Gmail flow", {
+      privateAdditions: [fakeGmailDraftRequest],
+    })
+  );
+  const gmailOnlyRun = yield* addFlowOwner(gmailOnlyTelegramUserId);
+  yield* gmailChangesFlow(
+    gmailOnlyRun,
+    signInRunOf(gmailOnlyRun, buttonUrl, gmailOnlyTelegramUserId)
+  ).pipe(expectReviews(gmailOnlyRun, "the Gmail changes", []));
+  yield* gmailWatchFlow(gmailOnlyRun).pipe(
+    expectReviews(gmailOnlyRun, "the Gmail watch", [])
+  );
   yield* Console.log("\nResult: the MCP flow passed.");
 }).pipe(Effect.scoped);

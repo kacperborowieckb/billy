@@ -2,12 +2,11 @@ import { Option, Predicate } from "effect";
 import type { Schema } from "effect";
 
 import type { McpEarlierState } from "./mcp-earlier-read.ts";
-import { mcpArgumentDeclarationOf } from "./mcp-inverse.ts";
-import type {
-  McpInverse,
-  McpInverseSource,
-  PinnedInputSchema,
-} from "./mcp-inverse.ts";
+import type { McpInverse, McpInverseSource } from "./mcp-inverse.ts";
+import { mcpListRestoresOf } from "./mcp-list-change.ts";
+import type { McpListRestore } from "./mcp-list-change.ts";
+import { mcpArgumentDeclarationOf } from "./mcp-pinned-definition.ts";
+import type { PinnedInputSchema } from "./mcp-pinned-definition.ts";
 import {
   isMcpResultId,
   mcpResultIdsAt,
@@ -55,7 +54,11 @@ export const isReversibleMcpCall = (
   inverse: McpInverse,
   { args, target, earlier }: ReversibleCall
 ) => {
-  if (!allowsEachMcpArgument(inverse, args)) {
+  if (
+    !allowsEachMcpArgument(inverse, args) ||
+    (inverse.listChange !== undefined &&
+      mcpListRestoresOf(inverse.listChange, args, earlier?.lists) === undefined)
+  ) {
     return false;
   }
   return Object.entries(inverse.arguments).every(([argument, from]) => {
@@ -83,6 +86,7 @@ export interface InvertedCall {
   readonly args: Readonly<Record<string, Schema.Json | undefined>>;
   readonly result: McpResultContent;
   readonly earlier?: McpEarlierState | undefined;
+  readonly restore?: McpListRestore | undefined;
 }
 
 const earlierValuesOf = (
@@ -102,9 +106,16 @@ const earlierValuesOf = (
 
 const missing = Symbol("missing");
 
+const itemsUnlessEmpty = (items: readonly string[] | undefined) => {
+  if (items === undefined) {
+    return missing;
+  }
+  return items.length === 0 ? undefined : [...items];
+};
+
 const invertedArgumentOf = (
   from: McpInverseSource,
-  { args, earlier }: Omit<InvertedCall, "result">,
+  { args, earlier, restore }: Omit<InvertedCall, "result">,
   content: Option.Option<Readonly<Record<string, unknown>>>
 ): Schema.Json | undefined | typeof missing => {
   switch (from._tag) {
@@ -129,6 +140,15 @@ const invertedArgumentOf = (
     case "EarlierValues": {
       return earlierValuesOf(args[from.of], earlier) ?? missing;
     }
+    case "ListId": {
+      return restore?.id ?? missing;
+    }
+    case "ItemsToPutBack": {
+      return itemsUnlessEmpty(restore?.putBack);
+    }
+    case "ItemsToTakeAway": {
+      return itemsUnlessEmpty(restore?.takeAway);
+    }
     default: {
       return from satisfies never;
     }
@@ -151,4 +171,22 @@ export const mcpInverseArgumentsOf = (
     }
   }
   return inverted;
+};
+
+export const mcpInverseCallsOf = (
+  inverse: McpInverse,
+  call: Omit<InvertedCall, "restore">
+): readonly Readonly<Record<string, Schema.Json>>[] => {
+  const restores =
+    inverse.listChange === undefined
+      ? [undefined]
+      : (mcpListRestoresOf(
+          inverse.listChange,
+          call.args,
+          call.earlier?.lists
+        ) ?? []);
+  return restores.flatMap((restore) => {
+    const inverted = mcpInverseArgumentsOf(inverse, { ...call, restore });
+    return inverted === undefined ? [] : [inverted];
+  });
 };

@@ -13,7 +13,7 @@ import type {
 } from "./eval-contract.ts";
 import { seedEventId } from "./owner-state.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
-import { ensureSeededBrief } from "./seeded-brief.ts";
+import { ensureSeededBrief, startBriefNow } from "./seeded-brief.ts";
 
 const followedOpenLoops = 20;
 
@@ -46,7 +46,12 @@ const openLoopIds = Effect.gen(function* openLoopIdsEffect() {
   return open.notes.map(({ noteId }) => noteId);
 });
 
-const actionOf = (request: BackgroundRunRequest): ScheduleAction => {
+type ScheduledRunRequest = Exclude<
+  BackgroundRunRequest,
+  { readonly run: "brief" }
+>;
+
+const actionOf = (request: ScheduledRunRequest): ScheduleAction => {
   switch (request.run) {
     case "night_review": {
       return { _tag: "NightReview" };
@@ -81,6 +86,11 @@ export const startBackgroundRun = Effect.fnUntraced(
     const { conversationId, run } = request;
     const schedules = yield* Schedules;
     yield* knowOwnerConversation(conversationId);
+    if (run === "brief") {
+      yield* moveQuietHoursAwayFromNow(seedEventId);
+      const { scheduleId } = yield* startBriefNow(seedEventId);
+      return { scheduleId } satisfies BackgroundRunResponse;
+    }
     const followUp = run === "follow_up";
     if (followUp || run === "quiet_look") {
       yield* moveQuietHoursAwayFromNow(seedEventId);

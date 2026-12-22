@@ -53,6 +53,9 @@ export interface McpToolServices {
   readonly rememberReadIds: McpConnections["Service"]["rememberReadIds"];
   readonly containerReads: ContainerReads;
   readonly earlierStates: Map<string, McpEarlierState>;
+  readonly unchangedOwnItems: Set<string>;
+  readonly ownItemVersionOf: McpConnections["Service"]["ownItemVersionOf"];
+  readonly keepOwnItem: McpConnections["Service"]["keepOwnItem"];
   readonly hub: McpHubPort["Service"];
   readonly recordUndo: ChangeUndos["Service"]["record"];
   readonly queueSend: Outbox["Service"]["queue"];

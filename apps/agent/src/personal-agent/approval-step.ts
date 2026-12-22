@@ -37,6 +37,7 @@ interface ApprovalStep {
   readonly turnEventId: string;
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownAccountsRead: readonly string[];
   readonly isFoundUrl: (url: string) => boolean;
   readonly ownerWords: string | undefined;
   readonly tools: AgentTools;
@@ -50,7 +51,9 @@ const offersChoices = (tools: AgentTools, { name }: ApprovalRequestedCall) =>
   toolNamed(tools, name)?.offeredActionTools !== undefined;
 
 const choiceProposalCountOf = (drafts: readonly DraftApproval[]) =>
-  drafts.filter(({ proposal }) => proposal !== undefined).length;
+  drafts.filter(
+    ({ proposal }) => proposal !== undefined && proposal.cardText === undefined
+  ).length;
 
 const draftOrRefusal = (
   { asking, earlierDrafts, ...turn }: ApprovalStep,
@@ -100,6 +103,7 @@ export const ownerAskingOf =
         turnEventId,
         trustLevel: trust.current(),
         sourceConnections: trust.sourceConnections(),
+        ownAccountsRead: trust.ownAccountsRead(),
         isFoundUrl: trust.isFoundUrl,
         ownerWords: Option.getOrUndefined(trust.ownerWords()),
         tools,

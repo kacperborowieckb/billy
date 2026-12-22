@@ -9,7 +9,7 @@ The design of the [Night Review](schedules-and-proactivity.md#night-review) is [
 - A **Receipt** is the lines that code writes under a message of Billy about the changes of the run. A line of an undoable change has an [Undo button](#the-undo-button). The model never writes or changes it.
 - An **item** is one line of a Receipt. Each call with an item gives one item. A call of the style writer can give one item for each rule that it changed.
 - The **case** of an item is one of `saved`, `undone`, `queued`, `done`, `unconfirmed`, or `not_done`.
-- An **inverse** is a frozen call, stored as data, that puts back the state from before one change.
+- An **inverse** is a frozen call (or, for a change of several objects of a service, one frozen call for each), stored as data, that puts back the state from before one change.
 
 ## What is a change
 
@@ -67,6 +67,7 @@ A `saved` item holds in every run:
 - A Routine change, pause, hold, resume, or coaching op that ran with no tap: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
 - A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time> for <titles of the Open Loops>", for example 'Follow-up set: Thu 09:00 for "Call the insurer"'. A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - A change of a Goal Plan that ran with no tap: "Goal Plan started: <goal>", or "Goal Plan changed", "Goal Plan paused", "Goal Plan continued", "Goal Plan ended", or "Goal reached, plan ended" ([goals.md](goals.md#in-the-chat)).
+- A private addition that ran with no tap: 'Saved in Gmail: draft "Re: Our trip to Porto" <link>', or "Changed in Gmail: ..." for a change of an item that Billy made. The name is text of the service, and the link is there only when the service gave one of the declared origin. It has no Undo button, because the tool has no reviewed inverse ([mcp-connections.md](mcp-connections.md#private-additions)).
 
 ### `undone`: a successful undo
 
@@ -208,7 +209,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 | A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
 | A changed, paused, held, or resumed Routine (`change_routine` with `change`, `pause`, `hold`, or `resume`) | `RestoreRoutine`: Routine id, the version after the change, the earlier version, name, and Tracker version, and the time zone | "Undone: Routine put back" | `ScheduleChanged` when the check-in time moves back |
 | A coaching op (`change_routine` with `coaching`) | `RestoreCoaching`: for each of `coaching_level` and `muted_coaching_signals` that the call changed, the earlier stored value with its source and the value after the change with its `changedAt` time | "Undone: Coaching put back" | `OwnerPreferenceChanged` with the value `restored` |
-| A write of a connected service whose Reviewed Profile names an inverse ([mcp-connections.md](mcp-connections.md#the-undo-of-a-service-write)), today a new Google Calendar event, a new Notion page (to the trash), and a Notion property change (old values back) | `ReverseServiceChange`: catalog id, the tool of the change, the inverse tool, and its arguments | "Undone: Service change reversed" | `McpToolCalled` |
+| A write of a connected service whose Reviewed Profile names an inverse ([mcp-connections.md](mcp-connections.md#the-undo-of-a-service-write)), today a new Google Calendar event, a new Notion page (to the trash), a Notion property change (old values back), and a Gmail label change (each changed mail gets its earlier labels back) | `ReverseServiceChange`: catalog id, the tool of the change, the inverse tool, its arguments, and the arguments of more calls of that tool when the change has several objects | "Undone: Service change reversed" | `McpToolCalled` |
 | A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Undone: Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
 | A new or changed Goal Plan (`goal_plan`) | `RestoreGoalPlan`: the Goal Plan id, its version after the change, and its earlier content (for a new plan, the same content as an ended plan) | "Undone: Goal Plan ended" for a new plan, else "Undone: Goal Plan put back" | `GoalPlanChanged` with the change `put_back` |
 
@@ -299,7 +300,7 @@ A refusal of the undo tool itself gives no Receipt line. A denial of the gate gi
 
 ### The run of an undo
 
-- The undo of a service write sends one call to the service outside the database (for a repeat after a reset, see [mcp-connections.md](mcp-connections.md#known-limits)), and marks the item as undone only after the service confirmed it. Its state check is the pin of the inverse tool.
+- The undo of a service write sends one call to the service, or one for each changed object, outside the database (for a repeat after a reset, see [mcp-connections.md](mcp-connections.md#known-limits)), and marks the item as undone only after the service confirmed it. Its state check is the pin of the inverse tool.
 - For a local change, the check of the state, the restore, and the mark that the item is undone are one transaction, also for `RestoreCoaching`, which puts back both coaching preferences or neither.
 - A `RestoreNote` puts back the text, the Trust Level, and the Open Loop, and removes an Open Loop that the edit made on a Note with none. It removes the links that the edit added and adds the links that the edit removed, with their earlier link dates.
 - A `RestoreReplacedNote` clears the reference to the replacing Note and removes only the links that the replace added. It changes no text.

@@ -27,16 +27,15 @@ import {
 } from "../approval/proposal.ts";
 import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
-import { answerWithForgetReply } from "../forget/forget-reply.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { storedCallNameOf } from "../settings/settings-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
+import { answerInCodeWords } from "./answer-in-code-words.ts";
 import { toolsOfApproval } from "./approved-call.ts";
 import type { ApprovalAnswerSettings } from "./approved-call.ts";
-import { answerWithCheckInReply } from "./check-in-reply.ts";
 import { fail, failureNoticeText, failWithNotice } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
 import type { ApprovalAnsweredEvent } from "./inbox.ts";
@@ -51,7 +50,6 @@ import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { mainConversation } from "./turn-session.ts";
-import { answerWithWatchReply } from "./watch-reply.ts";
 
 export const failedApprovedCallMessage = (reason: string) =>
   `The approved call failed: ${reason}. Tell the Owner that it failed, and never say that it is done.`;
@@ -385,23 +383,7 @@ export const answerWithApprovalResult = Effect.fnUntraced(
       yield* actionRuns.endedRunOf(result.approval)
     );
     if (
-      yield* answerWithForgetReply({
-        event: result.event,
-        approval: result.approval,
-      })
-    ) {
-      return;
-    }
-    if (
-      yield* answerWithCheckInReply({
-        event: result.event,
-        approval: result.approval,
-      })
-    ) {
-      return;
-    }
-    if (
-      yield* answerWithWatchReply({
+      yield* answerInCodeWords({
         event: result.event,
         approval: result.approval,
       })

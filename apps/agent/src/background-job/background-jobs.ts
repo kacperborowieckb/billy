@@ -84,6 +84,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         startContext: encodeStartContext(context),
         trustLevel: trust.trustLevel,
         sourceConnections: encodeConnections(trust.sourceConnections),
+        ownAccountsRead: encodeConnections(trust.ownAccountsRead),
         gotUntrustedFileText: trust.gotUntrustedFileText,
         notepad: null,
         stepsDone: 0,
@@ -146,6 +147,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
             .set({
               trustLevel: raised.trustLevel,
               sourceConnections: encodeConnections(raised.sourceConnections),
+              ownAccountsRead: encodeConnections(raised.ownAccountsRead),
               gotUntrustedFileText: raised.gotUntrustedFileText,
             })
             .where(eq(backgroundJobs.jobId, jobId));

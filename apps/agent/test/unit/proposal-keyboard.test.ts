@@ -25,7 +25,7 @@ import {
 import {
   approvalTextLimit,
   telegramTextLimit,
-} from "../../src/channels/telegram/telegram-send.ts";
+} from "../../src/channels/telegram/telegram-text.ts";
 import { approvalResultInput } from "../../src/personal-agent/approval-result-turn.ts";
 
 const action = (quick: boolean) => ({

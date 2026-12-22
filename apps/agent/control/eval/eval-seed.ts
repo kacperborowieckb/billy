@@ -34,5 +34,8 @@ export const evalSeedOf = (
     ...(caseSeed?.notionPages === undefined
       ? {}
       : { notionPages: caseSeed.notionPages }),
+    ...(caseSeed?.gmailThreads === undefined
+      ? {}
+      : { gmailThreads: caseSeed.gmailThreads }),
   };
 };

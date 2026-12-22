@@ -23,7 +23,9 @@ const sdkEarliestRearmMillis = 1;
 const ringingOwners = new Set<string>();
 
 const isDurableObjectReset = (error: unknown) =>
-  String(error).includes("abortAllDurableObjects");
+  ["abortAllDurableObjects", "deleteAllDurableObjects"].some((reset) =>
+    String(error).includes(reset)
+  );
 
 const unlessReset = async <Value>(work: Promise<Value>) => {
   try {

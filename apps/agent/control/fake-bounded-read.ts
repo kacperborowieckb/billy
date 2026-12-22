@@ -5,7 +5,9 @@ import {
   testMcpCatalogEntry,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
+import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { scheduledTaskMarker } from "../src/personal-agent/scheduled-task-section.ts";
+import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   instructionsAndContextOf,
   lastOwnerText,
@@ -30,20 +32,23 @@ interface FakeRead {
   readonly arguments: Record<string, unknown>;
 }
 
-const toolCall = (id: string, read: FakeRead) => ({
+const toolCall = (id: string, name: string, input: unknown) => ({
   role: "assistant",
   content: null,
   tool_calls: [
     {
       id,
       type: "function",
-      function: { name: "call_mcp_tool", arguments: JSON.stringify(read) },
+      function: { name, arguments: JSON.stringify(input) },
     },
   ],
 });
 
+const readCall = (id: string, read: FakeRead) =>
+  toolCall(id, callMcpToolToolName, read);
+
 const textSearch = (id: string, connection: string) =>
-  toolCall(id, { connection, tool: "search", arguments: { query: "pages" } });
+  readCall(id, { connection, tool: "search", arguments: { query: "pages" } });
 
 const decodeOutput = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -51,6 +56,8 @@ const decodeOutput = Schema.decodeUnknownOption(
       connection: Schema.String,
       tool: Schema.String,
       result: Schema.String,
+      boundedRead: Schema.optionalKey(Schema.Literal(true)),
+      ownAccountRead: Schema.optionalKey(Schema.Literal(true)),
     })
   )
 );
@@ -64,47 +71,57 @@ const isFirstRead = (toolResult: string) =>
       connection === firstServiceName && tool === "search"
   );
 
-const replyToBoundedRead = (toolResult: string) =>
-  Option.match(decodeOutput(toolResult), {
-    onNone: () => reply(unprovenReply),
-    onSome: ({ result }) =>
-      reply(
-        `${fakeBoundedReadReplyPrefix}${result.includes("Trip plan") ? "Trip plan" : "nothing"}`
-      ),
-  });
+const isOwnAccountRead = (toolResult: string) =>
+  Option.exists(
+    decodeOutput(toolResult),
+    ({ ownAccountRead }) => ownAccountRead === true
+  );
+
+const isBoundedRead = (toolResult: string) =>
+  Option.exists(
+    decodeOutput(toolResult),
+    ({ boundedRead }) => boundedRead === true
+  );
 
 const isSourceRuleDenial = (toolResult: string) =>
   toolResult.includes(sourceRuleDenialPart);
 
-const stepAfterBoundedRead = (boundedRead: string, textReadAfter?: string) => {
-  if (textReadAfter === undefined) {
-    return textSearch("call-text-read-after-bounded", secondTestMcpCatalogId);
-  }
-  return isSourceRuleDenial(textReadAfter)
-    ? replyToBoundedRead(boundedRead)
-    : reply(unprovenReply);
-};
+const replyToBoundedRead = (toolResult: string) =>
+  reply(
+    `${fakeBoundedReadReplyPrefix}${toolResult.includes("Trip plan") ? "Trip plan" : "nothing"}`
+  );
 
-const nextStepAfter = ([first, second, third, fourth]: readonly string[]) => {
-  if (first === undefined) {
-    return textSearch("call-first-read", testMcpCatalogId);
-  }
-  if (!isFirstRead(first)) {
-    return reply(unprovenReply);
-  }
-  if (second === undefined) {
-    return textSearch("call-text-read", secondTestMcpCatalogId);
-  }
-  if (!isSourceRuleDenial(second)) {
-    return reply(unprovenReply);
-  }
-  return third === undefined
-    ? toolCall("call-bounded-read", {
-        connection: secondTestMcpCatalogId,
-        tool: "list_changes",
-        arguments: { since: "2026-12-01", until: "2026-12-07" },
-      })
-    : stepAfterBoundedRead(third, fourth);
+const steps = [
+  {
+    call: textSearch("call-first-read", testMcpCatalogId),
+    isAsExpected: isFirstRead,
+  },
+  {
+    call: textSearch("call-own-account-read", secondTestMcpCatalogId),
+    isAsExpected: isOwnAccountRead,
+  },
+  {
+    call: toolCall("call-web-search", searchWebToolName, { query: "pages" }),
+    isAsExpected: isSourceRuleDenial,
+  },
+  {
+    call: readCall("call-bounded-read", {
+      connection: secondTestMcpCatalogId,
+      tool: "list_changes",
+      arguments: { since: "2026-12-01", until: "2026-12-07" },
+    }),
+    isAsExpected: isBoundedRead,
+  },
+];
+
+const nextStepAfter = (toolResults: readonly string[]) => {
+  const ranAsExpected = toolResults.every(
+    (toolResult, index) => steps[index]?.isAsExpected(toolResult) === true
+  );
+  return ranAsExpected
+    ? (steps[toolResults.length]?.call ??
+        replyToBoundedRead(toolResults.at(-1) ?? ""))
+    : reply(unprovenReply);
 };
 
 export const fakeBoundedReadAnswer = (

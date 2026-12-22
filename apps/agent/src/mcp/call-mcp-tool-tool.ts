@@ -10,6 +10,7 @@ import type { TurnSession } from "../personal-agent/turn-session.ts";
 import { CallMcpToolInput } from "./call-mcp-tool-input.ts";
 import { mcpCallApprovalSummaryOf } from "./mcp-approval-summary.ts";
 import { approvedRunOutcomeOf } from "./mcp-approved-run-outcome.ts";
+import { askedOutputOf } from "./mcp-asked-call.ts";
 import { chosenMcpCallOf } from "./mcp-call-connection.ts";
 import type { ChosenMcpCall } from "./mcp-call-connection.ts";
 import { mcpCallGrantOf } from "./mcp-call-grant.ts";
@@ -24,25 +25,32 @@ import {
   statusOf,
 } from "./mcp-call-result.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
-import type { McpCatalogEntry } from "./mcp-catalog.ts";
 import { sentCallOutcomeOf } from "./mcp-confirmation-answer.ts";
 import { mcpDecidingValues } from "./mcp-deciding-values.ts";
 import {
   readMcpEarlierStateAgain,
   readMcpEarlierStateWhenMissing,
 } from "./mcp-earlier-state.ts";
-import { argumentsWithOwnerConfirmation } from "./mcp-owner-confirmation.ts";
+import {
+  checkMailCall,
+  mailActionRefusalOf,
+  needsConfirmedResult,
+} from "./mcp-mail-call.ts";
+import { mcpMailOfferOf } from "./mcp-mail-offer.ts";
+import {
+  checkOwnItemBeforeChange,
+  checkOwnMcpItem,
+  isPrivateMcpAddition,
+  withKeptMcpAddition,
+} from "./mcp-own-items.ts";
 import { mcpOwnerSummaryOf } from "./mcp-owner-summary.ts";
 import { queuedSendOutputOf } from "./mcp-queued-send.ts";
 import { rememberResultIds } from "./mcp-read-id-memory.ts";
 import { mcpRecordKeysOf } from "./mcp-record-keys.ts";
 import { retriedWhenRepinned } from "./mcp-repinned-call.ts";
 import { scriptReadOfNotReady } from "./mcp-script-read.ts";
-import {
-  askOwner,
-  sideSessionQuestionNotice,
-  unsupportedInputReason,
-} from "./mcp-server-question-call.ts";
+import { sentArgumentsOf } from "./mcp-sent-arguments.ts";
+import { unsupportedInputReason } from "./mcp-server-question-call.ts";
 import { keepServiceChangeUndo } from "./mcp-service-undo.ts";
 import { mcpShortLineOfInput } from "./mcp-short-line.ts";
 import { mcpTargetLabelOf } from "./mcp-target-label.ts";
@@ -56,7 +64,6 @@ import {
   mcpCallClass,
   mcpCallKind,
   mcpCallOwnerTap,
-  mcpCopyOf,
 } from "./mcp-tool-services.ts";
 import type { McpToolServices } from "./mcp-tool-services.ts";
 import { storedMcpCallInputOf } from "./stored-mcp-call-input.ts";
@@ -146,25 +153,6 @@ const readyCallOf = Effect.fnUntraced(function* readyCallOf(
   return { _tag: "Ready", entry, expectedFingerprint } as const;
 });
 
-interface SentCall {
-  readonly entry: McpCatalogEntry;
-  readonly input: CallInput;
-  readonly approvedByOwner: boolean;
-}
-
-const sentArgumentsOf = (
-  services: McpToolServices,
-  { entry, input, approvedByOwner }: SentCall
-) =>
-  argumentsWithOwnerConfirmation({
-    confirmationArgument: mcpCatalogToolOf(entry, input.tool)
-      ?.confirmationArgument,
-    inputSchema: mcpCopyOf(services.copies, input.connection, input.tool)
-      ?.inputSchema,
-    args: input.arguments ?? {},
-    approvedByOwner,
-  });
-
 const chosenCallOrRefusal = (
   services: McpToolServices,
   input: ModelCallInput
@@ -179,6 +167,10 @@ const actionCallOf = Effect.fnUntraced(function* actionCallOf(
   input: ModelCallInput
 ) {
   const call = yield* chosenCallOrRefusal(services, input);
+  const mailRefusal = mailActionRefusalOf(services, call);
+  if (mailRefusal !== undefined) {
+    return yield* refusal(mailRefusal);
+  }
   if (notReadyOutputOf(services, call) !== undefined) {
     yield* requestReconnect(services, eventId, call.connection);
   }
@@ -235,6 +227,9 @@ export const callMcpToolTool = (
       sendsOnlyBoundedValues: ofChosenCall(services, false, (call) =>
         isBoundedMcpCall(services, call)
       ),
+      isPrivateAddition: ofChosenCall(services, false, (call) =>
+        isPrivateMcpAddition(services, call)
+      ),
       storedInputOf: (input) => storedMcpCallInputOf(services, input),
       grantOf: ofChosenCall(services, undefined, (call) =>
         mcpCallGrantOf(services, call)
@@ -245,7 +240,13 @@ export const callMcpToolTool = (
       chosenInputOf: (input) =>
         chosenCallOrRefusal(services, input).pipe(
           Effect.tap((call) =>
-            readMcpEarlierStateAgain(services, eventId, call)
+            Effect.all(
+              [
+                readMcpEarlierStateAgain(services, eventId, call),
+                checkOwnMcpItem(services, eventId, call),
+              ],
+              { discard: true }
+            )
           )
         ),
       actionInputOf: (input) => actionCallOf(services, eventId, input),
@@ -265,18 +266,18 @@ export const callMcpToolTool = (
           onSuccess: (call) =>
             mcpOwnerSummaryOf({ services, eventId }, call, summaryAccess),
         }),
+      codeOfferOf: (input, access) =>
+        Result.match(chosenMcpCallOf(services, input), {
+          onFailure: () => Effect.succeedNone,
+          onSuccess: (call) =>
+            mcpMailOfferOf({ services, eventId }, call, access),
+        }),
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage: "The call failed. Tell the Owner that it failed.",
       work: (
         input: CallInput,
-        {
-          ownerApproval,
-          toolCallId,
-          boundedRead,
-          granted,
-          scriptRead,
-        }: WorkCall
+        { ownerApproval, toolCallId, granted, scriptRead, ...ranAs }: WorkCall
       ) =>
         Effect.gen(function* callEffect(): Effect.fn.Return<
           McpCallOutput,
@@ -292,6 +293,9 @@ export const callMcpToolTool = (
             return ready.output;
           }
           const { entry, expectedFingerprint } = ready;
+          const cardCall = { eventId, call: input, ownerApproval };
+          yield* checkMailCall(services, cardCall);
+          yield* checkOwnItemBeforeChange(services, cardCall);
           if (granted === true) {
             return yield* queuedSendOutputOf(services, {
               eventId,
@@ -335,7 +339,7 @@ export const callMcpToolTool = (
               firstOutcome,
               answered,
               ownerApproval,
-              boundedRead,
+              boundedRead: ranAs.boundedRead,
             });
           yield* reportedOutcome(services, {
             eventId,
@@ -365,27 +369,16 @@ export const callMcpToolTool = (
             return yield* refusal(unsupportedInputReason);
           }
           if (outcome._tag === "InputRequired") {
-            return session === "SideSession" || scriptRead !== undefined
-              ? {
-                  connection: entry.displayName,
-                  tool: input.tool,
-                  status: "asks_owner",
-                  notice: sideSessionQuestionNotice,
-                }
-              : yield* askOwner(services, {
-                  entry,
-                  tool: input.tool,
-                  toolCallId,
-                  outcome,
-                  expectedFingerprint: askedFingerprint,
-                  ownerApproval,
-                  callClass: mcpCallClass(services, input),
-                  questionTurn: ownerApproval?.questionTurn ?? {
-                    turnEventId: eventId,
-                    trustLevel: "untrusted",
-                  },
-                  round: (answered?.question.round ?? 0) + 1,
-                });
+            return yield* askedOutputOf(services, {
+              eventId,
+              entry,
+              input,
+              toolCallId,
+              outcome,
+              expectedFingerprint: askedFingerprint,
+              ownerApproval,
+              mayAsk: session !== "SideSession" && scriptRead === undefined,
+            });
           }
           const output = checkedOutputOf({
             output: outputOf({
@@ -393,13 +386,15 @@ export const callMcpToolTool = (
               tool: input.tool,
               outcome,
               limit: services.behavior.mcpResultMaxCharacters,
-              boundedRead,
+              ranAs,
             }),
             outcome,
             declaration: mcpCatalogToolOf(entry, input.tool)?.outcome,
-            untappedChange:
-              ownerApproval === undefined &&
-              mcpCallClass(services, input) === "Undoable",
+            needsConfirmation: needsConfirmedResult(
+              services,
+              input,
+              ownerApproval
+            ),
           });
           yield* rememberResultIds(services, input, output);
           yield* keepServiceChangeUndo(services, {
@@ -410,7 +405,8 @@ export const callMcpToolTool = (
             ownerApproval,
             toolCallId,
           });
-          return output;
+          const added = { eventId, entry, call: input, outcome, ownerApproval };
+          return yield* withKeptMcpAddition(services, added, output);
         }),
     }
   );

@@ -145,6 +145,9 @@ export const UndoInverseSchema = Schema.Union([
     changedBy: Schema.String,
     tool: Schema.String,
     arguments: Schema.Record(Schema.String, Schema.Json),
+    moreArguments: Schema.optionalKey(
+      Schema.Array(Schema.Record(Schema.String, Schema.Json))
+    ),
   }),
   Schema.TaggedStruct("RestoreStyleRules", {
     removedAgain: Schema.Array(Schema.String),

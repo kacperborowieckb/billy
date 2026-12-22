@@ -135,6 +135,8 @@ import m0133 from "./20261216175219_goal_jobs/migration.sql";
 import m0134 from "./20261216194416_goal_watches/migration.sql";
 import m0135 from "./20261216210412_goal_lessons/migration.sql";
 import m0136 from "./20261218170841_turn_context_start_reason/migration.sql";
+import m0137 from "./20261221210816_own_accounts_read/migration.sql";
+import m0138 from "./20261221225039_mcp_own_items/migration.sql";
 
 export default {
   migrations: {
@@ -275,5 +277,7 @@ export default {
     "20261216194416_goal_watches": m0134,
     "20261216210412_goal_lessons": m0135,
     "20261218170841_turn_context_start_reason": m0136,
+    "20261221210816_own_accounts_read": m0137,
+    "20261221225039_mcp_own_items": m0138,
   },
 };

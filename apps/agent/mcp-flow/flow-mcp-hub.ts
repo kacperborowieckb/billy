@@ -2,6 +2,10 @@ import {
   createFakeCalendar,
   fakeCalendarOrigin,
 } from "../control/mcp-flow/fake-calendar.ts";
+import {
+  createFakeGmail,
+  fakeGmailOrigin,
+} from "../control/mcp-flow/fake-gmail.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import {
   createFakeNotion,
@@ -24,10 +28,16 @@ const fakeCalendar = createFakeCalendar({
   method: "client_secret_basic",
 });
 
+const fakeGmail = createFakeGmail({
+  ...flowOperatorClient,
+  method: "client_secret_basic",
+});
+
 const changedTools = new Set<string>();
 
 export class FlowMcpHub extends McpHub {
   private readonly notion = fakeNotion;
+  private readonly gmail = fakeGmail;
 
   protected override readonly send: FetchFunction = async (input, init) => {
     const request = new Request(input, init);
@@ -37,6 +47,9 @@ export class FlowMcpHub extends McpHub {
     }
     if (origin === fakeCalendarOrigin) {
       return await fakeCalendar.fetch(request);
+    }
+    if (origin === fakeGmailOrigin) {
+      return await this.gmail.fetch(request);
     }
     return origin === fakeNotionOrigin
       ? await this.notion.fetch(request)
@@ -69,7 +82,23 @@ export class FlowMcpHub extends McpHub {
 
   serverCalls() {
     return Promise.resolve(
-      JSON.stringify([...this.notion.calls, ...fakeCalendar.calls])
+      JSON.stringify([
+        ...this.notion.calls,
+        ...fakeCalendar.calls,
+        ...this.gmail.calls,
+      ])
     );
+  }
+
+  gmailWrites() {
+    return Promise.resolve(JSON.stringify(this.gmail.writes));
+  }
+
+  gmailSent() {
+    return Promise.resolve(JSON.stringify(this.gmail.sent));
+  }
+
+  gmailLabels() {
+    return Promise.resolve(JSON.stringify(this.gmail.labels()));
   }
 }

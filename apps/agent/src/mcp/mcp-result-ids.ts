@@ -1,5 +1,5 @@
-import { matchesMcpIdShape } from "./mcp-catalog.ts";
-import type { McpIdShape } from "./mcp-catalog.ts";
+import { matchesMcpIdShape } from "./mcp-id-shape.ts";
+import type { McpIdShape } from "./mcp-id-shape.ts";
 
 export const maxStubIds = 50;
 

@@ -1,13 +1,16 @@
 import type { ModelMessage } from "ai";
 import { Option } from "effect";
 
+import { runScriptToolName } from "../code-mode/script-api.ts";
 import { holdsUntrustedFileText } from "../file/file-text.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { carriedStartReasons } from "../personal-agent/storage-values.ts";
 import { foundUrlsOfResults, isFoundAmong, urlsInText } from "./found-urls.ts";
+import { isOwnAccount } from "./own-accounts.ts";
 import {
   mergedSourceConnections,
+  ownAccountsOfResults,
   sourceConnectionsOfResults,
   toolResultsOf,
 } from "./source-connections.ts";
@@ -29,6 +32,7 @@ export interface TurnTrust {
   readonly current: () => TrustLevel;
   readonly change: () => Option.Option<TrustLevelChange>;
   readonly sourceConnections: () => readonly string[];
+  readonly ownAccountsRead: () => readonly string[];
   readonly gotUntrustedFileText: () => boolean;
   readonly ownerWords: () => Option.Option<string>;
   readonly isFoundUrl: (url: string) => boolean;
@@ -51,9 +55,16 @@ const untrustedChangeOf = (
 interface TurnStart {
   readonly trustLevel: TrustLevel;
   readonly sourceConnections: readonly string[];
+  readonly ownAccountsRead: readonly string[];
   readonly ownerWords: Option.Option<string>;
   readonly gotUntrustedFileText: boolean;
 }
+
+const holdsReadsOfAScript = (results: readonly ToolResultOfTurn[]) =>
+  results.some(
+    ({ toolName, output }) =>
+      toolName === runScriptToolName && holdsUntrustedContent(output)
+  );
 
 const turnTrust = (
   start: TurnStart,
@@ -61,7 +72,7 @@ const turnTrust = (
   earlierMessagesOfTurn: readonly ModelMessage[]
 ): TurnTrust => {
   let change = Option.none<TrustLevelChange>();
-  let { sourceConnections, gotUntrustedFileText } = start;
+  let { sourceConnections, ownAccountsRead, gotUntrustedFileText } = start;
   let foundUrls: readonly string[] = Option.match(start.ownerWords, {
     onNone: () => [],
     onSome: urlsInText,
@@ -77,16 +88,25 @@ const turnTrust = (
       sourceConnections,
       sourceConnectionsOfResults(results),
     ]);
+    ownAccountsRead = mergedSourceConnections([
+      ownAccountsRead,
+      ownAccountsOfResults(results),
+    ]);
     foundUrls = [...foundUrls, ...foundUrlsOfResults(results)];
     if (start.trustLevel === "owner" && Option.isNone(change)) {
       change = untrustedChangeOf(results);
     }
   };
-  readToolResults(toolResultsOf(earlierMessagesOfTurn));
+  const earlierResults = toolResultsOf(earlierMessagesOfTurn);
+  readToolResults(earlierResults);
+  if (holdsReadsOfAScript(earlierResults)) {
+    sourceConnections = sourceConnections.filter(isOwnAccount);
+  }
   return {
     current: () => (Option.isSome(change) ? "untrusted" : start.trustLevel),
     change: () => change,
     sourceConnections: () => (gotUntrustedFileText ? [] : sourceConnections),
+    ownAccountsRead: () => ownAccountsRead,
     gotUntrustedFileText: () => gotUntrustedFileText,
     ownerWords: () => start.ownerWords,
     isFoundUrl: (url) => isFoundAmong(url, foundUrls),
@@ -103,6 +123,7 @@ export const turnTrustFollowingToolResults = (
     {
       trustLevel,
       sourceConnections,
+      ownAccountsRead: [],
       ownerWords: Option.none(),
       gotUntrustedFileText: false,
     },
@@ -115,6 +136,7 @@ export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
     {
       trustLevel,
       sourceConnections: [],
+      ownAccountsRead: [],
       ownerWords: Option.none(),
       gotUntrustedFileText: false,
     },
@@ -128,6 +150,8 @@ export interface TurnTrustSource {
   readonly carriedHistory?: readonly CarriedStartReason[] | undefined;
   readonly historyOwnTrustLevel?: TrustLevel | undefined;
   readonly requestSourceConnections: readonly string[];
+  readonly ownAccountsRead?: readonly string[] | undefined;
+  readonly situationSources?: readonly string[] | undefined;
   readonly inputs: readonly ModelMessage[];
   readonly turnContext: string;
   readonly situation?: readonly string[] | undefined;
@@ -220,6 +244,10 @@ export const turnTrustGiven = (
     {
       trustLevel: startTrustLevelOf(source),
       sourceConnections: source.requestSourceConnections,
+      ownAccountsRead: [
+        ...(source.ownAccountsRead ?? []),
+        ...(source.situationSources ?? []).filter(isOwnAccount),
+      ],
       ownerWords: Option.fromNullishOr(source.ownerWords),
       gotUntrustedFileText:
         source.gotUntrustedFileText === true ||

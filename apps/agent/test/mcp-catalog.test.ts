@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeMcpTools } from "../control/fake-mcp-server.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
+import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { findMcpToolsResultSources } from "../src/mcp/find-mcp-tools-tool.ts";
 import { mcpApprovalSummaryOf } from "../src/mcp/mcp-approval-summary.ts";
@@ -10,12 +11,10 @@ import {
   unknownMcpArgumentsOf,
 } from "../src/mcp/mcp-arguments.ts";
 import { productionMcpCatalog } from "../src/mcp/mcp-catalog-for-env.ts";
-import {
-  matchesMcpIdShape,
-  mcpCatalogProblems,
-} from "../src/mcp/mcp-catalog.ts";
+import { mcpCatalogProblems } from "../src/mcp/mcp-catalog.ts";
 import type { McpCatalogTool } from "../src/mcp/mcp-catalog.ts";
 import { toolCopyOf } from "../src/mcp/mcp-hub-results.ts";
+import { matchesMcpIdShape } from "../src/mcp/mcp-id-shape.ts";
 import { mcpResultIdsOf } from "../src/mcp/mcp-result-ids.ts";
 import { testMcpCatalogEntry } from "../src/mcp/mcp-test-catalog.ts";
 import { fingerprintedMcpCopiesOf } from "../src/mcp/mcp-tool-fingerprint.ts";
@@ -34,6 +33,23 @@ const withTimeArguments = (timeArguments: unknown) => ({
   tools: [{ name: "list_events", timeArguments }],
 });
 
+const gmailToolsWith = (
+  name: string,
+  change: Readonly<Record<string, unknown>>
+) => [
+  {
+    ...gmailCatalogEntry,
+    tools: gmailCatalogEntry.tools.map((tool) =>
+      tool.name === name
+        ? Object.fromEntries(
+            Object.entries({ ...tool, ...change }).filter(
+              ([, value]) => value !== undefined
+            )
+          )
+        : tool
+    ),
+  },
+];
 const serverCopies = await fingerprintedMcpCopiesOf(
   fakeMcpTools.map(toolCopyOf)
 );
@@ -339,6 +355,55 @@ describe("the MCP Catalog", () => {
       ]);
     }
   );
+
+  it("fails for a mail card with no pin, with no Outcome declaration, with Grant bounds, or with a tool that has no card", () => {
+    const recipientBounds = {
+      grantBounds: { exactArguments: ["to"], freeArguments: ["body"] },
+    };
+
+    expect(mcpCatalogProblems([gmailCatalogEntry])).toEqual([]);
+    expect(
+      mcpCatalogProblems(
+        gmailToolsWith("send_message", { fingerprint: undefined })
+      )
+    ).not.toEqual([]);
+    expect(
+      mcpCatalogProblems(gmailToolsWith("forward", { outcome: undefined }))
+    ).not.toEqual([]);
+    expect(
+      mcpCatalogProblems(gmailToolsWith("send_message", recipientBounds))
+    ).not.toEqual([]);
+    expect(
+      mcpCatalogProblems(
+        gmailToolsWith("create_draft", { privateAddition: undefined })
+      )
+    ).not.toEqual([]);
+  });
+
+  it.each([
+    ["another kind", { kind: "destructive" }],
+    ["no pin", { fingerprint: undefined }],
+    ["no Outcome declaration", { outcome: undefined }],
+    [
+      "an Outcome declaration with no id",
+      { outcome: { confirmedWithoutError: true } },
+    ],
+    ["a send", { send: { recipients: ["to"] } }],
+  ])("fails for a private addition with %s", (_, change) => {
+    expect(
+      mcpCatalogProblems(gmailToolsWith("update_draft", change))
+    ).not.toEqual([]);
+  });
+
+  it("fails for a private addition with a read that has no pin", () => {
+    expect(
+      mcpCatalogProblems(
+        gmailToolsWith("get_draft", { fingerprint: undefined })
+      )
+    ).toContain(
+      "gmail declares a private addition for create_draft, but it reads the item with get_draft, which is not a pinned read"
+    );
+  });
 
   it("reads the name of a Notion page edit, the titles of a Notion delete, and the changes of a version restore", () => {
     expect(

@@ -31,6 +31,7 @@ export const backgroundJobs = sqliteTable(
     startContext: text("start_context"),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sourceConnections: text("source_connections").notNull(),
+    ownAccountsRead: text("own_accounts_read").notNull().default("[]"),
     gotUntrustedFileText: integer("got_untrusted_file_text", {
       mode: "boolean",
     }).notNull(),

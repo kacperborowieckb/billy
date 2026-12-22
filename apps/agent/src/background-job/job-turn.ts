@@ -43,7 +43,7 @@ import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
 import { pausedAtJobLimit } from "./job-limits.ts";
 import { queueJobTurnReceipt } from "./job-receipt.ts";
-import type { JobTrust } from "./job-trust.ts";
+import { jobTrustOf } from "./job-trust.ts";
 import {
   committedEnd,
   endingOfReply,
@@ -168,12 +168,6 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   return end;
 });
 
-const jobTrustOf = (trust: TurnTrust): JobTrust => ({
-  trustLevel: trust.current(),
-  sourceConnections: trust.sourceConnections(),
-  gotUntrustedFileText: trust.gotUntrustedFileText(),
-});
-
 export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   jobId,
   stepNumber,
@@ -216,6 +210,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     trustLevel: job.trust.trustLevel,
     historyTrustLevel: job.trust.trustLevel,
     requestSourceConnections: job.trust.sourceConnections,
+    ownAccountsRead: job.trust.ownAccountsRead,
     inputs: [jobContext],
     ownerContext,
     turnContext: "",

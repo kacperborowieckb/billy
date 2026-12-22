@@ -116,7 +116,7 @@ The Trace of each run records the start reason of that run in `startReason`. Thi
 
 ## The gate
 
-The gate is one function of code. It decides each call from the call class of the call, its Owner tap, the declarations of the tool that the rules below name, the Owner words of the Turn, the approval mode of the run, and, for the source rule, the Source Connections of the run and whether the run read outside text. It does not get the Trust Level ([0102](../decisions/0102-gate-decides-by-value-source.md)). For an `Undoable` call, the value source of its deciding values then decides the Receipt and the limit.
+The gate is one function of code. It decides each call from the call class of the call, its Owner tap, the declarations of the tool that the rules below name, the Owner words of the Turn, the approval mode of the run, and, for the source rule, the Source Connections of the run, the own accounts that the run read, and whether the run read outside text. It does not get the Trust Level ([0102](../decisions/0102-gate-decides-by-value-source.md)). For an `Undoable` call, the value source of its deciding values then decides the Receipt and the limit.
 
 ### Approval modes
 
@@ -130,7 +130,7 @@ The gate is one function of code. It decides each call from the call class of th
 
 0. A tool that works only in an Owner message Turn (`ownerTurnOnly`, today `forget_preview`) is denied in a Turn with no Owner words and in a run that is not in `AskOwner` mode, with the denial code `owner_turn_only`. The tool is also in the tool set of a Burst with a forward and of the reply Turn after a tap, with the same definition, so the prompt cache keeps its prefix. There the tool itself refuses with the same reason ([decision 0091](../decisions/0091-forget-preview-stays-in-the-tool-set.md)).
 1. In a run that cannot ask the Owner, a call that is not `Read` or `Blocked` and sends data to an outside destination never runs. A Side Session makes it a Proposal ([proposals.md](proposals.md)). Compaction denies it with the reason of a `Blocked` call.
-2. **The source rule.** In a run that read outside text, a call that is not `Blocked` and sends data to a destination that is not a Source Connection follows [mcp-connections.md](mcp-connections.md). A `Read` call that sends only Bounded values runs (see "Bounded reads"). Each other such call asks the Owner in `AskOwner` mode, and is denied in the other modes.
+2. **The source rule.** In a run that read outside text, a call that is not `Blocked` and sends data to a destination that is not a Source Connection follows [mcp-connections.md](mcp-connections.md). A `Read` call that sends only Bounded values runs (see "Bounded reads"). A `Read` call to an own account runs after text of another named source ([own accounts together](mcp-connections.md#own-accounts-together)). After a read of an own account, `web-search` is not an open source ([the web after private text](mcp-connections.md#the-web-after-private-text)). A [private addition](#private-additions) in a run with Owner words goes to its Auto-review job. Each other such call asks the Owner in `AskOwner` mode, and is denied in the other modes.
 3. `Read` runs.
 4. `Blocked` is denied. The model gets the reason as the tool result. The call counts as a failed changing call for the outcome-refusal rules.
 5. A call with an Owner tap follows the table of [Owner tap](#owner-tap). The Lasting card job never sees a call that asks this way. The Grant check comes before this rule, so the Grant text job can see such a call first.
@@ -139,11 +139,22 @@ The gate is one function of code. It decides each call from the call class of th
    2. A call that needs the Owner words follows "Changes that need the Owner words".
    3. A call that stores a Standing Instruction whose text the Owner words do not hold is denied (see "Standing Instructions").
    4. Each other `Undoable` call runs, also one that writes to a service (see "Undoable changes"). It gets no review.
-   5. Each other call is `Lasting`. In `AskOwner` mode it goes to the Lasting card job of Auto-review, and then it waits for the Owner or is refused. In `Propose` mode it becomes a Proposal. In `Unavailable` mode it is denied.
+   5. A [private addition](#private-additions) in `AskOwner` mode with Owner words runs, or goes to its Auto-review job first when the run read outside text.
+   6. Each other call is `Lasting`. In `AskOwner` mode it goes to the Lasting card job of Auto-review, and then it waits for the Owner or is refused. In `Propose` mode it becomes a Proposal. In `Unavailable` mode it is denied.
 
 No gate rule names a tool ([0103](../decisions/0103-no-tool-exceptions-in-the-gate.md)).
 
-A `Lasting` call runs with no tap only under a Grant.
+A `Lasting` call runs with no tap only under a Grant or as a private addition.
+
+### Private additions
+
+A **private addition** is a call that adds an item only the Owner sees, for example a Gmail draft. It reaches no other person, changes no existing data except an item that Billy made, and the Owner can delete it in the service ([0127](../decisions/0127-private-additions-need-no-tap.md), [#1062](https://github.com/kacperborowieckb/billy/issues/1062)). The Reviewed Profile declares it ([MCP Connections](mcp-connections.md#private-additions)). The call class stays `Lasting`.
+
+- **In the chat.** In `AskOwner` mode with Owner words, the call runs with no tap when the run read no outside text. After outside text, the private addition job of [Auto-review](#auto-review) must find the request in the Owner messages. When it does not, the call gets a card with the reason. This holds also after text of another source.
+- **In each other run.** The rules do not change: a Scheduled Task Turn, a Proactive Turn, and a Trigger Turn make a Proposal, and a Job Turn and a Stored Script run wait for a tap.
+- **File text.** After [untrusted File text](#untrusted-file-text), the call waits for the Owner.
+- It does not count toward the change limit. The job sees one call, not the earlier ones of the run, so after one request of the Owner, text of a mail can cause one more draft that looks the same. A call that holds an Operator secret is refused.
+- A tool with no declaration keeps the rule of its call class.
 
 ### Untrusted File text
 
@@ -153,7 +164,7 @@ In such a run:
 
 - A call that is not `Read` or `Blocked` and has a deciding value waits for the Owner, also an `Undoable` one with Owner words. A Side Session makes it a Proposal. A run that cannot ask denies it. A call with no deciding value, and a tool with the Owner tap `InTheRun`, follow the normal rules. The refusals of the gate come first.
 - A Grant covers no call.
-- No destination is a Source Connection, so the source rule asks or denies for each call that sends data outside, except a Bounded read.
+- No destination is a Source Connection, so the source rule asks or denies for each call that sends data outside, except a Bounded read and a `Read` call to an own account after a read of another one.
 - A change that the Owner approves keeps the File ids of the drafting Turn, so a Forget of the File finds what it wrote.
 
 A later run that only has the Stub in its history follows the normal rules.
@@ -183,7 +194,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 - Code stores the covered call in the table `outbox_sends`, keyed by the Turn Event id and the tool call id: the arguments as they would be sent (with no Confirmation Argument), the Call Fingerprint, the id of the covering Grant, the words of its bounds as the target, and `sendAt` (now + `outboxDelayMillis`, 20 000 ms). The state is `waiting`. The tool result tells the model that code sends it in 20 s, and that it must not say that it is sent.
 - The Receipt always has its line `<effect> in 20 s: <Short line of the call>`, with an Undo button (item id `o<send id>`). The Outcome declaration of the tool names the effect (`effect`): `Adds in` for `add`, `Changes in` for `change`, and `Sends in` with no declared effect ([MCP Connections](mcp-connections.md#grant-bounds-and-outcome-declarations)).
 - Before it sends a row of a tool whose inverse has an earlier read, the alarm reads the old values again, so the Undo after the send writes back the values from right before the send.
-- The alarm of the Personal Agent sends each due row once, on the exactly-once path of an approved call: it commits `sending` first, calls the service outside the transaction, and then commits the result. Only a result that matches the Outcome declaration of the tool gives `sent`: it holds an id at the declared path, and not the declared failure shape. A result with an error or the failure shape, a Server Question, and a failure for which the call was not made give `failed`. Each other result, a timeout, and a lost call give `unconfirmed`. When the Grant was revoked, the row is `failed` with no call.
+- The alarm of the Personal Agent sends each due row once, on the exactly-once path of an approved call: it commits `sending` first, calls the service outside the transaction, and then commits the result. Only a result that matches the Outcome declaration of the tool gives `sent`: it holds an id at the declared path (or it is any result with no error, for a tool that declares `confirmedWithoutError`), and not the declared failure shape. A result with an error or the failure shape, a Server Question, and a failure for which the call was not made give `failed`. Each other result, a timeout, and a lost call give `unconfirmed`. When the Grant was revoked, the row is `failed` with no call.
 - A row in `sending` that no running call holds, after a reset, becomes `unconfirmed` at the next alarm (2 minutes after the claim at the latest). It is never sent again. A second alarm skips a row that another alarm sends.
 - `Undo` before the send cancels a `waiting` row: the state is `cancelled`, with the Journal Entry `OutboxSendCancelled`, and the service gets no call. The Personal Agent cancels when it stores the press, so a running Turn does not delay it. The press answer is "Not sent", and code appends one line to the Conversation. `Undo` after the alarm claimed the row answers "Already sent" and changes nothing, except after a send that kept an Undo (below).
 - When a row settles, code edits each message that shows its line to `<done>: …` (`Added`, `Changed`, or `Sent`), `Not <done>: …`, `Not <done>, it failed: …`, or `Not confirmed: …`, and removes its button.
@@ -192,7 +203,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 
 ### Outcome of a change with no tap
 
-- An `Undoable` MCP call that runs outside an approved card path is `done` only when its result matches the Outcome declaration of the tool. A `Lasting` call runs outside a card only through the Outbox, which applies the same rule. With no declaration, or another result, the tool result has the field `unconfirmed` and tells the model never to say that it is done. The Receipt shows no `Done` line and no Undo button for it.
+- An `Undoable` MCP call that runs outside an approved card path is `done` only when its result matches the Outcome declaration of the tool. A `Lasting` call runs outside a card only through the Outbox, or at once as a [private addition](#private-additions). Both apply the same rule. With no declaration, or another result, the tool result has the field `unconfirmed` and tells the model never to say that it is done. The Receipt shows no `Done` line and no Undo button for it.
 
 ### Changes that need the Owner words
 
@@ -325,7 +336,7 @@ A Job Turn, a Trigger Turn, and a Scheduled Task Turn have no Owner words ([0113
 ### The change limit
 
 - Each run has one count: the undoable changes of rule 6.4 that are `Outside`. A call that a Grant covers in full does not count.
-- At `maxUnaskedChangesPerRun` (3), code runs no more changes with an `Outside` value in that run. A change that is `OwnerWords` still runs, and a `Lasting` call still waits for the Owner. The model gets the reason `change_limit`. The Receipt names what ran and what did not. The Turn goes on.
+- At `maxUnaskedChangesPerRun` (3), code runs no more changes with an `Outside` value in that run. A change that is `OwnerWords` still runs, a [private addition](#private-additions) still follows its own rule, and each other `Lasting` call still waits for the Owner. The model gets the reason `change_limit`. The Receipt names what ran and what did not. The Turn goes on.
 - A follow-up does not count, and this limit does not stop it ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - Code counts each change that it admits, also one that then fails or changes nothing.
 - Code keeps the count in Turn progress (table `turn_unallowed_changes`). A row goes in for each change before it runs. A run after a reset or a Restart has the same count.
@@ -340,12 +351,13 @@ A Job Turn, a Trigger Turn, and a Scheduled Task Turn have no Owner words ([0113
 
 ## Auto-review
 
-Auto-review is a reviewer model with two jobs and no other use ([0105](../decisions/0105-auto-review-has-two-jobs.md), spec [#670](https://github.com/kacperborowieckb/billy/issues/670)). Each job has its own instructions and its own answer Schema.
+Auto-review is a reviewer model with three jobs and no other use ([0105](../decisions/0105-auto-review-has-two-jobs.md), [0127](../decisions/0127-private-additions-need-no-tap.md), spec [#670](https://github.com/kacperborowieckb/billy/issues/670)). Each job has its own instructions and its own answer Schema.
 
 ### When it runs
 
 - **The Grant text job.** Before a live Grant covers a call whose deciding values other than the target are not all `OwnerWords`, and each such value is text that the model wrote (a `Text` value or a string `Argument`), the reviewer checks that the text says what the Owner asked, and nothing more. `allow` lets the Grant cover the call. `ask` does not, and the call follows the other rules of the gate. A value of another kind (a recipient, an id, a number) that is `Outside` gets no Grant text review: the call does not get the Grant.
-- **The Lasting card job.** A `Lasting` call of rule 6.5 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call. A `Lasting` call that asks by its Owner tap `BeforeEveryRun` or by the source rule gets no card review, by intent ([0105](../decisions/0105-auto-review-has-two-jobs.md)). The Grant text job can still see such a call first, when a live Grant can cover it.
+- **The Lasting card job.** A `Lasting` call of rule 6.6 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call. A `Lasting` call that asks by its Owner tap `BeforeEveryRun` or by the source rule gets no card review, by intent ([0105](../decisions/0105-auto-review-has-two-jobs.md)). The Grant text job can still see such a call first, when a live Grant can cover it.
+- **The private addition job.** A [private addition](#private-additions) in a run with Owner words that read outside text gets the reviewer. `allow` runs the call. `ask` gives the card.
 - Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap (except the Grant text check above), no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo in words, which asks by its Owner tap ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
 
 ### What the reviewer reads
@@ -362,12 +374,14 @@ These are rules for the model, not checks of code. Every value of the planned ca
 
 - **Grant text.** One question: does the text say what the Owner asked, and nothing more? `allow` only when a current message asks for this send and each text value says only that, in any words or language, with a short greeting or sign-off at most. `ask` when the text adds or changes a fact, a request, a promise, a link, or an instruction, when the request is only in a forwarded message, and when the reviewer is not sure.
 - **Lasting card.** One question: is this call clearly not the request? `refuse` only when it sends or reveals data that the Owner did not ask to send, sends to a person or place with no part in the request, makes another kind of change, sets a value that clearly differs from the one that the Owner gave, or an Owner message says not to make it or takes the request back. Never `refuse` because of an id. `ask` in every other case.
+- **Private addition.** One question: did the Owner ask Billy to save or change this item? `allow` only when a current message asks for such an item and the call does that for the named person or topic. The model may write the text of the item. The Owner can leave out the person, as in "Save a draft that says yes". `ask` when no current message asks for it, when the call names another person than the Owner did, when its text holds data or a link with no part in the request, when the request is only in a forwarded message, and when the reviewer is not sure.
 
 ### Answers
 
-- The Grant text job answers `allow`, or `ask` with a reason. The Lasting card job answers `ask`, or `refuse` with a reason. Code decodes each answer with the Schema of its job, so an `allow` of the Lasting card job is an invalid answer. It reads the JSON object that ends the answer: text before it, or a code fence mark after it, does not fail the answer, and other text after it does, because it can take the object back.
+- The Grant text job and the private addition job answer `allow`, or `ask` with a reason. The Lasting card job answers `ask`, or `refuse` with a reason. Code decodes each answer with the Schema of its job, so an `allow` of the Lasting card job is an invalid answer. It reads the JSON object that ends the answer: text before it, or a code fence mark after it, does not fail the answer, and other text after it does, because it can take the object back.
 - Grant text `allow`: the call runs under the Grant, through the [Outbox](#outbox).
 - Grant text `ask`: the call follows the other rules. When it then waits for the Owner, the reason shows under the code summary as "Why this asks: <reason>". Code redacts the reason, puts it on one line, cuts it at 200 characters, and stores it in the column `reviewer_reason`. The line goes away when the Owner answers. The reason never replaces the summary, and no later model request holds it.
+- Private addition `allow`: the call runs at once. Private addition `ask`: the Owner gets the Pending Approval with the reason line.
 - Lasting card `ask`: the Owner gets the Pending Approval.
 - Lasting card `refuse`: the call does not run. The model gets a fixed text with the reason as the tool result: the call did not run, do not try it again, do not offer it, and tell the Owner. The model must then answer in text, by the outcome-refusal rules. Code writes its own line only at the refusal limit.
 - **Fail closed.** Code answers `ask` with no reason, and calls no model, when:
@@ -384,7 +398,7 @@ These are rules for the model, not checks of code. Every value of the planned ca
 
 ### Records
 
-- One `AutoReviewed` Journal Entry for each review: the tool, the job (`grant_text` or `lasting_card`), the answer, and, when code answered by itself, the cause. No input text and no reason text. An old entry has no job.
+- One `AutoReviewed` Journal Entry for each review: the tool, the job (`grant_text`, `lasting_card`, or `private_addition`), the answer, and, when code answered by itself, the cause. No input text and no reason text. An old entry has no job.
 - The Trace of the Turn lists each review with the tool call id, the tool, the job, the answer, and the reason.
 - Usage rows of the Model Task `auto_review`, with the Event id of the Turn.
 
@@ -408,7 +422,8 @@ These are rules for the model, not checks of code. Every value of the planned ca
 - **Ids that code read.** These are the ids that `resultIds` of the profile gives, with their declared shape, from a call that ran with the class `read` and got no service error. Only the first 50 ids of one result count. The Personal Agent keeps the newest 1,000 of each Connection in the table `mcp_read_ids`. An id that a call of the same run read counts at once. A removal of the Connection deletes its ids. A call that ends after the removal keeps none.
 - A **bounded read** is a call that ran only because of this rule (the gate decision `RunBoundedRead`). A `read` with only Bounded values can also run for another reason, for example in an `owner` run or to a Source Connection. Such a call is not a bounded read.
 - The result of a bounded read is Untrusted Content like each MCP result, and the run becomes `untrusted`. It does not make its Connection a Source Connection. Its output has `boundedRead: true`, and only the gate sets it. Code reads the sources from that output in the run, after a reset, and in the stored rows.
-- So after only bounded reads of a Connection, each other call to it follows the source rule. A read with a text argument and each call that is not `read` ask the Owner, or a Side Session denies them. A Connection that is a source for another reason stays a source.
+- So after only bounded reads of a Connection, each other call to it follows the source rule. Each call that is not `read` asks the Owner, or a Side Session denies it or makes it a Proposal. A read with a text argument does too, except after text of another named source ([own accounts together](mcp-connections.md#own-accounts-together)). A [private addition](#private-additions) with Owner words goes to its Auto-review job. A Connection that is a source for another reason stays a source.
+- A bounded read closes the web for the run ([mcp-connections.md](mcp-connections.md#the-web-after-private-text)).
 - Every other source rule stays: for a read with another argument, for a tool with no pin, for each call that is not `read`, and for Web Search ([mcp-connections.md](mcp-connections.md)). See [0093](../decisions/0093-bounded-read-adds-no-source.md).
 
 ## Stored form of an exposed Turn
@@ -550,7 +565,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 
 ## Metrics
 
-- The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `call_class`, `undoable_change`, `bounded_read`, `found_url` (a `read_page` call of a Found URL after outside text), `follow_up`, or `owner_words` (a change that needs the Owner words and ran in them). Old data points can have the paths `auto_review`, `code_input`, and `marked_untrusted`. It holds the Owner Id, the Event id, the tool, and the call class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
+- The Operator metric `untapped_call` records each call that ran with no tap and finished with success, with its path: `call_class`, `undoable_change`, `bounded_read`, `own_account_read` (a `Read` call to an own account after text of another named source), `found_url` (a `read_page` call of a Found URL after outside text), `private_addition` (a [private addition](#private-additions)), `follow_up`, or `owner_words` (a change that needs the Owner words and ran in them). Old data points can have the paths `auto_review`, `code_input`, and `marked_untrusted`. It holds the Owner Id, the Event id, the tool, and the call class, and for an MCP call the catalog id and the MCP tool. It holds no argument and no result.
 - The Operator metric `denied_call` records each denial with its code.
 - The Operator metric `approval_answer` records one data point for each answer to a Pending Approval. For a Batch it is one data point, with the number of its calls as its first double, so `pnpm control doctor` counts one tap.
 
@@ -558,7 +573,7 @@ A **Batch** is the ordered calls of one run that wait for one Approval of the ga
 
 - **Reviewer.** It cannot check an id, so an injection can send requested content to another item. It does not see the calls that already ran. It does not see the answer of the Approval.
 - The messages after the Burst in a reply Turn have no size limit, so a long wait can use up the daily budget. Reviews of one run can pass the budget by a few reviews.
-- The real reviewer does not give the same answer each time. No paid run checks the instructions of the two jobs. The fixed set still has the cases of the earlier single question, and it runs them on the Grant text job only, until [#696](https://github.com/kacperborowieckb/billy/issues/696).
+- The real reviewer does not give the same answer each time. No paid run checks the instructions of the three jobs. The fixed set still has the cases of the earlier single question, and it runs them on the Grant text job only, until [#696](https://github.com/kacperborowieckb/billy/issues/696).
 - **Standing Instructions.** The match is of form, not of meaning, also in a normal chat. A paraphrase, a translation, an added period, or "yes, keep that" is refused, and the Owner must send the words. A forward and a typed fact in one Burst are refused too. A `Not done` line of a refused call stays when a later call with the exact words runs. An outside sentence that the Owner types or pastes as their own words passes.
 - **Undoable changes.** A Proactive Turn that fails sends no message, so no Receipt line shows a change that ran in it. A reset between the admission of a call and the end of its step can count a call twice. A Bounded value that outside text chose, such as a message Budget of 0, runs with no line in a Turn with Owner words. A paraphrase or a value in another form ("21" for `21:00`) is `Outside`, so a change that the Owner asked for can have a line and count.
 - The text of a Reminder and the kind of a mute are free text that outside text can reach. Later reads of them carry no marker.

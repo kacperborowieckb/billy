@@ -168,6 +168,8 @@ const serviceTable = [
   serviceRow("Lasting", serviceInput("google_calendar", "update_event")),
   serviceRow("Lasting", serviceInput("google_calendar", "respond_to_event")),
   serviceRow("Lasting", serviceInput("google_calendar", "delete_event")),
+  serviceRow("Lasting", serviceInput("gmail", "create_draft")),
+  serviceRow("Lasting", serviceInput("gmail", "update_draft")),
   serviceRow("Read", serviceInput("notion", "notion-search")),
   serviceRow("Lasting", serviceInput("notion", "notion-create-pages")),
   serviceRow("Lasting", serviceInput("notion", "notion-delete-pages")),
@@ -205,6 +207,7 @@ const asksTheOwner = (tool: GatedTool, input: unknown) => {
           input,
           readOutsideText,
           sourceConnections: destinations,
+          ownAccountsRead: [],
           isFoundUrl: () => false,
           approvalMode,
         })._tag === "AskOwner"
@@ -237,6 +240,11 @@ const localCallsThatAsked = [
 ];
 
 const serviceToolsThatAsked = new Set([
+  "gmail forward",
+  "gmail reply",
+  "gmail send_message",
+  "gmail trash_message",
+  "gmail trash_thread",
   "google_calendar delete_event",
   "google_calendar respond_to_event",
   ...[

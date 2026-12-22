@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 
 import type { CallClass } from "../approval/call-class.ts";
-import type { UntappedPath } from "../approval/tool-gate.ts";
+import type { UntappedPath } from "../approval/untapped-path.ts";
 import type { Usage } from "../model-gateway/usage-ledger.ts";
 import type { NightReviewResult } from "../night-review/night-review-values.ts";
 import type { OwnerId } from "../owner-id.ts";
