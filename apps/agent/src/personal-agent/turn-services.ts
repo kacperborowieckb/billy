@@ -1,6 +1,8 @@
 import { Data, Effect, Layer, Option, Schema } from "effect";
 
 import { modelReviewerLayer } from "../auto-review/model-reviewer.ts";
+import { BrowserEngineNameSchema } from "../browser/browser-engine-name.ts";
+import { liveBrowserEngine } from "../browser/live-browser-engine.ts";
 import {
   channelEnvFields,
   channelSecretsOf,
@@ -39,6 +41,7 @@ const TurnEnvSchema = Schema.Struct({
   MODEL_ROUTES: ModelRouteTableSchema,
   MODEL_BILLING: BillingModeSchema,
   WEB_SEARCH_PROVIDER: WebSearchProviderSchema,
+  BROWSER_ENGINE: BrowserEngineNameSchema,
 });
 
 export type TurnEnv = typeof TurnEnvSchema.Type;
@@ -98,7 +101,8 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           gatewayId: config.AI_GATEWAY_ID,
           provider: config.WEB_SEARCH_PROVIDER,
         }),
-        bindingPageReader(env.BROWSER)
+        bindingPageReader(env.BROWSER),
+        liveBrowserEngine(config.BROWSER_ENGINE, env, ownerId)
       )
     )
   );

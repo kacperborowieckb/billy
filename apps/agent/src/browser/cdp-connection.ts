@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { ConnectionDroppedError } from "./connection-dropped-error.ts";
+import { BrowserFailed } from "./browser-failed.ts";
 
 const commandTimeoutMillis = 45_000;
 
@@ -27,13 +27,15 @@ export interface CdpCommand {
   readonly sessionId?: string;
 }
 
+const connectionDropped = (detail: string) =>
+  new BrowserFailed({ reason: "connection_dropped", detail });
+
 export class CdpConnection {
   readonly #socket: WebSocket;
   readonly #pending = new Map<number, PromiseWithResolvers<unknown>>();
   readonly #listeners = new Set<(event: CdpEvent) => void>();
   #lastId = 0;
   #dropDetail: string | undefined;
-  #closing = false;
 
   constructor(socket: WebSocket) {
     this.#socket = socket;
@@ -47,25 +49,26 @@ export class CdpConnection {
     );
   }
 
-  get dropDetail() {
-    return this.#dropDetail;
-  }
-
   listen(listener: (event: CdpEvent) => void) {
     this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
   }
 
   async send({ method, params = {}, sessionId }: CdpCommand) {
     if (this.#dropDetail !== undefined) {
-      throw new ConnectionDroppedError(this.#dropDetail);
+      throw connectionDropped(this.#dropDetail);
     }
     this.#lastId += 1;
     const id = this.#lastId;
     const answer = Promise.withResolvers<unknown>();
     this.#pending.set(id, answer);
     const timer = setTimeout(
-      () => answer.reject(new Error(`${method} gave no answer in time`)),
+      () =>
+        answer.reject(
+          new BrowserFailed({
+            reason: "timed_out",
+            detail: `${method} gave no answer in time`,
+          })
+        ),
       commandTimeoutMillis
     );
     this.#socket.send(JSON.stringify({ id, method, params, sessionId }));
@@ -78,7 +81,7 @@ export class CdpConnection {
   }
 
   close() {
-    this.#closing = true;
+    this.#drop("closed by Billy");
     this.#socket.close(1000);
   }
 
@@ -93,7 +96,12 @@ export class CdpConnection {
       if (message.error === undefined) {
         answer?.resolve(message.result);
       } else {
-        answer?.reject(new Error(message.error.message));
+        answer?.reject(
+          new BrowserFailed({
+            reason: "command_refused",
+            detail: message.error.message,
+          })
+        );
       }
       return;
     }
@@ -106,12 +114,12 @@ export class CdpConnection {
   }
 
   #drop(detail: string) {
-    if (this.#closing || this.#dropDetail !== undefined) {
+    if (this.#dropDetail !== undefined) {
       return;
     }
     this.#dropDetail = detail;
     for (const answer of this.#pending.values()) {
-      answer.reject(new ConnectionDroppedError(detail));
+      answer.reject(connectionDropped(detail));
     }
   }
 }

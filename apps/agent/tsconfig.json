@@ -22,7 +22,7 @@
     "eval",
     "mcp-flow",
     "look-steps",
-    "browser-sites",
+    "browser-trial",
     "control/fake-ai-worker.ts",
     "control/fake-metrics-worker.ts",
     "control/short-approval-expiry-worker.ts",

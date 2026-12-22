@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { verdictOfPage } from "../../browser-sites/site-verdict.ts";
+import { verdictOfPage } from "../../browser-trial/site-verdict.ts";
 
 const longText = "Wolne terminy na dziś. ".repeat(100);
 
@@ -56,6 +56,12 @@ describe(verdictOfPage, () => {
     },
     { page: "with no answer", status: undefined, text: "", result: "failed" },
   ])("gives $result for a page $page", ({ status, text, result }) => {
-    expect(verdictOfPage({ status, title: "", text }).result).toBe(result);
+    expect(
+      verdictOfPage({
+        ...(status === undefined ? {} : { status }),
+        title: "",
+        text,
+      }).result
+    ).toBe(result);
   });
 });

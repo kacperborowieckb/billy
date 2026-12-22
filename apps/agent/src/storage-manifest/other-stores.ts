@@ -40,6 +40,16 @@ export const bindingEntries: readonly StorageEntry[] = [
     forget: keepBecause("Its key prefixes have their own entries"),
     export: exportNone("Its key prefixes have their own entries"),
   }),
+  bindingEntry("OWNER_COMPUTER", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "The Durable Object class of the Owner Computer. It stores no row and no key. The disk of its machine holds the browser profile of the running session, and code destroys the machine at the end of each session"
+    ),
+    forget: keepBecause(
+      "Nothing stays after a session: code destroys the machine with its disk, and a machine that code lost stops by itself after 60 seconds"
+    ),
+    export: exportNone("Nothing stays after a session"),
+  }),
   bindingEntry("DIRECTORY", {
     scope: globalBecause("One database for all Owners"),
     content: noOwnerContent("The database. Its tables have their own entries"),
@@ -98,7 +108,7 @@ export const bindingEntries: readonly StorageEntry[] = [
   bindingEntry("BROWSER", {
     scope: globalBecause("A service call that keeps no data of Billy"),
     content: noOwnerContent(
-      "Page reads through the Browser Run binding. Billy keeps nothing in it"
+      "Page reads and the Browser Engine browser-run through the Browser Run binding. Billy keeps nothing in it"
     ),
     forget: keepBecause(
       "Browser Run and the servers of the pages keep their own logs"

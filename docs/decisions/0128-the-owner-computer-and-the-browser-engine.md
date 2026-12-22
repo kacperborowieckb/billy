@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-22
 
-Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). The repository owner chose this design and started the work on 2026-12-22. Terms follow [CONTEXT.md](../../CONTEXT.md). Nothing of it is in the product yet. What Billy may do in the browser is in [0129](0129-the-browser-task-and-its-step-classes.md), and what Billy tells a site about itself is in [0130](0130-site-identity.md).
+Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). The repository owner chose this design and started the work on 2026-12-22. Terms follow [CONTEXT.md](../../CONTEXT.md). The built rules are in the area doc [Browser](../areas/browser.md). What Billy may do in the browser is in [0129](0129-the-browser-task-and-its-step-classes.md), and what Billy tells a site about itself is in [0130](0130-site-identity.md).
 
 This record moves "a computer for each Owner" in the [vision](../product/vision.md#direction-after-the-mvp) from "not soon" to the base of the browser. It answers the "Revisit if" items of [0111](0111-page-read-and-found-url.md) about a browser that clicks and about a site that blocks Browser Run.
 
@@ -40,7 +40,7 @@ The normal user agent on Browser Run is only for this comparison. It is not a de
 
 The computer opened Booksy, ZnanyLekarz, OLX, Otodom, Ceneo, Media Expert, Zalando, Booking, Airbnb, Ryanair, Wizz Air, PKP Intercity, OpenTable, TheFork, Ticketmaster, Skyscanner, IKEA, Decathlon, Cinema City, Pyszne, Tripadvisor, and Etsy. The target of the spec was about 21.
 
-The tool for this check stays in the repository ([Browser site list](../verification/agent.md#browser-site-list)), so that a later change of the engine or the image gets the same check. It is not a part of the product Worker.
+The tool for this check stays in the repository ([Browser site list](../verification/agent.md#browser-with-real-engines)), so that a later change of the engine or the image gets the same check. It is not a part of the product Worker.
 
 ### Dropped connections
 
@@ -81,7 +81,7 @@ The machine and Chrome were ready 2 to 10 seconds after a cold start. The first 
 
 ## Known limits
 
-- The site results come from one place, one day, and a few visits to each site. A site can change its rules on any day.
+- The site results come from one place, one day, and a few visits to each site. A site can change its rules on any day. Later on the same day, Ceneo, Etsy, and TheFork also asked for a human check, so 19 of 23 sites opened ([Browser](../verification/agent.md#browser-with-real-engines)).
 - The container policy that lets a Durable Object pick the image (`durable_object`) is in public beta.
 - A deploy needs Docker, or an image that is already in a registry.
 - We must update Chrome ourselves: a new image for each Chrome release.
@@ -94,4 +94,4 @@ The machine and Chrome were ready 2 to 10 seconds after a cold start. The first 
 
 ## Rollback
 
-Nothing is deployed. Later, set the engine to `browser-run`, and delete the container application and its images.
+Set the engine to `browser-run`, and delete the container application and its images.

@@ -85,6 +85,11 @@ describe("doctor", () => {
       change: ['"WEB_SEARCH_PROVIDER": "exa",', ""],
       line: "problem  WEB_SEARCH_PROVIDER: missing or not one of ceramic, exa, linkup",
     },
+    {
+      name: "an unknown Browser Engine",
+      change: ['"BROWSER_ENGINE": "computer",', '"BROWSER_ENGINE": "firefox",'],
+      line: "problem  BROWSER_ENGINE: missing or not one of computer, browser-run",
+    },
   ])("reports $name as a problem", ({ change: [from = "", to = ""], line }) => {
     const shipped = readFileSync(wranglerConfigPath, "utf-8");
     const config = shipped.replace(from, to);

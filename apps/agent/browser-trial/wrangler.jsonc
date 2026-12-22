@@ -7,15 +7,17 @@
   "workers_dev": true,
   "preview_urls": false,
   "browser": { "binding": "BROWSER" },
+  "vars": { "BROWSER_ENGINE": "computer" },
   "containers": [
     {
-      "class_name": "TrialComputer",
+      "class_name": "OwnerComputer",
       "scheduling_policy": "durable_object",
-      "images": { "chrome": { "dockerfile": "./computer/Dockerfile" } },
+      "images": { "chrome": { "dockerfile": "../owner-computer/Dockerfile" } },
     },
   ],
+  "dev": { "enable_containers": false },
   "durable_objects": {
-    "bindings": [{ "name": "COMPUTER", "class_name": "TrialComputer" }],
+    "bindings": [{ "name": "OWNER_COMPUTER", "class_name": "OwnerComputer" }],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TrialComputer"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OwnerComputer"] }],
 }

@@ -8,12 +8,22 @@
     "bindings": [
       { "name": "PERSONAL_AGENT", "class_name": "PersonalAgent" },
       { "name": "MCP_HUB", "class_name": "McpHub" },
+      { "name": "OWNER_COMPUTER", "class_name": "OwnerComputer" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PersonalAgent"] },
     { "tag": "v2", "new_sqlite_classes": ["McpHub"] },
+    { "tag": "v3", "new_sqlite_classes": ["OwnerComputer"] },
   ],
+  "containers": [
+    {
+      "class_name": "OwnerComputer",
+      "scheduling_policy": "durable_object",
+      "images": { "chrome": { "dockerfile": "./owner-computer/Dockerfile" } },
+    },
+  ],
+  "dev": { "enable_containers": false },
   "d1_databases": [
     {
       "binding": "DIRECTORY",
@@ -54,6 +64,7 @@
     "AI_GATEWAY_URL": "",
     "AI_GATEWAY_ID": "assistant",
     "WEB_SEARCH_PROVIDER": "exa",
+    "BROWSER_ENGINE": "computer",
     "MODEL_ROUTES": {
       "primary": {
         "format": "anthropic",

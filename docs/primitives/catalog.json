@@ -1048,22 +1048,42 @@
       ]
     },
     {
-      "id": "browser-site-list",
+      "id": "browser-engine",
       "purpose": [
-        "The site list of the browser: 23 everyday sites, and a trial Worker that opens each one with a Browser Engine (computer or browser-run) and writes one line for each site (opened, blocked, or failed, with the reason) and for each connection event.",
-        "It is a proof tool that runs from its own temporary Worker (wrangler.jsonc in the same directory), and the Worker of Billy does not import it.",
-        "cdp-connection is a small client for the Chrome DevTools Protocol over a Worker WebSocket: it fails each waiting command when the connection drops.",
-        "The computer directory holds the image of the machine: a visible Chrome with its own sandbox on, as a user without root rights.",
-        "control browser-sites starts a run and saves one screenshot for each site."
+        "The Browser Engine: the BrowserEngine service opens a browser session, gives a look (address, title, status, visible text, numbered elements with their states, optional screenshot), runs one step, and closes at the end of the scope. It states its price, its failure reasons, and whether it signs its requests.",
+        "live-browser-engine maps the setting BROWSER_ENGINE (computer or browser-run) to its layer. browser-engine-name holds the permitted values and the error for an unknown one.",
+        "OwnerComputer is the Durable Object of one Owner that starts, uses, and destroys one container for each session, and holds the connection to its Chrome in its own running call.",
+        "browser-tab is the one driver for both engines, over cdp-connection, a small client for the Chrome DevTools Protocol that fails each waiting command when the connection drops.",
+        "read-page-tree makes the text and the elements of a look from a DOM snapshot, in the Worker and not in the page.",
+        "The contract has no request header. No caller reads or sets one.",
+        "The owner-computer directory holds the image of the machine: a visible Chrome with its own sandbox on, as a user without root rights."
       ],
-      "roots": [
-        "apps/agent/browser-sites",
-        "apps/agent/control/browser-sites-command.ts"
-      ],
+      "roots": ["apps/agent/src/browser", "apps/agent/owner-computer"],
       "docs": [
+        "docs/areas/browser.md",
         "docs/decisions/0128-the-owner-computer-and-the-browser-engine.md",
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0130-site-identity.md"
+      ]
+    },
+    {
+      "id": "browser-trial",
+      "purpose": [
+        "The proof tools of the Browser Engine, in their own temporary Worker (wrangler.jsonc in the same directory). The Worker of Billy does not import them.",
+        "test-site is a small site for tests: a filter form, a calendar with crossed-out times, personal fields, a hidden instruction, a false submit button, a block page, and a challenge page.",
+        "engine-contract holds the checks that each Browser Engine passes on the test site.",
+        "fake-browser-engine is a Browser Engine with no browser, which has only the test site. Tests and the control CLI use it.",
+        "sites is the list of 23 everyday sites, and site-verdict says if a page opened, was blocked, or failed.",
+        "control browser looks at one page, runs the contract, or opens the site list. With no URL of a Worker it starts a local Worker with the fake engine."
+      ],
+      "roots": [
+        "apps/agent/browser-trial",
+        "apps/agent/control/browser-command.ts",
+        "apps/agent/control/local-trial-worker.ts"
+      ],
+      "docs": [
+        "docs/areas/browser.md",
+        "docs/decisions/0128-the-owner-computer-and-the-browser-engine.md"
       ]
     },
     {

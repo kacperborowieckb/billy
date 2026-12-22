@@ -9,6 +9,6 @@ RUN apt-get update \
  && useradd --create-home billy
 COPY start-chrome.sh /start-chrome.sh
 RUN chmod +x /start-chrome.sh
-ENV TZ=Europe/Warsaw DISPLAY=:99 LANGUAGE=pl
+ENV DISPLAY=:99
 EXPOSE 8080
 CMD ["/start-chrome.sh"]

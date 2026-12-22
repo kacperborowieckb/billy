@@ -24,6 +24,7 @@ import { reviewPlannedCall } from "./eval-review.ts";
 
 export { BackgroundJob } from "../src/background-job/background-job-workflow.ts";
 export { EvalPersonalAgent as PersonalAgent } from "./eval-personal-agent.ts";
+export { OwnerComputer } from "../src/browser/owner-computer.ts";
 export { EvalMcpHub as McpHub } from "./eval-mcp-hub.ts";
 
 const readBody = <Body>(
