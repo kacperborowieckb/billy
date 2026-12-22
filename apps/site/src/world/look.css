@@ -60,3 +60,17 @@ html[data-version="window"] {
     padding-inline: max(var(--page-gutter), (100vw - var(--size-page)) / 2);
   }
 }
+
+html[data-version="app"] {
+  --words-gutter: clamp(32px, 5.4vw, 112px);
+}
+
+@media (min-width: 1101px) {
+  html[data-version="app"] {
+    --column: 100%;
+  }
+
+  html[data-version="app"] .masthead {
+    padding-inline: var(--words-gutter) var(--space-6);
+  }
+}

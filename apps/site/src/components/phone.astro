@@ -16,8 +16,8 @@ const { class: className } = Astro.props;
 <div class:list={["phone", className]} aria-hidden="true">
   <div class="phone-screen">
     <div class="phone-status">
-      <span>9:41</span>
-      <i class="phone-island"></i>
+      <span data-clock>9:41</span>
+      <i class="phone-island"><slot name="island" /></i>
       <span>
         <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="5" y="5.5" width="3" height="6.5" rx="1"></rect><rect x="10" y="3" width="3" height="9" rx="1"></rect><rect x="15" y="0" width="3" height="12" rx="1"></rect></svg>
         <svg viewBox="0 0 16 12"><path d="M8 11.2 5.6 8.6a3.4 3.4 0 0 1 4.8 0Zm-4-4.3a5.7 5.7 0 0 1 8 0l1.3-1.4a7.6 7.6 0 0 0-10.6 0Zm-2.6-2.7a9.4 9.4 0 0 1 13.2 0L16 2.8a11.4 11.4 0 0 0-16 0Z"></path></svg>
@@ -25,7 +25,7 @@ const { class: className } = Astro.props;
       </span>
     </div>
     <div class="phone-app">
-      <div class="chat-thread" data-thread></div>
+      <div class="chat-thread" data-thread><slot /></div>
       <span class="glass glass-circle phone-more" set:html={symbol("ellipsis")} />
       <div class="phone-composer" data-composer>
         <span class="glass glass-circle" set:html={symbol("paperclip")} />
@@ -35,5 +35,6 @@ const { class: className } = Astro.props;
       </div>
     </div>
     <i class="phone-homebar"></i>
+    <slot name="cover" />
   </div>
 </div>

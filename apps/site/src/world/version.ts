@@ -107,6 +107,16 @@ export const versions = {
       { href: "/#self-host", label: "Self-host" },
     ]),
   },
+  app: {
+    label: "App",
+    path: "/versions/app",
+    tone: "light",
+    links: linksOn("/versions/app", [
+      { href: "/#day", label: "A day with Billy" },
+      { href: "/#faq", label: "Questions" },
+      { href: "/#self-host", label: "Self-host" },
+    ]),
+  },
 } as const satisfies Record<string, Version>;
 
 export type VersionName = keyof typeof versions;

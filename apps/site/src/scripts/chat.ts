@@ -300,8 +300,24 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
     }
   };
 
+  const carryOn = async (script: readonly Step[]) => {
+    run += 1;
+    const id = run;
+    const live = () => id === run;
+    if (isReduced()) {
+      for (const step of script) {
+        drawStill(step);
+      }
+      return;
+    }
+    await frame();
+    thread.classList.remove("is-clearing", "is-still");
+    await inSequence(script, (step) => play(step, live));
+  };
+
   return {
     showFinished: showStill,
+    carryOn,
 
     async play(script: readonly Step[], earlier: readonly Step[] = []) {
       run += 1;
@@ -321,9 +337,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
         return;
       }
       showStill(earlier);
-      await frame();
-      thread.classList.remove("is-clearing", "is-still");
-      await inSequence(script, (step) => play(step, live));
+      await carryOn(script);
     },
 
     stop() {

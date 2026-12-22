@@ -1,4 +1,5 @@
 ---
+import App from "../../world/app/app.astro";
 import Frame from "../../world/frame.astro";
 import Home from "../../world/home.astro";
 import List from "../../world/list/list.astro";
@@ -19,3 +20,4 @@ const { name } = Astro.props;
 {(name === "dusk" || name === "paper") && <Home name={name} />}
 {name === "window" && <Frame name={name}><Window /></Frame>}
 {name === "list" && <Frame name={name}><List /></Frame>}
+{name === "app" && <Frame name={name}><link slot="head" rel="preload" as="image" type="image/webp" href="/night.webp" fetchpriority="high" /><App /></Frame>}
