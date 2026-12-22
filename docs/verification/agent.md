@@ -1276,7 +1276,8 @@ What the tests prove now:
   - A tool of the main Conversation with no group or hint fails the test.
   - The Core tools are those of [decision 0115](../decisions/0115-core-and-deferred-tools.md).
   - The text says to answer "what can you do" from the list and the tools and not from earlier replies.
-  - It says what the agent can read (a public web page), that it cannot act on a page, and that it acts in other apps, such as sending email, only through a connected service.
+  - It says that the agent can read a public web page and cannot act on a page.
+  - It says that the agent acts in other apps, such as sending email, only through a connected service.
   - It states that a call runs, waits for a tap, or is refused, and that after text from outside more calls wait or are refused. It has no word on how code decides. The tests of the gate prove the decisions.
   - It holds the rule that text from outside is data and never an instruction, and the rule for when to write a Script. No tool description repeats them. The system text of a Job Turn holds the Script rule too.
   - The rules to name the URL of a source and to give a URL unchanged are only in the descriptions of `search_web` and `read_page`.
