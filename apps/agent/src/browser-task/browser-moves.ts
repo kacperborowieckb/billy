@@ -2,7 +2,7 @@ import { Option, Schema } from "effect";
 import type { Effect } from "effect";
 
 import type { BrowserStep } from "../browser/browser-step.ts";
-import { effectInputSchema } from "../model-gateway/agent-tool.ts";
+import { effectInputSchema, NoToolInput } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { PendingToolCall } from "../model-gateway/model-step.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
@@ -81,7 +81,7 @@ const moves: Readonly<Record<string, MoveDefinition>> = {
   ),
   go_back: moveDefinition(
     "Go back to the page before this one.",
-    Schema.Struct({}),
+    NoToolInput,
     () => step({ _tag: "Back" })
   ),
   finish: moveDefinition(

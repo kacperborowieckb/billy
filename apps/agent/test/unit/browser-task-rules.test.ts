@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { browserMoveTools } from "../../src/browser-task/browser-moves.ts";
 import {
   holdsContactValue,
   urlHoldsEmail,
@@ -135,4 +136,13 @@ describe("the quotes of an answer", () => {
       ])
     ).toEqual(["09:00", "09:30", "11:00", "14:15", ""]);
   });
+});
+
+describe("the moves of the model", () => {
+  it.each(Object.entries(browserMoveTools))(
+    "%s has an object input schema, which Claude requires",
+    async (_name, { inputJsonSchema }) => {
+      expect(await inputJsonSchema()).toMatchObject({ type: "object" });
+    }
+  );
 });

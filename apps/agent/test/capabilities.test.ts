@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { jobOnlyAbilitiesText } from "../src/background-job/job-only-abilities.ts";
 import { jobTurnSystemText } from "../src/background-job/job-turn-context.ts";
+import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
 import type { AgentTool, AgentTools } from "../src/model-gateway/agent-tool.ts";
@@ -170,7 +172,12 @@ describe("Capabilities in the system prompt", () => {
     expect(prompt).toContain(
       `You can read a public web page, such as a link of the Owner or of a search result: call ${readPageToolName} with its URL as url.`
     );
-    expect(prompt).toContain("You cannot do anything else on a page");
+    expect(prompt).toContain(
+      "You cannot do anything else on a page in this chat"
+    );
+    expect(prompt).toContain(
+      `${jobOnlyAbilitiesText} For such work, start one (${startBackgroundJobToolName}).`
+    );
     expect(prompt).toContain(
       "You cannot send email or act in other apps, except through a connected service."
     );
