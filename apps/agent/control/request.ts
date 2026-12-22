@@ -183,7 +183,7 @@ export const requestReply = ({
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const url = yield* startLocalWorker({
-      ...workerMainOf(expireApprovals, afterPress, reminderCheck),
+      ...workerMainOf({ messages, afterPress, expireApprovals, reminderCheck }),
       ...(metricSink === undefined
         ? {}
         : { operatorMetricSinkUrl: metricSink.url }),

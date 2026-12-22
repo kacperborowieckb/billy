@@ -56,10 +56,13 @@ const rawBodyOf = async (request: IncomingMessage) => {
   return Buffer.concat(chunks);
 };
 
-const documentOf = async (request: IncomingMessage) => {
-  const form = await new Response(await rawBodyOf(request), {
+export const formOf = async (request: IncomingMessage) =>
+  new Response(await rawBodyOf(request), {
     headers: { "Content-Type": request.headers["content-type"] ?? "" },
   }).formData();
+
+const documentOf = async (request: IncomingMessage) => {
+  const form = await formOf(request);
   const file = form.get("document");
   if (file === null || typeof file === "string") {
     throw new Error("sendDocument has no document");

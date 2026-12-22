@@ -38,7 +38,7 @@ export const listedColumns = {
   kind: items.kind,
   channel: items.channel,
   channelMessageId: items.channelMessageId,
-  text: sql<string>`CASE WHEN ${items.kind} = 'BillyDocument' THEN '' ELSE ${items.text} END`,
+  text: sql<string>`CASE WHEN ${items.kind} = 'BillyDocument' AND ${items.fileId} IS NULL THEN '' ELSE ${items.text} END`,
   repliedToChannelMessageId: items.repliedToChannelMessageId,
   filename: items.filename,
   edgePath: items.edgePath,
@@ -129,6 +129,7 @@ export const itemOf = (
         ...fields,
         channelMessageId: row.channelMessageId,
         filename: row.filename ?? "",
+        ...(row.text === "" ? {} : { caption: row.text }),
       };
     }
     case "BillyReaction": {

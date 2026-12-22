@@ -146,6 +146,7 @@ export const BillyDocumentItemSchema = Schema.TaggedStruct("BillyDocument", {
   ...itemFields,
   channelMessageId: Schema.String,
   filename: Schema.String,
+  caption: Schema.optionalKey(Schema.String),
 });
 
 export const BillyReactionItemSchema = Schema.TaggedStruct("BillyReaction", {
@@ -295,6 +296,7 @@ export const DocumentFrameSchema = Schema.TaggedStruct("Document", {
   itemId: Schema.String,
   filename: Schema.String,
   text: Schema.String,
+  base64: Schema.optionalKey(Schema.String),
 });
 
 export type DocumentFrame = typeof DocumentFrameSchema.Type;

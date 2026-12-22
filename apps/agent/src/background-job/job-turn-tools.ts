@@ -1,5 +1,8 @@
 import { Effect, Schema } from "effect";
 
+import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
+import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
+import type { BrowserTaskToolServices } from "../browser-task/browser-task-tool.ts";
 import type { FileExtractor } from "../file/file-extractor.ts";
 import { fileToolsFor } from "../file/file-tools.ts";
 import {
@@ -71,6 +74,8 @@ export const FinishJobInput = Schema.Struct({
 });
 
 export type JobTurnToolServices = OwnerMessageToolServices & {
+  readonly modelGateway: BrowserTaskToolServices["modelGateway"];
+  readonly browserEngine: BrowserTaskToolServices["browserEngine"];
   readonly extractor: FileExtractor["Service"];
   readonly recordExtractUsage: (
     eventId: string,
@@ -82,6 +87,8 @@ export type JobTurnToolServices = OwnerMessageToolServices & {
 export interface JobTurnScope {
   readonly jobId: string;
   readonly eventId: string;
+  readonly deadlineAtMillis: number;
+  readonly ownerWords: string;
   readonly trustLevel: () => TrustLevel;
 }
 
@@ -151,12 +158,17 @@ const fileWorkToolsOf = (
 
 const outsideReadToolsOf = (
   services: JobTurnToolServices,
-  eventId: string
+  scope: JobTurnScope
 ): AgentTools => {
+  const { eventId } = scope;
   const mcpServices = mcpToolServicesOf(services);
   return {
     [searchWebToolName]: searchWebTool(services, eventId),
     [readPageToolName]: readPageTool(services, eventId, "Deny"),
+    [runBrowserTaskToolName]: browserTaskTool(
+      { ...services, ownerTimeZone: ownerTimeZoneOf(services) },
+      scope
+    ),
     [findMcpToolsToolName]: findMcpToolsTool(mcpServices, eventId),
     [callMcpToolToolName]: callMcpToolTool(mcpServices, eventId, "SideSession"),
   };
@@ -193,6 +205,6 @@ export const jobTurnToolsOf = (
   ...recallToolsOf(services, scope.eventId),
   ...changeToolsOf(services, scope.eventId),
   ...fileWorkToolsOf(services, scope),
-  ...outsideReadToolsOf(services, scope.eventId),
+  ...outsideReadToolsOf(services, scope),
   ...outcomeToolsOf(services),
 });

@@ -46,3 +46,11 @@ export const reachesOnlyOwnAccountsAfterAnotherSource = (call: OutsideCall) =>
 export const mayReadDestinations = (call: OutsideCall) =>
   !sendsOutsideTextElsewhere(call) ||
   reachesOnlyOwnAccountsAfterAnotherSource(call);
+
+export const readOnlyThePublicWeb = ({
+  sourceConnections,
+  ownAccountsRead,
+}: OutsideReads) =>
+  ownAccountsRead.length === 0 &&
+  sourceConnections.length > 0 &&
+  !sourceConnections.some(isOwnAccount);

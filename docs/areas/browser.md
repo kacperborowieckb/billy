@@ -2,7 +2,26 @@
 
 The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), and [0130](../decisions/0130-site-identity.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
-This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)). No tool uses the engine yet: the Browser Task is part 3 of the spec ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
+This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)) and from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
+
+## The Browser Task
+
+- **One tool of a Job Turn.** `run_browser_task` is in the tool set of a Background Job ([Background Jobs](background-jobs.md#job-turn)). A Goal Job and the chat do not have it. So the Owner can write other messages while the task runs.
+- **Closed input.** The model gives the goal (at most 1,024 characters), an optional start URL, and a locale such as `pl-PL`. Code adds the time zone of the Owner and the current time. The model calls of the task get only this, the steps so far, and the last look. They get no Note, Profile, File, Connection text, or notepad. Code refuses a goal that holds an email address or a phone number.
+- **The loop.** Look, one move, look again. Each move is one model call of the Model Task `background_job` and writes its Usage row. Until [#1086](https://github.com/kacperborowieckb/billy/issues/1086), the task uses the limits of its job: at most `jobTurnMaxToolSteps` moves, and it ends one model call timeout before the Job Turn deadline.
+- **Closed moves:** open, click, type, choose, scroll, go back, and finish. The model writes no code for a page.
+- **A page cannot choose an address.** After the first page, the task opens only the start URL, a URL in the goal, and a page that it already saw. It reaches each other page through a link of the page.
+- **Code gives each step a class.** `step-class.ts` decides `look` or `commit` on the element of the last look, and the engine acts only on that same element. Only a `look` step runs. A `commit` step is:
+  - a step on a field for a password, payment, name, email, phone, or address;
+  - a click on a button, a file upload, or a script link of a form with such a field;
+  - a typed email address or phone number, a typed value that holds one, or an opened URL that holds an email address;
+  - a step on a file upload.
+- **A `commit` step ends the task** as `needs_owner`. The Owner gets the reason, the link, and the screenshot. When the first address is itself the refused step, there is no page and no screenshot, and the Owner gets the reason and the link only in the result of the job.
+- **The result** has one outcome: `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with a fixed reason for the last two, the step kinds, and the final URL. Each string of a page is Untrusted Content.
+- **`found` needs exact quotes.** Before it accepts `found`, code takes a new look and checks that each quote is in it. A quote that is crossed out or disabled in that look is refused, and the task continues. So a time that the page shows only as crossed out is never given as free.
+- **The gate.** The call class is `Read`. In a run that read only the public web, the task runs when two rules hold. The start URL and each URL in the goal is in the words of the Owner or is a [Found URL](mcp-connections.md#page-read). And the goal is an exact part of the words that the Owner gave to the job (the goal and the later messages, no forwards), so a page cannot get a Note or a Profile fact through the goal. Code denies another goal with the code `outside_instruction` and asks for the exact words. After private text in the run, such as text of a Connection, code denies the call. It does not ask, because a Job Turn also denies a Page read there. The page of the result becomes the source `page:<host>`.
+- **The screenshot.** Code keeps the screenshot of the last look as a File of the job and sends it after the result message, with a caption that code writes (`Source: <url>`). A job sends the newest one of each host. When the Channel refuses the picture, the Owner gets the caption as text. A failed task has no screenshot.
+- **Records.** The Trace and the `BrowserTaskRan` Journal Entry have the host, the step kinds, the outcome, and the reason. After a failure of the engine, the host is empty. No record has the goal, a typed value, a full URL, or page text.
 
 ## The Browser Engine
 
@@ -15,8 +34,9 @@ This doc holds only the rules that are true in code. They come from the Browser 
 ## A look
 
 - **Content.** The address, the title, the HTTP status, the visible text, the numbered elements, and a JPEG screenshot only when the caller asks for one.
-- **Visible text.** Text that a person cannot see (transparent, hidden, cut to one pixel, or outside the start of the page) is not in the look. Crossed-out text is between `~~` marks.
-- **Elements.** Each element has a number, a kind (`link`, `button`, `field`, `checkbox`, `radio`, `select`, `file_upload`), a name, and its states: `enabled`, or `disabled` and `crossed_out`, and also `selected`. A select has its options with their states. A field has its value. A password field never has one.
+- **Visible text.** Text that a person cannot see (transparent, hidden, cut to one pixel, or outside the start of the page) is not in the look. Crossed-out text and the text of a disabled element are between `~~` marks.
+- **Elements.** Each element has a number, a kind (`link`, `button`, `field`, `checkbox`, `radio`, `select`, `file_upload`), a name, and its states: `enabled`, or `disabled` and `crossed_out`, and also `selected`. A select has its options with their states. A field has its value. A password field never has one, also not as its name. A radio button or a checkbox with a crossed-out label is crossed out.
+- **Personal fields.** `asksFor` names the personal data that a field asks for: `password`, `payment`, `name`, `email`, `phone`, or `address`. `formAsksFor` says that the form of the element has such a field. Code finds them from the type, the autocomplete value, and the words of the field, in some languages.
 - **Page text is from a stranger.** The caller must treat each string of a look as Untrusted Content.
 
 ## A step
@@ -24,8 +44,8 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - **Steps.** `Open` (an `http` or `https` address), `Click`, `Type`, `Choose`, `Scroll`, and `Back`. After a step the engine waits until the page is quiet, for at most 8 seconds after the page is ready.
 - **Real input.** A click is a mouse press at the place of the element. It fails when another part of the page covers the element.
 - **Back** skips a page that did not open.
-- **Numbers belong to the last look.** A step on a number that the last look does not have fails with `element_not_found`. A disabled element or option fails with `element_not_usable`.
-- **One tab.** A page that opens a new window opens in the same tab. Downloads are refused, and code closes each dialog of a page with "Cancel".
+- **Numbers belong to the last look.** They end after each step, so each step needs a new look. A step on a number that the last look does not have, or on an element that changed since the look, fails with `element_not_found`. A disabled element or option fails with `element_not_usable`.
+- **One tab.** A page that opens a new window opens in the same tab. Downloads and permission questions of the browser are refused. Code closes each dialog of a page with "Cancel". The one exception is the question if the browser can leave the page: code accepts it, because else the page can hold the task.
 - **Failures.** Each failure has one fixed reason: `engine_unavailable`, `rate_limited` (only `browser-run`), `connection_dropped`, `timed_out`, `page_unreachable`, `element_not_found`, `element_not_usable`, `no_earlier_page`, or `command_refused`.
 
 ## The Owner Computer
@@ -39,6 +59,11 @@ This doc holds only the rules that are true in code. They come from the Browser 
 ## Known limits
 
 - The content of a frame from another site is not in a look.
+- Code sees only the fields of a page that say what they ask for. A field with no form around it does not make a near button a `commit` step, but a step on the field itself stays refused.
+- Before the run reads text from outside, the model writes the goal freely, and it can put a fact from a Note in it that is not a contact value. The tool description says not to. No page can ask for it at that point.
+- When a page shows the same time as free on one day and as crossed out on a different day, the quote of the time alone passes. The model must quote the day and the time together.
+- A permission question of the browser is refused in the engine, so it never ends a task as `needs_owner`.
+- A Page can hide what a button does ([0129](../decisions/0129-the-browser-task-and-its-step-classes.md)). The task holds no private data, so the effect is small.
 - There is no step for the Enter key or for a file upload.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).
 

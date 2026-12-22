@@ -61,6 +61,7 @@ export const newestMessageChannel = Layer.effect(
       send: recordingNewest(channel.send),
       sendWithApprovals: recordingNewest(channel.sendWithApprovals),
       sendDocument: recordingNewest(channel.sendDocument),
+      sendPicture: recordingNewest(channel.sendPicture),
       sendOwnerProofLink: recordingNewest(channel.sendOwnerProofLink),
     };
   })

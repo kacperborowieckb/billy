@@ -186,6 +186,12 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
         transcript.appendBillyDocument(appChannelName, document),
         ({ itemId }) => itemId
       ),
+    sendPicture: (picture) =>
+      storedThenSynced(
+        sinks,
+        transcript.appendBillyPicture(appChannelName, picture),
+        ({ itemId }) => itemId
+      ),
     sendOwnerProofLink: (link) =>
       storedThenSynced(
         sinks,

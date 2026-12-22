@@ -267,7 +267,7 @@ const quoteOf = ({ quoted }: RepliedTo): MessageQuote =>
 const shownTextOf = (item: ShownItem) => {
   switch (item._tag) {
     case "BillyDocument": {
-      return item.filename;
+      return item.caption ?? item.filename;
     }
     case "BillyOwnerProofLink": {
       return item.label;
@@ -303,7 +303,7 @@ const contentOf = (item: ShownItem): MessageContent => {
   switch (item._tag) {
     case "BillyDocument": {
       return {
-        text: "",
+        text: item.caption ?? "",
         attachment: {
           kind: "file",
           name: item.filename,

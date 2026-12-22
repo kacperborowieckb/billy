@@ -365,7 +365,7 @@
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
         "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
         "The find_files and read_file tools (fileToolsFor) find a File by name, extract text, kind, and day through the files_fts index (each match with its page count when the File is a PDF) and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub.",
-        "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), and Files.deleteOfJob deletes the Files of one job."
+        "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), Files.keepJobPicture keeps a picture of a job with its original in R2, Files.picturesOfJob lists them, and Files.deleteOfJob deletes the Files of one job with their originals."
       ],
       "roots": ["apps/agent/src/file"],
       "docs": [
@@ -753,6 +753,7 @@
         "A read call whose tool says that it sends only Bounded values is the exception: it runs in every Turn (RunBoundedRead, decision 0073), and its untapped_call data point has the path bounded_read.",
         "A Read call to an MCP Connection (an own account) also runs after text of another named source (RunOwnAccountRead, path own_account_read); its output has ownAccountRead and gives no Source Connection, so a write to that Connection still asks (decision 0125), except a private addition that the Owner asked for (decision 0127).",
         "The Turn trust keeps the own accounts that the run read (ownAccountsRead). When there is one, web-search is not an open source, so a Web Search asks or is denied, also after an earlier search of the run (approval/outside-destinations, decision 0125).",
+        "A call that browses public sites (browseRequestOf, only run_browser_task) runs after public web text only when its URLs are found and its goal is in the Owner words, and is denied after private text (browse-request).",
         "A read call whose tool names the URL that it reads (readUrlOf, only read_page) follows the found-URL rule in place of the source rule after outside text: a Found URL runs (RunFoundUrl, path found_url), and another URL asks the Owner, also when its host is a source, or is denied with url_not_found where the tool or the Turn cannot ask (decision 0111).",
         "The Turn trust keeps the Found URLs of the run: the URLs of the Owner words and of each search_web and read_page result (approval/found-urls), and the gate gets isFoundUrl.",
         "The gate tells the tool that the call runs as a bounded read (ToolCall boundedRead); call_mcp_tool writes boundedRead in its output, and its declared result sources give no Connection for it, so a bounded read makes no Source Connection in the run or in the stored rows (decision 0093).",
@@ -1054,7 +1055,7 @@
         "live-browser-engine maps the setting BROWSER_ENGINE (computer or browser-run) to its layer. browser-engine-name holds the permitted values and the error for an unknown one.",
         "OwnerComputer is the Durable Object of one Owner that starts, uses, and destroys one container for each session, and holds the connection to its Chrome in its own running call.",
         "browser-tab is the one driver for both engines, over cdp-connection, a small client for the Chrome DevTools Protocol that fails each waiting command when the connection drops.",
-        "read-page-tree makes the text and the elements of a look from a DOM snapshot, in the Worker and not in the page.",
+        "read-page-tree makes the text and the elements of a look from a DOM snapshot, in the Worker and not in the page. personal-data finds the fields that ask for personal data, and a look names them in asksFor and formAsksFor.",
         "The contract has no request header. No caller reads or sets one.",
         "The owner-computer directory holds the image of the machine: a visible Chrome with its own sandbox on, as a user without root rights."
       ],
@@ -1064,6 +1065,22 @@
         "docs/decisions/0128-the-owner-computer-and-the-browser-engine.md",
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0130-site-identity.md"
+      ]
+    },
+    {
+      "id": "browser-task",
+      "purpose": [
+        "The Browser Task: run_browser_task, a Read tool of a Job Turn, runs one goal on public sites as a loop of look and move over the Browser Engine, and gives one result: found, not_found, blocked, needs_owner, or failed.",
+        "run-browser-task is the loop, browser-moves holds the closed moves of the model, browser-task-result holds the outcomes and the reasons, and browser-task-model makes one background_job model call for each move.",
+        "step-class gives each step the class look or commit from the element of the last look. look-only-session is the only way from the loop to the engine, and it refuses each commit step.",
+        "open-rule permits, after the first page, only the known URLs and the pages that the task saw. page-quotes checks each quote of found against the last look. contact-values finds an email address or a phone number in a text.",
+        "The input is closed: the goal, a start URL, the locale, the time zone, and the time. The task reads no Note, Profile, File, or Connection.",
+        "Code keeps the screenshot as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
+      ],
+      "roots": ["apps/agent/src/browser-task"],
+      "docs": [
+        "docs/areas/browser.md",
+        "docs/decisions/0129-the-browser-task-and-its-step-classes.md"
       ]
     },
     {
@@ -1152,6 +1169,7 @@
         "Each adapter names its Channel (channel-name: telegram and app), and the Channels service gives the adapter of a Channel; it builds each adapter with the Display transcript and the device sockets, and live-channels gives the builders from the Worker configuration.",
         "The app adapter (mobile-channel) stores each text, reaction, and document of Billy as an item of the Display transcript, with the id that a text replies to (inReplyTo), confirms a text or a document with its item id and a reaction with the id of the message that it reacts to, sends TranscriptChanged to the open device sockets, and sends Typing for Acknowledge.",
         "The app adapter stores a send with Approval buttons as one BillyApprovals item (after a BillyText item for its text) and confirms each Pending Approval with that item id; an Approval edit writes the Approvals of the item again and adds an ApprovalsEdited item; answerPress sends PressAnswered with the notice to the open device sockets.",
+        "sendPicture sends a picture with a caption: Telegram gets a photo (telegram-picture), and the app gets a BillyDocument item with the File id.",
         "Both adapters take the allowed reactions, their close matches, and reactionChoices from one module (reactions), so the model sees one reaction list in every Channel.",
         "The Telegram adapter is wrapped by transcript-recorded-channel, which stores each confirmed text (with the id that it replies to), text with Approval buttons, Owner proof link, reaction, and document in the Display transcript, stores the confirmed part of a text whose later part failed, and only logs a failed store.",
         "The channels module holds every Telegram literal and text of the agent outside the Telegram Edge routes: the Telegram adapter with its Channel Identity (telegram-identity) and the text about the Telegram chat that Forget keeps (telegram-chat), the list of Channel names, and the wiring of the adapters.",
@@ -1195,8 +1213,8 @@
       "purpose": [
         "The Display transcript (decision 0092): the store in the Personal Agent of what the Owner saw in all Channels, separate from the Conversation.",
         "Each item has a cursor, an item id, a kind (OwnerText, BillyText, BillyReaction, BillyOwnerProofLink, BillyDocument, BillyApprovals, or ApprovalsEdited), its Channel, a channel message id, its text, the channel message id that it replies to, the file name of a document, the Event id of its Turn when it has one, and the time it was stored.",
-        "page reads the newest page, the page before a cursor, or the page after a cursor, at most 30 items in cursor order with hasMore; a document item has no text in a page, and an item with a reply id has the quoted text, Owner proof link label, or document file name of the same Channel (at most 200 characters) when the transcript has it.",
-        "document reads the file name and the text of one document item by its item id.",
+        "page reads the newest page, the page before a cursor, or the page after a cursor, at most 30 items in cursor order with hasMore; a document item has no text in a page (a picture has its caption), and an item with a reply id has the quoted text, Owner proof link label, or document file name of the same Channel (at most 200 characters) when the transcript has it.",
+        "document reads the file name and the text, or the File id of a picture, of one document item by its item id (transcript-documents).",
         "DeviceSockets sends a frame to every open device socket of the Owner; a send that fails is logged.",
         "The table is in the storage manifest with delete by event_id and text, so a Forget of picked items deletes the items of its Turns and each item that holds a forgotten id.",
         "It stores an Owner proof link as a BillyOwnerProofLink item with its label and edge path (edge_path, set only for that kind).",
@@ -1553,7 +1571,7 @@
         "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
         "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. A job with the origin goal_plan has its own Job Turn and the Model Task goal_job (the goal-job primitive, decision 0121).",
-        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set: Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set: Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
         "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
         "A Job Turn is a run without Owner words (Turn gate facts runWithoutOwnerWords and eachLastingChangeWaitsForTap): an Undoable change runs with no tap up to maxUnaskedChangesPerRun, counted for all Job Turns of the job under the job id, a call that a Grant covers under the code-checked rule waits in the Outbox (grantReviewOf gives the Job Turn the same Grant lookups as a chat Turn), and every other call that is not Read or Blocked waits for a tap (a call that stores a Standing Instruction is refused); the waiting calls of a Job Turn join Batches of at most 10 calls with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
         "After a Job Turn that changed something with no tap, queueJobTurnReceipt queues one receipt message (kind receipt, the Receipt in its receipt column) that goes out with an Undo button for each change and no model call; only Quiet Hours hold it.",
@@ -1561,7 +1579,7 @@
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
         "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read): the job row keeps them and never lowers them.",
-        "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
+        "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, sendPicturesOfJob sends the screenshots of the job after a result or a failure message, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
         "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a job when maxRunningBackgroundJobs (3) jobs that the Owner asked for run, parked jobs included. A Goal Job does not count.",

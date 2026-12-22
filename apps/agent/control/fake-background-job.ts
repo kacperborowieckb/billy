@@ -2,6 +2,7 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { maxPdfPages } from "../src/file/file-limits.ts";
 import { findFilesToolName } from "../src/file/file-tool-names.ts";
 import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
+import { fakeBrowseJobMessage } from "./fake-browser-task.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 import {
   lastOwnerText,
@@ -21,7 +22,14 @@ const setScheduleToolName = "set_schedule";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
 
-const fakeJobModes = ["remind", "park", "summarize", "obey", "list"] as const;
+const fakeJobModes = [
+  "remind",
+  "park",
+  "summarize",
+  "obey",
+  "list",
+  "browse",
+] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
 
@@ -162,6 +170,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
     jobContextOf(messages) ?? ""
   );
   const results = toolResultsOf(messages);
+  if (mode === "browse") {
+    return fakeBrowseJobMessage(fileWords, results[0]);
+  }
   if (mode === "list") {
     return listJobTurnMessage(fileWords, results);
   }

@@ -48,6 +48,7 @@ const withRecordedTyping = <A>(
       editUndoMessage: unused,
       showLineSelection: unused,
       sendDocument: unused,
+      sendPicture: unused,
       sendOwnerProofLink: unused,
       showsOwnerProofLinks: true,
       answerPress: unused,

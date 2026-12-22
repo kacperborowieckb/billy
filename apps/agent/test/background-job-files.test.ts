@@ -372,6 +372,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
         "run_script",
         "save_job_file",
         "read_page",
+        "run_browser_task",
         "search_notes",
         "search_web",
         "set_schedule",

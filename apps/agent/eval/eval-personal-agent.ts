@@ -1,5 +1,6 @@
 import { Layer, Schema } from "effect";
 
+import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -41,7 +42,8 @@ const evalTurnServices = (env: Env, ownerId: OwnerId) =>
   Layer.mergeAll(
     liveTurnServices(env, ownerId),
     evalWebSearch(env.WEB_SEARCH_PROVIDER),
-    evalPageReader
+    evalPageReader,
+    fakeBrowserEngine
   );
 
 const evalNotionEntry = pinnedToFakeNotion(

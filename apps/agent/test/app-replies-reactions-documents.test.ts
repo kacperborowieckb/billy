@@ -9,6 +9,7 @@ import { reactionChoices } from "../src/channels/reactions.ts";
 import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import { DisplayTranscript } from "../src/display-transcript/display-transcript.ts";
 import type { TranscriptSinks } from "../src/display-transcript/transcript-sinks.ts";
+import { Files } from "../src/file/files.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import {
   agentOf,
@@ -282,6 +283,55 @@ describe("documents in the app", { timeout: 40_000 }, () => {
     expect(await app.readDocument("no-such-item")).toEqual({
       _tag: "NoDocument",
       itemId: "no-such-item",
+    });
+    app.socket.close();
+  });
+
+  it("shows a picture with its caption and gives its bytes only when the app asks for it", async () => {
+    const ownerId = await ownerInWarsaw(588_008);
+    const bytes = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
+    const [picture] = await runInDurableObject(
+      await agentOf(ownerId),
+      (instance) =>
+        instance.runtime.runPromise(
+          Files.use((files) =>
+            files
+              .keepJobPicture({
+                jobId: "job-1",
+                sourceEventId: "job-1:1:browser:1",
+                name: "Screenshot of flats.test",
+                caption: "Source: https://flats.test/list",
+                bytes,
+              })
+              .pipe(Effect.andThen(files.picturesOfJob("job-1")))
+          )
+        )
+    );
+    await withSinks(ownerId, (sinks) =>
+      mobileChannelOf(sinks).sendPicture({
+        conversationId: "app",
+        fileId: picture?.fileId ?? "",
+        name: "Screenshot of flats.test",
+        caption: "Source: https://flats.test/list",
+        mediaType: "image/jpeg",
+        bytes,
+      })
+    );
+    const app = await deviceClient(ownerId);
+    const page = await app.read({ _tag: "ReadNewest" });
+    const [item] = page.items;
+
+    expect(item).toMatchObject({
+      _tag: "BillyDocument",
+      filename: "Screenshot of flats.test.jpg",
+      caption: "Source: https://flats.test/list",
+    });
+    expect(await app.readDocument(item?.itemId ?? "")).toEqual({
+      _tag: "Document",
+      itemId: item?.itemId,
+      filename: "Screenshot of flats.test.jpg",
+      text: "",
+      base64: "/9j/2Q==",
     });
     app.socket.close();
   });

@@ -1,3 +1,4 @@
+import { browseGoalNotOwnerWordsReason } from "../approval/browse-request.ts";
 import {
   noSummaryRefusal,
   proposalLimitText,
@@ -73,6 +74,7 @@ export const gateFailureCodes = [
   ["url_not_found", urlNotFoundWithoutOwnerReason],
   ["outside_instruction", outsideStandingInstructionReason],
   ["outside_instruction", standingInstructionWithoutTapReason],
+  ["outside_instruction", browseGoalNotOwnerWordsReason],
   ["too_many_offers", proposalLimitText],
   ["no_summary_for_approval", noSummaryRefusal],
   ["tool_not_in_turn", toolNotInTurnReason],

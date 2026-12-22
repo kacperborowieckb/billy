@@ -8,6 +8,7 @@ import type {
   OutgoingDocument,
   OutgoingMessage,
   OutgoingOwnerProofLink,
+  OutgoingPicture,
   OutgoingReaction,
 } from "../src/channels/channel.ts";
 
@@ -17,6 +18,7 @@ interface FakeAppState {
   edits: ApprovalMessageEdit[];
   pressAnswers: ApprovalPressAnswer[];
   documents: OutgoingDocument[];
+  pictures: OutgoingPicture[];
   ownerProofLinks: OutgoingOwnerProofLink[];
   reactions: OutgoingReaction[];
   typing: string[];
@@ -29,6 +31,7 @@ const freshState = (): FakeAppState => ({
   edits: [],
   pressAnswers: [],
   documents: [],
+  pictures: [],
   ownerProofLinks: [],
   reactions: [],
   typing: [],
@@ -101,6 +104,11 @@ export const fakeAppChannel: Channel["Service"] = {
   sendDocument: (document) =>
     Effect.sync(() => {
       state.documents.push(document);
+      return confirmed();
+    }),
+  sendPicture: (picture) =>
+    Effect.sync(() => {
+      state.pictures.push(picture);
       return confirmed();
     }),
   sendOwnerProofLink: (link) =>

@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { browseGoalNotOwnerWordsReason } from "../src/approval/browse-request.ts";
 import {
   noSummaryRefusal,
   proposalLimitRefusal,
@@ -213,6 +214,7 @@ describe("the failure code of a refused change", () => {
     ["url_not_found", urlNotFoundWithoutOwnerReason],
     ["outside_instruction", outsideStandingInstructionReason],
     ["outside_instruction", standingInstructionWithoutTapReason],
+    ["outside_instruction", browseGoalNotOwnerWordsReason],
     ["blocked", blockedCallReason],
     ["too_many_offers", proposalLimitRefusal(3)],
     ["no_summary_for_approval", noSummaryRefusal],

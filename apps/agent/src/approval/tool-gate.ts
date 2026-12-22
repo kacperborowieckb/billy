@@ -3,10 +3,13 @@ import type { Effect } from "effect";
 
 import { textFoundInWords } from "../routine/owner-words.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
+import { browseGoalNotOwnerWordsReason } from "./browse-request.ts";
+import type { BrowseRequest } from "./browse-request.ts";
 import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
 import {
   reachesOnlyOwnAccountsAfterAnotherSource,
+  readOnlyThePublicWeb,
   sendsOutsideTextElsewhere,
 } from "./outside-destinations.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
@@ -23,6 +26,7 @@ export interface GatedTool extends CallClassified {
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
   readonly isPrivateAddition: (input: unknown) => boolean;
   readonly readUrlOf: (input: unknown) => ReadUrl | undefined;
+  readonly browseRequestOf?: (input: unknown) => BrowseRequest | undefined;
   readonly storesStandingInstruction: (
     input: unknown
   ) => StandingInstruction | undefined;
@@ -341,6 +345,30 @@ const readUrlDecisionOf = (
     : urlNotFoundWithoutOwner;
 };
 
+const browseGoalNotOwnerWords: SettledGateDecision = {
+  _tag: "Deny",
+  reason: browseGoalNotOwnerWordsReason,
+  code: "outside_instruction",
+};
+
+const browseDecisionOf = (
+  call: GatedCall,
+  callClass: CallClass
+): SettledGateDecision | undefined => {
+  const request =
+    callClass === "Read" ? call.tool.browseRequestOf?.(call.input) : undefined;
+  if (!call.readOutsideText || request === undefined) {
+    return undefined;
+  }
+  if (!readOnlyThePublicWeb(call)) {
+    return callToAnotherConnectionWithoutOwner;
+  }
+  if (!request.urlsToFind.every(call.isFoundUrl)) {
+    return urlNotFoundWithoutOwner;
+  }
+  return request.goalIsOwnerWords ? runFoundUrl : browseGoalNotOwnerWords;
+};
+
 const outsideOwnerTurn = ({ tool, ownerWords, approvalMode }: GatedCall) =>
   tool.ownerTurnOnly === true &&
   (ownerWords === undefined || approvalMode !== "AskOwner");
@@ -353,7 +381,8 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   if (call.approvalMode !== "AskOwner" && writesOutside(call, callClass)) {
     return unattendedOutsideWriteDecision(call, callClass);
   }
-  const readUrlDecision = readUrlDecisionOf(call, callClass);
+  const readUrlDecision =
+    browseDecisionOf(call, callClass) ?? readUrlDecisionOf(call, callClass);
   if (readUrlDecision !== undefined) {
     return readUrlDecision;
   }

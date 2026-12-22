@@ -88,6 +88,31 @@ describe(readPageTree, () => {
     });
   });
 
+  it("marks disabled text, and a page cannot write the marks itself", () => {
+    expect(
+      read(
+        {
+          name: "button",
+          attributes: { disabled: "" },
+          children: [{ text: "09:30" }],
+        },
+        {
+          name: "p",
+          children: [{ text: "~~" }, { text: "10:00", styles: crossedOut }],
+        }
+      ).text
+    ).toBe("~~09:30~~\n~~10:00~~");
+  });
+
+  it("names no password, also with no label", () => {
+    expect(
+      read({
+        name: "input",
+        attributes: { type: "password", value: "hunter2" },
+      }).elements
+    ).toStrictEqual([{ kind: "field", name: "", states: "enabled" }]);
+  });
+
   it("gives the label of a hidden checkbox as the checkbox", () => {
     expect(
       read({
@@ -104,6 +129,27 @@ describe(readPageTree, () => {
       }).elements
     ).toStrictEqual([
       { kind: "checkbox", name: "With a balcony", states: "enabled,selected" },
+    ]);
+  });
+
+  it("gives a radio button with a crossed-out label as crossed out", () => {
+    const radio = { name: "input", attributes: { type: "radio" } };
+    const time = {
+      name: "s",
+      styles: crossedOut,
+      children: [{ text: "10:00" }],
+    };
+    expect(
+      read(
+        { name: "label", children: [radio, time] },
+        { ...radio, attributes: { type: "radio", id: "later" } },
+        { name: "label", attributes: { for: "later" }, children: [time] },
+        { name: "label", children: [radio, time, { text: "11:00" }] }
+      ).elements
+    ).toStrictEqual([
+      { kind: "radio", name: "10:00", states: "crossed_out" },
+      { kind: "radio", name: "10:00", states: "crossed_out" },
+      { kind: "radio", name: "~~10:00~~ 11:00", states: "enabled" },
     ]);
   });
 

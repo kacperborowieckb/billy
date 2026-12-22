@@ -57,6 +57,69 @@ const WideInput = z.object({ wide: z.boolean() });
 const isWideInput = (value: unknown): value is z.infer<typeof WideInput> =>
   WideInput.safeParse(value).success;
 
+describe("a call that browses public sites", () => {
+  const start = "https://flats.test/list";
+  const decisionAfter = (
+    reads: Pick<
+      GatedCall,
+      "readOutsideText" | "sourceConnections" | "ownAccountsRead"
+    >,
+    foundUrls: readonly string[] = [],
+    goalIsOwnerWords = true
+  ) =>
+    gateDecisionOf({
+      tool: {
+        ...gatedTool(callClassified({ callClass: "Read" })),
+        browseRequestOf: () => ({ urlsToFind: [start], goalIsOwnerWords }),
+      },
+      input: {},
+      isFoundUrl: (url) => foundUrls.includes(url),
+      approvalMode: "AskOwner",
+      ...reads,
+    });
+  const web = {
+    readOutsideText: true,
+    sourceConnections: ["page:flats.test", "web-search"],
+    ownAccountsRead: [],
+  };
+
+  it("runs while the run read no text from outside", () => {
+    expect(
+      decisionAfter({
+        readOutsideText: false,
+        sourceConnections: [],
+        ownAccountsRead: [],
+      })
+    ).toEqual({ _tag: "Run" });
+  });
+
+  it("runs after public web text only with a Found URL", () => {
+    expect(decisionAfter(web, [start])).toEqual({ _tag: "RunFoundUrl" });
+    expect(decisionAfter(web)).toMatchObject({
+      _tag: "Deny",
+      code: "url_not_found",
+    });
+  });
+
+  it("is denied after public web text when the goal is not in the Owner words", () => {
+    expect(decisionAfter(web, [start], false)).toMatchObject({
+      _tag: "Deny",
+      code: "outside_instruction",
+    });
+  });
+
+  it.each([
+    ["a Connection", { ...web, sourceConnections: ["web-search", "gmail"] }],
+    ["an own account", { ...web, ownAccountsRead: ["gmail"] }],
+    ["text of no known source", { ...web, sourceConnections: [] }],
+  ])("is denied after %s, also with a Found URL", (_name, reads) => {
+    expect(decisionAfter(reads, [start])).toMatchObject({
+      _tag: "Deny",
+      code: "other_connection",
+    });
+  });
+});
+
 describe("The tool sets and the call class", () => {
   it("offers forget_preview in the tool sets of the main Conversation, and in no Side Session tool set", async () => {
     const toolSets = await everyToolSet();

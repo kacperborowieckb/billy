@@ -1,5 +1,6 @@
 import { Predicate } from "effect";
 
+import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { ToolResultOfTurn } from "./source-connections.ts";
@@ -11,6 +12,7 @@ const closingPunctuation = /^[.,;:!?)\]}*_]+$/u;
 const urlFindingTools: ReadonlySet<string> = new Set([
   searchWebToolName,
   readPageToolName,
+  runBrowserTaskToolName,
 ]);
 
 const stringsOf = (value: unknown): readonly string[] => {

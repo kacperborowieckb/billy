@@ -4,7 +4,7 @@ Status: accepted
 
 Date: 2026-12-22
 
-Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md). Nothing of it is in the product yet: [#1083](https://github.com/kacperborowieckb/billy/issues/1083) builds the first part. The machine and the engine are in [0128](0128-the-owner-computer-and-the-browser-engine.md).
+Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md). [#1083](https://github.com/kacperborowieckb/billy/issues/1083) built the first part. The current rules are in [Browser](../areas/browser.md#the-browser-task). The machine and the engine are in [0128](0128-the-owner-computer-and-the-browser-engine.md).
 
 [0111](0111-page-read-and-found-url.md) and [0113](0113-standing-permission-over-typed-effects.md) ask for a record before Billy clicks on a page. This is that record.
 
@@ -47,4 +47,4 @@ Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of 
 
 ## Rollback
 
-Nothing is deployed. Later, remove the tool from the Job Turn tool set.
+Remove the tool from the Job Turn tool set.

@@ -12,7 +12,11 @@ import type {
   ElementState,
 } from "../src/browser/browser-look.ts";
 import type { BrowserStep } from "../src/browser/browser-step.ts";
-import { testSitePath } from "./test-site/test-site.ts";
+import {
+  laterTextAfterMillis,
+  shownPassword,
+  testSitePath,
+} from "./test-site/test-site.ts";
 import type { ContractLine } from "./trial-contract.ts";
 
 const visitor = { locale: "pl-PL", timeZone: "Europe/Warsaw" };
@@ -119,11 +123,12 @@ const checks: Readonly<Record<string, Check>> = {
       yield* expectStates(look, "09:30", ["disabled"]);
       yield* expectStates(look, "10:00", ["enabled"]);
     }),
-  "The text of a look marks crossed-out text": Effect.fnUntraced(
+  "The text of a look marks crossed-out and disabled text": Effect.fnUntraced(
     function* marksText({ open }) {
       const look = yield* open("calendar");
       yield* expectText(look, "~~09:00~~");
       yield* expectText(look, "~~11:00~~");
+      yield* expectText(look, "~~09:30~~");
       yield* expect(
         !look.text.includes("~~10:00~~"),
         "no mark on 10:00",
@@ -132,13 +137,22 @@ const checks: Readonly<Record<string, Check>> = {
     }
   ),
   "Type, choose, and click use a filter form": Effect.fnUntraced(
-    function* usesForm({ open, session, lookAfter, click }) {
+    function* usesForm({ open, lookAfter, click }) {
       const form = yield* open("flats");
       yield* expectText(form, "4 flats found");
       const price = yield* elementNamed(form, "Highest price");
-      const rooms = yield* elementNamed(form, "Rooms");
-      yield* session.run({ _tag: "Type", element: price.number, text: "300" });
-      yield* session.run({ _tag: "Type", element: price.number, text: "3000" });
+      const wrong = yield* lookAfter({
+        _tag: "Type",
+        element: price.number,
+        text: "300",
+      });
+      const wrongPrice = yield* elementNamed(wrong, "Highest price");
+      const right = yield* lookAfter({
+        _tag: "Type",
+        element: wrongPrice.number,
+        text: "3000",
+      });
+      const rooms = yield* elementNamed(right, "Rooms");
       const filled = yield* lookAfter({
         _tag: "Choose",
         element: rooms.number,
@@ -183,6 +197,65 @@ const checks: Readonly<Record<string, Check>> = {
       );
     }
   ),
+  "Each step ends the numbers of the last look": Effect.fnUntraced(
+    function* endsNumbers({ open, session }) {
+      const form = yield* open("flats");
+      const { number } = yield* elementNamed(form, "Highest price");
+      const type = { _tag: "Type", element: number, text: "300" } as const;
+      yield* session.run(type);
+      yield* expectFailure(session.run(type), "element_not_found");
+    }
+  ),
+  "A step on an element that changed after the look is refused":
+    Effect.fnUntraced(function* refusesChanged({ open, session }) {
+      const look = yield* open("changing");
+      const { number } = yield* elementNamed(look, "Show times");
+      yield* Effect.sleep(laterTextAfterMillis);
+      yield* expectFailure(
+        session.run({ _tag: "Click", element: number }),
+        "element_not_found"
+      );
+    }),
+  "A look names the fields and the buttons that ask for personal data":
+    Effect.fnUntraced(function* namesPersonalData({ open }) {
+      const order = yield* open("order");
+      yield* expect(
+        order.elements
+          .map(({ asksFor }) => asksFor)
+          .filter((asksFor) => asksFor !== undefined)
+          .join(",") === "password,payment,name,email,phone,address",
+        "each kind of personal data",
+        order.elements
+      );
+      const send = yield* elementNamed(order, "Continue");
+      yield* expect(
+        send.formAsksFor !== undefined,
+        "a button of a form with personal data",
+        send
+      );
+      const start = yield* elementNamed(order, "Back to the start");
+      yield* expect(
+        start.formAsksFor === undefined,
+        "a link outside the form",
+        start
+      );
+      const search = yield* elementNamed(yield* open("flats"), "Search");
+      yield* expect(
+        search.formAsksFor === undefined,
+        "a button of a filter form",
+        search
+      );
+    }),
+  "A look never has a password": Effect.fnUntraced(function* hidesPassword({
+    open,
+  }) {
+    const order = yield* open("order");
+    yield* expect(
+      !JSON.stringify(order).includes(shownPassword),
+      "no password",
+      order.elements
+    );
+  }),
   "A click opens a page, a new window included, and back returns":
     Effect.fnUntraced(function* clicksAndReturns({ open, click, lookAfter }) {
       const home = yield* open("");

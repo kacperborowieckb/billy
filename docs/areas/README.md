@@ -19,7 +19,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Code mode: Scripts, the Script runner, snapshot reads | [code-mode.md](code-mode.md) |
 | Background Jobs: Job Turns, job trust, waits, limits | [background-jobs.md](background-jobs.md) |
 | Triggers: watches, wakes, Fire keys, fires | [triggers.md](triggers.md) |
-| The browser: the Browser Engine, looks and steps, the Owner Computer | [browser.md](browser.md) |
+| The browser: the Browser Task, the Browser Engine, looks and steps, the Owner Computer | [browser.md](browser.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
 | The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |
