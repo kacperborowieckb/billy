@@ -66,3 +66,6 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0125: Own accounts can be read one after the other, and private text closes the web](0125-own-accounts-together-and-the-web-after-private-text.md)
 - [0126: A mail always needs a tap, and one tap is enough](0126-a-mail-needs-one-tap.md)
 - [0127: A private addition that the Owner asked for needs no tap](0127-private-additions-need-no-tap.md)
+- [0128: Each Owner has a computer with its own Chrome, and one setting picks the Browser Engine](0128-the-owner-computer-and-the-browser-engine.md)
+- [0129: A Browser Task runs apart from private data, and code gives each step a class](0129-the-browser-task-and-its-step-classes.md)
+- [0130: Billy's Chrome does not sign its requests in the first version, and Billy is an honest visitor](0130-site-identity.md)

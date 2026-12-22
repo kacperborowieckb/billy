@@ -4,6 +4,7 @@ import { Command, Flag } from "effect/cli";
 
 import { newestTracesLimit } from "../src/tracing/newest-traces-limit.ts";
 import { reviewSetCommand } from "./auto-review/review-set-command.ts";
+import { browserSites } from "./browser-sites-command.ts";
 import {
   bundleTargets,
   measureBundle,
@@ -387,6 +388,7 @@ const control = Command.make("control").pipe(
     reviewSetCommand,
     map,
     bundle,
+    browserSites,
   ])
 );
 
