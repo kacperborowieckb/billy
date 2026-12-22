@@ -700,7 +700,7 @@
         "A ModelUnavailable error names the kind of the failed call (timeout, gateway error with its HTTP status, unusable answer, or a failure outside the call) (decision 0045).",
         "An agent tool also tells the change that a call of an input makes (changeOf) and the result that an output of a change gives (changeResultOf: ran, changed nothing, listed as saved, not run, unconfirmed, or waits) and the changes that Billy saved by itself that an output reports (savedItemsOf), for the Receipt (decisions 0071 and 0076).",
         "Before a change call runs, the approval status asks the call review whether the run is at its change limit, and it admits each undoable change with the value source of the call (#689).",
-        "The Usage ledger also records the rows of tool calls that cost money and are no model call (recordToolCost): script_run for each Script run, trigger_check for each Trigger and local day, web_search for each search that the provider answered, and page_read for each page read with browser time, each with no model id, no tokens, and its cost.",
+        "The Usage ledger also records the rows of tool calls that cost money and are no model call (recordToolCost): script_run for each Script run, trigger_check for each Trigger and local day, web_search for each search that the provider answered, page_read for each page read with browser time, and browser_task for the machine time of each Browser Task, each with no model id, no tokens, and its cost.",
         "addToolCost adds a cost to the row of the same task and Event, or writes one: a page watch adds the browser time of each check to its trigger_check row of the day."
       ],
       "roots": ["apps/agent/src/model-gateway"],
@@ -1053,7 +1053,8 @@
       "purpose": [
         "The Browser Engine: the BrowserEngine service opens a browser session, gives a look (address, title, status, visible text, numbered elements with their states, optional screenshot), runs one step, and closes at the end of the scope. It states its price, its failure reasons, and whether it signs its requests.",
         "live-browser-engine maps the setting BROWSER_ENGINE (computer or browser-run) to its layer. browser-engine-name holds the permitted values and the error for an unknown one.",
-        "OwnerComputer is the Durable Object of one Owner that starts, uses, and destroys one container for each session, and holds the connection to its Chrome in its own running call.",
+        "OwnerComputer is the Durable Object of one Owner that starts, uses, and destroys one container for each session, and holds the connection to its Chrome in its own running call. A session (session-end) ends when its caller stops or is gone, also while it waits or starts. destroyMachine ends each session of the Owner and destroys the machine, for each Forget (owner-computer-forget-step) and for the end of the account.",
+        "open takes recordMachineTime: the engine calls it one time, at the end of a session that started a machine.",
         "excluded-sites holds the Instance list BROWSER_EXCLUDED_SITES of domains that Billy does not automate. An engine gets the list when it is made, and excluded-site-guard refuses each request to such a domain in Chrome.",
         "browser-tab is the one driver for both engines, over cdp-connection, a small client for the Chrome DevTools Protocol that fails each waiting command when the connection drops.",
         "read-page-tree makes the text and the elements of a look from a DOM snapshot, in the Worker and not in the page. personal-data finds the fields that ask for personal data, and a look names them in asksFor and formAsksFor.",
@@ -1073,6 +1074,7 @@
       "purpose": [
         "The Browser Task: run_browser_task, a Read tool of a Job Turn, runs one goal on public sites as a loop of look and move over the Browser Engine, and gives one result: found, not_found, blocked, needs_owner, or failed.",
         "run-browser-task is the loop, browser-moves holds the closed moves of the model, browser-task-result holds the outcomes and the reasons, and browser-task-model makes one background_job model call for each move.",
+        "browser-task-control ends a task at a Stop, at a reached Owner Cost Limit, and at the deadline of the wait. browser-task-queue lets one task of the Owner run at a time, and a Forget ends each task through it. The machine time writes one browser_task Usage row.",
         "step-class gives each step the class look or commit from the element of the last look. look-only-session is the only way from the loop to the engine, and it refuses each commit step.",
         "open-rule permits, after the first page, only the known URLs and the pages that the task saw. page-quotes checks each quote of found against the last look. contact-values finds an email address or a phone number in a text.",
         "The input is closed: the goal, a start URL, the locale, the time zone, and the time. The task reads no Note, Profile, File, or Connection.",
