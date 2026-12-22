@@ -29,12 +29,14 @@ A Durable Object did one filtered search on Otodom through the DevTools Protocol
 
 ### The 23 sites
 
-The deployed Worker opened each site of the list one time in each run. The agent that ran the trial looked at each screenshot, and the numbers agree with them.
+The deployed Worker opened each site of the list one time in each run. The agent that ran the trial compared each screenshot with its line. For the computer they agree. For Browser Run the script printed 20, but two of those pages (Decathlon with status 403 and Wizz Air with status 405) were block pages. The number below is the corrected one, and the script now has a rule for such a page.
 
 | Engine | Runs | Opened | Blocked |
 | --- | --- | --- | --- |
 | `computer` | 3 | 22 of 23 in each run | Allegro (it asks to confirm that you are a human) |
 | `browser-run`, with a Polish locale and a normal user agent | 1 | 18 of 23 | Allegro, Decathlon, Etsy, TheFork, Wizz Air |
+
+The normal user agent on Browser Run is only for this comparison. It is not a decision for the product.
 
 The computer opened Booksy, ZnanyLekarz, OLX, Otodom, Ceneo, Media Expert, Zalando, Booking, Airbnb, Ryanair, Wizz Air, PKP Intercity, OpenTable, TheFork, Ticketmaster, Skyscanner, IKEA, Decathlon, Cinema City, Pyszne, Tripadvisor, and Etsy. The target of the spec was about 21.
 

@@ -25,12 +25,12 @@ Some sites forbid automated visitors in their terms. With no signature, a site c
 A trial on 2026-12-22 proved that signing has a place. It is deleted, and it does not ship.
 
 - Our Chrome signed each request with the public test key of RFC 9421 (Web Bot Auth, Ed25519). The test verifier of Cloudflare (`http-message-signatures-example.research.cloudflare.com`) answered "You successfully authenticated as owning the test public key". The same Chrome with no signature got "Your browser does not support HTTP Message Signatures".
-- **No caller changed.** The Worker used the same driver code. Only the image was different: it had the signing extension and a Chrome policy that installs it.
+- **The code that uses a tab did not change.** The image was different: it had the signing extension and a Chrome policy that installs it. The part that opens the tab was also different: it opened the tab in the default browser context for the signed and the unsigned visit, because of the first fact below. That part is inside the Browser Engine, so no caller of the engine sees it.
 
 Three facts for the later work:
 
-- The browser extension example of Cloudflare did not sign in Chrome 159. It uses `await` at the top level of its service worker, and Chrome does not start such a worker. The trial replaced the part that needed it.
 - Chrome does not run an extension in a separate browser context of the DevTools Protocol, so a page there has no signature. When Billy signs, the clean state of each task must come from a new Chrome profile.
+- The browser extension example of Cloudflare did not sign in Chrome 159. It uses `await` at the top level of its service worker, and Chrome does not start such a worker. The trial replaced the part that needed it.
 - The extension needs some seconds after the start of Chrome. A page that opens before that has no signature. The engine must wait for it.
 
 ## Rejected options
