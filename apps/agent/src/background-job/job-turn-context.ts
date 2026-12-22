@@ -59,9 +59,18 @@ const steeringLinesOf = (steering: readonly string[]) =>
         ...steering,
       ];
 
-interface SteeredJob extends BackgroundJob {
+export interface SteeredJob extends BackgroundJob {
   readonly steering: readonly string[];
 }
+
+export const ownerWordsOfJob = ({ startContext, steering }: SteeredJob) =>
+  [
+    ...Option.match(startContext, {
+      onNone: () => [],
+      onSome: ({ goal }) => [goal],
+    }),
+    ...steering,
+  ].join("\n");
 
 interface JobContextParts {
   readonly notepad: BackgroundJob["notepad"];

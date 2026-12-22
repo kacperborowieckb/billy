@@ -52,7 +52,11 @@ import {
   noEndingToolReason,
 } from "./job-turn-commit.ts";
 import type { JobTurnEnding } from "./job-turn-commit.ts";
-import { jobTurnMessages, jobTurnSystemText } from "./job-turn-context.ts";
+import {
+  ownerWordsOfJob,
+  jobTurnMessages,
+  jobTurnSystemText,
+} from "./job-turn-context.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
 import { JobTurnTarget } from "./job-turn-target.ts";
@@ -202,9 +206,13 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const deadlineAtMillis =
     (yield* Clock.currentTimeMillis) + behavior.jobTurnTimeLimitMillis;
   yield* (yield* PendingApprovals).dropDrafts(eventId);
+  const steeredJob = {
+    ...job,
+    steering: yield* jobs.steering.ofJob(jobId),
+  };
   const { ownerContext, jobContext } = yield* jobTurnMessages(
     behavior,
-    { ...job, steering: yield* jobs.steering.ofJob(jobId) },
+    steeredJob,
     stepNumber
   );
   const messages = [ownerContext, jobContext];
@@ -236,7 +244,13 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
           )
           .pipe(Effect.orDie),
     },
-    { jobId, eventId, deadlineAtMillis, trustLevel: () => trust.current() }
+    {
+      jobId,
+      eventId,
+      deadlineAtMillis,
+      trustLevel: () => trust.current(),
+      ownerWords: ownerWordsOfJob(steeredJob),
+    }
   );
   const keepTrust = Effect.suspend(() =>
     jobs.raiseTrust(jobId, jobTrustOf(trust))

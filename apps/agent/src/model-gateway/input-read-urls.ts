@@ -1,4 +1,5 @@
-import type { BrowsedUrls, ReadUrl } from "../approval/tool-gate.ts";
+import type { BrowseRequest } from "../approval/browse-request.ts";
+import type { ReadUrl } from "../approval/tool-gate.ts";
 
 export interface InputReadUrl<Input> {
   readonly isInput: (value: unknown) => value is Input;
@@ -12,17 +13,17 @@ export const readUrlOfInput =
       ? readUrl.of(input)
       : undefined;
 
-export interface InputBrowsedUrls<Input> {
+export interface InputBrowseRequest<Input> {
   readonly isInput: (value: unknown) => value is Input;
-  readonly of: (input: Input) => BrowsedUrls;
+  readonly of: (input: Input) => BrowseRequest;
 }
 
-export const browsedUrlsCheckOf = <Input>(
-  browsedUrls: InputBrowsedUrls<Input> | undefined
+export const browseRequestCheckOf = <Input>(
+  browseRequest: InputBrowseRequest<Input> | undefined
 ) =>
-  browsedUrls === undefined
+  browseRequest === undefined
     ? {}
     : {
-        browsedUrlsOf: (input: unknown) =>
-          browsedUrls.isInput(input) ? browsedUrls.of(input) : undefined,
+        browseRequestOf: (input: unknown) =>
+          browseRequest.isInput(input) ? browseRequest.of(input) : undefined,
       };

@@ -64,12 +64,13 @@ describe("a call that browses public sites", () => {
       GatedCall,
       "readOutsideText" | "sourceConnections" | "ownAccountsRead"
     >,
-    foundUrls: readonly string[] = []
+    foundUrls: readonly string[] = [],
+    goalIsOwnerWords = true
   ) =>
     gateDecisionOf({
       tool: {
         ...gatedTool(callClassified({ callClass: "Read" })),
-        browsedUrlsOf: () => ({ urls: [start] }),
+        browseRequestOf: () => ({ urlsToFind: [start], goalIsOwnerWords }),
       },
       input: {},
       isFoundUrl: (url) => foundUrls.includes(url),
@@ -97,6 +98,13 @@ describe("a call that browses public sites", () => {
     expect(decisionAfter(web)).toMatchObject({
       _tag: "Deny",
       code: "url_not_found",
+    });
+  });
+
+  it("is denied after public web text when the goal is not in the Owner words", () => {
+    expect(decisionAfter(web, [start], false)).toMatchObject({
+      _tag: "Deny",
+      code: "outside_instruction",
     });
   });
 

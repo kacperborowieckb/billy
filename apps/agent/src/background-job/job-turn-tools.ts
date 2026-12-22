@@ -88,6 +88,7 @@ export interface JobTurnScope {
   readonly jobId: string;
   readonly eventId: string;
   readonly deadlineAtMillis: number;
+  readonly ownerWords: string;
   readonly trustLevel: () => TrustLevel;
 }
 

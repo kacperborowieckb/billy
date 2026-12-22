@@ -3,6 +3,8 @@ import type { Effect } from "effect";
 
 import { textFoundInWords } from "../routine/owner-words.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
+import { browseGoalNotOwnerWordsReason } from "./browse-request.ts";
+import type { BrowseRequest } from "./browse-request.ts";
 import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
 import {
@@ -19,16 +21,12 @@ export interface ReadUrl {
   readonly asksWhenNotFound: boolean;
 }
 
-export interface BrowsedUrls {
-  readonly urls: readonly string[];
-}
-
 export interface GatedTool extends CallClassified {
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
   readonly isPrivateAddition: (input: unknown) => boolean;
   readonly readUrlOf: (input: unknown) => ReadUrl | undefined;
-  readonly browsedUrlsOf?: (input: unknown) => BrowsedUrls | undefined;
+  readonly browseRequestOf?: (input: unknown) => BrowseRequest | undefined;
   readonly storesStandingInstruction: (
     input: unknown
   ) => StandingInstruction | undefined;
@@ -347,21 +345,28 @@ const readUrlDecisionOf = (
     : urlNotFoundWithoutOwner;
 };
 
-const browsedUrlsDecisionOf = (
+const browseGoalNotOwnerWords: SettledGateDecision = {
+  _tag: "Deny",
+  reason: browseGoalNotOwnerWordsReason,
+  code: "outside_instruction",
+};
+
+const browseDecisionOf = (
   call: GatedCall,
   callClass: CallClass
 ): SettledGateDecision | undefined => {
-  const browsed =
-    callClass === "Read" ? call.tool.browsedUrlsOf?.(call.input) : undefined;
-  if (!call.readOutsideText || browsed === undefined) {
+  const request =
+    callClass === "Read" ? call.tool.browseRequestOf?.(call.input) : undefined;
+  if (!call.readOutsideText || request === undefined) {
     return undefined;
   }
   if (!readOnlyThePublicWeb(call)) {
     return callToAnotherConnectionWithoutOwner;
   }
-  return browsed.urls.every(call.isFoundUrl)
-    ? runFoundUrl
-    : urlNotFoundWithoutOwner;
+  if (!request.urlsToFind.every(call.isFoundUrl)) {
+    return urlNotFoundWithoutOwner;
+  }
+  return request.goalIsOwnerWords ? runFoundUrl : browseGoalNotOwnerWords;
 };
 
 const outsideOwnerTurn = ({ tool, ownerWords, approvalMode }: GatedCall) =>
@@ -377,8 +382,7 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
     return unattendedOutsideWriteDecision(call, callClass);
   }
   const readUrlDecision =
-    browsedUrlsDecisionOf(call, callClass) ??
-    readUrlDecisionOf(call, callClass);
+    browseDecisionOf(call, callClass) ?? readUrlDecisionOf(call, callClass);
   if (readUrlDecision !== undefined) {
     return readUrlDecision;
   }

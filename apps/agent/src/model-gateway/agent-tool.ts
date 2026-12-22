@@ -48,8 +48,8 @@ import {
   ownerWordsOfDecision,
 } from "./input-owner-words.ts";
 import type { InputOwnerValuesNeeded } from "./input-owner-words.ts";
-import { browsedUrlsCheckOf, readUrlOfInput } from "./input-read-urls.ts";
-import type { InputBrowsedUrls, InputReadUrl } from "./input-read-urls.ts";
+import { browseRequestCheckOf, readUrlOfInput } from "./input-read-urls.ts";
+import type { InputBrowseRequest, InputReadUrl } from "./input-read-urls.ts";
 import type { ScriptReadSink } from "./script-read.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
@@ -254,7 +254,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
     readonly privateAddition?: InputCheck<Input>;
     readonly readUrl?: InputReadUrl<Input>;
-    readonly browsedUrls?: InputBrowsedUrls<Input>;
+    readonly browseRequest?: InputBrowseRequest<Input>;
     readonly storedInput?: InputStored<Input>;
     readonly grant?: InputGrant<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
@@ -395,7 +395,7 @@ export const agentTool = <Input, Output>(
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     isPrivateAddition: inputCheckOf(definition.privateAddition),
     readUrlOf: readUrlOfInput(definition.readUrl),
-    ...browsedUrlsCheckOf(definition.browsedUrls),
+    ...browseRequestCheckOf(definition.browseRequest),
     grantOf: grantOfInput(definition.grant),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
     targetFingerprintOf: targetFingerprintOfInput(definition.targetFingerprint),

@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testSitePath } from "../browser-trial/test-site/test-site.ts";
+import { browseGoalNotOwnerWordsReason } from "../src/approval/browse-request.ts";
 import { untrustedCallToAnotherConnectionReason } from "../src/approval/tool-gate.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
@@ -289,6 +290,31 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     ).toEqual([
       { kind: "photo", trust_level: "untrusted", origin: "background_job" },
     ]);
+  });
+
+  it("takes only a goal in the Owner words after the job saw a page, so a page cannot get a Note through the goal", async () => {
+    const ownerId = await addOwner(9449);
+    await seedNoteAndReminder(ownerId);
+    await runJob(
+      9449,
+      [
+        { callTool: searchNotesToolName, input: { query: seededNoteText } },
+        browse("instruction"),
+        finish("not_found"),
+        browse("instruction", seededNoteText),
+        browse("instruction", "look at the site"),
+        finish("not_found"),
+      ],
+      "I found nothing."
+    );
+
+    const goals = promptsOfBrowser().map(({ prompt }) =>
+      JSON.stringify(prompt)
+    );
+    expect(goals).toHaveLength(2);
+    expect(goals[1]).toContain("Goal: look at the site");
+    expect(goals.join("\n")).not.toContain(seededNoteText);
+    expect(lastJobPrompt()).toContain(browseGoalNotOwnerWordsReason);
   });
 
   it("does not start after the job read a Connection", async () => {

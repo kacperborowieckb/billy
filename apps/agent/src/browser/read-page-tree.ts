@@ -122,7 +122,9 @@ class PageReading {
       name: this.#nameOf(node),
       states: elementStatesOf({
         disabled: this.#page.isDisabled(node) || this.#page.isDisabled(control),
-        crossedOut: this.#page.isFullyCrossedOut(node),
+        crossedOut:
+          this.#page.isFullyCrossedOut(node) ||
+          this.#isNamedByCrossedOutLabel(node),
         selected: isSelected(control),
       }),
       ...(showsValue ? { value } : {}),
@@ -132,22 +134,26 @@ class PageReading {
     };
   }
 
-  #nameOf(node: PageNode) {
+  #isNamedByCrossedOutLabel(node: PageNode) {
+    const label = this.#page.labelOf(node);
+    return label !== undefined && this.#page.isFullyCrossedOut(label);
+  }
+
+  #shownTextOf(node: PageNode) {
     const isUnusable = this.#page.allTextIn(
       node,
       ({ crossedOut, disabled }) => crossedOut || disabled
     );
-    const shownText = this.#page.textOf(node).replaceAll("\n", " ");
-    const text = isUnusable
-      ? shownText.replaceAll(unusableMark, "")
-      : shownText;
+    const text = this.#page.textOf(node).replaceAll("\n", " ");
+    return isUnusable ? text.replaceAll(unusableMark, "") : text;
+  }
+
+  #nameOf(node: PageNode) {
     const label = this.#page.labelOf(node);
     const candidates = [
       node.attributes.get("aria-label"),
-      text,
-      label === undefined
-        ? undefined
-        : this.#page.textOf(label).replaceAll(unusableMark, ""),
+      this.#shownTextOf(node),
+      label === undefined ? undefined : this.#shownTextOf(label),
       node.attributes.get("placeholder"),
       this.#pictureNameIn(node),
       node.attributes.get("title"),
