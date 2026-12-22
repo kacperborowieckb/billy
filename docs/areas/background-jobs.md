@@ -61,6 +61,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **Tool set.** `jobTurnToolsOf` gives:
   - Recall and queries: `search_notes`, `list_linked_notes`, `list_open_loops`, `find_files`, `read_file`, and `run_script`.
   - Outside reads: `search_web`, `read_page`, `find_mcp_tools`, and `call_mcp_tool`. A `read_page` call of a URL that is not a Found URL, after outside text, is denied, not asked ([MCP Connections](mcp-connections.md#page-read)).
+  - The browser: `run_browser_task` looks something up on a public site with steps ([Browser](browser.md#the-browser-task)).
   - Files: `read_file_pages` and `save_job_file`.
   - The change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it).
   - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result). A step that ends with no outcome tool fails and is retried.
@@ -117,8 +118,8 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 
 - **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, start context, trust facts, notepad, steps done, job time, the use at the last "Keep going", whether it asks to keep going, and times. When a job ends, code clears its start context and notepad.
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm runs at that time also when code arms it again after that time. After a failed delete, the alarm tries again 5 minutes later, until the delete succeeds. The Personal Agent keeps the time of the next try in memory, so after a restart it tries at once.
-- **Job Files.** A File that a job made has the job id in `files.job_id`. It has no original in R2: its extract is its text.
-- **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job with its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it through `deleteEveryBackgroundJob`, which fails when an instance is not deleted, so the deletion runs again. A removal of a friend stops every job first (`stopEveryBackgroundJob`), and no job sends a message after it ([Invites](invites.md#remove-a-friend)).
+- **Job Files.** A File that a job made has the job id in `files.job_id`. A text File has no original in R2: its extract is its text. A screenshot of a Browser Task is a `photo` File with its picture in R2, and its extract is its caption.
+- **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job, with its original in R2 and its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it through `deleteEveryBackgroundJob`, which fails when an instance is not deleted, so the deletion runs again. A removal of a friend stops every job first (`stopEveryBackgroundJob`), and no job sends a message after it ([Invites](invites.md#remove-a-friend)).
 - **Manifest.** `background_jobs`, `background_job_messages` (its `text` and `receipt` columns are Owner content), `background_job_steering`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
@@ -126,7 +127,7 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - A Forget of a record or a File that a job read does not reach the job or its Files yet; recording the reads of a job is a later ticket.
 - `call_mcp_tool` in a Job Turn answers a service question with the Side Session reason. A read that waited for a tap runs on the approved path with the tools of the main Conversation, so a service question there can still ask the Owner.
 - Each `read_file_pages` call runs the extractor again. Code keeps no page text unless the model saves it.
-- The result message has no File attached. The Owner gets the text, and a later Turn reads the File.
+- The Owner does not get a text File of the job with the result message. A later Turn reads the File. Only a screenshot of a Browser Task is sent, after the result or the failure message.
 
 - A Forget of picked items does not reach a running job yet. Its notepad can hold text of a forgotten Note until the job ends. Recording the records that a job read is a later ticket.
 - A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
