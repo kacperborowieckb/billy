@@ -34,11 +34,13 @@ const unusableTextsOf = ({ name, states, options }: BrowserElement) => [
     .map((option) => option.name),
 ];
 
+const allUsableTextsOf = ({ text, elements }: LookText) => [
+  withoutUnusableParts(text),
+  ...elements.flatMap(usableTextsOf),
+];
+
 const quoteCheckOf = ({ text, elements }: LookText) => {
-  const usableTexts = [
-    withoutUnusableParts(text),
-    ...elements.flatMap(usableTextsOf),
-  ];
+  const usableTexts = allUsableTextsOf({ text, elements });
   const usableText = usableTexts.map(plainTextOf).join(textBreak);
   const usableLines = new Set(
     usableTexts.flatMap((part) =>
@@ -60,6 +62,26 @@ const quoteCheckOf = ({ text, elements }: LookText) => {
       (!unusableTexts.has(wanted) || usableLines.has(wanted))
     );
   };
+};
+
+const listMark = /(?:^|\s)\d{1,2}\)|^\s*\d{1,2}\.(?=\s)/gmu;
+
+const numbersIn = (text: string) =>
+  [...text.matchAll(/\d+/gu)].map(([digits]) =>
+    digits.replace(/^0+(?=\d)/u, "")
+  );
+
+export const numbersNotIn = (
+  look: LookText,
+  answer: string,
+  otherSources: readonly string[]
+): readonly string[] => {
+  const known = new Set(
+    [...allUsableTextsOf(look), ...otherSources].flatMap(numbersIn)
+  );
+  return numbersIn(answer.replaceAll(listMark, " ")).filter(
+    (digits) => !known.has(digits)
+  );
 };
 
 export const quotesNotUsableIn = (

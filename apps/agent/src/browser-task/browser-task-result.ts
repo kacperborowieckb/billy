@@ -61,6 +61,7 @@ export type BrowserTaskEnd =
       readonly outcome: "found";
       readonly page: SeenPage;
       readonly quotes: readonly string[];
+      readonly answer?: string;
     }
   | { readonly outcome: "not_found"; readonly page: SeenPage }
   | {

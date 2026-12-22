@@ -24,6 +24,7 @@ import {
 } from "../src/model-gateway/call-runner.ts";
 import type { CallOutcome } from "../src/model-gateway/call-runner.ts";
 import { inProcessToolHost } from "../src/model-gateway/in-process-tool-host.ts";
+import { messagesReadOnce } from "../src/model-gateway/messages-read-once.ts";
 import { ModelGateway } from "../src/model-gateway/model-gateway.ts";
 import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ResolvedRoute } from "../src/model-gateway/model-provider.ts";
@@ -321,6 +322,50 @@ describe("Model Gateway transport", () => {
       output_config: { effort: "medium" },
     });
     expect(body).not.toHaveProperty("temperature");
+  });
+
+  it("writes no cache for messages that only one call reads, and keeps the cache of the system text", async () => {
+    const bodies: unknown[] = [];
+    const recordingFetch = async (
+      input: RequestInfo | URL,
+      init?: RequestInit
+    ) => {
+      bodies.push(await new Request(input, init).json());
+      return Response.json(anthropicMessage);
+    };
+    const provider = aiGatewayModelProvider(
+      {
+        url: "https://api.cloudflare.com/client/v4/accounts/account-1/ai/v1",
+        gatewayId: "assistant",
+        routes: env.MODEL_ROUTES,
+        fetch: recordingFetch,
+      },
+      { token: "gateway-token", billing: "byok" },
+      OwnerIdSchema.make("owner-7")
+    );
+
+    await Effect.runPromise(
+      ModelProvider.pipe(
+        Effect.flatMap((models) =>
+          Effect.promise(() =>
+            generateText({
+              model: models.route("background_job").model,
+              instructions: "You are Billy.",
+              prompt: "Hi",
+              providerOptions: messagesReadOnce,
+            })
+          )
+        ),
+        Effect.provide(provider)
+      )
+    );
+
+    const [body] = bodies;
+    expect(body).not.toHaveProperty("cache_control");
+    expect(body).toMatchObject({
+      system: [{ cache_control: { type: "ephemeral", ttl: "1h" } }],
+      output_config: { effort: "medium" },
+    });
   });
 
   const messagesBodyAfterLoad = async (

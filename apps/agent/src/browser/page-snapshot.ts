@@ -7,6 +7,8 @@ export const snapshotStyles = [
   "overflow-x",
   "cursor",
   "text-decoration-line",
+  "color",
+  "background-clip",
 ] as const;
 
 type StyleName = (typeof snapshotStyles)[number];

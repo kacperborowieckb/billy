@@ -6,8 +6,12 @@ import {
   urlHoldsEmail,
 } from "../../src/browser-task/contact-values.ts";
 import { openRuleOf } from "../../src/browser-task/open-rule.ts";
-import { quotesNotUsableIn } from "../../src/browser-task/page-quotes.ts";
+import {
+  numbersNotIn,
+  quotesNotUsableIn,
+} from "../../src/browser-task/page-quotes.ts";
 import { classOfStep } from "../../src/browser-task/step-class.ts";
+import { unusableMark } from "../../src/browser/browser-look.ts";
 import type { BrowserElement } from "../../src/browser/browser-look.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
 
@@ -135,6 +139,29 @@ describe("the quotes of an answer", () => {
         "",
       ])
     ).toEqual(["09:00", "09:30", "11:00", "14:15", ""]);
+  });
+});
+
+describe("the numbers of an answer", () => {
+  const look = {
+    text: `Dr Nowak\n19:00\n${unusableMark}18:45${unusableMark}\n1 250 zł`,
+    elements: [],
+  };
+
+  it("must be on the page as it is now, in the goal, or in the time", () => {
+    expect(
+      numbersNotIn(
+        look,
+        "Dr Nowak on 9 January: 18:45, 19:00, and 19:30, 1 250 zł",
+        ["Free visits on 09.01"]
+      )
+    ).toEqual(["18", "45", "30"]);
+  });
+
+  it("can count the lines of a list", () => {
+    expect(
+      numbersNotIn(look, "Visits: 1) 19:00, 2) none\n3. none", [])
+    ).toEqual([]);
   });
 });
 

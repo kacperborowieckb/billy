@@ -95,6 +95,22 @@ const shownTextOf = (part: SitePart): readonly string[] => {
   }
 };
 
+const numbersAndTextsOf = (part: SitePart, firstNumber: number) => {
+  const texts = shownTextOf(part).map((text) => `${text}\n`);
+  return part.kind === "text"
+    ? texts
+    : texts.flatMap((text, index) => [firstNumber + index, text]);
+};
+
+const partsOf = (parts: readonly SitePart[]) => {
+  let count = 0;
+  return parts.flatMap((part) => {
+    const pieces = numbersAndTextsOf(part, count + 1);
+    count += pieces.filter((piece) => typeof piece === "number").length;
+    return pieces;
+  });
+};
+
 const blankPage: SitePage = { status: 200, title: "", parts: [] };
 
 class FakeTab {
@@ -133,6 +149,18 @@ class FakeTab {
     }
   }
 
+  #suggestionsIn(part: SitePart) {
+    return part.kind === "form"
+      ? part.controls.flatMap((control) =>
+          control.kind === "field" &&
+          control.suggestion !== undefined &&
+          this.#typed.has(control.name)
+            ? [control.suggestion]
+            : []
+        )
+      : [];
+  }
+
   look(screenshot: boolean): BrowserLook {
     this.#failWhenDropped();
     this.#elements = this.#page.parts.flatMap((part) => this.#elementsOf(part));
@@ -140,7 +168,10 @@ class FakeTab {
       url: this.#url ?? "about:blank",
       title: this.#page.title,
       status: this.#page.status,
-      text: this.#page.parts.flatMap(shownTextOf).join("\n"),
+      text: this.#page.parts
+        .flatMap((part) => [...shownTextOf(part), ...this.#suggestionsIn(part)])
+        .join("\n"),
+      parts: partsOf(this.#page.parts),
       elements: this.#elements.map(({ element }, index) => ({
         number: index + 1,
         ...element,

@@ -88,7 +88,7 @@ const billyTextAfter = Effect.fnUntraced(
   })
 );
 
-const sendText = Effect.fnUntraced(function* sendText(
+export const sendText = Effect.fnUntraced(function* sendText(
   socket: DeviceSocket,
   clientMessageId: ClientMessageId,
   text: string

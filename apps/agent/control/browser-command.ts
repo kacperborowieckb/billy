@@ -4,6 +4,7 @@ import path from "node:path";
 import { Config, Console, Data, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { lookUps } from "../browser-trial/look-ups/look-ups.ts";
 import { sites } from "../browser-trial/sites.ts";
 import { testSitePath } from "../browser-trial/test-site/test-site.ts";
 import {
@@ -20,9 +21,11 @@ import type {
   SiteLine,
 } from "../browser-trial/trial-contract.ts";
 import type { BrowserElement } from "../src/browser/browser-look.ts";
+import { runLookUp } from "./browser-look-ups.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
 import { startLocalTrialWorker } from "./local-trial-worker.ts";
 import { operatorPost } from "./operator-request.ts";
+import { operatorTokenFor } from "./operator.ts";
 
 const keyVariable = "BROWSER_TRIAL_KEY";
 
@@ -250,9 +253,40 @@ const siteList = Command.make(
   )
 );
 
+const lookUpCommand = Command.make(
+  "look-up",
+  {
+    name: Flag.Literals(
+      "name",
+      lookUps.map(({ name }) => name)
+    ).pipe(Flag.withDescription("Which look-up runs")),
+    url: Flag.String("url").pipe(
+      Flag.withDescription("The URL of the deployed look-up Worker")
+    ),
+    report: Flag.String("report").pipe(
+      Flag.withDescription(
+        "The directory for the record of the run and its screenshots"
+      )
+    ),
+  },
+  ({ name, url: workerUrl, report }) =>
+    Effect.gen(function* lookUpCommandEffect() {
+      const token = yield* operatorTokenFor(workerUrl);
+      yield* Effect.forEach(
+        lookUps.filter((lookUp) => lookUp.name === name),
+        (lookUp) => runLookUp({ workerUrl, token }, lookUp, report),
+        { discard: true }
+      );
+    })
+).pipe(
+  Command.withDescription(
+    "Send one look-up as a new Owner to the deployed look-up Worker, wait for the answer, and keep the messages, the screenshots, each move of the browser, the time, and the cost. It uses the real model and costs money. OPERATOR_TOKEN holds the Operator token of the Worker."
+  )
+);
+
 export const browser = Command.make("browser").pipe(
   Command.withDescription(
-    "Look at a page through a Browser Engine, check the contract of the engine, or open the site list"
+    "Look at a page through a Browser Engine, check the contract of the engine, open the site list, or run a look-up with the real model"
   ),
-  Command.withSubcommands([lookCommand, contract, siteList])
+  Command.withSubcommands([lookCommand, contract, siteList, lookUpCommand])
 );

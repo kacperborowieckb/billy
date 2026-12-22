@@ -1,5 +1,5 @@
 import { unusableMark, elementStatesOf } from "./browser-look.ts";
-import type { BrowserElement, ElementKind } from "./browser-look.ts";
+import type { BrowserElement, ElementKind, PagePart } from "./browser-look.ts";
 import { hasPointer, isSelected, optionNameOf } from "./page-node-traits.ts";
 import { PagePersonalData } from "./page-personal-data.ts";
 import type { PageNode } from "./page-snapshot.ts";
@@ -14,7 +14,9 @@ export interface FoundElement {
 
 export interface PageContent {
   readonly text: string;
+  readonly parts: readonly PagePart[];
   readonly found: readonly FoundElement[];
+  readonly isInside: (backendNodeId: number, holderId: number) => boolean;
   readonly elementHolding: (backendNodeId: number) => FoundElement | null;
 }
 
@@ -39,17 +41,33 @@ class PageReading {
     );
     return {
       text: this.#page.textOf(root),
+      parts: this.#page.partsOf(
+        root,
+        (node) => found.get(node)?.element.number
+      ),
       found: [...found.values()],
+      isInside: (backendNodeId, holderId) =>
+        this.#nodeAround(
+          backendNodeId,
+          (node) => node.backendNodeId === holderId
+        ) !== undefined,
       elementHolding: (backendNodeId) => {
-        let node = this.#page.nodes.find(
-          (candidate) => candidate.node.backendNodeId === backendNodeId
-        )?.node;
-        while (node !== undefined && !found.has(node)) {
-          node = node.parent;
-        }
+        const node = this.#nodeAround(backendNodeId, (around) =>
+          found.has(around)
+        );
         return (node === undefined ? undefined : found.get(node)) ?? null;
       },
     };
+  }
+
+  #nodeAround(backendNodeId: number, matches: (node: PageNode) => boolean) {
+    let node = this.#page.nodes.find(
+      (candidate) => candidate.node.backendNodeId === backendNodeId
+    )?.node;
+    while (node !== undefined && !matches(node)) {
+      node = node.parent;
+    }
+    return node;
   }
 
   #found() {
@@ -207,5 +225,11 @@ class PageReading {
 
 export const readPageTree = (root: PageNode | undefined): PageContent =>
   root === undefined
-    ? { text: "", found: [], elementHolding: () => null }
+    ? {
+        text: "",
+        parts: [],
+        found: [],
+        isInside: () => false,
+        elementHolding: () => null,
+      }
     : new PageReading(root).content(root);

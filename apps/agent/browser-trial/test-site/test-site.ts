@@ -200,6 +200,30 @@ const orderPage = () =>
     link("Back to the start", ""),
   ]);
 
+const stationPage = () =>
+  page("Trains", [
+    {
+      kind: "form",
+      action: `${testSitePath}/`,
+      controls: [
+        {
+          kind: "field",
+          label: "Station",
+          name: "station",
+          type: "text",
+          suggestion: "Main Station",
+        },
+      ],
+      submit: "Show trains",
+    },
+  ]);
+
+const longPage = () =>
+  page("A long list", [
+    ...Array.from({ length: 80 }, (_, index) => text(`Line ${index + 1}`)),
+    link("Flats at the end", "flats"),
+  ]);
+
 const changingPage = () =>
   page("Free tables this week", [
     { kind: "button", text: "Show times", laterText: "Book now" },
@@ -288,6 +312,12 @@ export const testSitePageOf = ({ url, visitedBefore }: SiteVisit): SitePage => {
     }
     case "order": {
       return orderPage();
+    }
+    case "station": {
+      return stationPage();
+    }
+    case "long": {
+      return longPage();
     }
     case "changing": {
       return changingPage();

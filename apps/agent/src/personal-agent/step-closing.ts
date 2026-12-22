@@ -70,6 +70,25 @@ export const closeLastStep = (
   ];
 };
 
+export const withUserMessage = (
+  steps: readonly ModelStep[],
+  content: string
+): readonly ModelStep[] => {
+  const last = steps.at(-1);
+  return last === undefined
+    ? steps
+    : [
+        ...steps.slice(0, -1),
+        {
+          ...last,
+          responseMessages: [
+            ...last.responseMessages,
+            { role: "user", content },
+          ],
+        },
+      ];
+};
+
 export const sameOutputFor = (
   calls: readonly PendingToolCall[],
   output: JSONValue,

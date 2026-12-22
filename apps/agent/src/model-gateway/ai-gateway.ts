@@ -5,10 +5,8 @@ import { Effect, Layer, Schema } from "effect";
 
 import type { OwnerId } from "../owner-id.ts";
 import { sha256Hex } from "../sha256-hex.ts";
-import {
-  anthropicCacheControl,
-  anthropicCachedSystemText,
-} from "./anthropic-cached-system-text.ts";
+import { anthropicCachedMessages } from "./anthropic-cached-messages.ts";
+import { anthropicCachedSystemText } from "./anthropic-cached-system-text.ts";
 import { anthropicToolCallIds } from "./anthropic-tool-call-ids.ts";
 import { anthropicToolReferences } from "./anthropic-tool-references.ts";
 import { ModelProvider } from "./model-provider.ts";
@@ -111,14 +109,12 @@ const anthropicFormatModels = ({
         anthropicToolReferences,
         anthropicToolCallIds,
         anthropicCachedSystemText,
+        anthropicCachedMessages,
         defaultSettingsMiddleware({
           settings: {
             maxOutputTokens: anthropicDefaultMaxOutputTokens,
             providerOptions: {
-              anthropic: {
-                effort: reasoningEffort,
-                cacheControl: anthropicCacheControl,
-              },
+              anthropic: { effort: reasoningEffort },
             },
           },
         }),

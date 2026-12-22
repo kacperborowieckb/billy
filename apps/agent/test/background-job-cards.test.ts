@@ -414,6 +414,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
       ...remindersUpToTheLimit,
       reminder("Call Ana", 4),
       { say: "The step crashes before its checkpoint." },
+      { say: "It names no ending call after the request for one." },
       reminder("Call Ana", 4),
       keepWorking("Proposed the Reminder for Ana."),
       finishJob("Ana is on your Reminders."),

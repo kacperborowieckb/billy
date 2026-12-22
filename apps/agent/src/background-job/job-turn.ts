@@ -57,6 +57,7 @@ import {
   ownerWordsOfJob,
   jobTurnMessages,
   jobTurnSystemText,
+  textThatAsksForEnding,
 } from "./job-turn-context.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
@@ -343,6 +344,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       messages,
       stepLimit: behavior.jobTurnMaxToolSteps,
       deadlineAtMillis,
+      textThatAsksForEnding,
     },
     toolHost: yield* toolHostTargetOf(host),
     turn: new JobTurnTarget(session, Effect.runPromiseWith(context)),

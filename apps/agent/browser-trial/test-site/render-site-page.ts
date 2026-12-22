@@ -18,6 +18,9 @@ import {
 
 const visitedCookie = "visited=yes";
 
+const coveredButtonStyle =
+  'button{position:relative}button::after{content:"";position:absolute;inset:0}';
+
 const escaped = (value: string) =>
   value
     .replaceAll("&", "&amp;")
@@ -51,8 +54,23 @@ const buttonOf = (button: SiteButton) => {
 const labelOf = (name: string, label: string) =>
   `<label for="${name}">${escaped(label)}</label>`;
 
-const fieldOf = ({ label, name, type, autocomplete, value }: SiteField) =>
-  `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}></p>`;
+const suggestionOf = (suggestion: string | undefined) =>
+  suggestion === undefined
+    ? ""
+    : `<p hidden>${escaped(suggestion)}</p><script>{
+  const shown = document.currentScript.previousElementSibling;
+  document.currentScript.parentElement.addEventListener("keyup", () => { shown.hidden = false; });
+}</script>`;
+
+const fieldOf = ({
+  label,
+  name,
+  type,
+  autocomplete,
+  value,
+  suggestion,
+}: SiteField) =>
+  `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}></p>${suggestionOf(suggestion)}`;
 
 const uploadOf = ({ label, name }: SiteUpload) =>
   `<p>${labelOf(name, label)} <input id="${name}" name="${name}" type="file"></p>`;
@@ -119,7 +137,7 @@ const laterScriptOf = ({ later }: SitePage) => {
 };
 
 const documentOf = (page: SitePage) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title></head><body>${bodyOf(page)}${laterScriptOf(page)}</body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title><style>${coveredButtonStyle}</style></head><body>${bodyOf(page)}${laterScriptOf(page)}</body></html>`;
 
 export const testSiteResponse = (request: Request) => {
   const page = testSitePageOf({

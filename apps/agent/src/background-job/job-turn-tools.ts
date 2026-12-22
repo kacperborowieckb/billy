@@ -68,7 +68,7 @@ export const FinishJobInput = Schema.Struct({
     Schema.check(Schema.isMinLength(1)),
     Schema.annotate({
       description:
-        "The result as the message that the Owner gets. Write it for the Owner, in the language of the goal.",
+        "The result as the message that the Owner gets. Write it for the Owner, in the language of the words of the Owner in the goal, also when the pages that you read use a different language.",
     })
   ),
 });
