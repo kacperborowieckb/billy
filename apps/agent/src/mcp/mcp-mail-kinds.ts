@@ -75,6 +75,9 @@ const composedOffer = Effect.fnUntraced(function* composedOffer(
   } satisfies MailOffer;
 });
 
+export const unseenPartNote =
+  "I cannot see if this draft has an attachment or another part that is not shown here. If it has one, it goes with the mail.";
+
 const draftOffer = Effect.fnUntraced(function* draftOffer(
   { reading, call }: OfferSource,
   { readDraftTool }: Extract<McpMailCard, { readonly _tag: "Compose" }>
@@ -89,10 +92,11 @@ const draftOffer = Effect.fnUntraced(function* draftOffer(
   });
   if (Option.isNone(found)) {
     return yield* noCard(
-      "Code could not read this draft in full. It is gone, or it has an attachment that the card cannot show. Tell the Owner to send it in the mail service."
+      "Code could not read this draft. It is gone, or the mail service did not answer. Tell the Owner to send it in the mail service."
     );
   }
-  const { hasFormatting, fingerprint, ...content } = found.value;
+  const { hasFormatting, mayHoldUnseenPart, fingerprint, ...content } =
+    found.value;
   if (hasFormatting) {
     return yield* noCard(
       "This draft has formatting, so the card cannot show all of it, such as the target of a link. Tell the Owner to send it in the mail service, or offer a new mail with its plain text."
@@ -108,7 +112,10 @@ const draftOffer = Effect.fnUntraced(function* draftOffer(
     shown: {
       ...mail,
       heading: "Send this draft?",
-      notes: ["If you do not send it, the draft stays as it is."],
+      notes: [
+        "If you do not send it, the draft stays as it is.",
+        ...(mayHoldUnseenPart ? [unseenPartNote] : []),
+      ],
     },
     send: {
       tool: call.tool,

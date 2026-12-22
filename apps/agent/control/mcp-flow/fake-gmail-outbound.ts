@@ -12,6 +12,7 @@ export interface FakeGmailDraft {
   readonly body?: string;
   readonly htmlBody?: string;
   readonly attachmentNames?: readonly string[];
+  readonly refusesRaw?: boolean;
   readonly replyToMessageId?: string;
 }
 
@@ -41,7 +42,7 @@ const replyFieldOf = (messageId: unknown) =>
   typeof messageId === "string" ? { replyToMessageId: messageId } : {};
 
 const draftNotReadableAsRaw = textResult(
-  "INVALID_ARGUMENT: RAW is not supported for a draft with attachments.",
+  "INVALID_ARGUMENT: RAW is supported only for a simple draft with no attachment.",
   true
 );
 
@@ -148,7 +149,8 @@ export const createFakeGmailOutbound = (
     }
     const view = draftView(draft, versionOf(draft.id));
     if (messageFormat === "RAW") {
-      return (draft.attachmentNames ?? []).length > 0
+      return draft.refusesRaw === true ||
+        (draft.attachmentNames ?? []).length > 0
         ? draftNotReadableAsRaw
         : {
             id: draft.id,

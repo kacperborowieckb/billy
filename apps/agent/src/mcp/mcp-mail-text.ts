@@ -42,6 +42,41 @@ const hasUnseenCharacter = (text: string) => {
 
 export const mailTextOf = (text: string) => text.replaceAll(/\r\n?/gu, "\n");
 
+const lineTags = /<(?:\/?(?:div|p)(?: dir="(?:ltr|auto)")?|br ?\/?)>/gu;
+
+const inlineTags = /<\/?span>/gu;
+
+const htmlEntities = /&(?:amp|lt|gt|quot|#39|nbsp);/gu;
+
+const anyEntity = /&#?\w+;/u;
+
+const characterOfEntity: Readonly<Record<string, string>> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&nbsp;": " ",
+};
+
+const wordsIn = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
+
+export const isHtmlOfPlainText = (html: string, text: string) => {
+  const withoutLayout = html
+    .replaceAll(lineTags, " ")
+    .replaceAll(inlineTags, "");
+  return (
+    !withoutLayout.includes("<") &&
+    !anyEntity.test(withoutLayout.replaceAll(htmlEntities, " ")) &&
+    wordsIn(
+      withoutLayout.replaceAll(
+        htmlEntities,
+        (entity) => characterOfEntity[entity] ?? entity
+      )
+    ) === wordsIn(text)
+  );
+};
+
 export const isShownInFull = (text: string) =>
   !hasUnseenCharacter(text.replaceAll(lineBreaksAndTabs, ""));
 
