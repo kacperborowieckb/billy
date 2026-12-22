@@ -26,11 +26,7 @@ import type { InputStandingInstruction } from "../approval/standing-instruction.
 import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
 import type { TargetFingerprintOf } from "../approval/target-fingerprint.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
-import type {
-  GateDecision,
-  GatedTool,
-  ReadUrl,
-} from "../approval/tool-gate.ts";
+import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
 import type { ScriptRunTrace } from "../code-mode/script-run-trace.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
@@ -52,6 +48,8 @@ import {
   ownerWordsOfDecision,
 } from "./input-owner-words.ts";
 import type { InputOwnerValuesNeeded } from "./input-owner-words.ts";
+import { browsedUrlsCheckOf, readUrlOfInput } from "./input-read-urls.ts";
+import type { InputBrowsedUrls, InputReadUrl } from "./input-read-urls.ts";
 import type { ScriptReadSink } from "./script-read.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
@@ -190,18 +188,6 @@ const destinationsOf =
       ? destinations.of(input)
       : [];
 
-export interface InputReadUrl<Input> {
-  readonly isInput: (value: unknown) => value is Input;
-  readonly of: (input: Input) => ReadUrl;
-}
-
-const readUrlOfInput =
-  <Input>(readUrl: InputReadUrl<Input> | undefined) =>
-  (input: unknown) =>
-    readUrl !== undefined && readUrl.isInput(input)
-      ? readUrl.of(input)
-      : undefined;
-
 export interface InputGrant<Input> {
   readonly isInput: (value: unknown) => value is Input;
   readonly of: (input: Input) => CallGrant | undefined;
@@ -268,6 +254,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
     readonly privateAddition?: InputCheck<Input>;
     readonly readUrl?: InputReadUrl<Input>;
+    readonly browsedUrls?: InputBrowsedUrls<Input>;
     readonly storedInput?: InputStored<Input>;
     readonly grant?: InputGrant<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
@@ -408,6 +395,7 @@ export const agentTool = <Input, Output>(
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     isPrivateAddition: inputCheckOf(definition.privateAddition),
     readUrlOf: readUrlOfInput(definition.readUrl),
+    ...browsedUrlsCheckOf(definition.browsedUrls),
     grantOf: grantOfInput(definition.grant),
     expectedFingerprintOf: fingerprintOf(definition.expectedFingerprint),
     targetFingerprintOf: targetFingerprintOfInput(definition.targetFingerprint),

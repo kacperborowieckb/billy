@@ -122,6 +122,15 @@ export interface OutgoingDocument {
   readonly text: string;
 }
 
+export interface OutgoingPicture {
+  readonly conversationId: string;
+  readonly fileId: string;
+  readonly name: string;
+  readonly caption: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface OutgoingOwnerProofLink {
   readonly conversationId: string;
   readonly text: string;
@@ -172,6 +181,7 @@ export class Channel extends Context.Service<
     readonly sendDocument: (
       document: OutgoingDocument
     ) => Effect.Effect<Delivery>;
+    readonly sendPicture: (picture: OutgoingPicture) => Effect.Effect<Delivery>;
     readonly sendOwnerProofLink: (
       link: OutgoingOwnerProofLink
     ) => Effect.Effect<Delivery>;

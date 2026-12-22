@@ -29,13 +29,9 @@ import {
   retiredAllowRuleEndReasons,
   sendFailureKinds,
   turnModelTasks,
-  pageReadFailureReasons,
-  pageReadStatuses,
-  webSearchFailureReasons,
-  webSearchProviders,
-  webSearchStatuses,
 } from "../personal-agent/storage-values.ts";
 import { CodeText, ContentText, IdText, TimeText } from "./journal-field.ts";
+import { webReadRecords } from "./web-read-records.ts";
 
 const ServerQuestionJournalFields = Schema.Struct({
   catalogId: IdText,
@@ -316,20 +312,7 @@ export const JournalRecordSchema = Schema.TaggedUnion({
     status: Schema.Literals(mcpCallStatuses),
     ...retiredAllowRuleCallFields,
   },
-  WebSearched: {
-    eventId: IdText,
-    provider: Schema.Literals(webSearchProviders),
-    status: Schema.Literals(webSearchStatuses),
-    reason: Schema.optionalKey(Schema.Literals(webSearchFailureReasons)),
-    resultCount: Schema.Int,
-  },
-  PageRead: {
-    eventId: IdText,
-    host: ContentText,
-    status: Schema.Literals(pageReadStatuses),
-    reason: Schema.optionalKey(Schema.Literals(pageReadFailureReasons)),
-    characterCount: Schema.Int,
-  },
+  ...webReadRecords,
   McpConnectionAdded: {
     eventId: IdText,
     catalogId: IdText,

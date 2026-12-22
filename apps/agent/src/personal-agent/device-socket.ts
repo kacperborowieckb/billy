@@ -30,6 +30,7 @@ import type {
   OwnerMessage,
   UndoPressed,
 } from "../event.ts";
+import { Files } from "../file/files.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
 
@@ -163,15 +164,34 @@ const transcriptPageFor = (read: PageRead) =>
     Effect.map((page): ServerFrame => ({ _tag: "Page", read, ...page }))
   );
 
-const documentFor = (itemId: string) =>
-  DisplayTranscript.use((transcript) => transcript.document(itemId)).pipe(
-    Effect.map(
-      Option.match({
-        onNone: (): ServerFrame => ({ _tag: "NoDocument", itemId }),
-        onSome: (document): ServerFrame => ({ _tag: "Document", ...document }),
-      })
-    )
-  );
+const base64OfBytes = Schema.encodeSync(Schema.Uint8ArrayFromBase64);
+
+const documentFor = Effect.fnUntraced(function* documentFor(itemId: string) {
+  const missing: ServerFrame = { _tag: "NoDocument", itemId };
+  const found = yield* (yield* DisplayTranscript).document(itemId);
+  if (Option.isNone(found)) {
+    return missing;
+  }
+  const { fileId, filename, text } = found.value;
+  if (fileId === null) {
+    return { _tag: "Document", itemId, filename, text } satisfies ServerFrame;
+  }
+  const files = yield* Files;
+  const file = yield* files.byId(fileId);
+  const bytes = Option.isNone(file)
+    ? Option.none()
+    : yield* files.bytesOf(fileId, file.value.version);
+  return Option.match(bytes, {
+    onNone: () => missing,
+    onSome: (picture): ServerFrame => ({
+      _tag: "Document",
+      itemId,
+      filename,
+      text: "",
+      base64: base64OfBytes(picture),
+    }),
+  });
+});
 
 export interface DeviceFrameHost {
   readonly receive: (event: Event) => Promise<unknown>;
@@ -180,7 +200,7 @@ export interface DeviceFrameHost {
   readonly readGrants: () => Promise<GrantsFrame>;
   readonly revokeGrant: (grantId: string) => Promise<GrantsFrame>;
   readonly run: <A, E>(
-    effect: Effect.Effect<A, E, DisplayTranscript>
+    effect: Effect.Effect<A, E, DisplayTranscript | Files>
   ) => Promise<A>;
 }
 

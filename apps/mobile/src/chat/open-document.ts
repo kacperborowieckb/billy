@@ -23,9 +23,15 @@ const freshDocumentFile = (filename: string) => {
   return file;
 };
 
-export const openDocument = async ({ filename, text }: DocumentFrame) => {
+export const openDocument = async ({
+  filename,
+  text,
+  base64,
+}: DocumentFrame) => {
   const file = freshDocumentFile(filename);
-  await file.write(text);
+  await (base64 === undefined
+    ? file.write(text)
+    : file.write(base64, { encoding: "base64" }));
   if (await File.canPreview(file)) {
     await File.preview(file, { title: filename });
     return;

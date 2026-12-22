@@ -28,6 +28,7 @@ const channelAnswering = (delivery: Delivery) =>
       editUndoMessage: unused,
       showLineSelection: unused,
       sendDocument: unused,
+      sendPicture: unused,
       sendOwnerProofLink: unused,
       showsOwnerProofLinks: true,
       answerPress: unused,

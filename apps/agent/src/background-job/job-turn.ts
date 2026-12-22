@@ -12,10 +12,12 @@ import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BrowserEngine } from "../browser/browser-engine.ts";
 import { FileExtractor } from "../file/file-extractor.ts";
 import type { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
+import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
 import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { alwaysAskReview } from "../model-gateway/tool-approval.ts";
@@ -223,6 +225,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       ...(yield* agentToolServices),
       behavior,
       extractor: yield* FileExtractor,
+      modelGateway: yield* ModelGateway,
+      browserEngine: yield* BrowserEngine,
       recordExtractUsage: (extractEventId, modelId, usage) =>
         ledger
           .record(
@@ -232,7 +236,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
           )
           .pipe(Effect.orDie),
     },
-    { jobId, eventId, trustLevel: () => trust.current() }
+    { jobId, eventId, deadlineAtMillis, trustLevel: () => trust.current() }
   );
   const keepTrust = Effect.suspend(() =>
     jobs.raiseTrust(jobId, jobTrustOf(trust))

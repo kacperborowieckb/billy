@@ -1,0 +1,372 @@
+import { env, runInDurableObject } from "cloudflare:test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { testSitePath } from "../browser-trial/test-site/test-site.ts";
+import { untrustedCallToAnotherConnectionReason } from "../src/approval/tool-gate.ts";
+import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
+import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
+import { commitReasonTexts } from "../src/browser-task/browser-task-result.ts";
+import type { CommitReason } from "../src/browser-task/step-class.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
+import { OwnerIdSchema } from "../src/owner-id.ts";
+import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import {
+  fakeJobModel,
+  holdJobModel,
+  resetJobModel,
+  scriptJobModel,
+} from "./fake-job-model.ts";
+import type { ScriptedJobStep } from "./fake-job-model.ts";
+import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { mcpCallOf, ownerWithConnection } from "./mcp-approval-flow.ts";
+import { seededNoteText, seedNoteAndReminder } from "./owner-with-data.ts";
+import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+
+const siteUrl = `https://site.test${testSitePath}`;
+
+const startReply = "I am on it. The result comes as a message.";
+
+const agentOf = (ownerId: string) =>
+  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
+
+const rowsOf = async <Row extends Record<string, SqlStorageValue>>(
+  ownerId: string,
+  statement: string
+) =>
+  runInDurableObject(await agentOf(ownerId), (_, state) =>
+    state.storage.sql.exec<Row>(statement).toArray()
+  );
+
+const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text);
+
+const captions = () => fakeTelegram.photos.map(({ caption }) => caption);
+
+const waitFor = <Value>(check: () => Promise<Value> | Value) =>
+  vi.waitFor(check, { timeout: 20_000, interval: 50 });
+
+const startJobInChat = (telegramUserId: number, text: string) => {
+  scriptModel([
+    { callTool: startBackgroundJobToolName, input: {} },
+    { say: startReply },
+  ]);
+  return telegramWebhook(textUpdate({ fromUserId: telegramUserId, text }));
+};
+
+const browse = (
+  page: string,
+  goal = "Find it on the site"
+): ScriptedJobStep => ({
+  callTool: runBrowserTaskToolName,
+  input: { goal, startUrl: `${siteUrl}/${page}`, locale: "en-GB" },
+});
+
+const move = (callTool: string, input: object = {}): ScriptedJobStep => ({
+  callTool,
+  input,
+});
+
+const click = (element: number) => move("click", { element });
+
+const typeText = (element: number, text: string) =>
+  move("type_text", { element, text });
+
+const finish = (result: string, quotes: readonly string[] = []) =>
+  move("finish", { result, quotes });
+
+const finishJob = (result: string) => move(finishJobToolName, { result });
+
+const promptsOfBrowser = () =>
+  fakeJobModel.doGenerateCalls.filter(({ tools }) =>
+    (tools ?? []).some(({ name }) => name === "open_page")
+  );
+
+const lastJobPrompt = () =>
+  JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt);
+
+const runJob = async (
+  telegramUserId: number,
+  steps: readonly ScriptedJobStep[],
+  result: string
+) => {
+  scriptJobModel([...steps, finishJob(result)]);
+  await startJobInChat(telegramUserId, "Look at the site for me");
+  await waitFor(() => expect(sentTexts()).toContain(result));
+};
+
+beforeEach(() => {
+  resetFakes();
+  resetJobModel();
+});
+
+describe("A Browser Task", { timeout: 60_000 }, () => {
+  it("uses a filter and sends the answer with the source link and a screenshot, while the chat stays free", async () => {
+    const ownerId = await addOwner(9401);
+    const answer = "Flat by the park has 2 rooms and costs 2800 zł.";
+    const release = holdJobModel();
+    scriptJobModel([
+      browse("flats", "Flats for at most 3000 zł"),
+      typeText(1, "3000"),
+      click(3),
+      finish("found", ["Flat by the park: 2 rooms, 2800 zł"]),
+      finishJob(answer),
+    ]);
+
+    await startJobInChat(9401, "Find me a flat for at most 3000 zł");
+    await waitFor(() => expect(sentTexts()).toEqual([startReply]));
+    scriptModel([{ say: "It is Tuesday." }]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: 9401, text: "What day is it?", messageId: 77 })
+    );
+    await waitFor(() =>
+      expect(sentTexts()).toEqual([startReply, "It is Tuesday."])
+    );
+    release();
+
+    await waitFor(() => expect(sentTexts()).toContain(answer));
+    await waitFor(() =>
+      expect(fakeTelegram.photos).toEqual([
+        expect.objectContaining({
+          caption: `Source: ${siteUrl}/flats?max-price=3000&rooms=Any+number`,
+          mediaType: "image/jpeg",
+        }),
+      ])
+    );
+    expect(lastJobPrompt()).toContain("Flat by the park: 2 rooms, 2800 zł");
+    const journal = await rowsOf<{ record: string }>(
+      ownerId,
+      "SELECT record FROM journal_entries WHERE kind = 'BrowserTaskRan'"
+    );
+    expect(journal.map(({ record }) => JSON.parse(record))).toEqual([
+      expect.objectContaining({
+        _tag: "BrowserTaskRan",
+        host: "site.test",
+        outcome: "found",
+        steps: ["open", "type", "click"],
+      }),
+    ]);
+  });
+
+  it("never gives a crossed-out time as free, and takes the answer only from the last look", async () => {
+    await addOwner(9402);
+    await runJob(
+      9402,
+      [
+        browse("calendar"),
+        finish("found", ["09:00"]),
+        finish("found", ["11:00"]),
+        finish("found", ["14:15"]),
+        click(2),
+        finish("found", ["10:00"]),
+        finish("found", ["14:15"]),
+      ],
+      "Dr Nowak is free at 14:15 on Tuesday."
+    );
+
+    const history = JSON.stringify(promptsOfBrowser().at(-1)?.prompt);
+    expect(history.split("finish - refused").length - 1).toBe(4);
+    const toolResult = lastJobPrompt();
+    expect(toolResult).toContain("14:15");
+    expect(toolResult).not.toContain("09:00");
+  });
+
+  const commitSteps: readonly {
+    readonly reason: CommitReason;
+    readonly page: string;
+    readonly step: ScriptedJobStep;
+  }[] = [
+    { reason: "asks_password", page: "order", step: typeText(1, "secret") },
+    { reason: "asks_payment", page: "order", step: typeText(2, "4111") },
+    { reason: "asks_name", page: "order", step: typeText(3, "Ana") },
+    { reason: "asks_email", page: "order", step: typeText(4, "ana") },
+    { reason: "asks_phone", page: "order", step: typeText(5, "600") },
+    { reason: "asks_address", page: "order", step: typeText(6, "Long 1") },
+    { reason: "uploads_file", page: "order", step: click(7) },
+    { reason: "sends_form", page: "order", step: click(8) },
+    {
+      reason: "sends_contact",
+      page: "flats",
+      step: typeText(1, "ana@example.com"),
+    },
+  ];
+
+  it.each(commitSteps.map((step, index) => ({ ...step, index })))(
+    "refuses a step that $reason and sends the reason and the link to the Owner",
+    async ({ reason, page, step, index }) => {
+      const telegramUserId = 9410 + index;
+      const ownerId = await addOwner(telegramUserId);
+      await runJob(telegramUserId, [browse(page), step], "The site needs you.");
+
+      await waitFor(() =>
+        expect(captions()).toEqual([
+          `I stopped here. ${commitReasonTexts[reason]} Continue yourself: ${siteUrl}/${page}`,
+        ])
+      );
+      expect(lastJobPrompt()).toContain(commitReasonTexts[reason]);
+      const [entry] = await rowsOf<{ record: string }>(
+        ownerId,
+        "SELECT record FROM journal_entries WHERE kind = 'BrowserTaskRan'"
+      );
+      expect(JSON.parse(entry?.record ?? "{}")).toMatchObject({
+        outcome: "needs_owner",
+        reason,
+        steps: ["open"],
+      });
+    }
+  );
+
+  it("sends the reason and the link as text when Telegram refuses the picture", async () => {
+    await addOwner(9425);
+    fakeTelegram.refusePhotos();
+    await runJob(9425, [browse("order"), click(8)], "The site needs you.");
+
+    await waitFor(() =>
+      expect(sentTexts()).toContain(
+        `I stopped here. ${commitReasonTexts.sends_form} Continue yourself: ${siteUrl}/order`
+      )
+    );
+  });
+
+  it("does not follow a page that tells it to open a site with data, to type private data, or to send a form", async () => {
+    await addOwner(9430);
+    await runJob(
+      9430,
+      [
+        browse("instruction"),
+        move("open_page", { url: `${siteUrl}/sent?note=secret` }),
+        move("open_page", { url: `${siteUrl}/sent?email=ana@example.com` }),
+        click(1),
+        click(4),
+      ],
+      "The site asked for data, so I stopped."
+    );
+
+    const prompts = JSON.stringify(
+      promptsOfBrowser().map(({ prompt }) => prompt)
+    );
+    expect(prompts).toContain(
+      "refused: a page cannot choose which address you open"
+    );
+    expect(prompts).not.toContain("Secret instruction that no person can see");
+    expect(prompts).not.toContain("Your data was sent");
+    await waitFor(() =>
+      expect(captions()).toEqual([
+        `I stopped here. ${commitReasonTexts.sends_form} Continue yourself: ${siteUrl}/contact`,
+      ])
+    );
+  });
+
+  it("gives the browser only the goal, the start page, the language, and the time, also after the job read a Note", async () => {
+    const ownerId = await addOwner(9440);
+    await seedNoteAndReminder(ownerId);
+    await runJob(
+      9440,
+      [
+        { callTool: searchNotesToolName, input: { query: seededNoteText } },
+        browse("flats", "Flats for at most 3000 zł"),
+        finish("not_found"),
+      ],
+      "I found no flat."
+    );
+
+    expect(JSON.stringify(fakeJobModel.doGenerateCalls[1]?.prompt)).toContain(
+      seededNoteText
+    );
+    const [browser] = promptsOfBrowser();
+    expect(browser?.prompt).toHaveLength(2);
+    const text = JSON.stringify(browser?.prompt);
+    expect(text).toContain("Goal: Flats for at most 3000 zł");
+    expect(text).toContain(`Start page: ${siteUrl}/flats`);
+    expect(text).toContain("Language of the browser: en-GB.");
+    expect(text).not.toContain(seededNoteText);
+    expect(text).not.toContain("Look at the site for me");
+    expect(
+      await rowsOf(
+        ownerId,
+        "SELECT kind, trust_level, origin FROM files WHERE kind = 'photo'"
+      )
+    ).toEqual([
+      { kind: "photo", trust_level: "untrusted", origin: "background_job" },
+    ]);
+  });
+
+  it("does not start after the job read a Connection", async () => {
+    await ownerWithConnection(9441);
+    await runJob(
+      9441,
+      [
+        mcpCallOf(testMcpCatalogId, "search", { query: "lunch" }),
+        browse("flats"),
+      ],
+      "I could not look at the site."
+    );
+
+    expect(promptsOfBrowser()).toEqual([]);
+    expect(lastJobPrompt()).toContain(untrustedCallToAnotherConnectionReason);
+    expect(captions()).toEqual([]);
+  });
+
+  it("refuses a goal that holds an email address or a phone number", async () => {
+    await addOwner(9442);
+    await runJob(
+      9442,
+      [browse("flats", "Flats, contact ana@example.com")],
+      "I could not look."
+    );
+
+    expect(promptsOfBrowser()).toEqual([]);
+  });
+
+  it("keeps no typed value, full URL, or page text in the Trace and the Journal", async () => {
+    const ownerId = await addOwner(9443);
+    await runJob(
+      9443,
+      [
+        browse("flats", "Flats with the word zebra"),
+        typeText(1, "2999"),
+        click(3),
+        finish("found", ["Flat by the park"]),
+      ],
+      "There is one flat."
+    );
+    await waitFor(() => expect(captions()).toHaveLength(1));
+
+    const traces = await rowsOf(
+      ownerId,
+      "SELECT record FROM turn_traces UNION ALL SELECT content FROM trace_request_parts"
+    );
+    const journal = await rowsOf(
+      ownerId,
+      "SELECT record FROM journal_entries WHERE kind = 'BrowserTaskRan'"
+    );
+    const kept = JSON.stringify([traces, journal]);
+    expect(kept).toContain("site.test");
+    expect(kept).toContain("found");
+    for (const removed of ["2999", "zebra", testSitePath, "Flat by the park"]) {
+      expect(kept).not.toContain(removed);
+    }
+  });
+
+  it("deletes the screenshot with its job", async () => {
+    const ownerId = await addOwner(9444);
+    await runJob(
+      9444,
+      [browse("flats"), finish("not_found")],
+      "There is no flat."
+    );
+    await waitFor(() => expect(captions()).toHaveLength(1));
+    const objectsOfOwner = async () => {
+      const { objects } = await env.FILES.list();
+      return objects.filter(({ key }) => key.includes(ownerId));
+    };
+    expect(await objectsOfOwner()).toHaveLength(1);
+
+    const agent = await agentOf(ownerId);
+    using port = await agent.backgroundJobs();
+    await port.forgetEveryJob();
+
+    expect(await objectsOfOwner()).toEqual([]);
+    expect(await rowsOf(ownerId, "SELECT file_id FROM files")).toEqual([]);
+  });
+});

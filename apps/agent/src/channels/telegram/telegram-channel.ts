@@ -12,6 +12,7 @@ import {
   sendDocument,
   showLineSelection,
 } from "./telegram-approval-answer.ts";
+import { sendPicture } from "./telegram-picture.ts";
 import {
   failed,
   send,
@@ -127,6 +128,7 @@ export const telegramChannelOf = (
   showsOwnerProofLinks: true,
   answerPress: answerPress(config),
   sendDocument: sendDocument(config),
+  sendPicture: sendPicture(config),
   react: react(config),
   allowedReaction: allowedReactionFor,
   reactionChoices,

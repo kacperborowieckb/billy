@@ -20,6 +20,7 @@ import {
   displayTranscriptItems,
   displayTranscriptRevision,
 } from "./display-transcript-schema.ts";
+import { documentIn } from "./transcript-documents.ts";
 import {
   approvalsText,
   items,
@@ -63,12 +64,6 @@ interface ItemEdit {
   readonly kind: ItemRow["kind"];
   readonly editedAs: ItemRow["kind"];
   readonly content: Pick<NewItem, "text" | "undoButtons">;
-}
-
-export interface StoredDocument {
-  readonly itemId: string;
-  readonly filename: string;
-  readonly text: string;
 }
 
 export const TranscriptTurnEvent = Context.Reference<Option.Option<string>>(
@@ -203,6 +198,24 @@ const makeDisplayTranscript = Effect.gen(
         channel,
         filename: document.filename,
         text: document.text,
+        ...(channelMessageId === undefined ? {} : { channelMessageId }),
+      });
+
+    const appendBillyPicture = (
+      channel: ChannelName,
+      picture: {
+        readonly fileId: string;
+        readonly name: string;
+        readonly caption: string;
+      },
+      channelMessageId?: string
+    ) =>
+      append({
+        kind: "BillyDocument",
+        channel,
+        filename: `${picture.name}.jpg`,
+        text: picture.caption,
+        fileId: picture.fileId,
         ...(channelMessageId === undefined ? {} : { channelMessageId }),
       });
 
@@ -357,28 +370,6 @@ const makeDisplayTranscript = Effect.gen(
           Effect.map((found) => Option.fromUndefinedOr(found.at(0)))
         );
 
-    const document = (itemId: string) =>
-      database
-        .select({
-          itemId: items.itemId,
-          filename: items.filename,
-          text: items.text,
-        })
-        .from(items)
-        .where(and(eq(items.itemId, itemId), eq(items.kind, "BillyDocument")))
-        .limit(1)
-        .pipe(
-          Effect.map((rows) =>
-            Option.flatMap(
-              Option.fromUndefinedOr(rows.at(0)),
-              ({ filename, text }): Option.Option<StoredDocument> =>
-                filename === null
-                  ? Option.none()
-                  : Option.some({ itemId, filename, text })
-            )
-          )
-        );
-
     const newestCursor = database
       .select({ cursor: displayTranscriptItems.cursor })
       .from(displayTranscriptItems)
@@ -413,11 +404,12 @@ const makeDisplayTranscript = Effect.gen(
       appendBillyReaction,
       appendOwnerProofLink,
       appendBillyDocument,
+      appendBillyPicture,
       appendBillyApprovals,
       editBillyApprovals,
       editBillyText,
       page,
-      document,
+      document: documentIn(database),
       appSendOfTurn,
     };
   }

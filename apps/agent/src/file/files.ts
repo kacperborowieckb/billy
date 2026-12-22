@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   desc,
   eq,
   getColumns,
@@ -49,6 +50,16 @@ export interface JobTextFile {
   readonly trustLevel: TrustLevel;
 }
 
+export interface JobPicture {
+  readonly jobId: string;
+  readonly sourceEventId: string;
+  readonly name: string;
+  readonly caption: string;
+  readonly bytes: Uint8Array;
+}
+
+export const jobPictureMediaType = "image/jpeg";
+
 export const jobTextMediaType = "text/markdown";
 
 export type FileExtract =
@@ -64,6 +75,18 @@ export interface FindFilesRequest {
   readonly before?: string | undefined;
   readonly limit: number;
 }
+
+type JobFile = Pick<
+  StoredFile,
+  | "jobId"
+  | "sourceEventId"
+  | "name"
+  | "kind"
+  | "mediaType"
+  | "byteSize"
+  | "trustLevel"
+  | "extract"
+>;
 
 const filtersOf = ({ kind, from, before }: FindFilesRequest) =>
   and(
@@ -125,48 +148,77 @@ const makeFiles = (ownerId: OwnerId) =>
       return row;
     });
 
-    const keepJobText = Effect.fnUntraced(function* keepJobText({
-      jobId,
-      sourceEventId,
-      name,
-      text,
-      trustLevel,
-    }: JobTextFile) {
+    const jobFileRow = Effect.fnUntraced(function* jobFileRow(file: JobFile) {
       yield* database
         .insert(files)
         .values({
+          ...file,
           fileId: crypto.randomUUID(),
           ownerId,
-          kind: "text",
-          mediaType: jobTextMediaType,
-          byteSize: new TextEncoder().encode(text).byteLength,
-          name,
-          sourceEventId,
           channel: null,
           origin: "background_job",
-          trustLevel,
           version: firstFileVersion,
           extractState: "done",
-          extract: text,
           createdAt: DateTime.formatIso(yield* DateTime.now),
-          jobId,
         })
         .onConflictDoNothing({ target: files.sourceEventId });
-      const row = yield* rowOfSource(sourceEventId);
+      const row = yield* rowOfSource(file.sourceEventId);
       return (
         row ?? (yield* Effect.die("The job File is neither written nor found"))
       );
     });
 
+    const keepJobText = ({ text, ...file }: JobTextFile) =>
+      jobFileRow({
+        ...file,
+        kind: "text",
+        mediaType: jobTextMediaType,
+        byteSize: new TextEncoder().encode(text).byteLength,
+        extract: text,
+      });
+
+    const keepJobPicture = Effect.fnUntraced(function* keepJobPicture({
+      caption,
+      bytes,
+      ...file
+    }: JobPicture) {
+      const row = yield* jobFileRow({
+        ...file,
+        kind: "photo",
+        mediaType: jobPictureMediaType,
+        byteSize: bytes.byteLength,
+        trustLevel: "untrusted",
+        extract: caption,
+      });
+      yield* objects.put({
+        fileId: row.fileId,
+        version: row.version,
+        mediaType: row.mediaType,
+        bytes,
+      });
+    });
+
+    const picturesOfJob = (jobId: string) =>
+      database
+        .select()
+        .from(files)
+        .where(and(eq(files.jobId, jobId), eq(files.kind, "photo")))
+        .orderBy(asc(files.createdAt));
+
     const deleteOfJob = Effect.fnUntraced(function* deleteOfJob(jobId: string) {
       const made = yield* database
-        .select({ fileId: files.fileId })
+        .select({ fileId: files.fileId, kind: files.kind })
         .from(files)
         .where(eq(files.jobId, jobId));
       const fileIds = made.map(({ fileId }) => fileId);
       if (fileIds.length === 0) {
         return;
       }
+      yield* Effect.forEach(
+        made.filter(({ kind }) => kind === "photo"),
+        ({ fileId }) => objects.deleteEveryVersion(fileId),
+        { discard: true }
+      );
       yield* database
         .delete(fileTextReads)
         .where(inArray(fileTextReads.fileId, fileIds));
@@ -279,6 +331,8 @@ const makeFiles = (ownerId: OwnerId) =>
     return {
       keep,
       keepJobText,
+      keepJobPicture,
+      picturesOfJob,
       deleteOfJob,
       ofSourceEvent,
       bytesOf: objects.bytesOf,

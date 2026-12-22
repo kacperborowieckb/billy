@@ -96,7 +96,16 @@ export interface TelegramDocument {
   readonly text: string;
 }
 
+export interface TelegramPhoto {
+  readonly chatId: number;
+  readonly caption: string | undefined;
+  readonly mediaType: string;
+  readonly byteSize: number;
+}
+
 const fakeTelegramState = {
+  photos: [] as TelegramPhoto[],
+  photosRefused: false,
   documents: [] as TelegramDocument[],
   documentsRefused: false,
   sent: [] as SentTelegramMessage[],
@@ -150,6 +159,27 @@ const answerDocument = async (request: Request) => {
     ok: true,
     result: { message_id: 8000 + fakeTelegramState.documents.length },
   });
+};
+
+const answerPhoto = async (request: Request) => {
+  const form = await request.formData();
+  const file = form.get("photo");
+  const caption = form.get("caption");
+  fakeTelegramState.photos.push({
+    chatId: Number(form.get("chat_id")),
+    caption: typeof caption === "string" ? caption : undefined,
+    mediaType: file instanceof File ? file.type : "",
+    byteSize: file instanceof File ? file.size : 0,
+  });
+  return fakeTelegramState.photosRefused
+    ? Response.json(
+        { ok: false, description: "Bad Request: IMAGE_PROCESS_FAILED" },
+        { status: 400 }
+      )
+    : Response.json({
+        ok: true,
+        result: { message_id: 9000 + fakeTelegramState.photos.length },
+      });
 };
 
 const answerPressAnswer = async (request: Request) => {
@@ -212,6 +242,12 @@ const answerReaction = async (request: Request) => {
 export const fakeTelegram = {
   refuseDocuments: () => {
     fakeTelegramState.documentsRefused = true;
+  },
+  refusePhotos: () => {
+    fakeTelegramState.photosRefused = true;
+  },
+  get photos(): readonly TelegramPhoto[] {
+    return fakeTelegramState.photos;
   },
   get documents(): readonly TelegramDocument[] {
     return fakeTelegramState.documents;
@@ -283,6 +319,9 @@ export const fakeTelegram = {
     }
     if (request.url.endsWith("/sendDocument")) {
       return answerDocument(request);
+    }
+    if (request.url.endsWith("/sendPhoto")) {
+      return answerPhoto(request);
     }
     if (request.url.endsWith("/answerCallbackQuery")) {
       return answerPressAnswer(request);
@@ -1250,6 +1289,8 @@ export const resetFakes = () => {
   fakeTelegramState.sent = [];
   fakeTelegramState.documents = [];
   fakeTelegramState.documentsRefused = false;
+  fakeTelegramState.photos = [];
+  fakeTelegramState.photosRefused = false;
   fakeTelegramState.reactions = [];
   fakeTelegramState.answer = "confirm";
   fakeTelegramState.chatActions = [];

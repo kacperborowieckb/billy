@@ -13,6 +13,7 @@ import type {
   OutgoingMessage,
   OutgoingOwnerProofLink,
   OutgoingDocument,
+  OutgoingPicture,
   ReactionDelivery,
 } from "./channel.ts";
 import { undoButtonsOf } from "./undo-offer.ts";
@@ -103,6 +104,17 @@ export const recordedInTranscript =
               )
             )
           : Effect.void;
+    const recordPicture = (picture: OutgoingPicture) => (delivery: Delivery) =>
+      delivery._tag === "Confirmed"
+        ? storedThenSynced(
+            sinks,
+            transcript.appendBillyPicture(
+              adapter.name,
+              picture,
+              delivery.channelMessageId
+            )
+          )
+        : Effect.void;
     const recordOwnerProofLink =
       (link: OutgoingOwnerProofLink) => (delivery: Delivery) =>
         delivery._tag === "Confirmed"
@@ -161,6 +173,8 @@ export const recordedInTranscript =
         adapter
           .sendDocument(document)
           .pipe(Effect.tap(recordDocument(document))),
+      sendPicture: (picture) =>
+        adapter.sendPicture(picture).pipe(Effect.tap(recordPicture(picture))),
       sendOwnerProofLink: (link) =>
         adapter
           .sendOwnerProofLink(link)

@@ -7,6 +7,7 @@ import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
 import {
   reachesOnlyOwnAccountsAfterAnotherSource,
+  readOnlyThePublicWeb,
   sendsOutsideTextElsewhere,
 } from "./outside-destinations.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
@@ -18,11 +19,16 @@ export interface ReadUrl {
   readonly asksWhenNotFound: boolean;
 }
 
+export interface BrowsedUrls {
+  readonly urls: readonly string[];
+}
+
 export interface GatedTool extends CallClassified {
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
   readonly isPrivateAddition: (input: unknown) => boolean;
   readonly readUrlOf: (input: unknown) => ReadUrl | undefined;
+  readonly browsedUrlsOf?: (input: unknown) => BrowsedUrls | undefined;
   readonly storesStandingInstruction: (
     input: unknown
   ) => StandingInstruction | undefined;
@@ -341,6 +347,23 @@ const readUrlDecisionOf = (
     : urlNotFoundWithoutOwner;
 };
 
+const browsedUrlsDecisionOf = (
+  call: GatedCall,
+  callClass: CallClass
+): SettledGateDecision | undefined => {
+  const browsed =
+    callClass === "Read" ? call.tool.browsedUrlsOf?.(call.input) : undefined;
+  if (!call.readOutsideText || browsed === undefined) {
+    return undefined;
+  }
+  if (!readOnlyThePublicWeb(call)) {
+    return callToAnotherConnectionWithoutOwner;
+  }
+  return browsed.urls.every(call.isFoundUrl)
+    ? runFoundUrl
+    : urlNotFoundWithoutOwner;
+};
+
 const outsideOwnerTurn = ({ tool, ownerWords, approvalMode }: GatedCall) =>
   tool.ownerTurnOnly === true &&
   (ownerWords === undefined || approvalMode !== "AskOwner");
@@ -353,7 +376,9 @@ export const gateDecisionOf = (call: GatedCall): GateDecision => {
   if (call.approvalMode !== "AskOwner" && writesOutside(call, callClass)) {
     return unattendedOutsideWriteDecision(call, callClass);
   }
-  const readUrlDecision = readUrlDecisionOf(call, callClass);
+  const readUrlDecision =
+    browsedUrlsDecisionOf(call, callClass) ??
+    readUrlDecisionOf(call, callClass);
   if (readUrlDecision !== undefined) {
     return readUrlDecision;
   }

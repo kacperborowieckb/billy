@@ -262,6 +262,7 @@ const testChannel = Layer.succeed(Channel, {
   reactionChoices: [],
   showTyping: () => Effect.void,
   sendDocument: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
+  sendPicture: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
 });
 
 const testChannels = Layer.effect(

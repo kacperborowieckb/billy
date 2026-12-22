@@ -275,6 +275,36 @@ const channelContract: ChannelContract = {
       }),
     ]);
   },
+  sendPicture: async (subject) => {
+    const picture = {
+      fileId: "picture-1",
+      name: "Screenshot of flats.test",
+      caption: "Source: https://flats.test/list",
+      mediaType: "image/jpeg",
+    };
+
+    const delivery = await subject.use((channel) =>
+      channel.sendPicture({
+        conversationId: subject.conversationId,
+        ...picture,
+        bytes: Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
+      })
+    );
+
+    expect(await subject.ownerSees.pictureCaptions()).toEqual([
+      picture.caption,
+    ]);
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyDocument")
+    ).toEqual([
+      expect.objectContaining({
+        channel: subject.name,
+        channelMessageId: confirmedIdOf(delivery),
+        filename: "Screenshot of flats.test.jpg",
+        caption: picture.caption,
+      }),
+    ]);
+  },
   sendOwnerProofLink: async (subject) => {
     const delivery = await subject.use((channel) =>
       channel.sendOwnerProofLink({

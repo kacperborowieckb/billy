@@ -72,6 +72,7 @@ export interface OwnerView {
     channelMessageId: string
   ) => Promise<readonly string[]>;
   readonly documents: () => Promise<readonly ShownDocument[]>;
+  readonly pictureCaptions: () => Promise<readonly string[]>;
   readonly ownerProofLinks: () => Promise<readonly ShownOwnerProofLink[]>;
   readonly pressAnswers: () => readonly ShownPressAnswer[];
   readonly reactions: () => Promise<readonly ShownReaction[]>;
@@ -229,6 +230,14 @@ const appSubject: ChannelSubject = {
               ),
               Effect.orDie
             )
+          );
+        },
+        pictureCaptions: async () => {
+          const items = await transcriptItems();
+          return items.flatMap((item) =>
+            item._tag === "BillyDocument" && item.caption !== undefined
+              ? [item.caption]
+              : []
           );
         },
         ownerProofLinks: async () => {
@@ -400,6 +409,10 @@ const telegramSubject: ChannelSubject = {
               filename,
               text,
             }))
+          ),
+        pictureCaptions: () =>
+          Promise.resolve(
+            fakeTelegram.photos.map(({ caption }) => caption ?? "")
           ),
         ownerProofLinks: () =>
           Promise.resolve(

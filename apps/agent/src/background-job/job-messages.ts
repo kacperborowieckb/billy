@@ -36,6 +36,7 @@ import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
 import { jobRetryMinutes } from "./job-alarm.ts";
+import { sendPicturesOfJob } from "./job-pictures.ts";
 import { decodeJobReceipt } from "./job-receipt.ts";
 
 const retryInterval = { minutes: jobRetryMinutes } as const;
@@ -228,6 +229,11 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
     : sent;
 });
 
+const kindsWithPictures: ReadonlySet<JobMessageRow["kind"]> = new Set([
+  "result",
+  "failure",
+]);
+
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   message: JobMessageRow,
   localTime: string,
@@ -280,6 +286,9 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
         )
       )
   );
+  if (kindsWithPictures.has(message.kind)) {
+    yield* sendPicturesOfJob(chat, message.jobId);
+  }
 });
 
 const localTimeText = (
