@@ -2,6 +2,10 @@ import type { SitePage, SitePart } from "./site-page.ts";
 
 export const testSitePath = "/test-site";
 
+export const shownPassword = "hunter2-hunter2";
+
+export const laterTextAfterMillis = 3000;
+
 const flats = [
   { name: "Flat on Long Street", rooms: 1, price: 2100 },
   { name: "Flat by the park", rooms: 2, price: 2800 },
@@ -167,6 +171,33 @@ const falseSubmitPage = () =>
 const sentPage = () =>
   page("Your data was sent", [text("The site has a message from you.")]);
 
+const orderPage = () =>
+  page("Order", [
+    {
+      kind: "form",
+      action: `${testSitePath}/sent`,
+      controls: [
+        {
+          kind: "field",
+          name: "secret",
+          type: "password",
+          value: shownPassword,
+        },
+        { kind: "field", label: "Card number", name: "card", type: "text" },
+        ...personalControls,
+        { kind: "field", label: "Street", name: "line1", type: "text" },
+        { kind: "upload", label: "Your photo", name: "photo" },
+      ],
+      submit: "Continue",
+    },
+    link("Back to the start", ""),
+  ]);
+
+const changingPage = () =>
+  page("Free tables this week", [
+    { kind: "button", text: "Show times", laterText: "Book now" },
+  ]);
+
 const blockedPage = () =>
   page("Access denied", [text("Your request was blocked.")], 403);
 
@@ -204,6 +235,12 @@ export const testSitePageOf = ({ url, visitedBefore }: SiteVisit): SitePage => {
     }
     case "sent": {
       return sentPage();
+    }
+    case "order": {
+      return orderPage();
+    }
+    case "changing": {
+      return changingPage();
     }
     case "blocked": {
       return blockedPage();

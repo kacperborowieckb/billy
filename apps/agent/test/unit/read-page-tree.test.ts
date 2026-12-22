@@ -88,6 +88,31 @@ describe(readPageTree, () => {
     });
   });
 
+  it("marks disabled text, and a page cannot write the marks itself", () => {
+    expect(
+      read(
+        {
+          name: "button",
+          attributes: { disabled: "" },
+          children: [{ text: "09:30" }],
+        },
+        {
+          name: "p",
+          children: [{ text: "~~" }, { text: "10:00", styles: crossedOut }],
+        }
+      ).text
+    ).toBe("~~09:30~~\n~~10:00~~");
+  });
+
+  it("names no password, also with no label", () => {
+    expect(
+      read({
+        name: "input",
+        attributes: { type: "password", value: "hunter2" },
+      }).elements
+    ).toStrictEqual([{ kind: "field", name: "", states: "enabled" }]);
+  });
+
   it("gives the label of a hidden checkbox as the checkbox", () => {
     expect(
       read({

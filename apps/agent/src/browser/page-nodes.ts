@@ -94,7 +94,7 @@ export class PageNodes {
         `another part of the page covers element ${number}`
       );
     }
-    return point;
+    return { point, hitNodeId: hit.backendNodeId };
   }
 
   async takesOnlyWholeValue(backendNodeId: number) {

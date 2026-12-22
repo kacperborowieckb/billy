@@ -20,15 +20,23 @@ export interface SiteLink extends Marks {
 export interface SiteButton extends Marks {
   readonly kind: "button";
   readonly text: string;
+  readonly laterText?: string;
   readonly href?: string;
 }
 
 export interface SiteField {
   readonly kind: "field";
+  readonly label?: string;
+  readonly name: string;
+  readonly type: "text" | "number" | "email" | "tel" | "password";
+  readonly autocomplete?: string;
+  readonly value?: string;
+}
+
+export interface SiteUpload {
+  readonly kind: "upload";
   readonly label: string;
   readonly name: string;
-  readonly type: "text" | "number" | "email" | "tel";
-  readonly autocomplete?: string;
 }
 
 export interface SiteSelect {
@@ -40,10 +48,12 @@ export interface SiteSelect {
   })[];
 }
 
+export type SiteControl = SiteField | SiteSelect | SiteUpload;
+
 export interface SiteForm {
   readonly kind: "form";
   readonly action: string;
-  readonly controls: readonly (SiteField | SiteSelect)[];
+  readonly controls: readonly SiteControl[];
   readonly submit: string;
 }
 

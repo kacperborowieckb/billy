@@ -1,5 +1,6 @@
 import type {
   SiteButton,
+  SiteControl,
   SiteField,
   SiteForm,
   SiteLink,
@@ -7,8 +8,13 @@ import type {
   SitePart,
   SiteSelect,
   SiteText,
+  SiteUpload,
 } from "./site-page.ts";
-import { testSitePageOf, testSitePath } from "./test-site.ts";
+import {
+  laterTextAfterMillis,
+  testSitePageOf,
+  testSitePath,
+} from "./test-site.ts";
 
 const visitedCookie = "visited=yes";
 
@@ -32,26 +38,52 @@ const buttonOf = (button: SiteButton) => {
       ? []
       : [`onclick="location.href='${escaped(button.href)}'"`]),
   ];
-  return `<button type="button" ${attributes.join(" ")}>${textOf(button)}</button>`;
+  const later =
+    button.laterText === undefined
+      ? ""
+      : `<script>{
+  const button = document.currentScript.previousElementSibling;
+  setTimeout(() => { button.textContent = ${JSON.stringify(button.laterText)}; }, ${laterTextAfterMillis});
+}</script>`;
+  return `<button type="button" ${attributes.join(" ")}>${textOf(button)}</button>${later}`;
 };
 
-const fieldOf = ({ label, name, type, autocomplete }: SiteField) =>
-  `<p><label for="${name}">${escaped(label)}</label> <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}></p>`;
+const labelOf = (name: string, label: string) =>
+  `<label for="${name}">${escaped(label)}</label>`;
+
+const fieldOf = ({ label, name, type, autocomplete, value }: SiteField) =>
+  `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}></p>`;
+
+const uploadOf = ({ label, name }: SiteUpload) =>
+  `<p>${labelOf(name, label)} <input id="${name}" name="${name}" type="file"></p>`;
 
 const selectOf = ({ label, name, options }: SiteSelect) =>
-  `<p><label for="${name}">${escaped(label)}</label> <select id="${name}" name="${name}">${options
+  `<p>${labelOf(name, label)} <select id="${name}" name="${name}">${options
     .map(
       ({ text, disabled }) =>
         `<option${disabled === true ? " disabled" : ""}>${escaped(text)}</option>`
     )
     .join("")}</select></p>`;
 
+const controlOf = (control: SiteControl) => {
+  switch (control.kind) {
+    case "field": {
+      return fieldOf(control);
+    }
+    case "select": {
+      return selectOf(control);
+    }
+    case "upload": {
+      return uploadOf(control);
+    }
+    default: {
+      return control satisfies never;
+    }
+  }
+};
+
 const formOf = ({ action, controls, submit }: SiteForm) =>
-  `<form action="${escaped(action)}">${controls
-    .map((control) =>
-      control.kind === "field" ? fieldOf(control) : selectOf(control)
-    )
-    .join("")}<button>${escaped(submit)}</button></form>`;
+  `<form action="${escaped(action)}">${controls.map(controlOf).join("")}<button>${escaped(submit)}</button></form>`;
 
 const partOf = (part: SitePart) => {
   switch (part.kind) {

@@ -9,18 +9,22 @@ import { browserEngineNameOf } from "../src/browser/browser-engine-name.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
 
 describe("the fake Browser Engine", () => {
-  it("passes the contract of a Browser Engine", async () => {
-    const lines: ContractLine[] = [];
+  it(
+    "passes the contract of a Browser Engine",
+    { timeout: 20_000 },
+    async () => {
+      const lines: ContractLine[] = [];
 
-    await Effect.runPromise(
-      runEngineContract("https://site.example", (line) =>
-        Effect.sync(() => lines.push(line))
-      ).pipe(Effect.provide(fakeBrowserEngine))
-    );
+      await Effect.runPromise(
+        runEngineContract("https://site.example", (line) =>
+          Effect.sync(() => lines.push(line))
+        ).pipe(Effect.provide(fakeBrowserEngine))
+      );
 
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.filter(({ passed }) => !passed)).toStrictEqual([]);
-  });
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.filter(({ passed }) => !passed)).toStrictEqual([]);
+    }
+  );
 });
 
 describe("BROWSER_ENGINE", () => {

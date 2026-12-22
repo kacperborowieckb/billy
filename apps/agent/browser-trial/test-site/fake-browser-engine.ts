@@ -8,22 +8,28 @@ import {
 } from "../../src/browser/browser-failed.ts";
 import type { BrowserFailureReason } from "../../src/browser/browser-failed.ts";
 import {
-  crossedOutMark,
   elementStatesOf,
+  isEnabled,
+  unusableMark,
 } from "../../src/browser/browser-look.ts";
 import type {
   BrowserElement,
   BrowserLook,
 } from "../../src/browser/browser-look.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
+import { personalDataOf } from "../../src/browser/personal-data.ts";
 import type {
-  SiteField,
+  SiteButton,
+  SiteControl,
   SiteForm,
   SitePage,
   SitePart,
-  SiteSelect,
 } from "./site-page.ts";
-import { testSitePageOf, testSitePath } from "./test-site.ts";
+import {
+  laterTextAfterMillis,
+  testSitePageOf,
+  testSitePath,
+} from "./test-site.ts";
 
 const fakeScreenshot = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
 
@@ -46,6 +52,15 @@ const statesOf = ({
   readonly selected?: boolean;
 }) => elementStatesOf({ disabled, crossedOut, selected });
 
+const personalDataAskedBy = (control: SiteControl) =>
+  control.kind === "field"
+    ? personalDataOf({
+        type: control.type,
+        autocomplete: control.autocomplete,
+        words: [control.label, control.name],
+      })
+    : undefined;
+
 const shownTextOf = (part: SitePart): readonly string[] => {
   switch (part.kind) {
     case "text":
@@ -55,13 +70,13 @@ const shownTextOf = (part: SitePart): readonly string[] => {
         return [];
       }
       return [
-        part.crossedOut === true
-          ? `${crossedOutMark}${part.text}${crossedOutMark}`
+        part.crossedOut === true || part.disabled === true
+          ? `${unusableMark}${part.text}${unusableMark}`
           : part.text,
       ];
     }
     case "form": {
-      return [...part.controls.map(({ label }) => label), part.submit];
+      return [...part.controls.map(({ label = "" }) => label), part.submit];
     }
     default: {
       return part satisfies never;
@@ -76,6 +91,7 @@ class FakeTab {
   #earlier: string[] = [];
   #url: string | undefined;
   #page = blankPage;
+  #shownAt = 0;
   #visitedBefore = false;
   #elements: readonly FakeElement[] = [];
 
@@ -95,6 +111,14 @@ class FakeTab {
   }
 
   run(step: BrowserStep) {
+    try {
+      this.#act(step);
+    } finally {
+      this.#elements = [];
+    }
+  }
+
+  #act(step: BrowserStep) {
     switch (step._tag) {
       case "Open": {
         this.#open(step.url);
@@ -117,7 +141,7 @@ class FakeTab {
         const option = element.options?.find(
           ({ name }) => name === step.option
         );
-        if (option === undefined || option.states.includes("disabled")) {
+        if (option === undefined || !isEnabled(option.states)) {
           throw failed("element_not_usable", "this option cannot be chosen");
         }
         fill?.(step.option);
@@ -145,8 +169,12 @@ class FakeTab {
     if (found === undefined) {
       throw failed("element_not_found", `the last look has no ${number}`);
     }
-    if (found.element.states.includes("disabled")) {
+    if (!isEnabled(found.element.states)) {
       throw failed("element_not_usable", `element ${number} is disabled`);
+    }
+    const now = this.#page.parts.flatMap((part) => this.#elementsOf(part));
+    if (now[number - 1]?.element.name !== found.element.name) {
+      throw failed("element_not_found", `element ${number} changed`);
     }
     return found;
   }
@@ -168,9 +196,9 @@ class FakeTab {
   #show(url: string) {
     this.#url = url;
     this.#page = testSitePageOf({ url, visitedBefore: this.#visitedBefore });
+    this.#shownAt = Date.now();
     this.#visitedBefore = true;
     this.#typed.clear();
-    this.#elements = [];
   }
 
   #elementsOf(part: SitePart): readonly FakeElement[] {
@@ -180,10 +208,14 @@ class FakeTab {
       }
       case "link":
       case "button": {
-        const { kind, text, href } = part;
+        const { kind, href } = part;
         return [
           {
-            element: { kind, name: text, states: statesOf(part) },
+            element: {
+              kind,
+              name: kind === "button" ? this.#nameOf(part) : part.text,
+              states: statesOf(part),
+            },
             click: () => {
               if (href !== undefined) {
                 this.#open(href);
@@ -193,13 +225,18 @@ class FakeTab {
         ];
       }
       case "form": {
+        const formAsksFor = part.controls
+          .map(personalDataAskedBy)
+          .find((kind) => kind !== undefined);
+        const inForm = formAsksFor === undefined ? {} : { formAsksFor };
         return [
-          ...part.controls.map((control) => this.#controlOf(control)),
+          ...part.controls.map((control) => this.#controlOf(control, inForm)),
           {
             element: {
               kind: "button",
               name: part.submit,
               states: statesOf({}),
+              ...inForm,
             },
             click: () => this.#submit(part),
           },
@@ -211,30 +248,80 @@ class FakeTab {
     }
   }
 
-  #controlOf(control: SiteField | SiteSelect): FakeElement {
-    const value = this.#valueOf(control);
-    const shared = { name: control.label, states: statesOf({}) };
+  #nameOf({ text, laterText }: SiteButton) {
+    return laterText !== undefined &&
+      Date.now() - this.#shownAt >= laterTextAfterMillis
+      ? laterText
+      : text;
+  }
+
+  #controlOf(
+    control: SiteControl,
+    inForm: Pick<BrowserElement, "formAsksFor">
+  ): FakeElement {
     return {
-      element:
-        control.kind === "field"
-          ? { kind: "field", ...shared, ...(value === "" ? {} : { value }) }
-          : {
-              kind: "select",
-              ...shared,
-              options: control.options.map(({ text, disabled = false }) => ({
-                name: text,
-                states: statesOf({ disabled, selected: text === value }),
-              })),
-            },
+      element: this.#elementOfControl(control, inForm),
       click: () => null,
       fill: (typed) => this.#typed.set(control.name, typed),
     };
   }
 
-  #valueOf(control: SiteField | SiteSelect) {
-    const first =
-      control.kind === "select" ? (control.options[0]?.text ?? "") : "";
-    return this.#typed.get(control.name) ?? first;
+  #elementOfControl(
+    control: SiteControl,
+    inForm: Pick<BrowserElement, "formAsksFor">
+  ): FakeElement["element"] {
+    const states = statesOf({});
+    const value = this.#valueOf(control);
+    switch (control.kind) {
+      case "field": {
+        const asksFor = personalDataAskedBy(control);
+        return {
+          kind: "field",
+          name: control.label ?? control.name,
+          states,
+          ...(value === "" || asksFor === "password" ? {} : { value }),
+          ...(asksFor === undefined ? {} : { asksFor }),
+        };
+      }
+      case "select": {
+        return {
+          kind: "select",
+          name: control.label,
+          states,
+          options: control.options.map(({ text, disabled = false }) => ({
+            name: text,
+            states: statesOf({ disabled, selected: text === value }),
+          })),
+        };
+      }
+      case "upload": {
+        return { kind: "file_upload", name: control.label, states, ...inForm };
+      }
+      default: {
+        return control satisfies never;
+      }
+    }
+  }
+
+  #valueOf(control: SiteControl) {
+    const typed = this.#typed.get(control.name);
+    if (typed !== undefined) {
+      return typed;
+    }
+    switch (control.kind) {
+      case "field": {
+        return control.value ?? "";
+      }
+      case "select": {
+        return control.options[0]?.text ?? "";
+      }
+      case "upload": {
+        return "";
+      }
+      default: {
+        return control satisfies never;
+      }
+    }
   }
 
   #submit({ action, controls }: SiteForm) {

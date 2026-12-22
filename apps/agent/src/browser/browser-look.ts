@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { personalDataKinds } from "./personal-data.ts";
+
 export const elementKinds = [
   "link",
   "button",
@@ -21,9 +23,11 @@ export const elementStates = [
 
 export type ElementState = (typeof elementStates)[number];
 
-export const crossedOutMark = "~~";
+export const unusableMark = "~~";
 
 const States = Schema.Array(Schema.Literals(elementStates));
+
+const PersonalData = Schema.Literals(personalDataKinds);
 
 const BrowserElementSchema = Schema.Struct({
   number: Schema.Int,
@@ -34,6 +38,8 @@ const BrowserElementSchema = Schema.Struct({
   options: Schema.optionalKey(
     Schema.Array(Schema.Struct({ name: Schema.String, states: States }))
   ),
+  asksFor: Schema.optionalKey(PersonalData),
+  formAsksFor: Schema.optionalKey(PersonalData),
 });
 
 export type BrowserElement = typeof BrowserElementSchema.Type;
@@ -67,3 +73,9 @@ export const elementStatesOf = ({
     ...(selected ? (["selected"] as const) : []),
   ];
 };
+
+export const isUsable = (states: readonly ElementState[]) =>
+  states.includes("enabled");
+
+export const isEnabled = (states: readonly ElementState[]) =>
+  !states.includes("disabled");

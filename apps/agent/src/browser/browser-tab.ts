@@ -2,7 +2,8 @@ import { Schema } from "effect";
 
 import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
-import type { BrowserLook, ElementState } from "./browser-look.ts";
+import { isEnabled } from "./browser-look.ts";
+import type { BrowserLook } from "./browser-look.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
 import { PageActivity } from "./page-activity.ts";
@@ -10,6 +11,7 @@ import { elementFailed, PageNodes } from "./page-nodes.ts";
 import { pageTreeOf, snapshotStyles } from "./page-snapshot.ts";
 import { readPageTree } from "./read-page-tree.ts";
 import type { FoundElement } from "./read-page-tree.ts";
+import { actsAlike, isSameElement } from "./same-element.ts";
 
 const screenshotQuality = 60;
 const scrollPixels = 700;
@@ -48,8 +50,6 @@ const HistorySchema = Schema.Struct({
 const ScreenshotSchema = Schema.Struct({
   data: Schema.Uint8ArrayFromBase64,
 });
-const isUsable = (states: readonly ElementState[]) =>
-  !states.includes("disabled");
 
 export class BrowserTab {
   readonly #connection: CdpConnection;
@@ -113,6 +113,10 @@ export class BrowserTab {
       method: "Browser.setDownloadBehavior",
       params: { behavior: "deny" },
     });
+    await connection.send({
+      method: "Browser.grantPermissions",
+      params: { permissions: [] },
+    });
     await tab.#send("Page.enable");
     await tab.#send("Network.enable");
     await tab.#send("DOM.enable");
@@ -133,13 +137,7 @@ export class BrowserTab {
   }
 
   async look({ screenshot }: LookOptions): Promise<BrowserLook> {
-    const { text, found } = readPageTree(
-      pageTreeOf(
-        await this.#send("DOMSnapshot.captureSnapshot", {
-          computedStyles: snapshotStyles,
-        })
-      )
-    );
+    const { text, found } = await this.#readPage();
     const { url, title } = await this.#currentPage();
     this.#found = found;
     const { status } = this.#activity;
@@ -154,6 +152,16 @@ export class BrowserTab {
   }
 
   async run(step: BrowserStep) {
+    try {
+      await this.#act(step);
+    } finally {
+      this.#found = [];
+    }
+    await this.#activity.settled();
+    await this.#followNewWindow();
+  }
+
+  async #act(step: BrowserStep) {
     switch (step._tag) {
       case "Open": {
         await this.#open(step.url);
@@ -183,8 +191,16 @@ export class BrowserTab {
         step satisfies never;
       }
     }
-    await this.#activity.settled();
-    await this.#followNewWindow();
+  }
+
+  async #readPage() {
+    return readPageTree(
+      pageTreeOf(
+        await this.#send("DOMSnapshot.captureSnapshot", {
+          computedStyles: snapshotStyles,
+        })
+      )
+    );
   }
 
   #send(method: string, params: Record<string, unknown> = {}) {
@@ -258,28 +274,46 @@ export class BrowserTab {
     return errorText;
   }
 
-  #usable(number: number) {
-    const found = this.#found.find(({ element }) => element.number === number);
-    if (found === undefined) {
+  async #usable(number: number) {
+    const seen = this.#found.find(({ element }) => element.number === number);
+    if (seen === undefined) {
       throw elementFailed(
         "element_not_found",
         `the last look has no element ${number}`
       );
     }
-    if (!isUsable(found.element.states)) {
+    if (!isEnabled(seen.element.states)) {
       throw elementFailed(
         "element_not_usable",
         `element ${number} is disabled`
       );
     }
-    return found;
+    const page = await this.#readPage();
+    const now = page.found.find(
+      ({ backendNodeId }) => backendNodeId === seen.backendNodeId
+    );
+    if (now === undefined || !isSameElement(seen.element, now.element)) {
+      throw elementFailed(
+        "element_not_found",
+        `element ${number} changed after the last look`
+      );
+    }
+    return { ...now, page };
   }
 
   async #click(number: number) {
-    const point = await this.#nodes.clickPointOf(
+    const { backendNodeId, element, page } = await this.#usable(number);
+    const { point, hitNodeId } = await this.#nodes.clickPointOf(
       number,
-      this.#usable(number).backendNodeId
+      backendNodeId
     );
+    const hit = page.elementHolding(hitNodeId);
+    if (hit === null || !actsAlike(element, hit.element)) {
+      throw elementFailed(
+        "element_not_usable",
+        `a click on element ${number} reaches a different element`
+      );
+    }
     await this.#mouse("mouseMoved", point);
     await this.#mouse("mousePressed", point);
     await this.#mouse("mouseReleased", point);
@@ -297,7 +331,7 @@ export class BrowserTab {
   }
 
   async #type(number: number, text: string) {
-    const { backendNodeId, element } = this.#usable(number);
+    const { backendNodeId, element } = await this.#usable(number);
     if (element.kind !== "field") {
       throw elementFailed(
         "element_not_usable",
@@ -325,9 +359,9 @@ export class BrowserTab {
   }
 
   async #choose(number: number, option: string) {
-    const { backendNodeId, element } = this.#usable(number);
+    const { backendNodeId, element } = await this.#usable(number);
     const chosen = element.options?.find(({ name }) => name === option);
-    if (chosen === undefined || !isUsable(chosen.states)) {
+    if (chosen === undefined || !isEnabled(chosen.states)) {
       throw elementFailed(
         "element_not_usable",
         `element ${number} has no option with this name that can be chosen`
