@@ -68,6 +68,21 @@ const idsOf = (html) =>
     [...html.matchAll(/\bid="(?<id>[^"]+)"/gu)].map((match) => match.groups.id)
   );
 
+test("Billy is drawn before any script runs", () => {
+  const hosts = [
+    ...read("index.html").matchAll(
+      /<span[^>]*\bdata-billy\b[^>]*>(?<figure><svg[\s\S]*?<\/svg>)/gu
+    ),
+  ];
+  assert.ok(hosts.length > 0);
+  for (const {
+    groups: { figure },
+  } of hosts) {
+    assert.match(figure, /<path d="M/u);
+    assert.doesNotMatch(figure, /NaN|undefined|Infinity/u);
+  }
+});
+
 test("in-page links and labels point at elements that exist", () => {
   const home = idsOf(read("index.html"));
   for (const page of pages) {

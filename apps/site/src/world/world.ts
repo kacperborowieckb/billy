@@ -26,8 +26,6 @@ import { createTalk } from "./talk";
 type Color = GroundView["tint"];
 
 const wordTravel = 0.16;
-const floatHeight = 7;
-const floatTurns = 95;
 const softEdge = 40;
 const minutesToTheFinale = 45;
 const last = stops.length;
@@ -184,7 +182,6 @@ const tintOf = (course: Course): Color => {
 };
 
 let shown = 0;
-let walked = 0;
 
 const show = async (next: number) => {
   if (next === shown) {
@@ -268,11 +265,9 @@ const place = (course: Course) => {
   writeIfChanged(thread, "--talking", String(talking));
   find("[data-time]").textContent = clockOf(mix(fromMinute, toMinute, share));
   sky.dataset.place = skies[Math.round(skyOf(course))];
-  const float =
-    Math.sin(walked * floatTurns) ** 2 * floatHeight * 4 * share * (1 - share);
   const x = Math.sin(layout.walkAngle) * layout.radius;
   const y = layout.centerY - Math.cos(layout.walkAngle) * layout.radius;
-  walker.style.transform = `translate(${x}px, ${y - layout.walkerSize * 0.92 - float}px) rotate(${layout.walkAngle}rad)`;
+  walker.style.transform = `translate(${x}px, ${y - layout.walkerSize * 0.92}px) rotate(${layout.walkAngle}rad)`;
   return layout;
 };
 
@@ -301,6 +296,7 @@ const startEdges = async () => {
 const startWorld = async () => {
   const ground: { draw?: Awaited<ReturnType<typeof createGround>> } = {};
   let drift = 0;
+  let walked = turnOf(course);
   let drawnKey = "";
   const draw = ({ delta }: { delta: number }) => {
     const bottom = measured.journeyBottom;
@@ -325,7 +321,11 @@ const startWorld = async () => {
     const layout = place(course);
     drift += isReduced() ? 0 : (delta / 1000) * 0.006 * away;
     const turn = turnOf(course);
-    walked = turn;
+    billy?.walk(
+      ((turn + drift - walked) * Math.PI * 2 * layout.radius) /
+        layout.walkerSize
+    );
+    walked = turn + drift;
     ground.draw?.({
       center: [layout.width / 2, layout.centerY],
       radius: layout.radius,

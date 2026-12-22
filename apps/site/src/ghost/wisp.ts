@@ -1,4 +1,4 @@
-import artwork from "../art/wisp.svg?raw";
+import artwork from "../../art/wisp.svg?raw";
 
 const start = artwork.indexOf("<defs>");
 const end = artwork.indexOf("</defs>") + "</defs>".length;

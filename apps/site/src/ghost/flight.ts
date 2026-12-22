@@ -1,9 +1,9 @@
 import { cancelFrame, frame, springValue } from "motion";
 
-import { billyIn } from "../billy/billy";
-import { listen } from "./media";
-import { springs } from "./springs";
-import { whenActive } from "./watch";
+import { listen } from "../scripts/media";
+import { springs } from "../scripts/springs";
+import { whenActive } from "../scripts/watch";
+import { billyIn } from "./billy";
 
 const roundSeconds = 24;
 const widestReach = 170;

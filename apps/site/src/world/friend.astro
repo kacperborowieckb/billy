@@ -1,13 +1,17 @@
 ---
-import { wisp } from "../wisp";
+import type { LookName } from "../billy/looks";
+import { billyMarkup } from "../billy/markup";
 
 interface Props {
   size?: string;
   class?: string;
   asleep?: boolean;
+  look?: LookName;
+  drawing?: "vector" | "paper";
 }
 
-const { size = "120px", class: className, asleep = false, ...rest } = Astro.props;
+const { size = "120px", class: className, asleep = false, look, drawing, ...rest } = Astro.props;
+const figure = billyMarkup({ look, mood: asleep ? "sleep" : "idle" });
 ---
 
-<span class:list={["friend", className]} style={`--friend: ${size}`} aria-hidden="true" data-billy={asleep ? "asleep" : ""} {...rest}><Fragment set:html={wisp(142)} /></span>
+<span class:list={["friend", className]} style={`--friend: ${size}`} aria-hidden="true" data-billy={asleep ? "asleep" : ""} data-look={look} data-drawing={drawing} {...rest}><Fragment set:html={figure} /></span>

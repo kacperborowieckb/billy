@@ -1,0 +1,25 @@
+.billy-figure {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.billy-paper {
+  --room: calc(80 / 288 * 100%);
+  display: block;
+  inline-size: calc(100% + 2 * var(--room));
+  max-inline-size: none;
+  block-size: calc(100% + 2 * var(--room));
+  margin: calc(-1 * var(--room));
+}
+
+.chat-avatar:has(.billy-figure) {
+  overflow: visible;
+  background: transparent;
+}
+
+.chat-avatar .billy-figure,
+.side .billy-figure {
+  inline-size: 100%;
+  block-size: 100%;
+}

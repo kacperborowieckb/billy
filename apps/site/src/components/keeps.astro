@@ -1,5 +1,5 @@
 ---
-import { wisp } from "../wisp";
+import { billyMarkup } from "../billy/markup";
 // "What Billy keeps": three live windows
 // (src/scripts/keeps.ts): something you only mentioned comes back when it
 // matters, open loops land as they appear, and an errand ticks off its steps.
@@ -31,7 +31,7 @@ const scraps = [
           </span>
         ))
       }
-      <span class="listener" aria-hidden="true" data-gather-billy data-billy><Fragment set:html={wisp(120)} /></span>
+      <span class="listener" aria-hidden="true" data-gather-billy data-billy><Fragment set:html={billyMarkup({ size: 120 })} /></span>
       <h2 id="keeps-title" class="display-section">Say it once. <span data-gather-promise>Billy keeps track of the rest.</span></h2>
       <p class="lede">He remembers what you only mention, notices what is still open, and does the errand once you say yes.</p>
     </div>
@@ -71,7 +71,7 @@ const scraps = [
               <p class="win-head">Dinner for four<small>Fri 19:30</small></p>
               <span class="bar"><i data-bar></i></span>
               <div class="steps" data-brief></div>
-              <p class="done" data-done><Fragment set:html={wisp(20)} />
+              <p class="done" data-done><Fragment set:html={billyMarkup({ size: 20, crop: "portrait" })} />
 Booked. I put it in your calendar.</p>
             </div>
           </div>
@@ -115,7 +115,7 @@ Booked. I put it in your calendar.</p>
     display: none;
   }
 
-  .listener :global(.wisp) {
+  .listener :global(.billy-figure) {
     inline-size: clamp(88px, 9vw, 128px);
     block-size: auto;
   }

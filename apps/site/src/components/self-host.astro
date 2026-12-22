@@ -3,7 +3,7 @@
 // hero, seen close, says it.
 import { buttonVariants } from "@/components/ui/button";
 
-import { wisp } from "../wisp";
+import { billyMarkup } from "../billy/markup";
 import { sourceUrl } from "./nav-links";
 ---
 
@@ -15,7 +15,7 @@ import { sourceUrl } from "./nav-links";
       <p>He is open source. Host him yourself on Cloudflare, and everything he knows stays with you.</p>
       <a class={buttonVariants({ size: "lg", className: "go" })} href={sourceUrl}>Get Billy on GitHub<svg class="chevron" data-icon="inline-end" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"></path></svg></a>
     </div>
-    <span class="host" aria-hidden="true" data-billy><Fragment set:html={wisp(120)} /></span>
+    <span class="host" aria-hidden="true" data-billy><Fragment set:html={billyMarkup({ size: 120 })} /></span>
   </div>
 </section>
 
@@ -93,7 +93,7 @@ import { sourceUrl } from "./nav-links";
       block-size: 96px;
     }
 
-    .host :global(.wisp) {
+    .host :global(.billy-figure) {
       inline-size: 100%;
       block-size: 100%;
     }

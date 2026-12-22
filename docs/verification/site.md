@@ -11,6 +11,7 @@ Run `pnpm --filter @repo/site verify`. It runs `astro check` (types and Astro di
 - Every painting that the landscape shader loads has its picture and its map in the build.
 - No color is written by hand in `apps/site/src`: colors come from `@repo/tokens`.
 - Both pages use the light palette without a theme switch.
+- Billy is drawn in the HTML before any script runs, with no broken numbers.
 - Every looping animation sits inside a `prefers-reduced-motion: no-preference` block.
 
 The tests use only the checked-in files and need no credentials or network access.
@@ -22,6 +23,7 @@ Run `pnpm --filter @repo/site dev` and open the printed local address, or `pnpm 
 - Header: each desktop link and each entry of the mobile menu goes to its section, the marker follows the section on screen, and the header stays easy to read over the paintings and the night footer.
 - First screen: hand Billy each note. No card covers the headline, another note or Billy.
 - The day: scroll slowly, down and up, with a wheel, a trackpad and a finger. The planet follows the scroll with no jump, and the clock, the painting and the chat change together. The last stop is in the evening, not at night. The text on the whole planet fades out before it reaches the header.
+- Billy on the planet: he goes on all four legs. He marches on a slow scroll, runs with small jumps and an open mouth on a fast one, steps backwards and looks behind him when you scroll back, with no mirrored flip, and sits down when you stop. His paws land on the grass.
 - "Say it once": the sentence is complete, and its paper pieces cover no word.
 - "Nothing happens without your yes": press Approve, reload, and press Reject. Billy answers and the lines below do not move. Do the same with the keyboard.
 - "Ask him anything": press each question and check that Billy answers it.

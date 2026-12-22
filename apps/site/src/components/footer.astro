@@ -1,5 +1,5 @@
 ---
-import { wisp } from "../wisp";
+import { billyMarkup } from "../billy/markup";
 // The footer is Billy's world at night: a last call to set him up, "Tell
 // Billy." set large, and the links, above the night hills.
 import { buttonVariants } from "@/components/ui/button";
@@ -27,7 +27,7 @@ const columns = [
     <p class="word" aria-hidden="true" data-letters>{["Tell", "Billy."].map((word) => <span class="tumble">{[...word].map((letter) => <span class="letter" data-letter>{letter}</span>)}</span>)}</p>
     <div class="columns">
       <div>
-        <a class="brand" href="/"><span data-billy="asleep"><Fragment set:html={wisp(48)} /></span>Billy</a>
+        <a class="brand" href="/"><span data-billy="asleep"><Fragment set:html={billyMarkup({ size: 48, mood: "sleep" })} /></span>Billy</a>
         <p class="lede-night">A personal agent you text like a colleague.</p>
       </div>
       {

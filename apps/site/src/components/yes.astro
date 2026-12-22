@@ -1,7 +1,7 @@
 ---
 import { buttonVariants } from "@/components/ui/button";
 
-import { wisp } from "../wisp";
+import { billyMarkup } from "../billy/markup";
 ---
 
 <section id="yes" class="yes" aria-labelledby="yes-title" data-yes>
@@ -9,7 +9,7 @@ import { wisp } from "../wisp";
   <div class="wrap inner">
     <h2 id="yes-title" class="display-section" data-appear>Nothing happens without your yes.</h2>
     <div class="moment">
-      <span class="billy" aria-hidden="true" data-billy data-yes-billy><Fragment set:html={wisp(112)} /></span>
+      <span class="billy" aria-hidden="true" data-billy data-yes-billy><Fragment set:html={billyMarkup({ size: 112 })} /></span>
       <p class="says" aria-live="polite" data-yes-ask>I found a table for four on Friday at 19:30. Shall I book it?</p>
     </div>
     <div class="answer">
@@ -131,7 +131,7 @@ import { wisp } from "../wisp";
       block-size: 84px;
     }
 
-    .billy :global(.wisp) {
+    .billy :global(.billy-figure) {
       inline-size: 100%;
       block-size: 100%;
     }

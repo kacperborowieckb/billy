@@ -10,7 +10,9 @@ document.addEventListener("pointerdown", (event) => {
   if (
     !scene ||
     scene.querySelector(".living.is-live") ||
-    event.target.closest("a,button,.phone,.win,.copy,.side,.wisp,select")
+    event.target.closest(
+      "a,button,.phone,.win,.copy,.side,.billy-figure,select"
+    )
   ) {
     return;
   }

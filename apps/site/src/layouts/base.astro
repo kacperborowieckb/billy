@@ -1,10 +1,9 @@
 ---
-import wispIcon from "../../art/wisp.svg?url";
-import { wispGradients } from "../wisp";
+import { billyMarkup } from "../billy/markup";
 import "../styles/ui.css";
 import "../styles/site.css";
 import "../styles/chat.css";
-import "../styles/wisp.css";
+import "../billy/billy.css";
 import "../styles/playful.css";
 import "../styles/motion.css";
 
@@ -14,6 +13,7 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
+const icon = `data:image/svg+xml,${encodeURIComponent(billyMarkup({ crop: "portrait" }))}`;
 ---
 
 <!doctype html>
@@ -26,7 +26,7 @@ const { title, description } = Astro.props;
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <link rel="icon" type="image/svg+xml" href={wispIcon} />
+    <link rel="icon" type="image/svg+xml" href={icon} />
     <slot name="head" />
     <script is:inline>
       document.documentElement.classList.add("js");
@@ -34,7 +34,6 @@ const { title, description } = Astro.props;
   </head>
   <body>
     <a class="skip visually-hidden" href="#main">Skip to content</a>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true" set:html={wispGradients} />
     <slot />
     <script>
       import "../scripts/site.ts";

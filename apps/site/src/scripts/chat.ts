@@ -5,7 +5,7 @@
 // app's set cards, Open Loops and Receipts do. Every script can also be drawn
 // at once, finished, so the page reads whole before (or without) any motion.
 
-import { wisp } from "../wisp";
+import { billyMarkup } from "../billy/markup";
 import {
   approvalStack,
   choose,
@@ -54,7 +54,7 @@ export const createChat = (thread: HTMLElement, avatar = true) => {
   const send = screen?.querySelector<HTMLElement>("[data-send]");
   const placeholder = field?.textContent ?? "";
   const portrait = avatar
-    ? `<span class="chat-avatar">${wisp(36)}
+    ? `<span class="chat-avatar">${billyMarkup({ size: 36, crop: "portrait" })}
 </span>`
     : "";
   let run = 0;
