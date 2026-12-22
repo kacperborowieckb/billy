@@ -80,8 +80,8 @@ This record answers the "Revisit if" item of [0051](archive/0051-web-search.md):
 
 ## Revisit if
 
-- An Owner wants a browser that clicks or fills forms. That needs a decision record of its own.
-- A site that the Owner needs blocks Browser Run. Then decide on another engine.
+- An Owner wants a browser that clicks or fills forms. [0129](0129-the-browser-task-and-its-step-classes.md) decides this.
+- A site that the Owner needs blocks Browser Run. [0128](0128-the-owner-computer-and-the-browser-engine.md) decides on another engine for a Browser Task. `read_page` stays on Browser Run.
 - A chain of found URLs shows in an Eval or a report (see Known limits).
 
 ## Rollback

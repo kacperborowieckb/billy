@@ -1048,6 +1048,25 @@
       ]
     },
     {
+      "id": "browser-site-list",
+      "purpose": [
+        "The site list of the browser: 23 everyday sites, and a trial Worker that opens each one with a Browser Engine (computer or browser-run) and writes one line for each site (opened, blocked, or failed, with the reason) and for each connection event.",
+        "It is a proof tool that runs from its own temporary Worker (wrangler.jsonc in the same directory), and the Worker of Billy does not import it.",
+        "cdp-connection is a small client for the Chrome DevTools Protocol over a Worker WebSocket: it fails each waiting command when the connection drops.",
+        "The computer directory holds the image of the machine: a visible Chrome with its own sandbox on, as a user without root rights.",
+        "control browser-sites starts a run and saves one screenshot for each site."
+      ],
+      "roots": [
+        "apps/agent/browser-sites",
+        "apps/agent/control/browser-sites-command.ts"
+      ],
+      "docs": [
+        "docs/decisions/0128-the-owner-computer-and-the-browser-engine.md",
+        "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
+        "docs/decisions/0130-site-identity.md"
+      ]
+    },
+    {
       "id": "tracing",
       "purpose": [
         "The Trace and the Operator metrics of a Turn.",

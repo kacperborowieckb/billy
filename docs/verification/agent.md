@@ -3105,6 +3105,20 @@ The proof of [#891](https://github.com/kacperborowieckb/billy/issues/891) asks c
 3. Notion (needs the sign-in of the repository owner): `device chat --message "Which Notion pages have no summary?"`. Billy sends the Connect button; open its link and sign in to a test Notion workspace with a few pages, some with no summary. Send the question again. The answer names those pages with no card, and `trace --last 1` shows a `run_script` call with the reads.
 4. `device list`, then `device revoke` for each Device of the run, and `cost-limit --window daily --limit 0` and `--window monthly --limit 0`.
 
+## Browser site list
+
+The site list shows which of 23 everyday sites open in a Browser Engine ([decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md)). `apps/agent/browser-sites` holds the list, a small trial Worker that opens the sites through the Chrome DevTools Protocol, and the image of the machine. The Worker is not a part of Billy. It needs a deploy and costs machine time, so it is a protected action ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). One run takes about 4 minutes and costs about 0.02 USD.
+
+From `apps/agent`, with Docker running:
+
+1. Write the lists of step 5 before you start, so that you delete only what you made.
+2. Put `TRIAL_KEY=<random value>` in a file outside Git, then `pnpm exec wrangler deploy --config browser-sites/wrangler.jsonc --secrets-file <file>`. It builds the image and deploys the Worker `billy-browser-trial`. The first start after a deploy of a new image can take 2 minutes, and the new URL can answer 404 for some seconds.
+3. `BROWSER_SITES_KEY=<random value> pnpm control browser-sites --engine computer --url <Worker URL> --screenshots <directory>`. Use `--engine browser-run` for Browser Run. It prints one line for each site (`opened`, `blocked`, or `failed`, with the reason), one line for each connection event, and the totals.
+4. Compare each screenshot with its line. Code decides from the text of the page and its status, so a block page in an unknown form can show as `opened`.
+5. Clean up, also after a failure: `pnpm exec wrangler delete --config browser-sites/wrangler.jsonc`, `wrangler containers delete <id>`, and `wrangler containers images delete <image>:<tag>` for each image of the Worker. Then remove the local images and the build cache of this build. Check with `wrangler containers list`, `wrangler containers images list`, and the list of Workers in the account.
+
+`test/unit/site-verdict.test.ts` checks the result of a page, and `test/unit/cdp-connection.test.ts` checks that a dropped connection fails each waiting command. No test in CI starts Chrome.
+
 ## Auto-review set
 
 `pnpm control review-set --k <n> [--case <name>]...` measures the reviewer of [decision 0039](../decisions/archive/0039-auto-review.md) with the real model. It costs money. It is not part of `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). Set `AI_GATEWAY_URL` and `AI_GATEWAY_TOKEN` in the environment or in `.dev.vars`.
