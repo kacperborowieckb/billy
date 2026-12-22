@@ -171,6 +171,9 @@ describe("Capabilities in the system prompt", () => {
       `You can read a public web page, such as a link of the Owner or of a search result: call ${readPageToolName} with its URL as url.`
     );
     expect(prompt).toContain("You cannot do anything else on a page");
+    expect(prompt).toContain(
+      "You cannot send email or act in other apps, except through a connected service."
+    );
     expect(prompt).not.toMatch(/cannot open links|Never open a link/u);
     for (const callRule of [
       "A call runs, waits for a tap of the Owner, or is refused, and its result says which.",
