@@ -10,6 +10,7 @@ import {
   pressApprove,
   say,
 } from "./mcp-approval-flow.ts";
+import { sqlIn } from "./routine-flow.ts";
 
 export const multiTurnTimeout = { timeout: 30_000 };
 
@@ -92,6 +93,19 @@ export const startWatch = async (
   await vi.waitFor(() =>
     expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore)
   );
+};
+
+export const triggerRowOf = async (ownerId: string) => {
+  const [row] = await sqlIn<{
+    state: string;
+    next_poll_at: string | null;
+    last_checked_at: string | null;
+    last_failure: string | null;
+  }>(
+    ownerId,
+    "SELECT state, next_poll_at, last_checked_at, last_failure FROM triggers"
+  );
+  return row;
 };
 
 export const sentTexts = () =>

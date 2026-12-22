@@ -10,6 +10,10 @@ const dayMillis = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) =>
   new Date(Date.now() - days * dayMillis).toISOString().slice(0, 10);
 
+const firstSearchedDay = () => daysAgo(2);
+
+const firstMatchedDay = () => daysAgo(1);
+
 export const fakeGmailWatchOf = ({ address }: FakeMailAddress) => ({
   op: "set_up",
   label: fakeGmailWatchLabel,
@@ -18,7 +22,8 @@ export const fakeGmailWatchOf = ({ address }: FakeMailAddress) => ({
     connection: gmailCatalogEntry.catalogId,
     tool: "search_threads",
     arguments: {
-      query: `from:${address} after:${daysAgo(2).replaceAll("-", "/")}`,
+      query: `from:${address} after:${firstSearchedDay().replaceAll("-", "/")}`,
+      pageSize: 50,
     },
   },
   script: `
@@ -28,7 +33,7 @@ async function run(api) {
   const messages = (data.threads ?? []).flatMap((thread) => thread.messages);
   return {
     values: messages
-      .filter(({ sender, date }) => sender === ${JSON.stringify(address)} && date >= "${daysAgo(1)}")
+      .filter(({ sender, date }) => sender.toLowerCase() === ${JSON.stringify(address)} && date >= "${firstMatchedDay()}")
       .map(({ id, subject }) => ({ key: id, values: { subject } })),
   };
 }`,

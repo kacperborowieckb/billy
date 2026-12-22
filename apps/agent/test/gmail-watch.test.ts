@@ -38,7 +38,7 @@ import {
   setQuietHours,
   sqlIn,
 } from "./routine-flow.ts";
-import { pendingCardOf, sentTexts } from "./trigger-flow.ts";
+import { pendingCardOf, sentTexts, triggerRowOf } from "./trigger-flow.ts";
 
 const multiTurnTimeout = { timeout: 90_000 };
 
@@ -71,25 +71,12 @@ const mailArrives = (id: string, from: FakeMailAddress, threadId: string) => {
 const searches = () =>
   fakeMcpServer.calls.filter(({ tool }) => tool === "search_threads");
 
-const watchRowOf = async (ownerId: string) => {
-  const [row] = await sqlIn<{
-    state: string;
-    next_poll_at: string | null;
-    last_checked_at: string | null;
-    last_failure: string | null;
-  }>(
-    ownerId,
-    "SELECT state, next_poll_at, last_checked_at, last_failure FROM triggers"
-  );
-  return row;
-};
-
 const pollAfter = async (ownerId: string, millis = pollMillis) => {
-  const before = await watchRowOf(ownerId);
+  const before = await triggerRowOf(ownerId);
   const requests = fakeMcpServer.toolCallRequests;
   vi.setSystemTime(Date.now() + millis);
   await advanceUntil(async () => {
-    const row = await watchRowOf(ownerId);
+    const row = await triggerRowOf(ownerId);
     expect(row?.next_poll_at).not.toBe(before?.next_poll_at);
     expect(
       row?.last_checked_at !== before?.last_checked_at ||
@@ -115,7 +102,7 @@ const pollTellsNothing = async (ownerId: string) => {
 
 const limitedPollTellsNothing = async (ownerId: string) => {
   await pollTellsNothing(ownerId);
-  const row = await watchRowOf(ownerId);
+  const row = await triggerRowOf(ownerId);
   expect(row).toMatchObject({ state: "active", last_failure: "failed" });
 };
 
@@ -140,7 +127,7 @@ const watchingAna = async (userId: number) => {
   const card = await pendingCardOf(ownerId);
   await pressApprove(userId, card);
   await advanceUntil(async () => {
-    const row = await watchRowOf(ownerId);
+    const row = await triggerRowOf(ownerId);
     expect(row?.last_checked_at).not.toBeNull();
   });
   await advanceUntil(() =>
@@ -201,7 +188,7 @@ describe("a watch on the mail of one person", multiTurnTimeout, () => {
     const sent = fakeTelegram.sent.length;
     vi.setSystemTime(Date.now() + pollMillis);
     await advanceUntil(async () =>
-      expect(await watchRowOf(ownerId)).toMatchObject({
+      expect(await triggerRowOf(ownerId)).toMatchObject({
         state: "active",
         last_failure: "failed",
       })

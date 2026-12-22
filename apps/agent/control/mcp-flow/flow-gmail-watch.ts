@@ -2,8 +2,10 @@ import { isDeepStrictEqual } from "node:util";
 
 import { Console, Effect } from "effect";
 
+import { fakeGmailAna } from "./fake-gmail-inbox.ts";
 import {
   fakeGmailWatchLabel,
+  fakeGmailWatchOf,
   fakeGmailWatchRequest,
 } from "./fake-gmail-watch.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
@@ -42,14 +44,17 @@ export const gmailWatchFlow = Effect.fnUntraced(function* gmailWatchFlow(
     yield* owner.nextMessage("started watch"),
     `I watch "${fakeGmailWatchLabel}" now`
   );
-  const [dryRun, ...checks] = (yield* searchesIn(run)).slice(before.length);
+  const reads = (yield* searchesIn(run)).slice(before.length);
+  const { read: frozen } = fakeGmailWatchOf(fakeGmailAna);
   yield* flowCheck(
     "reads of the watch",
-    dryRun !== undefined &&
-      checks.every((check) => isDeepStrictEqual(check, dryRun)),
-    `the server got ${JSON.stringify([dryRun, ...checks])}`
+    reads.length > 0 &&
+      reads.every((read) =>
+        isDeepStrictEqual(read.arguments, frozen.arguments)
+      ),
+    `the server got ${JSON.stringify(reads)}`
   );
   yield* Console.log(
-    `The fake Gmail server got: ${JSON.stringify(dryRun?.arguments)}`
+    `The fake Gmail server got: ${JSON.stringify(frozen.arguments)}`
   );
 });

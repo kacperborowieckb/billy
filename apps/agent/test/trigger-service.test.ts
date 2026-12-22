@@ -27,6 +27,7 @@ import {
   say,
 } from "./mcp-approval-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
+import { triggerRowOf } from "./trigger-flow.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const multiTurnTimeout = { timeout: 90_000 };
@@ -117,19 +118,6 @@ const checkedAgain = async (ownerId: string) => {
     expect(row?.next_poll_at).not.toBe(before?.next_poll_at);
     expect(fakeMcpServer.toolCallRequests).toBeGreaterThanOrEqual(calls);
   });
-};
-
-const triggerRowOf = async (ownerId: string) => {
-  const [row] = await sqlIn<{
-    state: string;
-    next_poll_at: string | null;
-    last_checked_at: string | null;
-    last_failure: string | null;
-  }>(
-    ownerId,
-    "SELECT state, next_poll_at, last_checked_at, last_failure FROM triggers"
-  );
-  return row;
 };
 
 const startServiceWatch = async (

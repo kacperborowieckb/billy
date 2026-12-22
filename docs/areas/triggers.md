@@ -55,9 +55,9 @@ This doc holds only the rules that are true in code. They come from a watch over
 ## A watch on mail
 
 - A Gmail watch follows the rules of each service watch. Code has no rule for mail.
-- **The search and the Script.** The model note of `search_threads` gives the form. The search has the sender and a fixed start day, two days before the setup. The Script takes each message of that sender from the day before the setup on, and the Fire key is the message id. So a mail stays a match when the Owner reads or archives it, and it is told once.
+- **The search and the Script.** The model note of `search_threads` gives the form. The search has the sender, 50 threads, and a fixed start day, two days before the setup. The Script takes each message of that sender from the day before the setup on, and the Fire key is the message id. So a mail stays a match when the Owner reads or archives it, and it is told once.
 - **Why the Script checks the sender and the date.** Gmail gives whole threads, so a new mail brings the older mails and the mails of other people in its thread.
-- **A reached request limit.** Google documents an HTTP 429 for its limits for each minute, and no answer for the daily limit. An HTTP error fails the check as `failed`, and a tool error as `service_error`. Both try again at the next poll. A mail that came in that time fires at the first good poll.
+- **A reached request limit.** The one-day line of [Failure](#failure) comes only when the limit stays reached for 24 hours. Google starts it again each day, so a shorter stop is silent. Google documents an HTTP 429 for its limits for each minute, and no answer for the daily limit. An HTTP error fails the check as `failed`, and a tool error as `service_error`. Both try again at the next poll. A mail that came in that time fires at the first good poll.
 
 ## Failure
 
