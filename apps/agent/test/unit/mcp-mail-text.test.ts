@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isHtmlOfPlainText,
   isPlainAddress,
   isShownInFull,
   isShownInOneLine,
@@ -65,5 +66,28 @@ describe("the text of a mail on a card", () => {
   it("refuses a subject with a second line", () => {
     expect(isShownInOneLine("Friday")).toBe(true);
     expect(isShownInOneLine("Friday\nBcc: ben@example.com")).toBe(false);
+  });
+});
+
+describe("the HTML that Gmail saves for a plain draft", () => {
+  it.each([
+    ['<div dir="ltr">hi, billy wrote this</div>\r\n', "hi, billy wrote this"],
+    [
+      '<div dir="ltr"><div>Hi Ana,</div><div><br></div><div>Tom &amp; I&#39;ll&nbsp;call.</div></div>',
+      "Hi Ana,\n\nTom & I'll call.",
+    ],
+  ])("is plain text: %j", (html, text) => {
+    expect(isHtmlOfPlainText(html, text)).toBe(true);
+  });
+
+  it.each([
+    ["a link", '<div>Look <a href="https://example.net">here</a></div>'],
+    ["an image", '<div>Look here<img src="https://example.net/a.png"></div>'],
+    ["a style", '<div style="display:none">Look here</div>'],
+    ["a comment", "<div>Look here<!-- more --></div>"],
+    ["other text", "<div>Look there</div>"],
+    ["more text", "<div>Look here</div><div>and there</div>"],
+  ])("is not plain text with %s", (_, html) => {
+    expect(isHtmlOfPlainText(html, "Look here")).toBe(false);
   });
 });

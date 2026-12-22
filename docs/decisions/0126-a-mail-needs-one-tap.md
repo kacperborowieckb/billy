@@ -24,7 +24,7 @@ It supersedes one line of [0113](0113-standing-permission-over-typed-effects.md)
 - **The card is a Choice Proposal that code drafts.** It uses the stored form, the buttons, and the exactly-once run that exist. `make_proposal` cannot hold a mail, because its lines are short forms and the model writes the names of its buttons.
 - **A reply goes out through the send tool** with the id of the original mail. The reply tool of Gmail picks the recipients and the subject itself, so a frozen reply call does not hold what the card shows.
 - **Code words after the tap.** A model could say "sent" for a mail that is not confirmed.
-- **Plain text only.** A card cannot show the target of a link in HTML. So a draft with HTML gets no card, also when the Owner made it in Gmail.
+- **Plain text only.** A card cannot show the target of a link in HTML. So a draft with formatting gets no card, also when the Owner made it in Gmail. Changed on 2026-12-22, after the first real use ([#1066](https://github.com/kacperborowieckb/billy/issues/1066)): Gmail saves a draft again as HTML when the Owner only opens it. HTML that holds nothing but lines of the shown text is plain text. When Gmail refuses the exact read of a draft, code cannot see an attachment, and the card says that an attachment goes with the mail.
 - **The second read of a draft comes right before the send.** The mail service has no send with a condition, so a change in the short time between the read and the send is not seen.
 - **Characters that the Owner cannot see give no card**, except the joiners that emoji and some scripts need.
 

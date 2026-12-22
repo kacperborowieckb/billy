@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from "effect";
 
 import { fingerprintOfTargetState } from "../approval/target-fingerprint.ts";
 import type { McpMailCard } from "./mcp-mail-card.ts";
-import { mailTextOf } from "./mcp-mail-text.ts";
+import { isHtmlOfPlainText, mailTextOf } from "./mcp-mail-text.ts";
 import { readResultForOwner } from "./mcp-owner-read.ts";
 import type { McpOwnerReading } from "./mcp-owner-read.ts";
 import { mcpResultObjectOf } from "./mcp-result-path.ts";
@@ -78,6 +78,7 @@ export interface MailDraft {
   readonly subject: string;
   readonly text: string;
   readonly hasFormatting: boolean;
+  readonly mayHaveAttachment: boolean;
   readonly fingerprint: string;
 }
 
@@ -144,9 +145,6 @@ export const readMailDraft = Effect.fnUntraced(function* readMailDraft(
       schema
     ).pipe(Effect.map(Option.filter(({ id }) => id === draftId)));
   const raw = yield* draftIn("RAW", RawDraftSchema);
-  if (Option.isNone(raw)) {
-    return Option.none<MailDraft>();
-  }
   const draft = yield* draftIn("FULL_CONTENT", DraftSchema);
   if (Option.isNone(draft)) {
     return Option.none<MailDraft>();
@@ -160,6 +158,10 @@ export const readMailDraft = Effect.fnUntraced(function* readMailDraft(
     plaintextBody,
     htmlBody,
   } = draft.value;
+  if (Option.isNone(raw) && messageId === null) {
+    return Option.none<MailDraft>();
+  }
+  const html = htmlBody ?? "";
   const shown = {
     to: toRecipients ?? [],
     cc: ccRecipients ?? [],
@@ -169,12 +171,16 @@ export const readMailDraft = Effect.fnUntraced(function* readMailDraft(
   };
   return Option.some<MailDraft>({
     ...shown,
-    hasFormatting: (htmlBody ?? "") !== "",
+    hasFormatting: html !== "" && !isHtmlOfPlainText(html, shown.text),
+    mayHaveAttachment: Option.isNone(raw),
     fingerprint: yield* fingerprintOfTargetState({
       ...shown,
       messageId,
-      htmlBody: htmlBody ?? "",
-      raw: raw.value.raw,
+      htmlBody: html,
+      raw: Option.match(raw, {
+        onNone: () => null,
+        onSome: (found) => found.raw,
+      }),
     }),
   });
 });
