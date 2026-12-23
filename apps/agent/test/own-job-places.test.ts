@@ -5,6 +5,7 @@ import { listBackgroundJobsToolName } from "../src/background-job/list-backgroun
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import {
+  fakeJobModel,
   holdJobModel,
   resetJobModel,
   scriptJobModel,
@@ -140,6 +141,14 @@ describe("The places of own jobs", slow, () => {
       ])
     );
     release();
+    await waitFor(async () =>
+      expect(await placesOf(ownerId)).toEqual([
+        { status: "stopped", waits: false },
+        done,
+        done,
+        done,
+      ])
+    );
   });
 });
 
@@ -154,7 +163,7 @@ describe("The Pause of own work", slow, () => {
       finishJob("Found it."),
     ]);
     await firesTask(ownerId, "Look for a flat");
-    await waitFor(async () => expect(await jobsOf(ownerId)).toHaveLength(1));
+    await waitFor(() => expect(fakeJobModel.doGenerateCalls).toHaveLength(1));
     await pauses(userId);
     const sentInPause = sentTexts();
     release();

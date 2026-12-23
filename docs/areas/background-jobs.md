@@ -29,7 +29,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 
 - **The true state in each Turn.** The Turn Context Block of an Owner message Turn lists each running job that the Owner asked for, and the last job that ended after the oldest of the 10 messages above: its id, its time, how it ended, and if its message still waits (`jobStatesSection`). It holds no text of a job. When no job runs, it says so. When a job ended, it says that an answer, a correction, a missing detail, or a repeated request after a job with no result needs a new `start_background_job`. It also says that "done" does not mean that the job found an answer, and that a refusal by the safety rule of Billy is never a block by the site. A chat with no such job gets no list.
 - **A question ends a job too.** The system text of a Job Turn says that nobody can answer it, and that it does the work with what it has and names the open detail.
-- **At most 3 jobs.** `BackgroundJobs.start` counts the `running` jobs of the Owner and inserts the new row in one transaction. At `maxRunningBackgroundJobs` (3) it starts no job, and the tool tells the model to refuse plainly. A job that waits for a tap is `running`, so it counts.
+- **At most 3 chat jobs.** `BackgroundJobs.start` counts the `running` jobs that the Owner asked for in the chat and inserts the new row in one transaction. At `maxRunningBackgroundJobs` (3) it starts no job, and the tool tells the model to refuse plainly. A job that waits for a tap is `running`, so it counts.
 
 ## Jobs of a Scheduled Task and of a watch
 
@@ -167,6 +167,7 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - A Job Turn that the pause stops between two tool calls runs again after the resume, so its reads cost again. An `Undoable` change that it made stays, with its Receipt, and the new run can make it again.
 - A job of a Scheduled Task or a watch that waits for a tap keeps its place, so 3 such jobs hold the queue until a tap, an expiry, or a Stop.
 - The result of a job does not say that its Scheduled Task was late.
+- A Forget of a Schedule or a watch deletes its jobs, but not the Traces of their Job Turns or a result that was already sent.
 - A Forget of a record or a File that a job read does not reach the job or its Files yet; recording the reads of a job is a later ticket.
 - `call_mcp_tool` in a Job Turn answers a service question with the Side Session reason. A read that waited for a tap runs on the approved path with the tools of the main Conversation, so a service question there can still ask the Owner.
 - Each `read_file_pages` call runs the extractor again. Code keeps no page text unless the model saves it.
