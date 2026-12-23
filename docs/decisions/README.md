@@ -73,3 +73,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0132: One control pauses all work that Billy starts, and each wake gives one reason](0132-the-pause-of-own-work-and-the-reasons.md)
 - [0133: Any wake starts the one job engine, and tools come from facts](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md)
 - [0134: A job with private data searches the web through a Part, and code checks its one text](0134-parts-and-the-part-brief.md)
+- [0135: The Work Log and the Wait](0135-the-work-log-and-the-wait.md)

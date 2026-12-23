@@ -21,6 +21,7 @@ export const ForgetScopeSchema = Schema.Struct({
   trackerEntryIds: IdsSchema.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([]))
   ),
+  jobIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   scheduleIds: IdsSchema,
   cancelledScheduleIds: IdsSchema,
   pendingApprovalIds: IdsSchema,

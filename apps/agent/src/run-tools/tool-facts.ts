@@ -12,6 +12,7 @@ export interface ToolFacts {
   readonly needsOwner?: OwnerPresence;
   readonly takesMinutes?: true;
   readonly startsWork?: true;
+  readonly needsWorkLog?: true;
   readonly steps?: StepLoop;
 }
 
@@ -41,6 +42,9 @@ export const missingReasonOf = (
   }
   if (tool.startsWork === true && !run.startsWork) {
     return "it starts work";
+  }
+  if (tool.needsWorkLog === true && run.hasWorkLog !== true) {
+    return "it belongs to repeated work with a Work Log";
   }
   const unread = outsideOf(tool.reads, run.reads);
   if (unread.length > 0) {

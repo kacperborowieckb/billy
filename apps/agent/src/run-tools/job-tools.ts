@@ -26,17 +26,11 @@ import {
 import { finishGoalJobTool } from "../goal-job/goal-job-tools.ts";
 import { finishGoalJobToolName } from "../goal-job/goal-job-values.ts";
 import { ownerTimeZoneOf } from "./run-services.ts";
-import { jobWorkOf } from "./tool-declaration.ts";
+import { jobWorkOf, justWrittenBurstOf } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
 const reachedCostLimitOf = ({ services: { scriptRuns, behavior } }: ToolRun) =>
   Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
-
-const justWrittenBurstOf = ({ burst }: ToolRun) =>
-  Option.getOrThrowWith(
-    burst,
-    () => new Error("The run declares a message of the Owner and has none")
-  );
 
 export const jobControlTools: readonly ToolDeclaration[] = [
   {

@@ -3,7 +3,10 @@ import { Schema } from "effect";
 export interface ResultSources {
   readonly toolName: string;
   readonly sourcesOf: (input: unknown, output: unknown) => readonly string[];
-  readonly ownAccountsOf: (input: unknown) => readonly string[];
+  readonly ownAccountsOf: (
+    input: unknown,
+    output: unknown
+  ) => readonly string[];
 }
 
 interface ResultSourcesDeclaration<Input> {

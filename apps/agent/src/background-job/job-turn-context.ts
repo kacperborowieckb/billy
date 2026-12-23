@@ -124,6 +124,7 @@ interface JobContextParts {
   readonly start: JobStartContext;
   readonly stepNumber: number;
   readonly currentTime: string;
+  readonly workLog?: string | undefined;
 }
 
 export const jobContextText = ({
@@ -134,21 +135,28 @@ export const jobContextText = ({
   start,
   stepNumber,
   currentTime,
+  workLog,
 }: JobContextParts) =>
   [
     `[Background Job, step ${stepNumber}]`,
     currentTime,
     ...startLinesOf(origin, start),
     ...steeringLinesOf(steering),
+    ...(workLog === undefined ? [] : [workLog]),
     "Job notepad:",
     notepad ?? emptyNotepad,
     ...callOutcomeLinesOf(calls),
   ].join("\n");
 
+interface JobTurnInput {
+  readonly job: SteeredJob;
+  readonly stepNumber: number;
+  readonly workLog: string | undefined;
+}
+
 export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
   behavior: BehaviorConfig,
-  job: SteeredJob,
-  stepNumber: number
+  { job, stepNumber, workLog }: JobTurnInput
 ) {
   const start = Option.getOrElse(job.startContext, (): JobStartContext => ({
     goal: "",
@@ -170,6 +178,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       start,
       stepNumber,
       currentTime: yield* ownerCurrentTimeText(behavior),
+      workLog,
     }),
   };
   return { ownerContext, jobContext };

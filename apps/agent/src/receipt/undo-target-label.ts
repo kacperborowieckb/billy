@@ -127,10 +127,22 @@ const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
   return named.length === 0 ? undefined : named.join(", ");
 });
 
+const namesNoTarget = (
+  inverse: UndoInverse
+): inverse is Extract<
+  UndoInverse,
+  { _tag: "RestoreCoaching" | "RestoreWorkLogEntries" }
+> =>
+  inverse._tag === "RestoreCoaching" ||
+  inverse._tag === "RestoreWorkLogEntries";
+
 const labelOfInverse = (
   services: UndoLabelServices,
   inverse: UndoInverse
 ): Effect.Effect<string | undefined, unknown> => {
+  if (namesNoTarget(inverse)) {
+    return Effect.succeed(undefined);
+  }
   switch (inverse._tag) {
     case "CancelSchedule":
     case "RestoreSchedule": {
@@ -200,9 +212,6 @@ const labelOfInverse = (
           return texts.length === 0 ? undefined : targetTitles(texts);
         })
       );
-    }
-    case "RestoreCoaching": {
-      return Effect.succeed(undefined);
     }
     case "ReverseServiceChange": {
       return Effect.succeed(

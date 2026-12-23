@@ -112,6 +112,13 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   change_routine: routineOps.map((op) => row("Undoable", { op, values: {} })),
   disconnect_mcp_connection: [row("AlwaysAsk", { connection: "a" })],
   undo_receipt_item: [row("Lasting", { itemId: "u1" })],
+  work_log: [
+    row("Read", { op: "list" }),
+    row("Undoable", { op: "correct", entryId: "a", text: "b" }),
+    row("Undoable", { op: "delete", entryIds: ["a"] }),
+  ],
+  read_work_log: [row("Read", {})],
+  log_work: [row("Read", { entries: [{ kind: "done", text: "a" }] })],
 };
 
 const reviewedEntries = reviewedMcpProfiles.map((profile) =>

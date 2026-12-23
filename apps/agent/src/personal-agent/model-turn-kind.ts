@@ -7,6 +7,7 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { ModelTurnTrace } from "../tracing/turn-trace.ts";
+import type { WorkLogRun } from "../work-log/work-log-entries.ts";
 import type { InboxEvent } from "./inbox.ts";
 import type { HandOver } from "./outcome-tools.ts";
 import type { ModelTurnTask } from "./storage-values.ts";
@@ -41,6 +42,7 @@ export interface ModelTurnKind<Failure, Requirements> {
     Requirements
   >;
   readonly tracesSendFailure?: boolean;
+  readonly workLogRun?: WorkLogRun;
 }
 
 export interface ModelTurn<Failure, Requirements> {

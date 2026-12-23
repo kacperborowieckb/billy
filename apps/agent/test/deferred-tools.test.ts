@@ -22,6 +22,7 @@ import {
   settingsToolName,
 } from "../src/settings/settings-names.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
+import { workLogToolName } from "../src/work-log/work-log-values.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeModel,
@@ -43,7 +44,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 34_260;
+const systemTextCharacterLimit = 34_365;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -378,6 +379,7 @@ describe("The Deferred tools of the main Conversation", () => {
         "Permissions",
         "Web",
         "Background Jobs",
+        "Work Logs",
         "Billy app",
         "Proposals",
       ],
@@ -509,7 +511,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     }
   );
 
-  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no Background Job tools", async () => {
+  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no Background Job tools and no Work Log", async () => {
     const ownerId = await ownerInWarsaw(98_230);
     await ownerSays(98_230, {
       text: "keep the word car",
@@ -543,7 +545,10 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
 
     expect(fakeTool.kept).toStrictEqual(["car"]);
     expect(lastCall().tools).toStrictEqual(
-      beforeTap.tools?.filter(({ name }) => !name.includes("background_job"))
+      beforeTap.tools?.filter(
+        ({ name }) =>
+          !name.includes("background_job") && name !== workLogToolName
+      )
     );
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([
       {

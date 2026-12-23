@@ -44,6 +44,8 @@ import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import type { JobTurnTrace } from "../tracing/turn-trace.ts";
+import { mergedRecordIds } from "../work-log/records-read.ts";
+import { WorkLog } from "../work-log/work-log.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
@@ -73,6 +75,7 @@ import type {
   JobTurnSession,
   JobTurnStart,
 } from "./job-turn-target.ts";
+import { workLogOfJobTurn } from "./job-turn-work-log.ts";
 
 const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {
   if (run._tag === "Replied") {
@@ -158,11 +161,26 @@ const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
   } satisfies JobTurnTrace;
 });
 
+const isForgotten = (jobId: string) =>
+  BackgroundJobs.pipe(
+    Effect.flatMap((jobs) => jobs.byId(jobId)),
+    Effect.map(
+      Option.match({
+        onNone: () => true,
+        onSome: ({ status }) => status === "forgotten",
+      })
+    )
+  );
+
 const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   turn: OpenJobTurn,
   run: JobTurnRun
 ) {
   yield* turn.closeStep;
+  if (yield* isForgotten(turn.job.jobId)) {
+    yield* (yield* TurnProgress).forgetSettled([turn.eventId]);
+    return { _tag: "Ended" } satisfies JobTurnEnd;
+  }
   yield* (yield* BackgroundJobs).addWorkTime(turn.job.jobId, run.latencyMillis);
   const traces = yield* TurnTraces;
   yield* traces.record(yield* jobTurnTraceOf(turn, run));
@@ -223,17 +241,19 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const deadlineAtMillis =
     (yield* Clock.currentTimeMillis) + behavior.jobTurnTimeLimitMillis;
   yield* (yield* PendingApprovals).dropDrafts(eventId);
+  const workLog = yield* WorkLog;
+  const logOfTurn = yield* workLogOfJobTurn(job, behavior);
   const steeredJob = {
     ...job,
     steering: yield* jobs.steering.ofJob(jobId),
   };
-  const { ownerContext, jobContext } = yield* jobTurnMessages(
-    behavior,
-    steeredJob,
-    stepNumber
-  );
+  const { ownerContext, jobContext } = yield* jobTurnMessages(behavior, {
+    job: steeredJob,
+    stepNumber,
+    workLog: logOfTurn.section,
+  });
   const messages = [ownerContext, jobContext];
-  const trustSource = jobTurnTrustSourceOf(job.trust, {
+  const trustSource = jobTurnTrustSourceOf(logOfTurn.trust, {
     ownerContext,
     jobContext,
   });
@@ -247,6 +267,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     burst: Option.none(),
     answeredBurst: Option.none(),
     jobId,
+    workLogRun: logOfTurn.run,
     jobWork: {
       services: {
         extractor: yield* FileExtractor,
@@ -272,9 +293,16 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       },
     },
   });
-  const keepTrust = Effect.suspend(() =>
-    jobs.raiseTrust(jobId, jobTrustOf(trust))
-  ).pipe(Effect.orDie);
+  const keepTrust = workLog.recordIdsReadIn(eventId).pipe(
+    Effect.flatMap((recordIds) =>
+      jobs.raiseTrust(
+        jobId,
+        jobTrustOf(trust),
+        mergedRecordIds(logOfTurn.entryIds, recordIds)
+      )
+    ),
+    Effect.orDie
+  );
   const drafts: DraftApproval[] = [];
   const draftingContext =
     yield* Effect.context<

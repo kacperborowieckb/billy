@@ -7,6 +7,11 @@ import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
+import { isWorkLogWithoutPrivateText } from "../work-log/work-log-output.ts";
+import {
+  readWorkLogToolName,
+  workLogToolName,
+} from "../work-log/work-log-values.ts";
 import type { ToolResultOfTurn } from "./source-connections.ts";
 
 const publicWebToolNames: ReadonlySet<string> = new Set([
@@ -29,6 +34,9 @@ const holdsNoPrivateText = ({ toolName, output }: ToolResultOfTurn) => {
   }
   if (toolName === runScriptToolName) {
     return !isScriptOverStoredOutsideText(output);
+  }
+  if (toolName === workLogToolName || toolName === readWorkLogToolName) {
+    return isWorkLogWithoutPrivateText(output);
   }
   return publicWebToolNames.has(toolName);
 };

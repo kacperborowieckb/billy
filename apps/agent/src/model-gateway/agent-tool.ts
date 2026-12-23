@@ -27,6 +27,7 @@ import { targetFingerprintOfInput } from "../approval/target-fingerprint.ts";
 import type { TargetFingerprintOf } from "../approval/target-fingerprint.ts";
 import { blockedCallReason } from "../approval/tool-gate.ts";
 import type { GateDecision, GatedTool } from "../approval/tool-gate.ts";
+import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { ScriptRunTrace } from "../code-mode/script-run-trace.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import type { ChangeReport } from "../receipt/tool-change.ts";
@@ -74,6 +75,7 @@ export interface RunObservers {
   readonly ranWithoutTap: UntappedRunObserver | undefined;
   readonly turnIsUntrusted?: () => boolean;
   readonly nestedCalls?: NestedCalls;
+  readonly turnTrust?: TurnTrust;
 }
 
 export type AllowedDecision = Exclude<GateDecision, { readonly _tag: "Deny" }>;
@@ -335,7 +337,7 @@ const runAllowedOf =
   (
     decision: AllowedDecision,
     { input: runInput, ...call }: ModelCallRun,
-    { ranWithoutTap, turnIsUntrusted, nestedCalls }: RunObservers
+    { ranWithoutTap, turnIsUntrusted, nestedCalls, turnTrust }: RunObservers
   ) => {
     const input = runInput as Input;
     return definition
@@ -352,6 +354,7 @@ const runAllowedOf =
         ...(decision._tag === "RunGranted" ? { granted: true as const } : {}),
         ...followUpFocusOf(decision),
         ...(nestedCalls === undefined ? {} : { nestedCalls }),
+        ...(turnTrust === undefined ? {} : { turnTrust }),
       })
       .pipe(
         reportingUntappedRun({

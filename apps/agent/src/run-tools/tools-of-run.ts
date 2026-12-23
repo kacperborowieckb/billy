@@ -21,6 +21,7 @@ import { runFacts } from "./run-facts.ts";
 import type { RunFacts } from "./run-facts.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 import { missingReasonOf } from "./tool-facts.ts";
+import { workLogTools } from "./work-log-tools.ts";
 
 export const everyTool: readonly ToolDeclaration[] = [
   ...noteTools,
@@ -36,6 +37,7 @@ export const everyTool: readonly ToolDeclaration[] = [
   ...scriptTools,
   ...watchTools,
   ...historyTools,
+  ...workLogTools,
   ...jobControlTools,
   ...longWorkTools,
   ...stepTools,

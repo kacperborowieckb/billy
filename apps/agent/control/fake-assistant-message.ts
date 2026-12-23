@@ -102,6 +102,7 @@ import {
   fakeWebSearchMessage,
   fakeWebSearchPrefix,
 } from "./fake-web-search.ts";
+import { fakeWorkLogMessage, isFakeWorkLogMessage } from "./fake-work-log.ts";
 import { isLongChatMessage, longChatReply } from "./long-chat.ts";
 import {
   fakeCalendarMessage,
@@ -282,6 +283,7 @@ const fakeRecallForgetOrFileMessage = (
 const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeWatchRequest(request) ||
   isFakeRoutineMessage(request) ||
+  isFakeWorkLogMessage(request) ||
   isFakeGoalMessage(request) ||
   isFakeRecallForgetOrFile(request);
 
@@ -292,6 +294,9 @@ const fakeRoutineRecallOrForgetMessage = (
 ) => {
   if (isFakeWatchRequest(request)) {
     return fakeWatchMessage(request, toolResult, systemText);
+  }
+  if (isFakeWorkLogMessage(request)) {
+    return fakeWorkLogMessage(toolResult);
   }
   if (isFakeGoalMessage(request)) {
     return fakeGoalMessage(request, toolResult);

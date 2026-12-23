@@ -1,6 +1,8 @@
 import {
   cancelThen,
+  deleteRows,
   exportNone,
+  exportRows,
   ownerContent,
   perOwnerObject,
   tableEntry,
@@ -16,6 +18,19 @@ export const backgroundJobTables: readonly StorageEntry[] = [
     content: ownerContent("start_context", "notepad"),
     forget: cancelThen("delete", "job_id"),
     export: exportNone(workingState),
+  }),
+  tableEntry("personal-agent", "work_log_entries", {
+    scope: perOwnerObject,
+    content: ownerContent("text", "finding_key"),
+    forget: deleteRows(
+      "event_id",
+      "entry_id",
+      "subject_id",
+      "record_ids",
+      "text",
+      "finding_key"
+    ),
+    export: exportRows,
   }),
   tableEntry("personal-agent", "background_job_messages", {
     scope: perOwnerObject,

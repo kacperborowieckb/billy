@@ -34,6 +34,7 @@ export default defineConfig({
     "./src/reminder-check/reminder-check-schema.ts",
     "./src/quiet-look/quiet-look-schema.ts",
     "./src/wake-reason/wake-reason-schema.ts",
+    "./src/work-log/work-log-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

@@ -28,6 +28,7 @@ import type { StyleLearning } from "../style-writer/style-learning.ts";
 import type { Triggers } from "../trigger/triggers.ts";
 import type { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
+import type { WorkLog } from "../work-log/work-log.ts";
 import type { Inbox } from "./inbox.ts";
 import type { ScriptRunServices } from "./run-script-tool-of.ts";
 
@@ -62,6 +63,7 @@ export interface OwnerMessageToolServices
   readonly inbox: Inbox["Service"];
   readonly triggers: Triggers["Service"];
   readonly storedScripts: StoredScripts["Service"];
+  readonly workLog: WorkLog["Service"];
   readonly mcp: Omit<
     McpToolServices,
     | "behavior"

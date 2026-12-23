@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { storageManifest } from "../storage-manifest/storage-manifest.ts";
 import { triggerCheckEventPrefix } from "../trigger/trigger-values.ts";
+import { entriesOfJobs } from "../work-log/work-log-forget.ts";
 
 const turnColumns: ReadonlySet<string> = new Set(["event_id", "turn_event_id"]);
 
@@ -78,15 +79,28 @@ const conversation = "conversation_messages";
 
 const notTheSummary = sql`t.kind <> 'summary'`;
 
+const workLog = "work_log_entries";
+
 const extraConditionOf = (
   { store }: ScanTarget,
-  previewEventIds: readonly string[]
+  { previewEventIds, forgottenJobIds = [] }: ReferenceScan
 ): SQL => {
   if (store === traceParts) {
     return usedOnlyByPreviewTraces(previewEventIds);
   }
+  if (store === workLog) {
+    return sql`NOT ${entriesOfJobs(forgottenJobIds)}`;
+  }
   return store === conversation ? notTheSummary : sql`1`;
 };
+
+const notOfForgottenJobs = (
+  turnColumn: string | undefined,
+  jobIds: readonly string[]
+) =>
+  turnColumn === undefined || jobIds.length === 0
+    ? sql`1`
+    : sql`(t.${sql.raw(turnColumn)} IS NULL OR NOT ${holdsAnId([turnColumn], jobIds)})`;
 
 interface TargetScan extends ReferenceScan {
   readonly target: ScanTarget;
@@ -98,6 +112,7 @@ const scanTarget = Effect.fnUntraced(function* scanTarget({
   columns,
   ids,
   previewEventIds,
+  forgottenJobIds = [],
 }: TargetScan) {
   const { database } = yield* AgentStorage;
   const turnColumn =
@@ -105,7 +120,7 @@ const scanTarget = Effect.fnUntraced(function* scanTarget({
       ? sql`NULL`
       : sql`t.${sql.raw(target.turnColumn)}`;
   const hits = yield* database.all<RowHit>(
-    sql`SELECT t.rowid AS rowId, ${turnColumn} AS turnEventId FROM ${sql.raw(target.store)} AS t WHERE ${holdsAnId(columns, ids)} AND ${notOfPreviewTurns(target.turnColumn, previewEventIds)} AND ${extraConditionOf(target, previewEventIds)} AND ${target.onlyWhere ?? sql`1`} ORDER BY t.rowid`
+    sql`SELECT t.rowid AS rowId, ${turnColumn} AS turnEventId FROM ${sql.raw(target.store)} AS t WHERE ${holdsAnId(columns, ids)} AND ${notOfPreviewTurns(target.turnColumn, previewEventIds)} AND ${notOfForgottenJobs(target.turnColumn, forgottenJobIds)} AND ${extraConditionOf(target, { ids, previewEventIds, forgottenJobIds })} AND ${target.onlyWhere ?? sql`1`} ORDER BY t.rowid`
   );
   return hits.map(({ rowId, turnEventId }): ScannedRow => ({
     store: target.store,
@@ -117,12 +132,13 @@ const scanTarget = Effect.fnUntraced(function* scanTarget({
 export interface ReferenceScan {
   readonly ids: readonly string[];
   readonly previewEventIds: readonly string[];
+  readonly forgottenJobIds?: readonly string[] | undefined;
 }
 
 const scanAll = (
   targets: readonly ScanTarget[],
   columnsOf: (target: ScanTarget) => readonly string[],
-  { ids, previewEventIds }: ReferenceScan
+  { ids, ...scan }: ReferenceScan
 ) =>
   ids.length === 0
     ? Effect.succeed<readonly ScannedRow[]>([])
@@ -130,7 +146,7 @@ const scanAll = (
         const columns = columnsOf(target);
         return columns.length === 0
           ? Effect.succeed<readonly ScannedRow[]>([])
-          : scanTarget({ target, columns, ids, previewEventIds });
+          : scanTarget({ ...scan, target, columns, ids });
       }).pipe(Effect.map((perTarget) => perTarget.flat()));
 
 export const scanForIds = (scan: ReferenceScan) =>
@@ -145,3 +161,20 @@ export const scanForTurns = (scan: ReferenceScan) =>
 
 export const scanForOwnerContextTexts = (scan: ReferenceScan) =>
   scanAll(ownerContextTargets, ({ columns }) => columns, scan);
+
+export const scanForJobs = Effect.fnUntraced(function* scanForJobs(
+  jobIds: readonly string[]
+) {
+  const { database } = yield* AgentStorage;
+  const entries = yield* database.all<{ rowId: number }>(
+    sql`SELECT rowid AS rowId FROM work_log_entries WHERE ${entriesOfJobs(jobIds)}`
+  );
+  return [
+    ...(yield* scanForTurns({ ids: jobIds, previewEventIds: [] })),
+    ...entries.map(({ rowId }): ScannedRow => ({
+      store: workLog,
+      rowId,
+      turnEventId: undefined,
+    })),
+  ];
+});

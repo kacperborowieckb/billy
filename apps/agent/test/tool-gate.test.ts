@@ -686,6 +686,16 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   ],
   triggers: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
   stored_scripts: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
+  work_log: [
+    {
+      input: { op: "correct", entryId: "a", text: "b" },
+      reversal: "RestoreWorkLogEntries",
+    },
+    {
+      input: { op: "delete", entryIds: ["a"] },
+      reversal: "RestoreWorkLogEntries",
+    },
+  ],
   ask_for_grant: [
     {
       input: { connection: "a", tool: "b", bounds: {} },
@@ -727,6 +737,8 @@ const readTools = [
   "withdraw_proposal",
   "end_onboarding_topic",
   "forget_preview",
+  "log_work",
+  "read_work_log",
 ];
 
 const toolsWithNoLocalChange = new Set(

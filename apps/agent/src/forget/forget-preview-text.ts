@@ -19,6 +19,9 @@ const rowsWithTreatment = (
     .filter(({ store }) => treatmentOfStore(store) === wanted)
     .reduce((total, { rowIds }) => total + rowIds.length, 0);
 
+const rowsOf = (storeRows: ForgetScope["storeRows"], wanted: string) =>
+  storeRows.find(({ store }) => store === wanted)?.rowIds.length ?? 0;
+
 export const firstLineOf = (text: string) => (text.split("\n")[0] ?? "").trim();
 
 const quotedTitles = (texts: readonly string[], titleCharacters: number) =>
@@ -149,6 +152,16 @@ const previewWith = (
       ? []
       : [
           `- ${countOf(scope.goalPlanIds.length, "goal plan", "goal plans")}: ${quotedTitles(goals, titleCharacters)}, with my notes, research, and links.`,
+        ]),
+    ...(scope.jobIds.length === 0
+      ? []
+      : [
+          `- ${countOf(scope.jobIds.length, "Background Job", "Background Jobs")} that used them or worked for them, with the steps, the result, and the Files. A job that still runs stops.`,
+        ]),
+    ...(rowsOf(scope.storeRows, "work_log_entries") === 0
+      ? []
+      : [
+          `- ${countOf(rowsOf(scope.storeRows, "work_log_entries"), "entry", "entries")} of the Work Log that came from them.`,
         ]),
     ...(scope.turnEventIds.length === 0
       ? []

@@ -5,11 +5,23 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 export type ScriptedJobStep =
   | { readonly callTool: string; readonly input: unknown }
   | { readonly say: string }
+  | { readonly waitsFor: Promise<unknown> }
   | { readonly error: string };
 
 const jobScript: ScriptedJobStep[] = [];
 
 export const unscriptedJobStepMessage = "No Job Turn step is scripted";
+
+const nextJobStep = async (): Promise<
+  Exclude<ScriptedJobStep, { readonly waitsFor: Promise<unknown> }> | undefined
+> => {
+  const next = jobScript.shift();
+  if (next === undefined || !("waitsFor" in next)) {
+    return next;
+  }
+  await next.waitsFor;
+  return nextJobStep();
+};
 
 export const scriptJobModel = (steps: readonly ScriptedJobStep[]) => {
   jobScript.splice(0, jobScript.length, ...steps);
@@ -49,8 +61,8 @@ export const fakeJobModel = new MockLanguageModelV4({
   modelId: "fake-job-model",
   doGenerate: async (options) => {
     await jobModelHold;
+    const scripted = await nextJobStep();
     options.abortSignal?.throwIfAborted();
-    const scripted = jobScript.shift();
     if (scripted === undefined) {
       throw new Error(unscriptedJobStepMessage);
     }

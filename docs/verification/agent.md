@@ -230,6 +230,19 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case (the `background-job-*` cases in [Eval](#eval)).
 - Paid runs: state the run plan and the cost first.
 
+## Work Log
+
+What repeated work did and found is built for a Scheduled Task and a watch ([Work Log](../areas/work-log.md), [decision 0135](../decisions/0135-the-work-log-and-the-wait.md), catalog entry `work-log`).
+
+- `test/work-log.test.ts` runs the fires through the Durable Object and real Workflow instances with the scripted model:
+  - The second run of a Scheduled Task gets the entries of the first, and code marks a Finding with the same key and a new text as seen and another one as new. A job of the next run and the next fire of a watch get the entries too.
+  - A fire that found the job still running, a stopped job, and a failed job are in the Work Log.
+  - A public Finding keeps the browser, and a private one closes it. An entry with an order from outside text changes no Schedule and no Profile entry.
+  - The Owner lists, corrects, and deletes entries, and an Undo puts them back. A correction has the trust of the Owner words.
+  - No run reads the entries of an ended Schedule.
+- `test/work-log-forget.test.ts` forgets a Note, a File, and a goal while a job that read it runs: the entries go, the job sends nothing, and no store that the test reads holds the text. It also covers an entry that came from another entry, a job that ended, and a job that goes on between the card and the tap. `test/owner-removal.test.ts` covers the Owner.
+- Control CLI proof (use a time zone outside Quiet Hours): `pnpm control request --message "zone: Europe/Warsaw" --message "keep: invoice from Acme" --message "watch with log: invoice" --approve --after-press "keep: invoice from Globex" --after-press "wait-message: Logged" --after-press "keep: invoice from Initech" --after-press "wait-message: the same key is seen" --after-press "work log"`. A message `watch with log: <word>` sets up a watch whose Trigger Turn records two Findings, one with a fixed key and one with the match as its key, and says which one is new. `work log` prints the list that the Owner tool gives.
+
 ## The check of a Part Brief
 
 `test/unit/part-brief-check.test.ts` proves the check of a Part Brief ([Background Jobs](../areas/background-jobs.md#the-check-of-a-part-brief), [decision 0134](../decisions/0134-parts-and-the-part-brief.md), catalog entry `part-brief`). It needs no Worker and no model.

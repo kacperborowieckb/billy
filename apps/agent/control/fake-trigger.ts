@@ -3,6 +3,7 @@ import {
   fakeHandOverMessage,
   fakeJobWatchPrefix,
 } from "./fake-background-job.ts";
+import { fakeLogWatchPrefix, fakeLogWorkMessage } from "./fake-work-log.ts";
 
 const fakeWatchPrefix = "watch: ";
 const fakePagesWatchPrefix = "watch pages: ";
@@ -30,6 +31,7 @@ const filesScriptFor = (word: string) =>
 export const isFakeWatchRequest = (request: string) =>
   request.startsWith(fakeWatchPrefix) ||
   request.startsWith(fakeJobWatchPrefix) ||
+  request.startsWith(fakeLogWatchPrefix) ||
   request.startsWith(fakePagesWatchPrefix) ||
   request.startsWith(fakeFilesWatchPrefix) ||
   request.startsWith(fakeTrackerWatchPrefix) ||
@@ -220,13 +222,19 @@ export const fakeTriggerRunMessage = (
   if (watchWords.includes(fakeJobWatchPrefix) && toolResult === undefined) {
     return fakeHandOverMessage();
   }
+  const match =
+    /^Match: (?<match>.*)$/mu.exec(instructionsAndContext)?.groups?.["match"] ??
+    "nothing";
+  if (watchWords.includes(fakeLogWatchPrefix)) {
+    return fakeLogWorkMessage(match, toolResult);
+  }
   const day = dueDayPattern.exec(instructionsAndContext)?.groups?.["day"];
   if (day !== undefined && toolResult === undefined) {
     return reminderOfferOf(day);
   }
   return {
     role: "assistant",
-    content: `Your watch found: ${/^Match: (?<match>.*)$/mu.exec(instructionsAndContext)?.groups?.["match"] ?? "nothing"}`,
+    content: `Your watch found: ${match}`,
   };
 };
 

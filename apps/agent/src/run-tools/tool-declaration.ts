@@ -1,4 +1,4 @@
-import type { Option } from "effect";
+import { Option } from "effect";
 
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import type {
@@ -9,6 +9,7 @@ import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
+import type { WorkLogRun } from "../work-log/work-log-entries.ts";
 import type { RunFacts } from "./run-facts.ts";
 import type { ToolFacts } from "./tool-facts.ts";
 
@@ -32,6 +33,7 @@ export interface ToolRun {
   readonly cards?: CardServices;
   readonly jobWork?: JobWork;
   readonly offersWatch?: boolean;
+  readonly workLogRun?: WorkLogRun | undefined;
 }
 
 export interface ToolsBesideThis {
@@ -55,6 +57,15 @@ const partOf = <Part>(part: Part | undefined, name: string): Part => {
 
 export const jobWorkOf = ({ jobWork }: ToolRun) =>
   partOf(jobWork, "the steps of a Background Job");
+
+export const justWrittenBurstOf = ({ burst }: ToolRun) =>
+  Option.getOrThrowWith(
+    burst,
+    () => new Error("The run declares a message of the Owner and has none")
+  );
+
+export const workLogRunOf = ({ workLogRun }: ToolRun) =>
+  partOf(workLogRun, "a Work Log");
 
 export const cardServicesOf = ({ cards }: ToolRun) =>
   partOf(cards, "a tap on a card");

@@ -26,6 +26,7 @@ import { Schedules } from "../schedule/schedules.ts";
 import { runStoredScriptOfSchedule } from "../stored-script/stored-script-start.ts";
 import { recordWake } from "../wake-reason/record-wake.ts";
 import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
+import { workLogSubjectOfSchedule } from "../work-log/work-log-subject.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
@@ -237,7 +238,11 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
   const inbox = yield* Inbox;
   const progress = yield* TurnProgress;
   const session = sideSession({
-    toolsFor: sideSessionToolsOf(behavior, runFactsOf(schedule)),
+    toolsFor: sideSessionToolsOf(
+      behavior,
+      runFactsOf(schedule),
+      workLogSubjectOfSchedule(schedule)
+    ),
     marker: yield* progress.keepWriteBackMarker(
       event.eventId,
       yield* writeBackMarkerOf(behavior, event, schedule)

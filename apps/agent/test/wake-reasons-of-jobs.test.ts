@@ -56,6 +56,7 @@ const requestOf = (scheduleId: string): JobRequest => ({
     gotUntrustedFileText: false,
     mayHoldPrivateText: false,
   },
+  recordIds: [],
 });
 
 const chatRequest: JobRequest = {

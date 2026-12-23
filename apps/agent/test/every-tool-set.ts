@@ -74,6 +74,14 @@ export const runOf = (
     : Option.none<Burst>();
   return {
     ...longWork,
+    ...(facts.hasWorkLog === true
+      ? {
+          workLogRun: {
+            subject: { kind: "schedule", id: "schedule-1" },
+            runId: "event-1",
+          },
+        }
+      : {}),
     facts,
     eventId: "event-1",
     services,

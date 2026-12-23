@@ -15,6 +15,7 @@ export const abilityGroups = [
   "Permissions",
   "Web",
   "Background Jobs",
+  "Work Logs",
   "Billy app",
   "Proposals",
   "Answers without text",

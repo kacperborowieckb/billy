@@ -37,6 +37,7 @@ import { storedScriptToolName } from "../src/stored-script/stored-script-values.
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
+import { workLogToolName } from "../src/work-log/work-log-values.ts";
 import { messageTools } from "./every-tool-set.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
@@ -364,6 +365,7 @@ describe("Approval for a forwarded message", () => {
         ...undoableToolNames,
         captureNoteToolName,
         undoReceiptItemToolName,
+        workLogToolName,
       ])
     ).toEqual(new Set([...changeTools, "keep_note"]));
     const before = await ownerDataCounts(ownerId);

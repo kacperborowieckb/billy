@@ -53,6 +53,7 @@ import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { WakeReasons } from "../wake-reason/wake-reasons.ts";
+import { WorkLog } from "../work-log/work-log.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import { StoredFormLimits } from "./conversation-stubs.ts";
@@ -119,12 +120,13 @@ export const personalAgentLayer = (
   );
   const fileObjects = FileObjects.layer(ownerId, fileBucket);
   const files = Files.layer(ownerId).pipe(Layer.provide(fileObjects));
-  const backgroundJobs = BackgroundJobs.layer(ownerId).pipe(
+  const backgroundJobs = BackgroundJobs.layer(ownerId, behavior).pipe(
     Layer.provide(
       Layer.mergeAll(
         JobWorkflows.layer(jobWorkflows),
         files,
-        instanceDeleteRetry
+        instanceDeleteRetry,
+        UsageLedger.layer(ownerId)
       )
     )
   );
@@ -190,6 +192,7 @@ export const personalAgentLayer = (
     GoalHelps.layer,
     QuietLooks.layer,
     WakeReasons.layer,
+    WorkLog.layer,
     ProfileQuestions.layer.pipe(Layer.provide([journal, profile])),
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),

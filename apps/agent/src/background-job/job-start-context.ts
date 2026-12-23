@@ -14,6 +14,7 @@ export type JobWakeData = typeof JobWakeDataSchema.Type;
 export const JobStartContextSchema = Schema.Struct({
   goal: Schema.String,
   earlierOwnerMessages: Schema.optionalKey(Schema.Array(Schema.String)),
+  messageEventIds: Schema.optionalKey(Schema.Array(Schema.String)),
   forwards: Schema.Array(Schema.String),
   fileIds: Schema.Array(Schema.String),
   wakeData: Schema.optionalKey(Schema.Array(JobWakeDataSchema)),

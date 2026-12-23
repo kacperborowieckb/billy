@@ -1919,6 +1919,29 @@
       ]
     },
     {
+      "id": "work-log",
+      "purpose": [
+        "The record of repeated work over all its runs (decision 0135): one Work Log for each Schedule and each watch, with typed entries that keep the trust facts of the run that wrote them.",
+        "WorkLog is the store and the only writer: openRun and endRun write the one end entry of a run, add writes an entry of the model and says if a Finding is new or seen, and pageForRun gives a run the newest entries with their trust. A run of an ended subject gets nothing.",
+        "withWorkLog adds the entries to a short run, workLogOfJobTurn to a Job Turn. A new kind of repeated run declares hasWorkLog in its Run facts and gives a WorkLogRun.",
+        "log_work and read_work_log are the tools of a run with a Work Log; work_log lets the Owner list, correct, and delete entries in the chat, with an Undo.",
+        "recordIdsReadIn gives the ids of the records that a Turn read, and reachOfForget gives the jobs, Files, and entries that a Forget of a record must take."
+      ],
+      "roots": [
+        "apps/agent/src/work-log",
+        "apps/agent/src/run-tools/work-log-tools.ts",
+        "apps/agent/src/background-job/job-work-log.ts",
+        "apps/agent/src/background-job/job-turn-work-log.ts",
+        "apps/agent/control/fake-work-log.ts"
+      ],
+      "docs": [
+        "docs/decisions/0135-the-work-log-and-the-wait.md",
+        "docs/areas/work-log.md",
+        "docs/areas/background-jobs.md",
+        "docs/areas/storage-and-forget.md"
+      ]
+    },
+    {
       "id": "wake-reason",
       "purpose": [
         "One reason from a closed list for each wake and each subject: why Billy worked or stayed silent, with no text of the Owner.",
