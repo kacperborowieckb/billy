@@ -43,6 +43,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { WebSearch } from "../web-search/web-search.ts";
 import { AgentStorage } from "./agent-storage.ts";
+import { Inbox } from "./inbox.ts";
 import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
 import { TurnProgress } from "./turn-progress.ts";
 
@@ -195,6 +196,7 @@ export const agentToolServices = Effect.gen(
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,
       backgroundJobs: yield* BackgroundJobs,
+      inbox: yield* Inbox,
       triggers: yield* Triggers,
       storedScripts: yield* StoredScripts,
     };

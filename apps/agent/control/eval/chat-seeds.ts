@@ -170,3 +170,19 @@ export const chatWithWebAnswers: SeedChat = {
   summary: chatSummary,
   turns: [...webAnswerTurns, ...siteAnswerTurns],
 };
+
+export const chatWithFlatRequest: SeedChat = {
+  turns: [
+    {
+      ownerText: "any flats to rent in kraków? up to 3000 zł",
+      toolCalls: [
+        searched(
+          "mieszkanie wynajem Kraków do 3000",
+          "https://homes.example/test-site/flats"
+        ),
+      ],
+      reply:
+        "there is a list on homes.example, i can't see which ones fit from here, https://homes.example/test-site/flats",
+    },
+  ],
+};

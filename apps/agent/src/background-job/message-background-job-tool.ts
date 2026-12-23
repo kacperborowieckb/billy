@@ -6,6 +6,7 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
 import { ownWordsOf } from "./job-start.ts";
+import { startAgainRule } from "./job-states-section.ts";
 import type { JobSteeringOutcome } from "./job-steering.ts";
 import { messageBackgroundJobToolName } from "./message-background-job-tool-name.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
@@ -13,8 +14,7 @@ import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts"
 export const steeringNeedsOwnerWordsMessage =
   "Code passed nothing to the Background Job, because no message of this request has words that the Owner wrote. Tell the Owner that a job takes only their own words. Nothing changed.";
 
-export const jobEndedMessage =
-  "This Background Job has ended, so it takes no more words. Tell the Owner plainly that the job is already over and that nothing changed. If they want more work, they can ask for a new job.";
+export const jobEndedMessage = `This Background Job has ended, so it takes no more words. ${startAgainRule} Else tell the Owner plainly that the job is already over and that nothing changed.`;
 
 export const jobNotFoundMessage =
   "No Background Job has this id. Tell the Owner that you could not find the job and that nothing changed.";
@@ -22,8 +22,7 @@ export const jobNotFoundMessage =
 export const jobOfBillyMessage =
   "Billy started this Background Job for a goal of the Owner, so it takes no words. Nothing changed. Tell the Owner that they can stop it, or ask you for the same work in their own words.";
 
-export const noRunningJobMessage =
-  "No Background Job runs now. Tell the Owner plainly that there is no running job to pass this to and that nothing changed.";
+export const noRunningJobMessage = `No Background Job runs now. ${startAgainRule} Else tell the Owner plainly that there is no running job to pass this to and that nothing changed.`;
 
 export const severalRunningJobsMessage =
   "More than one Background Job runs now. Call this tool again with the jobId of the job that the Owner means. If you do not know which job, ask the Owner. Nothing changed.";

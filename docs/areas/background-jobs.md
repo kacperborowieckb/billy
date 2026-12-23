@@ -10,11 +10,13 @@ Each ticket of #768 adds here the rules that it builds.
 
 - **The start tool.** `start_background_job` is a tool of the Owner message Turn only. Its call class is `Read`, and it takes no input. There is no start card. It is a Core tool, so the model sees it with no load ([When to use the browser](conversation-and-turns.md)).
 - **The Owner must have written.** Code takes the goal from the text of the Owner's own messages of the Burst. A Burst with no such text (for example a forward alone) gets the refusal, and no job starts.
-- **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. The model writes no text of the job.
+- **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. It also keeps the newest `jobEarlierOwnerMessages` (10) messages with the Owner's own words from before the Burst, read from the Inbox, so a goal such as "those flats" has its criteria ([0108](../decisions/0108-background-job.md#4-start) section 4). A forward is never one of them. They explain the goal and are no work of their own. The model writes no text of the job.
 - **The start Trust Level** is the Trust Level of the Burst. A Burst with a forward or an `untrusted` File starts an `untrusted` job.
 - **The origin.** Each job has an origin. `owner_message` is a job that the Owner asked for. `goal_plan` is a [Goal Job](goals.md#the-goal-job), which Billy starts. The rules of this page hold for `owner_message`. A Goal Job has its own end: its help waits for the Brief or is a [message of its own](goals.md#what-billy-learns). It shares only the [Engine](#engine), the [Stop](#stop), and the Forget of jobs.
 - **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. Code adds a Stop button under the reply ([Stop](#stop)).
 
+- **The true state in each Turn.** The Turn Context Block of an Owner message Turn lists each running job that the Owner asked for, and the last job that ended after the oldest of the 10 messages above: its id, its time, how it ended, and if its message still waits (`jobStatesSection`). It holds no text of a job. When no job runs, it says so. When a job ended, it says that an answer, a correction, or a missing detail needs a new `start_background_job`. A chat with no such job gets no list.
+- **A question ends a job too.** The system text of a Job Turn says that nobody can answer it, and that it does the work with what it has and names the open detail.
 - **At most 3 jobs.** `BackgroundJobs.start` counts the `running` jobs of the Owner and inserts the new row in one transaction. At `maxRunningBackgroundJobs` (3) it starts no job, and the tool tells the model to refuse plainly. A job that waits for a tap is `running`, so it counts.
 
 ## Stop
