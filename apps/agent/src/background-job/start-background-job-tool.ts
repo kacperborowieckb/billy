@@ -6,6 +6,10 @@ import type { Burst } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
+import {
+  browserLookUpFirstRule,
+  lookUpScreenshotText,
+} from "./browser-look-up-rule.ts";
 import { jobOnlyAbilitiesText } from "./job-only-abilities.ts";
 import { jobStartOf } from "./job-start.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
@@ -35,9 +39,10 @@ export const startBackgroundJobTool = (
       name: startBackgroundJobToolName,
       ability: {
         group: "Background Jobs",
-        hint: "Do long work in the background, such as a summary of many Notes or a look-up on a website with a browser, when the Owner asks for it in a reply to their own message.",
+        hint: "Look up free times, timetables, prices for a date, or a filtered list on a website with a browser, or do long work, such as a summary of many Notes, when the Owner asks in their own message.",
+        core: true,
       },
-      description: `Start a Background Job: long work that runs outside this chat, for example a summary of many Notes or research that takes longer than one reply. ${jobOnlyAbilitiesText} It takes no input. The chat stays free meanwhile.`,
+      description: `Start a Background Job: long work that runs outside this chat, for example a summary of many Notes or research that takes longer than one reply. ${jobOnlyAbilitiesText} ${browserLookUpFirstRule} ${lookUpScreenshotText} It takes no input. The chat stays free meanwhile.`,
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: jobNotStartedMessage,

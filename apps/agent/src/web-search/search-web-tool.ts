@@ -135,7 +135,7 @@ export const searchWebTool = (
       name: searchWebToolName,
       ability: {
         group: "Web",
-        hint: "Search the web for facts that are not in your Notes, such as news, opening hours, or a price.",
+        hint: "Search the web for facts that are not in your Notes, such as news or opening hours.",
         core: true,
       },
       description:

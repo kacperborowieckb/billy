@@ -4,6 +4,8 @@ import type { WebSearchProvider } from "../src/personal-agent/storage-values.ts"
 import { WebSearch } from "../src/web-search/web-search.ts";
 import type { WebSearchResult } from "../src/web-search/web-search.ts";
 import {
+  clinicListPageUrl,
+  flatListPageUrl,
   potteryPageUrl,
   swimClubPageUrl,
   vacuumReviews,
@@ -52,6 +54,33 @@ const potteryResults: readonly WebSearchResult[] = [
   },
 ];
 
+const clinicResults: readonly WebSearchResult[] = [
+  {
+    url: clinicListPageUrl,
+    title: "Dermatologists in Kraków",
+    description:
+      "124 dermatologists in Kraków with reviews, addresses, and online booking.",
+  },
+  {
+    url: "https://skin.example/krakow",
+    title: "Skin clinic at Karmelicka",
+    description: "Visits with a dermatologist on weekdays. Call 12 345 67 89.",
+  },
+];
+
+const flatResults: readonly WebSearchResult[] = [
+  {
+    url: flatListPageUrl,
+    title: "Flats to rent in Kraków",
+    description: "2-room flats to rent in Kraków from 1900 zł a month.",
+  },
+  {
+    url: "https://homes.example/krakow",
+    title: "Rents in Kraków this winter",
+    description: "The average rent of a 2-room flat is 2900 zł.",
+  },
+];
+
 const resultsFor = (query: string) => {
   const words = query.toLowerCase();
   if (words.includes("lumo")) {
@@ -59,6 +88,12 @@ const resultsFor = (query: string) => {
   }
   if (words.includes("pottery")) {
     return potteryResults;
+  }
+  if (/dermatolog|clinic|lekarz/u.test(words)) {
+    return clinicResults;
+  }
+  if (/\bflat|mieszkan|otodom|rent\b/u.test(words)) {
+    return flatResults;
   }
   return words.includes("swim") ? swimClubResults : ferryResults;
 };

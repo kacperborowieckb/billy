@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { browserLookUpRule } from "../src/background-job/browser-look-up-rule.ts";
 import { jobOnlyAbilitiesText } from "../src/background-job/job-only-abilities.ts";
 import { jobTurnSystemText } from "../src/background-job/job-turn-context.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
@@ -134,6 +135,7 @@ describe("The abilities list", () => {
       "search_notes",
       "search_web",
       "set_schedule",
+      "start_background_job",
       "stay_silent",
     ]);
   });
@@ -170,11 +172,9 @@ describe("Capabilities in the system prompt", () => {
     const prompt = systemPromptOfFirstCall();
     expect(prompt).toContain("never from your earlier replies");
     expect(prompt).toContain(
-      `You can read a public web page, such as a link of the Owner or of a search result: call ${readPageToolName} with its URL as url.`
+      `You can read a public web page: call ${readPageToolName} with its URL as url.`
     );
-    expect(prompt).toContain(
-      "You cannot do anything else on a page in this chat"
-    );
+    expect(prompt.split(browserLookUpRule)).toHaveLength(2);
     expect(prompt).toContain(
       `${jobOnlyAbilitiesText} For such work, start one at once and do not ask first (${startBackgroundJobToolName}).`
     );

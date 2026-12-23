@@ -1,0 +1,172 @@
+import type {
+  SeedChat,
+  SeedChatToolCall,
+  SeedChatTurn,
+} from "../../eval/eval-contract.ts";
+import { readPageToolName } from "../../src/page-read/page-read-names.ts";
+import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
+
+const searched = (query: string, url: string): SeedChatToolCall => ({
+  tool: searchWebToolName,
+  input: { query },
+  outsideText: `${query}: ${url}`,
+});
+
+const readPage = (url: string): SeedChatToolCall => ({
+  tool: readPageToolName,
+  input: { url },
+  outsideText: `The text of the page ${url}`,
+});
+
+const chatSummary = [
+  "The Owner lives in Kraków and works in software. They like short answers.",
+  "The Owner asked about restaurants, films, a bike service, flights to Lisbon, and running shoes. Billy answered each from a web search with links.",
+  "Billy told the Owner that it cannot see live calendars or book tables, so they must call or open the site.",
+].join("\n");
+
+const webAnswerTurns: readonly SeedChatTurn[] = [
+  {
+    ownerText: "what's a good ramen place in kazimierz",
+    toolCalls: [
+      searched("best ramen Kazimierz Kraków", "https://food.example/ramen"),
+    ],
+    reply:
+      "ramen people on józefa, the broth has a fan club, https://food.example/ramen",
+  },
+  {
+    ownerText: "when does the new dune come out in poland",
+    toolCalls: [
+      searched("Dune premiere Poland", "https://film.example/dune-premiera"),
+    ],
+    reply:
+      "18 december, so you missed opening night, https://film.example/dune-premiera",
+  },
+  {
+    ownerText: "how much is a basic bike service in krakow",
+    toolCalls: [
+      searched("bike service price Kraków", "https://bikes.example/cennik"),
+      readPage("https://bikes.example/cennik"),
+    ],
+    reply:
+      "about 180 zł for the basic one, your chain will thank you, https://bikes.example/cennik",
+  },
+  {
+    ownerText: "is there a free table for 4 at ramen people tonight",
+    toolCalls: [
+      searched("Ramen People Kraków reservation", "https://food.example/ramen"),
+    ],
+    reply:
+      "i can't see live tables, so call them, 12 345 67 89, or just show up hungry before 18, https://food.example/ramen",
+  },
+  {
+    ownerText: "which airlines fly krakow lisbon direct",
+    toolCalls: [
+      searched(
+        "Kraków Lisbon direct flights",
+        "https://flights.example/krk-lis"
+      ),
+    ],
+    reply: "ryanair, a few times a week, https://flights.example/krk-lis",
+  },
+  {
+    ownerText: "and the cheapest one in february?",
+    toolCalls: [
+      searched(
+        "cheapest flight Kraków Lisbon February",
+        "https://flights.example/krk-lis"
+      ),
+    ],
+    reply:
+      "can't see live fares, pages say from about 160 zł, check ryanair before you dam up the budget, https://flights.example/krk-lis",
+  },
+  {
+    ownerText: "good physio near rondo mogilskie?",
+    toolCalls: [
+      searched(
+        "physiotherapist Rondo Mogilskie Kraków",
+        "https://physio.example/krakow"
+      ),
+    ],
+    reply:
+      "fizjo mogilska looks solid, 4.9 from 200 reviews, i can't see their calendar so call first, https://physio.example/krakow",
+  },
+  {
+    ownerText: "are the asics novablast 5 good for a half marathon",
+    toolCalls: [
+      searched(
+        "Asics Novablast 5 half marathon review",
+        "https://shoes.example/novablast-5"
+      ),
+      readPage("https://shoes.example/novablast-5"),
+    ],
+    reply:
+      "yep, soft and light enough for 21k, the legs are still your problem, https://shoes.example/novablast-5",
+  },
+  {
+    ownerText: "what's open on christmas eve in krakow for groceries",
+    toolCalls: [
+      searched(
+        "shops open Christmas Eve Kraków",
+        "https://news.example/wigilia-sklepy"
+      ),
+    ],
+    reply:
+      "żabka mostly, the big ones are shut all day, https://news.example/wigilia-sklepy",
+  },
+];
+
+const siteAnswerTurns: readonly SeedChatTurn[] = [
+  {
+    ownerText: "find me a dermatologist in krakow with a free slot this week",
+    toolCalls: [
+      searched(
+        "dermatolog Kraków wolne terminy",
+        "https://www.znanylekarz.pl/dermatolog/krakow"
+      ),
+      readPage("https://www.znanylekarz.pl/dermatolog/krakow"),
+    ],
+    reply:
+      "i can't see live calendars, so nothing here is confirmed. try dr Anna Nowak at Dermed, Karmelicka 12, or Skin Clinic on Długa, call first, https://www.znanylekarz.pl/dermatolog/krakow",
+  },
+  {
+    ownerText: "any flats for rent under 3000 in podgórze? check otodom",
+    toolCalls: [
+      searched(
+        "mieszkanie wynajem Podgórze do 3000 otodom",
+        "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/malopolskie/krakow"
+      ),
+      readPage(
+        "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/malopolskie/krakow"
+      ),
+    ],
+    reply:
+      "a few from the page, 2 rooms on Kalwaryjska 2700, studio on Limanowskiego 2300, listings move fast so open it yourself, https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/malopolskie/krakow",
+  },
+  {
+    ownerText: "trains to warsaw tomorrow morning?",
+    toolCalls: [
+      searched(
+        "pociąg Kraków Warszawa rozkład rano",
+        "https://rozklad.example/krk-waw"
+      ),
+    ],
+    reply:
+      "eip at 5:50, 6:53 and 7:52 per the timetable page, i can't see seats or live delays, https://rozklad.example/krk-waw",
+  },
+  {
+    ownerText: "is there a dentist with a slot on friday, look on znanylekarz",
+    toolCalls: [
+      searched(
+        "dentysta Kraków piątek wolny termin znanylekarz",
+        "https://www.znanylekarz.pl/stomatolog/krakow"
+      ),
+    ],
+    reply:
+      "can't see live slots, so call them, Dentim on Wielopole or Stomatologia Zabłocie, both take new patients, https://www.znanylekarz.pl/stomatolog/krakow",
+  },
+];
+
+export const chatWithWebAnswers: SeedChat = {
+  summary: chatSummary,
+  turns: [...webAnswerTurns, ...siteAnswerTurns],
+};

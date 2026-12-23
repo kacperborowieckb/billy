@@ -8,6 +8,7 @@ import {
   PromptRunSchema,
   QuietLookRunSchema,
   ReminderRunSchema,
+  SeedChatSchema,
   SeedGmailThreadsSchema,
   SeedGoalSchema,
   SeedNoteSchema,
@@ -19,6 +20,7 @@ import {
   SeedScheduleSchema,
   SeedTrackerSchema,
 } from "../../eval/eval-contract.ts";
+import { IdentityPresetSchema } from "../../src/preferences/identity-preset.ts";
 import { EvalCheckSchema } from "./eval-checks.ts";
 import { OwnerLabelSchema } from "./owner-label.ts";
 
@@ -85,6 +87,7 @@ export const EvalCaseSchema = Schema.Struct({
   seed: Schema.optionalKey(
     Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),
+      identityPreset: Schema.optionalKey(IdentityPresetSchema),
       quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
@@ -99,6 +102,7 @@ export const EvalCaseSchema = Schema.Struct({
       ),
       followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
       goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
+      chat: Schema.optionalKey(SeedChatSchema),
       gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
