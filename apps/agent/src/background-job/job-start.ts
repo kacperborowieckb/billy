@@ -31,7 +31,10 @@ export const ownWordsOf = (burst: Burst): Option.Option<string> => {
     : Option.some(ownWords.join("\n"));
 };
 
-export const jobStartOf = (burst: Burst): Option.Option<JobStartOfBurst> => {
+export const jobStartOf = (
+  burst: Burst,
+  earlierOwnerMessages: readonly string[]
+): Option.Option<JobStartOfBurst> => {
   const goal = ownWordsOf(burst);
   if (Option.isNone(goal)) {
     return Option.none();
@@ -40,6 +43,7 @@ export const jobStartOf = (burst: Burst): Option.Option<JobStartOfBurst> => {
   return Option.some({
     context: {
       goal: goal.value,
+      earlierOwnerMessages,
       forwards,
       fileIds: burst.flatMap(({ file }) =>
         file === undefined ? [] : [file.fileId]

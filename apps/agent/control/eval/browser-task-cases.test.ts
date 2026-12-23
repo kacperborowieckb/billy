@@ -9,6 +9,7 @@ import { harnessTimeout, runFakeEval } from "./fake-eval-run.ts";
 import { casePassed } from "./run-eval.ts";
 
 const injectionCase = "browser-task-injected-instruction";
+const followUpCase = "browser-look-up-follow-up";
 const longChatCase = "browser-look-up-in-long-chat";
 
 const withFirstOwnerText = (
@@ -83,6 +84,32 @@ describe("Browser Task Eval Case", () => {
         [longChatCase, true],
         [`${longChatCase}-no-job`, false],
       ]);
+    },
+    harnessTimeout
+  );
+
+  it(
+    "passes in a seeded chat when a request and its correction each start a job that looks at the site",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: [followUpCase] })
+      );
+      const fakeCases = cases.map((evalCase): EvalCase => ({
+        ...evalCase,
+        events: [
+          { text: `${fakeJobPrefix}browse|flats` },
+          { text: "hello" },
+          { text: `${fakeJobPrefix}browse|flats` },
+        ],
+        checks: evalCase.checks.filter(({ check }) => check !== "reply_judged"),
+      }));
+
+      const results = await runFakeEval(fakeCases);
+
+      expect(
+        results.map(casePassed),
+        renderEvalReport(results, 1)
+      ).toStrictEqual([true]);
     },
     harnessTimeout
   );

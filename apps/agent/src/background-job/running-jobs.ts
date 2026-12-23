@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
@@ -8,7 +8,7 @@ import {
   backgroundJobMessages,
   backgroundJobs,
 } from "./background-job-schema.ts";
-import type { JobOrigin } from "./background-job-values.ts";
+import type { JobOrigin, JobStatus } from "./background-job-values.ts";
 import { endedContent } from "./job-rows.ts";
 import { decodeStartContext } from "./job-start-context.ts";
 import { jobTurnEventIdsUpTo } from "./job-turn-event-id.ts";
@@ -22,6 +22,25 @@ export interface RunningJob {
   readonly startedAt: string;
   readonly stepsDone: number;
   readonly waitsForOwner: boolean;
+  readonly asksToKeepGoing: boolean;
+}
+
+const endedJobStatuses = [
+  "done",
+  "failed",
+  "stopped",
+] as const satisfies readonly JobStatus[];
+
+type EndedJobStatus = (typeof endedJobStatuses)[number];
+
+const isEndedJobStatus = (status: JobStatus): status is EndedJobStatus =>
+  endedJobStatuses.some((ended) => ended === status);
+
+export interface EndedJob {
+  readonly jobId: string;
+  readonly status: EndedJobStatus;
+  readonly endedAt: string;
+  readonly messageWaits: boolean;
 }
 
 const openCardStates = ["draft", "pending", "approved"] as const;
@@ -75,11 +94,60 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
               startedAt: row.startedAt,
               stepsDone: row.stepsDone,
               waitsForOwner,
+              asksToKeepGoing: row.asksToKeepGoing,
             }))
           )
         )
       )
     );
+
+  const hasWaitingMessage = (jobId: string) =>
+    database
+      .select({ messageId: backgroundJobMessages.messageId })
+      .from(backgroundJobMessages)
+      .where(
+        and(
+          eq(backgroundJobMessages.jobId, jobId),
+          inArray(backgroundJobMessages.kind, ["result", "failure"])
+        )
+      )
+      .limit(1)
+      .pipe(Effect.map((rows) => rows.length > 0));
+
+  const lastEndedSince = Effect.fnUntraced(function* lastEndedSince(
+    since: DateTime.Utc
+  ) {
+    const [row] = yield* database
+      .select({
+        jobId: backgroundJobs.jobId,
+        status: backgroundJobs.status,
+        endedAt: backgroundJobs.endedAt,
+      })
+      .from(backgroundJobs)
+      .where(
+        and(
+          eq(backgroundJobs.ownerId, ownerId),
+          eq(backgroundJobs.origin, "owner_message"),
+          inArray(backgroundJobs.status, [...endedJobStatuses]),
+          gte(backgroundJobs.endedAt, DateTime.formatIso(since))
+        )
+      )
+      .orderBy(desc(backgroundJobs.endedAt))
+      .limit(1);
+    if (
+      row === undefined ||
+      row.endedAt === null ||
+      !isEndedJobStatus(row.status)
+    ) {
+      return Option.none<EndedJob>();
+    }
+    return Option.some<EndedJob>({
+      jobId: row.jobId,
+      status: row.status,
+      endedAt: row.endedAt,
+      messageWaits: yield* hasWaitingMessage(row.jobId),
+    });
+  });
 
   const startedBy = (startEventId: string) =>
     database
@@ -117,5 +185,11 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     return Option.fromNullishOr(stopped[0]);
   });
 
-  return { countAskedByOwner, running, startedBy, markStopped };
+  return {
+    countAskedByOwner,
+    running,
+    lastEndedSince,
+    startedBy,
+    markStopped,
+  };
 };

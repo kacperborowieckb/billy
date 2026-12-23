@@ -1,5 +1,5 @@
 import type { ModelMessage } from "ai";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../src/notes/note.ts";
 import { summaryMessage } from "../src/personal-agent/compaction-prompt.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
+import { Inbox } from "../src/personal-agent/inbox.ts";
 import {
   openItemsOf,
   openItemsText,
@@ -49,11 +50,33 @@ const stepsOfCall = (
   },
 ];
 
+const seedAnsweredMessage = Effect.fnUntraced(function* seedAnsweredMessage(
+  text: string,
+  eventId: string
+) {
+  const inbox = yield* Inbox;
+  yield* inbox.storeEvent(
+    {
+      _tag: "OwnerMessage",
+      channel: "telegram",
+      channelUpdateId: eventId,
+      conversationId: eventId,
+      channelMessageId: eventId,
+      text,
+      sentAt: DateTime.formatIso(yield* DateTime.now),
+    },
+    eventId
+  );
+  const seeded = yield* inbox.pending;
+  yield* inbox.markDone(seeded.filter((event) => event.eventId === eventId));
+});
+
 const seedChatTurn = Effect.fnUntraced(function* seedChatTurn(
   { ownerText, toolCalls, reply }: SeedChatTurn,
   eventId: string
 ) {
   const conversation = yield* Conversation;
+  yield* seedAnsweredMessage(ownerText, eventId);
   const steps = (toolCalls ?? []).flatMap((call, position) =>
     stepsOfCall(call, `${eventId}-call-${position}`)
   );

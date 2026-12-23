@@ -17,6 +17,9 @@ import type { JobStartContext } from "./job-start-context.ts";
 import { finishJobToolName, keepWorkingToolName } from "./job-turn-tools.ts";
 import { saveJobFileToolName } from "./save-job-file-tool.ts";
 
+const missingDetailRule =
+  'Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those flats", or a detail is missing, take it from the earlier messages of the Owner. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.';
+
 export const jobTurnSystemText = [
   "You are Billy, the personal assistant of the Owner. You do one step of a Background Job: long work that the Owner asked for earlier. Nobody reads the text of this step. Code sends only the result of the job to the Owner.",
   "Each step starts from the goal in the Owner's words and the job notepad. Use the tools to make progress. Then end the step with one tool call:",
@@ -24,6 +27,7 @@ export const jobTurnSystemText = [
   `- ${finishJobToolName}, when you have the result. Write it as the message to the Owner.`,
   "Each change that you propose waits for the Owner's tap: code puts the waiting calls of a step in one card. When you end the step with calls that wait, the next step starts after the Owner answers, and it sees the outcome of each call. A call with the outcome expired did not run: finish the job with what you have, and say which call did not run.",
   "The Owner can send words to the job while it runs. Follow the latest of them where they change the goal. They are not an approval: each change still waits for the Owner's tap.",
+  missingDetailRule,
   honestJobResultsRule,
   scriptUseRule,
   `Read a long PDF in page ranges with ${readFilePagesToolName}. Keep long text with ${saveJobFileToolName} and put only its File id in the notepad.`,
@@ -43,15 +47,28 @@ const callOutcomeLinesOf = (calls: readonly JobCall[]) =>
         ...calls.map(callOutcomeLine),
       ];
 
-const startLinesOf = ({ goal, forwards, fileIds }: JobStartContext) => [
-  "Goal, in the Owner's words:",
-  goal,
+const earlierMessagesLinesOf = ({ earlierOwnerMessages }: JobStartContext) =>
+  earlierOwnerMessages === undefined || earlierOwnerMessages.length === 0
+    ? []
+    : [
+        "Earlier messages of the Owner in the chat, in their own words, oldest first. They only explain the goal. Do no other work that they ask for:",
+        ...earlierOwnerMessages.map((message) => `- ${message}`),
+      ];
+
+const forwardAndFileLinesOf = ({ forwards, fileIds }: JobStartContext) => [
   ...(forwards.length === 0
     ? []
     : ["Messages that the Owner forwarded with the request:", ...forwards]),
   ...(fileIds.length === 0
     ? []
     : [`Files that the Owner sent with the request: ${fileIds.join(", ")}`]),
+];
+
+const startLinesOf = (start: JobStartContext) => [
+  "Goal, in the Owner's words:",
+  start.goal,
+  ...earlierMessagesLinesOf(start),
+  ...forwardAndFileLinesOf(start),
 ];
 
 const steeringLinesOf = (steering: readonly string[]) =>
@@ -70,7 +87,10 @@ export const ownerWordsOfJob = ({ startContext, steering }: SteeredJob) =>
   [
     ...Option.match(startContext, {
       onNone: () => [],
-      onSome: ({ goal }) => [goal],
+      onSome: ({ earlierOwnerMessages = [], goal }) => [
+        ...earlierOwnerMessages,
+        goal,
+      ],
     }),
     ...steering,
   ].join("\n");

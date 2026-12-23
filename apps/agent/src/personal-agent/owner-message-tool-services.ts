@@ -26,6 +26,7 @@ import type { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { StyleLearning } from "../style-writer/style-learning.ts";
 import type { Triggers } from "../trigger/triggers.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
+import type { Inbox } from "./inbox.ts";
 import type { ScriptRunServices } from "./run-script-tool-of.ts";
 
 export interface OwnerMessageToolServices
@@ -54,6 +55,7 @@ export interface OwnerMessageToolServices
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly inbox: Inbox["Service"];
   readonly triggers: Triggers["Service"];
   readonly storedScripts: StoredScripts["Service"];
   readonly mcp: Omit<

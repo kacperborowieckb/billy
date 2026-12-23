@@ -371,6 +371,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
       isRunning,
       beginGoalJob,
       running: runningJobs.running,
+      lastEndedSince: runningJobs.lastEndedSince,
       startedBy: runningJobs.startedBy,
       markStopped: runningJobs.markStopped,
       wakeInstance: workflows.wake,

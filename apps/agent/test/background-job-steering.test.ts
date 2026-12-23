@@ -3,6 +3,10 @@ import { DateTime, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  noJobRunsLine,
+  startAgainRule,
+} from "../src/background-job/job-states-section.ts";
+import {
   finishJobToolName,
   keepWorkingToolName,
 } from "../src/background-job/job-turn-tools.ts";
@@ -198,10 +202,17 @@ const finishJob = (result: string) =>
 const jobPromptsWith = (goal: string) =>
   fakeJobModel.doGenerateCalls
     .map(({ prompt }) => JSON.stringify(prompt))
-    .filter((prompt) => prompt.includes(goal));
+    .filter((prompt) =>
+      prompt.includes(`Goal, in the Owner's words:\\n${goal}`)
+    );
 
 const lastChatPromptText = () =>
   JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt ?? []);
+
+const askHowItGoes = (telegramUserId: number, messageId: number) => {
+  scriptModel([{ say: "Here is the state." }]);
+  return say(telegramUserId, "how is it going?", messageId);
+};
 
 const steeringHeading =
   "Messages that the Owner sent to this job while it runs";
@@ -353,6 +364,41 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     expect(sentTexts().at(-1)).toBe(steerReply);
     expect(await steeringOf(ownerId)).toEqual([]);
     expect(await jobStates()).toEqual(jobsBefore);
+  });
+
+  it("tells the chat the true state of the jobs in each Turn, and gives a new job the messages before it", async () => {
+    const ownerId = await awakeOwnerInWarsaw(9354);
+    const goal = "Look for flats up to 2800";
+    scriptJobModel([
+      ...remindersUpToTheLimit,
+      reminder("Call the agent", 3),
+      keepWorking("Proposed."),
+    ]);
+    await startJob(9354, goal, 331);
+    const job = await runningJobOf(ownerId, goal);
+    const card = await pendingCardOf(ownerId, job.job_id);
+    await askHowItGoes(9354, 332);
+
+    expect(lastChatPromptText()).toContain(`- ${job.job_id}: runs since`);
+    expect(lastChatPromptText()).toContain("It waits for a tap of the Owner");
+    expect(lastChatPromptText()).not.toContain(noJobRunsLine);
+
+    const question = "Which city do you mean?";
+    scriptJobModel([finishJob(question)]);
+    await tap(9354, card);
+    await waitFor(() => expect(sentTexts()).toContain(question));
+    await askHowItGoes(9354, 333);
+
+    expect(lastChatPromptText()).toContain(`- ${job.job_id}: ended`);
+    expect(lastChatPromptText()).toContain("the Owner got its message");
+    expect(lastChatPromptText()).toContain(noJobRunsLine);
+    expect(lastChatPromptText()).toContain(startAgainRule);
+
+    scriptJobModel([finishJob("Two flats are free.")]);
+    await startJob(9354, "Kraków", 334);
+    await waitFor(() => expect(sentTexts()).toContain("Two flats are free."));
+
+    expect(jobPromptsWith("Kraków").at(-1)).toContain(`- ${goal}`);
   });
 
   it("drops the steering of a job that the Owner stops, and a stopped job gets a plain answer", async () => {
