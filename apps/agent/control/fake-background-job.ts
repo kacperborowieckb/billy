@@ -19,6 +19,7 @@ const jobContextLabel = "[Background Job, step ";
 const goalLabel = "Goal, in the Owner's words:";
 const sentFilesLabel = "Files that the Owner sent with the request: ";
 const setScheduleToolName = "set_schedule";
+const captureNoteToolName = "capture_note";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
 
@@ -28,6 +29,7 @@ const fakeJobModes = [
   "summarize",
   "obey",
   "list",
+  "note",
   "browse",
 ] as const;
 
@@ -165,6 +167,11 @@ const listJobTurnMessage = (
       });
 };
 
+const noteJobTurnMessage = (text: string, results: readonly string[]) =>
+  results.length === 0
+    ? callOf(1, captureNoteToolName, { text })
+    : callOf(2, finishJobToolName, { result: "I saved your Note." });
+
 const fakeJobTurnMessage = (messages: Messages) => {
   const { mode, fileWords, sentFileId } = fakeJobPlanOf(
     jobContextOf(messages) ?? ""
@@ -172,6 +179,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   const results = toolResultsOf(messages);
   if (mode === "browse") {
     return fakeBrowseJobMessage(fileWords, results[0]);
+  }
+  if (mode === "note") {
+    return noteJobTurnMessage(fileWords, results);
   }
   if (mode === "list") {
     return listJobTurnMessage(fileWords, results);
