@@ -15,20 +15,21 @@ const largerNumberWords = [
   "sto dwiescie trzysta czterysta piecset szescset siedemset osiemset dziewiecset",
 ];
 
-const scaleWords = [
-  "thousand thousands million millions",
-  "tysiac tysiace tysiecy tys milion miliony milionow mln",
+const sizeWords = [
+  "half thousand thousands million millions billion billions",
+  "pol poltora poltorej tysiac tysiaca tysiace tysiecy tys",
+  "milion miliona miliony milionow mln miliard miliarda miliardy miliardow mld",
 ];
 
 const wordSetOf = (lines: readonly string[]): ReadonlySet<string> =>
   new Set(lines.flatMap((words) => words.split(" ")));
 
-const numberWords = wordSetOf([...digitWords, ...largerNumberWords]);
+const wordsOfDigits = wordSetOf([...digitWords, ...largerNumberWords]);
 
-const wordsInsideNumbers = wordSetOf([
+const wordsOfAnyNumber = wordSetOf([
   ...digitWords,
   ...largerNumberWords,
-  ...scaleWords,
+  ...sizeWords,
 ]);
 
 const withoutDiacritics = (text: string) =>
@@ -40,8 +41,8 @@ const withoutDiacritics = (text: string) =>
     .normalize("NFC");
 
 export const isNumberWord = (word: string) =>
-  numberWords.has(withoutDiacritics(word.toLowerCase()));
+  wordsOfDigits.has(withoutDiacritics(word.toLowerCase()));
 
 export const canBePartOfANumber = (word: string) =>
   /^\p{N}/u.test(word) ||
-  wordsInsideNumbers.has(withoutDiacritics(word.toLowerCase()));
+  wordsOfAnyNumber.has(withoutDiacritics(word.toLowerCase()));

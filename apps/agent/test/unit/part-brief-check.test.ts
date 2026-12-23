@@ -203,7 +203,12 @@ describe("the check of a Part Brief", () => {
     ["500 zł a month", "Flats up to 1 500 zł a month"],
     ["fifty euro", "Hotels for one hundred fifty euro"],
     ["pięćset złotych", "Hotel za dwa tysiące pięćset złotych"],
+    ["fifty euro", "Hotels for two hundred and fifty euro"],
+    ["and fifty euro", "Hotels for two hundred and fifty euro"],
+    ["miliona złotych", "Dom za półtora miliona złotych"],
     ["York for May", "Find hotels in New York for May"],
+    ["Biała for May", "Find hotels in Bielsko-Biała for May"],
+    ["Moritz please", "Find hotels in St. Moritz please"],
   ])("does not cut %s out of a longer number or name", (text, request) => {
     expect(checkPartBrief(text, factsWith(ownerWords(request))).decision).toBe(
       "ask_for_tap"

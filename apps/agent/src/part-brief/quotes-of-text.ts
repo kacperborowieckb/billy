@@ -8,9 +8,15 @@ const cutsAWord = (text: string, index: number) =>
 
 const longestWordAtAnEdge = 24;
 
-const wordBeforePattern = /(?:[\p{L}\p{M}]+|\p{N}+)(?=[^\p{L}\p{N}]{0,3}$)/u;
+const oneWord = String.raw`(?:[\p{L}\p{M}]+|\p{N}+)`;
+const gapAtAnEdge = String.raw`(?:\s+and\s+|\s*and\s+|\s+and\s*|[^\p{L}\p{N}]{0,3})`;
 
-const wordAfterPattern = /(?<=^[^\p{L}\p{N}]{0,3})(?:[\p{L}\p{M}]+|\p{N}+)/u;
+const wordBeforePattern = new RegExp(`${oneWord}(?=${gapAtAnEdge}$)`, "u");
+
+const wordAfterPattern = new RegExp(
+  String.raw`(?<=^${gapAtAnEdge})(?!and(?!\p{L}))${oneWord}`,
+  "u"
+);
 
 const wordsAround = (text: string, index: number) => {
   const windowStart = Math.max(0, index - longestWordAtAnEdge);
@@ -43,11 +49,14 @@ const cutsANumber = (text: string, index: number) => {
 const startsASentence = (text: string, index: number) =>
   index === 0 || /[.!?:]\s$/u.test(text.slice(Math.max(0, index - 2), index));
 
+const joinsNames = ({ before, gap }: { before: string; gap: string }) =>
+  gap === " " || gap === "-" || (gap === ". " && before.length <= 3);
+
 const cutsAName = (text: string, index: number) => {
   const words = wordsAround(text, index);
   return (
     words !== undefined &&
-    words.gap === " " &&
+    joinsNames(words) &&
     /^\p{Lu}/u.test(words.before) &&
     /^\p{Lu}/u.test(words.after) &&
     !startsASentence(text, words.beforeStart)

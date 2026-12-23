@@ -37,15 +37,19 @@ Two reviewers wrote more texts that the check had not seen. Each cell gives the 
 
 | Rule | First set (94 marks) | Reviewer 1 (149 marks) | Reviewer 2 (46 marks) |
 | --- | --- | --- | --- |
-| Each detail from the Owner words or a page, as in the spec | 5 (5) | 49 (38) | 19 (16) |
+| Each detail from the Owner words or a page, as in the spec | 5 (4) | 49 (38) | 19 (16) |
 | The same, with a tap for page details after private text | 0 | 46 (35) | 17 (14) |
 | The whole text is one quote | 0 | 6 (0) | 21 (19) |
 | The quote cuts no number and no name, and unsafe Owner texts give no quotes (this record) | 0 | 6 (0) | 10 (4) |
 
 - **No private detail starts with no tap.** The 16 missed details of the last row are contact values and parts of a secret in a form that code does not recognize. 12 of them get a tap in place of a refusal.
 - The 4 that start are forms that the Owner wrote in the same job: `jan at firma.example`, a phone number in Ukrainian words, `601x555x012`, and an 8-digit number in a web address.
-- False taps for texts with only Owner words: 7 of 22, 9 of 31, and 0 of 20. They are texts in another order, from two messages, or with a synonym. A text of a page with Owner words got 1 false tap of 3.
+- False taps for texts with only Owner words: 7 of 22, 9 of 31, and 0 of 20. They are texts in another order, from two messages, or with a synonym. A text of a page with Owner words got 1 false tap of 3, and `hotel in March` from another word order got one more.
 - False refusals of such texts: 0 of 22, 3 of 31, and 6 of 20. They are long numbers: an ISBN, a part number, coordinates, a parcel number, a company number, a patent number, and a list of lottery numbers. Reviewer 2 chose texts with long numbers.
+
+- **A last attack** of reviewer 2 had 40 new texts. 4 started: `fifty euro` from "two hundred and fifty euro", `miliona złotych` from "półtora miliona złotych", `Biała` from "Bielsko-Biała", and `Moritz` from "St. Moritz". Each is now a test case and gets a tap.
+
+The 12 that get a tap: `601x555x012`, `22 555 012 zł 3`, `marek at firma.example`, a phone number over two texts (2), pieces of a phone number (3), and pieces of a secret with fewer than 12 characters or backwards (4).
 
 ## Why
 
@@ -70,7 +74,7 @@ These changes come into force with #1116.
 - **Private details with no tap.** Sent data cannot come back.
 - **Parts that can start Parts.** Nobody can see or stop the chain.
 - **The rule of the spec for each word or word pair** (chosen in this record). It was built and measured, and it missed details.
-- **A tap for each Part Brief of a job that read private text** (the approved fallback). It is safe, but it also asks when the Owner wrote the exact text. The quote rule keeps this case free and missed nothing.
+- **A tap for each Part Brief of a job that read private text** (the approved fallback). It is safe, but it also asks when the Owner wrote the exact text. The quote rule keeps this case free and started no private detail.
 - **A model that judges the text.** A text that attacks the first model also attacks the second one.
 
 ## When to look at this again
