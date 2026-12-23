@@ -870,7 +870,8 @@
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
         "docs/decisions/0126-a-mail-needs-one-tap.md",
-        "docs/decisions/0127-private-additions-need-no-tap.md"
+        "docs/decisions/0127-private-additions-need-no-tap.md",
+        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
       ]
     },
     {
@@ -1084,7 +1085,8 @@
       "roots": ["apps/agent/src/browser-task"],
       "docs": [
         "docs/areas/browser.md",
-        "docs/decisions/0129-the-browser-task-and-its-step-classes.md"
+        "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
+        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
       ]
     },
     {
@@ -1585,7 +1587,7 @@
         "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent until a tap or an expiry wakes it (wakeJobOf).",
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
-        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read): the job row keeps them and never lowers them.",
+        "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read, may hold private text): the job row keeps them and never lowers them.",
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, sendPicturesOfJob sends the screenshots of the job after a result or a failure message, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
@@ -1603,7 +1605,8 @@
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
         "docs/decisions/0121-goal-job.md",
-        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md"
+        "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
+        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
       ]
     },
     {

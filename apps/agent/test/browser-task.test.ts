@@ -20,7 +20,9 @@ import {
   failureReasonTexts,
 } from "../src/browser-task/browser-task-result.ts";
 import type { CommitReason } from "../src/browser-task/step-class.ts";
+import { runScriptToolName } from "../src/code-mode/script-api.ts";
 import { readFileToolName } from "../src/file/file-tool-names.ts";
+import { Files } from "../src/file/files.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
@@ -200,6 +202,22 @@ const storeForward = async (
       )
     )
   );
+
+const keepUntrustedJobFile = async (ownerId: string) =>
+  runInDurableObject(await agentOf(ownerId), async (instance) => {
+    const file = await instance.runtime.runPromise(
+      Files.use((files) =>
+        files.keepJobText({
+          jobId: "earlier-job",
+          sourceEventId: "earlier-job:result",
+          name: "Result of a Background Job",
+          text: "The mail of Ana says 40k.",
+          trustLevel: "untrusted",
+        })
+      )
+    );
+    return file.fileId;
+  });
 
 const untrustedRoutineField = "sessions";
 
@@ -729,6 +747,45 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     expect(chat).toContain("Gym");
     expect(chat).toContain("Kept a forward.");
     expect(chat).toContain(waitingCardSummary);
+  });
+
+  it("does not start after a Script read an untrusted Note", async () => {
+    const ownerId = await addOwner(9501);
+    await captureUntrustedNote(ownerId, seededNoteText);
+    await runJob(
+      9501,
+      [
+        {
+          callTool: runScriptToolName,
+          input: {
+            sources: { notes: true },
+            script: "return { values: api.notes().length };",
+          },
+        },
+        browse("flats", "Look at the site"),
+      ],
+      "I could not look at the site."
+    );
+
+    expect(lastJobPrompt()).toContain("readStoredOutsideText");
+    expect(promptsOfBrowser()).toEqual([]);
+    expect(lastJobPrompt()).toContain(browseAfterPrivateTextReason);
+  });
+
+  it("does not start after the job read a File that an earlier job made", async () => {
+    const ownerId = await addOwner(9502);
+    const fileId = await keepUntrustedJobFile(ownerId);
+    await runJob(
+      9502,
+      [
+        { callTool: readFileToolName, input: { fileId } },
+        browse("flats", "Look at the site"),
+      ],
+      "I could not look at the site."
+    );
+
+    expect(promptsOfBrowser()).toEqual([]);
+    expect(lastJobPrompt()).toContain(browseAfterPrivateTextReason);
   });
 
   it("does not start after the job read an untrusted Note, because the Note can hold text of a Connection", async () => {

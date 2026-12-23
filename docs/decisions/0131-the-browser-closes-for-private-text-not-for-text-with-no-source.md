@@ -18,7 +18,7 @@ The Owner asked in their own words for a look-up on a site. Code refused the bro
 ## Decision
 
 1. **Text with no source does not close the browser.** An `untrusted` Routine label, an `untrusted` chat, a forwarded message, a File of the Owner, an open Pending Approval, and earlier Owner messages do not refuse a look-up.
-2. **Two checks decide after such text.** The goal is an exact part of the Owner words, and each URL is a Found URL. A stranger can write neither. These checks do not change.
+2. **Two checks decide after such text.** The goal is an exact part of the Owner words, and each URL is a Found URL. Text of a stranger can add no word to the goal, and a URL in a forward or a File is not a Found URL. These checks do not change.
 3. **Private text still closes the browser.** After a read of an own account or of another private Connection, the call is refused for the rest of the job.
 4. **Code keeps one fact for it: the run may hold private text** (`mayHoldPrivateText`). Only named results keep it false: a Web Search, a Page read, a Browser Task, a File that the Owner sent or forwarded, and a Script that read none of the stored `untrusted` rows. Each other result with Untrusted Content makes it true. A start that does not state the fact counts as true. A Background Job keeps it in the column `may_hold_private_text`. Chosen in this record.
 5. **The job corrects a refused call.** After a refusal for the goal or for a URL, the reason tells the model how to correct the call, and the job goes on in the same step.
@@ -50,6 +50,11 @@ A stored text can come from a private Connection, and its row does not say so. A
 - A job that saved a File with outside text and then read it cannot browse in the rest of that job.
 - With the exact words of the Owner as goal, outside text can still choose which part of these words, and which Found URL, goes to the browser.
 - A job that ran during the deploy counts as true, so its browser closes after outside text.
+
+## Revisit if
+
+- A real look-up is refused after a read of a Note or a File that holds no private text. Then store the source on each row.
+- Billy gets logins or actions in the browser.
 
 ## Rollback
 
