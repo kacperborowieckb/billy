@@ -1,4 +1,4 @@
-import { handOverRule } from "../background-job/hand-over-tool.ts";
+import { handOverRule } from "../background-job/hand-over-rule.ts";
 import { sideSessionProposalInstructions } from "./proposal-instructions.ts";
 import { runBlockInstructions } from "./run-block-instructions.ts";
 

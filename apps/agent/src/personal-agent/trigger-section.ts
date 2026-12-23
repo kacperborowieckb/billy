@@ -1,4 +1,4 @@
-import { handOverRule } from "../background-job/hand-over-tool.ts";
+import { handOverRule } from "../background-job/hand-over-rule.ts";
 import { markUntrustedFileText } from "../file/file-text.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { matchValuesText } from "../trigger/trigger-text.ts";

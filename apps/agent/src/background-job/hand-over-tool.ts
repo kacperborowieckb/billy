@@ -1,7 +1,6 @@
 import { effectInputSchema, NoToolInput } from "../model-gateway/agent-tool.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
 import { jobOnlyAbilitiesText } from "./job-only-abilities.ts";
-import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 import type { JobRefusal } from "./start-job.ts";
 
 const finishHereText =
@@ -22,8 +21,6 @@ export const handOverRefusalMessages: Readonly<Record<JobRefusal, string>> = {
 };
 
 export const handedOverOutput = { started: true } as const;
-
-export const handOverRule = `When this work needs more than one short run, such as a browser or many steps, call ${startBackgroundJobToolName} first, before you read anything. The job then does the work and sends the one message, and this run ends. Else do the work here.`;
 
 export const handOverToJobTool = outcomeTool({
   ability: {
