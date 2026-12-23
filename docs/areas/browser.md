@@ -2,13 +2,15 @@
 
 The accepted design is [decision 0128](../decisions/0128-the-owner-computer-and-the-browser-engine.md), [0129](../decisions/0129-the-browser-task-and-its-step-classes.md), and [0130](../decisions/0130-site-identity.md), spec [#1080](https://github.com/kacperborowieckb/billy/issues/1080). Terms follow [CONTEXT.md](../../CONTEXT.md): Owner Computer, Browser Engine, and Browser Task.
 
-This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)), from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)), and from its control points ([#1085](https://github.com/kacperborowieckb/billy/issues/1085)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
+This doc holds only the rules that are true in code. They come from the Browser Engine and the Owner Computer ([#1082](https://github.com/kacperborowieckb/billy/issues/1082)), from the Browser Task ([#1083](https://github.com/kacperborowieckb/billy/issues/1083)), from its honest endings ([#1084](https://github.com/kacperborowieckb/billy/issues/1084)), from its control points ([#1085](https://github.com/kacperborowieckb/billy/issues/1085)), and from the look-ups with the real model ([#1086](https://github.com/kacperborowieckb/billy/issues/1086)). `read_page` does not use it and stays on the quick action of Browser Run ([Page read](mcp-connections.md#page-read)).
 
 ## The Browser Task
 
 - **One tool of a Job Turn.** `run_browser_task` is in the tool set of a Background Job ([Background Jobs](background-jobs.md#job-turn)). A Goal Job and the chat do not have it. So the Owner can write other messages while the task runs.
-- **Closed input.** The model gives the goal (at most 1,024 characters), an optional start URL, and a locale such as `pl-PL`. Code adds the time zone of the Owner and the current time. The model calls of the task get only this, the steps so far, and the last look. They get no Note, Profile, File, Connection text, or notepad. Code refuses a goal that holds an email address or a phone number.
-- **The loop.** Look, one move, look again. Each move is one model call of the Model Task `background_job` and writes its Usage row. Until [#1086](https://github.com/kacperborowieckb/billy/issues/1086), the task uses the limits of its job: at most `jobTurnMaxToolSteps` moves, and it ends one model call timeout before the Job Turn deadline.
+- **Closed input.** The model gives the goal (at most 1,024 characters, and only things that one page of a site can show), an optional start URL, and a locale such as `pl-PL`. Code adds the time zone of the Owner and the current time. The model calls of the task get only this, the steps so far, and the last look. They get no Note, Profile, File, Connection text, or notepad. Code refuses a goal that holds an email address or a phone number.
+- **The loop.** Look, one move, look again. Each move is one model call of the Model Task `background_job` and writes its Usage row. The input of a move is written once and is in no prompt cache.
+- **What the model sees of a page.** One text in reading order, in which each element has its number at its place: `[12] text` for a link or a button, and `[19 field "Price"; value "x"]` for the others. So the model sees which price belongs to which button. A crossed-out or disabled link or button has no number. At most `pageReadMaxCharacters` characters go to the model: of a longer page, the first 75% and the last 25%, because a cookie dialog often stands at the end. After a step on the same page, a line names at most 10 elements that are new, such as the suggestions under a search field.
+- **What the model sees of its steps.** Each step with its result. A failed step has the reason, such as a dialog that covers the element. The model can add a short note to a step (at most 300 characters), and it reads the note at the next moves.
 - **Closed moves:** open, click, type, choose, scroll, go back, and finish. The model writes no code for a page.
 - **A page cannot choose an address.** After the first page, the task opens only the start URL, a URL in the goal, and a page that it already saw. It reaches each other page through a link of the page.
 - **Code gives each step a class.** `step-class.ts` decides `look` or `commit` on the element of the last look, and the engine acts only on that same element. Only a `look` step runs. A `commit` step is:
@@ -18,7 +20,7 @@ This doc holds only the rules that are true in code. They come from the Browser 
   - a step on a file upload.
 - **A `commit` step ends the task** as `needs_owner`. The Owner gets the reason, the link, and the screenshot. When the first address is itself the refused step, there is no page and no screenshot, and the Owner gets the reason and the link only in the result of the job.
 - **The result** has one outcome: `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with a fixed reason for the last three, the step kinds, and the final URL. Each string of a page is Untrusted Content.
-- **`found` needs exact quotes.** Before it accepts `found`, code takes a new look and checks that each quote is in it. A quote that is crossed out or disabled in that look is refused, and the task continues. So a time that the page shows only as crossed out is never given as free.
+- **`found` needs exact quotes.** Before it accepts `found`, code takes a new look and checks that each quote is in it. A quote that is crossed out or disabled in that look is refused, and the task continues. So a time that the page shows only as crossed out is never given as free. The model can add an answer that says which quotes belong together. Code refuses an answer with a number that is not in the usable text of the look, the address, the goal, or the current time.
 - **The gate.** The call class is `Read`. In a run that read only the public web, the task runs when two rules hold. The start URL and each URL in the goal is in the words of the Owner or is a [Found URL](mcp-connections.md#page-read). And the goal is an exact part of the words that the Owner gave to the job (the goal and the later messages, no forwards), so a page cannot get a Note or a Profile fact through the goal. Code denies another goal with the code `outside_instruction` and asks for the exact words. After private text in the run, such as text of a Connection, code denies the call. It does not ask, because a Job Turn also denies a Page read there. The page of the result becomes the source `page:<host>`.
 - **The screenshot.** Code keeps the screenshot of the last look as a File of the job and sends it after the result message, with a caption that code writes (`Source: <url>`). A job sends the newest one of each host. When the Channel refuses the picture, the Owner gets the caption as text. A failed task and a task that ended at an excluded site have no screenshot: the Owner gets the reason and the link in the result of the job.
 - **One at a time.** One Browser Task runs at a time for each Owner, with each engine. A second task waits in the Personal Agent (`BrowserTaskQueue`), and starts no machine while it waits. The wait and the start of the machine end at the deadline of the task, as `failed` with the reason `time_limit`.
@@ -37,6 +39,20 @@ This doc holds only the rules that are true in code. They come from the Browser 
   - The engine refuses each request to such a site, also of an image or a frame. So a link, a redirect, a script, or a new window cannot open it in the middle of a task. When the page itself leads there, the task ends in the same way, with the link to the refused page.
 - **After a dropped connection**, the task opens the last address in a new browser and takes a new look, one time. The model sees that typed text and cookies are gone, and `found` still needs quotes from the new look. A second drop, or no new browser, ends the task as `failed`.
 - **An error page is not an answer.** When the model finds no answer on a page with an error status, or on a page that did not open, the task ends as `failed` with `page_error` or `page_unreachable`, not as `not_found`.
+
+## Limits
+
+The five look-ups of [#1086](https://github.com/kacperborowieckb/billy/issues/1086) with the real model set these limits. [The record](../verification/agent.md#look-ups-with-the-real-model) has each run.
+
+| Limit | Value | Numbers from the runs |
+| --- | --- | --- |
+| Moves of one task | `jobTurnMaxToolSteps`, 20 | The 15 look-ups needed 2 to 10 moves. Three first tries used all 20 moves, each because of a defect that is now corrected. So 20 is two times the longest good task, and more moves only cost more. |
+| Time of one task | `jobTurnTimeLimitMillis` minus one model call timeout, 4.5 minutes | A task ran for 7 to 42 seconds from its first look. The Owner waited 37 to 72 seconds for the full answer. The slowest task with 20 moves ran for 210 seconds. |
+| Money of one job | `jobCostCapUsd`, 0.5 USD | A look-up cost 0.06 to 0.18 USD with its chat reply and its job, and 0.044 to 0.167 USD for the task alone. The machine was at most 0.003 USD of it. The most expensive task with 20 moves cost 0.39 USD. |
+
+- **The task has no limit of its own.** Each limit is the limit of the job, because no good look-up came near it.
+- **A Goal Job cannot have a Browser Task.** Its full limit is `goalJobCostCapUsd`, 0.15 USD, and it must also pay for its searches and its result. Four of the 15 look-ups cost more than 0.15 USD, and one bad task can cost 0.39 USD. To change this, the limit must go up or a cheaper model must choose the moves.
+- **The cost comes from the page.** A move reads the full page view: 5,000 tokens on a small page and 14,000 on a page with many filters.
 
 ## The Browser Engine
 
@@ -57,8 +73,8 @@ This doc holds only the rules that are true in code. They come from the Browser 
 
 ## A step
 
-- **Steps.** `Open` (an `http` or `https` address), `Click`, `Type`, `Choose`, `Scroll`, and `Back`. After a step the engine waits until the page is quiet, for at most 8 seconds after the page is ready.
-- **Real input.** A click is a mouse press at the place of the element. It fails when another part of the page covers the element.
+- **Steps.** `Open` (an `http` or `https` address), `Click`, `Type`, `Choose`, `Scroll`, and `Back`. After a step, also a failed one, the engine waits until the page is quiet for 1 second, for at most 8 seconds after the page is ready. A request that is still open after this wait does not hold the next step.
+- **Real input.** A click is a mouse press at the place of the element in the window, after the page scrolled to it and stopped. It fails when another part of the page covers the element. Typing empties the field and then sends one key press for each character, so a field with suggestions shows them.
 - **Back** skips a page that did not open.
 - **Numbers belong to the last look.** They end after each step, so each step needs a new look. A step on a number that the last look does not have, or on an element that changed since the look, fails with `element_not_found`. A disabled element or option fails with `element_not_usable`.
 - **One tab.** A page that opens a new window opens in the same tab. Downloads and permission questions of the browser are refused. Code closes each dialog of a page with "Cancel". The one exception is the question if the browser can leave the page: code accepts it, because else the page can hold the task.
@@ -88,6 +104,10 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - Code knows a block page from a list of English and Polish words, the address, and the status. An unknown form of a block page with status 200 goes to the model, which can end with `blocked`.
 - `read_page` does not use the list of excluded sites. Only the notice of a blocked task tells the model not to use another tool.
 - Chrome can open a network connection to the host of a link in advance. It sends no request to an excluded site.
+- The search field of a site that also takes the name of a person, such as "specialization or last name", counts as a field for a personal name. A step on it ends the task as `needs_owner`. The filters and the result pages of such a site work.
+- The screenshot shows one window of the page. An answer from a lower part of the page is not in the picture.
+- A list that loads its details on a scroll can show only the first results. The notice of a `found` task tells the model never to say that there are no others.
+- With `browser-run`, some sites that open with `computer` give no answer, for example the ticket search of PKP Intercity. The task ends as `failed` with `timed_out`.
 - There is no step for the Enter key or for a file upload.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).
 
