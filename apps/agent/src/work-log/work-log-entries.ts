@@ -73,6 +73,7 @@ const trustColumnsOf = (trust: JobTrust) => ({
   ownAccountsRead: trust.ownAccountsRead,
   gotUntrustedFileText: trust.gotUntrustedFileText,
   mayHoldPrivateText: trust.mayHoldPrivateText,
+  knowsPrivateText: trust.knowsPrivateText,
 });
 
 const isEndOfRun = (runId: string) =>
@@ -138,7 +139,13 @@ export const workLogEntriesOf = (database: Database) => {
       const { entryId, isNew } = inThisRun.value;
       yield* database
         .update(workLogEntries)
-        .set({ ...trustColumnsOf(trust), text, eventId, recordIds })
+        .set({
+          ...trustColumnsOf(trust),
+          text,
+          eventId,
+          recordIds,
+          correctedAt: null,
+        })
         .where(eq(workLogEntries.entryId, entryId));
       return { entryId, isNew: isNew === true };
     }
@@ -247,6 +254,7 @@ export const workLogEntriesOf = (database: Database) => {
         jobId: run.jobId ?? null,
         eventId,
         recordIds: writer.recordIds,
+        correctedAt: null,
         recordedAt: DateTime.formatIso(yield* DateTime.now),
       })
       .where(eq(workLogEntries.entryId, entryId));

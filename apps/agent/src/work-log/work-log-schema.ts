@@ -43,6 +43,9 @@ export const workLogEntries = sqliteTable(
     mayHoldPrivateText: integer("may_hold_private_text", {
       mode: "boolean",
     }).notNull(),
+    knowsPrivateText: integer("knows_private_text", {
+      mode: "boolean",
+    }).notNull(),
     recordIds: idList("record_ids"),
     recordedAt: text("recorded_at").notNull(),
     correctedAt: text("corrected_at"),

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "301fb5d0-675a-4c1b-977f-1b8265945464",
+  "id": "b171ee95-69b2-4b96-8b5c-c16cfebff8dc",
   "prevIds": ["1d33d2a4-8cfa-45af-a561-c167b7c9a601"],
   "ddl": [
     {
@@ -4568,6 +4568,16 @@
     },
     {
       "table": "background_jobs",
+      "name": "knows_private_text",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_jobs",
       "name": "record_ids",
       "type": "text",
       "notNull": true,
@@ -6719,6 +6729,16 @@
     {
       "table": "work_log_entries",
       "name": "may_hold_private_text",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "work_log_entries",
+      "name": "knows_private_text",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,

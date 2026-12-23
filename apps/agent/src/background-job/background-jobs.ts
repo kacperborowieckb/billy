@@ -103,6 +103,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         ownAccountsRead: encodeConnections(trust.ownAccountsRead),
         gotUntrustedFileText: trust.gotUntrustedFileText,
         mayHoldPrivateText: trust.mayHoldPrivateText,
+        knowsPrivateText: trust.knowsPrivateText,
         recordIds,
         notepad: null,
         stepsDone: 0,
@@ -172,6 +173,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
               ownAccountsRead: encodeConnections(raised.ownAccountsRead),
               gotUntrustedFileText: raised.gotUntrustedFileText,
               mayHoldPrivateText: raised.mayHoldPrivateText,
+              knowsPrivateText: raised.knowsPrivateText,
               recordIds: mergedRecordIds(job.value.recordIds, recordIds),
             })
             .where(eq(backgroundJobs.jobId, jobId));

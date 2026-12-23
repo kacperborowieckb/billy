@@ -44,6 +44,7 @@ export const workLogEntryOf = (row: WorkLogRow): WorkLogEntry => ({
     ownAccountsRead: row.ownAccountsRead,
     gotUntrustedFileText: row.gotUntrustedFileText,
     mayHoldPrivateText: row.mayHoldPrivateText,
+    knowsPrivateText: row.knowsPrivateText,
   },
   recordedAt: row.recordedAt,
   isCorrected: row.correctedAt !== null,
@@ -55,6 +56,7 @@ export const trustOfOwnerWords: JobTrust = {
   ownAccountsRead: [],
   gotUntrustedFileText: false,
   mayHoldPrivateText: false,
+  knowsPrivateText: false,
 };
 
 export const trustOfEntries = (entries: readonly WorkLogEntry[]): JobTrust => {

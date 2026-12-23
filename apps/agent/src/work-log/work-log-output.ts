@@ -13,6 +13,7 @@ const WorkLogSourcesSchema = Schema.Struct({
   sourceConnections: Schema.Array(Schema.String),
   ownAccountsRead: Schema.Array(Schema.String),
   mayHoldPrivateText: Schema.Boolean,
+  knowsPrivateText: Schema.Boolean,
 });
 
 export const outputOfPage = ({ text, olderThan, trust }: WorkLogPage) => ({
@@ -20,6 +21,7 @@ export const outputOfPage = ({ text, olderThan, trust }: WorkLogPage) => ({
   sourceConnections: trust.sourceConnections,
   ownAccountsRead: trust.ownAccountsRead,
   mayHoldPrivateText: trust.mayHoldPrivateText,
+  knowsPrivateText: trust.knowsPrivateText,
   ...(olderThan === undefined ? {} : { olderThan }),
 });
 
@@ -30,4 +32,10 @@ export const isWorkLogWithoutPrivateText = (output: unknown) =>
   Option.exists(
     sourcesOfWorkLogOutput(output),
     ({ mayHoldPrivateText }) => !mayHoldPrivateText
+  );
+
+export const isWorkLogFromPublicText = (output: unknown) =>
+  Option.exists(
+    sourcesOfWorkLogOutput(output),
+    ({ knowsPrivateText }) => !knowsPrivateText
   );

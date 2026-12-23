@@ -28,6 +28,7 @@ export const WorkLogRowSchema = Schema.Struct({
   ownAccountsRead: Ids,
   gotUntrustedFileText: Schema.Boolean,
   mayHoldPrivateText: Schema.Boolean,
+  knowsPrivateText: Schema.Boolean,
   recordIds: Ids,
   recordedAt: Schema.String,
   correctedAt: Schema.NullOr(Schema.String),

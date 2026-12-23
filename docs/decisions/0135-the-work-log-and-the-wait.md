@@ -18,8 +18,8 @@ Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). The 
 - **Entries are typed**: `done`, `found`, `failed`, and `next`. Code writes the facts: the run, the job, the time, the outcome, and the cost. The model writes only one short text.
 - **One run, one end entry** (chosen in this record). A run is one fire of the subject. The short run and the job that it starts are the same run. Code opens the end entry before the model runs, so a run that breaks is in the Work Log too.
 - **Code says what is new.** A Finding can have a Finding key. Code compares it with the keys of the earlier runs of the subject and marks the Finding as `new` or `seen`. The text does not count, so a new price is not a new flat.
-- **Each entry keeps the trust facts of the run that wrote it**: the Trust Level, the Source Connections, the own accounts, and if it may hold private text. A run that reads an entry gets these facts, as from the source itself.
-- **The mark is conservative** (chosen in this record). Text that a run may know from the chat counts as private for its entries.
+- **Each entry keeps the trust facts of the run that wrote it**: the Trust Level, the Source Connections, the own accounts, if it may hold private text, and if it knows private text. A run that reads an entry gets these facts, as from the source itself.
+- **Two facts about private text** (chosen in this record). "May hold private text" decides about the browser, as in [0131](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md), and a Note of the Owner does not set it. "Knows private text" is true after any text that is not public: a Note, a File, an own account, the chat. The check of a Part Brief needs the second one.
 - **A run gets the newest entries** inside the size limit of the job notepad, and it reads the older ones with a tool. No entry goes away by age.
 - **The text of an entry is data.** It is never an order, a goal, or a Standing Instruction.
 - **The Owner can list, correct, and delete entries in the chat.** A correction is in the words of the Owner and has their trust. A correction and a deletion run with no card and have an Undo (chosen in this record).
@@ -48,7 +48,7 @@ Accepted and not built.
 - A Side Session knows only the last 6 chat messages. So a repeated search told the Owner the same flat again, and no run knew what an earlier one tried.
 - A job can wait only for a tap. Work of weeks needs a wait for a day or for an event, with no new request.
 - A model that says "this is new" is a guess. A compared key is a fact.
-- With the trust facts on each entry, a public Finding does not close the browser, and outside text does not become trusted when it moves through a log. The check of a Part Brief ([0134](0134-parts-and-the-part-brief.md)) reads the same facts: if a job knows private text is `may_hold_private_text` of the job, which code raises from each entry in its input.
+- With the trust facts on each entry, a public Finding does not close the browser, and outside text does not become trusted when it moves through a log. The check of a Part Brief ([0134](0134-parts-and-the-part-brief.md)) reads the same facts: `knows_private_text` of the job, which code raises from each result and each entry that the job reads. The caller of the check adds the Profile.
 - The Owner must be able to trust a Forget. A summary in a notepad or a log is a copy.
 
 ## Rejected options

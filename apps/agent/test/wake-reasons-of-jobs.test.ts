@@ -55,6 +55,7 @@ const requestOf = (scheduleId: string): JobRequest => ({
     ownAccountsRead: [],
     gotUntrustedFileText: false,
     mayHoldPrivateText: false,
+    knowsPrivateText: false,
   },
   recordIds: [],
 });

@@ -34,9 +34,11 @@ The record of repeated work over all its runs: what each run did, found, could n
 
 ## Trust
 
-- **Each entry keeps the trust facts of its run** at the write: the Trust Level, the Source Connections, the own accounts, if the run got `untrusted` File text, and if it may hold private text.
+- **Each entry keeps the trust facts of its run** at the write: the Trust Level, the Source Connections, the own accounts, if the run got `untrusted` File text, if it may hold private text, and if it knows private text.
 - **A run gets the facts of each entry that it reads**, from its input and from the tool. So a public Finding keeps the browser open, and a private one closes it, in this run and in its job.
-- **The recent chat.** A short run whose input has rows of the recent chat, `untrusted` or not, marks its entries as private.
+- **Two facts about private text.**
+  - `may_hold_private_text` decides about the browser ([0131](../decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)). A Note of the Owner keeps it false, as in the run that read the Note. In a short run, `untrusted` recent chat makes it true.
+  - `knows_private_text` is for the [check of a Part Brief](background-jobs.md#the-check-of-a-part-brief). It is true when the run saw more than public text: the recent chat, a forward, a File, a match that is not from a public page, an entry with this fact, or a result of any tool other than the web tools and the tools that only write job state. So an entry of a short run always has it, and an entry of a job that read only the web does not. It does not count the Profile, because each job has the Profile of the Owner in its own input.
 - **An entry is never consent.** It gives no Owner words to the gate, and it cannot start a job with another goal.
 
 ## In the chat
@@ -61,7 +63,9 @@ The record of repeated work over all its runs: what each run did, found, could n
 - An entry with no Finding key has no mark. Code compares keys as text, so two URLs of one flat are two Findings.
 - A one-time Scheduled Task ends at its fire, so its job reads no earlier entry. It has no earlier run.
 - A crash between the send of a short run and its commit leaves the entry `unfinished`.
+- An open Proposal in the input of a short run does not set `may_hold_private_text`, as in decision 0131. `knows_private_text` is true there.
+- A Forget does not follow an entry into an ended job that read only the entry and not the forgotten record. That job keeps its sent result.
 - A read of the Profile is not recorded, so a Forget of a Profile entry finds only the entries that name its id. A text in other words with no id also stays when the run did not read the record in that run.
-- A Forget cannot take back a call to an outside service that already runs.
+- A Forget cannot take back a call to an outside service that already runs. A long read of a running job that ends after the Forget can still write its step progress.
 - A job that ended before this change has no `record_ids`, so a Forget of a record that it read does not reach it. A Forget of its Schedule or watch does.
 - A record that a job only saw in a list counts as read, so a Forget of it takes the job too.

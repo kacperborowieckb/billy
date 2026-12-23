@@ -8,7 +8,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import { carriedStartReasons } from "../personal-agent/storage-values.ts";
 import { foundUrlsOfResults, isFoundAmong, urlsInText } from "./found-urls.ts";
 import { isOwnAccount } from "./own-accounts.ts";
-import { mayHoldPrivateTextOf } from "./private-text.ts";
+import { knowsPrivateTextAfter, mayHoldPrivateTextOf } from "./private-text.ts";
 import {
   mergedSourceConnections,
   ownAccountsOfResults,
@@ -36,6 +36,7 @@ export interface TurnTrust {
   readonly ownAccountsRead: () => readonly string[];
   readonly gotUntrustedFileText: () => boolean;
   readonly mayHoldPrivateText: () => boolean;
+  readonly knowsPrivateText: () => boolean;
   readonly ownerWords: () => Option.Option<string>;
   readonly isFoundUrl: (url: string) => boolean;
   readonly readToolResults: (results: readonly ToolResultOfTurn[]) => void;
@@ -61,6 +62,7 @@ interface TurnStart {
   readonly ownerWords: Option.Option<string>;
   readonly gotUntrustedFileText: boolean;
   readonly mayHoldPrivateText: boolean;
+  readonly knowsPrivateText: boolean;
 }
 
 const holdsReadsOfAScript = (results: readonly ToolResultOfTurn[]) =>
@@ -80,6 +82,7 @@ const turnTrust = (
     ownAccountsRead,
     gotUntrustedFileText,
     mayHoldPrivateText,
+    knowsPrivateText,
   } = start;
   let foundUrls: readonly string[] = Option.match(start.ownerWords, {
     onNone: () => [],
@@ -101,6 +104,7 @@ const turnTrust = (
       ownAccountsOfResults(results),
     ]);
     mayHoldPrivateText ||= results.some(mayHoldPrivateTextOf);
+    knowsPrivateText ||= results.some(knowsPrivateTextAfter);
     foundUrls = [...foundUrls, ...foundUrlsOfResults(results)];
     if (start.trustLevel === "owner" && Option.isNone(change)) {
       change = untrustedChangeOf(results);
@@ -119,6 +123,7 @@ const turnTrust = (
     ownAccountsRead: () => ownAccountsRead,
     gotUntrustedFileText: () => gotUntrustedFileText,
     mayHoldPrivateText: () => mayHoldPrivateText,
+    knowsPrivateText: () => knowsPrivateText,
     ownerWords: () => start.ownerWords,
     isFoundUrl: (url) => isFoundAmong(url, foundUrls),
     readToolResults,
@@ -138,6 +143,7 @@ export const turnTrustFollowingToolResults = (
       ownerWords: Option.none(),
       gotUntrustedFileText: false,
       mayHoldPrivateText: true,
+      knowsPrivateText: true,
     },
     true,
     earlierMessagesOfTurn
@@ -152,6 +158,7 @@ export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
       ownerWords: Option.none(),
       gotUntrustedFileText: false,
       mayHoldPrivateText: true,
+      knowsPrivateText: true,
     },
     false,
     []
@@ -175,6 +182,7 @@ export interface TurnTrustSource {
   readonly ownerContext?: unknown;
   readonly gotUntrustedFileText?: boolean | undefined;
   readonly mayHoldPrivateText?: boolean | undefined;
+  readonly knowsPrivateText?: boolean | undefined;
 }
 
 const startTrustLevelOf = ({
@@ -272,6 +280,7 @@ export const turnTrustGiven = (
           source.ownerContext,
         ]),
       mayHoldPrivateText: source.mayHoldPrivateText ?? true,
+      knowsPrivateText: source.knowsPrivateText ?? true,
     },
     true,
     earlierMessagesOfTurn

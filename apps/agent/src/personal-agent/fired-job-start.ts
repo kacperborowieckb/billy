@@ -64,6 +64,7 @@ export const jobRequestOfTrigger = (
       ownAccountsRead: sources.filter(isOwnAccount),
       gotUntrustedFileText: fire.readUntrustedFileText,
       mayHoldPrivateText: fire.trustLevel === "untrusted" && !isPublicPage,
+      knowsPrivateText: !isPublicPage,
     },
     recordIds: fire.recordIds,
   };

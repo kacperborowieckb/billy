@@ -6,7 +6,7 @@ import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 type Database = AgentStorage["Service"]["database"];
 
 const recordIdPattern =
-  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu;
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|watch-[0-9a-f]{32}/gu;
 
 const idsNamedIn = (texts: readonly string[]) => [
   ...new Set(texts.flatMap((text) => text.match(recordIdPattern) ?? [])),

@@ -43,6 +43,9 @@ export const backgroundJobs = sqliteTable(
     mayHoldPrivateText: integer("may_hold_private_text", { mode: "boolean" })
       .notNull()
       .default(true),
+    knowsPrivateText: integer("knows_private_text", { mode: "boolean" })
+      .notNull()
+      .default(true),
     recordIds: text("record_ids", { mode: "json" })
       .$type<readonly string[]>()
       .notNull()

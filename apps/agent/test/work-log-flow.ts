@@ -25,6 +25,7 @@ export interface EntryRow extends Record<string, SqlStorageValue> {
   cost_usd: number | null;
   trust_level: string;
   may_hold_private_text: number;
+  knows_private_text: number;
   record_ids: string;
 }
 

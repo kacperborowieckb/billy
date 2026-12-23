@@ -56,6 +56,7 @@ export const startPartsOfBurst = (
       ownAccountsRead: [],
       gotUntrustedFileText: holdsUntrustedFileText(forwards),
       mayHoldPrivateText: false,
+      knowsPrivateText: forwards.length > 0 || fileIds.length > 0,
     },
     recordIds: fileIds,
   };

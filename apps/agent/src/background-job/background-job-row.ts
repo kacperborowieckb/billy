@@ -51,6 +51,7 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
     ownAccountsRead: decodeConnections(row.ownAccountsRead),
     gotUntrustedFileText: row.gotUntrustedFileText,
     mayHoldPrivateText: row.mayHoldPrivateText,
+    knowsPrivateText: row.knowsPrivateText,
   },
   recordIds: row.recordIds,
   notepad: row.notepad,

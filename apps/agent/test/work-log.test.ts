@@ -6,6 +6,7 @@ import { BackgroundJobs } from "../src/background-job/background-jobs.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
+import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tool.ts";
 import {
@@ -130,6 +131,7 @@ describe("The Work Log of a Scheduled Task", slow, () => {
       kind: "found",
       is_new: 1,
       may_hold_private_text: 0,
+      knows_private_text: 1,
     });
     fakeModel.doGenerateCalls.length = 0;
     scriptModel([
@@ -207,6 +209,37 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     expect(context).toContain("the job finished");
     const written = await writtenEntriesOf(ownerId);
     expect(written.map(({ is_new }) => is_new)).toEqual([1, 0]);
+    expect(written.map((entry) => entry.knows_private_text)).toEqual([0, 0]);
+  });
+
+  it("knows private text after a job read a Note of the Owner, and the next job that gets the entry knows it too", async () => {
+    const ownerId = await ownerWhoWrote(1_113_006);
+    scriptModel([handsOver]);
+    scriptJobModel([
+      { callTool: searchNotesToolName, input: { query: "lease" } },
+      logs({ kind: "done", text: "Read the lease" }) as ScriptedJobStep,
+      finishJob("The lease ends in May."),
+    ]);
+    const scheduleId = await firesTask(ownerId, "Look at my lease", {
+      repeats: true,
+    });
+    await waitFor(() =>
+      expect(sentTexts()).toEqual(["The lease ends in May."])
+    );
+    const [written] = await writtenEntriesOf(ownerId);
+    expect(written).toMatchObject({
+      trust_level: "owner",
+      may_hold_private_text: 0,
+      knows_private_text: 1,
+    });
+
+    scriptModel([handsOver]);
+    scriptJobModel([finishJob("Nothing new.")]);
+    await firesAgain(ownerId, scheduleId);
+    await waitFor(() => expect(sentTexts()).toContain("Nothing new."));
+
+    const ends = await runEndsOf(ownerId);
+    expect(ends.map((entry) => entry.knows_private_text)).toEqual([1, 1]);
   });
 
   it("holds a fire that found the job of an earlier run still running, a stopped job, and a failed job", async () => {

@@ -17,6 +17,7 @@ CREATE TABLE `work_log_entries` (
 	`own_accounts_read` text NOT NULL,
 	`got_untrusted_file_text` integer NOT NULL,
 	`may_hold_private_text` integer NOT NULL,
+	`knows_private_text` integer NOT NULL,
 	`record_ids` text NOT NULL,
 	`recorded_at` text NOT NULL,
 	`corrected_at` text,
@@ -26,6 +27,7 @@ CREATE TABLE `work_log_entries` (
 	CONSTRAINT "work_log_entries_trust_level_check" CHECK("trust_level" IN ('owner', 'untrusted'))
 );
 --> statement-breakpoint
+ALTER TABLE `background_jobs` ADD `knows_private_text` integer DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE `background_jobs` ADD `record_ids` text DEFAULT '[]' NOT NULL;--> statement-breakpoint
 CREATE INDEX `work_log_entries_subject` ON `work_log_entries` (`subject_id`,`sequence`);--> statement-breakpoint
 CREATE INDEX `work_log_entries_finding` ON `work_log_entries` (`subject_id`,`finding_key`);--> statement-breakpoint
