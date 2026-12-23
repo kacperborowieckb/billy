@@ -1,13 +1,73 @@
+import { canBePartOfANumber } from "./number-words.ts";
+
 const isWordCharacter = (character: string | undefined) =>
   character !== undefined && /[\p{L}\p{M}\p{N}]/u.test(character);
 
-const startsAWord = (text: string, index: number) =>
-  !(isWordCharacter(text[index - 1]) && isWordCharacter(text[index]));
+const cutsAWord = (text: string, index: number) =>
+  isWordCharacter(text[index - 1]) && isWordCharacter(text[index]);
+
+const longestWordAtAnEdge = 24;
+
+const wordBeforePattern = /(?:[\p{L}\p{M}]+|\p{N}+)(?=[^\p{L}\p{N}]{0,3}$)/u;
+
+const wordAfterPattern = /(?<=^[^\p{L}\p{N}]{0,3})(?:[\p{L}\p{M}]+|\p{N}+)/u;
+
+const wordsAround = (text: string, index: number) => {
+  const windowStart = Math.max(0, index - longestWordAtAnEdge);
+  const before = wordBeforePattern.exec(text.slice(windowStart, index));
+  const after = wordAfterPattern.exec(
+    text.slice(index, index + longestWordAtAnEdge)
+  );
+  return before === null || after === null
+    ? undefined
+    : {
+        before: before[0],
+        beforeStart: windowStart + before.index,
+        gap: text.slice(
+          windowStart + before.index + before[0].length,
+          index + after.index
+        ),
+        after: after[0],
+      };
+};
+
+const cutsANumber = (text: string, index: number) => {
+  const words = wordsAround(text, index);
+  return (
+    words !== undefined &&
+    canBePartOfANumber(words.before) &&
+    canBePartOfANumber(words.after)
+  );
+};
+
+const startsASentence = (text: string, index: number) =>
+  index === 0 || /[.!?:]\s$/u.test(text.slice(Math.max(0, index - 2), index));
+
+const cutsAName = (text: string, index: number) => {
+  const words = wordsAround(text, index);
+  return (
+    words !== undefined &&
+    words.gap === " " &&
+    /^\p{Lu}/u.test(words.before) &&
+    /^\p{Lu}/u.test(words.after) &&
+    !startsASentence(text, words.beforeStart)
+  );
+};
+
+const canStartOrEndAQuote = (text: string, index: number) =>
+  !(
+    cutsAWord(text, index) ||
+    cutsANumber(text, index) ||
+    cutsAName(text, index)
+  );
 
 const holdsWholeWords = (text: string, words: string) => {
   let index = text.indexOf(words);
   while (index !== -1) {
-    if (startsAWord(text, index) && startsAWord(text, index + words.length)) {
+    if (
+      canStartOrEndAQuote(text, index) &&
+      canStartOrEndAQuote(text, index + words.length)
+    ) {
       return true;
     }
     index = text.indexOf(words, index + 1);

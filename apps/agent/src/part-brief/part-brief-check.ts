@@ -61,10 +61,22 @@ type KnownSource =
 
 const ownerSource: KnownSource = { _tag: "OwnerWords" };
 
-const knownSourcesOf = ({ jobWords, publicResults }: PartBriefFacts) => {
+const knownSourcesOf = ({
+  jobWords,
+  publicResults,
+  operatorSecrets,
+}: PartBriefFacts) => {
   const ownerTexts = jobWords
     .filter(({ author }) => author === "owner")
     .flatMap(({ text }) => textsBetweenContactValues(text))
+    .filter(
+      (text) =>
+        !(
+          holdsEmailAddress(text) ||
+          holdsPhoneNumber(text) ||
+          holdsOperatorSecret(text, operatorSecrets)
+        )
+    )
     .map(withPlainSpaces);
   const pages = publicResults.map(({ url, text }) => ({
     source: { _tag: "PublicResult", url } satisfies KnownSource,

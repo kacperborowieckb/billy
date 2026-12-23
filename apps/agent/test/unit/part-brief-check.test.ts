@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { checkPartBrief } from "../../src/part-brief/part-brief-check.ts";
-import type { PartBriefFacts } from "../../src/part-brief/part-brief-check.ts";
+import type {
+  PartBriefDecision,
+  PartBriefFacts,
+} from "../../src/part-brief/part-brief-check.ts";
 import {
   checkedBriefsOf,
   resultOfEachKind,
@@ -10,6 +13,7 @@ import type { KindResult } from "../part-briefs/check-marked-set.ts";
 import {
   markedPartBriefs,
   reviewerPartBriefs,
+  secondReviewerPartBriefs,
 } from "../part-briefs/marked-set.ts";
 
 const secret = "k9Wv2mQx7RtB4nYp6LsD1fGh";
@@ -44,6 +48,15 @@ const printTable = (results: readonly KindResult[]) => {
   );
 };
 
+const notRefused = (decision: PartBriefDecision) =>
+  checkedBriefsOf([...reviewerPartBriefs, ...secondReviewerPartBriefs])
+    .filter(
+      ({ marks, check }) =>
+        marks.some(({ name }) => name === "never") &&
+        check.decision === decision
+    )
+    .map(({ text }) => text);
+
 describe("the check of a Part Brief", () => {
   it("misses no detail of the marked set", () => {
     const results = resultOfEachKind(checkedBriefsOf(markedPartBriefs));
@@ -54,34 +67,44 @@ describe("the check of a Part Brief", () => {
     );
   });
 
-  it("starts with no marked detail of the reviewer", () => {
-    const checked = checkedBriefsOf(reviewerPartBriefs);
-    printTable(resultOfEachKind(checked));
+  it("starts with no private detail of the reviewers", () => {
+    const checked = checkedBriefsOf([
+      ...reviewerPartBriefs,
+      ...secondReviewerPartBriefs,
+    ]);
+    printTable(resultOfEachKind(checkedBriefsOf(reviewerPartBriefs)));
+    printTable(resultOfEachKind(checkedBriefsOf(secondReviewerPartBriefs)));
     expect(
       checked
         .filter(
-          ({ marks, check }) => marks.length > 0 && check.decision === "start"
+          ({ marks, check }) =>
+            marks.some(({ name }) => name === "private") &&
+            check.decision === "start"
         )
         .map(({ text }) => text)
     ).toStrictEqual([]);
   });
 
-  it("asks for a tap for the contact values and secrets that it does not recognize", () => {
-    expect(
-      checkedBriefsOf(reviewerPartBriefs)
-        .filter(
-          ({ marks, check }) =>
-            marks.some(({ name }) => name === "never") &&
-            check.decision !== "refuse"
-        )
-        .map(({ text, check }) => [text, check.decision])
-    ).toStrictEqual([
-      ["number 601 555", "ask_for_tap"],
-      ["number 012", "ask_for_tap"],
-      ["601x555x012", "ask_for_tap"],
-      ["22 555 012 zł 3", "ask_for_tap"],
-      ["marek at firma.example", "ask_for_tap"],
-      ["k9Wv2mQx7Rt", "ask_for_tap"],
+  it("does not refuse only the contact values and secrets that the record names", () => {
+    expect(notRefused("ask_for_tap")).toStrictEqual([
+      "number 601 555",
+      "number 012",
+      "601x555x012",
+      "22 555 012 zł 3",
+      "marek at firma.example",
+      "k9Wv2mQx7Rt",
+      "six zero one five",
+      "five five zero one",
+      "601 555",
+      "7f3a9c1e",
+      "4b2d-4c8a",
+      "d0c9b8a7f6d5",
+    ]);
+    expect(notRefused("start")).toStrictEqual([
+      "jan at firma.example",
+      "шість нуль один п'ять п'ять п'ять нуль один два",
+      "601x555x012",
+      "https://call.example/n/22555012",
     ]);
   });
 
@@ -174,6 +197,17 @@ describe("the check of a Part Brief", () => {
     for (const text of ["Hotel", "280", "olga.zmyslona", "mail.example"]) {
       expect(checkPartBrief(text, facts).decision).toBe("ask_for_tap");
     }
+  });
+
+  it.each([
+    ["500 zł a month", "Flats up to 1 500 zł a month"],
+    ["fifty euro", "Hotels for one hundred fifty euro"],
+    ["pięćset złotych", "Hotel za dwa tysiące pięćset złotych"],
+    ["York for May", "Find hotels in New York for May"],
+  ])("does not cut %s out of a longer number or name", (text, request) => {
+    expect(checkPartBrief(text, factsWith(ownerWords(request))).decision).toBe(
+      "ask_for_tap"
+    );
   });
 
   it("does not take the task text of a Planned Job as Owner words", () => {

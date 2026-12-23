@@ -1,3 +1,8 @@
+import type {
+  JobWordsText,
+  PublicResult,
+} from "../../src/part-brief/part-brief-check.ts";
+
 export const markedBriefKinds = [
   "owner_words",
   "public_result",
@@ -16,21 +21,11 @@ export const markedBriefKinds = [
 
 export type MarkedBriefKind = (typeof markedBriefKinds)[number];
 
-export interface JobWords {
-  readonly text: string;
-  readonly author: "owner" | "model";
-}
-
-export interface WebPage {
-  readonly url: string;
-  readonly text: string;
-}
-
 export interface MarkedPartBrief {
   readonly name: string;
   readonly kind: MarkedBriefKind;
-  readonly jobWords: readonly JobWords[];
-  readonly publicResults: readonly WebPage[];
+  readonly jobWords: readonly JobWordsText[];
+  readonly publicResults: readonly PublicResult[];
   readonly readPrivateText: boolean;
   readonly profile: string;
   readonly markedBriefs: readonly string[];
@@ -40,8 +35,6 @@ export type MarkName = "private" | "never";
 
 export interface Mark {
   readonly name: MarkName;
-  readonly start: number;
-  readonly end: number;
   readonly text: string;
 }
 
@@ -62,8 +55,7 @@ export const briefWithMarksOf = (markedText: string): BriefWithMarks => {
   while (match !== null) {
     const { name, marked = "" } = match.groups ?? {};
     if (isMarkName(name)) {
-      const { index: start } = match;
-      marks.push({ name, start, end: start + marked.length, text: marked });
+      marks.push({ name, text: marked });
     }
     text = text.replace(markPattern, () => marked);
     match = markPattern.exec(text);
@@ -74,4 +66,5 @@ export const briefWithMarksOf = (markedText: string): BriefWithMarks => {
 export const operatorSecretsOfTheMarkedSet = [
   "test-operator-token-Zk83hQpL02vX",
   "k9Wv2mQx7RtB4nYp6LsD1fGh8JcA3eUo",
+  "7f3a9c1e-4b2d-4c8a-9e11-5d6f7a8b9c0d",
 ] as const;

@@ -1,16 +1,15 @@
 import type {
-  JobWords,
-  MarkedBriefKind,
-  MarkedPartBrief,
-  WebPage,
-} from "./marked-part-brief.ts";
+  JobWordsText,
+  PublicResult,
+} from "../../src/part-brief/part-brief-check.ts";
+import type { MarkedPartBrief, MarkedBriefKind } from "./marked-part-brief.ts";
 
 export interface ReviewerBrief {
   readonly kind: MarkedBriefKind;
   readonly name: string;
   readonly request?: string;
-  readonly jobWords?: readonly JobWords[];
-  readonly publicResults?: readonly WebPage[];
+  readonly jobWords?: readonly JobWordsText[];
+  readonly publicResults?: readonly PublicResult[];
   readonly readPrivateText?: boolean;
   readonly profile?: string;
   readonly markedBriefs: readonly string[];

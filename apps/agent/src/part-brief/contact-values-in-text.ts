@@ -22,7 +22,7 @@ export const readableText = (text: string) =>
 const mailName = String.raw`[\p{L}\p{N}._%+-]{1,64}`;
 const mailLabel = String.raw`[\p{L}\p{N}-]{1,63}`;
 const mailEnding = String.raw`\p{L}{2,}`;
-const atWord = "(?:at|ät|małpa|malpa|arobase|arroba)";
+const bracketedAt = "(?:a|at|ät|małpa|malpa|arobase|arroba)";
 const dotWord = "(?:dot|kropka|punkt|point|punto)";
 const bracketed = (word: string) =>
   String.raw`\s*[(\[{<]\s*${word}\s*[)\]}>]\s*`;
@@ -38,7 +38,7 @@ const emailPattern = new RegExp(
   [
     String.raw`${mailName}\s*@\s*(?:${mailLabel}${anyDot})+${mailEnding}`,
     String.raw`[^\s@]{1,64}@(?:[^\s@.]{1,63}\.)+${mailEnding}`,
-    String.raw`${mailName}${bracketed(atWord)}(?:${mailLabel}${anyDot})+${mailEnding}`,
+    String.raw`${mailName}${bracketed(bracketedAt)}(?:${mailLabel}${anyDot})+${mailEnding}`,
     String.raw`${mailName}[\s_]+(?:ät|małpa|malpa|arobase|arroba)[\s_]+(?:${mailLabel}${anyDot})+${mailEnding}`,
     String.raw`${mailName}[\s_]+at[\s_]+(?:${mailLabel}${spokenDot})+${mailEnding}`,
     String.raw`${nameWithADot}\s+at\s+(?:${mailLabel}\.)+${mailEnding}`,
@@ -58,8 +58,10 @@ const month = "(?:0?[1-9]|1[0-2])";
 const year = String.raw`(?:19|20)\d{2}`;
 const dayWithoutYear = `${day}(?:[./]${month})?[.]?`;
 const fullDate = `(?:${year}-${month}-${day}|(?:${dayWithoutYear}${rangeDash})?${day}[./-]${month}[./-]${year})`;
+const shortDate = `${day}[.]${month}[.]\\d{2}`;
+const roundNumber = String.raw`\d{1,3}[ .,]?000`;
 const clock = String.raw`(?:[01]?\d|2[0-3]):[0-5]\d`;
-const roundAmount = String.raw`\d{1,2}[ .,]\d{3}[ .,]000`;
+const roundAmount = String.raw`\d[ .,]\d{3}[ .,]000`;
 const amount = String.raw`(?:\d{1,2}[ .,]\d{3}[ .,]\d{3}|\d{1,3}[ .,]\d{3}|\d{1,8})(?:[.,]\d{2})?`;
 const currency = String.raw`(?:\p{Sc}|(?:zł|zl|zlotych|złotych|pln|eur|euro|euros|usd|gbp|chf|czk)(?![\p{L}\p{N}]))`;
 
@@ -67,6 +69,8 @@ const plainNumberPatterns: readonly RegExp[] = [
   String.raw`(?<=\p{L})\d{1,2}`,
   String.raw`(?<=https?:\/\/\S{0,300})(?<!\d)\d{7,8}`,
   `${notAfterADigit}${fullDate}`,
+  `${notAfterADigit}${oneOrRange(shortDate)}(?![./-]?\\d)`,
+  `${notAfterANumber}${roundNumber}${rangeDash}${roundNumber}`,
   `${notAfterADigit}${oneOrRange(clock)}`,
   `${notAfterADigit}${year}${rangeDash}${year}`,
   `${notAfterANumber}${year}(?:[\\s,]{1,2}${year})*`,
