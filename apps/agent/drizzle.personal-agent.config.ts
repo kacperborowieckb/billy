@@ -33,6 +33,7 @@ export default defineConfig({
     "./src/goal-plan/goal-plan-schema.ts",
     "./src/reminder-check/reminder-check-schema.ts",
     "./src/quiet-look/quiet-look-schema.ts",
+    "./src/wake-reason/wake-reason-schema.ts",
   ],
   out: "./src/personal-agent/migrations",
 });

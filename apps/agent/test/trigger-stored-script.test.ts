@@ -27,6 +27,7 @@ import {
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { ringAlarm } from "./trigger-flow.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 const calendar = calendarCatalogEntry.catalogId;
 const timeout = { timeout: 60_000 };
@@ -234,6 +235,7 @@ describe("a Trigger fire that starts a Stored Script", timeout, () => {
       '"Yoga" ran.'
     );
     expect(createdSummaries()).toEqual(["Yoga"]);
+    await expectWakeReasons(ownerId, "trigger", ["work_done"]);
     expect(fakeModel.doGenerateCalls.length).toBe(modelCalls);
     const buttons = sent.flatMap(
       ({ body }) =>
@@ -268,6 +270,7 @@ describe("a Trigger fire that starts a Stored Script", timeout, () => {
       "SELECT count(*) AS total FROM trigger_fire_keys"
     );
     expect(keys).toEqual([{ total: 1 }]);
+    await expectWakeReasons(ownerId, "trigger", ["failed"]);
     const sentBefore = fakeTelegram.sent.length;
     await ringAlarm(ownerId);
     expect(fakeTelegram.sent.length).toBe(sentBefore);

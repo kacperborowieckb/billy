@@ -25,6 +25,7 @@ import {
   tapChoice,
   zone,
 } from "./routine-flow.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 useFakeClock();
 
@@ -188,6 +189,7 @@ describe("the coaching Schedule", () => {
     expect(coachingCalls()).toBe(callsBefore);
     expect(fakeTelegram.sent).toHaveLength(sentBefore);
     expect(await signalsOf(ownerId)).toEqual([]);
+    await expectWakeReasons(ownerId, "schedule", ["nothing_due"]);
   });
 });
 
@@ -222,6 +224,7 @@ describe("a coaching suggestion", () => {
     expect(writeBack?.message).toContain("[Coaching, ");
     const [signal] = await signalsOf(ownerId);
     expect(signal).toMatchObject({ kind: "target_lower", state: "sent" });
+    await expectWakeReasons(ownerId, "schedule", ["work_done"]);
     const coolDown =
       DateTime.toEpochMillis(
         DateTime.makeUnsafe(signal?.cool_down_until ?? "")

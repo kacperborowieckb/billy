@@ -41,6 +41,7 @@ import {
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 const calendar = calendarCatalogEntry.catalogId;
 const ana = "ana@example.com";
@@ -309,6 +310,7 @@ describe("Stored Script run", timeout, () => {
 
     expect(text).toContain('"Weekly review" ran.');
     expect(createdSummaries()).toEqual(["Weekly review"]);
+    await expectWakeReasons(ownerId, "schedule", ["work_done"]);
     expect(fakeModel.doGenerateCalls.length).toBe(modelCalls);
     const usageAfter = await usageTasksOf(ownerId);
     const newUsage = usageAfter.slice(usageBefore.length);
@@ -352,6 +354,7 @@ describe("Stored Script run", timeout, () => {
       "SELECT result, record FROM turn_traces WHERE result LIKE 'stored_script_%'"
     );
     expect(trace?.result).toBe("stored_script_failed");
+    await expectWakeReasons(ownerId, "schedule", ["failed"]);
     expect(trace?.record).not.toContain("break 42");
   });
 });

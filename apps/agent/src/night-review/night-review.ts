@@ -3,9 +3,11 @@ import { Effect } from "effect";
 import { goalReview } from "../goal-plan/goal-review.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
+import { wakeReasonOfStop } from "../personal-agent/wake-reason-of-run.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
+import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { goalHelpReview } from "./goal-help-review.ts";
 import { habitReview } from "./habit-review.ts";
 import { memoryReview } from "./memory-review.ts";
@@ -25,6 +27,18 @@ const resultOfRun = (steps: readonly FinishedReviewStep[]) =>
   nightReviewResults.find((result) =>
     steps.some((step) => step.result === result)
   ) ?? "no_input";
+
+const reasonOfResult = {
+  failed: "failed",
+  cost_limit: "cost_limit",
+  cost_budget: "budget",
+  changed: "work_done",
+  no_change: "nothing_useful",
+  no_input: "nothing_new",
+} satisfies Record<
+  Exclude<(typeof nightReviewResults)[number], "stopped">,
+  WakeReason
+>;
 
 const totalOf = (
   steps: readonly FinishedReviewStep[],
@@ -96,4 +110,8 @@ export const runNightReview = Effect.fnUntraced(function* runNightReview(
     dropped: totalOf(steps, ({ dropped }) => dropped),
     inputs: totalOf(steps, ({ inputs }) => inputs),
   });
+  const result = resultOfRun(steps);
+  return result === "stopped"
+    ? yield* wakeReasonOfStop
+    : reasonOfResult[result];
 });

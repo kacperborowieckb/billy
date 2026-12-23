@@ -140,6 +140,7 @@ import m0138 from "./20261221225039_mcp_own_items/migration.sql";
 import m0139 from "./20261223113815_may_hold_private_text/migration.sql";
 import m0140 from "./20261223132937_own_work_preference/migration.sql";
 import m0141 from "./20261223155439_job_starts/migration.sql";
+import m0142 from "./20261223181403_wake_reasons/migration.sql";
 
 export default {
   migrations: {
@@ -285,5 +286,6 @@ export default {
     "20261223113815_may_hold_private_text": m0139,
     "20261223132937_own_work_preference": m0140,
     "20261223155439_job_starts": m0141,
+    "20261223181403_wake_reasons": m0142,
   },
 };

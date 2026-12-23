@@ -189,6 +189,7 @@ const endWithoutSend = Effect.fnUntraced(function* endWithoutSend(
   const inbox = yield* Inbox;
   yield* completeAll(event);
   yield* inbox.markDone([event]);
+  return "nothing_due" as const;
 });
 
 const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
@@ -227,7 +228,7 @@ const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
   if (delivery._tag === "Failed") {
     yield* pendingApprovals.dropDrafts(event.eventId);
     yield* fail(event, "proactive", sendFailureOf(delivery));
-    return;
+    return "failed" as const;
   }
   yield* proactiveMessages.recordSent(
     event.eventId,
@@ -244,6 +245,7 @@ const sendCheckIns = Effect.fnUntraced(function* sendCheckIns(
     ownTrustLevel: "owner",
   });
   yield* inbox.markDone([event]);
+  return "work_done" as const;
 });
 
 type FiredCheckIn = MergedSchedule;

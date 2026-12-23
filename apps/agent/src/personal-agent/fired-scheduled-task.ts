@@ -42,6 +42,7 @@ import type { TurnPreparation } from "./turn-preparation.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { scheduledTaskTraceOf } from "./turn-record.ts";
 import type { SideSession, TurnSession } from "./turn-session.ts";
+import { wakeReasonOfTurn } from "./wake-reason-of-run.ts";
 
 export const scheduledTaskFailureText = Effect.fnUntraced(
   function* scheduledTaskFailureText(
@@ -132,7 +133,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
 
   if (yield* endsWithStartedJob(event)) {
     yield* endSilently;
-    return;
+    return "job_started" as const;
   }
   if ((yield* progress.usedStepCount(event.eventId)) === 0) {
     const startedAt = yield* Clock.currentTimeMillis;
@@ -145,7 +146,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
         session,
         status: reached,
       });
-      return;
+      return "cost_limit" as const;
     }
     const check = yield* skipOverBudget({
       ownerId,
@@ -156,7 +157,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       startedAt,
     });
     if (check === "Stopped") {
-      return;
+      return "budget" as const;
     }
   }
   const result = yield* runModelTurn({
@@ -215,4 +216,5 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       return result satisfies never;
     }
   }
+  return wakeReasonOfTurn(result);
 });

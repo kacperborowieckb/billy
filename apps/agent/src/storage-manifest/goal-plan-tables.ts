@@ -49,4 +49,12 @@ export const goalPlanTables: readonly StorageEntry[] = [
     ),
     export: exportRows,
   }),
+  tableEntry("personal-agent", "wake_reasons", {
+    scope: perOwnerObject,
+    content: noOwnerContent(
+      "The Event id of a wake, the kind and the id of a goal plan, a Schedule, a Trigger, or a chat message, a reason from a closed list, and the time of the wake"
+    ),
+    forget: deleteRows("subject_id"),
+    export: exportRows,
+  }),
 ];

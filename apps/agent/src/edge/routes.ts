@@ -179,6 +179,13 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/operator/wake-reasons",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads why each wake of one Owner worked or stayed silent on one day (query ownerId, and day as YYYY-MM-DD in the time zone of the Owner). It gives the time and the Event id of each wake, the kind and the id of each subject (goal plan, Schedule, Trigger, or chat message), and one reason from a closed list. It holds no text of the Owner.",
+  },
+  {
+    method: "GET",
     path: "/operator/deliveries",
     access: "Operator token as Authorization: Bearer",
     purpose:

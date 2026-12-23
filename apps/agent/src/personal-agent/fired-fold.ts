@@ -10,6 +10,7 @@ import { AgentStorage } from "./agent-storage.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import type { proactiveFoldReasons } from "./storage-values.ts";
+import { wakeReasonOfFold } from "./wake-reason-of-run.ts";
 
 interface ProactiveFold {
   readonly ownerId: OwnerId;
@@ -80,5 +81,6 @@ export const foldProactiveMessage = Effect.fnUntraced(
       latencyMillis: 0,
     });
     yield* inbox.markDone([event]);
+    return wakeReasonOfFold[reason];
   }
 );

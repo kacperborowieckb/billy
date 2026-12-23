@@ -124,6 +124,11 @@ export const mergedSchedulesFor = (
   lead: Schedule
 ) => mergeOnce(event, candidatesFor(behavior, lead));
 
+export const mergedScheduleIdsOf = (eventId: string) =>
+  recordedMerge(eventId).pipe(
+    Effect.map(({ merged = [] }) => merged.map(({ scheduleId }) => scheduleId))
+  );
+
 export const completeMergedSchedules = Effect.fnUntraced(
   function* completeMergedSchedules(eventId: string) {
     const schedules = yield* Schedules;

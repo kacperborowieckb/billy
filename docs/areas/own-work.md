@@ -1,8 +1,6 @@
 # Own work
 
-The current rules for the Pause of own work: the one control that stops all work that Billy starts. The design is [decision 0132](../decisions/0132-the-pause-of-own-work-and-the-reasons.md), spec [#1108](https://github.com/kacperborowieckb/billy/issues/1108). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/own-work` and `personal-agent/own-work-control.ts`.
-
-The pause is built. The reasons of section 3 of the decision are not built yet ([#1112](https://github.com/kacperborowieckb/billy/issues/1112)).
+The current rules for the Pause of own work, the one control that stops all work that Billy starts, and for the reason that each wake gives. The design is [decision 0132](../decisions/0132-the-pause-of-own-work-and-the-reasons.md), spec [#1108](https://github.com/kacperborowieckb/billy/issues/1108). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/own-work`, `personal-agent/own-work-control.ts`, and, for the reasons, `apps/agent/src/wake-reason`.
 
 ## The control
 
@@ -46,8 +44,32 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 - **A watch takes a new first look.** Code checks each active watch at once, stores the matches, and fires for nothing. A failed first look is tried again. The next check fires only for what is new then. A fire that waited for the end of the Quiet Hours is dropped.
 - A watch that the Owner paused by itself stays paused. After its own resume it also takes a first look, when the Pause of own work ended after its last check.
 
+## One reason for each wake
+
+Each wake that could start work writes one row in `wake_reasons` for each subject: the Event id of the wake, the subject, the reason, and the time. A row holds no text of the Owner.
+
+- **The wakes and their subjects.**
+
+| Wake | Subject |
+| --- | --- |
+| A Quiet Look | Each active Goal Plan |
+| A Schedule whose run Billy starts: Brief, follow-up, coaching, Check-in, Scheduled Task, Stored Script, Night Review | The Schedule |
+| A Trigger fire | The Trigger |
+| The start of a job (`startJob`) | The subject of the job; for a job of the chat, the Event of the Owner message |
+
+- **The list is closed.** `wakeReasons` in `wake-reason-values.ts` is the list, and each reason has one sentence for the Owner in `wake-reason-text.ts`. Each handler of a wake returns a `WakeReason`, so the type checker refuses a new way to stay silent with no reason.
+- **From the start of the run.** `recordWake` writes `unfinished` before the run and replaces it at the end. A run that throws ends as `failed`. A run that dies keeps `unfinished` until the next run of the same Event.
+- **A started job wins.** After `job_started`, the end of the wake changes nothing. A refusal of a job stays when the short run then ends as usual.
+- **Early ends** have a reason too: `paused`, `budget`, `cost_limit`, `message_limit`, `daily_limit`, `quiet_hours`, `not_trusted`, `no_consent`, `too_late`, `failed`, and others.
+- **No row.** A Reminder, a check of a Trigger that does not fire, and a Quiet Look with no active goal write none.
+- **The Operator** reads the reasons of one Owner and one local day with `GET /operator/wake-reasons` or `pnpm control wake-reasons`. With no time zone, the day is the UTC day.
+- **The Owner** asks in the chat. `goal_plan` with op `list` gives `lastLooks`: the last three looks at each goal, with the time and the sentence of the reason. The model tells these facts.
+- **How long.** 30 days, as a Trace. The retention step of the Traces deletes them. A Forget of the goal, the Schedule, or the watch deletes its rows, and the deletion of the Owner deletes all.
+
 ## Known limits
 
+- The refusal `already_running` of a fire whose earlier job still runs stays the reason, also when the short run then did the work.
+- In the chat, the Owner gets the reasons of goals only. The reasons of Schedules and watches are for the Operator.
 - A one-time Scheduled Task or follow-up that was due in the pause never runs. The text of the pause says so.
 - A first look also takes what happened between the last check and the start of the pause.
 - A model call that the pause cut in a Goal Job is made again after the resume, so it costs twice.
@@ -55,5 +77,6 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 
 ## Why
 
+- Silence that is correct and silence that is a fault look the same from outside. The reason makes the difference visible with no text of the Owner.
 - One check and one declaration for each kind of run, so that a later kind of run cannot miss the pause.
 - Code compares times and keeps no list of missed runs, so an undo and a restart give the same result as a resume.

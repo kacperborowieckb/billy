@@ -52,6 +52,7 @@ import { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { TraceRetention } from "../tracing/trace-retention.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { Triggers } from "../trigger/triggers.ts";
+import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import { StoredFormLimits } from "./conversation-stubs.ts";
@@ -188,6 +189,7 @@ export const personalAgentLayer = (
     GoalPlans.layer(ownerId).pipe(Layer.provide(journal)),
     GoalHelps.layer,
     QuietLooks.layer,
+    WakeReasons.layer,
     ProfileQuestions.layer.pipe(Layer.provide([journal, profile])),
     OwnerCostLimits.layer,
     UsageLedger.layer(ownerId),

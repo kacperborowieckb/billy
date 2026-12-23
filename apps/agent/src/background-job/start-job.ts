@@ -7,6 +7,11 @@ import { scheduledTaskCostSpentTodayUsd } from "../personal-agent/scheduled-task
 import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import type { StoredTrigger } from "../trigger/triggers.ts";
+import type {
+  WakeReason,
+  WakeSubject,
+} from "../wake-reason/wake-reason-values.ts";
+import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { ownWordsOf } from "./job-start.ts";
 import type { JobStartParts } from "./job-start.ts";
@@ -81,6 +86,35 @@ const placeOf = (subject: JobSubject, behavior: BehaviorConfig) => {
   };
 };
 
+const wakeSubjectOf = (
+  subject: JobSubject,
+  startEventId: string
+): WakeSubject => {
+  switch (subject.origin) {
+    case "owner_message": {
+      return { kind: "chat", id: startEventId };
+    }
+    case "schedule": {
+      return { kind: "schedule", id: subject.schedule.scheduleId };
+    }
+    case "trigger": {
+      return { kind: "trigger", id: subject.trigger.triggerId };
+    }
+    default: {
+      return subject satisfies never;
+    }
+  }
+};
+
+export const wakeReasonOfRefusal = {
+  no_consent: "no_consent",
+  paused: "paused",
+  budget_spent: "budget",
+  already_running: "already_running",
+  no_free_place: "no_free_place",
+  not_started: "job_not_started",
+} satisfies Record<JobRefusal, WakeReason>;
+
 export const isScheduledTaskBudgetSpent = (behavior: BehaviorConfig) =>
   scheduledTaskCostSpentTodayUsd(behavior).pipe(
     Effect.map(
@@ -93,8 +127,8 @@ const logUnexpected = (failure: { readonly _tag: string }) =>
     ? Effect.void
     : Effect.logError("A Background Job was not started", failure);
 
-export const startJob = Effect.fnUntraced(
-  function* startJob(
+const startJobOfSubject = Effect.fnUntraced(
+  function* startJobOfSubject(
     { subject, startEventId, askedInEventId, data, trust }: JobRequest,
     behavior: BehaviorConfig
   ) {
@@ -132,3 +166,23 @@ export const startJob = Effect.fnUntraced(
       : new JobRefused({ reason: "not_started" })
   )
 );
+
+export const startJob = Effect.fnUntraced(function* startJob(
+  request: JobRequest,
+  behavior: BehaviorConfig
+) {
+  const reasons = yield* WakeReasons;
+  const { subject, startEventId } = request;
+  const record = (reason: WakeReason) =>
+    reasons
+      .recordJobStart(
+        startEventId,
+        wakeSubjectOf(subject, startEventId),
+        reason
+      )
+      .pipe(Effect.orDie);
+  return yield* startJobOfSubject(request, behavior).pipe(
+    Effect.tapError(({ reason }) => record(wakeReasonOfRefusal[reason])),
+    Effect.tap(record("job_started"))
+  );
+});

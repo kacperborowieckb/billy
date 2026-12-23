@@ -14,6 +14,17 @@ const isIsoTime = (text: string) => {
   return date !== undefined && existsInTheCalendar(date);
 };
 
+const calendarDayPattern = /^\d{4}-\d{2}-\d{2}$/u;
+
+export const CalendarDaySchema = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (text: string) =>
+        calendarDayPattern.test(text) && existsInTheCalendar(text)
+    )
+  )
+);
+
 export const IsoTimeSchema = Schema.String.pipe(
   Schema.check(Schema.makeFilter(isIsoTime)),
   Schema.decodeTo(Schema.DateTimeUtcFromString)

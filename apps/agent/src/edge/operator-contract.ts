@@ -2,6 +2,8 @@ import { DeviceIdSchema, PairingCodeSchema } from "@repo/contracts/pairing";
 import { Schema } from "effect";
 
 import { callClasses } from "../approval/call-class.ts";
+import { jobOrigins } from "../background-job/background-job-values.ts";
+import { JobParentSchema } from "../background-job/job-parent.ts";
 import { scriptFailureKinds } from "../code-mode/script-failure.ts";
 import {
   costLimitWindows,
@@ -20,7 +22,7 @@ import {
 import { queryMissKinds } from "../routine/query-miss-kinds.ts";
 import { newestTracesLimit } from "../tracing/newest-traces-limit.ts";
 import { TracedValueSourcesSchema } from "../tracing/value-source-schema.ts";
-import { IsoTimeSchema } from "./iso-time.ts";
+import { CalendarDaySchema, IsoTimeSchema } from "./iso-time.ts";
 
 export const AddOwnerRequestSchema = Schema.Struct({
   telegramUserId: Schema.optionalKey(
@@ -177,6 +179,11 @@ export const GoalsReportRequestSchema = Schema.Struct({
   release: IsoTimeSchema,
 });
 
+export const WakeReasonsRequestSchema = Schema.Struct({
+  ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
+  day: CalendarDaySchema,
+});
+
 export const ReadTraceRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
   trace: Schema.NumberFromString.pipe(
@@ -230,6 +237,9 @@ export const TraceSkeletonSchema = Schema.Struct({
   eventId: Schema.String,
   task: Schema.String,
   result: Schema.String,
+  jobId: Schema.optionalKey(Schema.String),
+  jobStart: Schema.optionalKey(Schema.Literals(jobOrigins)),
+  parent: Schema.optionalKey(JobParentSchema),
   modelId: Schema.optionalKey(Schema.String),
   replied: Schema.optionalKey(Schema.Boolean),
   outcome: Schema.optionalKey(Schema.NullOr(Schema.String)),

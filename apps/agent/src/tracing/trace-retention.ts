@@ -6,6 +6,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { conversationMessages } from "../personal-agent/conversation-schema.ts";
 import { turnTraces } from "../personal-agent/storage-schema.ts";
 import { earlierOf } from "../schedule/outcome-alarm-queries.ts";
+import { wakeReasonRows } from "../wake-reason/wake-reason-schema.ts";
 import type { TraceRetentionDays } from "./trace-retention-days.ts";
 import {
   traceRequestParts,
@@ -75,6 +76,9 @@ const deleteExpired = Effect.fnUntraced(function* deleteExpired(
     DateTime.subtract(now, { days: retentionDays })
   );
   yield* database.delete(turnTraces).where(lte(turnTraces.recordedAt, cutoff));
+  yield* database
+    .delete(wakeReasonRows)
+    .where(lte(wakeReasonRows.wokeAt, cutoff));
   yield* database
     .delete(conversationMessages)
     .where(
@@ -152,7 +156,13 @@ const oldestExpiringAt = Effect.fnUntraced(function* oldestExpiringAt(
   const [row] = yield* database
     .select({ compactedAt: min(conversationMessages.compactedAt) })
     .from(conversationMessages);
-  return earlierOf(instantOf(trace?.recordedAt), instantOf(row?.compactedAt));
+  const [wake] = yield* database
+    .select({ wokeAt: min(wakeReasonRows.wokeAt) })
+    .from(wakeReasonRows);
+  return earlierOf(
+    earlierOf(instantOf(trace?.recordedAt), instantOf(row?.compactedAt)),
+    instantOf(wake?.wokeAt)
+  );
 });
 
 export const traceRetentionAlarmAt = Effect.fnUntraced(

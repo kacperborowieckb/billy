@@ -139,5 +139,6 @@ export const skipProactiveRunAtCostLimit = Effect.fnUntraced(
     });
     yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
     yield* inbox.markDone([event]);
+    return "cost_limit" as const;
   }
 );

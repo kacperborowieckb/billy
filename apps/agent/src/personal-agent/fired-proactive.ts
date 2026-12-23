@@ -61,6 +61,7 @@ import type { TurnFailure } from "./turn-failure.ts";
 import type { TurnPreparation } from "./turn-preparation.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
 import type { SideSession } from "./turn-session.ts";
+import { wakeReasonOfTurn } from "./wake-reason-of-run.ts";
 
 const uniqueNotes = <Item extends { readonly noteId: string }>(
   items: readonly Item[]
@@ -382,5 +383,6 @@ export const runProactiveMessage = Effect.fnUntraced(
         return result satisfies never;
       }
     }
+    return wakeReasonOfTurn(result);
   }
 );

@@ -26,6 +26,7 @@ import type { Schedules } from "../schedule/schedules.ts";
 import type { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { StyleLearning } from "../style-writer/style-learning.ts";
 import type { Triggers } from "../trigger/triggers.ts";
+import type { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
 import type { Inbox } from "./inbox.ts";
 import type { ScriptRunServices } from "./run-script-tool-of.ts";
@@ -37,6 +38,7 @@ export interface OwnerMessageToolServices
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
   readonly goalHelps: GoalHelps["Service"];
+  readonly wakeReasons: WakeReasons["Service"];
   readonly grants: Grants["Service"];
   readonly outbox: Outbox["Service"];
   readonly forgetPlans: ForgetPlans["Service"];

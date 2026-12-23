@@ -77,7 +77,7 @@ A Quiet Look is a silent run in which Billy asks: what is new, and can I do some
 - **The calls.** All use the Model Task `quiet_look`. The first call picks at most one goal and the news that help it. The second names the topic of a goal that has no Web Search rule. The third does the work. A fourth call runs only when the Owner got earlier help with outside text for the goal, and says if the new help repeats it. An answer that code cannot read ends the look as `failed`, sends nothing, and leaves the news for the next look. Only the topic call differs: then the look goes on with no Web Search.
 - **Tools.** Only the work call has tools, and they only read: `search_notes`, `list_linked_notes`, `list_open_loops`, the read tools of the Connections, `run_script`, and `search_web` and `read_page` when the plan permits them. Code refuses each call whose call class is not `Read`, with no Approval card. Calendar text and Connection text make the run `untrusted`, so it changes no plan and gets no Web Search. When the look starts with such text, the web tools are not in its set. A look about a calendar event can still search another Connection, for example the mail ([Own accounts together](mcp-connections.md#own-accounts-together)). The text of earlier help with outside text is not in the work call, so it does not take the Web Search and the plan updates from later looks. One case differs: the look after a Yes gets the text of that question, because it must go on with it.
 - **Plan updates.** The work call can give a new `nextStep` and `billyCan`. Code writes them as the change `noted`, with no Receipt line.
-- **Records.** A look writes its result, its Usage, and its help. It has no Turn Trace.
+- **Records.** A look writes its result, its Usage, its help, and [one reason](own-work.md#one-reason-for-each-wake) for each active goal. It has no Turn Trace.
 
 ### Goal Help
 
@@ -188,6 +188,7 @@ Self-started help is the help of a Goal Job. It has one of three kinds: `researc
 - **Nothing is stored.** Code computes the lesson from the labels and from the rules of the Owner each time.
 - **The words of the Owner win.** `goal_plan` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt line and an Undo.
 - **A stop of `research` by the Owner** also ends the Web Search of the looks for the goal, and drops a question about it that still waits for a Brief. A learned stop does neither.
+- **The Owner asks why.** `goal_plan` with op `list` gives `lastLooks`: the last three looks at the goal, each with its time and [reason](own-work.md#one-reason-for-each-wake). The model tells these facts and guesses no other reason.
 - **The Owner asks.** `goal_plan` with op `list` gives `learned`: each lesson by goal and kind with its reason, for example "The Owner did not want 3 results of this kind in a row".
 - **Page text is never a lesson.** The label call sees one piece, inside the Untrusted Content marker, and can change only its label.
 

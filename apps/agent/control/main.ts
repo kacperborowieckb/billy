@@ -59,6 +59,7 @@ import {
   renderNewestTraces,
   renderTrace,
 } from "./trace.ts";
+import { wakeReasons } from "./wake-reasons-command.ts";
 import { wranglerConfigPath } from "./workspace.ts";
 
 const doctor = Command.make("doctor", {}, () =>
@@ -378,6 +379,7 @@ const control = Command.make("control").pipe(
     queryMisses,
     goalsReport,
     goalsReportSeed,
+    wakeReasons,
     costLimit,
     trace,
     request,

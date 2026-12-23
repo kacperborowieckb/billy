@@ -39,6 +39,7 @@ import { selfStartedBudgetToday } from "./self-started-budget.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 import { proactiveTraceOf } from "./turn-record.ts";
 import type { SideSession } from "./turn-session.ts";
+import { wakeReasonOfTurn } from "./wake-reason-of-run.ts";
 
 interface CoachingRun {
   readonly ownerId: OwnerId;
@@ -56,6 +57,7 @@ const endWithoutSend = Effect.fnUntraced(function* endWithoutSend(
   const inbox = yield* Inbox;
   yield* schedules.complete(event.scheduleId, event.dueAt, event.eventId);
   yield* inbox.markDone([event]);
+  return "nothing_due" as const;
 });
 
 const coachingDrafts = (
@@ -166,6 +168,7 @@ const writeCoachingMessage = Effect.fnUntraced(function* writeCoachingMessage(
       return result satisfies never;
     }
   }
+  return wakeReasonOfTurn(result);
 });
 
 export const runCoaching = Effect.fnUntraced(function* runCoaching(

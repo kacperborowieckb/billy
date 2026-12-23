@@ -30,6 +30,10 @@ The current rules and what is built are in [Own work](../areas/own-work.md).
 
 - Each wake that could start work writes one reason from a closed list for each subject, for example `job_started`, `nothing_new`, `budget`, or `paused`. It holds no text of the Owner.
 - The Operator reads the reasons by Owner and day. The Owner can ask why Billy worked on a goal or not.
+- A **subject** is a Goal Plan, a Schedule, a Trigger, or, for a job of the chat, the Event of the Owner message. A Quiet Look has one reason for each active goal (chosen in this record).
+- The row is written at the start of the wake as `unfinished`, and the end of the run replaces it. So a run that dies still has a row (chosen in this record).
+- A wake is a run that Billy starts, and each start of a job. A check of a Trigger that fires for nothing, and a Reminder, write no reason: the first would fill the list each few minutes, and the second is the plain text of the Owner (chosen in this record).
+- The reasons are kept as long as the Traces, 30 days, and the same step deletes them (chosen in this record).
 
 ## Why
 
@@ -44,6 +48,7 @@ The current rules and what is built are in [Own work](../areas/own-work.md).
 - **A long Quiet Hours or a send Budget of 0.** They hold messages. The model calls and the outside calls go on.
 - **A resume that makes up for the missed runs.** It costs money at once, and most of the results are old.
 - **A new Inbox kind for a command.** It needs a rebuild of the largest table for one text. The command is a done Owner message, and code answers it at once (chosen in this record).
+- **A reason only on silence.** Then no row could mean "it worked" or "code forgot it".
 - **A full Trace in place of a reason.** A Trace holds content, and a silent wake has none.
 
 ## When to look at this again

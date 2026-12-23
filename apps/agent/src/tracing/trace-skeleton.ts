@@ -252,6 +252,11 @@ const toolCallSkeletonOf =
     };
   };
 
+const jobStartFieldsOf = (trace: TurnTrace) =>
+  trace.task === "job_turn" && trace.jobStart !== undefined
+    ? { jobId: trace.jobId, jobStart: trace.jobStart, parent: trace.parent }
+    : {};
+
 const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {
   if (
     !("steps" in trace) ||
@@ -292,6 +297,7 @@ export const traceSkeletonOf = (
   eventId: trace.eventId,
   task: trace.task,
   result: trace.result,
+  ...jobStartFieldsOf(trace),
   ...modelFieldsOf(trace, context),
 });
 

@@ -24,6 +24,8 @@ import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { runStoredScriptOfSchedule } from "../stored-script/stored-script-start.ts";
+import { recordWake } from "../wake-reason/record-wake.ts";
+import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
@@ -32,12 +34,16 @@ import { deliverCheckIn } from "./fired-check-in.ts";
 import { runCoaching } from "./fired-coaching.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
 import { holdProactiveMessage } from "./fired-hold.ts";
-import { completeMergedSchedules } from "./fired-merge.ts";
+import { completeMergedSchedules, mergedScheduleIdsOf } from "./fired-merge.ts";
 import {
   recordProactiveMessageSent,
   runProactiveMessage,
 } from "./fired-proactive.ts";
-import { deliverMessageAfterLook, runQuietLook } from "./fired-quiet-look.ts";
+import {
+  deliverMessageAfterLook,
+  recordPausedLook,
+  runQuietLook,
+} from "./fired-quiet-look.ts";
 import { deliverReminder, recoverReminderOutcome } from "./fired-reminder.ts";
 import { resumeSkippedScheduledTask } from "./fired-scheduled-task-skip.ts";
 import {
@@ -56,6 +62,7 @@ import { TurnProgress } from "./turn-progress.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { sideSession } from "./turn-session.ts";
 import type { TurnSession } from "./turn-session.ts";
+import { wakeReasonOfSettledRun } from "./wake-reason-of-run.ts";
 import { writeBackMarkerOf } from "./write-back.ts";
 
 const hasEndedSending = (state: DeliveryState) =>
@@ -202,9 +209,9 @@ const handleFiredNightReview = Effect.fnUntraced(
     const inbox = yield* Inbox;
     if (!isStillDue(schedule, fired.event)) {
       yield* inbox.markDone([fired.event]);
-      return;
+      return "subject_changed" as const;
     }
-    yield* runNightReview({ ...fired, schedule });
+    return yield* runNightReview({ ...fired, schedule });
   }
 );
 
@@ -247,11 +254,11 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
     trustLevel: "owner",
   });
   if (outcome === "settled") {
-    return;
+    return yield* wakeReasonOfSettledRun(event.eventId);
   }
   if (Option.isNone(schedule) || !isStillDue(schedule.value, event)) {
     yield* inbox.markDone([event]);
-    return;
+    return "subject_changed" as const;
   }
   const { action } = schedule.value;
   if (action._tag === "CheckIn") {
@@ -305,7 +312,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
   }
   switch (action._tag) {
     case "SendText": {
-      return yield* deliverReminder({
+      yield* deliverReminder({
         ownerId,
         behavior,
         event,
@@ -313,6 +320,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
         action,
         session,
       });
+      return "work_done" as const;
     }
     case "RunPrompt": {
       if (schedule.value.setBy === "agent") {
@@ -342,12 +350,48 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
     }
     case "NightReview":
     case "QuietLook": {
-      return;
+      return "subject_changed" as const;
     }
     default: {
       return action satisfies never;
     }
   }
+});
+
+const scheduleSubjectsOf = ({ eventId, scheduleId }: ScheduleFiredEvent) =>
+  mergedScheduleIdsOf(eventId).pipe(
+    Effect.map((mergedIds) =>
+      [scheduleId, ...mergedIds].map(
+        (id) => ({ kind: "schedule", id }) as const
+      )
+    )
+  );
+
+const handleOwnWork = Effect.fnUntraced(function* handleOwnWork(
+  fired: FiredSchedule,
+  schedule: Schedule
+) {
+  const { event } = fired;
+  const stillDue = isStillDue(schedule, event);
+  const mayRun =
+    (yield* holdFiredSchedule(event, schedule, stillDue)) === "Runs";
+  if (isQuietLook(schedule)) {
+    if (mayRun) {
+      yield* handleFiredQuietLook(fired, schedule);
+    } else if (stillDue) {
+      yield* recordPausedLook(event.eventId);
+    }
+    return;
+  }
+  const run = isNightReview(schedule)
+    ? handleFiredNightReview(fired, schedule)
+    : handleFiredMessage(fired, Option.some(schedule));
+  yield* (mayRun ? run : Effect.succeed<WakeReason>("paused")).pipe(
+    recordWake({
+      eventId: event.eventId,
+      subjects: scheduleSubjectsOf(event),
+    })
+  );
 });
 
 export const handleFiredSchedule = Effect.fnUntraced(
@@ -356,26 +400,16 @@ export const handleFiredSchedule = Effect.fnUntraced(
     behavior: BehaviorConfig,
     event: ScheduleFiredEvent
   ) {
-    const schedules = yield* Schedules;
-    const schedule = yield* schedules.byId(event.scheduleId);
+    const schedule = yield* (yield* Schedules).byId(event.scheduleId);
     const fired = { ownerId, behavior, event };
-    if (Option.isSome(schedule)) {
-      const hold = yield* holdFiredSchedule(
-        event,
-        schedule.value,
-        isStillDue(schedule.value, event)
-      );
-      if (hold !== "Runs") {
-        return;
-      }
+    if (
+      Option.isSome(schedule) &&
+      factsOfSchedule(schedule.value).startedBy === "billy"
+    ) {
+      yield* handleOwnWork(fired, schedule.value);
+      return;
     }
-    if (Option.exists(schedule, isNightReview)) {
-      yield* handleFiredNightReview(fired, Option.getOrThrow(schedule));
-    } else if (Option.exists(schedule, isQuietLook)) {
-      yield* handleFiredQuietLook(fired, Option.getOrThrow(schedule));
-    } else {
-      yield* handleFiredMessage(fired, schedule);
-    }
+    yield* handleFiredMessage(fired, schedule);
   },
   inPrimaryChannel
 );

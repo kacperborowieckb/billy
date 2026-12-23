@@ -14,6 +14,7 @@ import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { triggerAlertText } from "../trigger/trigger-text.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
+import { recordWake } from "../wake-reason/record-wake.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { fail, recordFailure, send, sendFailureNotice } from "./delivery.ts";
 import {
@@ -37,6 +38,10 @@ import { triggerTraceOf } from "./turn-record.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
 import { sideSession } from "./turn-session.ts";
 import type { SideSession } from "./turn-session.ts";
+import {
+  wakeReasonOfSettledRun,
+  wakeReasonOfTurn,
+} from "./wake-reason-of-run.ts";
 
 const goalInputOf = ({ goal }: Pick<StoredTrigger, "goal">) => ({
   role: "user" as const,
@@ -78,7 +83,7 @@ const sendAlertWithoutModel = Effect.fnUntraced(
     const delivery = yield* send(event, text);
     if (delivery._tag === "Failed") {
       yield* fail(event, "trigger", sendFailureOf(delivery));
-      return;
+      return "failed" as const;
     }
     yield* session.commit({
       eventId: event.eventId,
@@ -89,6 +94,7 @@ const sendAlertWithoutModel = Effect.fnUntraced(
       ownTrustLevel: fire.trustLevel,
     });
     yield* inbox.markDone([event]);
+    return "cost_limit" as const;
   }
 );
 
@@ -164,6 +170,95 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
       return result satisfies never;
     }
   }
+  return wakeReasonOfTurn(result);
+});
+
+interface FiredTrigger {
+  readonly ownerId: OwnerId;
+  readonly behavior: BehaviorConfig;
+  readonly event: TriggerFiredEvent;
+  readonly trigger: StoredTrigger;
+  readonly fire: StoredFire;
+}
+
+const runFiredTrigger = Effect.fnUntraced(function* runFiredTrigger({
+  ownerId,
+  behavior,
+  event,
+  trigger,
+  fire,
+}: FiredTrigger) {
+  const inbox = yield* Inbox;
+  const triggers = yield* Triggers;
+  const progress = yield* TurnProgress;
+  if (trigger.state === "stopped") {
+    yield* inbox.markDone([event]);
+    return "subject_changed" as const;
+  }
+  if ((yield* holdFiredTrigger(event)) !== "Runs") {
+    return "paused" as const;
+  }
+  const session = sideSession({
+    toolsFor: sideSessionToolsOf(behavior, runFacts.trigger),
+    marker: yield* progress.keepWriteBackMarker(
+      event.eventId,
+      yield* markerOf(behavior, fire.firedAt)
+    ),
+    promptTrustLevel: fire.trustLevel,
+  });
+  const { fireAction } = trigger;
+  if (fireAction !== undefined) {
+    return yield* runStoredScriptOfFire(
+      { ownerId, behavior, event, session },
+      {
+        trigger,
+        fire,
+        storedScriptId: fireAction.storedScriptId,
+      }
+    );
+  }
+  const run = {
+    ownerId,
+    behavior,
+    event,
+    trigger,
+    fire,
+    session,
+  };
+  const outcome = yield* settleFromJournal(event, {
+    turnKind: "trigger",
+    resumeUnsent: () => Effect.succeed("unanswered" as const),
+    failureNoticeText: () =>
+      Effect.succeed<string | undefined>(triggerAlertText(trigger)),
+    session,
+    trustLevel: fire.trustLevel,
+    inputs: [goalInputOf(trigger)],
+  });
+  if (outcome === "settled") {
+    return yield* wakeReasonOfSettledRun(event.eventId);
+  }
+  if (yield* endsWithStartedJob(event)) {
+    yield* inbox.markDone([event]);
+    return "job_started" as const;
+  }
+  if ((yield* progress.usedStepCount(event.eventId)) === 0) {
+    const quietUntil = yield* quietHoursEnd(behavior);
+    if (Option.isSome(quietUntil)) {
+      yield* triggers.holdFire(event.fireId, quietUntil.value);
+      return "quiet_hours" as const;
+    }
+    const reached = yield* reachedCostLimit(behavior);
+    if (reached !== undefined) {
+      yield* recordCostLimitReached({
+        ownerId,
+        eventId: event.eventId,
+        status: reached,
+        turnKind: "trigger",
+      });
+      return yield* sendAlertWithoutModel(run);
+    }
+  }
+  return yield* runTriggerTurn(run);
 });
 
 export const handleFiredTrigger = Effect.fnUntraced(
@@ -172,86 +267,29 @@ export const handleFiredTrigger = Effect.fnUntraced(
     behavior: BehaviorConfig,
     event: TriggerFiredEvent
   ) {
-    const inbox = yield* Inbox;
     const triggers = yield* Triggers;
-    const progress = yield* TurnProgress;
     const fire = yield* triggers.fireById(event.fireId);
     const trigger = Option.isNone(fire)
       ? Option.none<StoredTrigger>()
       : yield* triggers.byVersion(fire.value.triggerId, fire.value.version);
-    if (
-      Option.isNone(fire) ||
-      Option.isNone(trigger) ||
-      trigger.value.state === "stopped"
-    ) {
-      yield* inbox.markDone([event]);
+    if (Option.isNone(fire) || Option.isNone(trigger)) {
+      yield* (yield* Inbox).markDone([event]);
       return;
     }
-    if ((yield* holdFiredTrigger(event)) !== "Runs") {
-      return;
-    }
-    const session = sideSession({
-      toolsFor: sideSessionToolsOf(behavior, runFacts.trigger),
-      marker: yield* progress.keepWriteBackMarker(
-        event.eventId,
-        yield* markerOf(behavior, fire.value.firedAt)
-      ),
-      promptTrustLevel: fire.value.trustLevel,
-    });
-    const { fireAction } = trigger.value;
-    if (fireAction !== undefined) {
-      return yield* runStoredScriptOfFire(
-        { ownerId, behavior, event, session },
-        {
-          trigger: trigger.value,
-          fire: fire.value,
-          storedScriptId: fireAction.storedScriptId,
-        }
-      );
-    }
-    const run = {
+    yield* runFiredTrigger({
       ownerId,
       behavior,
       event,
       trigger: trigger.value,
       fire: fire.value,
-      session,
-    };
-    const outcome = yield* settleFromJournal(event, {
-      turnKind: "trigger",
-      resumeUnsent: () => Effect.succeed("unanswered" as const),
-      failureNoticeText: () =>
-        Effect.succeed<string | undefined>(triggerAlertText(trigger.value)),
-      session,
-      trustLevel: fire.value.trustLevel,
-      inputs: [goalInputOf(trigger.value)],
-    });
-    if (outcome === "settled") {
-      return;
-    }
-    if (yield* endsWithStartedJob(event)) {
-      yield* inbox.markDone([event]);
-      return;
-    }
-    if ((yield* progress.usedStepCount(event.eventId)) === 0) {
-      const quietUntil = yield* quietHoursEnd(behavior);
-      if (Option.isSome(quietUntil)) {
-        yield* triggers.holdFire(event.fireId, quietUntil.value);
-        return;
-      }
-      const reached = yield* reachedCostLimit(behavior);
-      if (reached !== undefined) {
-        yield* recordCostLimitReached({
-          ownerId,
-          eventId: event.eventId,
-          status: reached,
-          turnKind: "trigger",
-        });
-        yield* sendAlertWithoutModel(run);
-        return;
-      }
-    }
-    yield* runTriggerTurn(run);
+    }).pipe(
+      recordWake({
+        eventId: event.eventId,
+        subjects: Effect.succeed([
+          { kind: "trigger", id: fire.value.triggerId },
+        ]),
+      })
+    );
   },
   inPrimaryChannel
 );

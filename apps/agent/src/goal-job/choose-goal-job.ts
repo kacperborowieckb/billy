@@ -94,6 +94,18 @@ const trustedNewsOf = (
     (entry) => entry.goalPlanId === goalPlanId && entry.trustLevel === "owner"
   );
 
+export const isKeptFromJobsByTrust = (
+  plan: GoalPlan,
+  sources: LookSources,
+  news: readonly LookNews[]
+) =>
+  plan.notesTrustLevel === "untrusted" &&
+  mayBeWorkedOn(
+    { ...plan, notesTrustLevel: "owner" },
+    trustedNewsOf(news, plan)
+  ) &&
+  openJobKindsOf(plan, sources).length > 0;
+
 const planTextOf = ({ goal, why, doneWhen, nextStep, billyCan }: GoalPlan) =>
   [goal, why, doneWhen, nextStep, billyCan].join("\n");
 
