@@ -1,7 +1,5 @@
 import { handOverRule } from "../background-job/hand-over-rule.ts";
-import { markUntrustedFileText } from "../file/file-text.ts";
-import { markUntrustedContent } from "../notes/note.ts";
-import { matchValuesText } from "../trigger/trigger-text.ts";
+import { matchTextOf } from "../trigger/fire-data.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
 import { runBlockEndLabel, runBlockLabel } from "./context-labels.ts";
 import { sideSessionProposalInstructions } from "./proposal-instructions.ts";
@@ -15,25 +13,6 @@ export const triggerInstructions = [
   sideSessionProposalInstructions,
   "Your answer goes to the Owner as one short message. Do not ask a question that needs a reply to finish the work.",
 ].join(" ");
-
-const markedForFire = (
-  text: string,
-  { trustLevel, readUntrustedFileText }: StoredFire
-) => {
-  if (readUntrustedFileText) {
-    return markUntrustedFileText(text);
-  }
-  return trustLevel === "untrusted" ? markUntrustedContent(text) : text;
-};
-
-export const matchTextOf = (
-  { label }: Pick<StoredTrigger, "label">,
-  fire: StoredFire
-) =>
-  markedForFire(
-    `Watch: ${label}\nMatch: ${matchValuesText(fire.matchValues)}`,
-    fire
-  );
 
 export const triggerSection = (
   trigger: Pick<StoredTrigger, "label">,

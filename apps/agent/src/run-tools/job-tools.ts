@@ -17,6 +17,10 @@ import {
 } from "../background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
+import {
+  waitUntilTool,
+  waitUntilToolName,
+} from "../background-job/wait-until-tool.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
 import {
@@ -140,6 +144,12 @@ export const stepTools: readonly ToolDeclaration[] = [
     name: keepWorkingToolName,
     facts: { reads: [], changes: [], steps: "Background Job" },
     make: ({ services }) => keepWorkingTool(services.behavior),
+  },
+  {
+    name: waitUntilToolName,
+    facts: { reads: [], changes: [], steps: "Background Job" },
+    make: ({ services }) =>
+      waitUntilTool({ ...services, ownerTimeZone: ownerTimeZoneOf(services) }),
   },
   {
     name: finishJobToolName,

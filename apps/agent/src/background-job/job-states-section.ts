@@ -23,7 +23,16 @@ export const noJobRunsLine =
 
 type TimeText = (isoTime: string) => string;
 
-const waitTextOf = ({ waitsForOwner, asksToKeepGoing }: RunningJob) => {
+const waitTextOf = (
+  { waitsForOwner, asksToKeepGoing, openWait }: RunningJob,
+  timeText: TimeText
+) => {
+  if (openWait !== undefined) {
+    const until = timeText(openWait.until);
+    return openWait.triggerId === undefined
+      ? ` It rests until ${until} and then goes on.`
+      : ` It rests until a watch finds a match, at the latest ${until}.`;
+  }
   if (asksToKeepGoing) {
     return " It stopped at a limit and waits for a tap of the Owner on Keep going.";
   }
@@ -31,7 +40,7 @@ const waitTextOf = ({ waitsForOwner, asksToKeepGoing }: RunningJob) => {
 };
 
 const runningLineOf = (job: RunningJob, timeText: TimeText) =>
-  `- ${job.jobId}: runs since ${timeText(job.startedAt)}, steps done: ${job.stepsDone}.${waitTextOf(job)}`;
+  `- ${job.jobId}: runs since ${timeText(job.startedAt)}, steps done: ${job.stepsDone}.${waitTextOf(job, timeText)}`;
 
 const endTextOf = ({ status, messageWaits }: EndedJob) => {
   if (status === "stopped") {

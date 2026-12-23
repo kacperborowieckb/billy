@@ -11,7 +11,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 | Outcome | Kind | When |
 | --- | --- | --- |
 | `unfinished` | `next` | The run has not ended, or it broke |
-| `earlier_job_still_ran` | `next`, then `done` or `failed` | The job of an earlier fire still ran. The short run answered this fire, and the outcome stays |
+| `earlier_job_still_ran` | `next`, then `done` or `failed` | The job of an earlier fire still ran, also in a [Wait](background-jobs.md#the-wait). The short run answered this fire, and the outcome stays |
 | `message_sent` | `done` | The short run sent a message |
 | `nothing_to_say` | `done` | The short run stayed silent |
 | `job_finished` | `done` | The job gave its result |

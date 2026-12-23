@@ -58,13 +58,13 @@ const TriggersInput = Schema.Struct({
 });
 
 const OfferWatchInput = Schema.Struct({
-  op: Schema.Literal("set_up"),
-  label: boundedText(maxTriggerLabelCharacters),
-  when: boundedText(maxTriggerWhenCharacters),
+  op: Schema.Literals(["set_up", "list"]),
+  label: Schema.optionalKey(boundedText(maxTriggerLabelCharacters)),
+  when: Schema.optionalKey(boundedText(maxTriggerWhenCharacters)),
   sources: Schema.optionalKey(TriggerSourcesSchema),
   read: Schema.optionalKey(ReadInputSchema),
   page: Schema.optionalKey(PageInputSchema),
-  script: boundedText(maxScriptCharacters),
+  script: Schema.optionalKey(boundedText(maxScriptCharacters)),
   endDay: Schema.optionalKey(PeriodSchema),
 });
 
@@ -95,6 +95,7 @@ export const everyOperation: WatchToolShape = {
 
 export const offerOnly: WatchToolShape = {
   description: `Offer the Owner a watch when this job found something that they want to be told about later. The Owner gets a card, and the watch starts only when they tap it. Offer it only when the goal of the job asks for it.
+- list: the watches of the Owner with watchId, state, and last day. A job can wait for a match of an active one.
 - set_up {label, when, script, exactly one of sources, read, or page, endDay?}. label: a short name. when: the end of the sentence "tell you when ...", in the Owner's language. endDay: the last day as YYYY-MM-DD; without it the watch ends after ${triggerDays} days.
 - sources: the Owner's records that the check reads: trackerIds, notes: true, fileExtracts: true.
 - read {connection, tool, arguments}: one tool of a connected service that only reads. Code sends exactly this call at each check. Call it once with ${callMcpToolToolName} first to learn the shape of its result.

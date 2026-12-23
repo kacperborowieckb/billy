@@ -15,6 +15,7 @@ import {
   sameOutputFor,
   withUserMessage,
 } from "../personal-agent/step-closing.ts";
+import type { JobRunner } from "./job-runner.ts";
 import type {
   JobTurnEnd,
   JobTurnFailure,
@@ -43,16 +44,30 @@ export type OwnerWait = "Waits" | "Answered" | "Ended";
 export interface JobPortRpc extends Disposable {
   readonly ownerWaitOf: (
     jobId: string,
-    stepNumber: number
+    stepNumber: number,
+    runnerId?: string
   ) => PromiseLike<OwnerWait>;
   readonly openJobTurn: (
     jobId: string,
-    stepNumber: number
+    stepNumber: number,
+    runnerId?: string
   ) => PromiseLike<RemoteJobTurnOpening>;
-  readonly keepGoingWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
-  readonly ownWorkWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
-  readonly placeWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
-  readonly failBackgroundJob: (jobId: string) => PromiseLike<unknown>;
+  readonly keepGoingWaitOf: (
+    jobId: string,
+    runnerId?: string
+  ) => PromiseLike<OwnerWait>;
+  readonly ownWorkWaitOf: (
+    jobId: string,
+    runnerId?: string
+  ) => PromiseLike<OwnerWait>;
+  readonly placeWaitOf: (
+    jobId: string,
+    runnerId?: string
+  ) => PromiseLike<OwnerWait>;
+  readonly failBackgroundJob: (
+    jobId: string,
+    runnerId?: string
+  ) => PromiseLike<unknown>;
 }
 
 export type JobStepResult =
@@ -213,13 +228,13 @@ const runModel = Effect.fnUntraced(function* runModel(
 export const runJobTurn = Effect.fnUntraced(function* runJobTurn(
   port: JobPortRpc,
   {
-    jobId,
+    runner,
     stepNumber,
-  }: { readonly jobId: string; readonly stepNumber: number },
+  }: { readonly runner: JobRunner; readonly stepNumber: number },
   models: JobTurnModels
 ) {
   const opening = yield* Effect.promise(() =>
-    Promise.resolve(port.openJobTurn(jobId, stepNumber))
+    Promise.resolve(port.openJobTurn(runner.jobId, stepNumber, runner.runnerId))
   );
   if (opening._tag !== "Run") {
     return opening satisfies JobStepResult;

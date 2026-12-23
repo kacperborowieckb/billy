@@ -380,6 +380,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
         "search_web",
         "set_schedule",
         "triggers",
+        "wait_until",
       ].toSorted()
     );
     expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual([

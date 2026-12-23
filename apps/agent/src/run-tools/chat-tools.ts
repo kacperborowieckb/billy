@@ -231,7 +231,7 @@ export const watchTools: readonly ToolDeclaration[] = [
   },
   {
     name: triggerToolName,
-    facts: { reads: [], changes: ["new watches"] },
+    facts: { reads: ["watches"], changes: ["new watches"] },
     make: (run) =>
       offerWatchTool(triggerToolServicesOf(run.services), {
         ownerWords: Option.some(jobWorkOf(run).scope.ownerWords),

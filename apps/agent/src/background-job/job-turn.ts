@@ -19,8 +19,6 @@ import type { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
-import { ModelUnavailable } from "../model-gateway/model-unavailable.ts";
-import { StepLimitReached } from "../model-gateway/step-limit-reached.ts";
 import { alwaysAskReview } from "../model-gateway/tool-approval.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
@@ -36,7 +34,7 @@ import {
   modelTraceOf,
   responseMessagesOf,
 } from "../personal-agent/turn-record.ts";
-import type { ModelOutcome } from "../personal-agent/turn-record.ts";
+import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
@@ -48,16 +46,13 @@ import { mergedRecordIds } from "../work-log/records-read.ts";
 import { WorkLog } from "../work-log/work-log.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
+import { stopsWithoutSubject } from "./end-due-waits.ts";
 import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
 import { pausedAtJobLimit } from "./job-limits.ts";
 import { queueJobTurnReceipt } from "./job-receipt.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
-import {
-  committedEnd,
-  endingOfReply,
-  noEndingToolReason,
-} from "./job-turn-commit.ts";
+import { committedEnd, endingOfReply } from "./job-turn-commit.ts";
 import type { JobTurnEnding } from "./job-turn-commit.ts";
 import {
   ownerWordsOfJob,
@@ -67,6 +62,7 @@ import {
 } from "./job-turn-context.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
+import { failedRunReason, modelOutcomeOf } from "./job-turn-outcome.ts";
 import { JobTurnTarget } from "./job-turn-target.ts";
 import type {
   JobTurnEnd,
@@ -76,36 +72,8 @@ import type {
   JobTurnStart,
 } from "./job-turn-target.ts";
 import { workLogOfJobTurn } from "./job-turn-work-log.ts";
-
-const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {
-  if (run._tag === "Replied") {
-    return { _tag: "Replied", reply: run.reply };
-  }
-  const { failure } = run;
-  return {
-    _tag: "ModelFailed",
-    error:
-      failure.kind === "step_limit"
-        ? new StepLimitReached({
-            modelId: failure.modelId,
-            reasoningEffort: failure.reasoningEffort,
-            stepLimit: failure.stepLimit,
-            steps: failure.steps,
-          })
-        : new ModelUnavailable({
-            modelId: failure.modelId,
-            reasoningEffort: failure.reasoningEffort,
-            cause: failure.cause,
-            errorKind: failure.errorKind,
-            steps: failure.steps,
-          }),
-  };
-};
-
-const failedRunReason = (run: JobTurnRun) =>
-  run._tag === "Failed"
-    ? `The model of the step failed: ${run.failure.kind}`
-    : noEndingToolReason;
+import { waitLinesOf } from "./job-wait-context.ts";
+import { waitThatEndedBefore } from "./job-wait.ts";
 
 interface OpenJobTurn {
   readonly job: BackgroundJob;
@@ -114,11 +82,13 @@ interface OpenJobTurn {
   readonly behavior: BehaviorConfig;
   readonly system: string;
   readonly messages: readonly ModelMessage[];
+  readonly earlierSteps: readonly ModelMessage[];
   readonly tools: AgentTools;
   readonly trust: TurnTrust;
   readonly start: StartTrust;
   readonly closeStep: Effect.Effect<unknown>;
   readonly drafts: readonly DraftApproval[];
+  readonly steeringRead: number;
   readonly onMessageWaits: () => void;
   readonly hold: RunHold;
 }
@@ -134,7 +104,7 @@ const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
       request: {
         kind: "copy",
         system: redactor.redact(turn.system),
-        messages: turn.messages.map((message) =>
+        messages: [...turn.messages, ...turn.earlierSteps].map((message) =>
           redactor.redactMessage(tracedMessageOf(message))
         ),
       },
@@ -172,6 +142,9 @@ const isForgotten = (jobId: string) =>
     )
   );
 
+const isRunAgain = ({ _tag }: JobTurnEnd) =>
+  _tag === "Failed" || _tag === "OwnWorkPaused";
+
 const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   turn: OpenJobTurn,
   run: JobTurnRun
@@ -192,7 +165,7 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
     jobId: turn.job.jobId,
     eventId: turn.eventId,
     tools: turn.tools,
-    steps: responseMessagesOf(modelOutcomeOf(run)),
+    steps: [...turn.earlierSteps, ...responseMessagesOf(modelOutcomeOf(run))],
     trustLevel: turn.trust.current(),
     behavior: turn.behavior,
   });
@@ -203,7 +176,9 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
     ending._tag === "Failed" && (yield* turn.hold.isHeld)
       ? ({ _tag: "OwnWorkPaused" } satisfies JobTurnEnd)
       : yield* committedEnd(turn, ending);
-  yield* (yield* TurnProgress).forgetSettled([turn.eventId]);
+  if (!isRunAgain(end)) {
+    yield* (yield* TurnProgress).forgetSettled([turn.eventId]);
+  }
   return end;
 });
 
@@ -224,6 +199,10 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     return {
       _tag: waits ? "WaitsForOwner" : "Continued",
     } satisfies JobTurnOpening;
+  }
+  const endedWait = waitThatEndedBefore(job.wait, stepNumber);
+  if (endedWait !== undefined && (yield* stopsWithoutSubject(job))) {
+    return { _tag: "Ended" } satisfies JobTurnOpening;
   }
   const reached = yield* reachedCostLimit(behavior);
   if (reached !== undefined) {
@@ -251,13 +230,16 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     job: steeredJob,
     stepNumber,
     workLog: logOfTurn.section,
+    waitLines:
+      endedWait === undefined ? [] : yield* waitLinesOf(endedWait, behavior),
   });
   const messages = [ownerContext, jobContext];
   const trustSource = jobTurnTrustSourceOf(logOfTurn.trust, {
     ownerContext,
     jobContext,
   });
-  const trust = turnTrustGiven(trustSource, []);
+  const earlierSteps = yield* (yield* TurnProgress).completedFor(eventId);
+  const trust = turnTrustGiven(trustSource, earlierSteps);
   const ledger = yield* UsageLedger;
   const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
   const tools = toolsOfRun({
@@ -353,6 +335,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     | BackgroundJobs
     | McpConnections
     | Outbox
+    | OwnerPreferences
     | PendingApprovals
     | ProposalActionRuns
     | Redactor
@@ -366,11 +349,13 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     behavior,
     system: jobTurnSystemText,
     messages,
+    earlierSteps,
     tools,
     trust,
     start: turnStartGiven(trustSource),
     closeStep: host.endStep,
     drafts,
+    steeringRead: steeredJob.steering.length,
     onMessageWaits,
     hold,
   };
@@ -390,7 +375,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     request: {
       task: "background_job",
       system: jobTurnSystemText,
-      messages,
+      messages: [...messages, ...earlierSteps],
       stepLimit: behavior.jobTurnMaxToolSteps,
       deadlineAtMillis,
       textThatAsksForEnding,

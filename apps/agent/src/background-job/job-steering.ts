@@ -6,6 +6,7 @@ import {
   backgroundJobs,
   backgroundJobSteering,
 } from "./background-job-schema.ts";
+import { endOpenWait } from "./job-waits.ts";
 
 export interface JobSteering {
   readonly eventId: string;
@@ -47,6 +48,7 @@ export const jobSteeringStore = (database: EffectSQLiteDoDatabase) => {
             receivedAt: DateTime.formatIso(yield* DateTime.now),
           })
           .onConflictDoNothing();
+        yield* endOpenWait(database, jobId, "steering");
         return "Steered" satisfies JobSteeringOutcome;
       })
     );

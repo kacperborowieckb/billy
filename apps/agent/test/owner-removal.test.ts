@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { waitUntilToolName } from "../src/background-job/wait-until-tool.ts";
 import type {
   InviteList,
   RemovedFriend,
@@ -25,6 +26,7 @@ import { agentOf, rowsOf } from "./device-client.ts";
 import { newCode, openSocket, pair, socketRequest } from "./device-requests.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
+  fakeJobModel,
   holdJobModel,
   resetJobModel,
   scriptJobModel,
@@ -38,7 +40,7 @@ import {
   hubOf,
   ownerWhoWroteToTheAgent,
 } from "./mcp-oauth-flow.ts";
-import { seedNoteAndReminder } from "./owner-with-data.ts";
+import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
 import {
   addOwner,
   sendToEdge,
@@ -526,6 +528,45 @@ describe("The deletion after 30 days", () => {
       expect(sentTo(303_010)).toEqual(["Hello.", removedText]);
       await runDeletionAfterPeriod();
 
+      expect(await agentStorageOf(ownerId)).toEqual(
+        await agentStorageOf("an-agent-that-never-ran")
+      );
+    },
+    slowTest
+  );
+
+  it(
+    "ends the Wait of a job, and nothing goes on after it",
+    async () => {
+      const ownerId = await ownerInWarsaw(303_011);
+      const inviteId = await friendWho(ownerId);
+      scriptJobModel([
+        {
+          callTool: waitUntilToolName,
+          input: { notepad: "half", until: "2099-01-01T10:00" },
+        },
+        { callTool: finishJobToolName, input: { result: "Too late." } },
+      ]);
+      scriptModel([
+        { callTool: startBackgroundJobToolName, input: {} },
+        { say: "I am on it." },
+      ]);
+      await say(303_011, "Look for a flat");
+      const jobRows = () =>
+        rowsOf(
+          ownerId,
+          "SELECT status, wait IS NOT NULL AS waits FROM background_jobs"
+        );
+      await waitFor(async () =>
+        expect(await jobRows()).toEqual([{ status: "running", waits: 1 }])
+      );
+
+      await remove(inviteId);
+      expect(await jobRows()).toEqual([{ status: "stopped", waits: 1 }]);
+      await runDeletionAfterPeriod();
+
+      expect(fakeJobModel.doGenerateCalls).toHaveLength(1);
+      expect(sentTo(303_011)).toEqual(["I am on it.", removedText]);
       expect(await agentStorageOf(ownerId)).toEqual(
         await agentStorageOf("an-agent-that-never-ran")
       );

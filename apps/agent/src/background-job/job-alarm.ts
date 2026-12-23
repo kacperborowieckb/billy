@@ -8,6 +8,7 @@ import {
   backgroundJobs,
 } from "./background-job-schema.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
+import { jobWaitAlarmsAt } from "./job-waits.ts";
 
 export const jobRetryMinutes = 5;
 
@@ -56,6 +57,7 @@ export const backgroundJobAlarmAt = Effect.fnUntraced(
         )
       );
     return earliestOf([
+      ...(yield* jobWaitAlarmsAt(database)),
       ...waiting.map(({ sendAt }) => DateTime.make(sendAt)),
       ...undeleted.map(({ endedAt }) =>
         Option.fromNullishOr(endedAt).pipe(

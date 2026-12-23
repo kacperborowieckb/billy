@@ -35,6 +35,7 @@ const listedJobOf = ({
   stepsDone,
   waitsForOwner,
   waitsForPlace,
+  openWait,
 }: RunningJob) => ({
   jobId,
   startedBy: starterNames[origin],
@@ -43,6 +44,14 @@ const listedJobOf = ({
   stepsDone,
   waitsForOwnerTap: waitsForOwner,
   waitsForOtherJobs: waitsForPlace,
+  ...(openWait === undefined
+    ? {}
+    : {
+        waitsUntil: openWait.until,
+        ...(openWait.triggerId === undefined
+          ? {}
+          : { waitsForWatchId: openWait.triggerId }),
+      }),
 });
 
 export const listBackgroundJobsTool = ({
@@ -60,7 +69,7 @@ export const listBackgroundJobsTool = ({
         hint: "List what runs in the background.",
       },
       description:
-        "List the Background Jobs that still run, also when the Owner asks what you are doing now: the goal, what started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card or until another job ends. startedBy owner is a request in the chat. startedBy scheduled_task and watch are work that a Scheduled Task or a watch of the Owner started. A job with startedBy billy is research that you started with no request for that goal: say so. An empty list means that no job runs. A job of the Owner stops with the Stop button under the reply that started it. For each other job, code adds a Stop button under this reply.",
+        "List the Background Jobs that still run, also when the Owner asks what you are doing now: the goal, what started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card or until another job ends. waitsUntil says that the job rests until that time, and waitsForWatchId that a match of that watch wakes it before. startedBy owner is a request in the chat. startedBy scheduled_task and watch are work that a Scheduled Task or a watch of the Owner started. A job with startedBy billy is research that you started with no request for that goal: say so. An empty list means that no job runs. A job of the Owner stops with the Stop button under the reply that started it. For each other job, code adds a Stop button under this reply.",
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: jobsNotListedMessage,

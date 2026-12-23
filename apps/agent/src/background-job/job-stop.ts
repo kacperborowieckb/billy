@@ -1,12 +1,14 @@
 import { Effect, Option } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import {
   showWithdrawnCards,
   withdrawOpenCardsOf,
 } from "./job-cards-withdraw.ts";
+import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
 export type JobStop = "Stopped" | "NotRunning";
 
@@ -21,22 +23,25 @@ const stopInStore = (jobId: string, eventId: string) =>
           return Option.none();
         }
         yield* jobs.steering.deleteOfJob(jobId);
+        yield* (yield* TurnProgress).forgetSettled([
+          jobTurnEventIdOf(jobId, stopped.value.stepsDone + 1),
+        ]);
         const withdrawn = yield* withdrawOpenCardsOf(eventId, [stopped.value]);
         return Option.some({
-          workflowInstanceId: stopped.value.workflowInstanceId,
+          runnerId: stopped.value.runnerId,
           withdrawn,
         });
       })
     );
   });
 
-const wakeToEnd = (workflowInstanceId: string) =>
+const wakeToEnd = (runnerId: string) =>
   BackgroundJobs.pipe(
-    Effect.flatMap((jobs) => jobs.wakeInstance(workflowInstanceId)),
+    Effect.flatMap((jobs) => jobs.wakeInstance(runnerId)),
     Effect.catchTag("JobWorkflowFailed", (failure) =>
       Effect.logWarning(
         "The stopped job was not woken; its instance is deleted later",
-        { workflowInstanceId, cause: failure.cause }
+        { runnerId, cause: failure.cause }
       )
     )
   );
@@ -49,9 +54,11 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   if (Option.isNone(stopped)) {
     return "NotRunning" satisfies JobStop;
   }
-  const { workflowInstanceId, withdrawn } = stopped.value;
+  const { runnerId, withdrawn } = stopped.value;
   yield* showWithdrawnCards(withdrawn);
-  yield* wakeToEnd(workflowInstanceId);
+  if (runnerId !== undefined) {
+    yield* wakeToEnd(runnerId);
+  }
   yield* (yield* Schedules).rearmWithoutFailing;
   return "Stopped" satisfies JobStop;
 });

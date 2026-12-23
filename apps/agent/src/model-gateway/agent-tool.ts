@@ -1,6 +1,7 @@
 import { asSchema, jsonSchema } from "ai";
 import type { FlexibleSchema, JSONSchema7, JSONValue } from "ai";
 import { Effect, Result, Schema } from "effect";
+import type { Option } from "effect";
 
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
 import type { ApprovalRunOutcome } from "../approval/approval-answering.ts";
@@ -134,6 +135,9 @@ export interface AgentTool
     observers: RunObservers
   ) => Effect.Effect<unknown, ToolFailed>;
   readonly validateInput: ValidateInput;
+  readonly refusalOfInput?: (
+    input: unknown
+  ) => Effect.Effect<Option.Option<string>>;
   readonly endsModelLoop?: true;
 }
 
@@ -285,7 +289,10 @@ export const inputValidationOf =
 
 const unvalidatedInputIssue = "The input could not be read";
 
-const decodedInput = <Input>(schema: FlexibleSchema<Input>, input: unknown) =>
+export const decodedInput = <Input>(
+  schema: FlexibleSchema<Input>,
+  input: unknown
+) =>
   Effect.tryPromise({
     try: () => Promise.resolve(asSchema(schema).validate?.(input)),
     catch: () => new ToolFailed({ message: unvalidatedInputIssue }),

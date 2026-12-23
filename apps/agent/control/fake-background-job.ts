@@ -24,6 +24,9 @@ const setScheduleToolName = "set_schedule";
 const captureNoteToolName = "capture_note";
 const finishJobToolName = "finish_job";
 const keepWorkingToolName = "keep_working";
+const waitUntilToolName = "wait_until";
+const waitOverText = "The wait of this job is over";
+const notepadLabel = "Job notepad:";
 
 const fakeJobModes = [
   "remind",
@@ -33,6 +36,7 @@ const fakeJobModes = [
   "list",
   "note",
   "browse",
+  "wait",
 ] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
@@ -183,6 +187,21 @@ const noteJobTurnMessage = (text: string, results: readonly string[]) =>
     ? callOf(1, captureNoteToolName, { text })
     : callOf(2, finishJobToolName, { result: "I saved your Note." });
 
+const notepadOf = (jobContext: string) => {
+  const lines = jobContext.split("\n");
+  return lines[lines.indexOf(notepadLabel) + 1] ?? "";
+};
+
+const waitJobTurnMessage = (jobContext: string, text: string) =>
+  jobContext.includes(waitOverText)
+    ? callOf(1, finishJobToolName, {
+        result: `My wait is over. My notepad says: ${notepadOf(jobContext)}`,
+      })
+    : callOf(1, waitUntilToolName, {
+        notepad: text,
+        until: "2099-01-01T09:00",
+      });
+
 const fakeJobTurnMessage = (messages: Messages) => {
   const jobContext = jobContextOf(messages) ?? "";
   if (jobContext.includes(fakeJobWatchPrefix)) {
@@ -195,6 +214,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   }
   if (mode === "note") {
     return noteJobTurnMessage(fileWords, results);
+  }
+  if (mode === "wait") {
+    return waitJobTurnMessage(jobContext, fileWords);
   }
   if (mode === "list") {
     return listJobTurnMessage(fileWords, results);

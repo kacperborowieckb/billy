@@ -10,6 +10,7 @@ import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import {
   everyChange,
   messageWithReceipt,
+  receiptAfter,
   ReceiptSchema,
   receiptOf,
   undoableCallsOf,
@@ -52,6 +53,8 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
     trustLevel,
     behavior,
   }: JobTurnChanges) {
+    const progress = yield* TurnProgress;
+    const { database } = yield* AgentStorage;
     const receipt = receiptOf({
       tools,
       steps,
@@ -59,30 +62,38 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
       maxItems: behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(tools, eventId, steps),
     });
-    yield* (yield* TurnProgress).keepReceipt(
-      eventId,
-      receipt,
-      undoableCallsOf(tools, steps)
-    );
-    if (Option.isNone(receipt)) {
-      return false;
-    }
-    const { database } = yield* AgentStorage;
-    yield* database
-      .insert(backgroundJobMessages)
-      .values({
-        messageId: messageIdOf(eventId, receipt.value),
-        jobId,
-        kind: "receipt",
-        text: messageWithReceipt(jobReceiptLead, receipt),
-        approvalsEventId: null,
-        trustLevel,
-        sendAt: DateTime.formatIso(yield* DateTime.now),
-        state: "waiting",
-        fileId: null,
-        receipt: encodeJobReceipt({ eventId, receipt: receipt.value }),
+    return yield* database.transaction(() =>
+      Effect.gen(function* queueUntoldChanges() {
+        const untold = receiptAfter(
+          yield* progress.receiptFor(eventId),
+          receipt,
+          behavior.maxReceiptItems
+        );
+        yield* progress.keepReceipt(
+          eventId,
+          receipt,
+          undoableCallsOf(tools, steps)
+        );
+        if (Option.isNone(untold)) {
+          return false;
+        }
+        yield* database
+          .insert(backgroundJobMessages)
+          .values({
+            messageId: messageIdOf(eventId, untold.value),
+            jobId,
+            kind: "receipt",
+            text: messageWithReceipt(jobReceiptLead, untold),
+            approvalsEventId: null,
+            trustLevel,
+            sendAt: DateTime.formatIso(yield* DateTime.now),
+            state: "waiting",
+            fileId: null,
+            receipt: encodeJobReceipt({ eventId, receipt: untold.value }),
+          })
+          .onConflictDoNothing();
+        return true;
       })
-      .onConflictDoNothing();
-    return true;
+    );
   }
 );

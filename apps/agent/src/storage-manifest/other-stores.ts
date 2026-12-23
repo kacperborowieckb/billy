@@ -65,14 +65,14 @@ export const bindingEntries: readonly StorageEntry[] = [
   }),
   bindingEntry("BACKGROUND_JOBS", {
     scope: globalBecause(
-      "One Workflow for all Owners. Each instance runs one job of one Owner, and the job row in the Personal Agent names it"
+      "One Workflow for all Owners. Each instance runs one job of one Owner until the job waits or ends. The job row in the Personal Agent names the instance that works and counts the earlier ones"
     ),
     content: ownerContent("instance params", "step results"),
     forget: {
       treatment: "delete",
       findBy: [],
       reason:
-        "Code deletes the instance when the job ends, and the Forget step of the job rows deletes it at a Forget",
+        "Code deletes each instance of a job when the job ends, and the Forget step of the job rows deletes it at a Forget",
     },
     export: exportNone(
       "Working state of a Background Job. The Owner gets its result as a message"

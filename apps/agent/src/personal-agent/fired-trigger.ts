@@ -17,9 +17,16 @@ import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
 import { recordWake } from "../wake-reason/record-wake.ts";
 import type { WorkLogSubject } from "../work-log/work-log-values.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
-import { fail, recordFailure, send, sendFailureNotice } from "./delivery.ts";
+import {
+  fail,
+  recordFailure,
+  send,
+  sendFailureNotice,
+  staySilent,
+} from "./delivery.ts";
 import {
   endsWithStartedJob,
+  goesToWaitingJob,
   handOverOf,
   jobRequestOfTrigger,
 } from "./fired-job-start.ts";
@@ -251,6 +258,11 @@ const runFiredTrigger = Effect.fnUntraced(function* runFiredTrigger({
   });
   if (outcome === "settled") {
     return yield* wakeReasonOfSettledRun(event.eventId);
+  }
+  if (yield* goesToWaitingJob(trigger, fire)) {
+    yield* staySilent(event);
+    yield* inbox.markDone([event]);
+    return "already_running" as const;
   }
   if (yield* endsWithStartedJob(event)) {
     yield* inbox.markDone([event]);

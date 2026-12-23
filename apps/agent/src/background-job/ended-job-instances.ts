@@ -5,6 +5,7 @@ import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
 import type { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { instanceDeleteDueAt } from "./job-alarm.ts";
+import { everyRunnerIdOf } from "./job-runner-id.ts";
 import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
 import type { JobWorkflows } from "./job-workflows.ts";
 
@@ -22,7 +23,7 @@ export const endedJobInstancesOf = ({
   const endedWithInstance = database
     .select({
       jobId: backgroundJobs.jobId,
-      workflowInstanceId: backgroundJobs.workflowInstanceId,
+      runnerNumber: backgroundJobs.runnerNumber,
       endedAt: backgroundJobs.endedAt,
     })
     .from(backgroundJobs)
@@ -50,19 +51,21 @@ export const endedJobInstancesOf = ({
       )
     );
     let failed = false;
-    for (const { jobId, workflowInstanceId } of due) {
-      const deleted = yield* workflows.deleteInstance(workflowInstanceId).pipe(
-        Effect.as(true),
-        Effect.catchTag("JobWorkflowFailed", (failure) =>
-          Effect.logWarning(
-            "The Workflow instance of an ended job was not deleted",
-            {
-              jobId,
-              cause: failure.cause,
-            }
-          ).pipe(Effect.as(false))
-        )
-      );
+    for (const { jobId, runnerNumber } of due) {
+      const deleted = yield* workflows
+        .deleteInstances(everyRunnerIdOf(jobId, runnerNumber))
+        .pipe(
+          Effect.as(true),
+          Effect.catchTag("JobWorkflowFailed", (failure) =>
+            Effect.logWarning(
+              "The Workflow instance of an ended job was not deleted",
+              {
+                jobId,
+                cause: failure.cause,
+              }
+            ).pipe(Effect.as(false))
+          )
+        );
       if (deleted) {
         yield* deleteUnaskedChangesOf(database, jobId);
         yield* database

@@ -6,6 +6,7 @@ import {
 } from "../background-job/job-turn-tools.ts";
 import { saveJobFileToolName } from "../background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
+import { waitUntilToolName } from "../background-job/wait-until-tool.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
@@ -37,6 +38,7 @@ const toolNamesWithNoStoredText: ReadonlySet<string> = new Set([
   saveJobFileToolName,
   keepWorkingToolName,
   finishJobToolName,
+  waitUntilToolName,
 ]);
 
 const isFileMadeByJob = Schema.is(

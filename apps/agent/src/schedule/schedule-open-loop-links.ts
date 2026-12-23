@@ -1,6 +1,8 @@
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 
+import { backgroundJobs } from "../background-job/background-job-schema.ts";
+import { isWaitingJob } from "../background-job/job-wait-conditions.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { notes, schedules } from "../personal-agent/storage-schema.ts";
@@ -68,6 +70,12 @@ export const makeScheduleOpenLoopLinks = Effect.fnUntraced(
         .onConflictDoNothing();
     });
 
+    const countWaitingJobs = database
+      .select({ waiting: count() })
+      .from(backgroundJobs)
+      .where(and(eq(backgroundJobs.ownerId, ownerId), isWaitingJob))
+      .pipe(Effect.map(([row]) => row?.waiting ?? 0));
+
     const countActiveAgentSchedules = database
       .select({ active: count() })
       .from(schedules)
@@ -78,7 +86,12 @@ export const makeScheduleOpenLoopLinks = Effect.fnUntraced(
           eq(schedules.state, "active")
         )
       )
-      .pipe(Effect.map(([row]) => row?.active ?? 0));
+      .pipe(
+        Effect.zipWith(
+          countWaitingJobs,
+          ([row], waiting) => (row?.active ?? 0) + waiting
+        )
+      );
 
     const requireRoomForAgentSchedule = Effect.fnUntraced(
       function* requireRoomForAgentSchedule(limit: number | undefined) {
