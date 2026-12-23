@@ -12,6 +12,7 @@ import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { isPageWatchRead } from "../trigger/trigger-read.ts";
 import { triggerAlertText } from "../trigger/trigger-text.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
+import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
 import { staySilent } from "./delivery.ts";
 import type { InboxEvent } from "./inbox.ts";
 import { matchTextOf } from "./trigger-section.ts";
@@ -25,13 +26,8 @@ export const jobRequestOfSchedule = Effect.fnUntraced(
         schedule.scheduleId
       ),
       data: { forwards: [], fileIds: [] },
-      trust: {
-        trustLevel: "owner",
-        sourceConnections: [],
-        ownAccountsRead: [],
-        gotUntrustedFileText: false,
-        mayHoldPrivateText: false,
-      },
+      trust: trustOfOwnerWords,
+      recordIds: [],
     } satisfies JobRequest;
   }
 );
@@ -68,7 +64,9 @@ export const jobRequestOfTrigger = (
       ownAccountsRead: sources.filter(isOwnAccount),
       gotUntrustedFileText: fire.readUntrustedFileText,
       mayHoldPrivateText: fire.trustLevel === "untrusted" && !isPublicPage,
+      knowsPrivateText: !isPublicPage,
     },
+    recordIds: fire.recordIds,
   };
 };
 

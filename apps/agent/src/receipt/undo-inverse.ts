@@ -18,6 +18,7 @@ import {
 import { EntryChangeSchema } from "../routine/entry-state.ts";
 import { ScheduleFieldsSchema } from "../schedule/schedule-edits.ts";
 import { MovedScheduleSchema } from "../schedule/schedule-moves.ts";
+import { WorkLogChangeSchema } from "../work-log/work-log-row-state.ts";
 
 const StoredOpenLoopFields = {
   kind: Schema.String,
@@ -141,6 +142,7 @@ export const UndoInverseSchema = Schema.Union([
     version: Schema.Int,
     earlier: GoalPlanContentSchema,
   }),
+  Schema.TaggedStruct("RestoreWorkLogEntries", WorkLogChangeSchema.fields),
   Schema.TaggedStruct("ReverseServiceChange", {
     catalogId: Schema.String,
     changedBy: Schema.String,

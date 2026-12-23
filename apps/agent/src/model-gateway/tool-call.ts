@@ -1,4 +1,5 @@
 import type { FocusOutcome } from "../approval/tool-gate.ts";
+import type { TurnTrust } from "../approval/turn-trust.ts";
 import type {
   ServerAnswer,
   ServerQuestion,
@@ -43,4 +44,5 @@ export interface ToolCall {
   readonly granted?: true;
   readonly nestedCalls?: NestedCalls;
   readonly scriptRead?: ScriptReadSink;
+  readonly turnTrust?: TurnTrust;
 }

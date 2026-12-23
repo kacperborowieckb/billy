@@ -51,6 +51,7 @@ export type WorkCall = Pick<
   | "nestedCalls"
   | "modelStepKey"
   | "scriptRead"
+  | "turnTrust"
 >;
 
 export interface RecordedToolServices {

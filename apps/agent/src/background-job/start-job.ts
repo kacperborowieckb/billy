@@ -129,7 +129,14 @@ const logUnexpected = (failure: { readonly _tag: string }) =>
 
 const startJobOfSubject = Effect.fnUntraced(
   function* startJobOfSubject(
-    { subject, startEventId, askedInEventId, data, trust }: JobRequest,
+    {
+      subject,
+      startEventId,
+      askedInEventId,
+      data,
+      trust,
+      recordIds,
+    }: JobRequest,
     behavior: BehaviorConfig
   ) {
     const goal = approvedGoalOf(subject);
@@ -151,6 +158,7 @@ const startJobOfSubject = Effect.fnUntraced(
       askedInEventId,
       context: { ...data, goal: goal.value },
       trust,
+      recordIds,
     });
   },
   Effect.catchTags({

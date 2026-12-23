@@ -95,6 +95,7 @@ const scheduledTaskPreparation = Effect.fnUntraced(
         : DateTime.formatIso(schedule.createdAt);
     return {
       situation: [scheduledTaskSection(setAtText)],
+      mayHoldPrivateText: false,
       lateText: (text: string) =>
         Option.isNone(lateNotice)
           ? text
@@ -176,6 +177,10 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },
       },
       runWithoutOwnerWords: true,
+      workLogRun: {
+        subject: { kind: "schedule", id: schedule.scheduleId },
+        runId: event.eventId,
+      },
       handOver: yield* handOverOf(
         yield* jobRequestOfSchedule(schedule, event.eventId),
         behavior

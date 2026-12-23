@@ -83,7 +83,9 @@ const jobTrustAtStart = (states: readonly StartState[]) => {
         ? [ownerMessage("Look at this", { forwardOrigin: "Mallory" })]
         : []),
     ],
-    states.includes("earlier Owner messages") ? ["I look for a flat"] : []
+    states.includes("earlier Owner messages")
+      ? [{ eventId: "earlier", text: "I look for a flat" }]
+      : []
   );
   return trust;
 };

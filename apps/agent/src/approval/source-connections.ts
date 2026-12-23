@@ -6,6 +6,7 @@ import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { readPageResultSources } from "../page-read/read-page-tool.ts";
 import { searchWebResultSources } from "../web-search/search-web-tool.ts";
+import { workLogResultSources } from "../work-log/work-log-result-sources.ts";
 import type { ResultSources } from "./result-sources.ts";
 
 export interface ToolResultOfTurn {
@@ -54,6 +55,7 @@ const declaredResultSources: ReadonlyMap<string, ResultSources> = new Map(
     searchWebResultSources,
     readPageResultSources,
     browserTaskResultSources,
+    ...workLogResultSources,
   ].map((declared) => [declared.toolName, declared])
 );
 
@@ -84,5 +86,5 @@ export const sourceConnectionsOfResults = ofUntrustedResults(
 );
 
 export const ownAccountsOfResults = ofUntrustedResults(
-  ({ ownAccountsOf }, { input }) => ownAccountsOf(input)
+  ({ ownAccountsOf }, { input, output }) => ownAccountsOf(input, output)
 );

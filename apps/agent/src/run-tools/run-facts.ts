@@ -16,6 +16,7 @@ export const readAreas = [
   "watches",
   "Stored Scripts",
   "Background Jobs",
+  "Work Logs",
   "settings",
   "changes and Grants",
 ] as const;
@@ -44,6 +45,7 @@ export const changeAreas = [
   "stored records for good",
   "chat signals",
   "job files",
+  "Work Logs",
 ] as const;
 
 export type ChangeArea = (typeof changeAreas)[number];
@@ -55,6 +57,7 @@ export interface RunFacts {
   readonly changes: readonly ChangeArea[];
   readonly hasMinutes: boolean;
   readonly startsWork: boolean;
+  readonly hasWorkLog?: true;
   readonly steps?: StepLoop;
 }
 
@@ -96,6 +99,7 @@ const askedEarlier = {
 const mayStartAJob = {
   ...askedEarlier,
   startsWork: true,
+  hasWorkLog: true,
 } as const satisfies RunFacts;
 
 const job = {
@@ -176,7 +180,7 @@ export const runFacts = {
   },
   quietLookWithoutWeb: lookWithoutWeb,
   job,
-  ownJob: { ...job, startedBy: "billy" },
+  ownJob: { ...job, startedBy: "billy", hasWorkLog: true },
   goalResearch: { ...goalDraft, reads: ["web pages"] },
   goalDraft,
   reminder: withNoTools("owner"),

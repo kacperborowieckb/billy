@@ -45,6 +45,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { WebSearch } from "../web-search/web-search.ts";
+import { WorkLog } from "../work-log/work-log.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { Inbox } from "./inbox.ts";
 import { reachedCostLimit } from "./owner-cost-limit-gate.ts";
@@ -216,6 +217,7 @@ export const agentToolServices = Effect.gen(
       triggers: yield* Triggers,
       storedScripts: yield* StoredScripts,
       wakeReasons: yield* WakeReasons,
+      workLog: yield* WorkLog,
     };
   }
 );

@@ -5,12 +5,14 @@ import type { Burst } from "../personal-agent/burst.ts";
 import { trustLevelOfBurst } from "../personal-agent/burst.ts";
 import { eventMessage } from "../personal-agent/event-message.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
+import type { OwnWords } from "../personal-agent/own-words.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import type { JobTrust } from "./job-trust.ts";
 
 export interface JobStartParts {
   readonly data: Omit<JobStartContext, "goal">;
   readonly trust: JobTrust;
+  readonly recordIds: readonly string[];
 }
 
 const isForward = ({ forwardOrigin }: OwnerMessageEvent) =>
@@ -33,16 +35,20 @@ export const ownWordsOf = (burst: Burst): Option.Option<string> => {
 
 export const startPartsOfBurst = (
   burst: Burst,
-  earlierOwnerMessages: readonly string[]
+  earlierOwnerMessages: readonly Pick<OwnWords, "eventId" | "text">[]
 ): JobStartParts => {
   const forwards = burst.filter(isForward).map(forwardTextOf);
+  const fileIds = burst.flatMap(({ file }) =>
+    file === undefined ? [] : [file.fileId]
+  );
   return {
     data: {
-      earlierOwnerMessages,
-      forwards,
-      fileIds: burst.flatMap(({ file }) =>
-        file === undefined ? [] : [file.fileId]
+      earlierOwnerMessages: earlierOwnerMessages.map(({ text }) => text),
+      messageEventIds: [...earlierOwnerMessages, ...burst].map(
+        ({ eventId }) => eventId
       ),
+      forwards,
+      fileIds,
     },
     trust: {
       trustLevel: trustLevelOfBurst(burst),
@@ -50,6 +56,8 @@ export const startPartsOfBurst = (
       ownAccountsRead: [],
       gotUntrustedFileText: holdsUntrustedFileText(forwards),
       mayHoldPrivateText: false,
+      knowsPrivateText: forwards.length > 0 || fileIds.length > 0,
     },
+    recordIds: fileIds,
   };
 };

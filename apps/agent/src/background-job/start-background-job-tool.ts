@@ -111,10 +111,7 @@ export const startBackgroundJobTool = (
           {
             subject: { origin: "owner_message", burst },
             startEventId: eventId,
-            ...startPartsOfBurst(
-              burst,
-              earlier.map(({ text }) => text)
-            ),
+            ...startPartsOfBurst(burst, earlier),
           },
           behavior
         );

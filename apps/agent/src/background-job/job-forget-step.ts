@@ -7,7 +7,6 @@ export const backgroundJobsStep = (
   jobs: BackgroundJobs["Service"]
 ): ForgetStep => ({
   name: backgroundJobsStepName,
-  isNeededFor: ({ goalPlanIds, triggerIds, scheduleIds }) =>
-    [...goalPlanIds, ...triggerIds, ...scheduleIds].length > 0,
+  isNeededFor: ({ jobIds }) => jobIds.length > 0,
   run: (forgetId) => jobs.deleteForgotten(forgetId),
 });

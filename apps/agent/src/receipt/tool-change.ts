@@ -21,6 +21,7 @@ export type ChangeWords =
   | "change to a watch"
   | "new Stored Script"
   | "change to a Stored Script"
+  | "change to a Work Log"
   | "new permission"
   | "change to a Routine"
   | "new Goal Plan"

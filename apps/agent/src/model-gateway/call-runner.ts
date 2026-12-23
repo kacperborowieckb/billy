@@ -109,6 +109,7 @@ const runObserversOf = (
       : (run) => ranWithoutTap({ ...run, toolName }),
   turnIsUntrusted: () => trust.current() === "untrusted",
   nestedCalls,
+  turnTrust: trust,
 });
 
 const reportedDenial = (

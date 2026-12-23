@@ -121,6 +121,7 @@ const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
     ownerWords: () => Option.fromNullishOr(words),
     gotUntrustedFileText: () => false,
     mayHoldPrivateText: () => false,
+    knowsPrivateText: () => false,
     readToolResults: () => {},
   };
 };

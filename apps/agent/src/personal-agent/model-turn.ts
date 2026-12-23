@@ -5,6 +5,7 @@ import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
+import { jobTrustOf } from "../background-job/job-trust.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
@@ -21,6 +22,7 @@ import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { tracedRequestOf } from "../tracing/traced-request.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
+import { endRunOfTurn } from "../work-log/work-log-run.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import {
   requestReconnectButtons,
@@ -43,10 +45,12 @@ import {
 } from "./model-turn-result.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { generateWithOutcomeTools } from "./outcome-tools.ts";
+import { startMayHoldPrivateText } from "./start-private-text.ts";
 import { failAtStepLimit } from "./step-limit-failure.ts";
 import type { FailureKind, OutcomeKind } from "./storage-values.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
 import { reacted, replied, silent, unanswered } from "./stored-turn.ts";
+import type { TurnEnding } from "./stored-turn.ts";
 import { withdrawApprovalsSupersededBy } from "./superseded-approvals.ts";
 import { targetLabelsOfSteps } from "./target-labels.ts";
 import { turnCommitOf } from "./turn-commit.ts";
@@ -90,7 +94,7 @@ export const runModelTurn = <Failure, Requirements>({
     const startedAt = yield* Clock.currentTimeMillis;
     const restartsDone = yield* restartCountForTurn(event.eventId);
     const stepsUsed = yield* progress.usedStepCount(eventId);
-    const preparation = yield* preparationOf(kind);
+    const preparation = yield* preparationOf(kind, behavior);
     yield* requestReconnectButtons(kind.task, eventId);
     const earlier = yield* progress.completedFor(eventId);
     const stepsLeft = behavior.maxToolSteps - stepsUsed;
@@ -127,13 +131,30 @@ export const runModelTurn = <Failure, Requirements>({
       redactor
     );
     const turn = { eventId, turnContext, inputs: kind.inputs };
-    const trustSource = { ...kind, ...preparation, ...sessionRequest, ...turn };
+    const trustSource = {
+      ...kind,
+      ...preparation,
+      ...sessionRequest,
+      ...turn,
+      mayHoldPrivateText: startMayHoldPrivateText(preparation, sessionRequest),
+    };
     const trust = turnTrustGiven(trustSource, earlier);
     const start = turnStartGiven(trustSource);
     const keptStart = yield* progress.keepTurnStart(eventId, start);
-    const finished = turnCommitOf(session, turn, {
+    const commitTurn = turnCommitOf(session, turn, {
       trust,
       start: keptStart,
+    });
+    const finished = Effect.fnUntraced(function* finished(
+      steps: readonly ModelMessage[],
+      ending: TurnEnding
+    ) {
+      yield* commitTurn(steps, ending);
+      yield* endRunOfTurn(
+        kind.workLogRun,
+        { ending, trust: jobTrustOf(trust) },
+        behavior
+      );
     });
     const callReview = yield* turnReviewOf(eventId, behavior);
     const valueSourceLog = makeValueSourceLog();

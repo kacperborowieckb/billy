@@ -5,6 +5,7 @@ export interface TurnPreparation {
   readonly listsUntrustedPendingApproval?: boolean;
   readonly listsFileTextPendingApproval?: boolean;
   readonly gotUntrustedFileText?: boolean;
+  readonly mayHoldPrivateText?: boolean;
   readonly lateText: (text: string) => string;
 }
 

@@ -11,6 +11,7 @@ export interface JobTrust {
   readonly ownAccountsRead: readonly string[];
   readonly gotUntrustedFileText: boolean;
   readonly mayHoldPrivateText: boolean;
+  readonly knowsPrivateText: boolean;
 }
 
 export const jobTrustOf = (trust: TurnTrust): JobTrust => ({
@@ -19,6 +20,7 @@ export const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   ownAccountsRead: trust.ownAccountsRead(),
   gotUntrustedFileText: trust.gotUntrustedFileText(),
   mayHoldPrivateText: trust.mayHoldPrivateText(),
+  knowsPrivateText: trust.knowsPrivateText(),
 });
 
 export const jobTurnTrustSourceOf = (
@@ -50,4 +52,5 @@ export const raisedTrust = (stored: JobTrust, read: JobTrust): JobTrust => ({
   gotUntrustedFileText:
     stored.gotUntrustedFileText || read.gotUntrustedFileText,
   mayHoldPrivateText: stored.mayHoldPrivateText || read.mayHoldPrivateText,
+  knowsPrivateText: stored.knowsPrivateText || read.knowsPrivateText,
 });

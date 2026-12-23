@@ -14,6 +14,7 @@ import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
+import { WorkLog } from "../work-log/work-log.ts";
 import type { Burst } from "./burst.ts";
 
 const undoPageSize = 50;
@@ -52,6 +53,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     routines: yield* Routines,
     followUpHabits: yield* FollowUpHabits,
     goalPlans: yield* GoalPlans,
+    workLog: yield* WorkLog,
   };
   const validOf = (recorded: readonly RecordedUndo[]) =>
     Effect.all(

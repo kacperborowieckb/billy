@@ -20,6 +20,7 @@ import {
   watchStopOfferOf,
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer } from "../channels/undo-offer.ts";
+import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
@@ -269,7 +270,9 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
     yield* sendAgainLater(database, message, now);
     return;
   }
-  const delivery = yield* deliveryOf(chat, message);
+  const delivery = yield* deliveryOf(chat, message).pipe(
+    inTranscriptTurn(message.messageId)
+  );
   if (delivery._tag !== "Confirmed") {
     yield* Effect.logWarning("A Background Job message was not sent", {
       jobId: message.jobId,
@@ -305,7 +308,9 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
       )
   );
   if (kindsWithPictures.has(message.kind)) {
-    yield* sendPicturesOfJob(chat, message.jobId);
+    yield* sendPicturesOfJob(chat, message.jobId).pipe(
+      inTranscriptTurn(message.messageId)
+    );
   }
 });
 

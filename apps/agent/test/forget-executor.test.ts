@@ -2,7 +2,6 @@ import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { backgroundJobsStepName } from "../src/background-job/job-forget-step.ts";
 import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
 import { ForgetExecutor } from "../src/forget/forget-executor.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
@@ -288,10 +287,7 @@ describe("the Forget executor", () => {
     expect(tombstone.noteIds).toEqual([falcon]);
     expect(tombstone.profileEntryIds).toEqual(["entry-1"]);
     expect(tombstone.scheduleIds).toEqual(["schedule-1", "schedule-text"]);
-    expect(tombstone.openSteps).toEqual([
-      backgroundJobsStepName,
-      ownerComputerStepName,
-    ]);
+    expect(tombstone.openSteps).toEqual([ownerComputerStepName]);
     expect(await rowsOf(ownerId, "SELECT * FROM forget_runs")).toEqual([]);
     const counted = (store: string) =>
       tombstone.storeCounts

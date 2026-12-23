@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
-import { forgetJobsOfSubjects } from "../background-job/forget-jobs-of-subjects.ts";
+import { forgetJobs } from "../background-job/forget-jobs.ts";
 import { raiseRevisionWhenItemsDeleted } from "../display-transcript/display-transcript.ts";
 import {
   transcriptChanged,
@@ -36,7 +36,10 @@ import type { ForgetResult } from "./forget-result.ts";
 import { forgetScopeOf, ForgetScopeRefused } from "./forget-scope.ts";
 import { ForgetSteps } from "./forget-steps.ts";
 import { applyOrderOf, treatmentFor } from "./forget-treatments.ts";
-import { scanForTurns } from "./reference-scan.ts";
+import { scanForJobs, scanForTurns } from "./reference-scan.ts";
+import type { ScannedRow } from "./reference-scan.ts";
+import { openApprovals, rowIdsInStates } from "./rows-in-states.ts";
+import { mergedRows, rowsByStore } from "./store-rows.ts";
 
 export const planGoneMessage =
   "The plan of this Forget is gone. Nothing was deleted. Tell the Owner that nothing was deleted, and ask what to forget.";
@@ -63,6 +66,12 @@ export interface StoreCount {
   readonly rows: number;
 }
 
+interface RowsToTreat {
+  readonly scope: ForgetScope;
+  readonly jobRows: readonly ScannedRow[];
+  readonly extraInboxRowIds: readonly number[];
+}
+
 interface Tombstone {
   readonly request: ForgetRequest;
   readonly approvalId: string;
@@ -70,21 +79,6 @@ interface Tombstone {
   readonly counts: readonly StoreCount[];
   readonly openSteps: readonly string[];
 }
-
-const mergedRows = (
-  scope: ForgetScope,
-  previewRows: ForgetScope["storeRows"]
-) => {
-  const byStore = new Map<string, Set<number>>();
-  for (const { store, rowIds } of [...scope.storeRows, ...previewRows]) {
-    const known = byStore.get(store) ?? new Set<number>();
-    for (const rowId of rowIds) {
-      known.add(rowId);
-    }
-    byStore.set(store, known);
-  }
-  return byStore;
-};
 
 const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
   const storage = yield* AgentStorage;
@@ -111,11 +105,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       ids: plan.previewEventIds,
       previewEventIds: [],
     });
-    const byStore = new Map<string, number[]>();
-    for (const { store, rowId } of rows) {
-      byStore.set(store, [...(byStore.get(store) ?? []), rowId]);
-    }
-    return [...byStore.entries()].map(([store, rowIds]) => ({ store, rowIds }));
+    return rowsByStore(rows);
   });
 
   const answeredEventIdsOf = Effect.fnUntraced(function* answeredEventIdsOf(
@@ -147,11 +137,13 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
 
   const applyTreatments = Effect.fnUntraced(function* applyTreatments(
     plan: ForgetPlan,
-    scope: ForgetScope,
-    extraInboxRowIds: readonly number[]
+    { scope, jobRows, extraInboxRowIds }: RowsToTreat
   ) {
     const previewRows = yield* previewRowsOf(plan);
-    const byStore = mergedRows(scope, previewRows);
+    const byStore = mergedRows(scope, [
+      ...previewRows,
+      ...rowsByStore(jobRows),
+    ]);
     yield* keepOnlyPickedRows(byStore, scope);
     const inbox = byStore.get("inbox_events") ?? new Set<number>();
     for (const rowId of extraInboxRowIds) {
@@ -274,7 +266,14 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       plan: ForgetPlan,
       approvalId: string
     ) {
-      const { scope } = plan;
+      const jobRows = yield* scanForJobs(plan.scope.jobIds);
+      const scope = {
+        ...plan.scope,
+        pendingApprovalIds: [
+          ...plan.scope.pendingApprovalIds,
+          ...(yield* rowIdsInStates(openApprovals, jobRows)),
+        ],
+      };
       const turnEventIds = [...scope.turnEventIds, ...plan.previewEventIds];
       const extraInbox = yield* inboxRowsOfAnsweredEvents(turnEventIds);
       const openSteps = forgetSteps.steps
@@ -284,10 +283,14 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* releaseCancelledFires(scope.pendingEventIds);
       yield* cancelOpenWork(scope);
       yield* turnProgress.forgetSettled(
-        yield* forgetJobsOfSubjects(database, request.forgetId, scope)
+        yield* forgetJobs(database, request.forgetId, scope.jobIds)
       );
       const usesBefore = yield* countOfTraceUses();
-      const treated = yield* applyTreatments(plan, scope, extraInbox);
+      const treated = yield* applyTreatments(plan, {
+        scope,
+        jobRows,
+        extraInboxRowIds: extraInbox,
+      });
       yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();

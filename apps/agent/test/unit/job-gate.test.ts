@@ -91,6 +91,7 @@ const trustedRunWithOwnerWords: TurnTrust = {
   ownerWords: () => Option.some("send it to anna"),
   gotUntrustedFileText: () => false,
   mayHoldPrivateText: () => false,
+  knowsPrivateText: () => false,
   readToolResults: () => {},
 };
 

@@ -24,6 +24,7 @@ export interface BackgroundJob {
   readonly goalPlanId: string | null;
   readonly startContext: Option.Option<JobStartContext>;
   readonly trust: JobTrust;
+  readonly recordIds: readonly string[];
   readonly notepad: string | null;
   readonly stepsDone: number;
   readonly allowance: JobAllowance;
@@ -50,7 +51,9 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
     ownAccountsRead: decodeConnections(row.ownAccountsRead),
     gotUntrustedFileText: row.gotUntrustedFileText,
     mayHoldPrivateText: row.mayHoldPrivateText,
+    knowsPrivateText: row.knowsPrivateText,
   },
+  recordIds: row.recordIds,
   notepad: row.notepad,
   stepsDone: row.stepsDone,
   allowance: jobAllowanceOf(row),

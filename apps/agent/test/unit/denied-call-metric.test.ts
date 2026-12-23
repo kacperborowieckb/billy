@@ -69,6 +69,7 @@ describe("the denied call data point", () => {
         ownerWords: () => Option.none(),
         gotUntrustedFileText: () => false,
         mayHoldPrivateText: () => false,
+        knowsPrivateText: () => false,
         readToolResults: () => {},
       },
       approvalMode: "AskOwner",

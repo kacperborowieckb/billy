@@ -15,6 +15,7 @@ import { triggerAlertText } from "../trigger/trigger-text.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
 import { recordWake } from "../wake-reason/record-wake.ts";
+import type { WorkLogSubject } from "../work-log/work-log-values.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { fail, recordFailure, send, sendFailureNotice } from "./delivery.ts";
 import {
@@ -62,6 +63,13 @@ const markerOf = Effect.fnUntraced(function* markerOf(
   };
 });
 
+const triggerSubjectOf = ({
+  triggerId,
+}: Pick<StoredTrigger, "triggerId">): WorkLogSubject => ({
+  kind: "trigger",
+  id: triggerId,
+});
+
 interface TriggerRun {
   readonly ownerId: OwnerId;
   readonly behavior: BehaviorConfig;
@@ -105,6 +113,7 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
   const inbox = yield* Inbox;
   yield* recordScriptRunReads(fire.recordIds, event.eventId);
   yield* (yield* Files).recordTextReadsOfRecords(fire.recordIds, event.eventId);
+  const request = jobRequestOfTrigger(trigger, fire, event.eventId);
   const result = yield* runModelTurn({
     ownerId,
     behavior,
@@ -121,10 +130,11 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },
       },
       runWithoutOwnerWords: true,
-      handOver: yield* handOverOf(
-        jobRequestOfTrigger(trigger, fire, event.eventId),
-        behavior
-      ),
+      workLogRun: {
+        subject: triggerSubjectOf(trigger),
+        runId: event.eventId,
+      },
+      handOver: yield* handOverOf(request, behavior),
       prepare: Effect.succeed({
         situation: [triggerSection(trigger, fire)],
         situationSources:
@@ -132,6 +142,7 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
             ? []
             : [sourceConnectionOfRead(trigger.read)],
         gotUntrustedFileText: fire.readUntrustedFileText,
+        mayHoldPrivateText: request.trust.mayHoldPrivateText,
         lateText: (text: string) => text,
       }),
       traceOf: (model) =>
@@ -199,7 +210,11 @@ const runFiredTrigger = Effect.fnUntraced(function* runFiredTrigger({
     return "paused" as const;
   }
   const session = sideSession({
-    toolsFor: sideSessionToolsOf(behavior, runFacts.trigger),
+    toolsFor: sideSessionToolsOf(
+      behavior,
+      runFacts.trigger,
+      triggerSubjectOf(trigger)
+    ),
     marker: yield* progress.keepWriteBackMarker(
       event.eventId,
       yield* markerOf(behavior, fire.firedAt)

@@ -9,6 +9,8 @@ import {
   receiptOf,
   undoableCallsOf,
 } from "../receipt/receipt.ts";
+import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
+import { endRunOfTurn } from "../work-log/work-log-run.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { keepStoredInputs } from "./stored-inputs.ts";
@@ -63,6 +65,11 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     trustLevel: kind.trustLevel,
     ownTrustLevel: kind.trustLevel,
   });
+  yield* endRunOfTurn(
+    kind.workLogRun,
+    { ending: unanswered, trust: trustOfOwnerWords },
+    behavior
+  );
   const failure: TurnFailure = {
     kind: "step_limit",
     reason: stepLimitReason(behavior.maxToolSteps),

@@ -21,6 +21,7 @@ import type { SettingOp } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
+import { workLogToolName } from "../work-log/work-log-values.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 type PreferenceInverse = Extract<UndoInverse, { _tag: "RestorePreference" }>;
@@ -215,29 +216,57 @@ const goalPlanWordsOf = (
       : "put the Goal Plan back as it was before the change",
 });
 
+const workLogWordsOf = ({
+  correctedAt,
+}: Extract<
+  UndoInverse,
+  { readonly _tag: "RestoreWorkLogEntries" }
+>): ReversedChangeWords => {
+  const done = correctedAt === undefined ? "deleted" : "corrected";
+  return {
+    tool: workLogToolName,
+    change: `An entry of a Work Log was ${done}`,
+    undo: `put the entry of the Work Log back as it was before it was ${done}`,
+  };
+};
+
+const fixedChangeWords = {
+  CancelSchedule: {
+    tool: "set_schedule",
+    change: "A Schedule was set",
+    undo: "cancel the Schedule that was set",
+  },
+  RestoreScheduleEdit: {
+    tool: changeScheduleToolName,
+    change: "A Schedule was changed",
+    undo: "put the Schedule back as it was before the change",
+  },
+  RemoveNote: {
+    tool: captureNoteToolName,
+    change: "A new Note was kept",
+    undo: "remove the new Note with its links and its Open Loop",
+  },
+  RestoreReplacedNote: {
+    tool: "night_review",
+    change: "A Note was replaced by another Note",
+    undo: "bring the replaced Note back",
+  },
+  DeleteRoutine: {
+    tool: changeRoutineToolName,
+    change: "A Routine was set up with a check-in",
+    undo: "remove the Routine and cancel its check-in",
+  },
+} as const satisfies Partial<Record<UndoInverse["_tag"], ReversedChangeWords>>;
+
 export const reversedChangeWordsOf = (
   inverse: UndoInverse
 ): ReversedChangeWords => {
   switch (inverse._tag) {
-    case "CancelSchedule": {
-      return {
-        tool: "set_schedule",
-        change: "A Schedule was set",
-        undo: "cancel the Schedule that was set",
-      };
-    }
     case "RestoreSchedule": {
       return {
         tool: cancelScheduleToolName,
         change: `A ${inverse.kind} was cancelled`,
         undo: `put the ${inverse.kind} back`,
-      };
-    }
-    case "RestoreScheduleEdit": {
-      return {
-        tool: changeScheduleToolName,
-        change: "A Schedule was changed",
-        undo: "put the Schedule back as it was before the change",
       };
     }
     case "RestoreTimeZone": {
@@ -261,20 +290,6 @@ export const reversedChangeWordsOf = (
     case "RestoreNote": {
       return noteWordsOf(inverse);
     }
-    case "RemoveNote": {
-      return {
-        tool: captureNoteToolName,
-        change: "A new Note was kept",
-        undo: "remove the new Note with its links and its Open Loop",
-      };
-    }
-    case "RestoreReplacedNote": {
-      return {
-        tool: "night_review",
-        change: "A Note was replaced by another Note",
-        undo: "bring the replaced Note back",
-      };
-    }
     case "RemoveFollowUpHabit": {
       return {
         tool: "night_review",
@@ -287,13 +302,6 @@ export const reversedChangeWordsOf = (
     }
     case "RestorePreference": {
       return preferenceWordsOf(inverse);
-    }
-    case "DeleteRoutine": {
-      return {
-        tool: changeRoutineToolName,
-        change: "A Routine was set up with a check-in",
-        undo: "remove the Routine and cancel its check-in",
-      };
     }
     case "RestoreCoaching": {
       return {
@@ -312,6 +320,9 @@ export const reversedChangeWordsOf = (
     case "RestoreGoalPlan": {
       return goalPlanWordsOf(inverse);
     }
+    case "RestoreWorkLogEntries": {
+      return workLogWordsOf(inverse);
+    }
     case "RestoreStyleRules": {
       return {
         tool: learnStyleToolName,
@@ -328,7 +339,7 @@ export const reversedChangeWordsOf = (
       };
     }
     default: {
-      return inverse satisfies never;
+      return fixedChangeWords[inverse._tag];
     }
   }
 };

@@ -7,6 +7,7 @@ import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile } from "../profile/profile.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
+import type { WorkLog } from "../work-log/work-log.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 export interface InverseServices {
@@ -17,6 +18,7 @@ export interface InverseServices {
   readonly routines: Routines["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
+  readonly workLog: WorkLog["Service"];
 }
 
 const openLoopFieldsOf = ({
@@ -62,6 +64,7 @@ export const isInverseStillValid = (
     routines,
     followUpHabits,
     goalPlans,
+    workLog,
     isPinnedServiceTool,
   }: InverseServices & ServiceToolPins,
   inverse: UndoInverse
@@ -119,6 +122,9 @@ export const isInverseStillValid = (
     }
     case "RestoreGoalPlan": {
       return goalPlans.isUnchangedSince(inverse);
+    }
+    case "RestoreWorkLogEntries": {
+      return workLog.isUnchangedSince(inverse);
     }
     case "RestoreRoutine": {
       return routines.isUnchangedSinceChange(inverse);

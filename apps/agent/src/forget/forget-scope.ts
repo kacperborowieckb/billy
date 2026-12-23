@@ -7,29 +7,23 @@ import {
   turnEventIdsOfGoalPlans,
 } from "../goal-plan/goal-plan-forget.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import { briefsQuotingTurns } from "../reminder-check/reminder-check-forget.ts";
 import {
   proposalIdsOfWatches,
   triggerIdsNaming,
   waitingFireEventIdsOf,
 } from "../trigger/trigger-forget.ts";
+import { reachOfForget } from "../work-log/work-log-forget.ts";
 import { fileDerivedRecordsOf } from "./file-derived-records.ts";
-import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
-import type { PickedIds } from "./forget-picked-rows.ts";
+import {
+  copiesWithOneStepOfNamingTurnsOf,
+  pickedStoreRows,
+  withoutItsTurn,
+} from "./forget-copies.ts";
 import { maxPlannedNotes, maxPlannedTurns } from "./forget-plan.ts";
 import type { ForgetScope } from "./forget-plan.ts";
-import {
-  scanForIds,
-  scanForOwnerContextTexts,
-  scanForTurns,
-} from "./reference-scan.ts";
-import type { ScannedRow } from "./reference-scan.ts";
-import {
-  finishedApprovals,
-  openApprovals,
-  openEvents,
-  rowIdsInStates,
-} from "./rows-in-states.ts";
+import { scanForIds, scanForOwnerContextTexts } from "./reference-scan.ts";
+import { openApprovals, openEvents, rowIdsInStates } from "./rows-in-states.ts";
+import { sortedUnique } from "./sorted-unique.ts";
 import { withReplacedNotes } from "./with-replaced-notes.ts";
 
 export class ForgetScopeRefused extends Data.TaggedError("ForgetScopeRefused")<{
@@ -46,14 +40,12 @@ export interface ForgetPick {
   readonly previewEventIds: readonly string[];
 }
 
-const sorted = (values: Iterable<string>) => [...new Set(values)].toSorted();
-
 const idList = (ids: readonly string[]) => JSON.stringify(ids);
 
 const idsOf = <Row extends Record<string, unknown>>(
   rows: readonly Row[],
   column: keyof Row & string
-) => sorted(rows.map((row) => String(row[column])));
+) => sortedUnique(rows.map((row) => String(row[column])));
 
 const existingIds = Effect.fnUntraced(function* existingIds(
   table:
@@ -86,7 +78,7 @@ const profileTextsOf = Effect.fnUntraced(function* profileTextsOf(
   const rows = yield* database.all<{ text: string }>(
     sql`SELECT text FROM profile_entries WHERE entry_id IN (SELECT value FROM json_each(${idList(profileEntryIds)}))`
   );
-  return sorted(rows.map(({ text }) => text));
+  return sortedUnique(rows.map(({ text }) => text));
 });
 
 const trackerIdsOf = Effect.fnUntraced(function* trackerIdsOf(
@@ -133,7 +125,7 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
     sql`SELECT json_extract(record, '$.turnEventId') AS id FROM journal_entries WHERE kind = 'AnsweredByTurn' AND event_id IN (SELECT value FROM json_each(${idList(idsOf(fileRows, "id"))}))`
   );
   const helpSourceIds = [...goalPlanIds, ...noteIds, ...triggerIds];
-  return sorted([
+  return sortedUnique([
     ...idsOf([...rows, ...fileRows, ...answeringRows], "id"),
     ...(yield* turnEventIdsOfGoalPlans(goalPlanIds)),
     ...(yield* turnEventIdsOfGoalHelps(helpSourceIds)),
@@ -155,123 +147,11 @@ const schedulesOf = Effect.fnUntraced(function* schedulesOf(
   );
   return {
     scheduleIds: idsOf(rows, "id"),
-    cancelledScheduleIds: sorted(
+    cancelledScheduleIds: sortedUnique(
       rows.filter(({ state }) => state === "active").map(({ id }) => id)
     ),
   };
 });
-
-const storeRowsOf = (rows: readonly ScannedRow[]) => {
-  const byStore = new Map<string, Set<number>>();
-  for (const { store, rowId } of rows) {
-    byStore.set(store, (byStore.get(store) ?? new Set()).add(rowId));
-  }
-  return [...byStore.entries()]
-    .toSorted(([first], [second]) => first.localeCompare(second))
-    .map(([store, rowIds]) => ({
-      store,
-      rowIds: [...rowIds].toSorted((first, second) => first - second),
-    }));
-};
-
-const pickedStoreRows = Effect.fnUntraced(function* pickedStoreRows(
-  rows: readonly ScannedRow[],
-  picked: PickedIds
-) {
-  const byStore = new Map(
-    storeRowsOf(rows).map(({ store, rowIds }) => [store, new Set(rowIds)])
-  );
-  yield* keepOnlyPickedRows(byStore, picked);
-  return [...byStore.entries()]
-    .filter(([, rowIds]) => rowIds.size > 0)
-    .map(([store, rowIds]) => ({
-      store,
-      rowIds: [...rowIds].toSorted((first, second) => first - second),
-    }));
-});
-
-const turnsOf = (sourceTurns: readonly string[], rows: readonly ScannedRow[]) =>
-  sorted([
-    ...sourceTurns,
-    ...rows.flatMap(({ turnEventId }) =>
-      turnEventId === undefined ? [] : [turnEventId]
-    ),
-  ]);
-
-interface CopySeed {
-  readonly sourceTurns: readonly string[];
-  readonly idCopies: readonly ScannedRow[];
-  readonly previewEventIds: readonly string[];
-}
-
-const copiesWithOpenItemsOf = Effect.fnUntraced(
-  function* copiesWithOpenItemsOf({
-    sourceTurns,
-    idCopies,
-    previewEventIds,
-  }: CopySeed) {
-    const searchedIds = new Set<string>();
-    const copies = [...idCopies];
-    while (true) {
-      const turnEventIds = turnsOf(sourceTurns, copies).filter(
-        (eventId) => !previewEventIds.includes(eventId)
-      );
-      const rows = [
-        ...copies,
-        ...(yield* scanForTurns({ ids: turnEventIds, previewEventIds })),
-      ];
-      const unsearchedIds = [
-        ...(yield* rowIdsInStates(openApprovals, rows)),
-        ...(yield* rowIdsInStates(openEvents, rows)),
-      ].filter((id) => !searchedIds.has(id));
-      if (unsearchedIds.length === 0) {
-        return { turnEventIds, rows };
-      }
-      for (const id of unsearchedIds) {
-        searchedIds.add(id);
-      }
-      for (const copy of yield* scanForIds({
-        ids: unsearchedIds,
-        previewEventIds,
-      })) {
-        copies.push(copy);
-      }
-    }
-  }
-);
-
-const turnsNamingFinishedApprovalsOf = Effect.fnUntraced(
-  function* turnsNamingFinishedApprovalsOf(
-    rows: readonly ScannedRow[],
-    previewEventIds: readonly string[]
-  ) {
-    const namingRows = yield* scanForIds({
-      ids: yield* rowIdsInStates(finishedApprovals, rows),
-      previewEventIds,
-    });
-    return turnsOf([], namingRows);
-  }
-);
-
-const copiesWithOneStepOfNamingTurnsOf = Effect.fnUntraced(
-  function* copiesWithOneStepOfNamingTurnsOf(seed: CopySeed) {
-    const plan = yield* copiesWithOpenItemsOf(seed);
-    const namingTurns = [
-      ...(yield* turnsNamingFinishedApprovalsOf(
-        plan.rows,
-        seed.previewEventIds
-      )),
-      ...(yield* briefsQuotingTurns(plan.turnEventIds)),
-    ];
-    if (namingTurns.every((eventId) => plan.turnEventIds.includes(eventId))) {
-      return plan;
-    }
-    return yield* copiesWithOpenItemsOf({
-      ...seed,
-      sourceTurns: [...seed.sourceTurns, ...namingTurns],
-    });
-  }
-);
 
 export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   noteIds: pickedNoteIds,
@@ -316,12 +196,12 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     pickedGoalPlanIds
   );
   if (
-    storedGoalPlanIds.length !== sorted(pickedGoalPlanIds).length ||
-    storedTriggerIds.length !== sorted(pickedTriggerIds).length ||
-    storedNoteIds.length !== sorted(pickedNoteIds).length ||
-    fileIds.length !== sorted(pickedFileIds).length ||
-    profileEntryIds.length !== sorted(pickedProfileEntryIds).length ||
-    routineIds.length !== sorted(pickedRoutineIds).length
+    storedGoalPlanIds.length !== sortedUnique(pickedGoalPlanIds).length ||
+    storedTriggerIds.length !== sortedUnique(pickedTriggerIds).length ||
+    storedNoteIds.length !== sortedUnique(pickedNoteIds).length ||
+    fileIds.length !== sortedUnique(pickedFileIds).length ||
+    profileEntryIds.length !== sortedUnique(pickedProfileEntryIds).length ||
+    routineIds.length !== sortedUnique(pickedRoutineIds).length
   ) {
     return yield* new ForgetScopeRefused({ reason: "unknown_ids" });
   }
@@ -342,7 +222,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     [...noteIds, ...profileEntryIds, ...routineIds, ...fileIds],
     derived.scheduleIds
   );
-  const goalPlanIds = sorted([
+  const goalPlanIds = sortedUnique([
     ...storedGoalPlanIds,
     ...(yield* goalPlanIdsOfProfileEntries(profileEntryIds)),
   ]);
@@ -356,34 +236,50 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ...trackerEntryIds,
     ...goalPlanIds,
   ];
-  const triggerIds = sorted([
+  const triggerIds = sortedUnique([
     ...storedTriggerIds,
     ...(yield* triggerIdsNaming(recordIds)),
   ]);
+  const sourceTurns = yield* sourceTurnsOf({
+    noteIds,
+    profileEntryIds,
+    routineIds,
+    scheduleIds,
+    fileIds,
+    triggerIds,
+    goalPlanIds,
+  });
+  const {
+    jobIds: forgottenJobIds,
+    jobFileIds,
+    entryIds,
+  } = yield* reachOfForget({
+    recordIds: [...recordIds, ...triggerIds],
+    sourceEventIds: sourceTurns,
+  });
+  const scan = { previewEventIds, forgottenJobIds };
   const copies = yield* scanForIds({
+    ...scan,
     ids: [
       ...recordIds,
       ...triggerIds,
+      ...jobFileIds,
       ...(yield* proposalIdsOfWatches(triggerIds)),
     ],
-    previewEventIds,
   });
+  const copiesOfEntries = yield* scanForIds({ ...scan, ids: entryIds });
   const ownerContextCopies = yield* scanForOwnerContextTexts({
+    ...scan,
     ids: yield* profileTextsOf(profileEntryIds),
-    previewEventIds,
   });
   const { turnEventIds, rows } = yield* copiesWithOneStepOfNamingTurnsOf({
-    sourceTurns: yield* sourceTurnsOf({
-      noteIds,
-      profileEntryIds,
-      routineIds,
-      scheduleIds,
-      fileIds,
-      triggerIds,
-      goalPlanIds,
-    }),
-    idCopies: [...copies, ...ownerContextCopies],
-    previewEventIds,
+    ...scan,
+    sourceTurns,
+    idCopies: [
+      ...copies,
+      ...ownerContextCopies,
+      ...copiesOfEntries.map(withoutItsTurn),
+    ],
   });
   if (!picksOneUnsplittableItem && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
@@ -401,10 +297,11 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     triggerIds,
     goalPlanIds,
     trackerEntryIds,
+    jobIds: forgottenJobIds,
     scheduleIds,
     cancelledScheduleIds,
     pendingApprovalIds: yield* rowIdsInStates(openApprovals, rows),
-    pendingEventIds: sorted([
+    pendingEventIds: sortedUnique([
       ...(yield* rowIdsInStates(openEvents, rows)),
       ...waitingFireEventIds,
     ]),

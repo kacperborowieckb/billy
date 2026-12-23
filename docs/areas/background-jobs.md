@@ -44,7 +44,8 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **Its messages.** The failure and "Keep going?" messages name the goal, because no chat message is near. The result or the failure of a watch job has the [Stop] button of the watch. Quiet Hours hold them as each job message.
 - **In the list.** `list_background_jobs` gives these jobs with `startedBy` `scheduled_task` or `watch`, and code adds one Stop button for each under the reply. The Owner can steer them.
 - **The source of its Notes** is the message in which the Owner asked for the Scheduled Task or the watch (`asked_in_event_id`), else the start Event.
-- **Forget.** A Forget of a Schedule or a watch forgets its jobs in the same transaction.
+- **The Work Log.** Each Job Turn gets the newest entries of its Schedule or watch and can write new ones. Code writes the result, the cost, and the end of the job into the entry of its run ([Work Log](work-log.md)). A fire that found an earlier job still running is in the Work Log too.
+- **Forget.** A Forget of a Schedule or a watch forgets its jobs in the same transaction, with the Traces of their Job Turns and a result that was sent.
 
 ## Stop
 
@@ -94,6 +95,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
   - Files: `read_file_pages` and `save_job_file`.
   - The change tools ([Changes of records](#changes-of-records)): `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it), `capture_note`, `close_open_loop`, `change_routine` with only `log`, and `triggers` with only `set_up`.
   - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result, in the language of the Owner's words in the goal). When a step ends with text and no outcome tool, code asks the model one time, in the same step, for the outcome call, so the results of the step are not lost. A step that still ends with no outcome tool fails and is retried. A stopped step gets no such request.
+  - For a job of a Scheduled Task or a watch: `log_work` and `read_work_log` ([Work Log](work-log.md)).
 - **Not in the set** ([0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md)): a start of a job, a Forget, a connect or disconnect of a service, a change of a Standing Instruction, and the chat-only tools.
 - **MCP calls keep their call class.** In a Job Turn, `call_mcp_tool` gives each call its own call class. An `Undoable` write runs under the Undoable rule, and other writes wait for a tap ([Calls that wait for the Owner](#calls-that-wait-for-the-owner)). A service question gets the fixed Side Session reason, not a Server Question.
 - **A Script** runs as in the chat. An Intent of a tool that is not in the Job Turn tool set is refused, and an Intent of `set_schedule` follows the same gate as a model call: it runs under the Undoable rule, or it waits for a tap past the change limit. A Script reads MCP services with `api.call` as in the chat ([Code mode](code-mode.md#script-reads)): a read that would make a job card gives `needs_owner`, and a read that the Job Turn denies gives `refused`. A run can wait until the Job Turn deadline (`jobTurnTimeLimitMillis`), which code sets when the Job Turn opens and which the model calls of the Job Turn also use.
@@ -121,6 +123,8 @@ The call class, the change limit, the Receipt, the card, and the undo of each ch
 ## Trust
 
 - **One Trust Level for the job.** The job row keeps the Trust Level, whether the job got `untrusted` File text, its Source Connections, the own accounts that it read (`own_accounts_read`), and whether it may hold private text (`may_hold_private_text`, [0131](../decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)). A job that the Owner asked for starts with false, because its start holds only the Owner's words, forwards, and File ids. Code reads the results of each model step into them and never lowers them. So a job that read one `untrusted` Note stays `untrusted` in each later Job Turn. A job that read an own account has a closed web in each later Job Turn ([mcp-connections.md](mcp-connections.md#the-web-after-private-text)).
+- **Entries of the Work Log.** Before each Job Turn, code raises the trust facts of the job from the entries in its input. So a private Finding closes the browser of the job, and a public one does not.
+- **Private text for a Part Brief.** `knows_private_text` of the job row is true after any text that is not public, also a Note with the Trust Level `owner` ([Work Log](work-log.md#trust)). It does not count the Profile, and it changes nothing for the browser.
 - **No Owner words.** A Job Turn has no Owner words, so each change has the value source `Outside`, and a Grant covers a call only when each value other than its bounds is a Bounded value that code checks ([Approvals and trust](approvals-and-trust.md#grants)). A covered call waits in the Outbox, and its `Sends in 20 s` line is in the `receipt` job message.
 
 ## The check of a Part Brief
@@ -168,10 +172,11 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 
 ## Storage and Forget
 
-- **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, the id of its Schedule or watch (`subject_id`), the Event in which the Owner asked for it, whether it waits for its place, whether the Owner let it go on, start context, trust facts, notepad, steps done, job time, the use at the last "Keep going", whether it asks to keep going, and times. When a job ends, code clears its start context and notepad.
+- **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, the id of its Schedule or watch (`subject_id`), the Event in which the Owner asked for it, the ids of the records that it read (`record_ids`), whether it waits for its place, whether the Owner let it go on, start context, trust facts, notepad, steps done, job time, the use at the last "Keep going", whether it asks to keep going, and times. When a job ends, code clears its start context and notepad.
 - **Delete at the end.** Code deletes the Workflow instance `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm runs at that time also when code arms it again after that time. After a failed delete, the alarm tries again 5 minutes later, until the delete succeeds. The Personal Agent keeps the time of the next try in memory, so after a restart it tries at once.
 - **Job Files.** A File that a job made has the job id in `files.job_id`. A text File has no original in R2: its extract is its text. A screenshot of a Browser Task is a `photo` File with its picture in R2, and its extract is its caption.
 - **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job, with its original in R2 and its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it through `deleteEveryBackgroundJob`, which fails when an instance is not deleted, so the deletion runs again. A removal of a friend stops every job first (`stopEveryBackgroundJob`), and no job sends a message after it ([Invites](invites.md#remove-a-friend)).
+- **Forget of a record.** The job row keeps `record_ids`, the ids of the records that its Job Turns read. A Forget of one of them takes the job as a whole: a running job stops and sends nothing, and an ended one loses its Job Turns, Traces, Files, and sent result ([Work Log](work-log.md#forget)).
 - **Manifest.** `background_jobs`, `background_job_messages` (its `text` and `receipt` columns are Owner content), `background_job_steering`, and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
@@ -179,13 +184,11 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - A Job Turn that the pause stops between two tool calls runs again after the resume, so its reads cost again. An `Undoable` change that it made stays, with its Receipt, and the new run can make it again.
 - A job of a Scheduled Task or a watch that waits for a tap keeps its place, so 3 such jobs hold the queue until a tap, an expiry, or a Stop.
 - The result of a job does not say that its Scheduled Task was late.
-- A Forget of a Schedule or a watch deletes its jobs, but not the Traces of their Job Turns or a result that was already sent.
-- A Forget of a record or a File that a job read does not reach the job or its Files yet; recording the reads of a job is a later ticket.
+- A read of the Profile is not in the reads of a job, and a job that ended before [#1113](https://github.com/kacperborowieckb/billy/issues/1113) has none ([Work Log](work-log.md#known-limits)).
 - `call_mcp_tool` in a Job Turn answers a service question with the Side Session reason. A read that waited for a tap runs on the approved path with the tools of the main Conversation, so a service question there can still ask the Owner.
 - Each `read_file_pages` call runs the extractor again. Code keeps no page text unless the model saves it.
 - The Owner does not get a text File of the job with the result message. A later Turn reads the File. Only a screenshot of a Browser Task is sent, after the result or the failure message.
 
-- A Forget of picked items does not reach a running job yet. Its notepad can hold text of a forgotten Note, and its start context can hold a forgotten message of the Owner, until the job ends. Recording the records that a job read is a later ticket.
 - A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
