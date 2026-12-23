@@ -15,6 +15,7 @@ import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 const followUpPrompt = "Check on the gift for Ana";
 
@@ -240,6 +241,7 @@ describe("a follow-up over the send Budget", () => {
     expect(
       await journalEntriesOf(ownerId, "ProactiveMessageFolded")
     ).toHaveLength(1);
+    await expectWakeReasons(ownerId, "schedule", ["message_limit"]);
   });
 
   it("is skipped and recorded when the Brief was cancelled", async () => {
@@ -334,6 +336,7 @@ describe("a muted follow-up", () => {
     expect(await foldTraces(ownerId)).toMatchObject([
       { result: "proactive_message_skipped", reason: "muted" },
     ]);
+    await expectWakeReasons(ownerId, "schedule", ["muted"]);
   });
 });
 
@@ -358,6 +361,7 @@ describe("a follow-up over selfStartedDailyCostBudgetUsd", () => {
         used: 1,
       },
     ]);
+    await expectWakeReasons(ownerId, "schedule", ["budget"]);
     const traces = await tracesOf(ownerId);
     expect(
       traces.filter((trace) => trace.result === "scheduled_task_skipped")

@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Cause, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -6,6 +6,7 @@ import type { Burst } from "../personal-agent/burst.ts";
 import type { Inbox } from "../personal-agent/inbox.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import type { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import {
   browserLookUpFirstRule,
   lookUpScreenshotText,
@@ -14,7 +15,8 @@ import { earlierOwnerMessagesOf } from "./earlier-owner-messages.ts";
 import { jobOnlyAbilitiesText } from "./job-only-abilities.ts";
 import { startPartsOfBurst } from "./job-start.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
-import type { JobRefusal, JobRefused, JobRequest } from "./start-job.ts";
+import { JobRefused, wakeReasonOfRefusal } from "./start-job.ts";
+import type { JobRefusal, JobRequest } from "./start-job.ts";
 
 export const jobNeedsOwnerWordsMessage =
   "Code did not start a Background Job, because no message of this request has words that the Owner wrote. Tell the Owner that you start long work only when they ask for it in their own words. Nothing runs.";
@@ -46,10 +48,23 @@ interface StartJobServices extends Omit<RecordedToolServices, "eventId"> {
   readonly startJob: StartJob;
   readonly inbox: Pick<Inbox["Service"], "ownWordsBefore">;
   readonly behavior: BehaviorConfig;
+  readonly wakeReasons: Pick<WakeReasons["Service"], "recordJobStart">;
 }
 
+const refusalIn = (cause: Cause.Cause<unknown>) =>
+  Cause.findErrorOption(cause).pipe(
+    Option.filter((error) => error instanceof JobRefused)
+  );
+
 export const startBackgroundJobTool = (
-  { startJob, inbox, behavior, progress, redactor }: StartJobServices,
+  {
+    startJob,
+    inbox,
+    behavior,
+    progress,
+    redactor,
+    wakeReasons,
+  }: StartJobServices,
   burst: Burst,
   eventId: string
 ) =>
@@ -65,7 +80,23 @@ export const startBackgroundJobTool = (
       description: `Start a Background Job: long work that runs outside this chat, for example a summary of many Notes or research that takes longer than one reply. ${jobOnlyAbilitiesText} ${browserLookUpFirstRule} ${lookUpScreenshotText} It takes no input: code gives the job the message of the Owner and their messages before it, so the job knows what words such as "those flats" mean. The chat stays free meanwhile.`,
       inputSchema: NoToolInput,
       callClass: "Read",
-      failureMessage: jobNotStartedMessage,
+      failureMessage: (cause) =>
+        Option.match(refusalIn(cause), {
+          onNone: () => jobNotStartedMessage,
+          onSome: ({ reason }) => refusalMessageOf(reason, behavior),
+        }),
+      afterFailure: (cause) =>
+        Option.match(refusalIn(cause), {
+          onNone: () => Effect.void,
+          onSome: ({ reason }) =>
+            wakeReasons
+              .recordJobStart(
+                eventId,
+                { kind: "chat", id: eventId },
+                wakeReasonOfRefusal[reason]
+              )
+              .pipe(Effect.orDie),
+        }),
       work: Effect.fnUntraced(function* work() {
         const earlier = yield* earlierOwnerMessagesOf(
           inbox,
@@ -86,11 +117,6 @@ export const startBackgroundJobTool = (
             ),
           },
           behavior
-        ).pipe(
-          Effect.mapError(
-            ({ reason }) =>
-              new ToolFailed({ message: refusalMessageOf(reason, behavior) })
-          )
         );
         return { started: true, jobId };
       }),

@@ -43,6 +43,7 @@ import { StoredScripts } from "../stored-script/stored-scripts.ts";
 import { styleLearning } from "../style-writer/style-learning.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { Triggers } from "../trigger/triggers.ts";
+import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { WebSearch } from "../web-search/web-search.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { Inbox } from "./inbox.ts";
@@ -163,7 +164,8 @@ const jobStarter = Effect.gen(function* jobStarterEffect() {
     Context.add(AgentStorage, yield* AgentStorage),
     Context.add(BackgroundJobs, yield* BackgroundJobs),
     Context.add(OwnerPreferences, yield* OwnerPreferences),
-    Context.add(UsageLedger, yield* UsageLedger)
+    Context.add(UsageLedger, yield* UsageLedger),
+    Context.add(WakeReasons, yield* WakeReasons)
   );
   return (request: JobRequest, behavior: BehaviorConfig) =>
     startJob(request, behavior).pipe(Effect.provideContext(startServices));
@@ -213,6 +215,7 @@ export const agentToolServices = Effect.gen(
       inbox: yield* Inbox,
       triggers: yield* Triggers,
       storedScripts: yield* StoredScripts,
+      wakeReasons: yield* WakeReasons,
     };
   }
 );

@@ -145,6 +145,11 @@ const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
     eventId: turn.eventId,
     task: "job_turn",
     jobId: turn.job.jobId,
+    jobStart: turn.job.origin,
+    parent: {
+      eventId: turn.job.startEventId,
+      ...(turn.job.subjectId === null ? {} : { subjectId: turn.job.subjectId }),
+    },
     stepNumber: turn.stepNumber,
     offeredTools: offeredToolsOfDefinitions(
       yield* toolDefinitionsOf(turn.tools)

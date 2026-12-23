@@ -1,8 +1,10 @@
 import { RpcTarget } from "cloudflare:workers";
 import type { Effect } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { goalsReportOf } from "../goals-report/goals-report.ts";
 import { queryMissCounts } from "../routine/query-miss-counts.ts";
+import { wakeReasonsOfDay } from "../wake-reason/wake-reasons-of-day.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
 import type { SelfStartedBudgetBehavior } from "./self-started-budget.ts";
 import {
@@ -15,13 +17,15 @@ type ReportEffect =
   | ReturnType<typeof goalsReportOf>
   | ReturnType<typeof newestTraceSkeletons>
   | ReturnType<typeof queryMissCounts>
-  | ReturnType<typeof traceSkeletonFor>;
+  | ReturnType<typeof traceSkeletonFor>
+  | ReturnType<typeof wakeReasonsOfDay>;
 
 interface ReportHost {
   readonly run: <Value, Failure>(
     effect: Effect.Effect<Value, Failure, Effect.Services<ReportEffect>>
   ) => Promise<Value>;
-  readonly behavior: SelfStartedBudgetBehavior;
+  readonly behavior: Pick<BehaviorConfig, "defaultTimeZone"> &
+    SelfStartedBudgetBehavior;
 }
 
 export class OperatorReportsPort extends RpcTarget {
@@ -50,5 +54,9 @@ export class OperatorReportsPort extends RpcTarget {
 
   async goalsReport(release: string) {
     return await this.host.run(goalsReportOf(release, this.host.behavior));
+  }
+
+  async wakeReasons(day: string) {
+    return await this.host.run(wakeReasonsOfDay(day, this.host.behavior));
   }
 }

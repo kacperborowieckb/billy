@@ -18,7 +18,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Routines, Trackers, Check-ins, Metrics | [routines.md](routines.md) |
 | Code mode: Scripts, the Script runner, snapshot reads | [code-mode.md](code-mode.md) |
 | Background Jobs: Job Turns, job trust, waits, limits | [background-jobs.md](background-jobs.md) |
-| The Pause of own work: the one control that stops all work that Billy starts | [own-work.md](own-work.md) |
+| The Pause of own work: the one control that stops all work that Billy starts, and the reason that each wake gives | [own-work.md](own-work.md) |
 | Triggers: watches, wakes, Fire keys, fires | [triggers.md](triggers.md) |
 | The browser: the Browser Task, the Browser Engine, looks and steps, the Owner Computer | [browser.md](browser.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |

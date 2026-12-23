@@ -3,6 +3,23 @@ import { describe, expect, it } from "vitest";
 import { renderTrace } from "./trace.ts";
 
 describe("renderTrace", () => {
+  it("names what started a job and its parent", () => {
+    const rendered = renderTrace({
+      sequence: 619,
+      recordedAt: "2026-12-23T10:00:00.000Z",
+      eventId: "job-1:1",
+      task: "job_turn",
+      result: "model_replied",
+      jobId: "job-1",
+      jobStart: "schedule",
+      parent: { eventId: "event-1", subjectId: "schedule-1" },
+    });
+
+    expect(rendered).toContain(
+      "  Job job-1 started by: schedule, parent Event event-1, subject schedule-1"
+    );
+  });
+
   it("shows the read tools of a Script run, counted in their first order", () => {
     const rendered = renderTrace({
       sequence: 620,

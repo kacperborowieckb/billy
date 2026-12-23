@@ -6,12 +6,11 @@ import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { recordIdsReadByScripts } from "../code-mode/script-run-reads.ts";
 import {
   chooseGoalJob,
+  goalJobBarToday,
   mayStartGoalJob,
-  mayStartGoalJobToday,
 } from "../goal-job/choose-goal-job.ts";
-import type { NewGoalJob } from "../goal-job/goal-job-rows.ts";
 import { isStoppedByOwner } from "../goal-lesson/help-rule.ts";
-import type { GoalPlan, GoalPlanContent } from "../goal-plan/goal-plan.ts";
+import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
@@ -33,6 +32,7 @@ import {
   decodeWorkAnswer,
 } from "./look-answer.ts";
 import type { WorkAnswer } from "./look-answer.ts";
+import { lookedGoalsOf } from "./look-goals.ts";
 import {
   repeatInstructions,
   topicInstructions,
@@ -43,6 +43,7 @@ import { askModel, askWithoutTools } from "./look-model.ts";
 import type { QuietLookRun } from "./look-model.ts";
 import { lookNewsOf, planSubjectOf } from "./look-news.ts";
 import type { LookNews, LookSources } from "./look-news.ts";
+import type { FinishedLook, LookOutcome, PlanUpdate } from "./look-outcome.ts";
 import {
   encodeRepeatRequest,
   encodeWeighRequest,
@@ -57,23 +58,8 @@ import {
 } from "./look-request.ts";
 import { helpsOfGoal, lookSourcesOf } from "./look-sources.ts";
 import { lookToolHost, lookToolsOf } from "./look-tools.ts";
-import type { QuietLookResult } from "./quiet-look-values.ts";
 import type { LookSubject } from "./quiet-looks.ts";
 import { toldBefore } from "./told-before.ts";
-
-type PlanUpdate = Partial<Pick<GoalPlanContent, "billyCan" | "nextStep">>;
-
-export interface LookOutcome {
-  readonly result: Extract<
-    QuietLookResult,
-    "help" | "job_started" | "nothing_new" | "silent"
-  >;
-  readonly seen: readonly LookSubject[];
-  readonly lookedAt?: GoalPlan;
-  readonly planUpdate?: PlanUpdate;
-  readonly help?: NewGoalHelp;
-  readonly job?: NewGoalJob;
-}
 
 interface PickedGoal {
   readonly sources: LookSources;
@@ -371,17 +357,15 @@ const startGoalJob = Effect.fnUntraced(function* startGoalJob(
     : Option.none<LookOutcome>();
 });
 
-export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
-  run: QuietLookRun
+interface NewsOfLook extends Omit<PickedGoal, "plan"> {
+  readonly mayStartJob: boolean;
+}
+
+const outcomeOfNews = Effect.fnUntraced(function* outcomeOfNews(
+  run: QuietLookRun,
+  services: OwnerMessageToolServices,
+  { sources, news, mayStartJob }: NewsOfLook
 ) {
-  const services = { ...(yield* agentToolServices), behavior: run.behavior };
-  const sources = yield* lookSourcesOf(
-    services,
-    run.event.eventId,
-    run.timeZone
-  );
-  const mayStartJob = yield* mayStartGoalJobToday(run, sources);
-  const news = lookNewsOf(sources, { mayStartJob });
   if (news.length === 0) {
     return { result: "nothing_new", seen: [] } satisfies LookOutcome;
   }
@@ -395,6 +379,28 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
   return Option.isNone(picked)
     ? ({ result: "silent", seen: news } satisfies LookOutcome)
     : yield* workForGoal(run, services, picked.value);
+});
+
+export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
+  run: QuietLookRun
+) {
+  const services = { ...(yield* agentToolServices), behavior: run.behavior };
+  const sources = yield* lookSourcesOf(
+    services,
+    run.event.eventId,
+    run.timeZone
+  );
+  const jobBar = yield* goalJobBarToday(run, sources);
+  const mayStartJob = Option.isNone(jobBar);
+  const news = lookNewsOf(sources, { mayStartJob });
+  return {
+    outcome: yield* outcomeOfNews(run, services, {
+      sources,
+      news,
+      mayStartJob,
+    }),
+    goals: lookedGoalsOf(sources, news, jobBar),
+  } satisfies FinishedLook;
 });
 
 export const subjectsSeen = (

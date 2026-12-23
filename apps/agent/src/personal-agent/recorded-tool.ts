@@ -74,6 +74,9 @@ export type RecordedToolDefinition<
     readonly inputSchema: Schema.Codec<Input, unknown>;
     readonly shownInputSchema?: Schema.Top;
     readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
+    readonly afterFailure?: (
+      cause: Cause.Cause<unknown>
+    ) => Effect.Effect<void>;
     readonly recordedInput?: (input: Input) => JSONValue;
     readonly outsideDestinationsOf?: (input: Input) => readonly string[];
     readonly sendsOnlyBoundedValues?: (input: Input) => boolean;
@@ -374,7 +377,12 @@ export const recordedTool = <
               )(cause);
               return progress
                 .recordFailedToolCall(call, failure.message)
-                .pipe(Effect.andThen(Effect.fail(failure)));
+                .pipe(
+                  Effect.andThen(
+                    definition.afterFailure?.(cause) ?? Effect.void
+                  ),
+                  Effect.andThen(Effect.fail(failure))
+                );
             })
           );
       },

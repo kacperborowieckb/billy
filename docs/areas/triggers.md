@@ -101,6 +101,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 - A check that fires or fails writes a Trace with the task `trigger_check` (`trigger_check_fired` or `trigger_check_failed`): the Trigger id, version, Script, the service tool or `page <host>`, row ids, input hash, new matches, and failure kind. It never holds the path or query string of a page URL. A check that does not fire writes no Trace.
 - A Trigger Turn writes a Trace with the task `trigger`.
+- Each fire writes [one reason](own-work.md#one-reason-for-each-wake) for the Trigger. A check that does not fire writes none.
 
 ## Storage and Forget
 

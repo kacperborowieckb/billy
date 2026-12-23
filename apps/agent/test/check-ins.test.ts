@@ -36,6 +36,7 @@ import {
   tapChoice,
   zone,
 } from "./routine-flow.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 beforeEach(() => {
   resetFakes();
@@ -136,6 +137,7 @@ describe("the condition only if not logged today", multiTurnTimeout, () => {
 
     expect(fakeTelegram.sent).toHaveLength(sentBefore);
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
+    await expectWakeReasons(ownerId, "schedule", ["nothing_due"]);
 
     await callRoutineTool(userId, "ask me even when I logged", {
       op: "change",

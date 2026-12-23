@@ -25,6 +25,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 const zone = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 const followUpPrefix = "Follow-up";
@@ -258,6 +259,7 @@ describe("follow-ups that are due close together", () => {
     expect(prompt).toContain("Buy the gift for Ana");
     expect(prompt).toContain("Follow-up gift");
     expect(await stateOf(ownerId, "cake")).toBe("done");
+    await expectWakeReasons(ownerId, "schedule", ["work_done", "work_done"]);
     expect(await journalTagged(ownerId, "ProactiveMessageMerged")).toHaveLength(
       1
     );
@@ -362,6 +364,7 @@ describe("a follow-up that is due shortly before the Brief", () => {
     expect(await foldTraces(ownerId)).toMatchObject([
       { result: "proactive_message_folded", reason: "brief_soon" },
     ]);
+    await expectWakeReasons(ownerId, "schedule", ["joined_brief"]);
   });
 
   it("is taken by the Brief when the Brief fires first", async () => {

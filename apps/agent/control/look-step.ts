@@ -10,17 +10,20 @@ import {
   watchHourRoute,
 } from "../look-steps/look-contract.ts";
 import type { FakeModelCall } from "./fake-model-call.ts";
+import { readWakeReasons, renderWakeReasons } from "./wake-reasons.ts";
 
 const lookStep = "look";
 const lookLaterPrefix = "look after days: ";
 const nightLaterPrefix = "night after days: ";
 const watchHourPrefix = "watch hour with places: ";
 const calendarEventPrefix = "calendar event: ";
+const wakeReasonsStep = "wake reasons";
 
 export const workerMainWithLooks = "look-steps/worker.ts";
 
 export const isLookStep = (text: string) =>
   text === lookStep ||
+  text === wakeReasonsStep ||
   text.startsWith(lookLaterPrefix) ||
   text.startsWith(nightLaterPrefix) ||
   text.startsWith(watchHourPrefix) ||
@@ -112,10 +115,30 @@ const runWatchHour = Effect.fnUntraced(function* runWatchHour(
   ];
 });
 
+const dayIn = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+
+const showWakeReasonsOfToday = Effect.fnUntraced(
+  function* showWakeReasonsOfToday(look: LookOfOwner) {
+    const read = (day: string) =>
+      readWakeReasons({
+        workerUrl: look.workerUrl.href,
+        token: look.operatorToken,
+        ownerId: look.ownerId,
+        day,
+      });
+    const { timeZone } = yield* read(dayIn("UTC"));
+    return [renderWakeReasons(yield* read(dayIn(timeZone)))];
+  }
+);
+
 export const runLookStep = Effect.fnUntraced(function* runLookStep(
   text: string,
   look: LookOfOwner
 ) {
+  if (text === wakeReasonsStep) {
+    return yield* showWakeReasonsOfToday(look);
+  }
   if (text.startsWith(watchHourPrefix)) {
     return yield* runWatchHour(
       look,

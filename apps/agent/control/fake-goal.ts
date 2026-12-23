@@ -8,6 +8,8 @@ export const fakeGoalsRequest = "what are my goals?";
 
 export const fakeGoalOpPrefix = "goal op: ";
 
+export const fakeWhyGoalPrefix = "why goal: ";
+
 export const fakeForgetGoalPrefix = "forget goal: ";
 
 const ListedPlansSchema = Schema.fromJsonString(
@@ -21,6 +23,11 @@ const ListedPlansSchema = Schema.fromJsonString(
         learned: Schema.optionalKey(
           Schema.Array(
             Schema.Struct({ kind: Schema.String, reason: Schema.String })
+          )
+        ),
+        lastLooks: Schema.optionalKey(
+          Schema.Array(
+            Schema.Struct({ at: Schema.String, reason: Schema.String })
           )
         ),
       })
@@ -53,9 +60,12 @@ export const fakeGoalNotesOf = (goal: string) => ({
 
 export const isFakeGoalMessage = (ownerText: string) =>
   ownerText === fakeGoalsRequest ||
-  [fakeGoalPrefix, fakeGoalOpPrefix, fakeForgetGoalPrefix].some((prefix) =>
-    ownerText.startsWith(prefix)
-  );
+  [
+    fakeGoalPrefix,
+    fakeGoalOpPrefix,
+    fakeWhyGoalPrefix,
+    fakeForgetGoalPrefix,
+  ].some((prefix) => ownerText.startsWith(prefix));
 
 const fakeStartMessage = (goal: string, toolResult: string | undefined) => {
   if (toolResult === undefined) {
@@ -89,10 +99,14 @@ const callForPlan = (ownerText: string, goalPlanId: string) => {
   });
 };
 
-const goalNamedIn = (ownerText: string) =>
-  ownerText.startsWith(fakeForgetGoalPrefix)
-    ? ownerText.slice(fakeForgetGoalPrefix.length)
-    : (ownerText.slice(fakeGoalOpPrefix.length).split("|")[1] ?? "");
+const goalNamedIn = (ownerText: string) => {
+  const prefix = [fakeForgetGoalPrefix, fakeWhyGoalPrefix].find((start) =>
+    ownerText.startsWith(start)
+  );
+  return prefix === undefined
+    ? (ownerText.slice(fakeGoalOpPrefix.length).split("|")[1] ?? "")
+    : ownerText.slice(prefix.length);
+};
 
 export const fakeGoalMessage = (
   ownerText: string,
@@ -126,7 +140,18 @@ export const fakeGoalMessage = (
     );
   }
   const plan = plans.find(({ goal }) => goal === goalNamedIn(ownerText));
-  return plan === undefined
-    ? says("I found no plan for this goal.")
-    : callForPlan(ownerText, plan.goalPlanId);
+  if (plan === undefined) {
+    return says("I found no plan for this goal.");
+  }
+  if (ownerText.startsWith(fakeWhyGoalPrefix)) {
+    const looks = (plan.lastLooks ?? []).map(
+      ({ at, reason }) => `- ${at}: ${reason}`
+    );
+    return says(
+      looks.length === 0
+        ? "I have not looked at this goal yet."
+        : [`My last looks at ${plan.goal}:`, ...looks].join("\n")
+    );
+  }
+  return callForPlan(ownerText, plan.goalPlanId);
 };

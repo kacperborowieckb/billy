@@ -38,18 +38,17 @@ export const runStoredScriptOfSchedule = Effect.fnUntraced(
     const script = yield* activeScriptOf(action.storedScriptId);
     if (Option.isNone(script)) {
       yield* (yield* Inbox).markDone([event]);
-      return;
+      return "subject_changed" as const;
     }
     const quietUntil = yield* quietHoursEnd(behavior);
     if (Option.isSome(quietUntil)) {
-      yield* holdProactiveMessage({
+      return yield* holdProactiveMessage({
         event,
         until: quietUntil.value,
         reason: "quiet_hours",
       });
-      return;
     }
-    yield* startAndRun({
+    return yield* startAndRun({
       ...context,
       start: { _tag: "Schedule" },
       script: script.value,
@@ -74,14 +73,14 @@ export const runStoredScriptOfFire = Effect.fnUntraced(
     const script = yield* activeScriptOf(storedScriptId);
     if (Option.isNone(script)) {
       yield* (yield* Inbox).markDone([event]);
-      return;
+      return "subject_changed" as const;
     }
     const quietUntil = yield* quietHoursEnd(behavior);
     if (Option.isSome(quietUntil)) {
       yield* (yield* Triggers).holdFire(fire.fireId, quietUntil.value);
-      return;
+      return "quiet_hours" as const;
     }
-    yield* startAndRun({
+    return yield* startAndRun({
       ...context,
       start: { _tag: "TriggerFire", trigger, fire },
       script: { ...script.value, label: trigger.label },

@@ -7,6 +7,7 @@ import { AgentStorage } from "./agent-storage.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import type { proactiveHoldReasons } from "./storage-values.ts";
+import { wakeReasonOfHold } from "./wake-reason-of-run.ts";
 
 interface ProactiveHold {
   readonly event: ScheduleFiredEvent;
@@ -48,5 +49,6 @@ export const holdProactiveMessage = Effect.fnUntraced(
       })
     );
     yield* inbox.markDone([event]);
+    return wakeReasonOfHold[reason];
   }
 );

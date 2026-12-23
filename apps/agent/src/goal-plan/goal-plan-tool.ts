@@ -22,6 +22,7 @@ import type {
 } from "../personal-agent/recorded-tool.ts";
 import type { GoalHelp } from "../quiet-look/goal-help.ts";
 import type { GoalHelps } from "../quiet-look/goal-helps.ts";
+import { quietLookSlots } from "../quiet-look/quiet-look-values.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
 import { changing } from "../receipt/tool-change.ts";
 import {
@@ -29,6 +30,10 @@ import {
   routinesToolName,
 } from "../routine/routine-tool-names.ts";
 import type { Routines } from "../routine/routines.ts";
+import { localTimeOf } from "../time/local-time.ts";
+import { wakeReasonText } from "../wake-reason/wake-reason-text.ts";
+import { goalSubjectOf } from "../wake-reason/wake-reason-values.ts";
+import type { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { GoalPlanInput } from "./goal-plan-input.ts";
 import type { GoalPlanCall } from "./goal-plan-input.ts";
 import {
@@ -74,6 +79,7 @@ export interface GoalPlanToolServices extends Omit<
   readonly goalHelps: Pick<GoalHelps["Service"], "all">;
   readonly routines: Pick<Routines["Service"], "byId">;
   readonly undos: ChangeUndos["Service"];
+  readonly wakeReasons: Pick<WakeReasons["Service"], "newestOf">;
   readonly ownerTimeZone: NoteToolServices["ownerTimeZone"];
 }
 
@@ -105,6 +111,8 @@ const listedHelpOf = ({ kind, text, result, trustLevel }: GoalHelp) => ({
 const isToldAndUnanswered = ({ kind, toldAt, answer }: GoalHelp) =>
   kind !== "watch" && toldAt !== undefined && answer === undefined;
 
+const lastLooksInList = quietLookSlots.length;
+
 const alreadyInStateMessage =
   "The Goal Plan is already in this state, so nothing changed.";
 
@@ -113,7 +121,7 @@ const workOf = (
   eventId: string,
   ownerWords: string | undefined
 ) => {
-  const { goalPlans, goalHelps, undos, ownerTimeZone } = services;
+  const { goalPlans, goalHelps, undos, ownerTimeZone, wakeReasons } = services;
   const savingRunOf = (call: WorkCall) => savingRunOfCall(call, ownerWords);
 
   const recordUndo = (
@@ -209,6 +217,16 @@ const workOf = (
     });
   });
 
+  const lastLooksAt = (goalPlanId: string, timeZone: DateTime.TimeZone) =>
+    wakeReasons.newestOf(goalSubjectOf(goalPlanId), lastLooksInList).pipe(
+      Effect.map((looks) =>
+        looks.map(({ reason, wokeAt }) => ({
+          at: localTimeOf(DateTime.makeUnsafe(wokeAt), timeZone),
+          reason: wakeReasonText[reason],
+        }))
+      )
+    );
+
   const list = Effect.gen(function* listEffect() {
     const plans = yield* goalPlans.list;
     const everyHelp = yield* goalHelps.all;
@@ -218,19 +236,27 @@ const workOf = (
       DateTime.zoneMakeOffset(0)
     );
     return {
-      plans: plans.map((plan) => {
-        const help = helps.filter(
-          ({ goalPlanId }) => goalPlanId === plan.goalPlanId
-        );
-        const learned = learnedLessonsOf(plan, everyHelp, { now, timeZone });
-        return {
-          ...listedPlanOf(plan),
-          ...(learned.length === 0
-            ? {}
-            : { learned: learned.map((lesson) => ({ ...lesson })) }),
-          ...(help.length === 0 ? {} : { help: help.map(listedHelpOf) }),
-        };
-      }),
+      plans: yield* Effect.forEach(plans, (plan) =>
+        lastLooksAt(plan.goalPlanId, timeZone).pipe(
+          Effect.map((lastLooks) => {
+            const help = helps.filter(
+              ({ goalPlanId }) => goalPlanId === plan.goalPlanId
+            );
+            const learned = learnedLessonsOf(plan, everyHelp, {
+              now,
+              timeZone,
+            });
+            return {
+              ...listedPlanOf(plan),
+              ...(learned.length === 0
+                ? {}
+                : { learned: learned.map((lesson) => ({ ...lesson })) }),
+              ...(help.length === 0 ? {} : { help: help.map(listedHelpOf) }),
+              ...(lastLooks.length === 0 ? {} : { lastLooks }),
+            };
+          })
+        )
+      ),
     };
   });
 
@@ -348,7 +374,7 @@ export const goalPlanTool = (
         group: "Goals",
         hint: "Keep one Goal Plan for each goal of the Owner: start one when the Owner names something to reach or keep up over weeks or months, and list, change, pause, continue, or end them.",
       },
-      description: `Keep the Goal Plans of the Owner. A plan is a note about a goal: why, what done means, the next step, and how you can help. It gives you no permission. list gives every plan, also the paused and ended ones. start makes a plan with no question when the Owner names a goal: call list first, and when the goal already has a plan, start no second one. goal is the part of the Owner's message that names the goal, copied with no change. Write why, doneWhen, nextStep, and billyCan yourself, one short sentence each with at most ${maxPlanTextCharacters} characters, in the language of the Owner, with no invented facts. Do not search the web to write a plan. change, pause, continue, and end take the goalPlanId; change takes only the fields that change. end takes reason reached when the goal is done, else stopped. continue also starts an ended plan again. In a list, help is what you prepared and told the Owner with no answer yet: when the Owner asks for it in words, write its result. webSearch says if you may search the web for this goal when you work on it alone: when the Owner answers that question in words, call change with webSearch allowed or refused. The answer counts for this one goal only. learned says what Billy learned about the help that Billy starts alone for this goal, by kind (research, draft, watch), with the reason: tell it when the Owner asks what you learned. When the Owner asks you to stop one kind of this help for a goal, call change with stopHelp and the kinds: "stop researching this" is research. When the Owner says that you can do it again ("you can look again"), or wants a learned lesson undone, call change with startHelpAgain and the kinds: it ends a stop and takes back every lesson of that kind, and the kind starts in the morning message again. For each of these, ownerSaid is the exact words of the Owner's message that ask for it. A Routine stays the place that counts: when a Routine is the habit for the goal, give its id in routineIds, copy no numbers into the plan, and read the numbers with ${routinesToolName}. To set up a habit, use ${changeRoutineToolName}. Code adds a Receipt line; do not repeat it.`,
+      description: `Keep the Goal Plans of the Owner. A plan is a note about a goal: why, what done means, the next step, and how you can help. It gives you no permission. list gives every plan, also the paused and ended ones. start makes a plan with no question when the Owner names a goal: call list first, and when the goal already has a plan, start no second one. goal is the part of the Owner's message that names the goal, copied with no change. Write why, doneWhen, nextStep, and billyCan yourself, one short sentence each with at most ${maxPlanTextCharacters} characters, in the language of the Owner, with no invented facts. Do not search the web to write a plan. change, pause, continue, and end take the goalPlanId; change takes only the fields that change. end takes reason reached when the goal is done, else stopped. continue also starts an ended plan again. In a list, help is what you prepared and told the Owner with no answer yet: when the Owner asks for it in words, write its result. webSearch says if you may search the web for this goal when you work on it alone: when the Owner answers that question in words, call change with webSearch allowed or refused. The answer counts for this one goal only. learned says what Billy learned about the help that Billy starts alone for this goal, by kind (research, draft, watch), with the reason: tell it when the Owner asks what you learned. When the Owner asks you to stop one kind of this help for a goal, call change with stopHelp and the kinds: "stop researching this" is research. When the Owner says that you can do it again ("you can look again"), or wants a learned lesson undone, call change with startHelpAgain and the kinds: it ends a stop and takes back every lesson of that kind, and the kind starts in the morning message again. For each of these, ownerSaid is the exact words of the Owner's message that ask for it. lastLooks says when Billy last looked at this goal alone and what came of it, newest first. These are facts from code: when the Owner asks why you worked on a goal or stayed silent about it, call list, tell these facts, and guess no other reason. A Routine stays the place that counts: when a Routine is the habit for the goal, give its id in routineIds, copy no numbers into the plan, and read the numbers with ${routinesToolName}. To set up a habit, use ${changeRoutineToolName}. Code adds a Receipt line; do not repeat it.`,
       inputSchema: GoalPlanInput,
       failureMessage: goalPlanNotChangedMessage,
       work: (target: GoalPlanTarget, call: WorkCall) =>

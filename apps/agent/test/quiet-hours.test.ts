@@ -17,6 +17,7 @@ import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { expectWakeReasons } from "./wake-reason-rows.ts";
 
 const zone = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
 
@@ -191,6 +192,7 @@ describe("an agent-set Schedule that fires in Quiet Hours", () => {
     ).toBeLessThan(2 * 60 * 60 * 1000);
     expect(modelCalls()).toBe(callsBefore);
     expect(fakeTelegram.sent).toHaveLength(1);
+    await expectWakeReasons(ownerId, "schedule", ["quiet_hours"]);
     const [held] = await heldEntriesOf(ownerId);
     expect(held).toMatchObject({
       scheduleId,

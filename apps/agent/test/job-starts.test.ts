@@ -88,6 +88,15 @@ describe("A Scheduled Task", slow, () => {
       status: "done",
       waits_for_place: 0,
     });
+    const [trace] = await rowsOf<{ start: string; parent: string }>(
+      ownerId,
+      `SELECT json_extract(record, '$.jobStart') AS start, json_extract(record, '$.parent') AS parent FROM turn_traces WHERE event_id = '${job?.job_id}:1'`
+    );
+    expect(trace?.start).toBe("schedule");
+    expect(JSON.parse(trace?.parent ?? "{}")).toEqual({
+      eventId: job?.start_event_id,
+      subjectId: scheduleId,
+    });
     expect(await rowsOf(ownerId, "SELECT state FROM schedules")).toEqual([
       { state: "done" },
     ]);

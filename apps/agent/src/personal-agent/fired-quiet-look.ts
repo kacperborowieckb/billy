@@ -17,10 +17,14 @@ import { isOwnMessage } from "../quiet-look/goal-help.ts";
 import type { GoalHelp, NewGoalHelp } from "../quiet-look/goal-help.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import type { QuietLookRun } from "../quiet-look/look-model.ts";
+import type { FinishedLook, LookOutcome } from "../quiet-look/look-outcome.ts";
+import {
+  recordEarlyLookEnd,
+  recordLookOutcome,
+} from "../quiet-look/look-reasons.ts";
+import type { EarlyLookEnd } from "../quiet-look/look-reasons.ts";
 import { lookForHelp, subjectsSeen } from "../quiet-look/look-work.ts";
-import type { LookOutcome } from "../quiet-look/look-work.ts";
 import { quietLookSlots } from "../quiet-look/quiet-look-values.ts";
-import type { QuietLookResult } from "../quiet-look/quiet-look-values.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
 import { settleGoalHelps } from "../quiet-look/settle-goal-helps.ts";
 import { factsOfScheduleAction } from "../run-tools/facts-of-run.ts";
@@ -29,6 +33,9 @@ import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
+import { goalSubjectOf } from "../wake-reason/wake-reason-values.ts";
+import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
+import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { deliveryStateOf, mayHaveReachedOwner, send } from "./delivery.ts";
 import { recordProactiveMessageSent } from "./fired-proactive.ts";
@@ -62,18 +69,30 @@ const isLastOfLateLooks = Effect.fnUntraced(function* isLastOfLateLooks({
   );
 });
 
-const mayLook = Effect.fnUntraced(function* mayLook(
+const reasonForNoLook = Effect.fnUntraced(function* reasonForNoLook(
   fired: FiredQuietLook,
   timeZone: DateTime.TimeZone
-) {
+): Effect.fn.Return<
+  Option.Option<WakeReason>,
+  unknown,
+  | Effect.Services<ReturnType<typeof isLastOfLateLooks>>
+  | Effect.Services<ReturnType<typeof quietHoursEnd>>
+  | QuietLooks
+> {
   const dayStart = startOfLocalDay(yield* DateTime.now, timeZone);
+  if (DateTime.isLessThan(DateTime.makeUnsafe(fired.event.dueAt), dayStart)) {
+    return Option.some("too_late");
+  }
   const looksToday = yield* (yield* QuietLooks).countSince(dayStart);
-  return (
-    !DateTime.isLessThan(DateTime.makeUnsafe(fired.event.dueAt), dayStart) &&
-    looksToday < quietLookSlots.length &&
-    Option.isNone(yield* quietHoursEnd(fired.behavior)) &&
-    (yield* isLastOfLateLooks(fired))
-  );
+  if (looksToday >= quietLookSlots.length) {
+    return Option.some("daily_limit");
+  }
+  if (Option.isSome(yield* quietHoursEnd(fired.behavior))) {
+    return Option.some("quiet_hours");
+  }
+  return (yield* isLastOfLateLooks(fired))
+    ? Option.none()
+    : Option.some("too_late");
 });
 
 const goesNow = Effect.fnUntraced(function* goesNow(
@@ -153,12 +172,13 @@ const beginGoalJobsOf = Effect.fnUntraced(function* beginGoalJobsOf(
 const keepOutcome = Effect.fnUntraced(function* keepOutcome(
   ownerId: OwnerId,
   { behavior, event }: QuietLookRun,
-  outcome: LookOutcome
+  look: FinishedLook
 ) {
   const { database } = yield* AgentStorage;
   const looks = yield* QuietLooks;
   const helps = yield* GoalHelps;
   const { eventId } = event;
+  const { outcome } = look;
   const { help } = outcome;
   const sendsNow = help !== undefined && (yield* goesNow(behavior, help));
   yield* database.transaction(() =>
@@ -178,6 +198,7 @@ const keepOutcome = Effect.fnUntraced(function* keepOutcome(
         eventId,
         outcome.job === undefined || started ? outcome.result : "silent"
       );
+      yield* recordLookOutcome(eventId, look, started);
     })
   );
 });
@@ -189,9 +210,12 @@ const lookOnce = Effect.fnUntraced(function* lookOnce(
   const looks = yield* QuietLooks;
   const { eventId } = run.event;
   yield* looks.start(eventId);
-  const endWith = (result: QuietLookResult) => looks.finish(eventId, result);
+  const endWith = (result: EarlyLookEnd) =>
+    looks
+      .finish(eventId, result)
+      .pipe(Effect.andThen(recordEarlyLookEnd(eventId, result)));
   yield* lookForHelp(run).pipe(
-    Effect.flatMap((outcome) => keepOutcome(ownerId, run, outcome)),
+    Effect.flatMap((look) => keepOutcome(ownerId, run, look)),
     Effect.catchTag("SelfStartedCallEnded", ({ result }) => endWith(result)),
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
@@ -292,25 +316,56 @@ export const deliverMessageAfterLook = Effect.fnUntraced(
   }
 );
 
+const activeGoalSubjects = GoalPlans.pipe(
+  Effect.flatMap((goalPlans) => goalPlans.list),
+  Effect.map((plans) =>
+    plans
+      .filter(({ state }) => state === "active")
+      .map(({ goalPlanId }) => goalSubjectOf(goalPlanId))
+  )
+);
+
+export const recordPausedLook = Effect.fnUntraced(function* recordPausedLook(
+  eventId: string
+) {
+  yield* (yield* WakeReasons).end(eventId, yield* activeGoalSubjects, "paused");
+});
+
+const lookUnlessBarred = Effect.fnUntraced(function* lookUnlessBarred(
+  fired: FiredQuietLook,
+  timeZone: DateTime.TimeZone.Named
+) {
+  const { ownerId, behavior, event } = fired;
+  const reasons = yield* WakeReasons;
+  yield* settleGoalHelps(behavior, event.eventId);
+  yield* reasons.open(event.eventId, yield* activeGoalSubjects);
+  const reason = yield* reasonForNoLook(fired, timeZone);
+  yield* Option.match(reason, {
+    onNone: () => lookOnce(ownerId, { behavior, event, timeZone }),
+    onSome: (barred) => reasons.endUnfinished(event.eventId, barred),
+  });
+});
+
 export const runQuietLook = Effect.fnUntraced(function* runQuietLook(
   fired: FiredQuietLook,
   schedule: Schedule
 ) {
   const { behavior, event } = fired;
   const looks = yield* QuietLooks;
+  const reasons = yield* WakeReasons;
   const earlier = yield* looks.byEvent(event.eventId);
   const timeZone = yield* ownerTimeZone(behavior);
   if (Option.isSome(earlier)) {
     yield* looks.finish(event.eventId, "interrupted");
+    yield* reasons.endUnfinished(event.eventId, "interrupted");
   } else if (Option.isSome(timeZone)) {
-    yield* settleGoalHelps(behavior, event.eventId);
-    if (yield* mayLook(fired, timeZone.value)) {
-      yield* lookOnce(fired.ownerId, {
-        behavior,
-        event,
-        timeZone: timeZone.value,
-      });
-    }
+    yield* lookUnlessBarred(fired, timeZone.value);
+  } else {
+    yield* reasons.end(
+      event.eventId,
+      yield* activeGoalSubjects,
+      "no_time_zone"
+    );
   }
   yield* beginGoalJobsOf(event.eventId);
   yield* deliverOwnMessage(fired, schedule);

@@ -254,6 +254,8 @@ describe("A Background Job", () => {
         task: "job_turn",
         jobId,
         stepNumber: 1,
+        jobStart: "owner_message",
+        parent: { eventId: expect.any(String) },
         request: { kind: "copy" },
       },
       {
@@ -290,6 +292,9 @@ describe("A Background Job", () => {
     const skeleton = traces.find(({ eventId }) => eventId === `${jobId}:1`);
     expect(skeleton).toMatchObject({
       task: "job_turn",
+      jobId,
+      jobStart: "owner_message",
+      parent: { eventId: expect.any(String) },
       modelId: "fake-job-model",
       replied: true,
       steps: [

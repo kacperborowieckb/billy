@@ -107,7 +107,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **Usage.** Each model step writes a Usage row under the Model Task `background_job`, with the Event id `<job id>:<step number>`. The Owner Cost Limit counts it.
 - **Cost check.** Before each Job Turn, code checks the Owner Cost Limit. At a reached window, the Workflow sleeps until the reset and sends nothing. Then code checks the job limits ([Job limits](#job-limits)).
 - **The pause.** Before each Job Turn, code checks the [Pause of own work](own-work.md), and for a job of a Scheduled Task or a watch also before each tool call. It holds only a job that no chat message started. The Workflow waits as for "Keep going", and the resume wakes it.
-- **Trace.** Each Job Turn writes a Trace with the task `job_turn`, the job id, and the step number, under the Event id `<job id>:<step number>`. The Trace keeps the full request, because the context is small, and the names of the offered tools with their input field names for the [Trace skeleton](conversation-and-turns.md#trace-skeleton).
+- **Trace.** Each Job Turn writes a Trace with the task `job_turn`, the job id, and the step number, under the Event id `<job id>:<step number>`. It names the [Job start](../../CONTEXT.md) (`jobStart`) and its parent (`parent`): the Event that started the job, and the id of the Schedule, the watch, or the goal. A job of the chat has only the Event. The Trace keeps the full request, because the context is small, and the names of the offered tools with their input field names for the [Trace skeleton](conversation-and-turns.md#trace-skeleton).
 
 ## Changes of records
 

@@ -1,6 +1,8 @@
 import { asc, desc, eq, gt } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Schema } from "effect";
 
+import { jobOrigins } from "../background-job/background-job-values.ts";
+import { JobParentSchema } from "../background-job/job-parent.ts";
 import { nightReviewSteps } from "../night-review/night-review-values.ts";
 import { StepOutcomeSchema } from "../night-review/step-outcome.ts";
 import { OwnerIdSchema } from "../owner-id.ts";
@@ -123,6 +125,8 @@ const ReminderDeliveryTraceBodySchema = Schema.Struct({
 const JobTurnTraceBodySchema = Schema.Struct({
   task: Schema.Literal("job_turn"),
   jobId: Schema.String,
+  jobStart: Schema.optionalKey(Schema.Literals(jobOrigins)),
+  parent: Schema.optionalKey(JobParentSchema),
   stepNumber: Schema.Number,
   offeredTools: Schema.optionalKey(OfferedToolsSchema),
   ...modelTraceFields,
