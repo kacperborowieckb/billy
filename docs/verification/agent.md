@@ -157,6 +157,13 @@ Code mode is decided in [decision 0107](../decisions/0107-code-mode-and-read-onl
   - Smoke Eval Cases (built, [#891](https://github.com/kacperborowieckb/billy/issues/891)): the `script-notion-*`, `script-search-then-read`, and `script-web-set-question` cases of [Eval](#eval), with the recorded Notion server and the fake Web Search and page reader. State the run plan and the cost before a paid run.
   - Real Instance ([#891](https://github.com/kacperborowieckb/billy/issues/891)): see [Composed reads real Instance proof](#composed-reads-real-instance-proof).
 
+## Tools of a run
+
+The tool set of each run comes from declared facts ([Background Jobs](../areas/background-jobs.md#tools-of-a-run), [decision 0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md), catalog entry `run-tools`).
+
+- `test/run-tools.test.ts` compares the tools of each run with the declared facts and prints a table with a reason for each missing tool. Show it with `pnpm vitest run --silent=false test/run-tools.test.ts` in `apps/agent`. It adds a test tool with one declaration and finds it in each run that its facts permit. It fails for a tool with no declaration, for a tool that code puts into a run by hand, for the browser outside a job, and for a Forget, a connection change, or a Standing Instruction change in a job.
+- `test/side-session-scripts.test.ts` runs one Script in a Scheduled Task, a Trigger Turn, a follow-up, the Brief, and a Quiet Look. An Intent of a tool that the run does not have is refused, and an Intent in a Quiet Look changes nothing and makes no card.
+
 ## Background Jobs
 
 A Background Job that reads the Notes, proposes Reminders that wait for a tap, stops with a Stop button, and pauses at its job limits is built ([Background Jobs](../areas/background-jobs.md), [decision 0108](../decisions/0108-background-job.md), catalog entry `background-job`).
@@ -189,7 +196,11 @@ A Background Job that reads the Notes, proposes Reminders that wait for a tap, s
   - A job reads a 40-page PDF in two page ranges (30 and 10 pages reach the extractor), writes `file_extract` Usage under the Job Turn, and sends the summary. The result File is a `text` File of the job, and the Write-back names it.
   - A job that reads a forwarded PDF becomes `untrusted`. Its Write-back is a Stub with the result File id and no result text. A later Owner message Turn reads the File with `read_file`, gets the File text mark, writes a `file_text_reads` row, and stores an `untrusted` reply.
   - `save_job_file` keeps a job File, and `forgetEveryBackgroundJob` deletes it and the result File, with their index rows, and keeps the Owner's own File.
-  - The Job Turn gets the full read tool set and `set_schedule`, and no other tool. An MCP read runs, and an MCP write is refused before it reaches the service.
+  - The Job Turn gets exactly the tools that the facts of a job permit. An MCP read runs, and an MCP write is refused before it reaches the service.
+- `test/background-job-records.test.ts` ([#1110](https://github.com/kacperborowieckb/billy/issues/1110)) runs jobs that change records:
+  - A Note, a close of an Open Loop, and a Tracker entry each run with a Receipt, and the Undo button takes each one back. A Note after outside text is `untrusted`.
+  - A Note and a Tracker entry past the change limit wait on a card and run after the tap. The Tracker entry is a `draft` in both ways.
+  - An offered watch starts only with the tap. A service watch that needs a look first sends its Start card after the tap on the Look card.
 - `test/background-job-limits.test.ts` ([#774](https://github.com/kacperborowieckb/billy/issues/774)) runs jobs with small job limits (`fakeJobLimits`):
   - At the step limit, the job pauses after its checkpoint and sends one "Keep going?" message with the buttons "Keep going" and "Stop", and no amount. While it waits, no model call runs and no second message comes. "Keep going" continues it to its result, and the Keep going button goes away.
   - At the cost cap, the job pauses the same way. "Stop" on the question stops it with no result, and a later "Keep going" answers that the work already ended.

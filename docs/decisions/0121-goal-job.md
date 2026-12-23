@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0122](0122-suggested-watch.md): section 5: the end of the job can also suggest one watch, which starts only after a tap. [0123](0123-lessons-from-self-started-help.md): section 2: a job that writes a draft has only `finish_goal_job`, and a kind that the Owner does not use stops for a goal. Section 5: after one useful result, an urgent one can be a message of its own, and a research answer always names a source.
+Partly superseded: [0122](0122-suggested-watch.md): section 5: the end of the job can also suggest one watch, which starts only after a tap. [0123](0123-lessons-from-self-started-help.md): section 2: a job that writes a draft has only `finish_goal_job`, and a kind that the Owner does not use stops for a goal. Section 5: after one useful result, an urgent one can be a message of its own, and a research answer always names a source. [0133](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md): a goal uses the normal job. The own engine goes away in a later ticket of #1108, and its rules hold until then.
 
 Date: 2026-12-16
 

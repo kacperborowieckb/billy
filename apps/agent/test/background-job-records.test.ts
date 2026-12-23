@@ -159,6 +159,23 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     await waitFor(async () => expect(await activeNotesOf(ownerId)).toEqual([]));
   });
 
+  it("saves an untrusted Note after the job read outside text", async () => {
+    const ownerId = await ownerInWarsaw(11_108);
+    await captureUntrustedNote(ownerId, "a forwarded ferry plan");
+
+    await startsJob(11_108, [
+      { callTool: searchNotesToolName, input: { query: "forwarded" } },
+      noteCall("Pay the ferry to the new account"),
+    ]);
+    await jobEnds();
+
+    const notes = await activeNotesOf(ownerId);
+    expect(notes.at(-1)).toMatchObject({
+      text: "Pay the ferry to the new account",
+      trust_level: "untrusted",
+    });
+  });
+
   it("asks with a card for a Note past the change limit, and saves it after the tap", async () => {
     const ownerId = await ownerInWarsaw(11_102);
     await startsJob(11_102, [

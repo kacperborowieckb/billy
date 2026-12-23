@@ -167,7 +167,7 @@
         "A resumed run sends the recorded run block again (decision 0034).",
         "Its Trust Level can drop to untrusted and never rises (decision 0072).",
         "A Side Session commits one Write-back (write-back, row kind write_back): one assistant message with the kind (Brief, Follow-up, Scheduled Task, or Reminder) and the local due time, the text that the Owner got, and a code-written line of the changing tool calls that succeeded (with no repeated call that changed nothing), the tools that it read, and the Approval line of each Proposal that waits for the Owner (decision 0054).",
-        "A call of the run is a read only when its call class is Read in the tool set of the Side Session, which side-session-tools builds from the Turn kind, so a new read tool needs no Write-back entry.",
+        "A call of the run is a read only when its call class is Read in the tool set of the Side Session, which toolsOfRun gives from the facts of the run, so a new read tool needs no Write-back entry.",
         "Turn progress keeps the marker of a fired Event from its first handling (write_back_markers), so recovery writes the same marker.",
         "The Write-back stores no prompt, no tool result, and no user text, and a run that sent nothing writes nothing.",
         "The Write-back row takes the own trust of its run (column trust_level, decisions 0038 and 0124): it is untrusted when the run has own outside text (for example the marker in the situation of its run block or a marked tool result), when the input, the steps, or the sent text hold the Untrusted Content marker, when its prompt has the Prompt Origin model_text now or at the start of the run (the kept start Trust Level in Turn progress), when a waiting Proposal is untrusted, or when a goal line holds untrusted Goal Help text; an untrusted row that the run block only quotes does not make it untrusted.",
@@ -1582,7 +1582,7 @@
         "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
         "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. A job with the origin goal_plan has its own Job Turn and the Model Task goal_job (the goal-job primitive, decision 0121).",
-        "The engine does not know the tools of a Job Turn: jobTurnToolsOf gives the Job Turn tool set: Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), set_schedule as the first change tool, and the outcome tools keep_working (the new notepad) and finish_job (the result).",
+        "The engine does not know the tools of a Job Turn: the facts of a job give the Job Turn tool set (the run-tools primitive): Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), the change tools set_schedule, capture_note, close_open_loop, change_routine (only a draft log), and triggers (only an offer), and the outcome tools keep_working (the new notepad) and finish_job (the result).",
         "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
         "A Job Turn is a run without Owner words (Turn gate facts runWithoutOwnerWords and eachLastingChangeWaitsForTap): an Undoable change runs with no tap up to maxUnaskedChangesPerRun, counted for all Job Turns of the job under the job id, a call that a Grant covers under the code-checked rule waits in the Outbox (grantReviewOf gives the Job Turn the same Grant lookups as a chat Turn), and every other call that is not Read or Blocked waits for a tap (a call that stores a Standing Instruction is refused); the waiting calls of a Job Turn join Batches of at most 10 calls with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
         "After a Job Turn that changed something with no tap, queueJobTurnReceipt queues one receipt message (kind receipt, the Receipt in its receipt column) that goes out with an Undo button for each change and no model call; only Quiet Hours hold it.",
@@ -1600,6 +1600,7 @@
       "roots": ["apps/agent/src/background-job"],
       "docs": [
         "docs/decisions/0108-background-job.md",
+        "docs/decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md",
         "docs/areas/background-jobs.md",
         "docs/areas/storage-and-forget.md",
         "docs/decisions/0109-trigger.md",
@@ -1787,7 +1788,7 @@
         "Quiet Looks (decision 0119): three silent runs a day that bring finished help for an active Goal Plan.",
         "runQuietLook handles the fired Schedule: at most three looks in a local day, none in Quiet Hours, and no second model call after a restart.",
         "look-news compares the plans, the Google Calendar events, and the Open Loops with what an earlier look saw, so a look with nothing new makes no model call.",
-        "look-tools gives the work call a fixed set of tools, and code refuses each call that does not read.",
+        "look-tools gives the work call the tools that the facts of a Quiet Look permit, and code refuses each call that does not read.",
         "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
         "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
         "Before its usual work a look can start one Goal Job a day (the goal-job primitive).",
@@ -1883,10 +1884,26 @@
       ]
     },
     {
+      "id": "run-tools",
+      "purpose": [
+        "The tool set of each run comes from declared facts (decision 0133): no kind of run has its own list of tools.",
+        "A ToolDeclaration has the name, the facts, and the maker of one tool; everyTool holds them all.",
+        "run-facts.ts has the facts of each run, and facts-of-run.ts gives them for a kind of Turn, a Schedule, and a Job origin.",
+        "toolsOfRun gives the tools that the facts of a run permit; the first permitted declaration of a name wins, so a narrower one can serve a run with fewer rights.",
+        "missingReasonOf gives the reason for a missing tool, and test/run-tools.test.ts prints the table of runs and tools.",
+        "To add a tool, add one declaration."
+      ],
+      "roots": ["apps/agent/src/run-tools"],
+      "docs": [
+        "docs/decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md",
+        "docs/areas/background-jobs.md"
+      ]
+    },
+    {
       "id": "own-work",
       "purpose": [
         "The Pause of own work (decision 0132): one Owner Preference holds each run that no Owner message started.",
-        "run-starter.ts declares who started each kind of run (Schedule Action, kind of Turn, Job origin); the type checker refuses a new kind with no entry.",
+        "facts-of-run.ts of the run-tools primitive says who started each kind of run (Schedule Action, kind of Turn, Job origin); the type checker refuses a new kind with no entry.",
         "isRunHeld is the one check if a run may start or go on, and isRunMissed compares a due time with the last resume.",
         "holdFiredSchedule and holdFiredTrigger skip a fired run that did not start, and keep a started one in the Inbox.",
         "runHoldOf gives a model run its checkpoints: it refuses tool calls and stops the loop after the step.",
