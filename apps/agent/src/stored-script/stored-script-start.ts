@@ -13,7 +13,7 @@ import { quietHoursEnd } from "../proactive/proactive-gate.ts";
 import type { RunStoredScript } from "../schedule/schedule-action.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
-import { startAndRun } from "./stored-script-run.ts";
+import { endFiredEvent, startAndRun } from "./stored-script-run.ts";
 import { StoredScripts } from "./stored-scripts.ts";
 
 const activeScriptOf = Effect.fnUntraced(function* activeScriptOf(
@@ -37,7 +37,7 @@ export const runStoredScriptOfSchedule = Effect.fnUntraced(
     const { behavior, event } = context;
     const script = yield* activeScriptOf(action.storedScriptId);
     if (Option.isNone(script)) {
-      yield* (yield* Inbox).markDone([event]);
+      yield* endFiredEvent(event);
       return "subject_changed" as const;
     }
     const quietUntil = yield* quietHoursEnd(behavior);

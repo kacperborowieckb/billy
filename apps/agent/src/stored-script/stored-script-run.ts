@@ -66,6 +66,25 @@ const goalInputOf = ({ goal }: Pick<StoredScript, "goal">) => ({
   content: goal,
 });
 
+const moveToNextTime = Effect.fnUntraced(function* moveToNextTime(
+  event: StoredScriptRun["event"]
+) {
+  if (event._tag === "ScheduleFired") {
+    yield* (yield* Schedules).complete(
+      event.scheduleId,
+      event.dueAt,
+      event.eventId
+    );
+  }
+});
+
+export const endFiredEvent = Effect.fnUntraced(function* endFiredEvent(
+  event: StoredScriptRun["event"]
+) {
+  yield* moveToNextTime(event);
+  yield* (yield* Inbox).markDone([event]);
+});
+
 interface DeliveredRun {
   readonly run: StoredScriptRun;
   readonly text: string;
@@ -90,6 +109,7 @@ const deliver = Effect.fnUntraced(function* deliver({
     reaction: undefined,
     replyTo: event,
   });
+  yield* moveToNextTime(event);
   if (delivery._tag === "Failed") {
     yield* fail(event, turnKindOf(run), sendFailureOf(delivery));
     return "failed" as const;
@@ -275,7 +295,7 @@ const finishQuietly = Effect.fnUntraced(function* finishQuietly(
   frozen: FrozenSources
 ) {
   yield* endWith(run, { failure: undefined, frozen });
-  yield* (yield* Inbox).markDone([run.event]);
+  yield* endFiredEvent(run.event);
   return "nothing_useful" as const;
 });
 
@@ -283,16 +303,8 @@ const endHeldRun = Effect.fnUntraced(function* endHeldRun(
   run: StoredScriptRun,
   frozen: FrozenSources
 ) {
-  const { event } = run;
   yield* endWith(run, { failure: "paused", frozen });
-  if (event._tag === "ScheduleFired") {
-    yield* (yield* Schedules).complete(
-      event.scheduleId,
-      event.dueAt,
-      event.eventId
-    );
-  }
-  yield* (yield* Inbox).markDone([event]);
+  yield* endFiredEvent(run.event);
   return "paused" as const;
 });
 
@@ -383,7 +395,7 @@ export const startAndRun = Effect.fnUntraced(function* startAndRun(
     recordIds: firedRecordIdsOf(run),
   });
   if (!started) {
-    yield* (yield* Inbox).markDone([event]);
+    yield* endFiredEvent(event);
     return "interrupted" as const;
   }
   const reached = yield* reachedCostLimit(behavior);
