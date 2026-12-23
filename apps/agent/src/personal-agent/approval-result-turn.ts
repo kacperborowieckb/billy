@@ -29,6 +29,7 @@ import type { ProposalRun } from "../approval/proposal.ts";
 import { Channel } from "../channels/channel.ts";
 import { answerTextOf } from "../mcp/mcp-server-question.ts";
 import { markUntrustedContent } from "../notes/note.ts";
+import { ownWorkSection } from "../own-work/own-work-section.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { storedCallNameOf } from "../settings/settings-names.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -296,7 +297,8 @@ const settleResultTurn = Effect.fnUntraced(function* settleResultTurn(
   switch (result._tag) {
     case "Sent":
     case "Silent":
-    case "Superseded": {
+    case "Superseded":
+    case "Held": {
       yield* inbox.markDone([event]);
       break;
     }
@@ -358,7 +360,10 @@ const runResultTurn = Effect.fnUntraced(function* runResultTurn(
       approvals: { _tag: "AskOwner" },
       needsTextReply: true,
       prepare: Effect.succeed({
-        situation: openApprovals.situation,
+        situation: [
+          ...openApprovals.situation,
+          ...(yield* ownWorkSection(behavior)),
+        ],
         carriedSituation: openApprovals.carriedSituation,
         gotUntrustedFileText: approval.fromFileText,
         listsFileTextPendingApproval:

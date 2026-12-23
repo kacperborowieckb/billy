@@ -3,6 +3,7 @@ import { DateTime, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import { Files } from "../file/files.ts";
+import { holdFiredTrigger } from "../own-work/hold-fired-run.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { quietHoursEnd } from "../proactive/proactive-gate.ts";
 import { runStoredScriptOfFire } from "../stored-script/stored-script-start.ts";
@@ -146,7 +147,8 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
       yield* fail(event, "trigger", result.failure);
       break;
     }
-    case "Superseded": {
+    case "Superseded":
+    case "Held": {
       break;
     }
     default: {
@@ -174,6 +176,9 @@ export const handleFiredTrigger = Effect.fnUntraced(
       trigger.value.state === "stopped"
     ) {
       yield* inbox.markDone([event]);
+      return;
+    }
+    if ((yield* holdFiredTrigger(event)) !== "Runs") {
       return;
     }
     const session = sideSession({

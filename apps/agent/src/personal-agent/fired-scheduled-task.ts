@@ -177,7 +177,8 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       yield* inbox.markDone([event]);
       break;
     }
-    case "Superseded": {
+    case "Superseded":
+    case "Held": {
       break;
     }
     case "Failed": {

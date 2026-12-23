@@ -374,7 +374,8 @@ export const runProactiveMessage = Effect.fnUntraced(
         yield* endUnsentProactiveMessage(event, result.failure);
         break;
       }
-      case "Superseded": {
+      case "Superseded":
+      case "Held": {
         break;
       }
       default: {

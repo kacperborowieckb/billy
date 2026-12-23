@@ -29,6 +29,7 @@ export const restorablePreferenceKeys = [
   "muted_proactive_messages",
   "proactive_message_budget",
   "identity_preset",
+  "own_work",
 ] as const;
 
 export const coachingPreferenceKeys = [

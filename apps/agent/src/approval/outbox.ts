@@ -159,7 +159,7 @@ const makeOutbox = Effect.gen(function* makeOutboxEffect() {
         Effect.orDie
       );
 
-  const cancel = (sendId: number, pressId: string) =>
+  const cancel = (sendId: number, pressId: string | null) =>
     database
       .transaction(() =>
         Effect.gen(function* cancelEffect() {
@@ -193,6 +193,12 @@ const makeOutbox = Effect.gen(function* makeOutboxEffect() {
         Effect.tap(() => schedules.rearm),
         Effect.orDie
       );
+
+  const waitingSends = database
+    .select({ sendId: outboxSends.sendId, eventId: outboxSends.eventId })
+    .from(outboxSends)
+    .where(eq(outboxSends.state, "waiting"))
+    .pipe(Effect.orDie);
 
   const dueSendIds = Effect.gen(function* dueSendIdsEffect() {
     const rows = yield* database
@@ -263,6 +269,7 @@ const makeOutbox = Effect.gen(function* makeOutboxEffect() {
     find,
     queuedOfEvent,
     cancel,
+    waitingSends,
     dueSendIds,
     claim,
     settle,

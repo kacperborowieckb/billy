@@ -31,6 +31,7 @@ import {
   press,
   say,
 } from "./mcp-approval-flow.ts";
+import { pauses } from "./own-work-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -342,3 +343,44 @@ describe("a Grant in a Job Turn", timeout, () => {
     expectNoLaunderedCreate();
   });
 });
+
+describe(
+  "a call in the Outbox when the Owner pauses the own work",
+  timeout,
+  () => {
+    it("is withdrawn for a Scheduled Task, and is sent for a reply to the Owner", async () => {
+      const userId = 9099;
+      const ownerId = await ownerWithCalendarGrant(userId);
+      scriptModel([yogaWith(), { say: "I planned your evening." }]);
+      await runScheduledTask(ownerId);
+      expect(await outboxOf(ownerId)).toMatchObject([{ state: "waiting" }]);
+
+      await pauses(userId);
+      await waitFor(async () =>
+        expect(await outboxOf(ownerId)).toMatchObject([{ state: "cancelled" }])
+      );
+      await waitFor(() =>
+        expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
+          "I planned your evening."
+        )
+      );
+
+      scriptModel([yogaWith(), { say: "Yoga is set." }]);
+      await say(userId, "add yoga with ana again", fakeTelegram.sent.length);
+      await waitFor(async () =>
+        expect(await outboxOf(ownerId)).toMatchObject([
+          { state: "cancelled" },
+          { state: "waiting" },
+        ])
+      );
+      await sendDueOutbox(ownerId);
+      await waitFor(async () =>
+        expect(await outboxOf(ownerId)).toMatchObject([
+          { state: "cancelled" },
+          { state: "sent" },
+        ])
+      );
+      expect(createdGuests()).toHaveLength(2);
+    });
+  }
+);

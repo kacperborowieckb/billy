@@ -11,6 +11,7 @@ import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf } from "./mcp-approval-flow.ts";
+import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 import {
   callRoutineTool,
   fireCheckIn,
@@ -469,5 +470,26 @@ describe("a coaching button of an untrusted Routine", () => {
     const [action] = Option.getOrThrow(offer).choices[0]?.actions ?? [];
     expect(action?.summary).toContain(untrustedContentOpening);
     expect(action?.shortLine).toBe("Run: weekly target 4 days to 3 days");
+  });
+});
+
+describe("coaching while the own work of Billy is paused", () => {
+  it("scans nothing and sends nothing, and goes on at its next time after the resume", async () => {
+    const userId = 633_901;
+    const ownerId = await ownerWithLowTarget(userId);
+    await pauses(userId);
+    const held = everyCall();
+
+    await fireCoaching(ownerId);
+    expect(everyCall()).toEqual(held);
+    expect(await signalsOf(ownerId)).toEqual([]);
+
+    await resumes(userId);
+    vi.setSystemTime(Date.now() + 60_000);
+    scriptModel([{ say: coachingWords }]);
+    await fireCoaching(ownerId);
+    expect(fakeTelegram.sent.map(({ body }) => body.text)).toContain(
+      coachingWords
+    );
   });
 });

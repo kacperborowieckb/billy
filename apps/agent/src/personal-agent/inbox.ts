@@ -242,17 +242,24 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
       .from(inboxEvents)
       .leftJoin(files, eq(files.sourceEventId, inboxEvents.eventId));
 
-  const hasOwnerMessage = ({ channel, channelUpdateId }: OwnerMessage) =>
-    database
-      .select({ eventId: inboxEvents.eventId })
-      .from(inboxEvents)
+  const storedOwnerMessage = ({ channel, channelUpdateId }: OwnerMessage) =>
+    withFiles()
       .where(
         and(
           eq(inboxEvents.channel, channel),
           eq(inboxEvents.channelUpdateId, channelUpdateId)
         )
       )
-      .pipe(Effect.map((rows) => rows.length > 0));
+      .pipe(
+        Effect.map((rows) =>
+          Option.fromNullishOr(
+            rows.map(toJoinedInboxEvent).find(isOwnerMessage)
+          )
+        )
+      );
+
+  const hasOwnerMessage = (message: OwnerMessage) =>
+    storedOwnerMessage(message).pipe(Effect.map(Option.isSome));
 
   const appendTranscript = (eventId: string, transcript: string) =>
     database
@@ -356,6 +363,7 @@ const makeInbox = Effect.gen(function* makeInboxEffect() {
     store,
     storeEvent,
     hasOwnerMessage,
+    storedOwnerMessage,
     appendTranscript,
     pending,
     ownerMessagesWithIds,

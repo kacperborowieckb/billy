@@ -12,6 +12,8 @@ import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import { leastTrusted } from "../notes/note.ts";
 import { Notes } from "../notes/notes.ts";
+import { isRunHeld } from "../own-work/own-work-state.ts";
+import { starterOfTurn } from "../own-work/run-starter.ts";
 import {
   browserCostUsdOf,
   journalPageRead,
@@ -312,7 +314,10 @@ const checkCurrent = Effect.fnUntraced(function* checkCurrent(
   behavior: BehaviorConfig,
   trigger: StoredTrigger
 ) {
-  if (!(yield* (yield* Triggers).isStillCurrent(trigger))) {
+  if (
+    (yield* isRunHeld(starterOfTurn.trigger)) ||
+    !(yield* (yield* Triggers).isStillCurrent(trigger))
+  ) {
     return;
   }
   yield* trigger.read === undefined

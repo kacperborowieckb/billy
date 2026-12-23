@@ -12,6 +12,7 @@ export type ChangeWords =
   | "change to the Identity Preset"
   | "change to coaching"
   | "change to a mute"
+  | "change to the pause of your own work"
   | "change to a setting"
   | "new Schedule"
   | "change to a Schedule"

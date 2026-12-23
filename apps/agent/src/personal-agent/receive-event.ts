@@ -4,6 +4,11 @@ import { DeviceSockets } from "../display-transcript/device-sockets.ts";
 import { DisplayTranscript } from "../display-transcript/display-transcript.ts";
 import { transcriptChanged } from "../display-transcript/transcript-sinks.ts";
 import type { Event } from "../event.ts";
+import {
+  ownWorkModeAskedBy,
+  ownWorkModeOfCommand,
+} from "../own-work/own-work-request.ts";
+import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { Inbox } from "./inbox.ts";
@@ -27,10 +32,16 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
   const proactiveMessages = yield* ProactiveMessages;
   const transcript = yield* DisplayTranscript;
   const sockets = yield* DeviceSockets;
+  const preferences = yield* OwnerPreferences;
+  const ownWorkMode =
+    file === undefined ? ownWorkModeAskedBy(event) : Option.none();
 
   const storedOwnerMessage = yield* database.transaction(() =>
     Effect.gen(function* storeAndConnect() {
       const eventId = yield* inbox.storeEvent(event, file?.eventId);
+      if (Option.isSome(eventId) && Option.isSome(ownWorkMode)) {
+        yield* preferences.setOwnWork(ownWorkMode.value, eventId.value);
+      }
       if (event._tag !== "OwnerMessage" || Option.isNone(eventId)) {
         return false;
       }
@@ -43,6 +54,11 @@ export const receiveEvent = Effect.fnUntraced(function* receiveEvent(
         eventId.value,
         file?.fileId
       );
+      if (Option.isSome(ownWorkModeOfCommand(event)) && file === undefined) {
+        yield* inbox.markDone(
+          yield* inbox.ownerMessagesWithIds([eventId.value])
+        );
+      }
       return true;
     })
   );

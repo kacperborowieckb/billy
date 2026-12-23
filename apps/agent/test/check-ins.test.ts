@@ -10,8 +10,15 @@ import {
 import { fakeModel, fakeTelegram, resetFakes } from "./fakes.ts";
 import { agentOf, press } from "./mcp-approval-flow.ts";
 import {
+  everyCall,
+  pauses,
+  resumedAMinuteAgo,
+  resumes,
+} from "./own-work-flow.ts";
+import {
   callRoutineTool,
   checkInPeriod,
+  checkInScheduleOf,
   countOf,
   dayBefore,
   entriesOf,
@@ -325,3 +332,34 @@ describe("the nudge after 2 missed check-ins", multiTurnTimeout, () => {
     );
   });
 });
+
+describe(
+  "a Check-in while the own work of Billy is paused",
+  multiTurnTimeout,
+  () => {
+    it("is not sent, goes to its next time, and is not made up for after the resume", async () => {
+      const userId = 6590;
+      const ownerId = await ownerWithRoutine(userId);
+      await pauses(userId);
+      const held = everyCall();
+
+      await fireCheckIn(ownerId);
+      expect(everyCall()).toEqual(held);
+      const next = await checkInScheduleOf(ownerId);
+      expect(Date.parse(next?.next_due_at ?? "")).toBeGreaterThan(Date.now());
+
+      await resumes(userId);
+      const resumed = everyCall();
+      await runInDurableObject(await agentOf(ownerId), (instance) =>
+        instance.fireDueSchedules()
+      );
+      expect(everyCall()).toEqual(resumed);
+
+      await resumedAMinuteAgo(ownerId);
+      await fireCheckIn(ownerId);
+      expect(sentTextsFrom(resumed.sent).at(0)).toContain(
+        `Check-in: ${routineName}`
+      );
+    });
+  }
+);

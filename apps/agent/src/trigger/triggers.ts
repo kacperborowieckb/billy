@@ -13,10 +13,12 @@ import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Semaphore } from "effect";
 
 import type { TrustLevel } from "../notes/note.ts";
+import { ownWorkStateIn, wasMissedIn } from "../own-work/own-work-state.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { lookAgainIn } from "./look-again.ts";
 import { insertFireKeys, makeTriggerDrafts } from "./trigger-drafts.ts";
 import { makeTriggerLifecycle } from "./trigger-lifecycle.ts";
 import { encodeMatchValues } from "./trigger-matches.ts";
@@ -201,7 +203,10 @@ const makeTriggers = (ownerId: OwnerId) =>
 
     const currentCheck = (checked: CheckedMatches) =>
       database
-        .select({ checkCount: triggers.checkCount })
+        .select({
+          checkCount: triggers.checkCount,
+          lookedAt: sql<string>`coalesce(${triggers.lastCheckedAt}, ${triggers.watchedSince}, ${triggers.createdAt})`,
+        })
         .from(triggers)
         .where(
           and(
@@ -249,7 +254,13 @@ const makeTriggers = (ownerId: OwnerId) =>
             .from(triggerFireKeys)
             .where(eq(triggerFireKeys.triggerId, triggerId));
           const storedKeys = new Set(stored.map(({ fireKey }) => fireKey));
-          const fired = matches.filter(({ key }) => !storedKeys.has(key));
+          const isFirstLook = wasMissedIn(
+            yield* ownWorkStateIn(database),
+            DateTime.makeUnsafe(current.value.lookedAt)
+          );
+          const fired = isFirstLook
+            ? []
+            : matches.filter(({ key }) => !storedKeys.has(key));
           yield* database.delete(triggerFireKeys).where(
             and(
               eq(triggerFireKeys.triggerId, triggerId),
@@ -350,6 +361,7 @@ const makeTriggers = (ownerId: OwnerId) =>
       recordUsageDay,
       commitCheck,
       recordFailedCheck,
+      lookAgain: lookAgainIn(database),
       clearRecordRetry,
       fireById,
       watchesFiredOn: makeWatchesFiredOn(database),

@@ -43,7 +43,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 34_020;
+const systemTextCharacterLimit = 34_260;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -305,6 +305,7 @@ describe("The Deferred tools of the main Conversation", () => {
       "the preset that fits best as preset (chill, sharp, cheeky)",
       "settings with op mutes, action mute, scope kind, and the openLoopIds",
       "a goal goes in goalPlanIds",
+      "and paused as ownWork, or on to start it again",
     ]) {
       expect(text).toContain(named);
     }
@@ -315,6 +316,7 @@ describe("The Deferred tools of the main Conversation", () => {
       "kind",
       "op",
       "openLoopIds",
+      "ownWork",
       "preset",
       "scope",
       "sends",

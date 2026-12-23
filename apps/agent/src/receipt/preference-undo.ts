@@ -13,6 +13,7 @@ export interface PreferenceUndoCall {
   readonly key: (typeof restorablePreferenceKeys)[number];
   readonly eventId: string;
   readonly toolCallId: string;
+  readonly valueWhenUnset?: string;
 }
 
 export const withPreferenceUndo = Effect.fnUntraced(
@@ -24,10 +25,16 @@ export const withPreferenceUndo = Effect.fnUntraced(
     Failure,
   >(
     { preferences, undos }: PreferenceUndoServices,
-    { key, eventId, toolCallId }: PreferenceUndoCall,
+    { key, eventId, toolCallId, valueWhenUnset }: PreferenceUndoCall,
     change: Effect.Effect<Result, Failure>
   ) {
-    const before = yield* preferences.readRaw(key).pipe(Effect.orDie);
+    const before = (yield* preferences.readRaw(key).pipe(Effect.orDie)).pipe(
+      Option.orElse(() =>
+        valueWhenUnset === undefined
+          ? Option.none()
+          : Option.some({ value: valueWhenUnset, source: "owner" as const })
+      )
+    );
     const result = yield* change;
     if (!result.changed) {
       return result;

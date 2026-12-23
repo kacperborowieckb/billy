@@ -6,6 +6,7 @@ import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
+import { OwnWorkModeSchema } from "../own-work/own-work-state.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
@@ -37,6 +38,7 @@ const settingOps = {
   proactive_message_budget: "message_budget",
   identity_preset: "identity_preset",
   muted_proactive_messages: "mutes",
+  own_work: "own_work",
 } as const satisfies Record<PreferenceKey, SettingOp>;
 
 const preferenceLabels = {
@@ -44,6 +46,7 @@ const preferenceLabels = {
   proactive_message_budget: "Budget",
   identity_preset: "Identity Preset",
   muted_proactive_messages: "Mute",
+  own_work: "Own work",
 } as const satisfies Record<PreferenceKey, string>;
 
 const noEarlierValueText = "the default";
@@ -62,6 +65,10 @@ const decodeBudget = Schema.decodeUnknownOption(
 
 const decodeIdentityPreset = Schema.decodeUnknownOption(
   Schema.fromJsonString(IdentityPresetSchema)
+);
+
+const decodeOwnWork = Schema.decodeUnknownOption(
+  Schema.fromJsonString(OwnWorkModeSchema)
 );
 
 const coachingKeyWords = {
@@ -92,6 +99,9 @@ const preferenceValueText = (key: PreferenceKey, stored: string) => {
     }
     case "identity_preset": {
       return decodeIdentityPreset(stored);
+    }
+    case "own_work": {
+      return decodeOwnWork(stored);
     }
     default: {
       return key satisfies never;

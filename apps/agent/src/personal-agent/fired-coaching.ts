@@ -158,7 +158,8 @@ const writeCoachingMessage = Effect.fnUntraced(function* writeCoachingMessage(
       yield* fail(event, "proactive", result.failure);
       break;
     }
-    case "Superseded": {
+    case "Superseded":
+    case "Held": {
       break;
     }
     default: {

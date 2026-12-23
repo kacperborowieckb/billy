@@ -4,6 +4,7 @@ import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import { isRunHeld } from "../own-work/own-work-state.ts";
 import { AnswerCutOff } from "../personal-agent/answer-cut-off.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { selfStartedBudgetToday } from "../personal-agent/self-started-budget.ts";
@@ -85,6 +86,7 @@ const outcomeOf = Effect.fnUntraced(function* outcomeOf(
   ReminderCheckOutcome,
   unknown,
   | Effect.Services<ReturnType<typeof answerOf>>
+  | Effect.Services<ReturnType<typeof isRunHeld>>
   | Effect.Services<ReturnType<typeof reachedCostLimit>>
   | Effect.Services<ReturnType<typeof reminderCheckInputOf>>
   | Effect.Services<ReturnType<typeof selfStartedBudgetToday>>
@@ -99,6 +101,9 @@ const outcomeOf = Effect.fnUntraced(function* outcomeOf(
     !isAsClaimed(reminder, claimed) ||
     reminder.action._tag !== "SendText"
   ) {
+    return { result: "nothing" };
+  }
+  if (yield* isRunHeld("billy")) {
     return { result: "nothing" };
   }
   if ((yield* reachedCostLimit(behavior)) !== undefined) {

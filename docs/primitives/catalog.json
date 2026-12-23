@@ -625,7 +625,8 @@
         "The op mutes of the settings tool mutes, undoes, and lists it, and appends a ProactiveMuteChanged Journal Entry.",
         "The preference identity_preset is chill, sharp, or cheeky, with chill and the source default when no value is stored (decision 0068).",
         "identity-preset holds the code-written title, voice, and one-line sample of each preset, and no length.",
-        "The op identity_preset of the settings tool (call class Undoable) stores it, and the code line of its action holds the sample."
+        "The op identity_preset of the settings tool (call class Undoable) stores it, and the code line of its action holds the sample.",
+        "The preference own_work (on or paused) is the Pause of own work (the own-work primitive); the op own_work of the settings tool reads or changes it."
       ],
       "roots": [
         "apps/agent/src/preferences",
@@ -638,7 +639,8 @@
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/identity-and-voice.md",
         "docs/decisions/0092-mobile-channel.md",
-        "docs/decisions/0094-routines-trackers-and-coaching.md"
+        "docs/decisions/0094-routines-trackers-and-coaching.md",
+        "docs/areas/own-work.md"
       ]
     },
     {
@@ -1878,6 +1880,30 @@
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
+      ]
+    },
+    {
+      "id": "own-work",
+      "purpose": [
+        "The Pause of own work (decision 0132): one Owner Preference holds each run that no Owner message started.",
+        "run-starter.ts declares who started each kind of run (Schedule Action, kind of Turn, Job origin); the type checker refuses a new kind with no entry.",
+        "isRunHeld is the one check if a run may start or go on, and isRunMissed compares a due time with the last resume.",
+        "holdFiredSchedule and holdFiredTrigger skip a fired run that did not start, and keep a started one in the Inbox.",
+        "runHoldOf gives a model run its checkpoints: it refuses tool calls and stops the loop after the step.",
+        "own-work-request.ts reads the commands /pause and /resume and the buttons with no model call; receiveEvent applies them in the transaction that stores the Event.",
+        "followOwnWorkChange withdraws the waiting Outbox calls of held runs at a pause; at a resume it asks each watch for a first look and wakes the held jobs."
+      ],
+      "roots": [
+        "apps/agent/src/own-work",
+        "apps/agent/src/personal-agent/own-work-control.ts",
+        "apps/agent/src/preferences/own-work-preference.ts",
+        "apps/agent/src/settings/own-work-setting.ts",
+        "apps/agent/src/background-job/job-own-work-wait.ts",
+        "apps/agent/control/fake-own-work.ts"
+      ],
+      "docs": [
+        "docs/decisions/0132-the-pause-of-own-work-and-the-reasons.md",
+        "docs/areas/own-work.md"
       ]
     }
   ]

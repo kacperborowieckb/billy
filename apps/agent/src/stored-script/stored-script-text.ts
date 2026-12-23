@@ -5,6 +5,7 @@ export const storedScriptRunFailures = [
   "outside_manifest",
   "intent_refused",
   "intent_failed",
+  "paused",
 ] as const;
 
 export type StoredScriptRunFailure = (typeof storedScriptRunFailures)[number];
@@ -18,6 +19,7 @@ const failureReasons = {
     "it asked for a change that its card does not allow, so it changed nothing",
   intent_refused: "code refused one of its changes",
   intent_failed: "one of its changes failed",
+  paused: "my own work was paused, so it changed nothing",
 } as const satisfies Record<StoredScriptRunFailure, string>;
 
 export const runFailedText = (label: string, failure: StoredScriptRunFailure) =>

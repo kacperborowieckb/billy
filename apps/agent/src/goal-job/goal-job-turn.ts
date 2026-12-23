@@ -5,6 +5,7 @@ import { turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
+import { isJobHeld } from "../background-job/job-own-work-wait.ts";
 import { jobTrustOf } from "../background-job/job-trust.ts";
 import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
 import { JobTurnTarget } from "../background-job/job-turn-target.ts";
@@ -285,7 +286,9 @@ const finishGoalJobTurn = Effect.fnUntraced(function* finishGoalJobTurn(
   turn: OpenGoalJobTurn,
   run: JobTurnRun
 ) {
-  const end = yield* endGoalJob(turn, run);
+  const end = (yield* isJobHeld(turn.job.jobId))
+    ? ({ _tag: "OwnWorkPaused" } satisfies JobTurnEnd)
+    : yield* endGoalJob(turn, run);
   yield* (yield* TurnProgress).forgetSettled([turn.eventId]);
   return end;
 });

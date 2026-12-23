@@ -4,6 +4,7 @@ import { failGoalJob } from "../goal-job/goal-job-end.ts";
 import { openGoalJobTurn } from "../goal-job/goal-job-turn.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { failBackgroundJob } from "./job-end.ts";
+import { isJobHeld } from "./job-own-work-wait.ts";
 import type { JobTurnOpening, JobTurnStart } from "./job-turn-target.ts";
 import { openJobTurn } from "./job-turn.ts";
 
@@ -16,6 +17,9 @@ const goalJobOf = (jobId: string) =>
 export const openTurnOfJob = Effect.fnUntraced(function* openTurnOfJob(
   start: JobTurnStart
 ) {
+  if (yield* isJobHeld(start.jobId)) {
+    return { _tag: "OwnWorkPaused" } satisfies JobTurnOpening;
+  }
   const goalJob = yield* goalJobOf(start.jobId);
   if (Option.isNone(goalJob)) {
     return yield* openJobTurn(start);

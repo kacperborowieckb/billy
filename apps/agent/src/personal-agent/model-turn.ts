@@ -7,6 +7,8 @@ import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
+import { runHoldOf } from "../own-work/held-run.ts";
+import { starterOfTurn } from "../own-work/run-starter.ts";
 import { sendPairingButtons } from "../pairing/pairing-button.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
@@ -33,7 +35,12 @@ import {
 import { keepFinishedSteps } from "./kept-steps.ts";
 import { recordModelSteps } from "./model-step-metrics.ts";
 import type { ModelTurn } from "./model-turn-kind.ts";
-import { sent, silentResult, superseded } from "./model-turn-result.ts";
+import {
+  heldResult,
+  sent,
+  silentResult,
+  superseded,
+} from "./model-turn-result.ts";
 import type { ModelTurnResult } from "./model-turn-result.ts";
 import { generateWithOutcomeTools } from "./outcome-tools.ts";
 import { failAtStepLimit } from "./step-limit-failure.ts";
@@ -159,7 +166,11 @@ export const runModelTurn = <Failure, Requirements>({
       stubReplyRetries: behavior.maxStubReplyRetries,
       approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
-    });
+      hold: yield* runHoldOf(starterOfTurn[task]),
+    }).pipe(Effect.catchTag("RunHeld", () => Effect.succeed("held" as const)));
+    if (decided === "held") {
+      return heldResult;
+    }
     yield* withdrawApprovalsSupersededBy(eventId, kind.tools, [
       ...earlier,
       ...responseMessagesOf(decided.outcome),

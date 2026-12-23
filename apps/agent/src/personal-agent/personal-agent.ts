@@ -8,7 +8,6 @@ import { BackgroundJobsPort } from "../background-job/background-jobs-port.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { appChannelName } from "../channels/app/mobile-channel.ts";
 import { withSilentChannels } from "../channels/silent-channels.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
 import { scriptSandboxOf } from "../code-mode/script-sandbox.ts";
@@ -46,7 +45,6 @@ import { Schedules, thenRearm } from "../schedule/schedules.ts";
 import type { AlarmClock } from "../schedule/schedules.ts";
 import { retryNotBeforeAfterRetention } from "../tracing/trace-retention.ts";
 import { workerLogs } from "../tracing/worker-logs.ts";
-import { showTypingOnce } from "./acknowledge.ts";
 import { showApprovalDetails } from "./approval-details.ts";
 import type { ApprovalDetailsPress } from "./approval-details.ts";
 import { inChannel, inPrimaryChannel } from "./channel-of-event.ts";
@@ -75,6 +73,8 @@ import {
   pressNotAcknowledged,
 } from "./press-acknowledgement.ts";
 import { receiveMessage } from "./receive-file-message.ts";
+import { receiveInAgent } from "./receive-in-agent.ts";
+import type { StoreConfirmation } from "./receive-in-agent.ts";
 import { alarmCallback, alarmOptions, moveSdkAlarm } from "./sdk-alarm.ts";
 import type { McpConnectionState } from "./storage-values.ts";
 import { tendApprovals } from "./tend-approvals.ts";
@@ -82,7 +82,7 @@ import type { TurnServices } from "./turn-services-type.ts";
 import { liveTurnServices } from "./turn-services.ts";
 import { takeTurn, unshapedTools } from "./turn.ts";
 
-export type StoreConfirmation = "stored" | "access_ended";
+export type { StoreConfirmation } from "./receive-in-agent.ts";
 
 export class PersonalAgent extends Agent<Env> {
   readonly ownerId = OwnerIdSchema.make(this.name);
@@ -234,33 +234,30 @@ export class PersonalAgent extends Agent<Env> {
     );
   }
 
-  async receive(event: Event, file?: ReceivedFile): Promise<StoreConfirmation> {
-    if (this.access.hasEnded()) {
-      return "access_ended";
-    }
-    const isNewOwnerMessage = await this.runtime.runPromise(
-      receiveMessage(this.ownerId, event, file)
-    );
-    if (event._tag === "ApprovalAnswered" && this.turnsRunning > 0) {
-      this.ctx.waitUntil(this.acknowledgePress(event));
-    }
-    if (event._tag === "OwnerMessage") {
-      await this.rearmSchedules();
-    }
-    const { dueBurstChannels } = await this.queueTurnWhenDue();
-    if (
-      event._tag === "OwnerMessage" &&
-      (isNewOwnerMessage || event.channel !== appChannelName) &&
-      !dueBurstChannels.includes(event.channel)
-    ) {
-      this.workInBackground(
-        showTypingOnce(
-          event.conversationId,
-          this.behavior.typingRepeatMillis
-        ).pipe(inChannel(event.channel))
-      );
-    }
-    return "stored";
+  receive(event: Event, file?: ReceivedFile): Promise<StoreConfirmation> {
+    return this.access.hasEnded()
+      ? Promise.resolve("access_ended")
+      : receiveInAgent(
+          {
+            store: () =>
+              this.runtime.runPromise(
+                receiveMessage(this.ownerId, event, file)
+              ),
+            run: (work) =>
+              this.runtime.runPromise(work.pipe(this.withTurnServices)),
+            runInBackground: this.workInBackground,
+            acknowledgePress: (press) => {
+              if (this.turnsRunning > 0) {
+                this.ctx.waitUntil(this.acknowledgePress(press));
+              }
+            },
+            rearmSchedules: () => this.rearmSchedules(),
+            queueTurnWhenDue: () => this.queueTurnWhenDue(),
+            typingRepeatMillis: this.behavior.typingRepeatMillis,
+          },
+          event,
+          file
+        );
   }
 
   async showLineSelection(press: LineSelectionPress): Promise<void> {

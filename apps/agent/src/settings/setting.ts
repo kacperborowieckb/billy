@@ -2,6 +2,7 @@ import type { JSONValue } from "ai";
 import { Cause, Effect, Option } from "effect";
 
 import type { DecidingArguments } from "../approval/deciding-values.ts";
+import type { RunOfOwnerValues } from "../approval/tool-gate.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
@@ -26,6 +27,9 @@ export interface Setting {
   readonly undoable: boolean;
   readonly decidingValues: Effect.Effect<DecidingArguments, unknown>;
   readonly fixKey?: string;
+  readonly ownerValuesNeeded?: (
+    run: RunOfOwnerValues
+  ) => Effect.Effect<DecidingArguments, unknown>;
   readonly target: Effect.Effect<SettingTarget, ToolFailed>;
 }
 

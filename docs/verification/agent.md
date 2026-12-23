@@ -272,6 +272,19 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 - Control CLI proof from the chat to the Forget ([#1005](https://github.com/kacperborowieckb/billy/issues/1005)): set the time zone, skip the onboarding topics, send `goal: learn Spanish` and `fact: I want to run a marathon`, then use the steps `night`, `brief soon`, and `press: Stop: "run a marathon"`. The [feature map](agent-feature-map.md#goal-plans) has a command. `what are my goals?` lists the plans. `goal op: change|learn Spanish|{"nextStep":"Buy a book."}` changes one. `reached: learn Spanish` before a `night` makes the next Brief ask, and `forget fact: marathon` deletes the plan with the fact.
 - No real model run shows how well the goal step finds goals. It needs an approved paid run.
 
+## Pause of own work
+
+- `test/own-work-pause.test.ts` proves the pause through the Edge, the Durable Object, the scripted models, and the fake Telegram API. It counts the calls of each fake model, the MCP server, the Web Search, the page reads, and the sends (`everyCall` in `test/own-work-flow.ts`):
+  - `/pause` and `/resume` with a model that always fails, and no command in a forward or a longer text
+  - the buttons, the words, the Turn Context Block, and no resume from a forward
+  - a Scheduled Task, a follow-up, the Brief, the Night Review, and a Quiet Look: no call in the pause, no call after the resume, and a normal run at the next time
+  - a pause of 9 days with no alarm, and no repeated run after it
+  - a Scheduled Task that stops between two steps and sends one message after the resume, and a Night Review that stops
+  - a reply and a plain Reminder in the pause
+- The other kinds are in the test file of their feature: `test/check-ins.test.ts`, `test/coaching.test.ts`, `test/stored-scripts.test.ts`, `test/trigger.test.ts` (records, and a fire that waited), `test/trigger-service.test.ts` (a new first look), `test/goal-jobs.test.ts` (the checkpoint of a Goal Job), and `test/grants-without-owner-words.test.ts` (the Outbox).
+- Control CLI proof, about 4 minutes: `pnpm control request --message "zone: Europe/Warsaw" --message "quiet hours: 03:00-03:30" --message "task daily: Look at my list" --message "own work: resume" --choice Pause --after-press "What do you do now?" --after-press "wait-seconds: 100" --after-press "remind: Drink water" --after-press "wait-message: Drink water" --after-press "/resume" --after-press "wait-seconds: 70" --model-request`. The Scheduled Task falls due in the pause. Both waits print `Model requests in <n> s: 0`, the Reminder comes, and the model request shows the pause in the Turn Context Block.
+- In the local fake model, `own work: pause`, `own work: resume`, and `own work: state` call `settings` with op `own_work`.
+
 ## Reminder check
 
 [Decision 0120](../decisions/0120-reminder-check.md) is the design. The rules are in the [area doc](../areas/schedules-and-proactivity.md#reminder-check).

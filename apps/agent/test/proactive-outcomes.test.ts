@@ -407,6 +407,7 @@ const withStore = async <A, E>(
     E,
     | AgentStorage
     | Journal
+    | OwnerPreferences
     | ProactiveMessages
     | Schedules
     | Inbox
@@ -423,14 +424,11 @@ const withStore = async <A, E>(
     const schedules = Schedules.layer(ownerId, alarmClock).pipe(
       Layer.provide(Layer.merge(journal, InstanceDeleteRetry.layer))
     );
+    const preferences = OwnerPreferences.layer.pipe(Layer.provide(journal));
     const grants = Grants.layer.pipe(Layer.provide(journal));
     const services = Layer.mergeAll(
-      ProactiveMessages.layer.pipe(
-        Layer.provide([
-          journal,
-          OwnerPreferences.layer.pipe(Layer.provide(journal)),
-        ])
-      ),
+      ProactiveMessages.layer.pipe(Layer.provide([journal, preferences])),
+      preferences,
       schedules,
       Outbox.layer.pipe(
         Layer.provide(Layer.mergeAll(journal, grants, schedules))

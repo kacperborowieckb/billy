@@ -3,6 +3,7 @@ import { Clock, Data, Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { ModelRequest } from "../model-gateway/model-gateway.ts";
+import { runHoldOf } from "../own-work/held-run.ts";
 import { AnswerCutOff } from "./answer-cut-off.ts";
 import { burstWaitOf } from "./burst-wait.ts";
 import { Inbox } from "./inbox.ts";
@@ -36,7 +37,11 @@ export const selfStartedReplyOf = Effect.fnUntraced(
     request: SelfStartedRequest
   ) {
     const inbox = yield* Inbox;
-    const burstIsDue = inbox.burstIsDue(burstWaitOf(behavior));
+    const hold = yield* runHoldOf("billy");
+    const mustStop = Effect.all([
+      inbox.burstIsDue(burstWaitOf(behavior)),
+      hold.isHeld,
+    ]).pipe(Effect.map(([burstIsDue, held]) => burstIsDue || held));
     if ((yield* reachedCostLimit(behavior)) !== undefined) {
       return yield* new SelfStartedCallEnded({ result: "cost_limit" });
     }
@@ -46,7 +51,7 @@ export const selfStartedReplyOf = Effect.fnUntraced(
     ) {
       return yield* new SelfStartedCallEnded({ result: "cost_budget" });
     }
-    if (yield* burstIsDue) {
+    if (yield* mustStop) {
       return yield* new SelfStartedCallEnded({ result: "stopped" });
     }
     const gateway = yield* ModelGateway;
@@ -57,13 +62,16 @@ export const selfStartedReplyOf = Effect.fnUntraced(
       gateway.generate({
         deadlineAtMillis: startedAt + behavior.turnTimeLimitMillis,
         ...request,
+        ...(request.toolHost === undefined
+          ? {}
+          : { toolHost: hold.guarded(request.toolHost) }),
         eventId,
       })
     );
     if (Option.isSome(reply) && reply.value.reachedOutputLimit) {
       return yield* new AnswerCutOff();
     }
-    if (Option.isNone(reply) || (yield* burstIsDue)) {
+    if (Option.isNone(reply) || (yield* mustStop)) {
       return yield* new SelfStartedCallEnded({ result: "stopped" });
     }
     return reply.value;

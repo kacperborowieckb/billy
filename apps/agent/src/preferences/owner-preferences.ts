@@ -5,6 +5,7 @@ import { ChannelNameSchema } from "../channels/channel-name.ts";
 import { CoachingLevelSchema } from "../coaching/coaching-level.ts";
 import { CoachingSignalKindSchema } from "../coaching/coaching-signal.ts";
 import { Journal } from "../journal/journal.ts";
+import { OwnWorkModeSchema } from "../own-work/own-work-state.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { ownerPreferenceSources } from "../personal-agent/storage-values.ts";
 import {
@@ -29,6 +30,7 @@ import { makeCoachingPreference } from "./coaching-preference.ts";
 import { makeIdentityPresetPreference } from "./identity-preset-preference.ts";
 import { IdentityPresetSchema } from "./identity-preset.ts";
 import { InvalidTimeZone } from "./invalid-time-zone.ts";
+import { makeOwnWorkPreference } from "./own-work-preference.ts";
 import { ownerPreferences } from "./preferences-schema.ts";
 import { makePrimaryChannelPreference } from "./primary-channel-preference.ts";
 import {
@@ -45,6 +47,7 @@ export const OwnerPreferenceSchemas = {
   primary_channel: ChannelNameSchema,
   coaching_level: CoachingLevelSchema,
   muted_coaching_signals: Schema.Array(CoachingSignalKindSchema),
+  own_work: OwnWorkModeSchema,
 } as const;
 
 export type OwnerPreferenceKey = keyof typeof OwnerPreferenceSchemas;
@@ -377,6 +380,7 @@ const makeOwnerPreferences = Effect.gen(function* makeOwnerPreferencesEffect() {
     ...makeProactiveMessageBudgetPreference({ database, readStored, write }),
     ...makeIdentityPresetPreference({ database, readStored, write }),
     ...makePrimaryChannelPreference({ database, read, write }),
+    ...makeOwnWorkPreference({ database, write }),
     ...makeCoachingPreference({
       database,
       storedLevel: read("coaching_level"),
