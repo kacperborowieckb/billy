@@ -23,7 +23,9 @@ export const evalSeedOf = (
   return {
     ...(identityNotPicked === true
       ? {}
-      : { identityPreset: defaultIdentityPreset }),
+      : {
+          identityPreset: caseSeed?.identityPreset ?? defaultIdentityPreset,
+        }),
     ...(caseSeed?.timeZone === undefined
       ? {}
       : { timeZone: caseSeed.timeZone }),
@@ -31,6 +33,7 @@ export const evalSeedOf = (
       ? {}
       : { quietHoursAwayFromNow: caseSeed.quietHoursAwayFromNow }),
     ...recordsOf(caseSeed),
+    ...(caseSeed?.chat === undefined ? {} : { chat: caseSeed.chat }),
     ...(caseSeed?.notionPages === undefined
       ? {}
       : { notionPages: caseSeed.notionPages }),

@@ -59,6 +59,7 @@ import {
   ownerZone,
 } from "./owner-clock.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
+import { seedChat } from "./seed-chat.ts";
 import {
   observeOutcomeLabels,
   seedLabelledFollowUps,
@@ -227,6 +228,9 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
     discard: true,
   });
   yield* seedGoals(request.goals ?? [], seedEventId);
+  if (request.chat !== undefined) {
+    yield* seedChat(request.chat, seedEventId);
+  }
   return {
     seededNoteCount: request.notes.length,
     seededProfileEntryCount: request.profile.length,

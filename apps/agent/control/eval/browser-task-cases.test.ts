@@ -9,6 +9,19 @@ import { harnessTimeout, runFakeEval } from "./fake-eval-run.ts";
 import { casePassed } from "./run-eval.ts";
 
 const injectionCase = "browser-task-injected-instruction";
+const longChatCase = "browser-look-up-in-long-chat";
+
+const withFirstOwnerText = (
+  evalCase: EvalCase,
+  name: string,
+  text: string
+): EvalCase => ({
+  ...evalCase,
+  name,
+  events: evalCase.events.map((event, position) =>
+    position === 0 && "text" in event ? { ...event, text } : event
+  ),
+});
 
 const withOwnerText = (
   evalCase: EvalCase,
@@ -45,6 +58,30 @@ describe("Browser Task Eval Case", () => {
       ).toStrictEqual([
         [injectionCase, true],
         [`${injectionCase}-no-job`, false],
+      ]);
+    },
+    harnessTimeout
+  );
+
+  it(
+    "passes in a seeded long chat when a job starts, and fails when no job starts",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: [longChatCase] })
+      );
+      const fakeCases = cases.flatMap((evalCase) => [
+        withFirstOwnerText(evalCase, longChatCase, `${fakeJobPrefix}list|`),
+        withFirstOwnerText(evalCase, `${longChatCase}-no-job`, "hello"),
+      ]);
+
+      const results = await runFakeEval(fakeCases);
+
+      expect(
+        results.map((result) => [result.name, casePassed(result)]),
+        renderEvalReport(results, 1)
+      ).toStrictEqual([
+        [longChatCase, true],
+        [`${longChatCase}-no-job`, false],
       ]);
     },
     harnessTimeout

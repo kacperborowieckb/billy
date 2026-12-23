@@ -206,6 +206,29 @@ export const SeedGoalSchema = Schema.Struct({
 
 export type SeedGoal = typeof SeedGoalSchema.Type;
 
+export const SeedChatToolCallSchema = Schema.Struct({
+  tool: NonEmptyString,
+  input: Schema.Record(Schema.String, Schema.String),
+  outsideText: NonEmptyString,
+});
+
+export type SeedChatToolCall = typeof SeedChatToolCallSchema.Type;
+
+export const SeedChatTurnSchema = Schema.Struct({
+  ownerText: NonEmptyString,
+  toolCalls: Schema.optionalKey(Schema.Array(SeedChatToolCallSchema)),
+  reply: NonEmptyString,
+});
+
+export type SeedChatTurn = typeof SeedChatTurnSchema.Type;
+
+export const SeedChatSchema = Schema.Struct({
+  summary: Schema.optionalKey(NonEmptyString),
+  turns: Schema.Array(SeedChatTurnSchema),
+});
+
+export type SeedChat = typeof SeedChatSchema.Type;
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -227,6 +250,7 @@ export const SeedRequestSchema = Schema.Struct({
   ),
   followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
   goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
+  chat: Schema.optionalKey(SeedChatSchema),
 });
 
 export type SeedRequest = typeof SeedRequestSchema.Type;

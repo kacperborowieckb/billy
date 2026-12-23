@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { browserLookUpRule } from "../src/background-job/browser-look-up-rule.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
@@ -275,6 +276,18 @@ describe("The rule for when to write a Script", () => {
 
     expect(systemTextWith(ownerMessage)).toContain(scriptUseRule);
     expect(systemTextWith(proactive)).not.toContain(scriptUseRule);
+  });
+});
+
+describe("The rule for when to look something up with a browser", () => {
+  it("is in the system text only of a run that can start a Background Job", async () => {
+    const { ownerMessage = {}, proactive = {} } = await everyToolSet();
+    const pageLimit = "You cannot do anything else on a page in this chat.";
+
+    expect(systemTextWith(ownerMessage)).toContain(browserLookUpRule);
+    expect(systemTextWith(ownerMessage)).not.toContain(pageLimit);
+    expect(systemTextWith(proactive)).not.toContain(browserLookUpRule);
+    expect(systemTextWith(proactive)).toContain(pageLimit);
   });
 });
 

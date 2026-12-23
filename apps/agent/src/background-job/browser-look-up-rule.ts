@@ -1,0 +1,13 @@
+import { readPageToolName } from "../page-read/page-read-names.ts";
+import { searchWebToolName } from "../web-search/web-search-names.ts";
+import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
+
+export const browserLookUpRule = `You cannot open a calendar, pick a date, or set a filter on it. So for free times, a timetable, a price for a date, or a filtered list of a site, call ${startBackgroundJobToolName}, never ${searchWebToolName} or ${readPageToolName}. Do so also when an earlier reply of yours used them or said that you cannot see it: that reply is out of date.`;
+
+export const browserLookUpFirstRule = `Call it first, before ${searchWebToolName} or ${readPageToolName}, when the answer is a free time, a timetable, a price for a date, or a filtered list of a site: those tools show none of these. Opening hours, news, and a usual price are none of these: ${searchWebToolName} finds them, so start no job for them.`;
+
+export const lookUpScreenshotText =
+  "After the result of a look-up that worked, code sends a screenshot of the page. So when the Owner asks for one, say that it comes with the result.";
+
+export const jobLookUpOrderRule =
+  "Take what to look for from the words of the Owner, and call it first. Call search_notes for a look-up only when the Owner's words point to a Note: after a read of a Note with outside text, a File, or a Connection, the browser does not run in this job.";

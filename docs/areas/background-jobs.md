@@ -8,7 +8,7 @@ Each ticket of #768 adds here the rules that it builds.
 
 ## Start
 
-- **The start tool.** `start_background_job` is a tool of the Owner message Turn only. Its call class is `Read`, and it takes no input. There is no start card.
+- **The start tool.** `start_background_job` is a tool of the Owner message Turn only. Its call class is `Read`, and it takes no input. There is no start card. It is a Core tool, so the model sees it with no load ([When to use the browser](conversation-and-turns.md)).
 - **The Owner must have written.** Code takes the goal from the text of the Owner's own messages of the Burst. A Burst with no such text (for example a forward alone) gets the refusal, and no job starts.
 - **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. The model writes no text of the job.
 - **The start Trust Level** is the Trust Level of the Burst. A Burst with a forward or an `untrusted` File starts an `untrusted` job.
@@ -61,7 +61,7 @@ Each ticket of #768 adds here the rules that it builds.
 - **Tool set.** `jobTurnToolsOf` gives:
   - Recall and queries: `search_notes`, `list_linked_notes`, `list_open_loops`, `find_files`, `read_file`, and `run_script`.
   - Outside reads: `search_web`, `read_page`, `find_mcp_tools`, and `call_mcp_tool`. A `read_page` call of a URL that is not a Found URL, after outside text, is denied, not asked ([MCP Connections](mcp-connections.md#page-read)).
-  - The browser: `run_browser_task` looks something up on a public site with steps ([Browser](browser.md#the-browser-task)). A Stop of the job also ends a running or waiting Browser Task.
+  - The browser: `run_browser_task` looks something up on a public site with steps ([Browser](browser.md#the-browser-task)). A Stop of the job also ends a running or waiting Browser Task. The system text of a Job Turn tells the model to take what to look for from the words of the Owner, to call the browser first, and to search the Notes only when those words point to a Note: after a read of outside text that is not the public web, the browser does not run in that job.
   - Files: `read_file_pages` and `save_job_file`.
   - The change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it).
   - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result, in the language of the Owner's words in the goal). When a step ends with text and no outcome tool, code asks the model one time, in the same step, for the outcome call, so the results of the step are not lost. A step that still ends with no outcome tool fails and is retried. A stopped step gets no such request.
