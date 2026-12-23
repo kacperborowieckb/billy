@@ -19,11 +19,15 @@ export const waitsAfterStep = Effect.fnUntraced(function* waitsAfterStep(
     return true;
   }
   const parts = yield* (yield* BackgroundJobs).parts.ofJob(jobId);
-  if (parts.some(({ status }) => status === "running")) {
-    return true;
-  }
-  if (parts.some(({ reportedInStep }) => reportedInStep === null)) {
+  const running = parts.filter(({ status }) => status === "running");
+  const reported = parts.filter(
+    ({ reportedInStep }) => reportedInStep !== null
+  );
+  if (running.length + reported.length < parts.length) {
     return false;
+  }
+  if (running.length > 0) {
+    return true;
   }
   const calls = yield* callsOfJob(jobId, stepNumber);
   return waitsForOwner(calls.filter(({ startsPart }) => startsPart));

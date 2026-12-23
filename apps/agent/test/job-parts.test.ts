@@ -276,19 +276,50 @@ describe("Two Parts of one job", slow, () => {
     expect(sentTexts()).not.toContain("Too late.");
   });
 
-  it("put their cost in the cost of the job", async () => {
-    const userId = 1_116_007;
+  it("give the job the first result while the other one still runs", async () => {
+    const userId = 1_116_016;
     const ownerId = await ownerWhoWrote(userId);
+    const second = gate();
     scriptJobModel([
       startsPart(cafe),
       startsPart(parking),
       keepWorking("Two searches run."),
+      keepWorking("Cafe Fale is known."),
+      finishJob("Both are there."),
+    ]);
+    scriptPart(cafe, [finishPart("Cafe Fale")]);
+    scriptPart(parking, [second.waits, finishPart("Parking P3")]);
+
+    await startsAJob(userId, cafeAndParking);
+    await waitFor(async () =>
+      expect(await jobRowAt(ownerId)).toMatchObject({ steps_done: 2 })
+    );
+    expect(jobTurnPromptAt(-1)).toContain("Cafe Fale");
+    expect(jobTurnPromptAt(-1)).toContain("it still runs");
+    second.opens();
+    await isSent("Both are there.");
+
+    expect(jobTurnPromptAt(-1)).toContain("Parking P3");
+  });
+
+  it("put their cost in the cost of the job", async () => {
+    const userId = 1_116_007;
+    const ownerId = await ownerWhoWrote(userId);
+    const bothAreDone = gate();
+    scriptJobModel([
+      startsPart(cafe),
+      startsPart(parking),
+      keepWorking("Two searches run."),
+      bothAreDone.waits,
       finishJob("Both are there."),
     ]);
     scriptPart(cafe, [searchesWeb(cafe), finishPart("Cafe Fale")]);
     scriptPart(parking, [searchesWeb(parking), finishPart("Parking P3")]);
 
     await startsAJob(userId, cafeAndParking);
+    await partIsDone(ownerId, cafe);
+    await partIsDone(ownerId, parking);
+    bothAreDone.opens();
     await waitFor(async () => expect(await jobStatusOf(ownerId)).toBe("done"));
 
     const { job_id } = await jobRowAt(ownerId);

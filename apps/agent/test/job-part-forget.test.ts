@@ -16,10 +16,12 @@ import {
   everyStoreText,
   keepNote,
   noteIdOf,
+  rowsOf,
 } from "./forget-test-agent.ts";
 import {
   finishPart,
   gate,
+  keepsProfileFact,
   partRowsOf,
   pendingPartCard,
   searchesWeb,
@@ -97,6 +99,50 @@ describe("A Forget of a Note that is in a Part Brief", slow, () => {
         (row) => row.includes("Falcon") && !isStatusOfAnsweredCard(row)
       )
     ).toEqual([]);
+  });
+});
+
+describe("A Forget of a Profile fact that is in a Part Brief", slow, () => {
+  it("ends the running Part, the card of the other Part, and the job", async () => {
+    const userId = 1_116_103;
+    const ownerId = await ownerWhoWrote(userId);
+    await keepsProfileFact(ownerId, "Lives in Wieliczka");
+    const approved = "hotels in Wieliczka";
+    const waiting = "trains to Wieliczka";
+    const search = gate();
+    scriptJobModel([
+      startsPart(approved),
+      startsPart(waiting),
+      keepWorking("Two searches wait."),
+      finishJob("Too late."),
+    ]);
+    scriptPart(approved, [
+      search.waits,
+      searchesWeb(approved),
+      finishPart("Hotel Sol"),
+    ]);
+    await startsAJob(userId, "Plan my weekend");
+    const card = await pendingPartCard(ownerId, approved);
+    await pendingPartCard(ownerId, waiting);
+    await pressApprove(userId, card);
+    await waitFor(() => expect(partCallsOf(approved)).toHaveLength(1));
+    const [entry] = await rowsOf<{ entry_id: string }>(
+      ownerId,
+      "SELECT entry_id FROM profile_entries"
+    );
+
+    const forget = await askToForget(userId, ownerId, {
+      profileEntryIds: [entry?.entry_id ?? ""],
+    });
+    await approveForget(userId, forget);
+    search.opens();
+    await scheduler.wait(500);
+
+    expect(await jobRowsOf(ownerId)).toEqual([]);
+    expect(await partRowsOf(ownerId)).toEqual([]);
+    expect(webCalls().queries).toEqual([]);
+    const cards = await approvalsOf(ownerId);
+    expect(cards.filter(({ state }) => state === "pending")).toEqual([]);
   });
 });
 
