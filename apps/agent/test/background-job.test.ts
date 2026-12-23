@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
+import { textThatAsksForEnding } from "../src/background-job/job-turn-context.ts";
 import {
   finishJobToolName,
   keepWorkingToolName,
@@ -16,6 +17,7 @@ import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import {
+  fakeJobModel,
   holdJobModel,
   resetJobModel,
   scriptJobModel,
@@ -348,6 +350,25 @@ describe("A Background Job", () => {
     );
     expect(writeBacks).toMatchObject([{ trust_level: "untrusted" }]);
     expect(writeBacks[0]?.message).toContain("[Background Job,");
+  });
+
+  it("asks one time for the ending call when a step ends with text only, and keeps the work of the step", async () => {
+    const ownerId = await addOwner(9119);
+    scriptJobModel([
+      { say: "The garden Notes are sorted." },
+      finishJob("The garden Notes are sorted."),
+    ]);
+
+    await startJobInChat(9119, "Sort my garden Notes");
+
+    await waitFor(() =>
+      expect(sentTexts()[1]).toBe("The garden Notes are sorted.")
+    );
+    expect(await jobsOf(ownerId)).toMatchObject([{ status: "done" }]);
+    expect(fakeJobModel.doGenerateCalls).toHaveLength(2);
+    expect(JSON.stringify(fakeJobModel.doGenerateCalls[1]?.prompt)).toContain(
+      textThatAsksForEnding
+    );
   });
 
   it("sends one message that says what it did and did not finish when a step keeps failing", async () => {

@@ -31,6 +31,7 @@ export interface SiteField {
   readonly type: "text" | "number" | "email" | "tel" | "password";
   readonly autocomplete?: string;
   readonly value?: string;
+  readonly suggestion?: string;
 }
 
 export interface SiteUpload {

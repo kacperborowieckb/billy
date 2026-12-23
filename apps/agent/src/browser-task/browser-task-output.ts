@@ -10,7 +10,7 @@ import type { BrowserTaskResult } from "./browser-task-result.ts";
 const noticeOf = (result: BrowserTaskResult) => {
   switch (result.outcome) {
     case "found": {
-      return "The quotes are the exact text of the last page. Answer only from them, and name the URL as the source. Code sends the screenshot of the page to the Owner with the result of the job.";
+      return "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others. Code sends the screenshot of the page to the Owner with the result of the job.";
     }
     case "not_found": {
       return "The site does not show the answer. Say so, name the URL that was looked at, and never make up an answer.";
@@ -37,7 +37,12 @@ export const browserTaskOutputOf = (result: BrowserTaskResult) => ({
     ? {}
     : { url: markUntrustedContent(result.page.url) }),
   ...(result.outcome === "found"
-    ? { quotes: result.quotes.map(markUntrustedContent) }
+    ? {
+        ...(result.answer === undefined
+          ? {}
+          : { answer: markUntrustedContent(result.answer) }),
+        quotes: result.quotes.map(markUntrustedContent),
+      }
     : {}),
   steps: result.steps,
   notice: noticeOf(result),

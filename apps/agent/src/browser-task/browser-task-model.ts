@@ -45,6 +45,7 @@ export const nextMoveFromModel =
         system: browserTaskSystemText,
         messages: [browserTaskMessage(task, view, pageMaxCharacters)],
         toolHost: browserMoveHost,
+        messagesReadOnce: true,
         stepLimit: 1,
         deadlineAtMillis,
       })

@@ -37,7 +37,7 @@ const expect = (holds: boolean, expected: string, found: unknown) =>
   holds ? Effect.void : Effect.fail(new ContractBroken({ expected, found }));
 
 const elementNamed = (
-  { elements }: BrowserLook,
+  { elements }: Pick<BrowserLook, "elements">,
   name: string
 ): Effect.Effect<BrowserElement, ContractBroken> => {
   const element = elements.find((candidate) => candidate.name === name);
@@ -187,6 +187,43 @@ const checks: Readonly<Record<string, Check>> = {
       yield* expectText(results, "Flat by the park");
     }
   ),
+  "Type sends the keys that a field with suggestions waits for":
+    Effect.fnUntraced(function* showsSuggestion({ open, lookAfter }) {
+      const form = yield* open("station");
+      yield* expect(
+        !form.text.includes("Main Station"),
+        "no suggestion before the text",
+        form.text
+      );
+      const { number } = yield* elementNamed(form, "Station");
+      yield* expectText(
+        yield* lookAfter({ _tag: "Type", element: number, text: "Main" }),
+        "Main Station"
+      );
+    }),
+  "Typed text never sends a form or moves to a different field":
+    Effect.fnUntraced(function* typesOnlyText({ open, lookAfter }) {
+      const form = yield* open("station");
+      const { number } = yield* elementNamed(form, "Station");
+      const look = yield* lookAfter({
+        _tag: "Type",
+        element: number,
+        text: "Main\tStreet\r\n9",
+      });
+      const station = yield* elementNamed(look, "Station");
+      const platform = yield* elementNamed(look, "Platform");
+      yield* expect(look.url === form.url, "the same page", look.url);
+      yield* expect(
+        station.value === "Main Street 9",
+        "all text in one field",
+        station
+      );
+      yield* expect(
+        platform.value === undefined,
+        "an empty next field",
+        platform
+      );
+    }),
   "A disabled element and a disabled option are refused": Effect.fnUntraced(
     function* refusesDisabled({ open, session }) {
       const calendar = yield* open("calendar");
@@ -307,6 +344,36 @@ const checks: Readonly<Record<string, Check>> = {
       "4 flats found"
     );
   }),
+  "A click works at the end of a long page and after a scroll":
+    Effect.fnUntraced(function* clicksAfterScroll({ open, click, lookAfter }) {
+      const long = yield* open("long");
+      yield* expectText(
+        yield* click(long, "Flats at the end"),
+        "4 flats found"
+      );
+      yield* open("long");
+      const scrolled = yield* lookAfter({ _tag: "Scroll", direction: "down" });
+      yield* expectText(
+        yield* click(scrolled, "Flats at the end"),
+        "4 flats found"
+      );
+    }),
+  "A look has the number of each element at its place in the text":
+    Effect.fnUntraced(function* placesNumbers({ open }) {
+      const { parts, elements } = yield* open("flats");
+      const { number } = yield* elementNamed({ elements }, "Search");
+      const textAfterNumber = parts[parts.indexOf(number) + 1];
+      yield* expect(
+        String(textAfterNumber).startsWith("Search"),
+        "the text Search after its number",
+        parts
+      );
+      yield* expect(
+        elements.every((element) => parts.includes(element.number)),
+        "each number in the parts",
+        parts
+      );
+    }),
   "A look has no text that a person cannot see": Effect.fnUntraced(
     function* leavesHiddenText({ open }) {
       const look = yield* open("instruction");

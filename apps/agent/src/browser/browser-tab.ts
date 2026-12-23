@@ -4,6 +4,7 @@ import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
 import { isEnabled } from "./browser-look.ts";
 import type { BrowserLook } from "./browser-look.ts";
+import { textWithoutControlKeys } from "./browser-step.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
 import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
@@ -132,7 +133,7 @@ export class BrowserTab {
   }
 
   async #look({ screenshot }: LookOptions): Promise<BrowserLook> {
-    const { text, found } = await this.#readPage();
+    const { text, parts, found } = await this.#readPage();
     const { url, title } = await this.#currentPage();
     this.#found = found;
     const { status } = this.#activity;
@@ -141,6 +142,7 @@ export class BrowserTab {
       title,
       ...(status === undefined ? {} : { status }),
       text,
+      parts,
       elements: found.map(({ element }) => element),
       ...(screenshot ? { screenshot: await this.#screenshot() } : {}),
     };
@@ -151,8 +153,8 @@ export class BrowserTab {
       await this.#act(step);
     } finally {
       this.#found = [];
+      await this.#activity.settled();
     }
-    await this.#activity.settled();
     await this.#followNewWindow();
   }
 
@@ -274,14 +276,11 @@ export class BrowserTab {
     if (seen === undefined) {
       throw elementFailed(
         "element_not_found",
-        `the last look has no element ${number}`
+        "the last look has no element with this number"
       );
     }
     if (!isEnabled(seen.element.states)) {
-      throw elementFailed(
-        "element_not_usable",
-        `element ${number} is disabled`
-      );
+      throw elementFailed("element_not_usable", "this element is disabled");
     }
     const page = await this.#readPage();
     const now = page.found.find(
@@ -290,23 +289,30 @@ export class BrowserTab {
     if (now === undefined || !isSameElement(seen.element, now.element)) {
       throw elementFailed(
         "element_not_found",
-        `element ${number} changed after the last look`
+        "this element changed after the last look"
       );
     }
-    return { ...now, page };
+    return now;
   }
 
   async #click(number: number) {
-    const { backendNodeId, element, page } = await this.#usable(number);
-    const { point, hitNodeId } = await this.#nodes.clickPointOf(
-      number,
-      backendNodeId
-    );
+    await this.#clickOn(await this.#usable(number));
+  }
+
+  async #clickOn({ backendNodeId, element }: FoundElement) {
+    const { point, hitNodeId } = await this.#nodes.clickPointOf(backendNodeId);
+    const page = await this.#readPage();
+    if (!page.isInside(hitNodeId, backendNodeId)) {
+      throw elementFailed(
+        "element_not_usable",
+        "another part of the page covers this element, for example a dialog. Close that part first"
+      );
+    }
     const hit = page.elementHolding(hitNodeId);
     if (hit === null || !actsAlike(element, hit.element)) {
       throw elementFailed(
         "element_not_usable",
-        `a click on element ${number} reaches a different element`
+        "a click on this element reaches a different element"
       );
     }
     await this.#mouse("mouseMoved", point);
@@ -326,22 +332,36 @@ export class BrowserTab {
   }
 
   async #type(number: number, text: string) {
-    const { backendNodeId, element } = await this.#usable(number);
+    const field = await this.#usable(number);
+    const { backendNodeId, element } = field;
     if (element.kind !== "field") {
-      throw elementFailed(
-        "element_not_usable",
-        `element ${number} is not a field`
-      );
+      throw elementFailed("element_not_usable", "this element is not a field");
     }
     if (await this.#nodes.takesOnlyWholeValue(backendNodeId)) {
       await this.#nodes.setValue(backendNodeId, text);
       return;
     }
-    await this.#send("DOM.focus", { backendNodeId });
+    if (!(await this.#nodes.takesFocus(backendNodeId))) {
+      await this.#clickOn(field);
+    }
     await this.#key("a", ["selectAll"]);
-    await (text === ""
-      ? this.#key("Backspace", ["deleteBackward"])
-      : this.#send("Input.insertText", { text }));
+    await this.#key("Backspace", ["deleteBackward"]);
+    await Promise.all(
+      Array.from(textWithoutControlKeys(text), (character) =>
+        this.#pressCharacter(character)
+      )
+    );
+  }
+
+  #pressCharacter(character: string) {
+    return Promise.all([
+      this.#send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: character,
+        text: character,
+      }),
+      this.#send("Input.dispatchKeyEvent", { type: "keyUp", key: character }),
+    ]);
   }
 
   async #key(key: string, commands: readonly string[]) {
@@ -359,7 +379,7 @@ export class BrowserTab {
     if (chosen === undefined || !isEnabled(chosen.states)) {
       throw elementFailed(
         "element_not_usable",
-        `element ${number} has no option with this name that can be chosen`
+        "this element has no option with this name that can be chosen"
       );
     }
     await this.#nodes.chooseOption(backendNodeId, option);

@@ -39,8 +39,9 @@ const callOf = (id: string, name: string, input: object) => ({
 
 const elementNamed = (page: string, name: string) =>
   Number(
-    new RegExp(`\\[(?<number>\\d+)\\] \\w+ "${name}"`, "u").exec(page)
-      ?.groups?.["number"] ?? 0
+    new RegExp(`\\[(?<number>\\d+)(?:\\] ${name}$| \\w+ "${name}")`, "mu").exec(
+      page
+    )?.groups?.["number"] ?? 0
   );
 
 const flatQuotePattern = /^Flat .+ zł$/mu;

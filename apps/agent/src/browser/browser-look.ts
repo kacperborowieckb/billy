@@ -44,11 +44,21 @@ const BrowserElementSchema = Schema.Struct({
 
 export type BrowserElement = typeof BrowserElementSchema.Type;
 
+const PagePartSchema = Schema.Union([Schema.String, Schema.Int]);
+
+export type PagePart = typeof PagePartSchema.Type;
+
 export const BrowserLookSchema = Schema.Struct({
   url: Schema.String,
   title: Schema.String,
   status: Schema.optionalKey(Schema.Int),
   text: Schema.String,
+  parts: Schema.Array(PagePartSchema).pipe(
+    Schema.annotate({
+      description:
+        "The text in reading order, with the number of each element at the place where the element starts.",
+    })
+  ),
   elements: Schema.Array(BrowserElementSchema),
   screenshot: Schema.optionalKey(Schema.Uint8ArrayFromBase64),
 });

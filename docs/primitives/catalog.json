@@ -672,7 +672,7 @@
         "The one interface to models.",
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
-        "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching, a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
+        "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching (not for a request with messagesReadOnce, which no later request repeats), a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
         "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step, its goal help step, and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), goal_job (each call of a Goal Job, decision 0121), and reminder_check (the check before a Reminder, decision 0120).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
@@ -1057,7 +1057,7 @@
         "open takes recordMachineTime: the engine calls it one time, at the end of a session that started a machine.",
         "excluded-sites holds the Instance list BROWSER_EXCLUDED_SITES of domains that Billy does not automate. An engine gets the list when it is made, and excluded-site-guard refuses each request to such a domain in Chrome.",
         "browser-tab is the one driver for both engines, over cdp-connection, a small client for the Chrome DevTools Protocol that fails each waiting command when the connection drops.",
-        "read-page-tree makes the text and the elements of a look from a DOM snapshot, in the Worker and not in the page. personal-data finds the fields that ask for personal data, and a look names them in asksFor and formAsksFor.",
+        "read-page-tree makes the text, the elements, and the parts (the text with the number of each element at its place) of a look from a DOM snapshot, in the Worker and not in the page. personal-data finds the fields that ask for personal data, and a look names them in asksFor and formAsksFor.",
         "The contract has no request header. No caller reads or sets one.",
         "The owner-computer directory holds the image of the machine: a visible Chrome with its own sandbox on, as a user without root rights."
       ],
@@ -1073,10 +1073,10 @@
       "id": "browser-task",
       "purpose": [
         "The Browser Task: run_browser_task, a Read tool of a Job Turn, runs one goal on public sites as a loop of look and move over the Browser Engine, and gives one result: found, not_found, blocked, needs_owner, or failed.",
-        "run-browser-task is the loop, browser-moves holds the closed moves of the model, browser-task-result holds the outcomes and the reasons, and browser-task-model makes one background_job model call for each move.",
+        "run-browser-task is the loop, browser-moves holds the closed moves of the model, page-view makes the one text of a look that the model reads, with the number of each element at its place, step-text names a step in the history, browser-task-result holds the outcomes and the reasons, and browser-task-model makes one background_job model call for each move.",
         "browser-task-control ends a task at a Stop, at a reached Owner Cost Limit, and at the deadline of the wait. browser-task-queue lets one task of the Owner run at a time, and a Forget ends each task through it. The machine time of each session writes one browser_task Usage row.",
         "step-class gives each step the class look or commit from the element of the last look. look-only-session is the only way from the loop to the engine, and it refuses each commit step.",
-        "open-rule permits, after the first page, only the known URLs and the pages that the task saw. page-quotes checks each quote of found against the last look. contact-values finds an email address or a phone number in a text.",
+        "open-rule permits, after the first page, only the known URLs and the pages that the task saw. found-answer refuses a found with a quote or a number that the last look does not have, with the checks of page-quotes. contact-values finds an email address or a phone number in a text.",
         "The input is closed: the goal, a start URL, the locale, the time zone, and the time. The task reads no Note, Profile, File, or Connection.",
         "page-problem finds a block page, a human check, or an error page in a look, and look-past-block waits for a page that shows its content after a block status. A dropped connection gives one new browser and a new look.",
         "Code keeps the screenshot as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
@@ -1095,11 +1095,13 @@
         "engine-contract holds the checks that each Browser Engine passes on the test site.",
         "fake-browser-engine is a Browser Engine with no browser, which has only the test site. Tests and the control CLI use it.",
         "sites is the list of 23 everyday sites, and site-verdict says if a page opened, was blocked, or failed.",
+        "look-ups is the Worker of Billy with the evidence of a Browser Task (each page that the model saw and each move), and the five requests of an Owner. control browser look-up sends one of them to such a Worker and keeps the evidence.",
         "control browser looks at one page, runs the contract, or opens the site list. With no URL of a Worker it starts a local Worker with the fake engine."
       ],
       "roots": [
         "apps/agent/browser-trial",
         "apps/agent/control/browser-command.ts",
+        "apps/agent/control/browser-look-ups.ts",
         "apps/agent/control/local-trial-worker.ts"
       ],
       "docs": [

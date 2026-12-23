@@ -27,13 +27,15 @@ import type {
   BrowserTaskResult,
   SeenPage,
 } from "./browser-task-result.ts";
+import { quotesWithoutMarks, refusalOfFound } from "./found-answer.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
 import type { LookOnlySession } from "./look-only-session.ts";
 import { blockReasonOf, lookPastBlock } from "./look-past-block.ts";
 import { openRuleOf } from "./open-rule.ts";
 import type { OpenRule } from "./open-rule.ts";
 import { asksForHumanProof, pageProblemOf } from "./page-problem.ts";
-import { quotesNotUsableIn } from "./page-quotes.ts";
+import { appearedOn } from "./page-view.ts";
+import { stepTextOf } from "./step-text.ts";
 
 export interface BrowserTaskLimits {
   readonly maxSteps: number;
@@ -50,6 +52,8 @@ export interface BrowserTaskRequest {
   readonly nextMove: NextMove<BrowserTaskView, BrowserTaskFailureReason>;
 }
 
+type FinishMove = Extract<BrowserMove, { readonly _tag: "Finish" }>;
+
 interface TaskState {
   readonly openRule: OpenRule;
   readonly latePageWaitMillis: number;
@@ -58,6 +62,7 @@ interface TaskState {
   session: LookOnlySession;
   moveCount: number;
   look: BrowserLook | undefined;
+  appeared: BrowserTaskView["appeared"];
   address: string | undefined;
   isUnreachable: boolean;
 }
@@ -87,36 +92,6 @@ const isWebAddress = (url: string) => /^https?:/iu.test(url);
 
 const reconnectedNote =
   "The connection to the browser dropped. A new browser opened the last page again. Typed text, chosen options, and cookies are gone.";
-
-const stepTextOf = (step: BrowserStep, look: BrowserLook | undefined) => {
-  const nameOf = (number: number) =>
-    JSON.stringify(
-      look?.elements.find((element) => element.number === number)?.name ?? ""
-    );
-  switch (step._tag) {
-    case "Open": {
-      return `open ${step.url}`;
-    }
-    case "Click": {
-      return `click ${nameOf(step.element)}`;
-    }
-    case "Type": {
-      return `type ${JSON.stringify(step.text)} in ${nameOf(step.element)}`;
-    }
-    case "Choose": {
-      return `choose ${JSON.stringify(step.option)} in ${nameOf(step.element)}`;
-    }
-    case "Scroll": {
-      return `scroll ${step.direction}`;
-    }
-    case "Back": {
-      return "go back";
-    }
-    default: {
-      return step satisfies never;
-    }
-  }
-};
 
 const pageOf = ({
   url,
@@ -197,7 +172,7 @@ const runStep = Effect.fnUntraced(function* runStep(
     .pipe(
       Effect.catchTag("BrowserFailed", (failure) =>
         failuresOfOneStep.has(failure.reason)
-          ? Effect.succeed({ _tag: "NotDone", reason: failure.reason } as const)
+          ? Effect.succeed({ _tag: "NotDone", failure } as const)
           : Effect.fail(failure)
       )
     );
@@ -212,12 +187,16 @@ const runStep = Effect.fnUntraced(function* runStep(
     };
   }
   state.isUnreachable =
-    ran._tag === "NotDone" && ran.reason === "page_unreachable";
+    ran._tag === "NotDone" && ran.failure.reason === "page_unreachable";
   state.steps.push(kindOfStep(step));
   state.history.push(
-    ran._tag === "Ran" ? `${text} - done` : `${text} - failed: ${ran.reason}`
+    ran._tag === "Ran"
+      ? `${text} - done`
+      : `${text} - failed: ${ran.failure.message}`
   );
+  const before = state.look;
   const look = yield* lookAgain(state, false);
+  state.appeared = appearedOn(look, before);
   if (ran._tag === "Ran") {
     state.openRule.sawPage(look.url);
   }
@@ -236,7 +215,8 @@ const problemOfUnfinished = (
 
 const finish = Effect.fnUntraced(function* finish(
   state: TaskState,
-  { result, quotes }: Extract<BrowserMove, { readonly _tag: "Finish" }>
+  task: BrowserTaskGoal,
+  { result, quotes, answer }: FinishMove
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
   if (state.look === undefined) {
     state.history.push("finish - refused: no page is open yet.");
@@ -256,19 +236,33 @@ const finish = Effect.fnUntraced(function* finish(
       ? blockedEnd("block_page", pageOf(look))
       : { outcome: result, page: pageOf(look) };
   }
-  const notUsable = quotesNotUsableIn(look, quotes);
-  if (quotes.length > 0 && notUsable.length === 0) {
-    return { outcome: "found", page: pageOf(look), quotes };
+  const found = {
+    quotes: quotesWithoutMarks(look, quotes),
+    ...(answer === undefined ? {} : { answer }),
+  };
+  const refusal = refusalOfFound(task, look, found);
+  if (refusal === undefined) {
+    return { outcome: "found", page: pageOf(look), ...found };
   }
-  state.history.push(
-    quotes.length === 0
-      ? "finish - refused: found needs exact quotes from the page."
-      : `finish - refused: these quotes are not in the page as it is now, or they are crossed out or disabled: ${JSON.stringify(notUsable)}`
-  );
+  state.history.push(`finish - refused: ${refusal}`);
   return undefined;
 });
 
-const runMove = (state: TaskState, move: Option.Option<BrowserMove>) =>
+const runNotedStep = (
+  state: TaskState,
+  { step, note }: Extract<BrowserMove, { readonly _tag: "Step" }>
+) => {
+  if (note !== undefined) {
+    state.history.push(`your note: ${note}`);
+  }
+  return runStep(state, step);
+};
+
+const runMove = (
+  state: TaskState,
+  task: BrowserTaskGoal,
+  move: Option.Option<BrowserMove>
+) =>
   Option.match(move, {
     onNone: () =>
       Effect.sync((): BrowserTaskEnd | undefined => {
@@ -277,13 +271,13 @@ const runMove = (state: TaskState, move: Option.Option<BrowserMove>) =>
       }),
     onSome: (found) =>
       found._tag === "Finish"
-        ? finish(state, found)
-        : runStep(state, found.step),
+        ? finish(state, task, found)
+        : runNotedStep(state, found),
   });
 
 const runMoves = Effect.fnUntraced(function* runMoves(
   state: TaskState,
-  { limits, nextMove }: BrowserTaskRequest
+  { task, limits, nextMove }: BrowserTaskRequest
 ) {
   if (state.address !== undefined) {
     const ended = yield* runStep(state, { _tag: "Open", url: state.address });
@@ -297,12 +291,13 @@ const runMoves = Effect.fnUntraced(function* runMoves(
     }
     const move = yield* nextMove({
       look: state.look,
+      appeared: state.appeared,
       history: state.history,
     }).pipe(Effect.result);
     if (move._tag === "Failure") {
       return failedEnd(move.failure, state);
     }
-    const ended = yield* runMove(state, move.success);
+    const ended = yield* runMove(state, task, move.success);
     if (ended !== undefined) {
       return ended;
     }
@@ -329,7 +324,11 @@ const browse = (state: TaskState, request: BrowserTaskRequest) =>
   }).pipe(Effect.scoped);
 
 const browseAfterDrop = (state: TaskState, request: BrowserTaskRequest) => {
+  if (state.look !== undefined) {
+    state.openRule.sawPage(state.look.url);
+  }
   state.look = undefined;
+  state.appeared = [];
   state.history.push(reconnectedNote);
   return browse(state, request);
 };
@@ -362,6 +361,7 @@ export const runBrowserTask = (
       session: { look: () => noBrowser, run: () => noBrowser },
       moveCount: 0,
       look: undefined,
+      appeared: [],
       address: startUrl,
       isUnreachable: false,
     };

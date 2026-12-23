@@ -13,6 +13,7 @@ import {
   askedResultOf,
   closeLastStep,
   sameOutputFor,
+  withUserMessage,
 } from "../personal-agent/step-closing.ts";
 import type {
   JobTurnEnd,
@@ -118,6 +119,11 @@ const askedOwnerResults = (host: ToolHost, reply: ModelReply) =>
     host.askOwner(call).pipe(Effect.map((asked) => askedResultOf(call, asked)))
   );
 
+const endedWithTextOnly = (reply: ModelReply) =>
+  reply.awaitingApproval.length === 0 &&
+  reply.endedWith.length === 0 &&
+  reply.steps.at(-1)?.toolCalls.length === 0;
+
 const runModel = Effect.fnUntraced(function* runModel(
   request: JobTurnRequest,
   toolHost: ToolHostRpc
@@ -129,6 +135,7 @@ const runModel = Effect.fnUntraced(function* runModel(
   const gateway = yield* ModelGateway;
   const host = remoteToolHost(toolHost);
   let earlier: readonly ModelStep[] = [];
+  let endingRequest = request.textThatAsksForEnding;
   for (;;) {
     const generated = yield* gateway
       .generate({
@@ -159,7 +166,17 @@ const runModel = Effect.fnUntraced(function* runModel(
     }
     const { reply } = generated;
     const steps = [...earlier, ...reply.steps];
-    if (reply.awaitingApproval.length === 0) {
+    const isWaiting = reply.awaitingApproval.length > 0;
+    if (
+      endingRequest !== undefined &&
+      endedWithTextOnly(reply) &&
+      steps.length < request.stepLimit
+    ) {
+      earlier = withUserMessage(steps, endingRequest);
+      endingRequest = undefined;
+      continue;
+    }
+    if (!isWaiting) {
       return {
         _tag: "Replied",
         reply: { ...reply, steps },

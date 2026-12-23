@@ -66,6 +66,11 @@ const read = (...children: readonly NodePlan[]) => {
 
 const crossedOut = { "text-decoration-line": "line-through" };
 
+const transparentText = (content: string): NodePlan => ({
+  text: content,
+  styles: { color: "rgba(0, 0, 0, 0)" },
+});
+
 describe(readPageTree, () => {
   it("names a button crossed out only when all its text is crossed out", () => {
     const oldPrice = {
@@ -102,6 +107,43 @@ describe(readPageTree, () => {
         }
       ).text
     ).toBe("~~09:30~~\n~~10:00~~");
+  });
+
+  it("gives the number of each element at its place in the text", () => {
+    const page = nodeOf({
+      name: "body",
+      children: [
+        { name: "p", children: [{ text: "Dr Nowak \uFDD09\uFDD1" }] },
+        {
+          name: "button",
+          children: [{ name: "div", children: [{ text: "10:00" }] }],
+        },
+        { name: "input", attributes: { type: "text", placeholder: "City" } },
+        { name: "p", children: [{ text: "The end" }] },
+      ],
+    });
+
+    expect(readPageTree(page).parts).toStrictEqual([
+      "Dr Nowak 9\n",
+      1,
+      "10:00\n",
+      2,
+      "The end",
+    ]);
+  });
+
+  it("leaves out text with a transparent color, unless a background paints it", () => {
+    expect(
+      read(
+        { name: "p", children: [transparentText("00:00")] },
+        {
+          name: "h1",
+          styles: { "background-clip": "text" },
+          children: [transparentText("Free times")],
+        },
+        { name: "p", children: [{ text: "10:00" }] }
+      ).text
+    ).toBe("Free times\n10:00");
   });
 
   it("names no password, also with no label", () => {

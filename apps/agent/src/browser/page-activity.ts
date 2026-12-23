@@ -2,7 +2,6 @@ import { Schema } from "effect";
 
 import type { CdpEvent } from "./cdp-connection.ts";
 
-const minimumWaitMillis = 300;
 const quietMillis = 1000;
 const longestSettleMillis = 8000;
 const loadTimeoutMillis = 30_000;
@@ -111,11 +110,11 @@ export class PageActivity {
 
   async settled() {
     const startedAt = Date.now();
-    await scheduler.wait(minimumWaitMillis);
     while (!this.#isSettled(startedAt)) {
       // oxlint-disable-next-line no-await-in-loop
       await scheduler.wait(pollMillis);
     }
+    this.#requests.clear();
   }
 
   #isSettled(startedAt: number) {
@@ -127,7 +126,8 @@ export class PageActivity {
       return false;
     }
     const isQuiet =
-      this.#requests.size === 0 && now - this.#lastChange >= quietMillis;
+      this.#requests.size === 0 &&
+      now - Math.max(this.#lastChange, startedAt) >= quietMillis;
     return (
       isQuiet ||
       now - Math.max(this.#readySince, startedAt) >= longestSettleMillis

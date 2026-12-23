@@ -46,6 +46,14 @@ export const hidesItsContent = (node: PageNode) => {
   );
 };
 
+const transparentColor = /^rgba\(.+, 0\)$/u;
+
+export const isTransparentText = ({ isText, layout }: PageNode) =>
+  isText && transparentColor.test(layout?.styles.color ?? "");
+
+export const paintsTextByBackground = ({ layout }: PageNode) =>
+  layout?.styles["background-clip"]?.includes("text") === true;
+
 export const isPainted = ({ layout }: PageNode) =>
   layout !== undefined &&
   layout.styles.visibility !== "hidden" &&

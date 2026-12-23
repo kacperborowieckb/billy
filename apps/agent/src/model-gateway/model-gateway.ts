@@ -9,6 +9,7 @@ import {
   toolApprovalOf,
 } from "./ai-sdk-calls.ts";
 import type { RunHostEffect } from "./ai-sdk-calls.ts";
+import { messagesReadOnce } from "./messages-read-once.ts";
 import { ModelCallFailed } from "./model-call-failed.ts";
 import {
   ModelAttemptTimeout,
@@ -53,6 +54,7 @@ export interface ModelRequest {
   readonly stepLimit: number;
   readonly deadlineAtMillis?: number;
   readonly maxOutputTokens?: number;
+  readonly messagesReadOnce?: boolean;
 }
 
 export interface ModelReply {
@@ -104,6 +106,9 @@ const toolLoopAgentOf = (
     ...(request.maxOutputTokens === undefined
       ? {}
       : { maxOutputTokens: request.maxOutputTokens }),
+    ...(request.messagesReadOnce === true
+      ? { providerOptions: messagesReadOnce }
+      : {}),
   });
 
 const turnLimited = <Value>(

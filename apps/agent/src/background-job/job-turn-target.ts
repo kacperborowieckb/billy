@@ -28,6 +28,7 @@ export interface JobTurnRequest {
   readonly stepLimit: number;
   readonly deadlineAtMillis: number;
   readonly maxOutputTokens?: number;
+  readonly textThatAsksForEnding?: string;
 }
 
 export type JobTurnFailure =
