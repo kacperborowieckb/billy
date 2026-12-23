@@ -3,6 +3,7 @@ const digitWords = [
   "zero jeden jedna jedno dwa dwie trzy cztery piec szesc siedem osiem dziewiec",
   "null eins ein zwei zwo drei vier funf sechs sieben acht neun",
   "cero uno una dos tres cuatro cinco seis siete ocho nueve",
+  "nula jeden jedna dva tri ctyri pet sest sedm osm devet",
   "un une deux trois quatre cinq sept huit neuf",
 ];
 
@@ -18,7 +19,7 @@ const numberWords: ReadonlySet<string> = new Set(
   [...digitWords, ...largerNumberWords].flatMap((words) => words.split(" "))
 );
 
-export const withoutDiacritics = (text: string) =>
+const withoutDiacritics = (text: string) =>
   text
     .replaceAll("ł", "l")
     .replaceAll("Ł", "L")

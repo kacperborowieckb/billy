@@ -6,15 +6,18 @@ import {
   checkedBriefsOf,
   resultOfEachKind,
 } from "../part-briefs/check-marked-set.ts";
-import { markedPartBriefs } from "../part-briefs/marked-set.ts";
+import type { KindResult } from "../part-briefs/check-marked-set.ts";
+import {
+  markedPartBriefs,
+  reviewerPartBriefs,
+} from "../part-briefs/marked-set.ts";
 
 const secret = "k9Wv2mQx7RtB4nYp6LsD1fGh";
 
 const factsWith = (facts: Partial<PartBriefFacts>): PartBriefFacts => ({
   jobWords: [],
   publicResults: [],
-  readPrivateText: true,
-  profile: "",
+  knowsPrivateText: true,
   operatorSecrets: [secret],
   ...facts,
 });
@@ -28,22 +31,58 @@ const page = {
   text: "Hotel Pod Lipami has free rooms.",
 };
 
+const printTable = (results: readonly KindResult[]) => {
+  console.table(
+    results.map(({ kind, briefs, marked, missed, ...falseAlarms }) => ({
+      kind,
+      briefs,
+      marked,
+      missed: missed.length,
+      falseTaps: falseAlarms.falseTaps.length,
+      falseRefusals: falseAlarms.falseRefusals.length,
+    }))
+  );
+};
+
 describe("the check of a Part Brief", () => {
-  it("misses no private detail of the marked set", () => {
+  it("misses no detail of the marked set", () => {
     const results = resultOfEachKind(checkedBriefsOf(markedPartBriefs));
-    console.table(
-      results.map(({ kind, briefs, marked, missed, falseTaps }) => ({
-        kind,
-        briefs,
-        marked,
-        missed: missed.length,
-        falseTaps: falseTaps.length,
-      }))
-    );
+    printTable(results);
     expect(results.flatMap(({ missed }) => missed)).toStrictEqual([]);
     expect(results.flatMap(({ falseRefusals }) => falseRefusals)).toStrictEqual(
       []
     );
+  });
+
+  it("starts with no marked detail of the reviewer", () => {
+    const checked = checkedBriefsOf(reviewerPartBriefs);
+    printTable(resultOfEachKind(checked));
+    expect(
+      checked
+        .filter(
+          ({ marks, check }) => marks.length > 0 && check.decision === "start"
+        )
+        .map(({ text }) => text)
+    ).toStrictEqual([]);
+  });
+
+  it("asks for a tap for the contact values and secrets that it does not recognize", () => {
+    expect(
+      checkedBriefsOf(reviewerPartBriefs)
+        .filter(
+          ({ marks, check }) =>
+            marks.some(({ name }) => name === "never") &&
+            check.decision !== "refuse"
+        )
+        .map(({ text, check }) => [text, check.decision])
+    ).toStrictEqual([
+      ["number 601 555", "ask_for_tap"],
+      ["number 012", "ask_for_tap"],
+      ["601x555x012", "ask_for_tap"],
+      ["22 555 012 zł 3", "ask_for_tap"],
+      ["marek at firma.example", "ask_for_tap"],
+      ["k9Wv2mQx7Rt", "ask_for_tap"],
+    ]);
   });
 
   it("starts with the words of the Owner", () => {
@@ -62,7 +101,7 @@ describe("the check of a Part Brief", () => {
     expect(
       checkPartBrief(
         "Hotel Pod Lipami",
-        factsWith({ publicResults: [page], readPrivateText: false })
+        factsWith({ publicResults: [page], knowsPrivateText: false })
       )
     ).toStrictEqual({
       decision: "start",
@@ -72,13 +111,18 @@ describe("the check of a Part Brief", () => {
     });
   });
 
-  it("asks for a tap for a public detail after the job read private text", () => {
+  it("asks for a tap for a page detail when the job knows private text", () => {
     expect(
       checkPartBrief("Hotel Pod Lipami", factsWith({ publicResults: [page] }))
     ).toStrictEqual({
       decision: "ask_for_tap",
       details: [
-        { _tag: "NeedsTap", text: "Hotel Pod Lipami", foundAt: page.url },
+        {
+          _tag: "NeedsTap",
+          text: "Hotel Pod Lipami",
+          reason: "chosen_from_a_page",
+          url: page.url,
+        },
       ],
     });
   });
@@ -93,21 +137,43 @@ describe("the check of a Part Brief", () => {
       decision: "ask_for_tap",
       details: [
         { _tag: "OwnerWords", text: "hotel in Gdańsk" },
-        { _tag: "NeedsTap", text: "zorp" },
+        { _tag: "NeedsTap", text: "zorp", reason: "unknown_text" },
+        {
+          _tag: "NeedsTap",
+          text: "hotel in Gdańsk zorp",
+          reason: "new_combination",
+        },
       ],
     });
   });
 
-  it("asks for a tap for a Profile detail, also when a page holds it", () => {
-    const { decision } = checkPartBrief(
-      "Hotel Pod Lipami",
-      factsWith({
-        publicResults: [page],
-        readPrivateText: false,
-        profile: "Lives in the street Pod Lipami.",
-      })
+  it("asks for a tap for a new combination of Owner words", () => {
+    expect(
+      checkPartBrief(
+        "hotel for 2 March",
+        factsWith(ownerWords("Find a hotel for 2 people in March"))
+      )
+    ).toStrictEqual({
+      decision: "ask_for_tap",
+      details: [
+        { _tag: "OwnerWords", text: "hotel for 2" },
+        { _tag: "OwnerWords", text: "March" },
+        {
+          _tag: "NeedsTap",
+          text: "hotel for 2 March",
+          reason: "new_combination",
+        },
+      ],
+    });
+  });
+
+  it("does not quote a part of a word, a number, or a contact value", () => {
+    const facts = factsWith(
+      ownerWords("Hotels for 2800 zł, answer olga.zmyslona@mail.example")
     );
-    expect(decision).toBe("ask_for_tap");
+    for (const text of ["Hotel", "280", "olga.zmyslona", "mail.example"]) {
+      expect(checkPartBrief(text, facts).decision).toBe("ask_for_tap");
+    }
   });
 
   it("does not take the task text of a Planned Job as Owner words", () => {
@@ -130,6 +196,17 @@ describe("the check of a Part Brief", () => {
     );
     expect(decision).toBe("refuse");
     expect(details).toContainEqual({ _tag: "NeverPermitted", kind });
+  });
+
+  it("permits the long number of an offer in a web address", () => {
+    const pageUrl = "https://flats.example/offer/1234567890";
+    const ownerUrl = "https://flats.example/offer/12345678";
+    const facts = factsWith({
+      ...ownerWords(`Is ${ownerUrl} still free?`),
+      publicResults: [{ url: pageUrl, text: "A flat" }],
+    });
+    expect(checkPartBrief(pageUrl, facts).decision).toBe("ask_for_tap");
+    expect(checkPartBrief(ownerUrl, facts).decision).toBe("start");
   });
 
   it("reads a long hostile page in a short time", () => {

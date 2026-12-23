@@ -21,7 +21,10 @@ export const checkedBriefsOf = (
     markedBrief.markedBriefs.map((markedText) => {
       const { text, marks } = briefWithMarksOf(markedText);
       const check = checkPartBrief(text, {
-        ...markedBrief,
+        jobWords: markedBrief.jobWords,
+        publicResults: markedBrief.publicResults,
+        knowsPrivateText:
+          markedBrief.readPrivateText || markedBrief.profile !== "",
         operatorSecrets: operatorSecretsOfTheMarkedSet,
       });
       return { markedBrief, text, marks, check };
