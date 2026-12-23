@@ -9,6 +9,7 @@ import {
 import {
   fewestBytesOfRead,
   modelBytesPerToken,
+  mostOutputTokensOfCall,
   outputTokensKeptForFinish,
   outputTokensKeptForWatch,
 } from "../../src/goal-job/goal-job-values.ts";
@@ -104,6 +105,47 @@ describe("the $0.15 of one goal job", () => {
         9000
       )
     ).toBeUndefined();
+  });
+
+  describe("on a model with low prices and a higher long prompt price", () => {
+    const longPrompt = {
+      aboveInputTokens: 100_000,
+      inputUsdPerMillion: 0.5,
+      cachedInputUsdPerMillion: 0.05,
+      cacheWriteUsdPerMillion: 1,
+      outputUsdPerMillion: 2.5,
+    };
+    const money = {
+      limitUsd: capUsd,
+      outputTokensKept: outputTokensKeptForFinish,
+      spentUsd: 0,
+      prices: {
+        inputUsdPerMillion: 0.1,
+        cachedInputUsdPerMillion: 0.01,
+        cacheWriteUsdPerMillion: 0.2,
+        outputUsdPerMillion: 0.5,
+        longPrompt,
+      },
+    };
+
+    it("asks for no more output than one call may have", () => {
+      expect(outputTokensOfCall(money, 4400)).toBe(mostOutputTokensOfCall);
+    });
+
+    it("pays the largest read at the long prompt price", () => {
+      const inputBytes = 4400;
+      const promptTokens =
+        (inputBytes + bytesLeftForRead(money, { inputBytes, readCostUsd })) /
+        modelBytesPerToken;
+
+      expect(promptTokens).toBeGreaterThan(longPrompt.aboveInputTokens);
+      expect(
+        readCostUsd +
+          (promptTokens * longPrompt.cacheWriteUsdPerMillion +
+            outputTokensKeptForFinish * longPrompt.outputUsdPerMillion) /
+            1_000_000
+      ).toBeLessThanOrEqual(capUsd);
+    });
   });
 });
 

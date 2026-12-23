@@ -381,7 +381,7 @@ export const openGoalJobTurn = Effect.fnUntraced(function* openGoalJobTurn(
       messages,
       stepLimit: 1,
       deadlineAtMillis,
-      ...(Number.isFinite(maxOutputTokens) ? { maxOutputTokens } : {}),
+      maxOutputTokens,
     },
     toolHost: yield* toolHostTargetOf(
       inProcessToolHost({

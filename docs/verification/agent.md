@@ -3333,10 +3333,9 @@ Local proof with no network: `control/auto-review/review-set.test.ts` checks the
     - a table with `none` on an `anthropic` route fails and names `MODEL_ROUTES`. `none` turns thinking off on DeepSeek V4.1 Flash and cut the output tokens of a short reply from 76 to 8 in a live test. On DeepSeek V4.1 Flash, `medium` maps to `high`
     - on the Artificial Analysis Intelligence Index (2026-11-30) DeepSeek V4.1 Flash scores 19 with thinking off and 29 at `high`. The repository value is `medium` on every route, the effort that Anthropic suggests as the start for work with tool calls on the current Claude models.
   - `tasks`: for each Model Task, `primary`, `secondary`, or `reviewer`.
-  - The repository value (2026-12-02, the repository owner's choice) sends `reply` and `compaction`, the frequent calls, to `primary` (`anthropic/claude-haiku-5.5`), and `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `goal_job`, `reminder_check`, and `eval_judge` to `secondary` (`anthropic/claude-sonnet-5.5`).
+  - The repository value (2026-12-23, the repository owner's choice) has `anthropic/claude-haiku-5.5` on all three routes. `reply`, `compaction`, and `file_extract` use `primary`, `auto_review` uses `reviewer`, and each other Model Task uses `secondary`. The routes stay apart, so one of them can get another model with no change of the tasks.
   - Only `pnpm control eval` uses `eval_judge`, to judge replies against a rubric.
-  - `auto_review` goes to `reviewer` (`anthropic/claude-sonnet-5.5`), a stronger model than the reply model: the later route change that decision [0039](../decisions/archive/0039-auto-review.md) plans.
-  - Its fixed set (`pnpm control review-set`) has not run on this model, because paid model runs are paused.
+  - The fixed set of `auto_review` (`pnpm control review-set`) has not run on this model, because paid model runs are paused.
   - A failed review asks the Owner.
 
   Every Model Task must have a row. A missing row is a type error in `test/model-gateway.test.ts`, which assigns the `MODEL_ROUTES` type that `wrangler types` generates to the route table type. A Turn that reads a table with a missing row, an unknown route name, or an empty model fails and names `MODEL_ROUTES`; it never uses a default route. To change a model, edit `MODEL_ROUTES` in `wrangler.jsonc`, run `pnpm --filter @repo/agent types`, and deploy. A deploy with `--var` sets only text values, so change the table in `wrangler.jsonc`.

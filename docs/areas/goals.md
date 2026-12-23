@@ -150,7 +150,7 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 
 ### The money
 
-- One Job Turn is one model call. Before each call and each read, code compares the cost so far with 0.15 USD (`goal-job/goal-job-money.ts`). It takes the most expensive input price and 2.4 bytes for each token.
+- One Job Turn is one model call. Before each call and each read, code compares the cost so far with 0.15 USD (`goal-job/goal-job-money.ts`). It takes the most expensive input price of the route, with the long prompt price when the route has one, and 2.4 bytes for each token. One call asks for at most 16,000 output tokens.
 - A read is cut to the size that leaves 3000 output tokens for the answer. When less than 2000 bytes fit, the job gets the instruction to finish with what it has. There is no "Keep going?".
 - One step can pass the limit only when the text has more tokens than the estimate: at 2 bytes for each token, by at most about 0.024 USD.
 - At the [Owner Cost Limit](conversation-and-turns.md) the job ends as failed.

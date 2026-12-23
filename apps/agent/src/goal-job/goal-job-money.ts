@@ -3,6 +3,7 @@ import {
   fewestBytesOfRead,
   fewestOutputTokensOfCall,
   modelBytesPerToken,
+  mostOutputTokensOfCall,
 } from "./goal-job-values.ts";
 
 const tokensPerMillion = 1_000_000;
@@ -22,16 +23,19 @@ export const modelBytesOf = (value: unknown) =>
     typeof value === "string" ? value : (JSON.stringify(value) ?? "")
   );
 
-const usdPerInputByte = ({
-  inputUsdPerMillion,
-  cacheWriteUsdPerMillion,
-}: ModelPrices) =>
-  Math.max(inputUsdPerMillion, cacheWriteUsdPerMillion) /
+const usdPerInputByte = ({ longPrompt, ...prices }: ModelPrices) =>
+  Math.max(
+    prices.inputUsdPerMillion,
+    prices.cacheWriteUsdPerMillion,
+    longPrompt?.inputUsdPerMillion ?? 0,
+    longPrompt?.cacheWriteUsdPerMillion ?? 0
+  ) /
   tokensPerMillion /
   modelBytesPerToken;
 
-const usdPerOutputToken = ({ outputUsdPerMillion }: ModelPrices) =>
-  outputUsdPerMillion / tokensPerMillion;
+const usdPerOutputToken = ({ longPrompt, outputUsdPerMillion }: ModelPrices) =>
+  Math.max(outputUsdPerMillion, longPrompt?.outputUsdPerMillion ?? 0) /
+  tokensPerMillion;
 
 const leftUsd = ({ limitUsd, spentUsd }: GoalJobMoney) =>
   Math.max(0, limitUsd - spentUsd);
@@ -83,7 +87,8 @@ export const outputTokensOfCall = (
   if (left < fewestOutputTokensOfCall) {
     return undefined;
   }
-  return left >= 2 * money.outputTokensKept
-    ? left - money.outputTokensKept
-    : left;
+  return Math.min(
+    mostOutputTokensOfCall,
+    left >= 2 * money.outputTokensKept ? left - money.outputTokensKept : left
+  );
 };
