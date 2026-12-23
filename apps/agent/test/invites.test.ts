@@ -106,6 +106,9 @@ const sentTo = (telegramUserId: number) =>
     .filter(({ body }) => body.chat_id === telegramUserId)
     .map(({ body }) => body.text);
 
+const waitForOneAnswerTo = (telegramUserId: number) =>
+  advanceUntil(() => expect(sentTo(telegramUserId)).toHaveLength(1));
+
 const receivedEventsOf = async (ownerId: string) =>
   runInDurableObject(
     await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
@@ -273,6 +276,7 @@ describe("A friend opens an invite link", () => {
     const before = await ownersIn();
 
     await Promise.all([tap(201_004, code), tap(201_005, code)]);
+    await Promise.all([201_004, 201_005].map(waitForOneAnswerTo));
 
     expect(await ownersIn()).toEqual({
       owners: (before?.owners ?? 0) + 1,
@@ -288,6 +292,7 @@ describe("A friend opens an invite link", () => {
   it("refuses a used, a cancelled, and a wrong link and adds nothing", async () => {
     const used = await invite();
     await tap(201_006, used.code);
+    await waitForOneAnswerTo(201_006);
     const cancelled = await invite();
     expect(await cancelStatus(cancelled.inviteId)).toBe(200);
     const before = await ownersIn();
@@ -335,6 +340,7 @@ describe("A friend opens an invite link", () => {
     expect(sentTo(201_009)).toEqual([alreadyInText, alreadyInText]);
     expect(await listedInvite(inviteId)).toMatchObject({ state: "waiting" });
     expect(await receivedEventsOf(ownerId)).toEqual([]);
+    expect(fakeModel.doGenerateCalls).toEqual([]);
   });
 
   it("gives a suspended Owner no answer and keeps the link unused", async () => {
@@ -388,6 +394,7 @@ describe("The Operator cancels an invite", () => {
   it("keeps an invite that a friend used, and refuses an unknown one", async () => {
     const { code, inviteId } = await invite();
     await tap(201_012, code);
+    await waitForOneAnswerTo(201_012);
 
     expect(await cancelStatus(inviteId)).toBe(409);
     expect(await cancelStatus("unknown")).toBe(404);

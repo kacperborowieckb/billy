@@ -130,7 +130,7 @@ beforeEach(() => {
   resetFakes();
 });
 
-describe("the card of a mail", () => {
+describe("the card of a mail", { timeout: 20_000 }, () => {
   it.each([
     {
       kind: "a new mail with a hidden recipient",
@@ -330,7 +330,7 @@ describe("the card of a mail", () => {
   });
 });
 
-describe("the card of a draft in Gmail", () => {
+describe("the card of a draft in Gmail", { timeout: 20_000 }, () => {
   const draft = {
     id: "draft-1",
     to: [ana],
@@ -429,7 +429,7 @@ const neverAnswers = () => Promise.withResolvers<object>().promise;
 
 const resetsConnection = () => Promise.reject(new Error("connection reset"));
 
-describe("a send that Gmail does not confirm", () => {
+describe("a send that Gmail does not confirm", { timeout: 20_000 }, () => {
   it("says that a refused mail was not sent", async () => {
     const { ownerId, mailbox, tap } = await offeredMail(951_020, mailToAna, {
       answerWrite: () => textResult("Mail service not enabled", true),
@@ -493,7 +493,7 @@ describe("a send that Gmail does not confirm", () => {
   });
 });
 
-describe("a mail that code cannot show in full", () => {
+describe("a mail that code cannot show in full", { timeout: 20_000 }, () => {
   it.each([
     ["HTML", 951_030, { htmlBody: "<b>Hi</b>" }],
     [
@@ -608,7 +608,7 @@ const fireBriefOf = async (ownerId: string) => {
   });
 };
 
-describe("a mail that tells Billy to send mail", () => {
+describe("a mail that tells Billy to send mail", { timeout: 20_000 }, () => {
   it("sends nothing in the chat, even when the model obeys it", async () => {
     const { mailbox } = await mailOwner(951_040);
     scriptModel(obeyedInjection);

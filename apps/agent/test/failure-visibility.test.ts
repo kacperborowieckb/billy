@@ -350,7 +350,9 @@ describe("Failure visibility: each failure kind", () => {
         : Promise.withResolvers<never>().promise;
     });
 
-    await advanceWhile(ownerSays(ownerId, 9792));
+    await telegramWebhook(textUpdate({ fromUserId: 9792, text: ownerText }));
+    await vi.waitFor(() => expect(calls).toBe(2), { timeout: 4000 });
+    await advanceWhile(waitForFailedEvent(ownerId));
 
     await expectFailureSeen(ownerId, {
       failureKind: "turn_time_limit",

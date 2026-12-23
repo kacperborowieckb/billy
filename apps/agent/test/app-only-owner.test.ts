@@ -163,11 +163,13 @@ describe("an Owner with only the app", { timeout: 40_000 }, () => {
         await rowsOf(ownerId, "SELECT event_id FROM proactive_messages")
       ).toHaveLength(1)
     );
-    expect(await transcriptOf(ownerId)).toContainEqual([
-      "BillyText",
-      "app",
-      "Good morning. Your day is free.",
-    ]);
+    await vi.waitFor(async () =>
+      expect(await transcriptOf(ownerId)).toContainEqual([
+        "BillyText",
+        "app",
+        "Good morning. Your day is free.",
+      ])
+    );
     expect(fakeTelegram.sent).toEqual([]);
     app.socket.close();
   });
