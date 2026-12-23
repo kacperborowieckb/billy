@@ -3219,8 +3219,10 @@ It costs money, and it is a protected action. It needs a full Worker of Billy wi
 | Restaurant tables, `opentable.co.uk` | 3 of 3 | 61 s, 62 s, 62 s | 0.059, 0.060, 0.061 | 6, 6, 6 |
 
 - 15 of 15 were correct, and no answer had a time, a price, or a result that the page did not show. The 15 runs cost 1.60 USD.
-- In 2 of the doctor runs, Billy also said that only two doctors had free times. The page showed only two, but it loads the times of the other doctors on a scroll. After the 15 runs, the notice of the task got the rule never to say that there are no others. One more run with that text (52 seconds, 0.153 USD) gave the same two doctors and said that the site can have more. This text is the only change of behavior after the 15 runs.
+- In 2 of the doctor runs, Billy also said that only two doctors had free times. The page showed only two, but it loads the times of the other doctors on a scroll. After the 15 runs, the notice of the task got the rule never to say that there are no others.
+- **Two texts changed after the 15 runs**, and no other behavior: the notice above, and the lines of the chat about a Background Job, because the system text was longer than its limit. A first shorter text was worse: in one of 4 chats, Billy did not start the job. The final text names the look-ups that need the browser. With it, each look-up ran again (trains two times): 6 of 6 started the job at once and were correct, 40 to 74 seconds and 0.064 to 0.155 USD each.
 - Of the 15 tasks, none ended as `needs_owner`, and none needed a second call because of the words of the goal.
+- All paid runs together cost 4.51 USD.
 - 11 first tries before the 15 runs cost 1.83 USD and found the defects that this ticket corrected. 6 of them gave no answer.
 - `browser-run`, after a change of only the setting: the restaurant look-up was correct (55 seconds, 0.063 USD). The train look-up failed with `timed_out`, because the ticket search gave no answer to the browser of Browser Run. `browser look` got the same.
 - The contract passed 29 of 29 checks on `computer`.
@@ -3354,7 +3356,7 @@ These steps are for an Instance that runs a version with the migrations `v1` and
 What works:
 
 - **To stop only the machine,** set `BROWSER_ENGINE` to `browser-run` and deploy. This is the first choice, and it loses nothing.
-- **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores nothing, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again.
+- **To go back to the old code,** add `v3` and `{ "tag": "v4", "deleted_classes": ["OwnerComputer"] }` to the `migrations` of the old `wrangler.jsonc`, and deploy the old code. The data of the Owners stays. The Owner Computer stores nothing, so nothing is lost. The container application stays until `wrangler containers delete <id>`. A later deploy of the Owner Computer then needs `v4` and a new migration that makes the class again. Delete the old container application before it, because else the engine fails with `engine_unavailable`.
 
 ## Set up MCP Connections
 

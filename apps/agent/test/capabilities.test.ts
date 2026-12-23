@@ -176,7 +176,7 @@ describe("Capabilities in the system prompt", () => {
       "You cannot do anything else on a page in this chat"
     );
     expect(prompt).toContain(
-      `${jobOnlyAbilitiesText} For such work, start one (${startBackgroundJobToolName}).`
+      `${jobOnlyAbilitiesText} For such work, start one at once and do not ask first (${startBackgroundJobToolName}).`
     );
     expect(prompt).toContain(
       "You cannot send email or act in other apps, except through a connected service."
