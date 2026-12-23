@@ -213,6 +213,7 @@ const stationPage = () =>
           type: "text",
           suggestion: "Main Station",
         },
+        { kind: "field", label: "Platform", name: "platform", type: "text" },
       ],
       submit: "Show trains",
     },

@@ -16,3 +16,8 @@ export const BrowserStepSchema = Schema.Union([
 ]);
 
 export type BrowserStep = typeof BrowserStepSchema.Type;
+
+const controlCharacters = /\p{Cc}+/gu;
+
+export const textWithoutControlKeys = (text: string) =>
+  text.replaceAll(controlCharacters, " ");

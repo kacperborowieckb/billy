@@ -201,6 +201,29 @@ const checks: Readonly<Record<string, Check>> = {
         "Main Station"
       );
     }),
+  "Typed text never sends a form or moves to a different field":
+    Effect.fnUntraced(function* typesOnlyText({ open, lookAfter }) {
+      const form = yield* open("station");
+      const { number } = yield* elementNamed(form, "Station");
+      const look = yield* lookAfter({
+        _tag: "Type",
+        element: number,
+        text: "Main\tStreet\r\n9",
+      });
+      const station = yield* elementNamed(look, "Station");
+      const platform = yield* elementNamed(look, "Platform");
+      yield* expect(look.url === form.url, "the same page", look.url);
+      yield* expect(
+        station.value === "Main Street 9",
+        "all text in one field",
+        station
+      );
+      yield* expect(
+        platform.value === undefined,
+        "an empty next field",
+        platform
+      );
+    }),
   "A disabled element and a disabled option are refused": Effect.fnUntraced(
     function* refusesDisabled({ open, session }) {
       const calendar = yield* open("calendar");

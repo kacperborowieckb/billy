@@ -4,6 +4,7 @@ import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
 import { isEnabled } from "./browser-look.ts";
 import type { BrowserLook } from "./browser-look.ts";
+import { textWithoutControlKeys } from "./browser-step.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
 import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
@@ -346,7 +347,9 @@ export class BrowserTab {
     await this.#key("a", ["selectAll"]);
     await this.#key("Backspace", ["deleteBackward"]);
     await Promise.all(
-      Array.from(text, (character) => this.#pressCharacter(character))
+      Array.from(textWithoutControlKeys(text), (character) =>
+        this.#pressCharacter(character)
+      )
     );
   }
 

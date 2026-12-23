@@ -16,6 +16,7 @@ import type {
   BrowserElement,
   BrowserLook,
 } from "../../src/browser/browser-look.ts";
+import { textWithoutControlKeys } from "../../src/browser/browser-step.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
 import { isOnExcludedSite } from "../../src/browser/excluded-sites.ts";
 import type { ExcludedSites } from "../../src/browser/excluded-sites.ts";
@@ -204,7 +205,7 @@ class FakeTab {
         if (element.kind !== "field" || fill === undefined) {
           throw failed("element_not_usable", "this element is not a field");
         }
-        fill(step.text);
+        fill(textWithoutControlKeys(step.text));
         break;
       }
       case "Choose": {

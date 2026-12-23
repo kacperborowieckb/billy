@@ -3220,12 +3220,12 @@ It costs money, and it is a protected action. It needs a full Worker of Billy wi
 
 - 15 of 15 were correct, and no answer had a time, a price, or a result that the page did not show. The 15 runs cost 1.60 USD.
 - In 2 of the doctor runs, Billy also said that only two doctors had free times. The page showed only two, but it loads the times of the other doctors on a scroll. After the 15 runs, the notice of the task got the rule never to say that there are no others.
-- **Two texts changed after the 15 runs**, and no other behavior: the notice above, and the lines of the chat about a Background Job, because the system text was longer than its limit. A first shorter text was worse: in one of 4 chats, Billy did not start the job. The final text names the look-ups that need the browser. With it, each look-up ran again (trains two times): 6 of 6 started the job at once and were correct, 40 to 74 seconds and 0.064 to 0.155 USD each.
+- **Two texts changed after the 15 runs**, and no other behavior: the notice above, and the lines of the chat about a Background Job, because the system text was longer than its limit. A first shorter text was worse: in one of 4 chats, Billy did not start the job. The other three started it, but the engine of the trial Worker failed with `engine_unavailable`, because its container application was left over from the test of the way back below. These 4 runs are not proof of a look-up. The final text names the look-ups that need the browser. With it, each look-up ran again (trains two times): 6 of 6 started the job at once and were correct, 40 to 74 seconds and 0.064 to 0.155 USD each.
 - Of the 15 tasks, none ended as `needs_owner`, and none needed a second call because of the words of the goal.
 - All paid runs together cost 4.51 USD.
 - 11 first tries before the 15 runs cost 1.83 USD and found the defects that this ticket corrected. 6 of them gave no answer.
 - `browser-run`, after a change of only the setting: the restaurant look-up was correct (55 seconds, 0.063 USD). The train look-up failed with `timed_out`, because the ticket search gave no answer to the browser of Browser Run. `browser look` got the same.
-- The contract passed 29 of 29 checks on `computer`.
+- The contract passed 29 of 29 checks on `computer`, and 30 of 30 with the check that typed text never sends a form.
 - The 23 sites on `computer`: 21 opened on 2026-12-22 at 22:06 UTC (Allegro and Ceneo asked for a human check), and 22 opened on 2026-12-23 at 00:22 UTC with the final driver. No other run was made.
 
 | Site | First run | Second run |
