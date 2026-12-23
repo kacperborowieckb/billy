@@ -149,6 +149,11 @@ describe("The places of own jobs", slow, () => {
         done,
       ])
     );
+    await waitFor(() =>
+      expect(prompts.filter((text) => sentTexts().includes(text))).toHaveLength(
+        3
+      )
+    );
   });
 });
 
