@@ -35,6 +35,9 @@ export const backgroundJobs = sqliteTable(
     gotUntrustedFileText: integer("got_untrusted_file_text", {
       mode: "boolean",
     }).notNull(),
+    mayHoldPrivateText: integer("may_hold_private_text", { mode: "boolean" })
+      .notNull()
+      .default(true),
     notepad: text("notepad"),
     stepsDone: integer("steps_done").notNull(),
     workMillis: integer("work_millis").notNull().default(0),

@@ -32,7 +32,7 @@ It supersedes these rules. All other rules of the named records stay in force.
 
 ### Rules chosen in this record
 
-- **Text with no source opens nothing.** A forwarded message, an `untrusted` Note, and `untrusted` File text name no source. After only such text, a read of an own account with a text argument still asks or is denied. Reason: a stranger wrote the text to Billy, and the run has not yet read a service for the Owner.
+- **Text with no source opens nothing.** A forwarded message, an `untrusted` Note, and `untrusted` File text name no source. After only such text, a read of an own account with a text argument still asks or is denied. Reason: a stranger wrote the text to Billy, and the run has not yet read a service for the Owner. [0131](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md) supersedes this for `run_browser_task`.
 - **Web text also opens the read of an own account.** The spec says "a run that read outside text".
 - **The web closes for the run, not for the Conversation.** The rows of earlier Turns follow the source rule as before. A later Turn sees only a Stub of the private result and the reply of Billy. When each later Turn also had a closed web, every search in the chat would ask until the next Compaction.
 - **The Look card follows the rule.** The set-up of a watch or a Stored Script reads with no Look card when the rule lets the read run. The Start card still asks.

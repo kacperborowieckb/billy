@@ -9,7 +9,6 @@ import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
 import {
   reachesOnlyOwnAccountsAfterAnotherSource,
-  readOnlyThePublicWeb,
   sendsOutsideTextElsewhere,
 } from "./outside-destinations.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
@@ -60,6 +59,7 @@ export interface GatedCall {
   readonly readOutsideText: boolean;
   readonly sourceConnections: readonly string[];
   readonly ownAccountsRead: readonly string[];
+  readonly mayHoldPrivateText?: boolean;
   readonly isFoundUrl: (url: string) => boolean;
   readonly approvalMode: ApprovalMode;
   readonly ownerWords?: string | undefined;
@@ -354,7 +354,7 @@ const browseDecisionOf = (
   if (!call.readOutsideText || request === undefined) {
     return undefined;
   }
-  if (!readOnlyThePublicWeb(call)) {
+  if (call.mayHoldPrivateText !== false) {
     return browseRefusals.afterPrivateText;
   }
   if (!request.urlsToFind.every(call.isFoundUrl)) {

@@ -12,7 +12,7 @@ Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of 
 
 1. **A Browser Task is one goal on public sites**, run as a loop: look, choose one step, look again. It is a tool of the Job Turn, so it always runs outside the chat ([0108](0108-background-job.md)).
 2. **Closed input.** The task gets its goal text, an optional start URL, the locale, and the time zone. It cannot read Notes, the Profile, Files, or a Connection. A page can ask for private data, and the task has none to give.
-3. **The goal text leaves Billy.** It follows the source rule of a Web Search query ([0102](0102-gate-decides-by-value-source.md), [0125](0125-own-accounts-together-and-the-web-after-private-text.md)): after private text in the run, it asks the Owner or is denied.
+3. **The goal text leaves Billy.** It follows the source rule of a Web Search query ([0102](0102-gate-decides-by-value-source.md), [0125](0125-own-accounts-together-and-the-web-after-private-text.md)): after private text in the run, it asks the Owner or is denied. [0131](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md) supersedes this source rule: only text that can be private closes the browser.
 4. **Closed steps:** open, click, type, choose, scroll, back, and finish. A step names an element of the last look. The model writes no code for the page.
 5. **A look gives text and state.** It has the visible text and a numbered list of elements, each with its state: enabled, disabled, crossed out, or selected. In an early test, plain text alone read crossed-out times as free.
 6. **Code gives each step an effect class: `look` or `commit`.** The first version runs only `look`. A `commit` step ends the task as `needs_owner`, with the link to the page.

@@ -177,6 +177,7 @@ Code records the miss kinds of [0107](../decisions/0107-code-mode-and-read-only-
 - A Script read is not replayable: the hash shows only that a result changed.
 - A read that the Script starts and does not wait for can end after the run, and then its Trace record is not kept. Its Journal Entry and its taint of the Turn stay.
 - The Turn deadline is shared: a Script that waits for slow reads leaves less time for the rest of the Turn.
+- A result over `untrusted` rows has `readStoredOutsideText: true`. It closes the browser of a job, because a row does not name its source ([0131](../decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)).
 - Taint is by snapshot, not by the rows that the Script returned: one forwarded Note makes each run over Notes `untrusted`.
 - `maxScriptRunsPerTurn` counts the runs of one tool set. A restart of the Turn keeps the count; an Approval answer builds a new tool set.
 - A Stored Script that stops in the middle of a run (a reset after an Intent ran) does not run that fire again, and the Owner gets no message for it. The Receipt of what ran stays in the Turn progress.

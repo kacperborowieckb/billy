@@ -69,3 +69,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0128: Each Owner has a computer with its own Chrome, and one setting picks the Browser Engine](0128-the-owner-computer-and-the-browser-engine.md)
 - [0129: A Browser Task runs apart from private data, and code gives each step a class](0129-the-browser-task-and-its-step-classes.md)
 - [0130: Billy's Chrome does not sign its requests in the first version, and Billy is an honest visitor](0130-site-identity.md)
+- [0131: The browser closes for text that can be private, not for each text with no source](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)

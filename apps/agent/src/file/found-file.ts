@@ -21,6 +21,7 @@ export const foundFile = (
   name: file.name,
   kind: file.kind,
   forwarded: file.origin === "forwarded",
+  ...(file.origin === "background_job" ? { madeByJob: true } : {}),
   sentAt: sentAtOf(file.createdAt, timeZone),
   extractState: file.extractState,
   partCount: filePartsOf(file.extract ?? "").length,

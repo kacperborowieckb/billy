@@ -29,3 +29,8 @@ export const taintOf = (
       : frozen.trustLevel,
   readUntrustedFileText: frozen.readUntrustedFileText,
 });
+
+export const recordsReadOf = ({ rowIds, trustLevel }: FrozenSources) => ({
+  trackerIds: rowIds.trackers,
+  ...(trustLevel === "untrusted" ? { readStoredOutsideText: true } : {}),
+});
