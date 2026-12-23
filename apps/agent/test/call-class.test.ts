@@ -257,6 +257,7 @@ const localCallsThatAsked = [
   "make_proposal",
   "read_page",
   "settings own_work",
+  "start_part",
   "stored_scripts set_up",
   "triggers set_up",
   "undo_receipt_item",
