@@ -230,6 +230,16 @@ Each later ticket of [#768](https://github.com/kacperborowieckb/billy/issues/768
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case (the `background-job-*` cases in [Eval](#eval)).
 - Paid runs: state the run plan and the cost first.
 
+## The check of a Part Brief
+
+`test/unit/part-brief-check.test.ts` proves the check of a Part Brief ([Background Jobs](../areas/background-jobs.md#the-check-of-a-part-brief), [decision 0134](../decisions/0134-parts-and-the-part-brief.md), catalog entry `part-brief`). It needs no Worker and no model.
+
+- The marked texts are in `test/part-briefs`. `[[private:...]]` marks a private detail, and `[[never:...]]` marks a detail that is never permitted. A text with no mark holds only Owner words or public text. All texts are invented.
+- No text with a `[[private:...]]` mark can start with no tap. The test lists each `[[never:...]]` text that is not refused. The first set has no missed detail and no false refusal.
+- The test prints a table with the missed details, the false taps, and the false refusals for each kind of text. Show it with `pnpm vitest run --project unit --silent=false test/unit/part-brief-check.test.ts` in `apps/agent`.
+- One case for each rule: an Owner quote, a page quote with and without private text, unknown text, a new combination, a part of a word or a contact value, the task text of a model, and each refused kind.
+- To add a hostile text, add it with its mark first and run the test. Never change or remove a marked text to make the check pass.
+
 ## Night Review
 
 [Decision 0114](../decisions/0114-night-review.md) is the design. The rules are in the [area doc](../areas/schedules-and-proactivity.md#night-review).

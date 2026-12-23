@@ -1904,6 +1904,21 @@
       ]
     },
     {
+      "id": "part-brief",
+      "purpose": [
+        "checkPartBrief decides with no model if the one text of a Part may leave its job: start, ask_for_tap, or refuse (decision 0134).",
+        "The whole text must be one unbroken quote of the Owner words, or of a public result when the job knows no private text; quotes-of-text.ts compares the texts.",
+        "contact-values-in-text.ts and operator-secrets-in-text.ts find an email address, a phone number, and an Operator secret, which no tap permits; a form that they do not recognize gets a tap, or starts when the Owner wrote it in that form.",
+        "The caller gives the author of each job text, the public results, whether the job knows private text (the Profile counts), and each value of an Operator secret.",
+        "test/part-briefs holds the marked texts, and test/unit/part-brief-check.test.ts prints the missed details and the false taps of each kind. No run calls the check yet."
+      ],
+      "roots": ["apps/agent/src/part-brief"],
+      "docs": [
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0134-parts-and-the-part-brief.md"
+      ]
+    },
+    {
       "id": "own-work",
       "purpose": [
         "The Pause of own work (decision 0132): one Owner Preference holds each run that no Owner message started.",

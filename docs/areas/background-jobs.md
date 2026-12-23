@@ -123,6 +123,18 @@ The call class, the change limit, the Receipt, the card, and the undo of each ch
 - **One Trust Level for the job.** The job row keeps the Trust Level, whether the job got `untrusted` File text, its Source Connections, the own accounts that it read (`own_accounts_read`), and whether it may hold private text (`may_hold_private_text`, [0131](../decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)). A job that the Owner asked for starts with false, because its start holds only the Owner's words, forwards, and File ids. Code reads the results of each model step into them and never lowers them. So a job that read one `untrusted` Note stays `untrusted` in each later Job Turn. A job that read an own account has a closed web in each later Job Turn ([mcp-connections.md](mcp-connections.md#the-web-after-private-text)).
 - **No Owner words.** A Job Turn has no Owner words, so each change has the value source `Outside`, and a Grant covers a call only when each value other than its bounds is a Bounded value that code checks ([Approvals and trust](approvals-and-trust.md#grants)). A covered call waits in the Outbox, and its `Sends in 20 s` line is in the `receipt` job message.
 
+## The check of a Part Brief
+
+A Part is not built. Only the check of its text is built (`apps/agent/src/part-brief`, [decision 0134](../decisions/0134-parts-and-the-part-brief.md)), and no run calls it yet.
+
+- **Three decisions.** `checkPartBrief` reads a Part Brief and the facts of the job, and it answers `start`, `ask_for_tap`, or `refuse`. It also lists the details of the text with their source.
+- **Start:** the whole text is one unbroken quote of one text that the Owner wrote. Only a small first letter can differ, for example `hotel` for `Hotel`. A quote cannot cut a number or a name: `500 zł` is no quote of `1 500 zł`, and `York` is no quote of `New York`. Code does not find each joined name, for example a name in small letters, at the start of a sentence, or with a joining word (`Rio de Janeiro`).
+- **Start also:** the whole text is one quote of a public result, or its address, and the job knows no private text. The Profile, a Note, a File, and an own account are private text. In each other job, a detail of a page needs a tap and names its page.
+- **Ask for a tap:** each other text. This includes text that code cannot place, and a new combination of known words, such as `2 March` from "2 people in March".
+- **Refuse:** an email address, a phone number, or an Operator secret, also when the Owner wrote it. A tap cannot permit it. A long number that looks like a phone number, such as an ISBN, is also refused. The address of a public result can hold a long number.
+- **A form that code does not recognize is not refused**, for example `601x555x012` or `jan at firma.example`. It gets a tap, or it starts when the Owner wrote it in the same form in this job.
+- **The author of each job text is a fact.** Only texts with the author `owner` count as Owner words. The task text of a Planned Job has the author `model`.
+
 ## Calls that wait for the Owner
 
 - **Undoable changes run.** An `Undoable` change runs with no tap up to the change limit (`maxUnaskedChangesPerRun`, 3), as in a message run of the Owner ([0113](../decisions/0113-standing-permission-over-typed-effects.md) section 8). All Job Turns of a job are one run for the count, and "Keep going" does not reset it. The next `Undoable` change after the limit waits for a tap. [Approvals and trust](approvals-and-trust.md#runs-without-owner-words) has the rule.
