@@ -19,7 +19,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 | `failed` | `failed` | The run or its job failed |
 
 - The end entry keeps the start of the message or the result (at most 200 characters) and the cost of the run. Code writes both.
-- A run that a Budget skipped, an alert at the Owner Cost Limit, and a fire that starts a Stored Script write no entry.
+- A run that a Budget skipped, an alert at the Owner Cost Limit, a fire that starts a Stored Script, and a fire that wakes a [waiting job](background-jobs.md#the-wait) write no entry.
 
 ## Entries of the model
 

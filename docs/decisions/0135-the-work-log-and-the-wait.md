@@ -41,7 +41,7 @@ Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). The 
 - **At the wake, code checks first**: the consent, the pause, the limits, and that the subject is still active. Only then a model runs. The job knows if the date or the fire ended its Wait.
 - **A job that waits still runs for its subject.** A new fire starts no second job, and the Work Log records the fire.
 - **The Workflow instance ends at the start of a Wait** (chosen in this record). The alarm of the Personal Agent wakes the job, and code starts a new instance at the next step. The job row names the one instance that may work, so an old one that wakes again runs no step.
-- **A fire of the job's own watch goes only to the job** (chosen in this record). The watch is its subject, or the job offered it. A fire of another watch gives its normal message and also wakes the job.
+- **A fire of the job's own watch goes only to the job** (chosen in this record). The watch is its subject, or the job offered it. It writes no entry of its own in the Work Log, because it belongs to the run of the job. A fire of another watch gives its normal message and also wakes the job.
 - **A Wait needs a known time zone of the Owner** (chosen in this record). A guessed zone would wake the job at a wrong time.
 - **A chat job queues for a place at the wake** (chosen in this record). A new chat job is refused when no place is free, but a job that already started must not be lost.
 - **A step that runs again goes on from its finished tool calls** (chosen in this record), so a retry, a restart, or the pause does not repeat a change.

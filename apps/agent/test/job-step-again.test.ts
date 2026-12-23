@@ -24,6 +24,7 @@ import {
   sentTexts,
   waitFor,
 } from "./job-start-flow.ts";
+import { jobPromptAt } from "./job-wait-flow.ts";
 import { press, say } from "./mcp-approval-flow.ts";
 import { pauses, resumes } from "./own-work-flow.ts";
 import {
@@ -72,9 +73,6 @@ const changesOf = async (ownerId: string): Promise<ScriptedJobStep[]> => [
 
 const receipts = () =>
   sentTexts().filter((sent) => sent.includes(jobReceiptLead));
-
-const jobPromptAt = (index: number) =>
-  JSON.stringify(fakeJobModel.doGenerateCalls.at(index)?.prompt ?? []);
 
 const loggedOnceWithUndo = async (ownerId: string) => {
   expect(await entriesOf(ownerId)).toMatchObject([{ record_state: "draft" }]);
