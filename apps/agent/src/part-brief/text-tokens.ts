@@ -8,7 +8,7 @@ export interface TextToken {
 }
 
 const url = String.raw`https?:\/\/[^\s]*[^\s.,;:!?)\]"'”’]`;
-const domain = String.raw`(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}])(?:[/?#][^\s]*[^\s.,;:!?)\]"'”’])?`;
+const domain = String.raw`(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}(?![\p{L}\p{N}])(?:[/?#][^\s]*[^\s.,;:!?)\]"'”’])?`;
 const number = String.raw`\d+(?:[.,:/]\d+)*(?![\p{L}\p{M}])`;
 const word = String.raw`[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)*`;
 

@@ -1,6 +1,7 @@
 import { withoutDiacritics } from "./number-words.ts";
 import {
   comparableUrl,
+  isNumberToken,
   isSmallWord,
   makeOneDetail,
   tokensOf,
@@ -40,6 +41,9 @@ const isSameWord = (word: string, known: string) => {
   return forms.includes(wanted) || forms.includes(withSmallFirstLetter(wanted));
 };
 
+const needsItsSmallWords = (first: TextToken, second: TextToken) =>
+  isNumberToken(first) || isNumberToken(second) || makeOneDetail(first, second);
+
 export class KnownWords {
   readonly #pairs = new Map<string, NeighbourWords[]>();
   readonly #urls = new Set<string>();
@@ -78,7 +82,7 @@ export class KnownWords {
   ) {
     for (const [distance, second] of following.entries()) {
       const isBroken = isBrokenBetween(text, first, second);
-      if (distance > 0 && (isBroken || makeOneDetail(first, second))) {
+      if (distance > 0 && (isBroken || needsItsSmallWords(first, second))) {
         return;
       }
       this.#add({ first: first.text, second: second.text, isBroken });

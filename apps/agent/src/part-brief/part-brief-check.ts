@@ -40,7 +40,11 @@ export type PartBriefDetail =
       readonly text: string;
       readonly url: string;
     }
-  | { readonly _tag: "NeedsTap"; readonly text: string }
+  | {
+      readonly _tag: "NeedsTap";
+      readonly text: string;
+      readonly foundAt?: string;
+    }
   | { readonly _tag: "NeverPermitted"; readonly kind: NeverPermittedKind };
 
 export type PartBriefDecision = "start" | "ask_for_tap" | "refuse";
@@ -116,7 +120,7 @@ const placedTokensOf = (
   const pages = facts.publicResults.map((result) => ({
     result,
     placed: wordsPlacedBy(
-      new KnownWords([withoutContactValues(result.text), result.url]),
+      new KnownWords([result.text, result.url]),
       brief,
       tokens
     ),
@@ -141,7 +145,8 @@ const placedTokensOf = (
 
 const detailOf = (
   text: string,
-  source: PlacedToken["source"]
+  source: PlacedToken["source"],
+  readPrivateText: boolean
 ): readonly PartBriefDetail[] => {
   if (source === "small_word") {
     return [];
@@ -149,14 +154,18 @@ const detailOf = (
   if (source === "owner") {
     return [{ _tag: "OwnerWords", text }];
   }
-  return source === "unknown"
-    ? [{ _tag: "NeedsTap", text }]
+  if (source === "unknown") {
+    return [{ _tag: "NeedsTap", text }];
+  }
+  return readPrivateText
+    ? [{ _tag: "NeedsTap", text, foundAt: source.url }]
     : [{ _tag: "PublicResult", text, url: source.url }];
 };
 
 const detailsOfTokens = (
   brief: string,
-  tokens: readonly PlacedToken[]
+  tokens: readonly PlacedToken[],
+  readPrivateText: boolean
 ): readonly PartBriefDetail[] => {
   const groups: {
     source: PlacedToken["source"];
@@ -172,7 +181,7 @@ const detailsOfTokens = (
     }
   }
   return groups.flatMap(({ source, start, end }) =>
-    detailOf(brief.slice(start, end), source)
+    detailOf(brief.slice(start, end), source, readPrivateText)
   );
 };
 
@@ -208,7 +217,7 @@ export const checkPartBrief = (
     ...neverPermittedKindsIn(brief, tokens, facts.operatorSecrets).map(
       (kind) => ({ _tag: "NeverPermitted" as const, kind })
     ),
-    ...detailsOfTokens(brief, tokens),
+    ...detailsOfTokens(brief, tokens, facts.readPrivateText),
     ...detailsOfGaps(
       brief,
       tokens.map(({ token }) => token)

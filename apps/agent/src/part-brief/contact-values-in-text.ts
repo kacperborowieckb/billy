@@ -49,7 +49,7 @@ const clock = String.raw`(?:[01]?\d|2[0-3]):[0-5]\d`;
 const roundAmount = String.raw`\d{1,2}[ .,]\d{3}[ .,]000`;
 const amount = String.raw`(?:\d{1,2}[ .,]\d{3}[ .,]\d{3}|\d{1,3}[ .,]\d{3}|\d{1,8})(?:[.,]\d{2})?`;
 const currency =
-  "(?:\\p{Sc}|(?:zł|zl|zlotych|złotych|pln|eur|euro|euros|usd|gbp|chf|czk)\\b)";
+  "(?:\\p{Sc}|(?:zł|zl|zlotych|złotych|pln|eur|euro|euros|usd|gbp|chf|czk)(?![\\p{L}\\p{N}]))";
 
 const plainNumberPatterns: readonly RegExp[] = [
   `${fullDate}(?:[\\s–-]{1,3}${fullDate})?`,
@@ -62,10 +62,10 @@ const plainNumberPatterns: readonly RegExp[] = [
   (pattern) => new RegExp(`${notInsideANumber}${pattern}${notADigit}`, "giu")
 );
 
-const withoutPlainNumbers = (text: string) => {
+const withPlainNumbersCovered = (text: string) => {
   let rest = text;
   for (const pattern of plainNumberPatterns) {
-    rest = rest.replaceAll(pattern, " | ");
+    rest = rest.replaceAll(pattern, (found) => "|".repeat(found.length));
   }
   return rest;
 };
@@ -97,16 +97,20 @@ export const holdsEmailAddress = (text: string) =>
 export const holdsPhoneNumber = (text: string) => {
   const readable = readableText(text);
   return (
-    withoutPlainNumbers(readable).search(phonePattern) !== -1 ||
+    withPlainNumbersCovered(readable).search(phonePattern) !== -1 ||
     holdsPhoneInWords(readable)
   );
 };
 
-const phoneSizedPattern = /\+?\d(?:[^\p{L}\p{N},;|]{0,3}\d){6,}/gu;
+const withoutPhoneNumbers = (text: string) => {
+  let rest = text;
+  for (const { 0: found, index } of withPlainNumbersCovered(text).matchAll(
+    phonePattern
+  )) {
+    rest = `${rest.slice(0, index)}${"\n".repeat(found.length)}${rest.slice(index + found.length)}`;
+  }
+  return rest;
+};
 
 export const withoutContactValues = (text: string) =>
-  text
-    .replaceAll(emailPattern, "\n")
-    .replaceAll(phoneSizedPattern, (numbers) =>
-      holdsPhoneNumber(numbers) ? "\n" : numbers
-    );
+  withoutPhoneNumbers(text.replaceAll(emailPattern, "\n"));
