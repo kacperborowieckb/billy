@@ -234,6 +234,7 @@ describe("the Operator views after mail was read", () => {
       "/operator/traces": { ownerId, trace: String(newestTraceIdOf(newest)) },
       "/operator/traces/newest": { ownerId, last: "5" },
       "/operator/cost-limits": { ownerId },
+      "/operator/wake-reasons": { ownerId, day: since.slice(0, 10) },
     };
     expect(Object.keys(queries).toSorted()).toEqual(
       operatorViewsOf().toSorted()

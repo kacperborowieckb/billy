@@ -1129,7 +1129,7 @@
         "Each version of those three parts is stored once under its hash in trace_request_parts.",
         "A Job Turn Trace keeps a copy of its request with no pointer, so its record holds the names of the offered tools and of their input fields (offered-tools) for the Trace skeleton.",
         "replayTurn builds the exact request from the versions and rows, checks each hash, and reports a part that is missing, changed, or removed by Forget.",
-        "Retention deletes, once a day on the fireDueSchedules alarm, the Traces and compacted Conversation rows older than traceRetentionDays and the stored versions that are not current and have no Trace, and a storage trigger refuses every update and a delete of a Trace newer than 7 days.",
+        "Retention deletes, once a day on the fireDueSchedules alarm, the Traces, the compacted Conversation rows, and the wake reasons older than traceRetentionDays and the stored versions that are not current and have no Trace, and a storage trigger refuses every update and a delete of a Trace newer than 7 days.",
         "It holds private content, so it stays with the Owner.",
         "It holds no query and no result text of a Web Search, and no URL path, query string, or page text of a Page read: tracing/read-tool-trace applies the traced form that the web-search and page-read primitives declare for a call, a tool result, and an Approval line (decisions 0051 and 0111).",
         "The Operator metrics are one Analytics Engine data point for each Turn, Reminder, skipped Scheduled Task, and refused request.",

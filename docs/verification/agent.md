@@ -428,7 +428,7 @@ The estimate from 2026-12-16 for one label call, from its request size (1.9 KB o
 The rules are in the [area doc](../areas/own-work.md#one-reason-for-each-wake).
 
 - `test/wake-reasons.test.ts` and `test/wake-reasons-of-jobs.test.ts` prove each reason that can occur through the Edge and the Durable Object, the Operator route with its refusals, the answer to the model in the chat, the retention, the Forget, and that no row holds a text of the Owner.
-- `pnpm typecheck` proves the closed list: `wakeReasonText` must have each reason, and each handler of a wake returns a `WakeReason`.
+- `pnpm typecheck` proves the closed list: `wakeReasonText` must have each reason, the handler of a fired Schedule or Trigger returns a `WakeReason`, and a Quiet Look maps its closed results to reasons.
 - `test/background-job.test.ts` and `test/job-starts.test.ts` prove that the Trace of a job names its Job start and its parent.
 - Control CLI proof, from `apps/agent`: `pnpm control request --message "zone: Europe/Warsaw" --message "goal: learn Spanish" --after-press look --after-press look --after-press "why goal: learn Spanish" --after-press "wake reasons"`. The answer gives the time and the sentence of each look, and the step `wake reasons` prints the same looks as the Operator reads them. Send `/pause` as an `--after-press` step before a look to see `paused`. For the Trace of a job, `pnpm control request --message "job: note|Ana likes tea" --traces --after-press "wait-seconds: 8"` prints `Job <id> started by: owner_message, parent Event <id>`.
 
@@ -671,9 +671,9 @@ A Trace is a row of `turn_traces` in the Personal Agent SQLite.
 Retention (decision 0034): `traceRetentionDays` of the Behavior Config (first value 30, a branded Schema that refuses a value below the floor of 7 or above the ceiling of 36,500, so the date arithmetic stays valid) sets the period.
 
 - The `fireDueSchedules` alarm runs the retention step at most once a day (`trace_retention_runs` holds the last run), with no model call.
-- In one transaction it deletes each Trace recorded at least that period ago, each Conversation row compacted at least that period ago (the clock starts at the Compaction, not at the creation of the row), and each stored version that is not the last used one of its kind and Turn kind and that no Trace uses (no row of `trace_request_part_uses`).
+- In one transaction it deletes each Trace recorded at least that period ago, each Conversation row compacted at least that period ago (the clock starts at the Compaction, not at the creation of the row), each wake reason of a wake at least that period ago, and each stored version that is not the last used one of its kind and Turn kind and that no Trace uses (no row of `trace_request_part_uses`).
 - The Journal is never deleted.
-- The Schedules store arms the alarm also at the instant when the oldest Trace or compacted row expires, and not earlier than one day after the last run and, after a failed run, not earlier than one minute after the failure (the Personal Agent keeps that instant in memory and clears it after a run that succeeds).
+- The Schedules store arms the alarm also at the instant when the oldest Trace, compacted row, or wake reason expires, and not earlier than one day after the last run and, after a failed run, not earlier than one minute after the failure (the Personal Agent keeps that instant in memory and clears it after a run that succeeds).
 - Until that instant, an alarm for another reason skips only the retention step and still handles the Pending Approvals and Schedules.
 - So a failed run gets a new alarm one minute later and never a past one, which could match the running alarm and arm nothing.
 - Without a failure, an overdue run keeps its past due instant, so a rearm that runs no retention (for example at the end of an ApprovalAnswered Turn) arms an alarm that fires at once and does not move the run.
