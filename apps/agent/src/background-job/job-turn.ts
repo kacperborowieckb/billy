@@ -35,6 +35,8 @@ import {
   responseMessagesOf,
 } from "../personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
+import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
 import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
 import { Redactor } from "../tracing/redactor.ts";
@@ -68,7 +70,6 @@ import type {
   JobTurnSession,
   JobTurnStart,
 } from "./job-turn-target.ts";
-import { jobTurnToolsOf } from "./job-turn-tools.ts";
 
 const modelOutcomeOf = (run: JobTurnRun): ModelOutcome => {
   if (run._tag === "Replied") {
@@ -225,32 +226,37 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const trust = turnTrustGiven(trustSource, []);
   const ledger = yield* UsageLedger;
   const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
-  const tools = jobTurnToolsOf(
-    {
-      ...(yield* agentToolServices),
-      behavior,
-      extractor: yield* FileExtractor,
-      modelGateway: yield* ModelGateway,
-      browserEngine: yield* BrowserEngine,
-      browserTaskQueue: yield* BrowserTaskQueue,
-      recordExtractUsage: (extractEventId, modelId, usage) =>
-        ledger
-          .record(
-            { task: "file_extract", eventId: extractEventId },
-            modelId,
-            usage
-          )
-          .pipe(Effect.orDie),
+  const tools = toolsOfRun({
+    facts: runFacts.job,
+    eventId,
+    services: { ...(yield* agentToolServices), behavior },
+    burst: Option.none(),
+    answeredBurst: Option.none(),
+    jobWork: {
+      services: {
+        extractor: yield* FileExtractor,
+        modelGateway: yield* ModelGateway,
+        browserEngine: yield* BrowserEngine,
+        browserTaskQueue: yield* BrowserTaskQueue,
+        recordExtractUsage: (extractEventId, modelId, usage) =>
+          ledger
+            .record(
+              { task: "file_extract", eventId: extractEventId },
+              modelId,
+              usage
+            )
+            .pipe(Effect.orDie),
+      },
+      scope: {
+        jobId,
+        eventId,
+        deadlineAtMillis,
+        trustLevel: () => trust.current(),
+        ownerWords: ownerWordsOfJob(steeredJob),
+        isJobRunning,
+      },
     },
-    {
-      jobId,
-      eventId,
-      deadlineAtMillis,
-      trustLevel: () => trust.current(),
-      ownerWords: ownerWordsOfJob(steeredJob),
-      isJobRunning,
-    }
-  );
+  });
   const keepTrust = Effect.suspend(() =>
     jobs.raiseTrust(jobId, jobTrustOf(trust))
   ).pipe(Effect.orDie);

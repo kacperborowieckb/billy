@@ -6,8 +6,8 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import type { Burst } from "../src/personal-agent/burst.ts";
-import { ownerMessageTools } from "../src/personal-agent/owner-message-tools.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { messageTools } from "./every-tool-set.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
 const ownerId = OwnerIdSchema.make("target-labels-owner");
@@ -33,7 +33,7 @@ const unlabelledUndoableTools = Effect.gen(function* unlabelledTools() {
     ...(yield* agentToolServices),
     behavior: defaultBehaviorConfig,
   };
-  return Object.entries(ownerMessageTools(burst, services))
+  return Object.entries(messageTools(burst, services))
     .filter(([, tool]) => tool.declaresUndoable === true)
     .filter(([, tool]) => tool.targetLabelOf === undefined)
     .map(([name]) => name);

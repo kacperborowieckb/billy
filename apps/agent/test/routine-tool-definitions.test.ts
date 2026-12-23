@@ -10,13 +10,13 @@ import { toolDefinitionsOf } from "../src/model-gateway/tool-definitions.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import type { Burst } from "../src/personal-agent/burst.ts";
-import { ownerMessageTools } from "../src/personal-agent/owner-message-tools.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
   changeRoutineToolName,
   routinesToolName,
 } from "../src/routine/routine-tool-names.ts";
 import { Routines } from "../src/routine/routines.ts";
+import { messageTools } from "./every-tool-set.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
 const ownerId = OwnerIdSchema.make("routine-tool-definitions-owner");
@@ -65,7 +65,7 @@ const ownerMessageDefinitionsEffect = Effect.gen(
       ...(yield* agentToolServices),
       behavior: defaultBehaviorConfig,
     };
-    const tools = ownerMessageTools(burst, services);
+    const tools = messageTools(burst, services);
     return {
       now: yield* definitionsText(tools),
       before: yield* definitionsText(withoutRoutineTools(tools)),

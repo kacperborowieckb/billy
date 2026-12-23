@@ -60,7 +60,7 @@ import {
 import type { GoalJobMoney } from "./goal-job-money.ts";
 import { goalJobReadResultOf, mostExpensiveReadUsd } from "./goal-job-reads.ts";
 import { noteMessageOf, pendingCallsOf, stepsOf } from "./goal-job-run.ts";
-import { goalJobToolsForModel } from "./goal-job-tools.ts";
+import { goalJobToolsForModel } from "./goal-job-tool-sets.ts";
 import { fewestBytesOfRead, finishGoalJobToolName } from "./goal-job-values.ts";
 import { kindOfGoalWork } from "./goal-work.ts";
 import type { GoalWork } from "./goal-work.ts";

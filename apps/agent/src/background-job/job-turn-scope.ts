@@ -1,0 +1,27 @@
+import type { Effect } from "effect";
+
+import type { BrowserTaskToolServices } from "../browser-task/browser-task-tool.ts";
+import type { FileExtractor } from "../file/file-extractor.ts";
+import type { Usage } from "../model-gateway/usage-ledger.ts";
+import type { TrustLevel } from "../notes/note.ts";
+
+export interface JobTurnServices extends Pick<
+  BrowserTaskToolServices,
+  "browserEngine" | "browserTaskQueue" | "modelGateway"
+> {
+  readonly extractor: FileExtractor["Service"];
+  readonly recordExtractUsage: (
+    eventId: string,
+    modelId: string,
+    usage: Usage
+  ) => Effect.Effect<void>;
+}
+
+export interface JobTurnScope {
+  readonly jobId: string;
+  readonly eventId: string;
+  readonly deadlineAtMillis: number;
+  readonly ownerWords: string;
+  readonly trustLevel: () => TrustLevel;
+  readonly isJobRunning: Effect.Effect<boolean>;
+}

@@ -3,7 +3,6 @@ import type { Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { runScriptTool } from "../code-mode/run-script-tool.ts";
-import { runScriptToolName } from "../code-mode/script-api.ts";
 import { makeScriptAnswers } from "../code-mode/script-query-misses.ts";
 import { makeScriptRunLog } from "../code-mode/script-run-trace.ts";
 import type { ScriptRunner } from "../code-mode/script-runner.ts";
@@ -51,8 +50,8 @@ export const runScriptToolOf = (
     | "journal"
     | "scriptRuns"
   >
-) => ({
-  [runScriptToolName]: runScriptTool(
+) =>
+  runScriptTool(
     {
       stores: { routines, notes, files, journal },
       runner: scriptRuns.runner,
@@ -70,5 +69,4 @@ export const runScriptToolOf = (
       redactor,
     },
     eventId
-  ),
-});
+  );

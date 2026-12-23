@@ -17,8 +17,8 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
-import { starterOfTurn } from "../own-work/run-starter.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
+import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { watchedSourceNameOf } from "../trigger/trigger-card.ts";
@@ -217,7 +217,7 @@ const sendNotice = Effect.fnUntraced(function* sendNotice({
 const sendDueWatchNotices = Effect.fnUntraced(function* sendDueWatchNotices(
   behavior: BehaviorConfig
 ) {
-  if (yield* isRunHeld(starterOfTurn.trigger)) {
+  if (yield* isRunHeld(factsOfTurn.trigger.startedBy)) {
     return;
   }
   const triggers = yield* Triggers;

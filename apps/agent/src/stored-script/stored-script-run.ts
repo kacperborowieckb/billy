@@ -13,7 +13,6 @@ import { resultIdsOutput } from "../mcp/mcp-result-ids.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
-import { starterOfTurn } from "../own-work/run-starter.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { fail } from "../personal-agent/delivery.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
@@ -29,6 +28,7 @@ import { sendFailureOf } from "../personal-agent/turn-failure.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { SideSession } from "../personal-agent/turn-session.ts";
 import { everyChange, receiptOf, undoableCallsOf } from "../receipt/receipt.ts";
+import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import {
   recordIdsOf,
@@ -375,7 +375,7 @@ const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   if (firstIntentOutside(script.manifest, bounds, intents) !== undefined) {
     return yield* failedRun(run, "outside_manifest", result.frozen);
   }
-  if (yield* isRunHeld(starterOfTurn.trigger)) {
+  if (yield* isRunHeld(factsOfTurn.trigger.startedBy)) {
     return yield* endHeldRun(run, result.frozen);
   }
   yield* runChanges(context, intents);

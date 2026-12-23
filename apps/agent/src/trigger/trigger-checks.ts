@@ -13,7 +13,6 @@ import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import { leastTrusted } from "../notes/note.ts";
 import { Notes } from "../notes/notes.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
-import { starterOfTurn } from "../own-work/run-starter.ts";
 import {
   browserCostUsdOf,
   journalPageRead,
@@ -22,6 +21,7 @@ import { PageReader } from "../page-read/page-reader.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Routines } from "../routine/routines.ts";
+import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { recordIdsOf, runCondition } from "./condition-check.ts";
 import type {
@@ -315,7 +315,7 @@ const checkCurrent = Effect.fnUntraced(function* checkCurrent(
   trigger: StoredTrigger
 ) {
   if (
-    (yield* isRunHeld(starterOfTurn.trigger)) ||
+    (yield* isRunHeld(factsOfTurn.trigger.startedBy)) ||
     !(yield* (yield* Triggers).isStillCurrent(trigger))
   ) {
     return;

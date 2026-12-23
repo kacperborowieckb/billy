@@ -1,0 +1,59 @@
+import type { Option } from "effect";
+
+import type { PendingApprovals } from "../approval/pending-approvals.ts";
+import type {
+  JobTurnScope,
+  JobTurnServices,
+} from "../background-job/job-turn-scope.ts";
+import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { Burst } from "../personal-agent/burst.ts";
+import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
+import type { RunFacts } from "./run-facts.ts";
+import type { ToolFacts } from "./tool-facts.ts";
+
+export interface CardServices {
+  readonly database: AgentStorage["Service"]["database"];
+  readonly draftCard: PendingApprovals["Service"]["draft"];
+}
+
+export interface JobWork {
+  readonly services: JobTurnServices;
+  readonly scope: JobTurnScope;
+}
+
+export interface ToolRun {
+  readonly facts: RunFacts;
+  readonly eventId: string;
+  readonly services: OwnerMessageToolServices;
+  readonly burst: Option.Option<Burst>;
+  readonly answeredBurst: Option.Option<Burst>;
+  readonly cards?: CardServices;
+  readonly jobWork?: JobWork;
+  readonly offersWatch?: boolean;
+}
+
+export interface ToolsBesideThis {
+  readonly offerable: () => AgentTools;
+  readonly names: () => ReadonlySet<string>;
+}
+
+export interface ToolDeclaration {
+  readonly name: string;
+  readonly facts: ToolFacts;
+  readonly offerable?: true;
+  readonly make: (run: ToolRun, beside: ToolsBesideThis) => AgentTool;
+}
+
+const partOf = <Part>(part: Part | undefined, name: string): Part => {
+  if (part === undefined) {
+    throw new Error(`The run declares ${name} and does not give them`);
+  }
+  return part;
+};
+
+export const jobWorkOf = ({ jobWork }: ToolRun) =>
+  partOf(jobWork, "the steps of a Background Job");
+
+export const cardServicesOf = ({ cards }: ToolRun) =>
+  partOf(cards, "a tap on a card");

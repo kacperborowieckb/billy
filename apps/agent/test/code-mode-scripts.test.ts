@@ -401,7 +401,7 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     expect(Object.keys(toolSets["ownerMessage"] ?? {})).toContain(
       runScriptToolName
     );
-    expect(Object.keys(toolSets["proactive"] ?? {})).not.toContain(
+    expect(Object.keys(toolSets["followUp"] ?? {})).not.toContain(
       runScriptToolName
     );
     expect(Object.keys(toolSets["scheduledTask"] ?? {})).not.toContain(

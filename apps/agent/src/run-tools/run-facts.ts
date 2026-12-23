@@ -1,0 +1,166 @@
+export type RunStarter = "owner" | "billy";
+
+export type OwnerPresence = "in the chat" | "wrote a message" | "tapped a card";
+
+export type StepLoop = "Background Job" | "Goal Job";
+
+export const readAreas = [
+  "Notes",
+  "files",
+  "Routines",
+  "Schedules",
+  "record queries",
+  "connected services",
+  "web pages",
+  "goals",
+  "watches",
+  "Stored Scripts",
+  "Background Jobs",
+  "settings",
+  "changes and Grants",
+] as const;
+
+export type ReadArea = (typeof readAreas)[number];
+
+export const changeAreas = [
+  "new Notes",
+  "kept Notes",
+  "Open Loops",
+  "new Schedules",
+  "kept Schedules",
+  "draft Tracker entries",
+  "Routines",
+  "new watches",
+  "kept watches",
+  "Stored Scripts",
+  "goals",
+  "settings",
+  "profile and style",
+  "connected services",
+  "connections and devices",
+  "Grants",
+  "Proposals",
+  "earlier changes",
+  "stored records for good",
+  "chat signals",
+  "job files",
+] as const;
+
+export type ChangeArea = (typeof changeAreas)[number];
+
+export interface RunFacts {
+  readonly startedBy: RunStarter;
+  readonly owner: readonly OwnerPresence[];
+  readonly reads: readonly ReadArea[];
+  readonly changes: readonly ChangeArea[];
+  readonly hasMinutes: boolean;
+  readonly startsWork: boolean;
+  readonly steps?: StepLoop;
+}
+
+const alone = {
+  owner: [],
+  hasMinutes: false,
+  startsWork: false,
+} as const;
+
+const inTheChat = {
+  startedBy: "owner",
+  reads: readAreas,
+  changes: changeAreas,
+  hasMinutes: false,
+} as const;
+
+const withNoTools = (startedBy: RunStarter): RunFacts => ({
+  ...alone,
+  startedBy,
+  reads: [],
+  changes: [],
+});
+
+const askedEarlier = {
+  ...alone,
+  startedBy: "billy",
+  reads: [
+    "Notes",
+    "files",
+    "Routines",
+    "Schedules",
+    "connected services",
+    "web pages",
+  ],
+  changes: ["connected services", "Proposals"],
+} as const satisfies RunFacts;
+
+const lookWithoutWeb = {
+  ...alone,
+  startedBy: "billy",
+  reads: ["Notes", "connected services"],
+  changes: [],
+} as const satisfies RunFacts;
+
+const goalDraft = {
+  ...alone,
+  startedBy: "billy",
+  reads: [],
+  changes: [],
+  steps: "Goal Job",
+} as const satisfies RunFacts;
+
+export const runFacts = {
+  ownerMessage: {
+    ...inTheChat,
+    owner: ["in the chat", "wrote a message"],
+    startsWork: true,
+  },
+  afterTap: { ...inTheChat, owner: ["in the chat"], startsWork: false },
+  approvedCall: {
+    ...inTheChat,
+    owner: ["in the chat", "tapped a card"],
+    startsWork: false,
+  },
+  scheduledTask: askedEarlier,
+  trigger: askedEarlier,
+  followUp: {
+    ...alone,
+    startedBy: "billy",
+    reads: ["Notes", "files", "Schedules", "connected services", "web pages"],
+    changes: ["Open Loops", "new Schedules", "connected services", "Proposals"],
+  },
+  coaching: {
+    ...alone,
+    startedBy: "billy",
+    reads: ["Routines"],
+    changes: [],
+  },
+  quietLook: {
+    ...lookWithoutWeb,
+    reads: [...lookWithoutWeb.reads, "web pages"],
+  },
+  quietLookWithoutWeb: lookWithoutWeb,
+  job: {
+    owner: [],
+    startedBy: "owner",
+    reads: [
+      "Notes",
+      "files",
+      "record queries",
+      "connected services",
+      "web pages",
+    ],
+    changes: ["new Schedules", "connected services", "job files"],
+    hasMinutes: true,
+    startsWork: false,
+    steps: "Background Job",
+  },
+  goalResearch: { ...goalDraft, reads: ["web pages"] },
+  goalDraft,
+  reminder: withNoTools("owner"),
+  checkIn: withNoTools("billy"),
+  nightReview: withNoTools("billy"),
+  storedScript: withNoTools("billy"),
+  messageAfterLook: withNoTools("billy"),
+  goneSchedule: withNoTools("billy"),
+} as const satisfies Record<string, RunFacts>;
+
+export type RunKind = keyof typeof runFacts;

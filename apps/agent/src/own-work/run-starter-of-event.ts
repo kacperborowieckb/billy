@@ -5,13 +5,13 @@ import { backgroundJobs } from "../background-job/background-job-schema.ts";
 import { jobIdOfTurnEventId } from "../background-job/job-turn-event-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
-import { Schedules } from "../schedule/schedules.ts";
 import {
-  starterOfJob,
-  starterOfScheduleAction,
-  starterOfTurn,
-} from "./run-starter.ts";
-import type { RunStarter } from "./run-starter.ts";
+  factsOfJob,
+  factsOfScheduleAction,
+  factsOfTurn,
+} from "../run-tools/facts-of-run.ts";
+import type { RunStarter } from "../run-tools/run-facts.ts";
+import { Schedules } from "../schedule/schedules.ts";
 
 const starterOfJobTurn = Effect.fnUntraced(function* starterOfJobTurn(
   eventId: string
@@ -21,7 +21,7 @@ const starterOfJobTurn = Effect.fnUntraced(function* starterOfJobTurn(
     .select({ origin: backgroundJobs.origin })
     .from(backgroundJobs)
     .where(eq(backgroundJobs.jobId, jobIdOfTurnEventId(eventId)));
-  return job === undefined ? "owner" : starterOfJob[job.origin];
+  return job === undefined ? "owner" : factsOfJob[job.origin].startedBy;
 });
 
 const starterOfSchedule = Effect.fnUntraced(function* starterOfSchedule(
@@ -30,7 +30,8 @@ const starterOfSchedule = Effect.fnUntraced(function* starterOfSchedule(
   const schedule = yield* (yield* Schedules).byId(scheduleId);
   return Option.match(schedule, {
     onNone: (): RunStarter => "billy",
-    onSome: ({ action }): RunStarter => starterOfScheduleAction[action._tag],
+    onSome: ({ action }): RunStarter =>
+      factsOfScheduleAction[action._tag].startedBy,
   });
 });
 
@@ -46,7 +47,7 @@ export const starterOfEvent = Effect.fnUntraced(function* starterOfEvent(
     return yield* starterOfJobTurn(eventId);
   }
   if (event.kind === "TriggerFired") {
-    return starterOfTurn.trigger;
+    return factsOfTurn.trigger.startedBy;
   }
   return event.scheduleId === null
     ? "owner"

@@ -1,0 +1,36 @@
+import type { JobOrigin } from "../background-job/background-job-values.ts";
+import type { TurnModelTask } from "../personal-agent/storage-values.ts";
+import type { ScheduleActionTag } from "../schedule/schedule-action.ts";
+import type { Schedule } from "../schedule/schedule.ts";
+import { runFacts } from "./run-facts.ts";
+import type { RunFacts } from "./run-facts.ts";
+
+export const factsOfTurn = {
+  reply: runFacts.ownerMessage,
+  scheduled_task: runFacts.scheduledTask,
+  proactive: runFacts.followUp,
+  trigger: runFacts.trigger,
+} as const satisfies Record<TurnModelTask, RunFacts>;
+
+export const factsOfScheduleAction = {
+  SendText: runFacts.reminder,
+  RunPrompt: runFacts.scheduledTask,
+  CheckIn: runFacts.checkIn,
+  Coach: runFacts.coaching,
+  NightReview: runFacts.nightReview,
+  RunStoredScript: runFacts.storedScript,
+  QuietLook: runFacts.quietLook,
+} as const satisfies Record<ScheduleActionTag, RunFacts>;
+
+export const factsOfSchedule = ({
+  action,
+  setBy,
+}: Pick<Schedule, "action" | "setBy">): RunFacts =>
+  action._tag === "RunPrompt" && setBy === "agent"
+    ? runFacts.followUp
+    : factsOfScheduleAction[action._tag];
+
+export const factsOfJob = {
+  owner_message: runFacts.job,
+  goal_plan: runFacts.goalResearch,
+} as const satisfies Record<JobOrigin, RunFacts>;

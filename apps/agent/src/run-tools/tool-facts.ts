@@ -1,0 +1,53 @@
+import type {
+  ChangeArea,
+  OwnerPresence,
+  ReadArea,
+  RunFacts,
+  StepLoop,
+} from "./run-facts.ts";
+
+export interface ToolFacts {
+  readonly reads: readonly ReadArea[];
+  readonly changes: readonly ChangeArea[];
+  readonly needsOwner?: OwnerPresence;
+  readonly takesMinutes?: true;
+  readonly startsWork?: true;
+  readonly steps?: StepLoop;
+}
+
+const reasonOfOwner: Readonly<Record<OwnerPresence, string>> = {
+  "in the chat": "it needs the Owner in the chat",
+  "wrote a message": "it needs a message that the Owner just wrote",
+  "tapped a card": "it runs only from a tap of the Owner",
+};
+
+const outsideOf = <Area extends string>(
+  areas: readonly Area[],
+  allowed: readonly Area[]
+) => areas.filter((area) => !allowed.includes(area));
+
+export const missingReasonOf = (
+  tool: ToolFacts,
+  run: RunFacts
+): string | undefined => {
+  if (tool.steps !== undefined && tool.steps !== run.steps) {
+    return `it belongs to the steps of a ${tool.steps}`;
+  }
+  if (tool.needsOwner !== undefined && !run.owner.includes(tool.needsOwner)) {
+    return reasonOfOwner[tool.needsOwner];
+  }
+  if (tool.takesMinutes === true && !run.hasMinutes) {
+    return "it can take minutes";
+  }
+  if (tool.startsWork === true && !run.startsWork) {
+    return "it starts work";
+  }
+  const unread = outsideOf(tool.reads, run.reads);
+  if (unread.length > 0) {
+    return `the run does not read ${unread.join(", ")}`;
+  }
+  const unchanged = outsideOf(tool.changes, run.changes);
+  return unchanged.length > 0
+    ? `the run does not change ${unchanged.join(", ")}`
+    : undefined;
+};

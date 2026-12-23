@@ -18,7 +18,7 @@ import {
   toolCallStatusOf,
   toolOutputsOf,
 } from "../personal-agent/tool-steps.ts";
-import { triggerToolServicesOf } from "../personal-agent/triggers-tool-of.ts";
+import { triggerToolServicesOf } from "../personal-agent/trigger-tool-services-of.ts";
 import type { NewGoalHelp } from "../quiet-look/goal-help.ts";
 import { daysBetweenWatchSuggestions } from "../quiet-look/quiet-look-values.ts";
 import { toldBefore } from "../quiet-look/told-before.ts";

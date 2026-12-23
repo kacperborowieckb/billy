@@ -1,0 +1,154 @@
+import { Effect, Option } from "effect";
+
+import {
+  finishJobTool,
+  finishJobToolName,
+  keepWorkingTool,
+  keepWorkingToolName,
+} from "../background-job/job-turn-tools.ts";
+import { listBackgroundJobsToolName } from "../background-job/list-background-jobs-tool-name.ts";
+import { listBackgroundJobsTool } from "../background-job/list-background-jobs-tool.ts";
+import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
+import { messageBackgroundJobTool } from "../background-job/message-background-job-tool.ts";
+import {
+  saveJobFileTool,
+  saveJobFileToolName,
+} from "../background-job/save-job-file-tool.ts";
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
+import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
+import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
+import { browserTaskTool } from "../browser-task/browser-task-tool.ts";
+import {
+  readFilePagesTool,
+  readFilePagesToolName,
+} from "../file/read-file-pages-tool.ts";
+import { finishGoalJobTool } from "../goal-job/goal-job-tools.ts";
+import { finishGoalJobToolName } from "../goal-job/goal-job-values.ts";
+import { ownerTimeZoneOf } from "./run-services.ts";
+import { jobWorkOf } from "./tool-declaration.ts";
+import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
+
+const reachedCostLimitOf = ({ services: { scriptRuns, behavior } }: ToolRun) =>
+  Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
+
+const justWrittenBurstOf = ({ burst }: ToolRun) =>
+  Option.getOrThrowWith(
+    burst,
+    () => new Error("The run declares a message of the Owner and has none")
+  );
+
+export const jobControlTools: readonly ToolDeclaration[] = [
+  {
+    name: startBackgroundJobToolName,
+    facts: {
+      reads: [],
+      changes: [],
+      needsOwner: "wrote a message",
+      startsWork: true,
+    },
+    make: (run) =>
+      startBackgroundJobTool(
+        run.services,
+        justWrittenBurstOf(run),
+        run.eventId
+      ),
+  },
+  {
+    name: listBackgroundJobsToolName,
+    facts: {
+      reads: ["Background Jobs"],
+      changes: [],
+      needsOwner: "wrote a message",
+    },
+    make: ({ services, eventId }) =>
+      listBackgroundJobsTool({ ...services, eventId }),
+  },
+  {
+    name: messageBackgroundJobToolName,
+    facts: {
+      reads: ["Background Jobs"],
+      changes: [],
+      needsOwner: "wrote a message",
+      startsWork: true,
+    },
+    make: (run) =>
+      messageBackgroundJobTool(
+        run.services,
+        justWrittenBurstOf(run),
+        run.eventId
+      ),
+  },
+];
+
+export const longWorkTools: readonly ToolDeclaration[] = [
+  {
+    name: readFilePagesToolName,
+    facts: { reads: ["files"], changes: [], takesMinutes: true },
+    make: (run) => {
+      const { services } = run;
+      const { extractor, recordExtractUsage } = jobWorkOf(run).services;
+      return readFilePagesTool(
+        {
+          ...services,
+          extractor,
+          recordExtractUsage,
+          reachedCostLimit: reachedCostLimitOf(run),
+        },
+        run.eventId
+      );
+    },
+  },
+  {
+    name: saveJobFileToolName,
+    facts: { reads: [], changes: ["job files"], steps: "Background Job" },
+    make: (run) => {
+      const { services, eventId } = run;
+      const { jobId, trustLevel } = jobWorkOf(run).scope;
+      return saveJobFileTool(
+        {
+          files: services.files,
+          jobId,
+          trustLevel,
+          maxCharacters: services.behavior.jobFileMaxCharacters,
+          progress: services.progress,
+          redactor: services.redactor,
+        },
+        eventId
+      );
+    },
+  },
+  {
+    name: runBrowserTaskToolName,
+    facts: { reads: ["web pages"], changes: [], takesMinutes: true },
+    make: (run) => {
+      const { services, scope } = jobWorkOf(run);
+      return browserTaskTool(
+        {
+          ...run.services,
+          ...services,
+          ownerTimeZone: ownerTimeZoneOf(run.services),
+          reachedCostLimit: reachedCostLimitOf(run),
+        },
+        scope
+      );
+    },
+  },
+];
+
+export const stepTools: readonly ToolDeclaration[] = [
+  {
+    name: keepWorkingToolName,
+    facts: { reads: [], changes: [], steps: "Background Job" },
+    make: ({ services }) => keepWorkingTool(services.behavior),
+  },
+  {
+    name: finishJobToolName,
+    facts: { reads: [], changes: [], steps: "Background Job" },
+    make: () => finishJobTool,
+  },
+  {
+    name: finishGoalJobToolName,
+    facts: { reads: [], changes: [], steps: "Goal Job" },
+    make: ({ offersWatch }) => finishGoalJobTool(offersWatch === true),
+  },
+];

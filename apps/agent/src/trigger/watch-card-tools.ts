@@ -266,20 +266,24 @@ const watchCardTool = (
     }
   );
 
-export const watchCardTools = (
+export const lookForWatchTool = (
   services: WatchCardToolServices,
   eventId: string
-) => ({
-  [lookForWatchToolName]: watchCardTool(services, eventId, {
+) =>
+  watchCardTool(services, eventId, {
     name: lookForWatchToolName,
     summary: "Look at the service to set up a watch",
     callsAService: true,
     work: look,
-  }),
-  [startWatchToolName]: watchCardTool(services, eventId, {
+  });
+
+export const startWatchTool = (
+  services: WatchCardToolServices,
+  eventId: string
+) =>
+  watchCardTool(services, eventId, {
     name: startWatchToolName,
     summary: "Start a watch",
     callsAService: false,
     work: start,
-  }),
-});
+  });

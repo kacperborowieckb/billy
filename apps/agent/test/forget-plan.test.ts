@@ -21,10 +21,10 @@ import type { NoteSource } from "../src/notes/note.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { mainConversationTools } from "../src/personal-agent/owner-message-tools.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { proactiveTools } from "../src/personal-agent/proactive-tools.ts";
-import { scheduledTaskTools } from "../src/personal-agent/scheduled-task-tools.ts";
+import { runFacts } from "../src/run-tools/run-facts.ts";
+import { toolsOfRun } from "../src/run-tools/tools-of-run.ts";
+import { runOf } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -581,27 +581,19 @@ describe("the Forget Plan", () => {
 
     it("is in no tool set of a Scheduled Task Turn or a Proactive Turn", () => {
       const names = [
-        ...Object.keys(scheduledTaskTools("event", stubServices)),
-        ...Object.keys(proactiveTools("event", stubServices)),
+        ...Object.keys(toolsOfRun(runOf(runFacts.scheduledTask, stubServices))),
+        ...Object.keys(toolsOfRun(runOf(runFacts.followUp, stubServices))),
       ];
       expect(names.length).toBeGreaterThan(0);
       expect(names).not.toContain(forgetPreviewToolName);
     });
 
     it("has the same tool set in the Turn that answers a tap, so the prompt cache keeps its prefix", () => {
-      const inTurn = mainConversationTools(
-        {
-          burst: Option.none(),
-          answeredBurst: Option.some(ownerBurst),
-          eventId: "e",
-        },
-        stubServices
+      const afterTap = runOf(runFacts.afterTap, stubServices);
+      const inTurn = { ...afterTap, answeredBurst: Option.some(ownerBurst) };
+      expect(Object.keys(toolsOfRun(afterTap))).toEqual(
+        Object.keys(toolsOfRun(inTurn))
       );
-      const afterTap = mainConversationTools(
-        { burst: Option.none(), answeredBurst: Option.none(), eventId: "e" },
-        stubServices
-      );
-      expect(Object.keys(afterTap)).toEqual(Object.keys(inTurn));
     });
   });
 });

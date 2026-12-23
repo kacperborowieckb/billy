@@ -9,7 +9,7 @@ import type { OwnerMessageToolServices } from "../personal-agent/owner-message-t
 import type { ClosingResult } from "../personal-agent/step-closing.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import { lastStepNote } from "./goal-job-instructions.ts";
-import { goalJobReadToolsOf } from "./goal-job-tools.ts";
+import { goalJobReadToolsOf } from "./goal-job-tool-sets.ts";
 import { fewestBytesOfRead } from "./goal-job-values.ts";
 import { holdsPrivateText } from "./private-query-words.ts";
 import type { KnownPrivateText } from "./private-query-words.ts";
