@@ -11,6 +11,7 @@ import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
+import { startPartToolName } from "../job-part/part-values.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
@@ -35,6 +36,7 @@ const toolNamesWithNoStoredText: ReadonlySet<string> = new Set([
   ...publicWebToolNames,
   logWorkToolName,
   startBackgroundJobToolName,
+  startPartToolName,
   saveJobFileToolName,
   keepWorkingToolName,
   finishJobToolName,

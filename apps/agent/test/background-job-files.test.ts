@@ -379,6 +379,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
         "search_notes",
         "search_web",
         "set_schedule",
+        "start_part",
         "triggers",
         "wait_until",
       ].toSorted()

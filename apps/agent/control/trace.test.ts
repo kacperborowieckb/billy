@@ -20,6 +20,24 @@ describe("renderTrace", () => {
     );
   });
 
+  it("names the job and the number of a Part", () => {
+    const rendered = renderTrace({
+      sequence: 618,
+      recordedAt: "2026-12-23T10:00:00.000Z",
+      eventId: "job-1:part-2",
+      task: "job_turn",
+      result: "model_replied",
+      jobId: "job-1",
+      jobStart: "owner_message",
+      part: 2,
+      parent: { eventId: "job-1:1" },
+    });
+
+    expect(rendered).toContain(
+      "  Job job-1, Part 2, started by: owner_message, parent Event job-1:1"
+    );
+  });
+
   it("shows the read tools of a Script run, counted in their first order", () => {
     const rendered = renderTrace({
       sequence: 620,

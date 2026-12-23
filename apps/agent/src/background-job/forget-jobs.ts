@@ -1,6 +1,7 @@
 import { inArray } from "drizzle-orm";
 import { Effect } from "effect";
 
+import { deletePartsOf } from "../job-part/job-parts.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
 import { endedContent } from "./job-rows.ts";
@@ -19,6 +20,7 @@ export const forgetJobs = Effect.fnUntraced(function* forgetJobs(
       jobId: backgroundJobs.jobId,
       stepsDone: backgroundJobs.stepsDone,
     });
+  yield* deletePartsOf(database, jobIds);
   return forgotten.flatMap(({ jobId, stepsDone }) =>
     jobTurnEventIdsUpTo(jobId, stepsDone + 1)
   );

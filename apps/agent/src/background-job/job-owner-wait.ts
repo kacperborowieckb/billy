@@ -3,8 +3,35 @@ import { Effect, Option } from "effect";
 import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
-import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
+import {
+  callsOfJob,
+  callsOfJobStep,
+  waitsForOwner,
+} from "./job-call-outcomes.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
+
+export const waitsAfterStep = Effect.fnUntraced(function* waitsAfterStep(
+  jobId: string,
+  stepNumber: number
+) {
+  const callsOfStep = yield* callsOfJobStep(jobId, stepNumber);
+  if (waitsForOwner(callsOfStep.filter(({ startsPart }) => !startsPart))) {
+    return true;
+  }
+  const parts = yield* (yield* BackgroundJobs).parts.ofJob(jobId);
+  const running = parts.filter(({ status }) => status === "running");
+  const reported = parts.filter(
+    ({ reportedInStep }) => reportedInStep !== null
+  );
+  if (running.length + reported.length < parts.length) {
+    return false;
+  }
+  if (running.length > 0) {
+    return true;
+  }
+  const calls = yield* callsOfJob(jobId, stepNumber);
+  return waitsForOwner(calls.filter(({ startsPart }) => startsPart));
+});
 
 export const ownerWaitOf = Effect.fnUntraced(function* ownerWaitOf(
   jobId: string,
@@ -14,8 +41,9 @@ export const ownerWaitOf = Effect.fnUntraced(function* ownerWaitOf(
   if (!(yield* jobs.isRunning(jobId))) {
     return "Ended" satisfies OwnerWait;
   }
-  const calls = yield* callsOfJobStep(jobId, stepNumber);
-  return (waitsForOwner(calls) ? "Waits" : "Answered") satisfies OwnerWait;
+  return (
+    (yield* waitsAfterStep(jobId, stepNumber)) ? "Waits" : "Answered"
+  ) satisfies OwnerWait;
 });
 
 export const wakeJobOf = Effect.fnUntraced(
@@ -23,7 +51,9 @@ export const wakeJobOf = Effect.fnUntraced(
     if (origin._tag !== "BackgroundJobRun") {
       return;
     }
-    yield* (yield* BackgroundJobs).wake(origin.jobId);
+    const jobs = yield* BackgroundJobs;
+    yield* jobs.parts.startDue;
+    yield* jobs.wake(origin.jobId);
   },
   Effect.catchCause((cause) =>
     Effect.logWarning("The Background Job was not woken after a card", cause)

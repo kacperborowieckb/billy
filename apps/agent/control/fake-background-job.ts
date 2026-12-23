@@ -10,6 +10,7 @@ import {
   toolResultsOf,
   withoutBurstLabel,
 } from "./fake-completion.ts";
+import { fakePartJobMessage } from "./fake-job-part.ts";
 
 export const fakeJobPrefix = "job: ";
 
@@ -37,6 +38,7 @@ const fakeJobModes = [
   "note",
   "browse",
   "wait",
+  "part",
 ] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
@@ -217,6 +219,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   }
   if (mode === "wait") {
     return waitJobTurnMessage(jobContext, fileWords);
+  }
+  if (mode === "part") {
+    return fakePartJobMessage(jobContext, fileWords, results);
   }
   if (mode === "list") {
     return listJobTurnMessage(fileWords, results);

@@ -1,4 +1,5 @@
 import { Option } from "effect";
+import type { Effect } from "effect";
 
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import type {
@@ -6,6 +7,7 @@ import type {
   JobTurnServices,
 } from "../background-job/job-turn-scope.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
+import type { PartBriefFacts } from "../part-brief/part-brief-check.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Burst } from "../personal-agent/burst.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
@@ -23,6 +25,12 @@ export interface JobWork {
   readonly scope: JobTurnScope;
 }
 
+export interface JobStep {
+  readonly jobId: string;
+  readonly stepNumber: number;
+  readonly briefFacts?: Effect.Effect<PartBriefFacts>;
+}
+
 export interface ToolRun {
   readonly facts: RunFacts;
   readonly eventId: string;
@@ -30,6 +38,7 @@ export interface ToolRun {
   readonly burst: Option.Option<Burst>;
   readonly answeredBurst: Option.Option<Burst>;
   readonly jobId?: string;
+  readonly jobStep?: JobStep;
   readonly cards?: CardServices;
   readonly jobWork?: JobWork;
   readonly offersWatch?: boolean;
@@ -57,6 +66,9 @@ const partOf = <Part>(part: Part | undefined, name: string): Part => {
 
 export const jobWorkOf = ({ jobWork }: ToolRun) =>
   partOf(jobWork, "the steps of a Background Job");
+
+export const jobStepOf = ({ jobStep }: ToolRun) =>
+  partOf(jobStep, "a step of a Background Job");
 
 export const justWrittenBurstOf = ({ burst }: ToolRun) =>
   Option.getOrThrowWith(

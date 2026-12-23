@@ -8,10 +8,12 @@ import type { PendingApproval } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import type { ShownActionState } from "../approval/proposal.ts";
+import { startPartToolName } from "../job-part/part-values.ts";
 import type { PendingApprovalState } from "../personal-agent/storage-values.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
 export const jobCallOutcomes = [
+  "started",
   "done",
   "failed",
   "not confirmed",
@@ -29,6 +31,7 @@ export interface JobCall {
   readonly stepNumber: number;
   readonly summary: string;
   readonly outcome: JobCallOutcome;
+  readonly startsPart: boolean;
 }
 
 const outcomeOfApprovalState: Readonly<
@@ -62,11 +65,16 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
   approval: PendingApproval
 ) {
   if (!holdsStoredActions(approval)) {
+    const startsPart = approval.toolName === startPartToolName;
     return [
       {
         stepNumber,
         summary: approval.summary,
-        outcome: outcomeOfApprovalState[approval.state],
+        outcome:
+          startsPart && approval.state === "executed"
+            ? "started"
+            : outcomeOfApprovalState[approval.state],
+        startsPart,
       },
     ];
   }
@@ -79,6 +87,7 @@ const callsOfApproval = Effect.fnUntraced(function* callsOfApproval(
   return (offered?.actions ?? []).map(({ summary }, actionIndex): JobCall => ({
     stepNumber,
     summary,
+    startsPart: false,
     outcome:
       run?.actionStates[actionIndex] === undefined
         ? outcomeOfApprovalState[approval.state]

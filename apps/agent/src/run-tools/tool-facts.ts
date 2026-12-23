@@ -20,6 +20,8 @@ const reasonOfOwner: Readonly<Record<OwnerPresence, string>> = {
   "in the chat": "it needs the Owner in the chat",
   "wrote a message": "it needs a message that the Owner just wrote",
   "tapped a card": "it runs only from a tap of the Owner",
+  "tapped a card of a job":
+    "it runs only from a tap of the Owner on a card of a job",
 };
 
 const outsideOf = <Area extends string>(

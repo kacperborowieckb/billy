@@ -9,6 +9,7 @@ import type { BackgroundJob } from "./background-jobs.ts";
 import { endDueWaits } from "./end-due-waits.ts";
 import { callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
+import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import { sendDueJobMessages } from "./job-messages.ts";
 import { giveFreePlaces } from "./job-place-wait.ts";
@@ -68,6 +69,7 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   const failedEventId = jobTurnEventIdOf(jobId, stepsDone + 1);
   const progress = yield* TurnProgress;
   yield* dropDraftsOf(failedEventId);
+  yield* withdrawPartCardsOf(failedEventId, job.value);
   const calls = yield* callsOfJob(jobId, stepsDone);
   const untappedChanges = (yield* progress.outsideChangesFor(jobId)).length;
   const failed = yield* jobs.recordFailed(jobId, (running) => ({
@@ -86,6 +88,7 @@ export const tendBackgroundJobs = Effect.fnUntraced(
     yield* endDueWaits;
     yield* giveFreePlaces(behavior);
     yield* jobs.startDueRunners;
+    yield* jobs.parts.startDue;
     yield* sendDueJobMessages(behavior);
     yield* jobs.deleteEndedInstances(
       behavior.endedJobInstanceDeleteDelayMillis

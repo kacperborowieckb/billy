@@ -27,6 +27,7 @@ import type {
 import { runTappedCall } from "../model-gateway/call-runner.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
 import { undoableCallsOfApproved } from "../receipt/receipt.ts";
+import { factsOfApprovedCall } from "../run-tools/facts-of-run.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
 import type { ToolRun } from "../run-tools/tool-declaration.ts";
 import { toolsOfRun } from "../run-tools/tools-of-run.ts";
@@ -85,7 +86,9 @@ const toolsAfterTap = Effect.fnUntraced(function* toolsAfterTap(
       services: { ...(yield* agentToolServices), behavior },
       burst,
       answeredBurst: Option.none(),
-      ...(origin._tag === "BackgroundJobRun" ? { jobId: origin.jobId } : {}),
+      ...(origin._tag === "BackgroundJobRun"
+        ? { jobId: origin.jobId, jobStep: origin }
+        : {}),
       cards: {
         database: (yield* AgentStorage).database,
         draftCard: (yield* PendingApprovals).draft,
@@ -109,7 +112,7 @@ export const turnToolsOf = (
   approval: PendingApproval
 ) =>
   toolsAfterTap(settings, approval, {
-    facts: runFacts.approvedCall,
+    facts: factsOfApprovedCall(approval.origin),
     eventId: approval.turnEventId,
   });
 

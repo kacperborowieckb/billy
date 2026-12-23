@@ -254,7 +254,12 @@ const toolCallSkeletonOf =
 
 const jobStartFieldsOf = (trace: TurnTrace) =>
   trace.task === "job_turn" && trace.jobStart !== undefined
-    ? { jobId: trace.jobId, jobStart: trace.jobStart, parent: trace.parent }
+    ? {
+        jobId: trace.jobId,
+        jobStart: trace.jobStart,
+        parent: trace.parent,
+        ...(trace.part === undefined ? {} : { part: trace.part }),
+      }
     : {};
 
 const modelFieldsOf = (trace: TurnTrace, context: TraceSkeletonContext) => {

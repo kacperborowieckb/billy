@@ -1,4 +1,3 @@
-import type { ModelMessage } from "ai";
 import { Clock, Effect, Option } from "effect";
 
 import { backgroundJobRunOrigin } from "../approval/approval-origin.ts";
@@ -7,20 +6,15 @@ import type { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
-import type { StartTrust } from "../approval/start-trust.ts";
 import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
-import type { TurnTrust } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
-import { BrowserEngine } from "../browser/browser-engine.ts";
-import { FileExtractor } from "../file/file-extractor.ts";
+import type { Channels } from "../channels/channels.ts";
+import { partBriefFactsOf } from "../job-part/part-brief-facts.ts";
+import { partsForStep } from "../job-part/part-context.ts";
 import type { McpConnections } from "../mcp/mcp-connections.ts";
-import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
-import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { alwaysAskReview } from "../model-gateway/tool-approval.ts";
-import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
@@ -28,28 +22,24 @@ import type { RunHold } from "../own-work/held-run.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
+import type { Inbox } from "../personal-agent/inbox.ts";
+import type { OwnerChannelConversation } from "../personal-agent/owner-channel-conversation.ts";
 import { reachedCostLimit } from "../personal-agent/owner-cost-limit-gate.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
-import {
-  modelTraceOf,
-  responseMessagesOf,
-} from "../personal-agent/turn-record.ts";
+import { responseMessagesOf } from "../personal-agent/turn-record.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import { toolsOfRun } from "../run-tools/tools-of-run.ts";
-import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
-import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
-import { Redactor } from "../tracing/redactor.ts";
-import { TurnTraces } from "../tracing/turn-trace.ts";
-import type { JobTurnTrace } from "../tracing/turn-trace.ts";
+import type { Redactor } from "../tracing/redactor.ts";
+import type { TurnTraces } from "../tracing/turn-trace.ts";
 import { mergedRecordIds } from "../work-log/records-read.ts";
 import { WorkLog } from "../work-log/work-log.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { stopsWithoutSubject } from "./end-due-waits.ts";
-import { callsOfJobStep, waitsForOwner } from "./job-call-outcomes.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
 import { pausedAtJobLimit } from "./job-limits.ts";
+import { waitsAfterStep } from "./job-owner-wait.ts";
 import { queueJobTurnReceipt } from "./job-receipt.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
 import { committedEnd, endingOfReply } from "./job-turn-commit.ts";
@@ -63,6 +53,7 @@ import {
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
 import { failedRunReason, modelOutcomeOf } from "./job-turn-outcome.ts";
+import { jobTurnServices } from "./job-turn-services.ts";
 import { JobTurnTarget } from "./job-turn-target.ts";
 import type {
   JobTurnEnd,
@@ -71,21 +62,15 @@ import type {
   JobTurnSession,
   JobTurnStart,
 } from "./job-turn-target.ts";
+import { recordJobTurnTrace } from "./job-turn-trace.ts";
+import type { TracedJobTurn } from "./job-turn-trace.ts";
 import { workLogOfJobTurn } from "./job-turn-work-log.ts";
 import { waitLinesOf } from "./job-wait-context.ts";
 import { waitThatEndedBefore } from "./job-wait.ts";
 
-interface OpenJobTurn {
+interface OpenJobTurn extends TracedJobTurn {
   readonly job: BackgroundJob;
-  readonly stepNumber: number;
-  readonly eventId: string;
   readonly behavior: BehaviorConfig;
-  readonly system: string;
-  readonly messages: readonly ModelMessage[];
-  readonly earlierSteps: readonly ModelMessage[];
-  readonly tools: AgentTools;
-  readonly trust: TurnTrust;
-  readonly start: StartTrust;
   readonly closeStep: Effect.Effect<unknown>;
   readonly drafts: readonly DraftApproval[];
   readonly steeringRead: number;
@@ -93,45 +78,7 @@ interface OpenJobTurn {
   readonly hold: RunHold;
 }
 
-const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
-  turn: OpenJobTurn,
-  run: JobTurnRun
-) {
-  const redactor = yield* Redactor;
-  const outcome = modelOutcomeOf(run);
-  return {
-    ...modelTraceOf({
-      request: {
-        kind: "copy",
-        system: redactor.redact(turn.system),
-        messages: [...turn.messages, ...turn.earlierSteps].map((message) =>
-          redactor.redactMessage(tracedMessageOf(message))
-        ),
-      },
-      outcome,
-      tools: turn.tools,
-      modelLatencyMillis: run.latencyMillis,
-      redactor,
-      startReason: Option.getOrUndefined(turn.start.startReason),
-      trustLevelChange: Option.getOrUndefined(turn.trust.change()),
-    }),
-    eventId: turn.eventId,
-    task: "job_turn",
-    jobId: turn.job.jobId,
-    jobStart: turn.job.origin,
-    parent: {
-      eventId: turn.job.startEventId,
-      ...(turn.job.subjectId === null ? {} : { subjectId: turn.job.subjectId }),
-    },
-    stepNumber: turn.stepNumber,
-    offeredTools: offeredToolsOfDefinitions(
-      yield* toolDefinitionsOf(turn.tools)
-    ),
-    result: outcome._tag === "Replied" ? "model_replied" : "model_failed",
-  } satisfies JobTurnTrace;
-});
-
-const isForgotten = (jobId: string) =>
+export const isForgotten = (jobId: string) =>
   BackgroundJobs.pipe(
     Effect.flatMap((jobs) => jobs.byId(jobId)),
     Effect.map(
@@ -155,8 +102,7 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
     return { _tag: "Ended" } satisfies JobTurnEnd;
   }
   yield* (yield* BackgroundJobs).addWorkTime(turn.job.jobId, run.latencyMillis);
-  const traces = yield* TurnTraces;
-  yield* traces.record(yield* jobTurnTraceOf(turn, run));
+  yield* recordJobTurnTrace(turn, run);
   const ending: JobTurnEnding =
     run._tag === "Replied"
       ? endingOfReply(run.reply, turn.behavior)
@@ -195,9 +141,10 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   }
   const job = found.value;
   if (job.stepsDone >= stepNumber) {
-    const waits = waitsForOwner(yield* callsOfJobStep(jobId, stepNumber));
     return {
-      _tag: waits ? "WaitsForOwner" : "Continued",
+      _tag: (yield* waitsAfterStep(jobId, stepNumber))
+        ? "WaitsForOwner"
+        : "Continued",
     } satisfies JobTurnOpening;
   }
   const endedWait = waitThatEndedBefore(job.wait, stepNumber);
@@ -221,7 +168,11 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     (yield* Clock.currentTimeMillis) + behavior.jobTurnTimeLimitMillis;
   yield* (yield* PendingApprovals).dropDrafts(eventId);
   const workLog = yield* WorkLog;
-  const logOfTurn = yield* workLogOfJobTurn(job, behavior);
+  const parts = yield* partsForStep(job, stepNumber);
+  const logOfTurn = yield* workLogOfJobTurn(
+    { ...job, trust: parts.trust },
+    behavior
+  );
   const steeredJob = {
     ...job,
     steering: yield* jobs.steering.ofJob(jobId),
@@ -230,6 +181,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     job: steeredJob,
     stepNumber,
     workLog: logOfTurn.section,
+    partLines: parts.lines,
     waitLines:
       endedWait === undefined ? [] : yield* waitLinesOf(endedWait, behavior),
   });
@@ -242,29 +194,26 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const trust = turnTrustGiven(trustSource, earlierSteps);
   const ledger = yield* UsageLedger;
   const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
+  const services = { ...(yield* agentToolServices), behavior };
   const tools = toolsOfRun({
     facts,
     eventId,
-    services: { ...(yield* agentToolServices), behavior },
+    services,
     burst: Option.none(),
     answeredBurst: Option.none(),
     jobId,
+    jobStep: {
+      jobId,
+      stepNumber,
+      briefFacts: partBriefFactsOf(services, {
+        job: steeredJob,
+        eventId,
+        trust,
+      }),
+    },
     workLogRun: logOfTurn.run,
     jobWork: {
-      services: {
-        extractor: yield* FileExtractor,
-        modelGateway: yield* ModelGateway,
-        browserEngine: yield* BrowserEngine,
-        browserTaskQueue: yield* BrowserTaskQueue,
-        recordExtractUsage: (extractEventId, modelId, usage) =>
-          ledger
-            .record(
-              { task: "file_extract", eventId: extractEventId },
-              modelId,
-              usage
-            )
-            .pipe(Effect.orDie),
-      },
+      services: yield* jobTurnServices,
       scope: {
         jobId,
         eventId,
@@ -333,8 +282,11 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const context = yield* Effect.context<
     | AgentStorage
     | BackgroundJobs
+    | Channels
+    | Inbox
     | McpConnections
     | Outbox
+    | OwnerChannelConversation
     | OwnerPreferences
     | PendingApprovals
     | ProposalActionRuns
@@ -344,6 +296,10 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   >();
   const turn: OpenJobTurn = {
     job,
+    parent: {
+      eventId: job.startEventId,
+      ...(job.subjectId === null ? {} : { subjectId: job.subjectId }),
+    },
     stepNumber,
     eventId,
     behavior,

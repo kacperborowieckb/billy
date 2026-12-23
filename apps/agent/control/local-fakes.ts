@@ -28,6 +28,7 @@ import {
 import { fakeExtractionMessage } from "./fake-extraction.ts";
 import { isFailingGoalJob } from "./fake-goal-job.ts";
 import { readBody, sendJson } from "./fake-http.ts";
+import { fakePartMessage } from "./fake-job-part.ts";
 import { fakeJudgeMessage } from "./fake-judge.ts";
 import { toolCallNamesOf } from "./fake-model-call.ts";
 import type {
@@ -180,6 +181,7 @@ export const startLocalFakes = Effect.fnUntraced(function* startLocalFakes(
     }
     return (
       fakeBrowserTaskMessage(messages) ??
+      fakePartMessage(messages) ??
       fakeBackgroundJobMessage(messages) ??
       fakeNotionFollowUp(messages) ??
       fakeBoundedReadAnswer(messages) ??

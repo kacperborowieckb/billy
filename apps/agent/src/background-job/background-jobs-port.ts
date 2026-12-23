@@ -2,6 +2,8 @@ import { RpcTarget } from "cloudflare:workers";
 import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { partRunOf } from "../job-part/part-ids.ts";
+import { isPartRunning } from "../job-part/part-turn.ts";
 import { failJob, openTurnOfJob } from "./job-by-origin.ts";
 import { tendBackgroundJobs } from "./job-end.ts";
 import {
@@ -29,13 +31,20 @@ type PortEffect =
   | typeof deleteEveryBackgroundJob
   | typeof forgetEveryBackgroundJob;
 
-const unlessReplaced = <Failure, Needs>(
+const isWithoutWork = (runner: JobRunner) => {
+  const partRun = partRunOf(runner.jobId, runner.runnerId);
+  return partRun === undefined
+    ? isReplacedRunner(runner)
+    : isPartRunning(partRun).pipe(Effect.map((running) => !running));
+};
+
+const whileItHasWork = <Failure, Needs>(
   runner: JobRunner,
   wait: Effect.Effect<OwnerWait, Failure, Needs>
 ) =>
-  isReplacedRunner(runner).pipe(
-    Effect.flatMap((replaced) =>
-      replaced ? Effect.succeed<OwnerWait>("Ended") : wait
+  isWithoutWork(runner).pipe(
+    Effect.flatMap((ended) =>
+      ended ? Effect.succeed<OwnerWait>("Ended") : wait
     )
   );
 
@@ -73,27 +82,27 @@ export class BackgroundJobsPort extends RpcTarget {
   async ownerWaitOf(jobId: string, stepNumber: number, runnerId?: string) {
     await this.tend();
     return await this.host.run(
-      unlessReplaced({ jobId, runnerId }, ownerWaitOf(jobId, stepNumber))
+      whileItHasWork({ jobId, runnerId }, ownerWaitOf(jobId, stepNumber))
     );
   }
 
   async keepGoingWaitOf(jobId: string, runnerId?: string) {
     await this.tend();
     return await this.host.run(
-      unlessReplaced({ jobId, runnerId }, keepGoingWaitOf(jobId))
+      whileItHasWork({ jobId, runnerId }, keepGoingWaitOf(jobId))
     );
   }
 
   ownWorkWaitOf(jobId: string, runnerId?: string) {
     return this.host.run(
-      unlessReplaced({ jobId, runnerId }, ownWorkWaitOf(jobId))
+      whileItHasWork({ jobId, runnerId }, ownWorkWaitOf(jobId))
     );
   }
 
   async placeWaitOf(jobId: string, runnerId?: string) {
     await this.tend();
     return await this.host.run(
-      unlessReplaced({ jobId, runnerId }, placeWaitOf(jobId))
+      whileItHasWork({ jobId, runnerId }, placeWaitOf(jobId))
     );
   }
 

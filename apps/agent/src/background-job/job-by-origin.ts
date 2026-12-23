@@ -2,6 +2,8 @@ import { Effect, Option } from "effect";
 
 import { failGoalJob } from "../goal-job/goal-job-end.ts";
 import { openGoalJobTurn } from "../goal-job/goal-job-turn.ts";
+import { partRunOf } from "../job-part/part-ids.ts";
+import { failPart, openPartTurn } from "../job-part/part-turn.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { failBackgroundJob } from "./job-end.ts";
 import { isJobHeld } from "./job-own-work-wait.ts";
@@ -32,6 +34,10 @@ export const openTurnOfJob = Effect.fnUntraced(function* openTurnOfJob(
   runnerId: string | undefined,
   start: JobTurnStart
 ) {
+  const partRun = partRunOf(start.jobId, runnerId);
+  if (partRun !== undefined) {
+    return yield* openPartTurn(partRun, start);
+  }
   if (yield* isReplacedRunner({ jobId: start.jobId, runnerId })) {
     return { _tag: "Ended" } satisfies JobTurnOpening;
   }
@@ -57,6 +63,11 @@ export const openTurnOfJob = Effect.fnUntraced(function* openTurnOfJob(
 
 export const failJob = Effect.fnUntraced(function* failJob(runner: JobRunner) {
   const { jobId } = runner;
+  const partRun = partRunOf(jobId, runner.runnerId);
+  if (partRun !== undefined) {
+    yield* failPart(partRun);
+    return false;
+  }
   if ((yield* isReplacedRunner(runner)) || (yield* isInWait(jobId))) {
     return false;
   }

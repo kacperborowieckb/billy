@@ -1,8 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Files } from "../file/files.ts";
+import { deletePartsOf, jobPartsOf } from "../job-part/job-parts.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -25,7 +26,7 @@ import {
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
 import { atStep, endedContent } from "./job-rows.ts";
-import { everyRunnerIdOf, runnerIdOf } from "./job-runner-id.ts";
+import { everyInstanceIdOf, runnerIdOf } from "./job-runner-id.ts";
 import { jobRunnersOf } from "./job-runners.ts";
 import { encodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
@@ -33,7 +34,6 @@ import { jobSteeringStore } from "./job-steering.ts";
 import { raisedTrust } from "./job-trust.ts";
 import type { JobTrust } from "./job-trust.ts";
 import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
-import { isRunningOutsideWait } from "./job-wait-conditions.ts";
 import { beganWait, endOpenWait, jobWaitsOf } from "./job-waits.ts";
 import type { NewWait } from "./job-waits.ts";
 import { runEndOfJob } from "./job-work-log.ts";
@@ -83,7 +83,13 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
 
     const runningJobs = runningJobQueriesOf(database, ownerId);
     const places = jobPlacesOf(database);
-    const { startDueRunners } = jobRunnersOf({ database, workflows, ownerId });
+    const parts = jobPartsOf({ database, workflows, ownerId });
+    const { startDueRunners, wake } = jobRunnersOf({
+      database,
+      workflows,
+      ownerId,
+      parts,
+    });
 
     const insertInPlace = Effect.fnUntraced(function* insertInPlace(
       jobId: string,
@@ -151,22 +157,6 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
 
     const beginOnce = (jobId: string) =>
       workflows.startOnce(runnerIdOf(jobId, 0), { ownerId, jobId });
-
-    const wake = Effect.fnUntraced(function* wake(jobId: string) {
-      const [awake] = yield* database
-        .select({ runnerId: backgroundJobs.workflowInstanceId })
-        .from(backgroundJobs)
-        .where(
-          and(
-            eq(backgroundJobs.jobId, jobId),
-            isRunningOutsideWait,
-            isNull(backgroundJobs.runnerDueAt)
-          )
-        );
-      if (awake !== undefined) {
-        yield* workflows.wake(awake.runnerId);
-      }
-    });
 
     const raiseTrust = (
       jobId: string,
@@ -285,6 +275,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             return false;
           }
           yield* steering.deleteOfJob(jobId);
+          yield* deletePartsOf(database, [jobId]);
           const resultFile = yield* files.keepJobText({
             jobId,
             sourceEventId: resultFileSourceEventIdOf(jobId),
@@ -320,6 +311,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             .set({ ...endedContent, status: "failed", endedAt: yield* nowIso })
             .where(eq(backgroundJobs.jobId, jobId));
           yield* steering.deleteOfJob(jobId);
+          yield* deletePartsOf(database, [jobId]);
           yield* insertMessage(jobId, {
             ...message,
             trustLevel: job.value.trust.trustLevel,
@@ -334,6 +326,9 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         Effect.gen(function* markStoppedEffect() {
           const job = yield* byId(jobId);
           const stopped = yield* runningJobs.markStopped(jobId);
+          if (Option.isSome(stopped)) {
+            yield* deletePartsOf(database, [jobId]);
+          }
           if (Option.isSome(job) && Option.isSome(stopped)) {
             yield* endRunOfJob(job.value, "stopped");
           }
@@ -355,7 +350,15 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         .returning({
           jobId: backgroundJobs.jobId,
           stepsDone: backgroundJobs.stepsDone,
-        });
+        })
+        .pipe(
+          Effect.tap((forgotten) =>
+            deletePartsOf(
+              database,
+              forgotten.map(({ jobId }) => jobId)
+            )
+          )
+        );
 
     const deleteForgotten = Effect.fnUntraced(function* deleteForgotten(
       forgetId: string
@@ -364,11 +367,13 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         .select({
           jobId: backgroundJobs.jobId,
           runnerNumber: backgroundJobs.runnerNumber,
+          lastPartNumber: backgroundJobs.lastPartNumber,
         })
         .from(backgroundJobs)
         .where(eq(backgroundJobs.forgetId, forgetId));
-      for (const { jobId, runnerNumber } of forgotten) {
-        yield* workflows.deleteInstances(everyRunnerIdOf(jobId, runnerNumber));
+      for (const instances of forgotten) {
+        const { jobId } = instances;
+        yield* workflows.deleteInstances(everyInstanceIdOf(instances));
         yield* database
           .delete(backgroundJobMessages)
           .where(eq(backgroundJobMessages.jobId, jobId));
@@ -397,6 +402,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       wakeInstance: workflows.wake,
       wake,
       steering,
+      parts,
       raiseTrust,
       recordContinued,
       recordFinished,

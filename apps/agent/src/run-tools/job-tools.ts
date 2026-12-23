@@ -29,9 +29,22 @@ import {
 } from "../file/read-file-pages-tool.ts";
 import { finishGoalJobTool } from "../goal-job/goal-job-tools.ts";
 import { finishGoalJobToolName } from "../goal-job/goal-job-values.ts";
+import { finishPartTool } from "../job-part/finish-part-tool.ts";
+import {
+  finishPartToolName,
+  startPartToolName,
+} from "../job-part/part-values.ts";
+import { startPartTool } from "../job-part/start-part-tool.ts";
 import { ownerTimeZoneOf } from "./run-services.ts";
-import { jobWorkOf, justWrittenBurstOf } from "./tool-declaration.ts";
+import {
+  jobStepOf,
+  jobWorkOf,
+  justWrittenBurstOf,
+} from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
+
+export const startPartOf = (run: ToolRun) =>
+  startPartTool({ ...run.services, eventId: run.eventId }, jobStepOf(run));
 
 const reachedCostLimitOf = ({ services: { scriptRuns, behavior } }: ToolRun) =>
   Effect.map(scriptRuns.reachedCostLimitOf(behavior), Option.isSome);
@@ -140,6 +153,16 @@ export const longWorkTools: readonly ToolDeclaration[] = [
 ];
 
 export const stepTools: readonly ToolDeclaration[] = [
+  {
+    name: startPartToolName,
+    facts: { reads: ["web pages"], changes: [], steps: "Background Job" },
+    make: startPartOf,
+  },
+  {
+    name: finishPartToolName,
+    facts: { reads: [], changes: [], steps: "Part" },
+    make: ({ services }) => finishPartTool(services.behavior),
+  },
   {
     name: keepWorkingToolName,
     facts: { reads: [], changes: [], steps: "Background Job" },

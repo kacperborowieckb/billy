@@ -8,14 +8,14 @@ Issue [#1115](https://github.com/kacperborowieckb/billy/issues/1115), spec [#110
 
 The mark **(chosen in this record)** shows a rule that the spec does not say, or that is stricter than the spec.
 
-The check is built. No Part exists yet: [#1116](https://github.com/kacperborowieckb/billy/issues/1116) builds the Part, the card, and the connection to the job. [Background Jobs](../areas/background-jobs.md#the-check-of-a-part-brief) says what is built.
+The check ([#1115](https://github.com/kacperborowieckb/billy/issues/1115)) and the Part, its card, and its connection to the job ([#1116](https://github.com/kacperborowieckb/billy/issues/1116)) are built. [Background Jobs](../areas/background-jobs.md#parts) has the current rules.
 
 ## Decision
 
 ### 1. Parts
 
 - **A Part is a job inside a job.** A job can start Parts, and several can run at the same time, at most as many as the jobs of the Owner that can run now (3). A Part starts no Part.
-- **Closed input.** A Part gets its Part Brief, the locale, the time zone, and the time. It gets no Owner Context Block, Note, File, Work Log, notepad, or Connection text.
+- **Closed input.** A Part gets its Part Brief, the time zone, and the time. Code stores no locale of the Owner, so the Part gets none and chooses the locale of a site itself (chosen in this record). It gets no Owner Context Block, Note, File, Work Log, notepad, or Connection text.
 - **Only outside reads.** A Part has Web Search, Page read, and the Browser Task. It cannot change anything.
 - **The result is Untrusted Content** with its web source. The web of the job itself stays closed after private text.
 - The money, the time, and the Stop of a Part belong to its job.
@@ -65,7 +65,7 @@ Two reviewers wrote more texts that the check had not seen. Each cell gives the 
 - [0125](0125-own-accounts-together-and-the-web-after-private-text.md): private text still closes the web of the run. A Part is the way to the web after it.
 - [0129](0129-the-browser-task-and-its-step-classes.md) and [0131](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md): a Browser Task can also run in a Part, with the approved Part Brief as its goal, after the job read private text.
 
-These changes come into force with #1116.
+These changes are in force since #1116.
 
 ## Rejected options
 
@@ -92,4 +92,4 @@ These changes come into force with #1116.
 
 ## Rollback
 
-The check has no store and no caller. Remove `apps/agent/src/part-brief`.
+Remove `start_part` from the declared tools. Then no new Part starts, and the web of a job stays closed after private text. The table `background_job_parts` can stay: it is empty when no job runs.

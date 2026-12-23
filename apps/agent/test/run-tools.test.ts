@@ -123,7 +123,7 @@ describe("The tools of each run", () => {
     ]);
     expect(
       await runsWith({ reads: [], changes: [], takesMinutes: true })
-    ).toEqual(["job", "ownJob"]);
+    ).toEqual(["job", "ownJob", "part"]);
   });
 
   it("have the Script in each run that reads record queries, and the browser only in a job", async () => {
@@ -145,7 +145,11 @@ describe("The tools of each run", () => {
       "ownJob",
       "forwardedMessage",
     ]);
-    expect(runsThatHave(runBrowserTaskToolName)).toEqual(["job", "ownJob"]);
+    expect(runsThatHave(runBrowserTaskToolName)).toEqual([
+      "job",
+      "ownJob",
+      "part",
+    ]);
   });
 
   it("give a job no Forget, no change of a connection, and no change of a Standing Instruction", async () => {

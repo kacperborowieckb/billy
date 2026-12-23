@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Effect } from "effect";
 
+import { startPartToolName } from "../job-part/part-values.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 
 export interface ForgottenSources {
@@ -32,6 +33,13 @@ const jobReadsNow = (recordIds: readonly string[]) =>
     OR EXISTS (SELECT 1 FROM script_run_reads r WHERE r.record_id IN ${setOf(recordIds)} AND ${ofJobTurns(sql`r.event_id`)})
     OR EXISTS (SELECT 1 FROM file_text_reads f WHERE f.file_id IN ${setOf(recordIds)} AND ${ofJobTurns(sql`f.event_id`)}))`;
 
+const forgetsOwnerContext = (recordIds: readonly string[]) =>
+  sql`(EXISTS (SELECT 1 FROM profile_entries WHERE entry_id IN ${setOf(recordIds)})
+    OR EXISTS (SELECT 1 FROM routines WHERE routine_id IN ${setOf(recordIds)}))`;
+
+const jobHasPartBrief = sql`(EXISTS (SELECT 1 FROM background_job_parts part WHERE part.job_id = j.job_id)
+    OR EXISTS (SELECT 1 FROM pending_approvals a WHERE a.tool_name = ${startPartToolName} AND a.state IN ('draft', 'pending') AND ${ofJobTurns(sql`a.turn_event_id`)}))`;
+
 const jobIdsReaching = Effect.fnUntraced(function* jobIdsReaching(
   { recordIds, sourceEventIds }: ForgottenSources,
   entryIds: readonly string[]
@@ -51,6 +59,7 @@ const jobIdsReaching = Effect.fnUntraced(function* jobIdsReaching(
           OR ${textHolds(sql`j.notepad`, readable)}
           OR EXISTS (SELECT 1 FROM background_job_steering s WHERE s.job_id = j.job_id AND s.event_id IN ${setOf(sourceEventIds)})
           OR ${jobReadsNow(readable)}
+          OR (${forgetsOwnerContext(recordIds)} AND ${jobHasPartBrief})
         ))
       ) ORDER BY j.job_id`
   );
