@@ -50,7 +50,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - The call classes, the undoable calls, and the Standing Instructions of these tools and of the preference tools below are in [approvals-and-trust.md](approvals-and-trust.md). Undo is in [receipts-and-undo.md](receipts-and-undo.md).
 - **Active limits.**
   - `maxActiveScheduledTasks` (10) counts active `RunPrompt` Schedules with `setBy: owner`. `set_schedule` refuses a new one at the limit. `change_schedule` refuses to change a `SendText` Schedule into a `RunPrompt` Schedule at the limit. Reminders have no limit.
-  - `maxActiveAgentSchedules` (20) counts active Schedules with `setBy: agent`, also the Brief.
+  - `maxActiveAgentSchedules` (20) counts active Schedules with `setBy: agent`, also the Brief, and each Background Job in a [Wait](background-jobs.md#the-wait).
   - Each refusal is a message for the model.
 
 ## Reminders

@@ -7,6 +7,7 @@ import type { JobAllowance } from "./job-allowances.ts";
 import { decodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import type { JobTrust } from "./job-trust.ts";
+import type { JobWait } from "./job-wait.ts";
 
 const ConnectionsJson = Schema.fromJsonString(Schema.Array(Schema.String));
 export const encodeConnections = Schema.encodeSync(ConnectionsJson);
@@ -28,6 +29,7 @@ export interface BackgroundJob {
   readonly notepad: string | null;
   readonly stepsDone: number;
   readonly allowance: JobAllowance;
+  readonly wait: JobWait | null;
 }
 
 type JobRow = typeof backgroundJobs.$inferSelect;
@@ -57,4 +59,5 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
   notepad: row.notepad,
   stepsDone: row.stepsDone,
   allowance: jobAllowanceOf(row),
+  wait: row.wait,
 });

@@ -6,6 +6,7 @@ import { JobWorkflowFailed } from "./job-workflow-failed.ts";
 export interface JobWorkflowParams {
   readonly ownerId: OwnerId;
   readonly jobId: string;
+  readonly stepNumber?: number;
 }
 
 export type JobWorkflowBinding = Pick<
@@ -19,17 +20,17 @@ export const isMissingInstance = (cause: unknown) =>
   /not[ _.-]?found/iu.test(String(cause));
 
 const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {
-  const start = (params: JobWorkflowParams) =>
+  const start = (runnerId: string, params: JobWorkflowParams) =>
     Effect.tryPromise({
-      try: () => binding().create({ id: params.jobId, params }),
+      try: () => binding().create({ id: runnerId, params }),
       catch: (cause) => new JobWorkflowFailed({ action: "start", cause }),
     }).pipe(Effect.map((instance) => instance.id));
 
-  const startOnce = (params: JobWorkflowParams) =>
-    start(params).pipe(
+  const startOnce = (runnerId: string, params: JobWorkflowParams) =>
+    start(runnerId, params).pipe(
       Effect.catchTag("JobWorkflowFailed", (failure) =>
         Effect.tryPromise({
-          try: () => binding().get(params.jobId),
+          try: () => binding().get(runnerId),
           catch: () => failure,
         }).pipe(Effect.map((instance) => instance.id))
       )
@@ -55,6 +56,9 @@ const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {
       })
     );
 
+  const deleteInstances = (instanceIds: readonly string[]) =>
+    Effect.forEach(instanceIds, deleteInstance, { discard: true });
+
   const wake = (instanceId: string) =>
     Effect.tryPromise({
       try: async () => {
@@ -64,7 +68,7 @@ const makeJobWorkflows = (binding: () => JobWorkflowBinding) => {
       catch: (cause) => new JobWorkflowFailed({ action: "wake", cause }),
     });
 
-  return { start, startOnce, deleteInstance, wake };
+  return { start, startOnce, deleteInstances, wake };
 };
 
 export class JobWorkflows extends Context.Service<

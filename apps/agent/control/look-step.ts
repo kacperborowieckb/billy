@@ -2,6 +2,8 @@ import { Effect, Schema } from "effect";
 
 import {
   calendarEventRoute,
+  JobWaitReportSchema,
+  jobWaitRoute,
   NightReportSchema,
   nightRoute,
   quietLookRoute,
@@ -18,12 +20,16 @@ const nightLaterPrefix = "night after days: ";
 const watchHourPrefix = "watch hour with places: ";
 const calendarEventPrefix = "calendar event: ";
 const wakeReasonsStep = "wake reasons";
+const endJobWaitStep = "end job wait";
+const endJobWaitWithoutInstanceStep = "end job wait without instance";
 
 export const workerMainWithLooks = "look-steps/worker.ts";
 
 export const isLookStep = (text: string) =>
   text === lookStep ||
   text === wakeReasonsStep ||
+  text === endJobWaitStep ||
+  text === endJobWaitWithoutInstanceStep ||
   text.startsWith(lookLaterPrefix) ||
   text.startsWith(nightLaterPrefix) ||
   text.startsWith(watchHourPrefix) ||
@@ -37,6 +43,8 @@ interface LookOfOwner {
 }
 
 const decodeNight = Schema.decodeUnknownSync(NightReportSchema);
+
+const decodeJobWait = Schema.decodeUnknownSync(JobWaitReportSchema);
 
 const decodeWatchHour = Schema.decodeUnknownSync(WatchHourReportSchema);
 
@@ -115,6 +123,24 @@ const runWatchHour = Effect.fnUntraced(function* runWatchHour(
   ];
 });
 
+const endJobWait = Effect.fnUntraced(function* endJobWait(
+  look: LookOfOwner,
+  withoutInstance: boolean
+) {
+  const callsBefore = look.modelCalls().length;
+  const { waitedUntil, runnerBefore, runner, status, steps } = decodeJobWait(
+    yield* post(look, jobWaitRoute, { withoutInstance })
+  );
+  if (waitedUntil === null) {
+    return ["No job waits"];
+  }
+  const calls = look.modelCalls().length - callsBefore;
+  return [
+    `End of a job Wait until ${waitedUntil}${withoutInstance ? ", after its Workflow instance was deleted" : ""}`,
+    `  job: ${status}, steps done: ${steps}, model calls after the Wait: ${calls}, new instance: ${runner === runnerBefore ? "no" : "yes"}`,
+  ];
+});
+
 const dayIn = (timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
@@ -138,6 +164,9 @@ export const runLookStep = Effect.fnUntraced(function* runLookStep(
 ) {
   if (text === wakeReasonsStep) {
     return yield* showWakeReasonsOfToday(look);
+  }
+  if (text === endJobWaitStep || text === endJobWaitWithoutInstanceStep) {
+    return yield* endJobWait(look, text === endJobWaitWithoutInstanceStep);
   }
   if (text.startsWith(watchHourPrefix)) {
     return yield* runWatchHour(

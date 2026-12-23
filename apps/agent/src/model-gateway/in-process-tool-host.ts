@@ -63,6 +63,19 @@ const approvalStatusOfDecision = (
     : { type: "user-approval", reason: decision.reviewerReason };
 };
 
+const unlessRefused = (
+  { refusalOfInput }: AgentTool,
+  value: unknown
+): Effect.Effect<DecodedInput> =>
+  (refusalOfInput?.(value) ?? Effect.succeedNone).pipe(
+    Effect.map(
+      Option.match({
+        onNone: (): DecodedInput => ({ success: true, value }),
+        onSome: (error): DecodedInput => ({ success: false, error }),
+      })
+    )
+  );
+
 const decodedInputWith =
   (tools: AgentTools) =>
   ({ toolName, input }: NamedInput): Effect.Effect<DecodedInput> => {
@@ -73,10 +86,13 @@ const decodedInputWith =
     return Effect.promise(() =>
       Promise.resolve(tool.validateInput(input))
     ).pipe(
-      Effect.map((validation) =>
+      Effect.flatMap((validation) =>
         validation.success
-          ? { success: true, value: validation.value }
-          : { success: false, error: String(validation.error) }
+          ? unlessRefused(tool, validation.value)
+          : Effect.succeed<DecodedInput>({
+              success: false,
+              error: String(validation.error),
+            })
       )
     );
   };

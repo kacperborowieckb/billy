@@ -11,7 +11,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 | Outcome | Kind | When |
 | --- | --- | --- |
 | `unfinished` | `next` | The run has not ended, or it broke |
-| `earlier_job_still_ran` | `next`, then `done` or `failed` | The job of an earlier fire still ran. The short run answered this fire, and the outcome stays |
+| `earlier_job_still_ran` | `next`, then `done` or `failed` | The job of an earlier fire still ran, also in a [Wait](background-jobs.md#the-wait). The short run answered this fire, and the outcome stays |
 | `message_sent` | `done` | The short run sent a message |
 | `nothing_to_say` | `done` | The short run stayed silent |
 | `job_finished` | `done` | The job gave its result |
@@ -19,7 +19,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 | `failed` | `failed` | The run or its job failed |
 
 - The end entry keeps the start of the message or the result (at most 200 characters) and the cost of the run. Code writes both.
-- A run that a Budget skipped, an alert at the Owner Cost Limit, and a fire that starts a Stored Script write no entry.
+- A run that a Budget skipped, an alert at the Owner Cost Limit, a fire that starts a Stored Script, and a fire that wakes a [waiting job](background-jobs.md#the-wait) write no entry.
 
 ## Entries of the model
 

@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { originsOfOwnJobs } from "./background-job-values.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
 
@@ -27,9 +28,17 @@ export const giveFreePlaces = Effect.fnUntraced(function* giveFreePlaces(
   behavior: BehaviorConfig
 ) {
   const jobs = yield* BackgroundJobs;
-  for (const jobId of yield* jobs.giveFreePlaces(
-    behavior.maxRunningOwnBackgroundJobs
-  )) {
+  const withPlace = [
+    ...(yield* jobs.giveFreePlaces(
+      ["owner_message"],
+      behavior.maxRunningBackgroundJobs
+    )),
+    ...(yield* jobs.giveFreePlaces(
+      originsOfOwnJobs,
+      behavior.maxRunningOwnBackgroundJobs
+    )),
+  ];
+  for (const jobId of withPlace) {
     yield* jobs
       .wake(jobId)
       .pipe(

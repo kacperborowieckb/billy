@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { effectInputSchema } from "../model-gateway/agent-tool.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
+import { NotepadOf } from "./job-notepad.ts";
 
 export const keepWorkingToolName = "keep_working";
 
@@ -10,12 +11,7 @@ export const finishJobToolName = "finish_job";
 
 export const KeepWorkingInputOf = (maxNotepadCharacters: number) =>
   Schema.Struct({
-    notepad: Schema.String.pipe(
-      Schema.check(Schema.isMaxLength(maxNotepadCharacters)),
-      Schema.annotate({
-        description: `Everything that the next step must know: what you found, with the ids of Notes and Files, and what is still to do. The next step sees only the goal and this notepad. At most ${maxNotepadCharacters} characters.`,
-      })
-    ),
+    notepad: NotepadOf(maxNotepadCharacters),
   });
 
 export const FinishJobInput = Schema.Struct({

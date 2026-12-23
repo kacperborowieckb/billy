@@ -1,4 +1,4 @@
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -25,12 +25,17 @@ import {
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
 import { atStep, endedContent } from "./job-rows.ts";
+import { everyRunnerIdOf, runnerIdOf } from "./job-runner-id.ts";
+import { jobRunnersOf } from "./job-runners.ts";
 import { encodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import { jobSteeringStore } from "./job-steering.ts";
 import { raisedTrust } from "./job-trust.ts";
 import type { JobTrust } from "./job-trust.ts";
 import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
+import { isRunningOutsideWait } from "./job-wait-conditions.ts";
+import { beganWait, endOpenWait, jobWaitsOf } from "./job-waits.ts";
+import type { NewWait } from "./job-waits.ts";
 import { runEndOfJob } from "./job-work-log.ts";
 import { JobWorkflows } from "./job-workflows.ts";
 import { runningJobQueriesOf } from "./running-jobs.ts";
@@ -55,6 +60,7 @@ export interface JobMessage {
 export interface JobContinuation {
   readonly notepad: string;
   readonly cards: JobMessage | undefined;
+  readonly wait?: NewWait | undefined;
 }
 
 export interface QueuedJobMessage extends JobMessage {
@@ -77,6 +83,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
 
     const runningJobs = runningJobQueriesOf(database, ownerId);
     const places = jobPlacesOf(database);
+    const { startDueRunners } = jobRunnersOf({ database, workflows, ownerId });
 
     const insertInPlace = Effect.fnUntraced(function* insertInPlace(
       jobId: string,
@@ -115,7 +122,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       const jobId = crypto.randomUUID();
       yield* database.transaction(() => insertInPlace(jobId, request));
       yield* workflows
-        .start({ ownerId, jobId })
+        .start(runnerIdOf(jobId, 0), { ownerId, jobId })
         .pipe(
           Effect.tapError(() =>
             database
@@ -143,14 +150,22 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       );
 
     const beginOnce = (jobId: string) =>
-      workflows.startOnce({ ownerId, jobId });
+      workflows.startOnce(runnerIdOf(jobId, 0), { ownerId, jobId });
 
     const wake = Effect.fnUntraced(function* wake(jobId: string) {
-      const job = yield* byId(jobId);
-      if (Option.isNone(job) || job.value.status !== "running") {
-        return;
+      const [awake] = yield* database
+        .select({ runnerId: backgroundJobs.workflowInstanceId })
+        .from(backgroundJobs)
+        .where(
+          and(
+            eq(backgroundJobs.jobId, jobId),
+            isRunningOutsideWait,
+            isNull(backgroundJobs.runnerDueAt)
+          )
+        );
+      if (awake !== undefined) {
+        yield* workflows.wake(awake.runnerId);
       }
-      yield* workflows.wake(job.value.workflowInstanceId);
     });
 
     const raiseTrust = (
@@ -206,7 +221,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const recordContinued = (
       jobId: string,
       stepNumber: number,
-      { notepad, cards }: JobContinuation
+      { notepad, cards, wait }: JobContinuation
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordContinuedEffect() {
@@ -217,6 +232,21 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             .returning();
           if (row === undefined) {
             return false;
+          }
+          if (wait !== undefined) {
+            yield* database
+              .update(backgroundJobs)
+              .set({
+                wait: beganWait(row, stepNumber, wait),
+                recordIds: mergedRecordIds(
+                  row.recordIds,
+                  wait.triggerId === undefined ? [] : [wait.triggerId]
+                ),
+              })
+              .where(eq(backgroundJobs.jobId, jobId));
+            if ((yield* steering.ofJob(jobId)).length > wait.steeringRead) {
+              yield* endOpenWait(database, jobId, "steering");
+            }
           }
           if (cards !== undefined) {
             yield* insertMessage(jobId, {
@@ -333,12 +363,12 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       const forgotten = yield* database
         .select({
           jobId: backgroundJobs.jobId,
-          workflowInstanceId: backgroundJobs.workflowInstanceId,
+          runnerNumber: backgroundJobs.runnerNumber,
         })
         .from(backgroundJobs)
         .where(eq(backgroundJobs.forgetId, forgetId));
-      for (const { jobId, workflowInstanceId } of forgotten) {
-        yield* workflows.deleteInstance(workflowInstanceId);
+      for (const { jobId, runnerNumber } of forgotten) {
+        yield* workflows.deleteInstances(everyRunnerIdOf(jobId, runnerNumber));
         yield* database
           .delete(backgroundJobMessages)
           .where(eq(backgroundJobMessages.jobId, jobId));
@@ -356,6 +386,8 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       byId,
       isRunning,
       beginOnce,
+      startDueRunners,
+      waits: jobWaitsOf(database),
       ofStartEvent: places.ofStartEvent,
       giveFreePlaces: places.giveFree,
       running: runningJobs.running,

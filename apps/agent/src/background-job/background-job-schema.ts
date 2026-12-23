@@ -17,6 +17,7 @@ import {
   jobOrigins,
   jobStatuses,
 } from "./background-job-values.ts";
+import type { JobWait } from "./job-wait.ts";
 
 export const backgroundJobs = sqliteTable(
   "background_jobs",
@@ -66,6 +67,9 @@ export const backgroundJobs = sqliteTable(
     keptGoing: integer("kept_going", { mode: "boolean" })
       .notNull()
       .default(false),
+    wait: text("wait", { mode: "json" }).$type<JobWait>(),
+    runnerNumber: integer("runner_number").notNull().default(0),
+    runnerDueAt: text("runner_due_at"),
     startedAt: text("started_at").notNull(),
     endedAt: text("ended_at"),
     instanceDeletedAt: text("instance_deleted_at"),

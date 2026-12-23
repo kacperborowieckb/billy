@@ -5,6 +5,7 @@ import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
 import { originsOfOwnJobs } from "./background-job-values.ts";
 import type { JobOrigin, OriginOfOwnJob } from "./background-job-values.ts";
+import { isRunningOutsideWait } from "./job-wait-conditions.ts";
 import { SubjectHasRunningJob } from "./subject-has-running-job.ts";
 import { TooManyRunningJobs } from "./too-many-running-jobs.ts";
 
@@ -23,25 +24,31 @@ interface OwnPlace {
 
 export type JobPlace = ChatPlace | OwnPlace;
 
-const runsFrom = (origins: readonly JobOrigin[]) =>
-  and(
-    eq(backgroundJobs.status, "running"),
-    inArray(backgroundJobs.origin, [...origins])
-  );
+const isFrom = (origins: readonly JobOrigin[]) =>
+  inArray(backgroundJobs.origin, [...origins]);
+
+const needsPlace = (origins: readonly JobOrigin[]) =>
+  and(isRunningOutsideWait, isFrom(origins));
 
 export const jobPlacesOf = (database: Database) => {
-  const countRunning = (origins: readonly JobOrigin[]) =>
+  const countThatNeedPlace = (origins: readonly JobOrigin[]) =>
     database
       .select({ running: count() })
       .from(backgroundJobs)
-      .where(runsFrom(origins))
+      .where(needsPlace(origins))
       .pipe(Effect.map(([counted]) => counted?.running ?? 0));
 
   const hasRunningJob = ({ origin, subjectId }: OwnPlace) =>
     database
       .select({ jobId: backgroundJobs.jobId })
       .from(backgroundJobs)
-      .where(and(runsFrom([origin]), eq(backgroundJobs.subjectId, subjectId)))
+      .where(
+        and(
+          eq(backgroundJobs.status, "running"),
+          isFrom([origin]),
+          eq(backgroundJobs.subjectId, subjectId)
+        )
+      )
       .limit(1)
       .pipe(Effect.map((rows) => rows.length > 0));
 
@@ -49,7 +56,7 @@ export const jobPlacesOf = (database: Database) => {
     origin,
     maxRunningJobs,
   }: ChatPlace) {
-    if ((yield* countRunning([origin])) >= maxRunningJobs) {
+    if ((yield* countThatNeedPlace([origin])) >= maxRunningJobs) {
       return yield* new TooManyRunningJobs({ maxRunningJobs });
     }
     return { origin, subjectId: null, waitsForPlace: false };
@@ -62,7 +69,7 @@ export const jobPlacesOf = (database: Database) => {
     if (yield* hasRunningJob(place)) {
       return yield* new SubjectHasRunningJob({ subjectId });
     }
-    const running = yield* countRunning(originsOfOwnJobs);
+    const running = yield* countThatNeedPlace(originsOfOwnJobs);
     return { origin, subjectId, waitsForPlace: running >= maxRunningJobs };
   });
 
@@ -72,7 +79,7 @@ export const jobPlacesOf = (database: Database) => {
       : yield* takeOwnPlace(place);
   });
 
-  const giveFree = (maxRunningJobs: number) =>
+  const giveFree = (origins: readonly JobOrigin[], maxRunningJobs: number) =>
     database.transaction(() =>
       Effect.gen(function* giveFreeEffect() {
         const running = yield* database
@@ -81,7 +88,7 @@ export const jobPlacesOf = (database: Database) => {
             waitsForPlace: backgroundJobs.waitsForPlace,
           })
           .from(backgroundJobs)
-          .where(runsFrom(originsOfOwnJobs))
+          .where(needsPlace(origins))
           .orderBy(asc(backgroundJobs.startedAt), asc(backgroundJobs.jobId));
         const waiting = running.filter(({ waitsForPlace }) => waitsForPlace);
         const freePlaces = maxRunningJobs - (running.length - waiting.length);

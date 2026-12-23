@@ -7,6 +7,7 @@ import { storingNoStandingInstruction } from "../approval/standing-instruction.t
 import { noTargetFingerprint } from "../approval/target-fingerprint.ts";
 import { changeReportOf } from "../receipt/tool-change.ts";
 import {
+  decodedInput,
   inputValidationOf,
   noExpectedFingerprint,
   noGrant,
@@ -26,7 +27,24 @@ interface OutcomeToolDefinition<Input> {
   readonly description: string;
   readonly ability?: ToolAbility;
   readonly inputSchema: FlexibleSchema<Input>;
+  readonly refusalOf?: (input: Input) => Effect.Effect<Option.Option<string>>;
 }
+
+const refusalCheckOf = <Input>({
+  inputSchema,
+  refusalOf,
+}: OutcomeToolDefinition<Input>) =>
+  refusalOf === undefined
+    ? {}
+    : {
+        refusalOfInput: (input: unknown) =>
+          decodedInput(inputSchema, input).pipe(
+            Effect.matchEffect({
+              onFailure: ({ message }) => Effect.succeed(Option.some(message)),
+              onSuccess: refusalOf,
+            })
+          ),
+      };
 
 export const outcomeTool = <Input>(
   definition: OutcomeToolDefinition<Input>
@@ -68,5 +86,6 @@ export const outcomeTool = <Input>(
   runAllowed: () =>
     Effect.fail(new ToolFailed({ message: outcomeToolRunMessage })),
   validateInput: inputValidationOf(definition.inputSchema),
+  ...refusalCheckOf(definition),
   endsModelLoop: true,
 });

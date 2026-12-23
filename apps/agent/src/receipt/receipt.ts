@@ -343,14 +343,10 @@ interface RecordedRun {
   readonly labels?: TargetLabels;
 }
 
-export const receiptOf = ({
-  tools,
-  steps,
-  scope,
-  maxItems,
-  labels,
-}: RecordedRun): Option.Option<Receipt> => {
-  const [first, ...rest] = labelledItemsOf({ tools, steps, scope, labels });
+const receiptOfItems = (
+  [first, ...rest]: readonly ReceiptItem[],
+  maxItems: number
+): Option.Option<Receipt> => {
   if (first === undefined) {
     return Option.none();
   }
@@ -364,6 +360,38 @@ export const receiptOf = ({
     ].join("\n"),
   });
 };
+
+const callIdsIn = (receipt: Option.Option<Receipt>) =>
+  new Set(
+    Option.toArray(receipt).flatMap(({ items }) =>
+      items.flatMap(({ callId }) => callId ?? [])
+    )
+  );
+
+export const receiptAfter = (
+  told: Option.Option<Receipt>,
+  receipt: Option.Option<Receipt>,
+  maxItems: number
+) => {
+  const toldCallIds = callIdsIn(told);
+  return Option.flatMap(receipt, ({ items }) =>
+    receiptOfItems(
+      items.filter(
+        ({ callId }) => callId === undefined || !toldCallIds.has(callId)
+      ),
+      maxItems
+    )
+  );
+};
+
+export const receiptOf = ({
+  tools,
+  steps,
+  scope,
+  maxItems,
+  labels,
+}: RecordedRun): Option.Option<Receipt> =>
+  receiptOfItems(labelledItemsOf({ tools, steps, scope, labels }), maxItems);
 
 export const messageWithReceipt = (
   text: string,

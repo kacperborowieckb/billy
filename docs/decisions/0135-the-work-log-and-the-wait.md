@@ -8,7 +8,7 @@ Issues [#1113](https://github.com/kacperborowieckb/billy/issues/1113) for the Wo
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.
 
-Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). The Work Log of a Goal Plan is a later ticket of the spec. Section 3, the Wait, is accepted and not built (#1114). [Work Log](../areas/work-log.md) says what is built.
+Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). The Work Log of a Goal Plan is a later ticket of the spec. Section 3, the Wait, is built for each job that is not a Goal Job (#1114). [Work Log](../areas/work-log.md) and [Background Jobs](../areas/background-jobs.md#the-wait) say what is built.
 
 ## Decision
 
@@ -34,14 +34,17 @@ Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). The 
 
 ### 3. The Wait
 
-Accepted and not built.
-
 - **A Job Turn can end with a Wait**: a date, or a fire of an active Trigger with a latest date. Each Wait has a latest date. A new watch for a Wait needs its card.
 - **The checkpoint in the Personal Agent is enough to go on**: the goal, the notepad, the trust facts, the use of the limits, and the Wait. The job continues also when its Workflow instance is gone, or when another version of the code runs.
 - **A waiting job uses no compute, no job time, and none of the places of running jobs.** It counts toward the limit of active agent Schedules (`maxActiveAgentSchedules`). A job that waits for a tap or for "Keep going" keeps its place.
 - **Stop, steering, a Forget, the end of the subject, and the pause work at once** on a waiting job. A steering message wakes it.
 - **At the wake, code checks first**: the consent, the pause, the limits, and that the subject is still active. Only then a model runs. The job knows if the date or the fire ended its Wait.
 - **A job that waits still runs for its subject.** A new fire starts no second job, and the Work Log records the fire.
+- **The Workflow instance ends at the start of a Wait** (chosen in this record). The alarm of the Personal Agent wakes the job, and code starts a new instance at the next step. The job row names the one instance that may work, so an old one that wakes again runs no step.
+- **A fire of the job's own watch goes only to the job** (chosen in this record). The watch is its subject, or the job offered it. It writes no entry of its own in the Work Log, because it belongs to the run of the job. A fire of another watch gives its normal message and also wakes the job.
+- **A Wait needs a known time zone of the Owner** (chosen in this record). A guessed zone would wake the job at a wrong time.
+- **A chat job queues for a place at the wake** (chosen in this record). A new chat job is refused when no place is free, but a job that already started must not be lost.
+- **A step that runs again goes on from its finished tool calls** (chosen in this record), so a retry, a restart, or the pause does not repeat a change.
 
 ## Why
 
@@ -56,6 +59,7 @@ Accepted and not built.
 - **A growing history for each subject.** It costs more at each run, and it puts old outside text in each request.
 - **Notes as the log.** They mix the work of Billy with the memory of the Owner.
 - **A Workflow that must live through the whole Wait.** A deploy or a lost instance would end the work of weeks.
+- **One instance that sleeps through the Wait and a second path for a lost one** (chosen in this record). Two paths can wake together, and only the lost one would show a fault in the second path.
 - **A card for each correction or deletion of an entry** (chosen in this record). It is a small internal change that an Undo takes back.
 - **A redaction of the notepad in place of the end of the job** (chosen in this record). Code cannot know which words came from the forgotten record.
 - **A limit for the number of entries** (chosen in this record). No measurement asks for one, and the page size bounds what a run reads.
@@ -68,4 +72,4 @@ Accepted and not built.
 
 ## Known limits
 
-The limits of the built part are in [Work Log](../areas/work-log.md#known-limits).
+The limits are in [Work Log](../areas/work-log.md#known-limits) and [The Wait](../areas/background-jobs.md#the-wait).

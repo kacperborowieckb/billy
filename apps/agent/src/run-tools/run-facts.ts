@@ -111,6 +111,7 @@ const job = {
     "record queries",
     "connected services",
     "web pages",
+    "watches",
   ],
   changes: [
     "new Notes",

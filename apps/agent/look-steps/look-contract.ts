@@ -14,6 +14,8 @@ export const nightRoute = "/look-steps/night";
 
 export const watchHourRoute = "/look-steps/watch-hour";
 
+export const jobWaitRoute = "/look-steps/job-wait";
+
 export const CalendarEventRequestSchema = Schema.Struct({
   ownerId: Schema.String,
   title: Schema.String,
@@ -53,6 +55,21 @@ export const WatchHourReportSchema = Schema.Struct({
 });
 
 export type WatchHourReport = typeof WatchHourReportSchema.Type;
+
+export const JobWaitRequestSchema = Schema.Struct({
+  ownerId: Schema.String,
+  withoutInstance: Schema.Boolean,
+});
+
+export const JobWaitReportSchema = Schema.Struct({
+  waitedUntil: Schema.NullOr(Schema.String),
+  runnerBefore: Schema.NullOr(Schema.String),
+  runner: Schema.NullOr(Schema.String),
+  status: Schema.NullOr(Schema.Literals(jobStatuses)),
+  steps: Schema.Number,
+});
+
+export type JobWaitReport = typeof JobWaitReportSchema.Type;
 
 export const QuietLookReportSchema = Schema.Struct({
   result: Schema.NullOr(Schema.Literals(quietLookResults)),

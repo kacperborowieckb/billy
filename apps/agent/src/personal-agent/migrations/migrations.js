@@ -142,6 +142,7 @@ import m0140 from "./20261223132937_own_work_preference/migration.sql";
 import m0141 from "./20261223155439_job_starts/migration.sql";
 import m0142 from "./20261223181403_wake_reasons/migration.sql";
 import m0143 from "./20261223200532_work_log/migration.sql";
+import m0144 from "./20261223205236_job_waits/migration.sql";
 
 export default {
   migrations: {
@@ -289,5 +290,6 @@ export default {
     "20261223155439_job_starts": m0141,
     "20261223181403_wake_reasons": m0142,
     "20261223200532_work_log": m0143,
+    "20261223205236_job_waits": m0144,
   },
 };

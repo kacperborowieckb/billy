@@ -14,7 +14,11 @@ import type { ScheduleAction } from "../src/schedule/schedule-action.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import type { TriggerState } from "../src/trigger/trigger-values.ts";
 import { daysLaterStatements } from "./days-later.ts";
-import type { NightReport, WatchHourReport } from "./look-contract.ts";
+import type {
+  JobWaitReport,
+  NightReport,
+  WatchHourReport,
+} from "./look-contract.ts";
 import { lookCatalogFor } from "./look-mcp-hub.ts";
 import { lookPageReader, pageReads, showPlaces } from "./look-page-reader.ts";
 
@@ -96,6 +100,64 @@ export class LookPersonalAgent extends PersonalAgent {
       readsBefore,
       readsAfter: pageReads(),
     };
+  }
+
+  async endJobWait(withoutInstance: boolean): Promise<JobWaitReport> {
+    while (this.waitingJobs().length === 0 && this.runsJob()) {
+      // oxlint-disable-next-line no-await-in-loop
+      await scheduler.wait(pollMillis);
+    }
+    const [job] = this.waitingJobs();
+    if (job === undefined) {
+      return {
+        waitedUntil: null,
+        runnerBefore: null,
+        runner: null,
+        status: null,
+        steps: 0,
+      };
+    }
+    if (withoutInstance) {
+      const instance = await this.env.BACKGROUND_JOBS.get(job.runner);
+      await instance.delete();
+    }
+    await this.runtime.runPromise(moveQuietHoursAwayFromNow(controlEventId));
+    this.ctx.storage.sql.exec(
+      `UPDATE background_jobs SET wait = json_set(wait, '$.until', strftime('${isoTime}', 'now')) WHERE job_id = ?`,
+      job.jobId
+    );
+    await this.fireDueSchedules();
+    while (this.runsJob()) {
+      // oxlint-disable-next-line no-await-in-loop
+      await scheduler.wait(pollMillis);
+    }
+    const after = this.ctx.storage.sql
+      .exec<{ status: JobStatus; steps: number; runner: string }>(
+        "SELECT status, steps_done AS steps, workflow_instance_id AS runner FROM background_jobs WHERE job_id = ?",
+        job.jobId
+      )
+      .one();
+    return {
+      ...after,
+      waitedUntil: job.waitedUntil,
+      runnerBefore: job.runner,
+    };
+  }
+
+  private waitingJobs() {
+    return this.ctx.storage.sql
+      .exec<{ jobId: string; runner: string; waitedUntil: string }>(
+        "SELECT job_id AS jobId, workflow_instance_id AS runner, json_extract(wait, '$.until') AS waitedUntil FROM background_jobs WHERE status = 'running' AND wait IS NOT NULL AND json_extract(wait, '$.ended') IS NULL ORDER BY started_at LIMIT 1"
+      )
+      .toArray();
+  }
+
+  private runsJob() {
+    return (
+      this.ctx.storage.sql
+        .exec("SELECT job_id FROM background_jobs WHERE status = 'running'")
+        .toArray().length > 0
+    );
   }
 
   private moveDaysLater(daysLater: number) {

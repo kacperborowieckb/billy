@@ -63,6 +63,7 @@ export type JobTurnRun =
 export type JobTurnEnd =
   | { readonly _tag: "Continued" }
   | { readonly _tag: "WaitsForOwner" }
+  | { readonly _tag: "JobWaits" }
   | { readonly _tag: "Finished" }
   | { readonly _tag: "OwnWorkPaused" }
   | { readonly _tag: "Ended" }
@@ -101,6 +102,7 @@ export type JobTurnOpening =
     }
   | { readonly _tag: "Continued" }
   | { readonly _tag: "WaitsForOwner" }
+  | { readonly _tag: "JobWaits" }
   | { readonly _tag: "Ended" }
   | { readonly _tag: "CostLimitReached"; readonly resetsAt: string }
   | { readonly _tag: "JobLimitReached" }
