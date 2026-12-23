@@ -57,9 +57,10 @@ Each wake that could start work writes one row in `wake_reasons` for each subjec
 | A Trigger fire | The Trigger |
 | The start of a job (`startJob`) | The subject of the job; for a job of the chat, the Event of the Owner message |
 
-- **The list is closed.** `wakeReasons` in `wake-reason-values.ts` is the list, and each reason has one sentence for the Owner in `wake-reason-text.ts`. Each handler of a wake returns a `WakeReason`, so the type checker refuses a new way to stay silent with no reason.
+- **The list is closed.** `wakeReasons` in `wake-reason-values.ts` is the list, and each reason has one sentence for the Owner in `wake-reason-text.ts`. The handler of a fired Schedule or Trigger returns a `WakeReason`, and a Quiet Look maps its closed results to reasons (`look-reasons.ts`), so the type checker asks for a reason for each new end of a run.
 - **From the start of the run.** `recordWake` writes `unfinished` before the run and replaces it at the end. A run that throws ends as `failed`. A run that dies keeps `unfinished` until the next run of the same Event.
 - **A started job wins.** After `job_started`, the end of the wake changes nothing. A refusal of a job stays when the short run then ends as usual.
+- **A job that could not start.** When a look brings no help and the Budget or the limit of one Goal Job a day kept a job from a goal that could have one, the reason is `budget` or `daily_limit`, and not `nothing_new` or `nothing_useful`. For outside text in the plan it is `not_trusted`.
 - **Early ends** have a reason too: `paused`, `budget`, `cost_limit`, `message_limit`, `daily_limit`, `quiet_hours`, `not_trusted`, `no_consent`, `too_late`, `failed`, and others.
 - **No row.** A Reminder, a check of a Trigger that does not fire, and a Quiet Look with no active goal write none.
 - **The Operator** reads the reasons of one Owner and one local day with `GET /operator/wake-reasons` or `pnpm control wake-reasons`. With no time zone, the day is the UTC day.
@@ -68,6 +69,8 @@ Each wake that could start work writes one row in `wake_reasons` for each subjec
 
 ## Known limits
 
+- A Quiet Look that itself pauses a goal after ignored messages writes no reason for that goal. The Brief says that the goal is paused.
+- The time of a reason is the first start of its wake. A run that waited for the end of a pause shows its reason under the earlier day.
 - The refusal `already_running` of a fire whose earlier job still runs stays the reason, also when the short run then did the work.
 - In the chat, the Owner gets the reasons of goals only. The reasons of Schedules and watches are for the Operator.
 - A one-time Scheduled Task or follow-up that was due in the pause never runs. The text of the pause says so.

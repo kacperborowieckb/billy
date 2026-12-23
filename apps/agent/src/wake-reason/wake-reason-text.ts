@@ -16,7 +16,8 @@ export const wakeReasonText = {
   budget: "The daily budget for the work that Billy starts was spent.",
   cost_limit: "The cost limit was reached.",
   message_limit: "The daily limit for messages that Billy starts was reached.",
-  daily_limit: "Billy had already looked as many times as it may in one day.",
+  daily_limit:
+    "Billy had already done as much of this work as it may in one day.",
   quiet_hours: "It was in the quiet hours.",
   muted: "The Owner muted it.",
   joined_brief: "It went into the morning message.",

@@ -133,6 +133,11 @@ export const renderTrace = (trace: TraceSkeletonAnswer) =>
     ...(trace.startReason === undefined
       ? []
       : [`  Start reason: ${trace.startReason}`]),
+    ...(trace.jobStart === undefined
+      ? []
+      : [
+          `  Job ${trace.jobId} started by: ${trace.jobStart}, parent Event ${trace.parent?.eventId ?? "unknown"}${trace.parent?.subjectId === undefined ? "" : `, subject ${trace.parent.subjectId}`}`,
+        ]),
     ...(trace.untrustedAfterTool === undefined
       ? []
       : [`  Untrusted after the tool ${trace.untrustedAfterTool}`]),

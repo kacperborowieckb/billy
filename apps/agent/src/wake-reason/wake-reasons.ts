@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, ne } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -54,7 +54,9 @@ const makeWakeReasons = Effect.gen(function* makeWakeReasonsEffect() {
     yield* database
       .update(wakeReasonRows)
       .set({ reason })
-      .where(isRowOf(eventId, subject));
+      .where(
+        and(isRowOf(eventId, subject), ne(wakeReasonRows.reason, "job_started"))
+      );
   });
 
   const endOne = Effect.fnUntraced(function* endOne(

@@ -6,8 +6,8 @@ import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { recordIdsReadByScripts } from "../code-mode/script-run-reads.ts";
 import {
   chooseGoalJob,
+  goalJobBarToday,
   mayStartGoalJob,
-  mayStartGoalJobToday,
 } from "../goal-job/choose-goal-job.ts";
 import { isStoppedByOwner } from "../goal-lesson/help-rule.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
@@ -390,7 +390,8 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
     run.event.eventId,
     run.timeZone
   );
-  const mayStartJob = yield* mayStartGoalJobToday(run, sources);
+  const jobBar = yield* goalJobBarToday(run, sources);
+  const mayStartJob = Option.isNone(jobBar);
   const news = lookNewsOf(sources, { mayStartJob });
   return {
     outcome: yield* outcomeOfNews(run, services, {
@@ -398,7 +399,7 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
       news,
       mayStartJob,
     }),
-    goals: lookedGoalsOf(sources, news, mayStartJob),
+    goals: lookedGoalsOf(sources, news, jobBar),
   } satisfies FinishedLook;
 });
 

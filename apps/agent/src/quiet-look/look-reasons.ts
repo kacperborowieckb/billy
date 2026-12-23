@@ -18,7 +18,7 @@ const reasonOfPickedGoal = (
   if (result === "job_started") {
     return jobStarted ? "job_started" : "subject_changed";
   }
-  return goals.keptFromJobs.has(goalPlanId) ? "not_trusted" : "nothing_useful";
+  return goals.keptFromJobs.get(goalPlanId) ?? "nothing_useful";
 };
 
 const reasonOfGoal = (
@@ -34,12 +34,12 @@ const reasonOfGoal = (
     return reasonOfPickedGoal(goalPlanId, look, jobStarted);
   }
   if (!goals.withNews.has(goalPlanId)) {
-    return "nothing_new";
+    return goals.keptFromJobs.get(goalPlanId) ?? "nothing_new";
   }
   if (lookedAt !== undefined) {
     return "other_goal_chosen";
   }
-  return goals.keptFromJobs.has(goalPlanId) ? "not_trusted" : "nothing_useful";
+  return goals.keptFromJobs.get(goalPlanId) ?? "nothing_useful";
 };
 
 export const recordLookOutcome = Effect.fnUntraced(function* recordLookOutcome(

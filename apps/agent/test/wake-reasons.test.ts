@@ -204,6 +204,30 @@ describe("the reason of each goal in a Quiet Look", slow, () => {
   it.each([
     {
       reason: "budget",
+      userId: 1_112_006,
+      before: (ownerId: string) => spends(ownerId, "quiet_look", 0.4),
+    },
+    {
+      reason: "daily_limit",
+      userId: 1_112_007,
+      before: (ownerId: string) =>
+        execute(ownerId, [
+          `INSERT INTO quiet_looks (event_id, started_at, result) VALUES ('earlier', '${DateTime.formatIso(DateTime.nowUnsafe())}', 'job_started')`,
+        ]),
+    },
+  ])(
+    "says $reason when it kept a goal from a job and the look found nothing",
+    async ({ reason, userId, before }) => {
+      const ownerId = await ownerWithGoal(userId);
+      await before(ownerId);
+      await look(ownerId, "first", [pickNoGoal]);
+      expect(await goalReasonsOf(ownerId)).toEqual([reason]);
+    }
+  );
+
+  it.each([
+    {
+      reason: "budget",
       userId: 1_112_010,
       before: (ownerId: string) => spends(ownerId, "quiet_look", 0.5),
     },

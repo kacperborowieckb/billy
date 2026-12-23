@@ -430,7 +430,7 @@ The rules are in the [area doc](../areas/own-work.md#one-reason-for-each-wake).
 - `test/wake-reasons.test.ts` and `test/wake-reasons-of-jobs.test.ts` prove each reason that can occur through the Edge and the Durable Object, the Operator route with its refusals, the answer to the model in the chat, the retention, the Forget, and that no row holds a text of the Owner.
 - `pnpm typecheck` proves the closed list: `wakeReasonText` must have each reason, and each handler of a wake returns a `WakeReason`.
 - `test/background-job.test.ts` and `test/job-starts.test.ts` prove that the Trace of a job names its Job start and its parent.
-- Control CLI proof, from `apps/agent`: `pnpm control request --message "zone: Europe/Warsaw" --message "goal: learn Spanish" --after-press look --after-press look --after-press "why goal: learn Spanish" --after-press "wake reasons"`. The answer gives the time and the sentence of each look, and the step `wake reasons` prints the same looks as the Operator reads them. Send `/pause` as an `--after-press` step before a look to see `paused`.
+- Control CLI proof, from `apps/agent`: `pnpm control request --message "zone: Europe/Warsaw" --message "goal: learn Spanish" --after-press look --after-press look --after-press "why goal: learn Spanish" --after-press "wake reasons"`. The answer gives the time and the sentence of each look, and the step `wake reasons` prints the same looks as the Operator reads them. Send `/pause` as an `--after-press` step before a look to see `paused`. For the Trace of a job, `pnpm control request --message "job: note|Ana likes tea" --traces --after-press "wait-seconds: 8"` prints `Job <id> started by: owner_message, parent Event <id>`.
 
 ## Goals report
 

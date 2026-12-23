@@ -21,6 +21,7 @@ import { helpsOfGoal } from "../quiet-look/look-sources.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
+import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { researchPickInstructions } from "./goal-job-instructions.ts";
 import {
   decodeResearchPickAnswer,
@@ -45,18 +46,20 @@ const hasBudgetForJob = ({ behavior }: QuietLookRun) =>
     )
   );
 
-export const mayStartGoalJobToday = Effect.fnUntraced(
-  function* mayStartGoalJobToday(
-    run: QuietLookRun,
-    { now, timeZone }: LookSources
-  ) {
-    const looks = yield* QuietLooks;
-    return (
-      !(yield* looks.startedJobSince(startOfLocalDay(now, timeZone))) &&
-      (yield* hasBudgetForJob(run))
-    );
+export type GoalJobBar = Extract<WakeReason, "budget" | "daily_limit">;
+
+export const goalJobBarToday = Effect.fnUntraced(function* goalJobBarToday(
+  run: QuietLookRun,
+  { now, timeZone }: LookSources
+) {
+  const looks = yield* QuietLooks;
+  if (yield* looks.startedJobSince(startOfLocalDay(now, timeZone))) {
+    return Option.some<GoalJobBar>("daily_limit");
   }
-);
+  return (yield* hasBudgetForJob(run))
+    ? Option.none<GoalJobBar>()
+    : Option.some<GoalJobBar>("budget");
+});
 
 const goalWithResearch = (id: string, plan: GoalPlan) => ({
   ...goalForModel(id, plan),
@@ -94,17 +97,21 @@ const trustedNewsOf = (
     (entry) => entry.goalPlanId === goalPlanId && entry.trustLevel === "owner"
   );
 
+export const couldHaveGoalJob = (
+  plan: GoalPlan,
+  sources: LookSources,
+  news: readonly LookNews[]
+) =>
+  mayBeWorkedOn(plan, trustedNewsOf(news, plan)) &&
+  openJobKindsOf(plan, sources).length > 0;
+
 export const isKeptFromJobsByTrust = (
   plan: GoalPlan,
   sources: LookSources,
   news: readonly LookNews[]
 ) =>
   plan.notesTrustLevel === "untrusted" &&
-  mayBeWorkedOn(
-    { ...plan, notesTrustLevel: "owner" },
-    trustedNewsOf(news, plan)
-  ) &&
-  openJobKindsOf(plan, sources).length > 0;
+  couldHaveGoalJob({ ...plan, notesTrustLevel: "owner" }, sources, news);
 
 const planTextOf = ({ goal, why, doneWhen, nextStep, billyCan }: GoalPlan) =>
   [goal, why, doneWhen, nextStep, billyCan].join("\n");
