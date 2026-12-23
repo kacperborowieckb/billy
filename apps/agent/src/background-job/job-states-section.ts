@@ -2,11 +2,11 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { Burst } from "../personal-agent/burst.ts";
-import { turnEventOf } from "../personal-agent/burst.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
+import { earlierOwnerMessagesOf } from "./earlier-owner-messages.ts";
 import type { EndedJob, RunningJob } from "./running-jobs.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 
@@ -16,7 +16,7 @@ export const jobStatesRule =
   "The Background Jobs that the Owner asked for, as code stores them now. Say only this about their state, also when an earlier message of yours says something else:";
 
 export const noJobRunsLine =
-  "No Background Job runs now, so never say that you still look or work on it.";
+  "No job that the Owner asked for runs now, so never say that you still look or work on it.";
 
 type TimeText = (isoTime: string) => string;
 
@@ -47,10 +47,7 @@ const lastEndedInRecentChat = Effect.fnUntraced(function* lastEndedInRecentChat(
   behavior: BehaviorConfig,
   burst: Burst
 ) {
-  const [oldest] = yield* (yield* Inbox).ownWordsBefore(
-    turnEventOf(burst).eventId,
-    behavior.jobEarlierOwnerMessages
-  );
+  const [oldest] = yield* earlierOwnerMessagesOf(yield* Inbox, behavior, burst);
   return oldest === undefined
     ? Option.none<EndedJob>()
     : yield* (yield* BackgroundJobs).lastEndedSince(

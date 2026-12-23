@@ -3,7 +3,6 @@ import { Effect, Option } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { Burst } from "../personal-agent/burst.ts";
-import { turnEventOf } from "../personal-agent/burst.ts";
 import type { Inbox } from "../personal-agent/inbox.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
@@ -12,6 +11,7 @@ import {
   browserLookUpFirstRule,
   lookUpScreenshotText,
 } from "./browser-look-up-rule.ts";
+import { earlierOwnerMessagesOf } from "./earlier-owner-messages.ts";
 import { jobOnlyAbilitiesText } from "./job-only-abilities.ts";
 import { jobStartOf } from "./job-start.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
@@ -53,16 +53,15 @@ export const startBackgroundJobTool = (
       callClass: "Read",
       failureMessage: jobNotStartedMessage,
       work: Effect.fnUntraced(function* work() {
-        const earlier = yield* inbox
-          .ownWordsBefore(
-            turnEventOf(burst).eventId,
-            behavior.jobEarlierOwnerMessages
+        const earlier = yield* earlierOwnerMessagesOf(
+          inbox,
+          behavior,
+          burst
+        ).pipe(
+          Effect.mapError(
+            () => new ToolFailed({ message: jobNotStartedMessage })
           )
-          .pipe(
-            Effect.mapError(
-              () => new ToolFailed({ message: jobNotStartedMessage })
-            )
-          );
+        );
         const start = jobStartOf(
           burst,
           earlier.map(({ text }) => text)

@@ -25,9 +25,20 @@ export interface RunningJob {
   readonly asksToKeepGoing: boolean;
 }
 
+const endedJobStatuses = [
+  "done",
+  "failed",
+  "stopped",
+] as const satisfies readonly JobStatus[];
+
+type EndedJobStatus = (typeof endedJobStatuses)[number];
+
+const isEndedJobStatus = (status: JobStatus): status is EndedJobStatus =>
+  endedJobStatuses.some((ended) => ended === status);
+
 export interface EndedJob {
   readonly jobId: string;
-  readonly status: JobStatus;
+  readonly status: EndedJobStatus;
   readonly endedAt: string;
   readonly messageWaits: boolean;
 }
@@ -117,13 +128,17 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
         and(
           eq(backgroundJobs.ownerId, ownerId),
           eq(backgroundJobs.origin, "owner_message"),
-          inArray(backgroundJobs.status, ["done", "failed", "stopped"]),
+          inArray(backgroundJobs.status, [...endedJobStatuses]),
           gte(backgroundJobs.endedAt, DateTime.formatIso(since))
         )
       )
       .orderBy(desc(backgroundJobs.endedAt))
       .limit(1);
-    if (row === undefined || row.endedAt === null) {
+    if (
+      row === undefined ||
+      row.endedAt === null ||
+      !isEndedJobStatus(row.status)
+    ) {
       return Option.none<EndedJob>();
     }
     return Option.some<EndedJob>({
