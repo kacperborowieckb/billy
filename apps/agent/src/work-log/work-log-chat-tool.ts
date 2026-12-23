@@ -13,6 +13,8 @@ import type {
   WorkCall,
 } from "../personal-agent/recorded-tool.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
+import { sameTarget, targetTitle } from "../receipt/target-label.ts";
+import type { TargetLabel } from "../receipt/target-label.ts";
 import { changing, changingNothing } from "../receipt/tool-change.ts";
 import { textFoundInWords } from "../routine/owner-words.ts";
 import { OlderThan, outputOfPage } from "./work-log-output.ts";
@@ -83,6 +85,9 @@ export interface WorkLogChatServices extends RecordedToolServices {
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone>>;
 }
 
+const entriesText = (entryIds: readonly string[]) =>
+  entryIds.length === 1 ? "an entry" : `${entryIds.length} entries`;
+
 const summaryOfCall = (call: WorkLogCall) => {
   switch (call.op) {
     case "list": {
@@ -92,7 +97,28 @@ const summaryOfCall = (call: WorkLogCall) => {
       return `Correct an entry of the Work Log to: ${call.text}`;
     }
     case "delete": {
-      return `Delete ${call.entryIds.length === 1 ? "an entry" : `${call.entryIds.length} entries`} of the Work Log`;
+      return `Delete ${entriesText(call.entryIds)} of the Work Log`;
+    }
+    default: {
+      return call satisfies never;
+    }
+  }
+};
+
+const targetLabelOfCall = (call: WorkLogCall): TargetLabel => {
+  switch (call.op) {
+    case "list": {
+      return {};
+    }
+    case "correct": {
+      return sameTarget(
+        `correction of a Work Log entry to ${targetTitle(call.text)}`
+      );
+    }
+    case "delete": {
+      return sameTarget(
+        `deletion of ${entriesText(call.entryIds)} of the Work Log`
+      );
     }
     default: {
       return call satisfies never;
@@ -191,7 +217,7 @@ export const workLogChatTool = (
       name: workLogToolName,
       ability: {
         group: "Work Logs",
-        hint: "List, correct, or delete what a Scheduled Task or a watch did and found.",
+        hint: "Show or change what repeated work found.",
       },
       description:
         'Read or change the Work Log: what each run of a Scheduled Task or a watch did, found, and left for the next run. Use list when the Owner asks what a repeated work found or did, for example "what did the flat search find this week?". Use correct with entryId and text when the Owner says that an entry is wrong, and delete with entryIds when they want an entry gone.',
@@ -204,6 +230,7 @@ export const workLogChatTool = (
         op === "list" ? changingNothing() : changing("change to a Work Log"),
       undoable: ({ op }) => op !== "list",
       resolve: checkedCall,
+      targetLabel: targetLabelOfCall,
       approvalSummary: summaryOfCall,
       failureMessage: workLogNotChangedMessage,
       work: runCall,

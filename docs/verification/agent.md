@@ -238,6 +238,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
   - The second run of a Scheduled Task gets the entries of the first, and code marks a Finding with the same key and a new text as seen and another one as new. A job of the next run and the next fire of a watch get the entries too.
   - A fire that found the job still running, a stopped job, and a failed job are in the Work Log.
   - A public Finding keeps the browser, and a private one closes it. An entry with an order from outside text changes no Schedule and no Profile entry.
+  - A job that read a Note of the Owner knows private text, and so does the next job that gets its entry.
   - The Owner lists, corrects, and deletes entries, and an Undo puts them back. A correction has the trust of the Owner words.
   - No run reads the entries of an ended Schedule.
 - `test/work-log-forget.test.ts` forgets a Note, a File, and a goal while a job that read it runs: the entries go, the job sends nothing, and no store that the test reads holds the text. It also covers an entry that came from another entry, a job that ended, and a job that goes on between the card and the tap. `test/owner-removal.test.ts` covers the Owner.
