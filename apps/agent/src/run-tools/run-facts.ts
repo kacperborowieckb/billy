@@ -86,6 +86,7 @@ const askedEarlier = {
     "files",
     "Routines",
     "Schedules",
+    "record queries",
     "connected services",
     "web pages",
   ],
@@ -95,7 +96,7 @@ const askedEarlier = {
 const lookWithoutWeb = {
   ...alone,
   startedBy: "billy",
-  reads: ["Notes", "connected services"],
+  reads: ["Notes", "record queries", "connected services"],
   changes: [],
 } as const satisfies RunFacts;
 
@@ -124,7 +125,14 @@ export const runFacts = {
   followUp: {
     ...alone,
     startedBy: "billy",
-    reads: ["Notes", "files", "Schedules", "connected services", "web pages"],
+    reads: [
+      "Notes",
+      "files",
+      "Schedules",
+      "record queries",
+      "connected services",
+      "web pages",
+    ],
     changes: ["Open Loops", "new Schedules", "connected services", "Proposals"],
   },
   coaching: {
@@ -148,7 +156,15 @@ export const runFacts = {
       "connected services",
       "web pages",
     ],
-    changes: ["new Schedules", "connected services", "job files"],
+    changes: [
+      "new Notes",
+      "Open Loops",
+      "new Schedules",
+      "draft Tracker entries",
+      "new watches",
+      "connected services",
+      "job files",
+    ],
     hasMinutes: true,
     startsWork: false,
     steps: "Background Job",

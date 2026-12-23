@@ -85,6 +85,7 @@ const toolsAfterTap = Effect.fnUntraced(function* toolsAfterTap(
       services: { ...(yield* agentToolServices), behavior },
       burst,
       answeredBurst: Option.none(),
+      ...(origin._tag === "BackgroundJobRun" ? { jobId: origin.jobId } : {}),
       cards: {
         database: (yield* AgentStorage).database,
         draftCard: (yield* PendingApprovals).draft,

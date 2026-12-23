@@ -242,21 +242,23 @@ describe("Recorded tool", () => {
                 progress,
                 redactor,
               },
-              Option.some([
-                {
-                  _tag: "OwnerMessage",
-                  eventId,
-                  sequence: 1,
-                  receivedAt: new Date().toISOString(),
-                  state: "pending",
-                  channel: "telegram",
-                  channelUpdateId: "1",
-                  conversationId: "1",
-                  channelMessageId: "1",
-                  text: "red",
-                  sentAt: new Date().toISOString(),
-                },
-              ]),
+              {
+                burst: Option.some([
+                  {
+                    _tag: "OwnerMessage",
+                    eventId,
+                    sequence: 1,
+                    receivedAt: new Date().toISOString(),
+                    state: "pending",
+                    channel: "telegram",
+                    channelUpdateId: "1",
+                    conversationId: "1",
+                    channelMessageId: "1",
+                    text: "red",
+                    sentAt: new Date().toISOString(),
+                  },
+                ]),
+              },
               eventId
             );
             yield* call(crashing, {

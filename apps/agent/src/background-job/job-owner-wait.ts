@@ -38,8 +38,8 @@ export const answeredJobCard = Effect.fnUntraced(function* answeredJobCard(
     Option.isNone(approval) ||
     approval.value.origin._tag !== "BackgroundJobRun"
   ) {
-    return false;
+    return Option.none<PendingApproval>();
   }
   yield* wakeJobOf(approval.value);
-  return true;
+  return approval;
 });

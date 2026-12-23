@@ -40,7 +40,7 @@ export interface TriggerToolServices
   extends Omit<RecordedToolServices, "eventId">, FireActionServices {
   readonly triggers: Triggers["Service"];
   readonly behavior: FireActionServices["behavior"] &
-    Pick<BehaviorConfig, "pendingApprovalExpiryMillis">;
+    Pick<BehaviorConfig, "jobCardExpiryMillis" | "pendingApprovalExpiryMillis">;
 }
 
 export interface WatchRequest {
@@ -59,7 +59,7 @@ export interface PageInput {
 }
 
 export interface WatchTurn {
-  readonly burst: Option.Option<Burst>;
+  readonly ownerWords: Option.Option<string>;
   readonly eventId: string;
 }
 
@@ -79,14 +79,17 @@ const notSetUp = Effect.mapError((failure: unknown) =>
     : new ToolFailed({ message: triggerNotSetUpMessage })
 );
 
-export const ownWordsOrFail = (
-  burst: Option.Option<Burst>,
+export const wordsOrFail = (
+  ownerWords: Option.Option<string>,
   message: string
 ): Effect.Effect<string, ToolFailed> =>
-  Option.match(Option.flatMap(burst, ownWordsOf), {
+  Option.match(ownerWords, {
     onNone: () => failed(message),
     onSome: Effect.succeed,
   });
+
+export const ownWordsOrFail = (burst: Option.Option<Burst>, message: string) =>
+  wordsOrFail(Option.flatMap(burst, ownWordsOf), message);
 
 const defaultEnd = DateTime.now.pipe(
   Effect.map((now) =>
@@ -119,7 +122,12 @@ const dropStaleDrafts = Effect.fnUntraced(function* dropStaleDrafts({
     DateTime.formatIso(
       DateTime.subtractDuration(
         yield* DateTime.now,
-        Duration.millis(behavior.pendingApprovalExpiryMillis)
+        Duration.millis(
+          Math.max(
+            behavior.pendingApprovalExpiryMillis,
+            behavior.jobCardExpiryMillis
+          )
+        )
       )
     )
   );
@@ -181,10 +189,9 @@ const readsAPage = (read: TriggerRead | undefined) =>
 
 export const planSetUp = Effect.fnUntraced(function* planSetUp(
   services: TriggerToolServices,
-  { burst, eventId }: WatchTurn,
+  { ownerWords, eventId }: WatchTurn,
   request: WatchRequest
 ) {
-  const goal = yield* ownWordsOrFail(burst, triggerNeedsOwnerWordsMessage);
   const { label, when, script, endDay } = request;
   if (
     label === undefined ||
@@ -199,6 +206,7 @@ export const planSetUp = Effect.fnUntraced(function* planSetUp(
   if (Option.isSome(known)) {
     return knownDraft(known.value);
   }
+  const goal = yield* wordsOrFail(ownerWords, triggerNeedsOwnerWordsMessage);
   const endsAt =
     endDay === undefined
       ? yield* defaultEnd
@@ -323,13 +331,13 @@ const changedPartsOf = Effect.fnUntraced(function* changedPartsOf(
 
 export const planChange = Effect.fnUntraced(function* planChange(
   services: TriggerToolServices,
-  { burst, eventId }: WatchTurn,
+  { ownerWords, eventId }: WatchTurn,
   {
     current,
     request,
   }: { readonly current: StoredTrigger; readonly request: WatchRequest }
 ) {
-  const words = yield* ownWordsOrFail(burst, controlNeedsOwnerWordsMessage);
+  const words = yield* wordsOrFail(ownerWords, controlNeedsOwnerWordsMessage);
   const proposalId = yield* draftIdOf(eventId, current.triggerId, request);
   const known = yield* services.triggers.versionOfProposal(proposalId);
   if (Option.isSome(known)) {

@@ -678,7 +678,7 @@ describe("each local change as an action", multiTurnTimeout, () => {
                   redactor: yield* Redactor,
                   ownerTimeZone: Effect.succeed(Option.none()),
                 },
-                Option.none(),
+                { burst: Option.none() },
                 "turn-without-owner-message"
               ),
             };

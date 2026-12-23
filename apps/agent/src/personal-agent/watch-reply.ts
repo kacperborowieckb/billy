@@ -39,7 +39,7 @@ const notDoneTextOfCard: ReadonlyMap<string, string> = new Map([
   [startStoredScriptToolName, storedScriptNotStartedText],
 ]);
 
-const isWatchCard = (approval: PendingApproval) =>
+export const isWatchCard = (approval: PendingApproval) =>
   !holdsStoredActions(approval) && notDoneTextOfCard.has(approval.toolName);
 
 const notDoneTextOf = (approval: PendingApproval) =>

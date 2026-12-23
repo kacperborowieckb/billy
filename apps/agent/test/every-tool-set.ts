@@ -36,15 +36,19 @@ const burstOf = (forwardOrigin?: string): Burst => [
 
 export const messageTools = (
   burst: Burst,
-  services: OwnerMessageToolServices
+  services: OwnerMessageToolServices,
+  declarations?: readonly ToolDeclaration[]
 ) =>
-  toolsOfRun({
-    facts: runFacts.ownerMessage,
-    eventId: burst[0].eventId,
-    services,
-    burst: Option.some(burst),
-    answeredBurst: Option.some(burst),
-  });
+  toolsOfRun(
+    {
+      facts: runFacts.ownerMessage,
+      eventId: burst[0].eventId,
+      services,
+      burst: Option.some(burst),
+      answeredBurst: Option.some(burst),
+    },
+    declarations
+  );
 
 const longWork = {
   jobWork: {
@@ -101,7 +105,11 @@ export const everyToolSet = async (
                 toolsOfRun(runOf(facts, services), declarations),
               ])
             ),
-            forwardedMessage: messageTools(burstOf("Ana"), services),
+            forwardedMessage: messageTools(
+              burstOf("Ana"),
+              services,
+              declarations
+            ),
           };
         }).pipe(Effect.provide(fakeTurnServicesOf(ownerId)))
       )

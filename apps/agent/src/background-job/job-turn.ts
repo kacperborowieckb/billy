@@ -232,6 +232,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     services: { ...(yield* agentToolServices), behavior },
     burst: Option.none(),
     answeredBurst: Option.none(),
+    jobId,
     jobWork: {
       services: {
         extractor: yield* FileExtractor,

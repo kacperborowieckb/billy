@@ -3,6 +3,7 @@ import { Clock, Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
+import { recordIdsReadByScripts } from "../code-mode/script-run-reads.ts";
 import {
   chooseGoalJob,
   mayStartGoalJob,
@@ -323,6 +324,7 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
         ...noteIdsOf(
           reply.steps.map(({ responseMessages }) => responseMessages)
         ),
+        ...(yield* recordIdsReadByScripts(event.eventId)),
       ]),
     ],
   };

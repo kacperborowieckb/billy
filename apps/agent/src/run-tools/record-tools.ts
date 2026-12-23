@@ -30,8 +30,12 @@ import {
   updateNoteToolName,
 } from "../notes/update-note-tool.ts";
 import { ownerWordsOfTurn } from "../personal-agent/burst.ts";
+import { noteSourceOfJob } from "../personal-agent/note-source-of-job.ts";
 import { runScriptToolOf } from "../personal-agent/run-script-tool-of.ts";
-import { changeRoutineTool } from "../routine/change-routine-tool.ts";
+import {
+  changeRoutineTool,
+  logDraftEntriesTool,
+} from "../routine/change-routine-tool.ts";
 import {
   changeRoutineToolName,
   routinesToolName,
@@ -59,18 +63,22 @@ import {
   routineServicesOf,
   scheduleServicesOf,
 } from "./run-services.ts";
-import type { ToolDeclaration } from "./tool-declaration.ts";
+import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
+
+const noteOriginOf = ({ burst, jobId, services }: ToolRun) => ({
+  burst,
+  ...(jobId === undefined
+    ? {}
+    : { sourceWithNoBurst: noteSourceOfJob(services, jobId) }),
+});
 
 export const noteTools: readonly ToolDeclaration[] = [
   {
     name: captureNoteToolName,
-    facts: {
-      reads: ["Notes"],
-      changes: ["new Notes"],
-      needsOwner: "in the chat",
-    },
+    facts: { reads: ["Notes"], changes: ["new Notes"] },
     offerable: true,
-    make: (run) => captureNoteTool(noteServicesOf(run), run.burst, run.eventId),
+    make: (run) =>
+      captureNoteTool(noteServicesOf(run), noteOriginOf(run), run.eventId),
   },
   {
     name: updateNoteToolName,
@@ -179,11 +187,15 @@ export const routineTools: readonly ToolDeclaration[] = [
     },
     offerable: true,
     make: (run) =>
-      changeRoutineTool(
-        routineServicesOf(run),
-        run.eventId,
-        ownerWordsOfTurn(run.burst)
-      ),
+      changeRoutineTool(routineServicesOf(run), run.eventId, {
+        ownerWords: ownerWordsOfTurn(run.burst),
+        logsOnlyDrafts: run.jobId !== undefined,
+      }),
+  },
+  {
+    name: changeRoutineToolName,
+    facts: { reads: [], changes: ["draft Tracker entries"] },
+    make: (run) => logDraftEntriesTool(routineServicesOf(run), run.eventId),
   },
 ];
 

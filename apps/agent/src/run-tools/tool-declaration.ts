@@ -28,6 +28,7 @@ export interface ToolRun {
   readonly services: OwnerMessageToolServices;
   readonly burst: Option.Option<Burst>;
   readonly answeredBurst: Option.Option<Burst>;
+  readonly jobId?: string;
   readonly cards?: CardServices;
   readonly jobWork?: JobWork;
   readonly offersWatch?: boolean;

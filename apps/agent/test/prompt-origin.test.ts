@@ -62,6 +62,7 @@ const agentRunToolNames = [
   "make_proposal",
   "read_file",
   "read_page",
+  "run_script",
   "search_notes",
   "search_web",
   "set_schedule",

@@ -10,6 +10,7 @@ import {
   withdrawProposalToolName,
 } from "../approval/proposal-tool-names.ts";
 import { withdrawProposalTool } from "../approval/withdraw-proposal-tool.ts";
+import { ownWordsOf } from "../background-job/job-start.ts";
 import {
   forgetPreviewTool,
   forgetPreviewToolName,
@@ -47,8 +48,9 @@ import { storedScriptsTool } from "../stored-script/stored-scripts-tool.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { learnStyleTool } from "../style-writer/learn-style-tool.ts";
 import { triggerToolName } from "../trigger/trigger-values.ts";
-import { triggersTool } from "../trigger/triggers-tool.ts";
+import { offerWatchTool, triggersTool } from "../trigger/triggers-tool.ts";
 import { mcpServicesOf, ownerTimeZoneOf } from "./run-services.ts";
+import { jobWorkOf } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
 const eventIdsOf = ([first, ...rest]: Burst): readonly [
@@ -222,7 +224,19 @@ export const watchTools: readonly ToolDeclaration[] = [
       needsOwner: "in the chat",
     },
     make: ({ services, burst, eventId }) =>
-      triggersTool(triggerToolServicesOf(services), burst, eventId),
+      triggersTool(triggerToolServicesOf(services), {
+        ownerWords: Option.flatMap(burst, ownWordsOf),
+        eventId,
+      }),
+  },
+  {
+    name: triggerToolName,
+    facts: { reads: [], changes: ["new watches"] },
+    make: (run) =>
+      offerWatchTool(triggerToolServicesOf(run.services), {
+        ownerWords: Option.some(jobWorkOf(run).scope.ownerWords),
+        eventId: run.eventId,
+      }),
   },
   {
     name: storedScriptToolName,
