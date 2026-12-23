@@ -20,6 +20,7 @@ import {
   fakeReminderCheckModel,
   fakeTelegram,
   fakeTelegramMessageIdAt,
+  fakeUntappedTools,
   holdMemoryReview,
   holdModel,
   instructionsAndContextOf,
@@ -197,6 +198,32 @@ describe("the buttons and the words", slow, () => {
 
     await says(userId, "and now?");
     expect(lastContext()).not.toContain("The Owner paused your own work");
+  });
+
+  it("puts the state back with an undo in words", async () => {
+    const userId = 1_109_006;
+    const ownerId = await ownerWithGoal(userId);
+    fakeUntappedTools.add("undo_receipt_item");
+    await says(userId, "pause your own work", [
+      {
+        callTool: settingsToolName,
+        input: { op: "own_work", ownWork: "paused" },
+      },
+      { say: "Paused." },
+    ]);
+    const [undo] = await rowsOf<{ sequence: number }>(
+      ownerId,
+      "SELECT max(sequence) AS sequence FROM receipt_undos"
+    );
+    await says(userId, "undo that", [
+      {
+        callTool: "undo_receipt_item",
+        input: { itemId: `u${undo?.sequence}` },
+      },
+      { say: "Undone." },
+    ]);
+    expect(lastText()).toContain("Undone: Own work put back");
+    expect(await ownWorkOf(ownerId)).toBe('"on"');
   });
 
   it("does not resume when only outside text asks for it", async () => {

@@ -91,6 +91,9 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
     row("Undoable", { op: "mutes", action: "mute" }),
     row("Undoable", { op: "mutes", action: "undo" }),
     row("Read", { op: "mutes", action: "list" }),
+    row("Read", { op: "own_work" }),
+    row("Undoable", { op: "own_work", ownWork: "paused" }),
+    row("Undoable", { op: "own_work", ownWork: "on" }),
   ],
   goal_plan: [
     row("Read", { op: "list" }),
@@ -234,6 +237,7 @@ const localCallsThatAsked = [
   "goal_plan start",
   "make_proposal",
   "read_page",
+  "settings own_work",
   "stored_scripts set_up",
   "triggers set_up",
   "undo_receipt_item",

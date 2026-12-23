@@ -655,6 +655,10 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
     },
     { input: { op: "mutes", action: "mute" }, reversal: "RestorePreference" },
     { input: { op: "mutes", action: "undo" }, reversal: "RestorePreference" },
+    {
+      input: { op: "own_work", ownWork: "paused" },
+      reversal: "RestorePreference",
+    },
   ],
   update_profile: [
     {
