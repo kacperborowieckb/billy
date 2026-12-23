@@ -325,7 +325,7 @@ describe("A friend opens an invite link", () => {
   });
 
   it("tells an existing Owner that they are in and keeps the link unused", async () => {
-    await addOwner(201_009);
+    const ownerId = await addOwner(201_009);
     const { code, inviteId } = await invite();
 
     await open(201_009, code);
@@ -334,7 +334,7 @@ describe("A friend opens an invite link", () => {
 
     expect(sentTo(201_009)).toEqual([alreadyInText, alreadyInText]);
     expect(await listedInvite(inviteId)).toMatchObject({ state: "waiting" });
-    expect(fakeModel.doGenerateCalls).toEqual([]);
+    expect(await receivedEventsOf(ownerId)).toEqual([]);
   });
 
   it("gives a suspended Owner no answer and keeps the link unused", async () => {
