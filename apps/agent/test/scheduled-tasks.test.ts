@@ -213,6 +213,7 @@ describe("the tools of a Scheduled Task Turn", () => {
       "run_script",
       "search_notes",
       "search_web",
+      "start_background_job",
     ]);
     expect(names).not.toContain("stay_silent");
     expect(names).not.toContain("react");

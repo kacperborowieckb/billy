@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { NoToolInput, ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -6,15 +6,15 @@ import type { Burst } from "../personal-agent/burst.ts";
 import type { Inbox } from "../personal-agent/inbox.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
-import type { BackgroundJobs } from "./background-jobs.ts";
 import {
   browserLookUpFirstRule,
   lookUpScreenshotText,
 } from "./browser-look-up-rule.ts";
 import { earlierOwnerMessagesOf } from "./earlier-owner-messages.ts";
 import { jobOnlyAbilitiesText } from "./job-only-abilities.ts";
-import { jobStartOf } from "./job-start.ts";
+import { startPartsOfBurst } from "./job-start.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
+import type { JobRefusal, JobRefused, JobRequest } from "./start-job.ts";
 
 export const jobNeedsOwnerWordsMessage =
   "Code did not start a Background Job, because no message of this request has words that the Owner wrote. Tell the Owner that you start long work only when they ask for it in their own words. Nothing runs.";
@@ -25,17 +25,31 @@ export const tooManyRunningJobsMessage = (maxRunningJobs: number) =>
 export const jobNotStartedMessage =
   "The Background Job could not be started. Tell the Owner that you could not start the work and that nothing runs.";
 
+const refusalMessageOf = (
+  reason: JobRefusal,
+  { maxRunningBackgroundJobs }: BehaviorConfig
+) => {
+  if (reason === "no_consent") {
+    return jobNeedsOwnerWordsMessage;
+  }
+  return reason === "no_free_place"
+    ? tooManyRunningJobsMessage(maxRunningBackgroundJobs)
+    : jobNotStartedMessage;
+};
+
+export type StartJob = (
+  request: JobRequest,
+  behavior: BehaviorConfig
+) => Effect.Effect<string, JobRefused>;
+
 interface StartJobServices extends Omit<RecordedToolServices, "eventId"> {
-  readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly startJob: StartJob;
   readonly inbox: Pick<Inbox["Service"], "ownWordsBefore">;
-  readonly behavior: Pick<
-    BehaviorConfig,
-    "jobEarlierOwnerMessages" | "maxRunningBackgroundJobs"
-  >;
+  readonly behavior: BehaviorConfig;
 }
 
 export const startBackgroundJobTool = (
-  { backgroundJobs, inbox, behavior, progress, redactor }: StartJobServices,
+  { startJob, inbox, behavior, progress, redactor }: StartJobServices,
   burst: Burst,
   eventId: string
 ) =>
@@ -62,33 +76,22 @@ export const startBackgroundJobTool = (
             () => new ToolFailed({ message: jobNotStartedMessage })
           )
         );
-        const start = jobStartOf(
-          burst,
-          earlier.map(({ text }) => text)
-        );
-        if (Option.isNone(start)) {
-          return yield* new ToolFailed({ message: jobNeedsOwnerWordsMessage });
-        }
-        const { context, trust } = start.value;
-        const jobId = yield* backgroundJobs
-          .start({
-            maxRunningJobs: behavior.maxRunningBackgroundJobs,
-            origin: "owner_message",
+        const jobId = yield* startJob(
+          {
+            subject: { origin: "owner_message", burst },
             startEventId: eventId,
-            context,
-            trust,
-          })
-          .pipe(
-            Effect.mapError(
-              (failure) =>
-                new ToolFailed({
-                  message:
-                    failure._tag === "TooManyRunningJobs"
-                      ? tooManyRunningJobsMessage(failure.maxRunningJobs)
-                      : jobNotStartedMessage,
-                })
-            )
-          );
+            ...startPartsOfBurst(
+              burst,
+              earlier.map(({ text }) => text)
+            ),
+          },
+          behavior
+        ).pipe(
+          Effect.mapError(
+            ({ reason }) =>
+              new ToolFailed({ message: refusalMessageOf(reason, behavior) })
+          )
+        );
         return { started: true, jobId };
       }),
     }

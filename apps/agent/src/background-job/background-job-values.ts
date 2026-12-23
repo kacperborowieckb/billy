@@ -1,6 +1,21 @@
-export const jobOrigins = ["owner_message", "goal_plan"] as const;
+export const jobOrigins = [
+  "owner_message",
+  "schedule",
+  "trigger",
+  "goal_plan",
+] as const;
 
 export type JobOrigin = (typeof jobOrigins)[number];
+
+export const originsOfOwnJobs = [
+  "schedule",
+  "trigger",
+] as const satisfies readonly JobOrigin[];
+
+export type OriginOfOwnJob = (typeof originsOfOwnJobs)[number];
+
+export const isOriginOfOwnJob = (origin: JobOrigin): origin is OriginOfOwnJob =>
+  originsOfOwnJobs.some((ownOrigin) => ownOrigin === origin);
 
 export const jobStatuses = [
   "running",

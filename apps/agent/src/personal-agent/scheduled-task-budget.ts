@@ -24,8 +24,7 @@ export const scheduledTaskCostSpentTodayUsd = Effect.fnUntraced(
     >
   ) {
     const ledger = yield* UsageLedger;
-    return yield* ledger.costSpentUsd(
-      "scheduled_task",
+    return yield* ledger.scheduledTaskCostSpentUsd(
       yield* startOfOwnerDay(behavior),
       behavior
     );

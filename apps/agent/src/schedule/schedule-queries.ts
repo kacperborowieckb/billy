@@ -106,6 +106,13 @@ export const makeScheduleQueries = Effect.fnUntraced(
           Effect.map((rows) => firstOf(rows))
         );
 
+    const sourceEventIdOf = (scheduleId: string) =>
+      database
+        .select({ sourceEventId: schedules.sourceEventId })
+        .from(schedules)
+        .where(ownRow(scheduleId))
+        .pipe(Effect.map(([row]) => row?.sourceEventId));
+
     const activeRowById = (scheduleId: string) =>
       database
         .select()
@@ -263,6 +270,7 @@ export const makeScheduleQueries = Effect.fnUntraced(
       ...links,
       requireRoomForScheduledTask,
       byId,
+      sourceEventIdOf,
       activeRowById,
       cancelledRowById,
       dueRowById,

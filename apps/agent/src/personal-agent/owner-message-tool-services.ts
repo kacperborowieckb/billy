@@ -2,6 +2,7 @@ import type { Grants } from "../approval/grants.ts";
 import type { Outbox } from "../approval/outbox.ts";
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import type { StartJob } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import type { Files } from "../file/files.ts";
@@ -55,6 +56,7 @@ export interface OwnerMessageToolServices
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly startJob: StartJob;
   readonly inbox: Inbox["Service"];
   readonly triggers: Triggers["Service"];
   readonly storedScripts: StoredScripts["Service"];

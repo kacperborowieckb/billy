@@ -58,16 +58,18 @@ export const capture = async (
   );
 };
 
-export const askForWatch = async (userId: number, input = setUpInput) => {
+export const watchRequest = "tell me when a new invoice note arrives";
+
+export const askForWatch = async (
+  userId: number,
+  input = setUpInput,
+  request = watchRequest
+) => {
   scriptModel([
     { callTool: triggerToolName, input },
     { say: "Tap Start to watch." },
   ]);
-  await say(
-    userId,
-    "tell me when a new invoice note arrives",
-    fakeTelegram.sent.length
-  );
+  await say(userId, request, fakeTelegram.sent.length);
 };
 
 export const pendingCardOf = (ownerId: string) =>
@@ -80,12 +82,7 @@ export const pendingCardOf = (ownerId: string) =>
     return card as NonNullable<typeof card>;
   });
 
-export const startWatch = async (
-  userId: number,
-  ownerId: string,
-  input = setUpInput
-) => {
-  await askForWatch(userId, input);
+export const approveWatch = async (userId: number, ownerId: string) => {
   const card = await pendingCardOf(ownerId);
   const sentBefore = fakeTelegram.sent.length;
   scriptModel([{ say: "I watch it now." }]);
@@ -93,6 +90,15 @@ export const startWatch = async (
   await vi.waitFor(() =>
     expect(fakeTelegram.sent.length).toBeGreaterThan(sentBefore)
   );
+};
+
+export const startWatch = async (
+  userId: number,
+  ownerId: string,
+  input = setUpInput
+) => {
+  await askForWatch(userId, input);
+  await approveWatch(userId, ownerId);
 };
 
 export const triggerRowOf = async (ownerId: string) => {

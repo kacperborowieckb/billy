@@ -8,7 +8,7 @@ Issues [#1110](https://github.com/kacperborowieckb/billy/issues/1110) for the to
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.
 
-Section 1 is built. Section 2 is accepted but not true in code until #1111 is built. [Background Jobs](../areas/background-jobs.md) says what is built.
+Section 1 is built. Section 2 is built for `owner_message`, `schedule`, and `trigger` (#1111). `goal_plan` keeps its own path until a later ticket of the spec. [Background Jobs](../areas/background-jobs.md) says what is built.
 
 [0108](0108-background-job.md) section 4 leaves the consent of a Schedule and of a Trigger open. This record closes it.
 
@@ -36,7 +36,10 @@ Section 1 is built. Section 2 is accepted but not true in code until #1111 is bu
 - **The goal text is always words that the Owner wrote or approved**: the Burst, the stored prompt of a Scheduled Task with the Prompt Origin `owner_asked`, the stored goal of a Trigger version, or the goal of a Goal Plan. A Schedule with the Prompt Origin `model_text` starts no job.
 - **All other text is data.** The values of a match and the text of a page go into the start context with their Trust Level and their source.
 - **The short run stays the default.** A Scheduled Task Turn and a Trigger Turn start a job only when the work needs more than one short run, and then they send no message of their own.
-- **No second job for a running subject.** A fire of a subject whose job still runs or waits starts no other one.
+- **No second job for a running subject.** A fire of a subject whose job still runs or waits starts no other one. The short run answers that fire (chosen in this record).
+- **The short run decides before it reads** (chosen in this record). Code refuses the start after the run read text that other people may have written in a tool result, made a change, or got a failed or a waiting call. So text of a page or a mail cannot cause a job, and no work runs two times. The values of a match come with the wake. At most, they can let the fire start its one job, with the goal that the Owner approved.
+- **Jobs that no chat message started have 3 places of their own and a queue** (`maxRunningOwnBackgroundJobs`). They never take a place of the chat, and a full queue refuses no start.
+- **The jobs of a Scheduled Task count toward the Scheduled Task Budget.** At the Budget no job starts, and a running job asks "Keep going?". After that tap, only the job limits hold the job (chosen in this record).
 
 ## What this changes in earlier records
 

@@ -4,18 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { ForgetPlans } from "../src/forget/forget-plans.ts";
-import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { storageManifest } from "../src/storage-manifest/storage-manifest.ts";
 import { Triggers } from "../src/trigger/triggers.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import {
-  everyStoreText,
-  keepNote,
-  noteIdOf,
-  tapApprove,
-} from "./forget-test-agent.ts";
+import { everyStoreText, keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { agentOf, approvalsOf, say } from "./mcp-approval-flow.ts";
 import {
   countOf,
@@ -35,6 +29,7 @@ import {
   setUpInput,
   startWatch,
 } from "./trigger-flow.ts";
+import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const triggerTables = [
   "triggers",
@@ -63,50 +58,6 @@ const usageCountOf = async (ownerId: string) => {
     "SELECT count(*) AS total FROM model_usage WHERE task = 'trigger_check'"
   );
   return row?.total ?? 0;
-};
-
-const forgetPlanCard = (ownerId: string) =>
-  vi.waitFor(async () => {
-    const rows = await sqlIn<{
-      pending_approval_id: string;
-      channel_message_id: string;
-      owner_summary: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id, owner_summary FROM pending_approvals WHERE kind = 'forget_plan' AND state = 'pending' AND channel_message_id IS NOT NULL"
-    );
-    expect(rows).toHaveLength(1);
-    return rows[0] as NonNullable<(typeof rows)[number]>;
-  });
-
-const askToForget = async (
-  userId: number,
-  ownerId: string,
-  input: Record<string, unknown>
-) => {
-  scriptModel([
-    {
-      callTool: forgetPreviewToolName,
-      input: { noteIds: [], profileEntryIds: [], ...input },
-    },
-    { say: "Tap Approve to delete it." },
-  ]);
-  await say(userId, "forget it", fakeTelegram.sent.length);
-  return forgetPlanCard(ownerId);
-};
-
-const approveForget = async (
-  userId: number,
-  card: { pending_approval_id: string; channel_message_id: string }
-) => {
-  await tapApprove(userId, {
-    pendingApprovalId: card.pending_approval_id,
-    messageId: Number(card.channel_message_id),
-  });
-  await vi.waitFor(
-    () => expect(sentTexts().at(-1)).toContain("I emptied my records"),
-    { timeout: 10_000 }
-  );
 };
 
 const storedTexts = async (ownerId: string) => {

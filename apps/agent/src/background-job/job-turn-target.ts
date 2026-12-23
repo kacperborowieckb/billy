@@ -104,4 +104,5 @@ export type JobTurnOpening =
   | { readonly _tag: "Ended" }
   | { readonly _tag: "CostLimitReached"; readonly resetsAt: string }
   | { readonly _tag: "JobLimitReached" }
-  | { readonly _tag: "OwnWorkPaused" };
+  | { readonly _tag: "OwnWorkPaused" }
+  | { readonly _tag: "WaitsForPlace" };

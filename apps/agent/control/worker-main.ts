@@ -23,7 +23,7 @@ export const workerMainOf = ({
   readonly expireApprovals: boolean | undefined;
   readonly reminderCheck: ReminderCheckMode | undefined;
 }) => {
-  if (messages.some((message) => message.startsWith(jobBrowsePrefix))) {
+  if (messages.some((message) => message.includes(jobBrowsePrefix))) {
     return { main: "control/browser-task-worker.ts" };
   }
   if (reminderCheck !== undefined) {

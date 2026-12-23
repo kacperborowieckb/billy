@@ -167,6 +167,7 @@ export const runModelTurn = <Failure, Requirements>({
       approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
       hold: yield* runHoldOf(factsOfTurn[task].startedBy),
+      handOver: kind.handOver,
     }).pipe(Effect.catchTag("RunHeld", () => Effect.succeed("held" as const)));
     if (decided === "held") {
       return heldResult;

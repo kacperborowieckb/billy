@@ -375,7 +375,10 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
       yield* pressKeepGoing(settings.behavior, eventId, keepGoingJobId.value)
     );
   } else if (Option.isSome(jobId)) {
-    yield* answerPress(pressId, yield* pressStopJob(eventId, jobId.value));
+    yield* answerPress(
+      pressId,
+      yield* pressStopJob(settings.behavior, eventId, jobId.value)
+    );
   } else if (Option.isSome(sendId)) {
     yield* pressSendOrItsUndo(settings, event, sendId.value);
   } else if (Option.isSome(grantId)) {

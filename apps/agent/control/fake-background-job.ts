@@ -13,10 +13,12 @@ import {
 
 export const fakeJobPrefix = "job: ";
 
+export const fakeJobWatchPrefix = "watch with job: ";
+
 export const fakeJobStartReply = "I am on it. The result comes as a message.";
 
 const jobContextLabel = "[Background Job, step ";
-const goalLabel = "Goal, in the Owner's words:";
+const goalLabelStart = "Goal, ";
 const sentFilesLabel = "Files that the Owner sent with the request: ";
 const setScheduleToolName = "set_schedule";
 const captureNoteToolName = "capture_note";
@@ -49,9 +51,17 @@ const callOf = (step: number, name: string, input: object) => ({
   ],
 });
 
+export const fakeHandOverMessage = () =>
+  callOf(0, startBackgroundJobToolName, {});
+
+const watchResultMessage = (jobContext: string) =>
+  callOf(1, finishJobToolName, {
+    result: `A job looked at what your watch found: ${/^Match: (?<match>.*)$/mu.exec(jobContext)?.groups?.["match"] ?? "nothing"}`,
+  });
+
 const fakeJobStartMessage = (toolResult: string | undefined) =>
   toolResult === undefined
-    ? callOf(0, startBackgroundJobToolName, {})
+    ? fakeHandOverMessage()
     : { role: "assistant", content: fakeJobStartReply };
 
 const textOfContent = (content: unknown) =>
@@ -65,7 +75,8 @@ const jobContextOf = (messages: Messages) =>
 
 const fakeJobPlanOf = (jobContext: string) => {
   const lines = jobContext.split("\n");
-  const goal = lines[lines.indexOf(goalLabel) + 1] ?? "";
+  const goal =
+    lines[lines.findIndex((line) => line.startsWith(goalLabelStart)) + 1] ?? "";
   const [mode = "", fileWords = ""] = goal
     .slice(fakeJobPrefix.length)
     .split("|");
@@ -173,9 +184,11 @@ const noteJobTurnMessage = (text: string, results: readonly string[]) =>
     : callOf(2, finishJobToolName, { result: "I saved your Note." });
 
 const fakeJobTurnMessage = (messages: Messages) => {
-  const { mode, fileWords, sentFileId } = fakeJobPlanOf(
-    jobContextOf(messages) ?? ""
-  );
+  const jobContext = jobContextOf(messages) ?? "";
+  if (jobContext.includes(fakeJobWatchPrefix)) {
+    return watchResultMessage(jobContext);
+  }
+  const { mode, fileWords, sentFileId } = fakeJobPlanOf(jobContext);
   const results = toolResultsOf(messages);
   if (mode === "browse") {
     return fakeBrowseJobMessage(fileWords, results[0]);

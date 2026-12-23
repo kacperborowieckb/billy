@@ -33,7 +33,9 @@ export const noteSourceOfJob = Effect.fnUntraced(function* noteSourceOfJob(
   if (Option.isNone(job)) {
     return Option.none<NoteSource>();
   }
-  return (yield* burstOfTurn(job.value.startEventId).pipe(
+  return (yield* burstOfTurn(
+    job.value.askedInEventId ?? job.value.startEventId
+  ).pipe(
     Effect.provideService(Inbox, inbox),
     Effect.provideService(Journal, journal)
   )).pipe(Option.map(startMessageOf));

@@ -2,12 +2,12 @@ import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
+import { forgetJobsOfSubjects } from "../background-job/forget-jobs-of-subjects.ts";
 import { raiseRevisionWhenItemsDeleted } from "../display-transcript/display-transcript.ts";
 import {
   transcriptChanged,
   transcriptSinks,
 } from "../display-transcript/transcript-sinks.ts";
-import { forgetGoalJobs } from "../goal-job/goal-job-rows.ts";
 import { unlinkRoutinesFromGoalPlans } from "../goal-plan/goal-plan-forget.ts";
 import { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
@@ -284,7 +284,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* releaseCancelledFires(scope.pendingEventIds);
       yield* cancelOpenWork(scope);
       yield* turnProgress.forgetSettled(
-        yield* forgetGoalJobs(database, request.forgetId, scope.goalPlanIds)
+        yield* forgetJobsOfSubjects(database, request.forgetId, scope)
       );
       const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, scope, extraInbox);

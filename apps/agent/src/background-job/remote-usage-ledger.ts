@@ -18,7 +18,7 @@ export const remoteUsageLedger = (
     addToolCost: () => notOutsideTheAgent,
     read: notOutsideTheAgent,
     tokensSpent: () => notOutsideTheAgent,
-    costSpentUsd: () => notOutsideTheAgent,
+    scheduledTaskCostSpentUsd: () => notOutsideTheAgent,
     selfStartedCostSpentUsd: () => notOutsideTheAgent,
     ownerCostSpentUsd: () => notOutsideTheAgent,
     eventPrefixCostUsd: () => notOutsideTheAgent,

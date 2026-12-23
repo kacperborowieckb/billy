@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect";
 
+import { handOverToJobTool } from "../background-job/hand-over-tool.ts";
 import {
   finishJobTool,
   finishJobToolName,
@@ -52,6 +53,11 @@ export const jobControlTools: readonly ToolDeclaration[] = [
         justWrittenBurstOf(run),
         run.eventId
       ),
+  },
+  {
+    name: startBackgroundJobToolName,
+    facts: { reads: [], changes: [], startsWork: true },
+    make: () => handOverToJobTool,
   },
   {
     name: listBackgroundJobsToolName,

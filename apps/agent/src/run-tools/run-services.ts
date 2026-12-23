@@ -8,7 +8,9 @@ import type { ToolRun } from "./tool-declaration.ts";
 export const scheduleServicesOf = ({ facts, services }: ToolRun) =>
   scheduleToolServicesOf(
     services,
-    facts.startedBy === "owner" ? "owner-message" : "proactive"
+    facts.startedBy === "owner" || facts.steps === "Background Job"
+      ? "owner-message"
+      : "proactive"
   );
 
 export const ownerTimeZoneOf = (services: OwnerMessageToolServices) =>

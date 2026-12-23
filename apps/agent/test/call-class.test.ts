@@ -303,8 +303,12 @@ const rowsOfNarrowJobTools: Readonly<Record<string, readonly Row[]>> = {
   triggers: [row("AlwaysAsk", { op: "set_up" })],
 };
 
+const jobToolSetNames: ReadonlySet<string> = new Set(["job", "ownJob"]);
+
 const localRowsOf = (toolName: string, toolSetName: string) =>
-  (toolSetName === "job" ? rowsOfNarrowJobTools[toolName] : undefined) ??
+  (jobToolSetNames.has(toolSetName)
+    ? rowsOfNarrowJobTools[toolName]
+    : undefined) ??
   localTable[toolName] ??
   [];
 

@@ -32,6 +32,7 @@ export interface StoredTrigger {
   readonly dryRunMatches: readonly TriggerMatch[];
   readonly endsAt: string;
   readonly fireAction: FireAction | undefined;
+  readonly sourceEventId: string;
   readonly createdAt: string;
   readonly watchedSince: string;
   readonly wakeSequence: number;
@@ -97,6 +98,7 @@ export const storedTriggerOf = ({
           storedScriptId: version.storedScriptId,
           storedScriptVersion: version.storedScriptVersion,
         },
+  sourceEventId: trigger.sourceEventId,
   createdAt: trigger.createdAt,
   watchedSince: trigger.watchedSince ?? trigger.createdAt,
   wakeSequence: trigger.wakeSequence,

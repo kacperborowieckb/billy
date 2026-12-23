@@ -7,6 +7,7 @@ import {
   backgroundJobMessages,
   backgroundJobs,
 } from "./background-job-schema.ts";
+import { outsideHeldJobsIn } from "./held-job-messages.ts";
 
 export const jobRetryMinutes = 5;
 
@@ -36,9 +37,12 @@ export const backgroundJobAlarmAt = Effect.fnUntraced(
       .select({ sendAt: backgroundJobMessages.sendAt })
       .from(backgroundJobMessages)
       .where(
-        or(
-          eq(backgroundJobMessages.state, "waiting"),
-          isNotNull(backgroundJobMessages.approvalsEventId)
+        and(
+          or(
+            eq(backgroundJobMessages.state, "waiting"),
+            isNotNull(backgroundJobMessages.approvalsEventId)
+          ),
+          yield* outsideHeldJobsIn(database)
         )
       );
     const undeleted = yield* database

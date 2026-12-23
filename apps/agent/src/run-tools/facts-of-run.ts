@@ -32,5 +32,7 @@ export const factsOfSchedule = ({
 
 export const factsOfJob = {
   owner_message: runFacts.job,
+  schedule: runFacts.ownJob,
+  trigger: runFacts.ownJob,
   goal_plan: runFacts.goalResearch,
 } as const satisfies Record<JobOrigin, RunFacts>;

@@ -60,6 +60,7 @@ import { writeBackMarkerOf } from "./write-back.ts";
 
 const hasEndedSending = (state: DeliveryState) =>
   state._tag === "Sent" ||
+  state._tag === "Silent" ||
   state._tag === "SendFailed" ||
   state._tag === "Unconfirmed" ||
   state._tag === "FailedNoticePending" ||

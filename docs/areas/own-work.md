@@ -22,7 +22,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 | The Brief, follow-ups, coaching, Check-ins | Replies and the work of an Approval tap |
 | Scheduled Tasks and Stored Scripts | Reminders |
 | Watches: checks, fires, and their lines | Background Jobs that the Owner asked for in the chat |
-| The Night Review, Quiet Looks, Goal Jobs | The expiry of a card and its one reminder |
+| The Night Review, Quiet Looks, Goal Jobs, and the jobs of Scheduled Tasks and watches | The expiry of a card and its one reminder |
 | The Reminder check | Compaction |
 
 - **A Reminder** comes as the plain text of the Owner. No [Reminder check](schedules-and-proactivity.md#reminder-check) runs, and no Reminder is skipped, because its line would need the Brief.
@@ -32,6 +32,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 - **A due time is skipped.** The Schedule fires, and code completes it with no run: a repeating Schedule goes to its next time, and a one-time Schedule is done.
 - **A running Turn** stops before its next model call. Code refuses each tool call that the model asks for after the pause. The finished tool calls stay in the Turn progress, and the Event waits in the Inbox.
 - **A running Goal Job** stops before its next Job Turn. When its model call ends in the pause, code drops the answer and makes no read. Its Workflow waits for the resume and looks again each hour.
+- **A job of a Scheduled Task or a watch** starts not at all in the pause. One in the queue gets its place and waits. In a running one, code refuses each tool call, saves no checkpoint of the cut Job Turn, and sends no message. An answer that was complete before the pause is saved, and its message waits.
 - **The Night Review and a Quiet Look** end after the model call that runs, with the result `stopped`. They change nothing and leave their input for the next run. Help of a look that was ready waits for the Brief.
 - **A Stored Script** that runs ends before its changes, with no message. It is not run again.
 - **The Outbox.** Code withdraws each waiting call of a held run, edits its Receipt line, and writes one row in the Conversation. A call of a reply or of a chat job stays.
@@ -41,7 +42,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 
 - **No missed run is repeated.** A run whose due time is before the resume, and that did not start, is skipped. This holds also when no alarm ran in the pause.
 - **A started run goes on** from its finished steps and sends its one message.
-- **A Goal Job goes on** at the Job Turn where it stopped.
+- **A Goal Job and a job of a Scheduled Task or a watch go on** at the Job Turn where they stopped, and a message that waited is sent.
 - **A watch takes a new first look.** Code checks each active watch at once, stores the matches, and fires for nothing. A failed first look is tried again. The next check fires only for what is new then. A fire that waited for the end of the Quiet Hours is dropped.
 - A watch that the Owner paused by itself stays paused. After its own resume it also takes a first look, when the Pause of own work ended after its last check.
 

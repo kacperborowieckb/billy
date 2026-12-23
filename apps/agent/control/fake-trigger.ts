@@ -1,4 +1,8 @@
 import { matchedWatchMarker } from "../src/trigger/trigger-values.ts";
+import {
+  fakeHandOverMessage,
+  fakeJobWatchPrefix,
+} from "./fake-background-job.ts";
 
 const fakeWatchPrefix = "watch: ";
 const fakePagesWatchPrefix = "watch pages: ";
@@ -25,6 +29,7 @@ const filesScriptFor = (word: string) =>
 
 export const isFakeWatchRequest = (request: string) =>
   request.startsWith(fakeWatchPrefix) ||
+  request.startsWith(fakeJobWatchPrefix) ||
   request.startsWith(fakePagesWatchPrefix) ||
   request.startsWith(fakeFilesWatchPrefix) ||
   request.startsWith(fakeTrackerWatchPrefix) ||
@@ -74,7 +79,7 @@ const setUpOf = (request: string, systemText: string) => {
       script: filesScriptFor(word),
     };
   }
-  const word = request.slice(fakeWatchPrefix.length);
+  const word = request.slice(request.indexOf(": ") + 2);
   return {
     label: `Notes about ${word}`.slice(0, 40),
     when: `a new note about ${word} arrives`,
@@ -208,9 +213,13 @@ const reminderOfferOf = (day: string) => ({
 });
 
 export const fakeTriggerRunMessage = (
+  watchWords: string,
   instructionsAndContext: string,
   toolResult: string | undefined
 ) => {
+  if (watchWords.includes(fakeJobWatchPrefix) && toolResult === undefined) {
+    return fakeHandOverMessage();
+  }
   const day = dueDayPattern.exec(instructionsAndContext)?.groups?.["day"];
   if (day !== undefined && toolResult === undefined) {
     return reminderOfferOf(day);

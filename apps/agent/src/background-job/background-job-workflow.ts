@@ -84,6 +84,20 @@ export const ownWorkWaitStepName = (
 ) =>
   `wait for the resume of own work before job turn ${stepNumber}, pause ${pause}, wait ${wait}`;
 
+export const placeCheckStepName = (
+  stepNumber: number,
+  pause: number,
+  wait: number
+) =>
+  `check the place before job turn ${stepNumber}, pause ${pause}, check ${wait}`;
+
+export const placeWaitStepName = (
+  stepNumber: number,
+  pause: number,
+  wait: number
+) =>
+  `wait for a place before job turn ${stepNumber}, pause ${pause}, wait ${wait}`;
+
 export const ownerWaitTimeout = "1 hour";
 
 const endOfWait = (wait: Promise<unknown>) =>
@@ -128,6 +142,29 @@ const ownWorkWaitOf = (
   check: (port) => port.ownWorkWaitOf(jobId),
   wait: 1,
 });
+
+const placeWaitOf = (
+  jobId: string,
+  { stepNumber, pauses }: JobPosition
+): AnswerWait => ({
+  checkStepName: (wait) => placeCheckStepName(stepNumber, pauses + 1, wait),
+  waitStepName: (wait) => placeWaitStepName(stepNumber, pauses + 1, wait),
+  check: (port) => port.placeWaitOf(jobId),
+  wait: 1,
+});
+
+const pauseWaits = {
+  JobLimitReached: keepGoingWaitOf,
+  OwnWorkPaused: ownWorkWaitOf,
+  WaitsForPlace: placeWaitOf,
+} as const;
+
+const isPause = (
+  result: JobStepResult
+): result is Extract<
+  JobStepResult,
+  { readonly _tag: keyof typeof pauseWaits }
+> => result._tag in pauseWaits;
 
 const liveJobTurnModels = (env: Env, ownerId: OwnerId): JobTurnModels =>
   Layer.unwrap(
@@ -233,13 +270,11 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
       );
       return await this.runFrom(params, step, { ...position, costWaits });
     }
-    if (result._tag === "JobLimitReached" || result._tag === "OwnWorkPaused") {
-      const waitOf =
-        result._tag === "JobLimitReached" ? keepGoingWaitOf : ownWorkWaitOf;
+    if (isPause(result)) {
       const answered = await this.waitForAnswer(
         params,
         step,
-        waitOf(params.jobId, position)
+        pauseWaits[result._tag](params.jobId, position)
       );
       if (answered === "Ended") {
         return { _tag: "Ended" };

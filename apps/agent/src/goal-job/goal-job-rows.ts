@@ -8,7 +8,6 @@ import {
   decodeStartContext,
   encodeStartContext,
 } from "../background-job/job-start-context.ts";
-import { jobTurnEventIdsUpTo } from "../background-job/job-turn-event-id.ts";
 import type { SelfStartedKind } from "../goal-lesson/goal-lesson-values.ts";
 import { goalPlans } from "../goal-plan/goal-plan-schema.ts";
 import type { GoalResearchNote } from "../goal-plan/goal-plan-values.ts";
@@ -192,24 +191,3 @@ export const keepFailedResearchNote = Effect.fnUntraced(
     );
   }
 );
-
-export const forgetGoalJobs = Effect.fnUntraced(function* forgetGoalJobs(
-  database: Database,
-  forgetId: string,
-  goalPlanIds: readonly string[]
-) {
-  if (goalPlanIds.length === 0) {
-    return [];
-  }
-  const forgotten = yield* database
-    .update(backgroundJobs)
-    .set({ ...endedContent, status: "forgotten", forgetId })
-    .where(inArray(backgroundJobs.goalPlanId, [...goalPlanIds]))
-    .returning({
-      jobId: backgroundJobs.jobId,
-      stepsDone: backgroundJobs.stepsDone,
-    });
-  return forgotten.flatMap(({ jobId, stepsDone }) =>
-    jobTurnEventIdsUpTo(jobId, stepsDone + 1)
-  );
-});
