@@ -72,3 +72,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0131: The browser closes for text that can be private, not for each text with no source](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)
 - [0132: One control pauses all work that Billy starts, and each wake gives one reason](0132-the-pause-of-own-work-and-the-reasons.md)
 - [0133: Any wake starts the one job engine, and tools come from facts](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md)
+- [0134: A job with private data searches the web through a Part, and code checks its one text](0134-parts-and-the-part-brief.md)
