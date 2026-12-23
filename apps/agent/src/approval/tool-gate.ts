@@ -3,13 +3,12 @@ import type { Effect } from "effect";
 
 import { textFoundInWords } from "../routine/owner-words.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
-import { browseGoalNotOwnerWordsReason } from "./browse-request.ts";
+import { browseRefusals } from "./browse-request.ts";
 import type { BrowseRequest } from "./browse-request.ts";
 import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
 import {
   reachesOnlyOwnAccountsAfterAnotherSource,
-  readOnlyThePublicWeb,
   sendsOutsideTextElsewhere,
 } from "./outside-destinations.ts";
 import { makeProposalToolName } from "./proposal-tool-names.ts";
@@ -60,6 +59,7 @@ export interface GatedCall {
   readonly readOutsideText: boolean;
   readonly sourceConnections: readonly string[];
   readonly ownAccountsRead: readonly string[];
+  readonly mayHoldPrivateText?: boolean;
   readonly isFoundUrl: (url: string) => boolean;
   readonly approvalMode: ApprovalMode;
   readonly ownerWords?: string | undefined;
@@ -345,12 +345,6 @@ const readUrlDecisionOf = (
     : urlNotFoundWithoutOwner;
 };
 
-const browseGoalNotOwnerWords: SettledGateDecision = {
-  _tag: "Deny",
-  reason: browseGoalNotOwnerWordsReason,
-  code: "outside_instruction",
-};
-
 const browseDecisionOf = (
   call: GatedCall,
   callClass: CallClass
@@ -360,13 +354,15 @@ const browseDecisionOf = (
   if (!call.readOutsideText || request === undefined) {
     return undefined;
   }
-  if (!readOnlyThePublicWeb(call)) {
-    return callToAnotherConnectionWithoutOwner;
+  if (call.mayHoldPrivateText !== false) {
+    return browseRefusals.afterPrivateText;
   }
   if (!request.urlsToFind.every(call.isFoundUrl)) {
-    return urlNotFoundWithoutOwner;
+    return browseRefusals.urlNotFound;
   }
-  return request.goalIsOwnerWords ? runFoundUrl : browseGoalNotOwnerWords;
+  return request.goalIsOwnerWords
+    ? runFoundUrl
+    : browseRefusals.goalNotOwnerWords;
 };
 
 const outsideOwnerTurn = ({ tool, ownerWords, approvalMode }: GatedCall) =>

@@ -10,7 +10,10 @@ import { earlierOwnerMessagesOf } from "./earlier-owner-messages.ts";
 import type { EndedJob, RunningJob } from "./running-jobs.ts";
 import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 
-export const startAgainRule = `When the message of the Owner answers a question of an ended job, corrects it, or adds what was missing, call ${startBackgroundJobToolName} in this Turn: the new job also gets their earlier messages. A reply alone starts nothing.`;
+export const startAgainRule = `When the message of the Owner answers a question of an ended job, corrects it, adds what was missing, or asks again for work that ended with no result, call ${startBackgroundJobToolName} in this Turn: the new job also gets their earlier messages. The message of the ended job is no answer to a new request when it says that the work failed or found nothing. A reply alone starts nothing.`;
+
+export const endedJobMessageRule =
+  '"Done" says only that a job ended, not that it found an answer: that is in its message. When its message says that you did not open the browser because of your own safety rule, never say or suggest that the site blocked it.';
 
 export const jobStatesRule =
   "The Background Jobs that the Owner asked for, as code stores them now. Say only this about their state, also when an earlier message of yours says something else:";
@@ -76,7 +79,7 @@ export const jobStatesSection = Effect.fnUntraced(function* jobStatesSection(
       ...running.map((job) => runningLineOf(job, timeText)),
       ...ended.map((job) => endedLineOf(job, timeText)),
       ...(running.length === 0 ? [noJobRunsLine] : []),
-      ...(ended.length === 0 ? [] : [startAgainRule]),
+      ...(ended.length === 0 ? [] : [startAgainRule, endedJobMessageRule]),
     ].join("\n"),
   ];
 });

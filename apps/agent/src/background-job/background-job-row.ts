@@ -43,6 +43,7 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
     sourceConnections: decodeConnections(row.sourceConnections),
     ownAccountsRead: decodeConnections(row.ownAccountsRead),
     gotUntrustedFileText: row.gotUntrustedFileText,
+    mayHoldPrivateText: row.mayHoldPrivateText,
   },
   notepad: row.notepad,
   stepsDone: row.stepsDone,

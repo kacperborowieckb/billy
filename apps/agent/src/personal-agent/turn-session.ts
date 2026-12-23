@@ -40,7 +40,6 @@ import {
   identityWithOfferWhenDue,
   identityWithoutOffer,
 } from "./owner-identity.ts";
-import type { OwnerIdentity } from "./owner-identity.ts";
 import { receiptRowOf } from "./receipt-row.ts";
 import { conversationTools, sideSessionTools } from "./session-tools.ts";
 import { keptRunBlockOr, newRunBlock } from "./side-session-run-block.ts";
@@ -52,6 +51,7 @@ import {
 } from "./stored-turn.ts";
 import type { FinishedTurn } from "./stored-turn.ts";
 import { ownerContextBlock, systemPrompt } from "./system-prompt.ts";
+import type { OwnerContextParts } from "./system-prompt.ts";
 import { turnContextBlock, withTurnContext } from "./turn-context.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { writeBackMessageOf } from "./write-back.ts";
@@ -108,15 +108,19 @@ const onboardingSectionOf = Effect.fnUntraced(function* onboardingSectionOf(
   return onboardingConversationSection(pendingConversationTopicsOf(facts));
 });
 
+type OwnerContextOfTurnKind = Pick<
+  OwnerContextParts,
+  "identity" | "onboarding" | "outsideRoutineText"
+>;
+
 export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
   behavior: BehaviorConfig,
-  identity: OwnerIdentity,
-  onboarding: readonly string[]
+  parts: OwnerContextOfTurnKind
 ) {
   const profile = yield* Profile;
   const connections = yield* McpConnections;
   return ownerContextBlock({
-    identity,
+    ...parts,
     routines: yield* (yield* Routines).list,
     followUpHabits: yield* (yield* FollowUpHabits).active,
     profile: yield* profile.read,
@@ -126,7 +130,6 @@ export const ownerContextOf = Effect.fnUntraced(function* ownerContextOf(
       isSetUp: connections.isSetUp,
       states: yield* connections.states,
     },
-    onboarding,
   });
 });
 
@@ -156,11 +159,10 @@ const conversationRequest = Effect.fnUntraced(function* conversationRequest({
 }: SessionRequestInput) {
   const conversation = yield* Conversation;
   const rows = yield* conversation.uncompactedRows;
-  const ownerContext = yield* ownerContextOf(
-    behavior,
-    yield* identityWithOfferWhenDue,
-    yield* onboardingSectionOf(behavior)
-  );
+  const ownerContext = yield* ownerContextOf(behavior, {
+    identity: yield* identityWithOfferWhenDue,
+    onboarding: yield* onboardingSectionOf(behavior),
+  });
   const turnContext = turnContextBlock(
     yield* ownerCurrentTimeText(behavior),
     situation
@@ -195,11 +197,10 @@ const sideSessionRequest: typeof conversationRequest = Effect.fnUntraced(
     earlier,
     trustLevel,
   }: SessionRequestInput) {
-    const ownerContext = yield* ownerContextOf(
-      behavior,
-      yield* identityWithoutOffer,
-      []
-    );
+    const ownerContext = yield* ownerContextOf(behavior, {
+      identity: yield* identityWithoutOffer,
+      onboarding: [],
+    });
     const block = yield* keptRunBlockOr(
       eventId,
       trustLevel,

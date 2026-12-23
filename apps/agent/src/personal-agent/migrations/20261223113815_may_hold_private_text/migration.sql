@@ -1,0 +1,1 @@
+ALTER TABLE `background_jobs` ADD `may_hold_private_text` integer DEFAULT true NOT NULL;

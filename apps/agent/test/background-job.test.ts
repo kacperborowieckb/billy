@@ -11,7 +11,6 @@ import {
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { ListNewestTracesResponseSchema } from "../src/edge/operator-contract.ts";
-import { Notes } from "../src/notes/notes.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
@@ -31,6 +30,7 @@ import {
   telegramWebhook,
   textUpdate,
 } from "./telegram-requests.ts";
+import { captureUntrustedNote } from "./untrusted-history.ts";
 
 interface JobRow extends Record<string, SqlStorageValue> {
   job_id: string;
@@ -123,26 +123,6 @@ const keepWorking = (notepad: string) =>
 
 const finishJob = (result: string) =>
   ({ callTool: finishJobToolName, input: { result } }) as const;
-
-const captureUntrustedNote = async (ownerId: string, text: string) =>
-  runInDurableObject(await agentOf(ownerId), (instance) =>
-    instance.runtime.runPromise(
-      Notes.pipe(
-        Effect.flatMap((notes) =>
-          notes.capture({
-            text,
-            source: {
-              eventId: "forwarded-event",
-              channel: "telegram",
-              conversationId: "1",
-              channelMessageId: "1",
-              trustLevel: "untrusted",
-            },
-          })
-        )
-      )
-    )
-  );
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 

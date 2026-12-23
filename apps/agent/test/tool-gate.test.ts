@@ -62,7 +62,10 @@ describe("a call that browses public sites", () => {
   const decisionAfter = (
     reads: Pick<
       GatedCall,
-      "readOutsideText" | "sourceConnections" | "ownAccountsRead"
+      | "readOutsideText"
+      | "sourceConnections"
+      | "ownAccountsRead"
+      | "mayHoldPrivateText"
     >,
     foundUrls: readonly string[] = [],
     goalIsOwnerWords = true
@@ -81,6 +84,7 @@ describe("a call that browses public sites", () => {
     readOutsideText: true,
     sourceConnections: ["page:flats.test", "web-search"],
     ownAccountsRead: [],
+    mayHoldPrivateText: false,
   };
 
   it("runs while the run read no text from outside", () => {
@@ -93,9 +97,12 @@ describe("a call that browses public sites", () => {
     ).toEqual({ _tag: "Run" });
   });
 
-  it("runs after public web text only with a Found URL", () => {
-    expect(decisionAfter(web, [start])).toEqual({ _tag: "RunFoundUrl" });
-    expect(decisionAfter(web)).toMatchObject({
+  it.each([
+    ["public web text", web],
+    ["text that names no source", { ...web, sourceConnections: [] }],
+  ])("runs after %s only with a Found URL", (_name, reads) => {
+    expect(decisionAfter(reads, [start])).toEqual({ _tag: "RunFoundUrl" });
+    expect(decisionAfter(reads)).toMatchObject({
       _tag: "Deny",
       code: "url_not_found",
     });
@@ -109,9 +116,15 @@ describe("a call that browses public sites", () => {
   });
 
   it.each([
-    ["a Connection", { ...web, sourceConnections: ["web-search", "gmail"] }],
-    ["an own account", { ...web, ownAccountsRead: ["gmail"] }],
-    ["text of no known source", { ...web, sourceConnections: [] }],
+    ["text that may be private", { ...web, mayHoldPrivateText: true }],
+    [
+      "a run that does not say it",
+      {
+        readOutsideText: true,
+        sourceConnections: web.sourceConnections,
+        ownAccountsRead: [],
+      },
+    ],
   ])("is denied after %s, also with a Found URL", (_name, reads) => {
     expect(decisionAfter(reads, [start])).toMatchObject({
       _tag: "Deny",
@@ -211,6 +224,7 @@ describe("The gate", () => {
       | "readOutsideText"
       | "sourceConnections"
       | "ownAccountsRead"
+      | "mayHoldPrivateText"
       | "isFoundUrl"
       | "approvalMode"
       | "ownerWords"

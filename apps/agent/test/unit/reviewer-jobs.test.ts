@@ -120,6 +120,7 @@ const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
     isFoundUrl: (url) => (turn.foundUrls ?? []).includes(url),
     ownerWords: () => Option.fromNullishOr(words),
     gotUntrustedFileText: () => false,
+    mayHoldPrivateText: () => false,
     readToolResults: () => {},
   };
 };

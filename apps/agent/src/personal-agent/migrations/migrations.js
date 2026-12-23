@@ -137,6 +137,7 @@ import m0135 from "./20261216210412_goal_lessons/migration.sql";
 import m0136 from "./20261218170841_turn_context_start_reason/migration.sql";
 import m0137 from "./20261221210816_own_accounts_read/migration.sql";
 import m0138 from "./20261221225039_mcp_own_items/migration.sql";
+import m0139 from "./20261223113815_may_hold_private_text/migration.sql";
 
 export default {
   migrations: {
@@ -279,5 +280,6 @@ export default {
     "20261218170841_turn_context_start_reason": m0136,
     "20261221210816_own_accounts_read": m0137,
     "20261221225039_mcp_own_items": m0138,
+    "20261223113815_may_hold_private_text": m0139,
   },
 };

@@ -1,5 +1,7 @@
+import type { ModelMessage } from "ai";
+
 import { mergedSourceConnections } from "../approval/source-connections.ts";
-import type { TurnTrust } from "../approval/turn-trust.ts";
+import type { TurnTrust, TurnTrustSource } from "../approval/turn-trust.ts";
 import { leastTrusted } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 
@@ -8,6 +10,7 @@ export interface JobTrust {
   readonly sourceConnections: readonly string[];
   readonly ownAccountsRead: readonly string[];
   readonly gotUntrustedFileText: boolean;
+  readonly mayHoldPrivateText: boolean;
 }
 
 export const jobTrustOf = (trust: TurnTrust): JobTrust => ({
@@ -15,6 +18,23 @@ export const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   sourceConnections: trust.sourceConnections(),
   ownAccountsRead: trust.ownAccountsRead(),
   gotUntrustedFileText: trust.gotUntrustedFileText(),
+  mayHoldPrivateText: trust.mayHoldPrivateText(),
+});
+
+export const jobTurnTrustSourceOf = (
+  { trustLevel, sourceConnections, ...trust }: JobTrust,
+  {
+    ownerContext,
+    jobContext,
+  }: { readonly ownerContext: ModelMessage; readonly jobContext: ModelMessage }
+): TurnTrustSource => ({
+  ...trust,
+  trustLevel,
+  historyTrustLevel: trustLevel,
+  requestSourceConnections: sourceConnections,
+  inputs: [jobContext],
+  ownerContext,
+  turnContext: "",
 });
 
 export const raisedTrust = (stored: JobTrust, read: JobTrust): JobTrust => ({
@@ -29,4 +49,5 @@ export const raisedTrust = (stored: JobTrust, read: JobTrust): JobTrust => ({
   ]),
   gotUntrustedFileText:
     stored.gotUntrustedFileText || read.gotUntrustedFileText,
+  mayHoldPrivateText: stored.mayHoldPrivateText || read.mayHoldPrivateText,
 });

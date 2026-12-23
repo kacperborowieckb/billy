@@ -1,4 +1,8 @@
-import { browseGoalNotOwnerWordsReason } from "../approval/browse-request.ts";
+import {
+  browseAfterPrivateTextReason,
+  browseGoalNotOwnerWordsReason,
+  browseUrlNotFoundReason,
+} from "../approval/browse-request.ts";
 import {
   noSummaryRefusal,
   proposalLimitText,
@@ -71,7 +75,9 @@ export const gateFailureCodes = [
   ["review_asked_without_owner", lastingChangeWithoutOwnerReason],
   ["review_asked_without_owner", fileTextChangeReason],
   ["other_connection", untrustedCallToAnotherConnectionReason],
+  ["other_connection", browseAfterPrivateTextReason],
   ["url_not_found", urlNotFoundWithoutOwnerReason],
+  ["url_not_found", browseUrlNotFoundReason],
   ["outside_instruction", outsideStandingInstructionReason],
   ["outside_instruction", standingInstructionWithoutTapReason],
   ["outside_instruction", browseGoalNotOwnerWordsReason],

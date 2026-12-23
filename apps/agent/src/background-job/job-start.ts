@@ -54,6 +54,7 @@ export const jobStartOf = (
       sourceConnections: [],
       ownAccountsRead: [],
       gotUntrustedFileText: holdsUntrustedFileText(forwards),
+      mayHoldPrivateText: false,
     },
   });
 };

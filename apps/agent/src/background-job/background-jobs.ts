@@ -86,6 +86,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
         sourceConnections: encodeConnections(trust.sourceConnections),
         ownAccountsRead: encodeConnections(trust.ownAccountsRead),
         gotUntrustedFileText: trust.gotUntrustedFileText,
+        mayHoldPrivateText: trust.mayHoldPrivateText,
         notepad: null,
         stepsDone: 0,
         startedAt: yield* nowIso,
@@ -149,6 +150,7 @@ const makeBackgroundJobs = (ownerId: OwnerId) =>
               sourceConnections: encodeConnections(raised.sourceConnections),
               ownAccountsRead: encodeConnections(raised.ownAccountsRead),
               gotUntrustedFileText: raised.gotUntrustedFileText,
+              mayHoldPrivateText: raised.mayHoldPrivateText,
             })
             .where(eq(backgroundJobs.jobId, jobId));
         })

@@ -8,10 +8,12 @@ import type { NestedCalls } from "../model-gateway/call-runner.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { localPeriodOf } from "../routine/routine-period.ts";
+import { declaredOutcomeOf } from "./declared-outcome.ts";
 import { HandedOutRecords } from "./handed-out-records.ts";
 import type { NoData } from "./no-data.ts";
 import { runScriptDescription, runScriptToolName } from "./script-api.ts";
-import { failureMessageOf, ScriptFailed } from "./script-failure.ts";
+import { failureMessageOf } from "./script-failure.ts";
+import type { ScriptFailed } from "./script-failure.ts";
 import { runIntents } from "./script-intents.ts";
 import { refusalMissOf } from "./script-query-misses.ts";
 import type { ScriptAnswers } from "./script-query-misses.ts";
@@ -33,7 +35,12 @@ import type {
   SnapshotStores,
   SourceDays,
 } from "./script-sources.ts";
-import { forModelOf, markedForModel, taintOf } from "./script-taint.ts";
+import {
+  forModelOf,
+  recordsReadOf,
+  markedForModel,
+  taintOf,
+} from "./script-taint.ts";
 import type { RunTaint } from "./script-taint.ts";
 
 export const maxScriptCharacters = 20_000;
@@ -162,39 +169,6 @@ const runTraceOf = (
   ...(reading === undefined ? {} : { reads: reading.traces() }),
 });
 
-const undeclaredTrackerIdsOf = (
-  outcome: ScriptOutcome,
-  frozen: FrozenSources
-) =>
-  "noData" in outcome
-    ? outcome.noData.trackerIds.filter(
-        (trackerId) => !frozen.rowIds.trackers.includes(trackerId)
-      )
-    : [];
-
-const intentCountOf = (outcome: ScriptOutcome) =>
-  "values" in outcome ? (outcome.intents?.length ?? 0) : 0;
-
-const invalidOutcome = (message: string) =>
-  Effect.fail(new ScriptFailed({ kind: "invalid_outcome", message }));
-
-const declaredOutcomeOf =
-  (frozen: FrozenSources, maxIntents: number) =>
-  (outcome: ScriptOutcome): Effect.Effect<ScriptOutcome, ScriptFailed> => {
-    const undeclared = undeclaredTrackerIdsOf(outcome, frozen);
-    if (undeclared.length > 0) {
-      return invalidOutcome(
-        `noData names ${undeclared.join(", ")}, which the sources do not declare.`
-      );
-    }
-    const intents = intentCountOf(outcome);
-    return intents > maxIntents
-      ? invalidOutcome(
-          `The run returned ${intents} Intents, and one run may return at most ${maxIntents}.`
-        )
-      : Effect.succeed(outcome);
-  };
-
 const refusedRun = Effect.fnUntraced(function* refusedRun(
   services: RunScriptServices,
   { frozen, taint }: { frozen: FrozenSources; taint: RunTaint },
@@ -204,7 +178,7 @@ const refusedRun = Effect.fnUntraced(function* refusedRun(
     refusalMissOf(crypto.randomUUID(), noData)
   );
   return {
-    trackerIds: frozen.rowIds.trackers,
+    ...recordsReadOf(frozen),
     noData: forModelOf(noData, taint),
     next: "There is no data for this question. Tell the Owner so, give no number, and run no other Script for this question.",
   };
@@ -225,7 +199,7 @@ const answeredRun = Effect.fnUntraced(function* answeredRun(
     services.answers.answeredWith(frozen.rowIds.trackers)
   );
   const answer = {
-    trackerIds: frozen.rowIds.trackers,
+    ...recordsReadOf(frozen),
     values: forModelOf(values, taint),
   };
   if (intents.length === 0) {
@@ -328,7 +302,7 @@ const runFrozen = Effect.fnUntraced(function* runFrozen(
     recordRun([]);
     if (taint.trustLevel === "untrusted") {
       return {
-        trackerIds: frozen.rowIds.trackers,
+        ...recordsReadOf(frozen),
         failed: markedForModel(failureMessageOf(ran.failure), taint),
       };
     }

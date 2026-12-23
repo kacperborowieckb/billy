@@ -51,6 +51,7 @@ import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import { undoableChangeWords } from "../receipt/undoable-change-words.ts";
 import { routinesContextSection } from "../routine/routine-presentation.ts";
+import type { OutsideRoutineText } from "../routine/routine-presentation.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
@@ -205,9 +206,10 @@ const timeZoneLine = (timeZone: Option.Option<DateTime.TimeZone.Named>) =>
       `The time zone of the Owner: ${DateTime.zoneToString(zone)}.`,
   });
 
-interface OwnerContextParts {
+export interface OwnerContextParts {
   readonly identity: OwnerIdentity;
   readonly routines: readonly StoredRoutine[];
+  readonly outsideRoutineText?: OutsideRoutineText;
   readonly followUpHabits: readonly FollowUpHabit[];
   readonly profile: readonly ProfileEntry[];
   readonly timeZone: Option.Option<DateTime.TimeZone.Named>;
@@ -218,6 +220,7 @@ interface OwnerContextParts {
 export const ownerContextBlock = ({
   identity,
   routines,
+  outsideRoutineText = "marked",
   followUpHabits,
   profile,
   timeZone,
@@ -230,7 +233,7 @@ export const ownerContextBlock = ({
     ...identitySection(identity),
     timeZoneLine(timeZone),
     profileSection(profile),
-    ...routinesContextSection(routines),
+    ...routinesContextSection(routines, outsideRoutineText),
     ...followUpHabitsSection(followUpHabits),
     ...mcpConnectionsSection(mcpConnections),
     ...onboarding,
