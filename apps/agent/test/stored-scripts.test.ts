@@ -1,6 +1,10 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import {
+  env,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
 import { Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeMcpTools } from "../control/fake-mcp-tools.ts";
@@ -41,7 +45,7 @@ import {
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
-import { expectWakeReasons } from "./wake-reason-rows.ts";
+import { expectWakeReasons, wakeReasonsOf } from "./wake-reason-rows.ts";
 
 const calendar = calendarCatalogEntry.catalogId;
 const ana = "ana@example.com";
@@ -803,3 +807,106 @@ describe(
     });
   }
 );
+
+const nextRunOf = async (ownerId: string) => {
+  const [row] = await rowsOf<{ next_due_at: string }>(
+    ownerId,
+    "SELECT next_due_at FROM schedules WHERE action = 'run_stored_script' AND state = 'active'"
+  );
+  return row?.next_due_at ?? "";
+};
+
+const warsawWeekdayAndTimeOf = (instant: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Warsaw",
+    weekday: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(instant));
+
+const moveClockToNextRun = async (ownerId: string) => {
+  const dueAt = await nextRunOf(ownerId);
+  vi.setSystemTime(Date.parse(dueAt) + 1000);
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(quietHoursAndBriefLaterToday("Europe/Warsaw"))
+  );
+  return dueAt;
+};
+
+const runsAndMovesToNextSunday = async (ownerId: string) => {
+  const dueAt = await moveClockToNextRun(ownerId);
+  const next = await waitFor(async () => {
+    await runDurableObjectAlarm(env.PERSONAL_AGENT.getByName(ownerId));
+    const moved = await nextRunOf(ownerId);
+    expect(moved).not.toBe(dueAt);
+    return moved;
+  });
+  expect(Date.parse(next)).toBeGreaterThan(Date.now());
+  expect(Date.parse(next) - Date.now()).toBeLessThan(8 * 24 * 60 * 60 * 1000);
+  expect(warsawWeekdayAndTimeOf(next)).toBe("Sunday 19:00");
+};
+
+describe("the Schedule of a Stored Script", timeout, () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("runs the Stored Script again at its next time", async () => {
+    const ownerId = await ownerWithCalendar(9142);
+    await startStoredScript(9142, ownerId);
+    await seedNote(ownerId, "Weekly review");
+
+    await runsAndMovesToNextSunday(ownerId);
+    expect(createdSummaries()).toEqual(["Weekly review"]);
+
+    await runsAndMovesToNextSunday(ownerId);
+    expect(createdSummaries()).toEqual(["Weekly review", "Weekly review"]);
+  });
+
+  const endsWithNoChange = [
+    {
+      end: "failed",
+      userId: 9143,
+      reason: "failed",
+      prepare: (ownerId: string) => seedNote(ownerId, "break 42"),
+    },
+    {
+      end: "quiet",
+      userId: 9144,
+      reason: "nothing_useful",
+      prepare: () => Promise.resolve(),
+    },
+    {
+      end: "at the cost limit",
+      userId: 9145,
+      reason: "cost_limit",
+      prepare: async (ownerId: string) => {
+        const agent = await agentOf(ownerId);
+        await agent.setCostLimit("daily", 0);
+      },
+    },
+    {
+      end: "of a paused Stored Script",
+      userId: 9146,
+      reason: "subject_changed",
+      prepare: (ownerId: string) =>
+        rowsOf(ownerId, "UPDATE stored_scripts SET state = 'paused'"),
+    },
+  ] as const;
+
+  it.each(endsWithNoChange)(
+    "moves to its next time after a run $end",
+    async ({ userId, reason, prepare }) => {
+      const ownerId = await ownerWithCalendar(userId);
+      await startStoredScript(userId, ownerId);
+      await prepare(ownerId);
+
+      await runsAndMovesToNextSunday(ownerId);
+
+      await waitFor(async () =>
+        expect(await wakeReasonsOf(ownerId, "schedule")).toContain(reason)
+      );
+      expect(createdSummaries()).toEqual([]);
+    }
+  );
+});
