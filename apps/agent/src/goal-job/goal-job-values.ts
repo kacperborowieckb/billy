@@ -12,4 +12,6 @@ export const outputTokensKeptForWatch = 500;
 
 export const fewestOutputTokensOfCall = 1000;
 
+export const mostOutputTokensOfCall = 16_000;
+
 export const fewestBytesOfRead = 2000;

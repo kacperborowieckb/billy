@@ -17,12 +17,12 @@ This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034]
 - **`anthropic`** calls `<AI_GATEWAY_URL>/messages` with the Anthropic Messages format, with the same token (`Authorization: Bearer`) and the same AI Gateway headers. Its `model` is the AI Gateway name, for example `anthropic/claude-sonnet-5.5`. Its `reasoningEffort` is `low`, `medium`, or `high`, sent as `output_config.effort`. `none` is refused, because the current Claude models do not turn thinking off. Each request asks for automatic prompt caching with a lifetime of one hour (top-level `cache_control: {type: "ephemeral", ttl: "1h"}`), the cache lifetime that decision [0033](archive/0033-prompt-and-conversation-architecture.md) plans for, and it sends no `x-api-key`. A request with no output limit of its own sends `max_tokens` 16,000.
 - **Billing stays one setting.** `MODEL_BILLING: "byok"` makes AI Gateway use the stored provider key for every route. A Workers AI model still answers with `cf-aig-no-wholesale: true` (live check, 2026-12-02), so a table can mix an `anthropic` route on the Operator's key with an `openai` Workers AI route.
 
-- **Repository value.** The repository owner chose this table on 2026-12-02 to try Claude on the deployed Instance, with `MODEL_BILLING: "byok"` and effort `medium` on every route:
-  - `primary`, Claude Haiku 5.5: `reply` and `compaction`, the frequent calls.
-  - `secondary`, Claude Sonnet 5.5: `scheduled_task`, `proactive`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `goal_job`, `reminder_check`, and `eval_judge`.
-  - `reviewer`, Claude Sonnet 5.5: `auto_review`, a stronger model than the reply model, as decision [0039](archive/0039-auto-review.md) plans.
+- **Repository value.** The repository owner chose Claude Haiku 5.5 with effort `medium` for all three routes on 2026-12-23, with `MODEL_BILLING: "byok"`. The routes stay apart, so one of them can get another model with no change of the tasks:
+  - `primary`: `reply`, `compaction`, and `file_extract`.
+  - `secondary`: `scheduled_task`, `proactive`, `trigger`, `style_writer`, `memory_review`, `outcome_review`, `goal_planning`, `quiet_look`, `goal_job`, `background_job`, `reminder_check`, and `eval_judge`.
+  - `reviewer`: `auto_review`.
 
-  An estimate from the measured request size (about 11,000 input tokens for each Owner message Turn) gives about $0.31 a day for an Owner with 25 messages a day.
+  From 2026-12-02 to 2026-12-23, `secondary` and `reviewer` had Claude Sonnet 5.5. Results in these docs from that time for their tasks are results of Sonnet 5.5.
 
 - **Local fakes.** The fake AI Gateway of `pnpm control` answers `/messages` as well, so `request`, `dev`, and `mcp-flow` run the Claude routes of the repository table with scripted answers.
 
@@ -45,7 +45,7 @@ The 128,000 tokens that the AI SDK provider sends as `max_tokens` for a Claude m
 ## Known limits
 
 - AI Gateway names the newest Claude models with a dot (`anthropic/claude-sonnet-5.5`). The dashed name (`anthropic/claude-sonnet-5-5`) answers `Model not found`. The AI SDK provider does not know the dotted name, so it uses its generic settings for a current Claude model.
-- No Eval ran with a Claude route. The repository owner paused paid Evals while Billy runs on the Claude credit.
+- No Eval compared Haiku 5.5 with Sonnet 5.5 on the tasks of `secondary`, and the fixed set of `auto_review` did not run on Haiku 5.5.
 
 ## Revisit if
 

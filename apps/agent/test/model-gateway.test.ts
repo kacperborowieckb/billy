@@ -34,7 +34,6 @@ import type { ModelStep } from "../src/model-gateway/model-step.ts";
 import type { TurnGate } from "../src/model-gateway/tool-approval.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
-import { modelTasks } from "../src/personal-agent/storage-values.ts";
 import { decodeTurnEnv } from "../src/personal-agent/turn-services.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeModel, fakePrices, resetFakes, scriptModel } from "./fakes.ts";
@@ -610,35 +609,12 @@ describe("Model Gateway transport", () => {
       reasoningEffort: "medium",
       prices: env.MODEL_ROUTES.primary.prices,
     };
-    const sonnet = {
-      format: "anthropic",
-      model: "anthropic/claude-sonnet-5.5",
-      reasoningEffort: "medium",
-      prices: env.MODEL_ROUTES.secondary.prices,
-    };
 
-    expect(
-      Object.fromEntries(
-        modelTasks.map((task) => [task, decoded[decoded.tasks[task]]])
-      )
-    ).toStrictEqual({
-      reply: haiku,
-      scheduled_task: sonnet,
-      proactive: sonnet,
-      eval_judge: sonnet,
-      compaction: haiku,
-      auto_review: sonnet,
-      style_writer: sonnet,
-      memory_review: sonnet,
-      outcome_review: sonnet,
-      goal_planning: sonnet,
-      reminder_check: sonnet,
-      quiet_look: sonnet,
-      goal_job: sonnet,
-      background_job: sonnet,
-      trigger: sonnet,
-      file_extract: haiku,
-    });
+    expect([
+      decoded.primary,
+      decoded.secondary,
+      decoded.reviewer,
+    ]).toStrictEqual([haiku, haiku, haiku]);
     expect(decoded.tasks).toStrictEqual({
       reply: "primary",
       scheduled_task: "secondary",
