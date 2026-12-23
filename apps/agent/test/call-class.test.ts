@@ -46,6 +46,7 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   save_job_file: [row("Read")],
   run_browser_task: [row("Read")],
   keep_working: [row("Read")],
+  wait_until: [row("Read")],
   finish_job: [row("Read")],
   finish_goal_job: [row("Read")],
   routines: [row("Read")],
