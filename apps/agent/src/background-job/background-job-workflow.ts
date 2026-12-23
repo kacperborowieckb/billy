@@ -70,6 +70,20 @@ export const keepGoingWaitStepName = (
 ) =>
   `wait for Keep going before job turn ${stepNumber}, pause ${pause}, wait ${wait}`;
 
+export const ownWorkCheckStepName = (
+  stepNumber: number,
+  pause: number,
+  wait: number
+) =>
+  `check the pause of own work before job turn ${stepNumber}, pause ${pause}, check ${wait}`;
+
+export const ownWorkWaitStepName = (
+  stepNumber: number,
+  pause: number,
+  wait: number
+) =>
+  `wait for the resume of own work before job turn ${stepNumber}, pause ${pause}, wait ${wait}`;
+
 export const ownerWaitTimeout = "1 hour";
 
 const endOfWait = (wait: Promise<unknown>) =>
@@ -102,6 +116,16 @@ const keepGoingWaitOf = (
   checkStepName: (wait) => keepGoingCheckStepName(stepNumber, pauses + 1, wait),
   waitStepName: (wait) => keepGoingWaitStepName(stepNumber, pauses + 1, wait),
   check: (port) => port.keepGoingWaitOf(jobId),
+  wait: 1,
+});
+
+const ownWorkWaitOf = (
+  jobId: string,
+  { stepNumber, pauses }: JobPosition
+): AnswerWait => ({
+  checkStepName: (wait) => ownWorkCheckStepName(stepNumber, pauses + 1, wait),
+  waitStepName: (wait) => ownWorkWaitStepName(stepNumber, pauses + 1, wait),
+  check: (port) => port.ownWorkWaitOf(jobId),
   wait: 1,
 });
 
@@ -209,11 +233,13 @@ export class BackgroundJob extends WorkflowEntrypoint<Env, JobWorkflowParams> {
       );
       return await this.runFrom(params, step, { ...position, costWaits });
     }
-    if (result._tag === "JobLimitReached") {
+    if (result._tag === "JobLimitReached" || result._tag === "OwnWorkPaused") {
+      const waitOf =
+        result._tag === "JobLimitReached" ? keepGoingWaitOf : ownWorkWaitOf;
       const answered = await this.waitForAnswer(
         params,
         step,
-        keepGoingWaitOf(params.jobId, position)
+        waitOf(params.jobId, position)
       );
       if (answered === "Ended") {
         return { _tag: "Ended" };

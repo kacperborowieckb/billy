@@ -33,6 +33,7 @@ import { agentToolServices } from "./agent-tool-services.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
+import { withdrawHeldSendsWhenPaused } from "./own-work-control.ts";
 import { showSettled } from "./settled-offers.ts";
 
 const sendResultOfOutcome: Readonly<Record<McpOutcomeResult, SendResult>> = {
@@ -228,7 +229,10 @@ const sendDue = Effect.fnUntraced(function* sendDue(behavior: BehaviorConfig) {
 });
 
 export const sendDueOutbox = (behavior: BehaviorConfig) =>
-  settleLostSends().pipe(Effect.andThen(sendDue(behavior)));
+  settleLostSends().pipe(
+    Effect.andThen(withdrawHeldSendsWhenPaused),
+    Effect.andThen(sendDue(behavior))
+  );
 
 export const cancelQueuedSendOfPress = ({
   receiptItemId,

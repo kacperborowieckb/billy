@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import { leastTrusted } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { checkSoon } from "./look-again.ts";
 import { insertFireKeys } from "./trigger-drafts.ts";
 import { decodeMatches } from "./trigger-matches.ts";
 import {
@@ -34,8 +35,6 @@ export interface CheckedVersion {
   readonly version: number;
   readonly read?: TriggerRead | undefined;
 }
-
-const checkSoon = sql`${triggers.checkedSequence} + 1`;
 
 const instantNow = DateTime.now.pipe(
   Effect.map((now) => ({

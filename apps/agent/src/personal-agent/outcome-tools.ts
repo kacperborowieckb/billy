@@ -14,6 +14,7 @@ import type {
 } from "../model-gateway/model-step.ts";
 import type { CallReview, TurnGate } from "../model-gateway/tool-approval.ts";
 import { ToolPlacement } from "../model-gateway/tool-host.ts";
+import type { RunHold } from "../own-work/held-run.ts";
 import { ownerAskingOf } from "./approval-step.ts";
 import type { ApprovalAsking } from "./approval-step.ts";
 import {
@@ -70,6 +71,7 @@ interface OutcomeGeneration {
   readonly stubReplyRetries: number;
   readonly approvalAsking: ApprovalAsking;
   readonly textReplyNeeded: boolean;
+  readonly hold: RunHold;
 }
 
 export const generateWithOutcomeTools = Effect.fnUntraced(
@@ -84,6 +86,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
     stubReplyRetries,
     approvalAsking,
     textReplyNeeded,
+    hold,
   }: OutcomeGeneration) {
     const modelGateway = yield* ModelGateway;
     const channel = yield* Channel;
@@ -110,19 +113,22 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
       askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie);
     const placeToolHost = yield* ToolPlacement;
     const toolHost = yield* placeToolHost(
-      inProcessToolHost({
-        tools,
-        turnGate: {
-          ...turnGate,
-          approvalMode: approvalAsking._tag,
-          callReview,
-          askOwner,
-        },
-        deadlineAtMillis: request.deadlineAtMillis,
-      })
+      hold.guarded(
+        inProcessToolHost({
+          tools,
+          turnGate: {
+            ...turnGate,
+            approvalMode: approvalAsking._tag,
+            callReview,
+            askOwner,
+          },
+          deadlineAtMillis: request.deadlineAtMillis,
+        })
+      )
     );
 
     for (;;) {
+      yield* hold.checkpoint;
       const stepLimit = request.stepLimit - earlier.length;
       const generated = yield* modelGateway
         .generate({
@@ -144,6 +150,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
               Effect.succeed({ _tag: "ModelFailed", error } as const),
           })
         );
+      yield* hold.checkpoint;
       if (generated._tag === "ModelFailed") {
         return failedModelCall(records, generated.error, earlier);
       }

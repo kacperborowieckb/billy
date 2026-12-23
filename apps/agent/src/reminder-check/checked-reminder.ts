@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
+import { isRunHeld } from "../own-work/own-work-state.ts";
 import { activeBriefScheduleId } from "../schedule/brief.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -24,6 +25,7 @@ export const checkedReminderOf = Effect.fnUntraced(function* checkedReminderOf(
   CheckedReminder,
   unknown,
   | Effect.Services<ReturnType<typeof hasOwnerMessageAfter>>
+  | Effect.Services<ReturnType<typeof isRunHeld>>
   | Journal
   | ReminderChecks
   | Schedules
@@ -45,6 +47,7 @@ export const checkedReminderOf = Effect.fnUntraced(function* checkedReminderOf(
     journal: yield* Journal,
   });
   return Option.isNone(brief) ||
+    (yield* isRunHeld("billy")) ||
     (yield* hasOwnerMessageAfter(ownerMessagesThrough))
     ? plainReminder
     : { _tag: "Skip", checkId, doneTurnEventId: turnEventId };

@@ -26,6 +26,7 @@ export const undoableChangeWords = {
   proactive_message_budget: "the Budget",
   identity_preset: "the Identity Preset",
   muted_proactive_messages: "a mute or an unmute",
+  own_work: "a pause or a resume of your own work",
   ReverseServiceChange:
     "some writes in a connected service, such as a new calendar event",
 } as const satisfies Record<UndoableChangeKind, string>;

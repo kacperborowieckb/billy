@@ -25,6 +25,7 @@ import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { briefGoalLinesOf } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { briefClosesLineOf } from "../night-review/brief-closes.ts";
+import { ownWorkOffersOf } from "../own-work/own-work-offers.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { messageWithReceipt } from "../receipt/receipt.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
@@ -183,6 +184,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
       ...(yield* jobStopOffersOf(event.eventId)),
       ...listedGoalJobStopOffersOf(completedSteps),
       ...(yield* watchStopOffersOf(event)),
+      ...(yield* ownWorkOffersOf(event, completedSteps)),
       ...Option.match(grantList, {
         onNone: () => [],
         onSome: (list) => list.offers,

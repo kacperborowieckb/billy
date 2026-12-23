@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { identityPresetFields } from "./identity-preset-setting.ts";
 import { messageBudgetFields } from "./message-budget-setting.ts";
 import { mutesFields } from "./mutes-setting.ts";
+import { ownWorkFields } from "./own-work-setting.ts";
 import { quietHoursFields } from "./quiet-hours-setting.ts";
 import { SettingOpSchema } from "./settings-names.ts";
 import { timeZoneFields } from "./time-zone-setting.ts";
@@ -13,6 +14,7 @@ const valueFields = {
   ...messageBudgetFields,
   ...identityPresetFields,
   ...mutesFields,
+  ...ownWorkFields,
 };
 
 const refused = Schema.optionalKey(Schema.Never);
@@ -28,6 +30,7 @@ const everyFieldRefused = {
   openLoopIds: refused,
   kind: refused,
   goalPlanIds: refused,
+  ownWork: refused,
 } satisfies Record<keyof typeof valueFields, typeof refused>;
 
 export const SettingsInputSchema = Schema.Union([
@@ -55,6 +58,11 @@ export const SettingsInputSchema = Schema.Union([
     op: Schema.Literal("mutes"),
     ...everyFieldRefused,
     ...mutesFields,
+  }),
+  Schema.Struct({
+    op: Schema.Literal("own_work"),
+    ...everyFieldRefused,
+    ...ownWorkFields,
   }),
 ]);
 

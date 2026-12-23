@@ -10,6 +10,7 @@ import {
   grantIdOfOfferId,
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
+  ownWorkModeOfOfferId,
   sendIdOfOfferId,
   triggerIdOfAcknowledgeOfferId,
   triggerIdOfFixOfferId,
@@ -39,6 +40,7 @@ import { goalPressOf } from "./goal-press.ts";
 import { Inbox } from "./inbox.ts";
 import type { UndoPressedEvent } from "./inbox.ts";
 import { pressKeepGoing, pressStopJob } from "./job-press.ts";
+import { pressOwnWork } from "./own-work-control.ts";
 import { mainConversationTools } from "./owner-message-tools.ts";
 import { showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -332,7 +334,14 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const goalPress = goalPressOf(eventId, receiptItemId);
   const goalHelpPress = goalHelpPressOf({ behavior: settings.behavior, event });
 
-  if (Option.isSome(goalHelpPress)) {
+  const ownWorkMode = ownWorkModeOfOfferId(receiptItemId);
+
+  if (Option.isSome(ownWorkMode)) {
+    yield* answerPress(
+      pressId,
+      yield* pressOwnWork(eventId, ownWorkMode.value)
+    );
+  } else if (Option.isSome(goalHelpPress)) {
     yield* answerPress(pressId, yield* goalHelpPress.value);
   } else if (Option.isSome(goalPress)) {
     yield* answerPress(pressId, yield* goalPress.value);

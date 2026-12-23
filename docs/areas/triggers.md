@@ -52,6 +52,8 @@ This doc holds only the rules that are true in code. They come from a watch over
 - **Journal.** A poll writes one `McpToolCalled` Journal Entry only when it fires or fails. A page check writes one `PageRead` Journal Entry (the host, the status, and the character count) only when it fires or fails. A dry run read of a page writes one each time.
 - **Failure.** A failed check never fires and changes no stored Fire key ([Failure](#failure)).
 
+- **The pause.** While the [Pause of own work](own-work.md) is on, no watch is checked, no fire runs, and no line is sent. After the resume, each active watch takes a [new first look](own-work.md#after-the-resume) that fires for nothing.
+
 ## A watch on mail
 
 - A Gmail watch follows the rules of each service watch. Code has no rule for mail.

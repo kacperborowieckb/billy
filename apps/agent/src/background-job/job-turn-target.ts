@@ -64,6 +64,7 @@ export type JobTurnEnd =
   | { readonly _tag: "Continued" }
   | { readonly _tag: "WaitsForOwner" }
   | { readonly _tag: "Finished" }
+  | { readonly _tag: "OwnWorkPaused" }
   | { readonly _tag: "Ended" }
   | { readonly _tag: "Failed"; readonly reason: string };
 
@@ -102,4 +103,5 @@ export type JobTurnOpening =
   | { readonly _tag: "WaitsForOwner" }
   | { readonly _tag: "Ended" }
   | { readonly _tag: "CostLimitReached"; readonly resetsAt: string }
-  | { readonly _tag: "JobLimitReached" };
+  | { readonly _tag: "JobLimitReached" }
+  | { readonly _tag: "OwnWorkPaused" };

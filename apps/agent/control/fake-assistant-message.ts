@@ -50,6 +50,7 @@ import {
   fakeOpenLoopMessage,
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
+import { fakeOwnWorkMessage, isFakeOwnWorkMessage } from "./fake-own-work.ts";
 import { fakePageReadMessage, fakePageReadPrefix } from "./fake-page-read.ts";
 import { fakeFactMessage, isFakeFactMessage } from "./fake-profile.ts";
 import {
@@ -193,6 +194,7 @@ const isFakePreferenceMessage = (ownerText: string) =>
   isFakeTimeZoneMessage(ownerText) ||
   isFakeOnboardingSkip(ownerText) ||
   isFakeMuteMessage(ownerText) ||
+  isFakeOwnWorkMessage(ownerText) ||
   isFakeQuietHoursMessage(ownerText) ||
   isFakeFactMessage(ownerText);
 
@@ -206,6 +208,9 @@ const fakePreferenceMessage = (
   }
   if (isFakeOnboardingSkip(ownerText)) {
     return fakeOnboardingSkipMessage(ownerText, toolResult);
+  }
+  if (isFakeOwnWorkMessage(ownerText)) {
+    return fakeOwnWorkMessage(ownerText, toolResult);
   }
   if (isFakeMuteMessage(ownerText)) {
     return fakeMuteMessage(ownerText, toolResult);

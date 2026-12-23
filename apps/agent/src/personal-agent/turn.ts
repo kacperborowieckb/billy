@@ -7,6 +7,8 @@ import { fileNoticesOf, withFileNotices } from "../file/file-notices.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { ensureNightReviewScheduleWithoutFailing } from "../night-review/night-review-schedule.ts";
+import { ownWorkSection } from "../own-work/own-work-section.ts";
+import { ownWorkState } from "../own-work/own-work-state.ts";
 import type { OwnerId } from "../owner-id.ts";
 import {
   connectPhoneInstructionsFor,
@@ -51,6 +53,7 @@ import {
   recordOutcomeOfConnectedTurn,
   recordOutcomesOfFinishedTurns,
 } from "./outcome-records.ts";
+import { followOwnWorkChange } from "./own-work-control.ts";
 import {
   reachedCostLimit,
   refuseReplyAtCostLimit,
@@ -129,7 +132,8 @@ const settleAnswer = Effect.fnUntraced(function* settleAnswer(
       yield* fail(event, "reply", result.failure);
       break;
     }
-    case "Superseded": {
+    case "Superseded":
+    case "Held": {
       break;
     }
     default: {
@@ -152,6 +156,7 @@ const answer = (
     const openApprovals = yield* openApprovalsSection;
     const undoItems = yield* undoItemsSection(behavior, repliedToIdsOf(burst));
     const jobStates = yield* jobStatesSection(behavior, burst);
+    const ownWork = yield* ownWorkSection(behavior);
     const fileNotices = fileNoticesOf(burst);
     const ownerTools = withoutConnectPhoneUnlessShown(
       ownerMessageTools(burst, { ...toolServices, behavior }),
@@ -190,6 +195,7 @@ const answer = (
           carriedSituation: openApprovals.carriedSituation,
           situation: [
             ...openApprovals.situation,
+            ...ownWork,
             ...undoItems,
             ...jobStates,
             ...matchedWatches,
@@ -287,6 +293,7 @@ export const takeTurn = (
     const startedAt = yield* DateTime.now;
     const wait = burstWaitOf(behavior);
     yield* recordOutcomesOfFinishedTurns(ownerId);
+    const { mode: modeAtStart } = yield* ownWorkState;
     const dueChannels = yield* inbox.dueBurstChannels(wait);
     const newBurstIsDue = dueChannels.length > 0;
     const events = yield* inbox.pending;
@@ -331,6 +338,9 @@ export const takeTurn = (
     );
     for (const burst of bursts) {
       yield* answerBurst(ownerId, { behavior, tools, shapeOwnerTools }, burst);
+    }
+    if ((yield* ownWorkState).mode !== modeAtStart) {
+      yield* followOwnWorkChange;
     }
     for (const event of events) {
       if (event._tag === "ScheduleFired" && stillPending.has(event.eventId)) {

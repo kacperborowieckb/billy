@@ -139,6 +139,7 @@ A Goal Job is a small [Background Job](background-jobs.md) that Billy starts for
 - **No call when no job can start.** The call runs only when no job started today, the [Self-started Budget](schedules-and-proactivity.md#budgets) has the full `goalJobCostCapUsd` (0.15 USD) left, and an active goal has news that code or the Owner wrote. A goal with `untrusted` notes, with `webSearch` `refused` or `asked`, with help that waits for the Owner, in its quiet week, or with [both kinds stopped](#what-billy-learns) gets no job. The call sees the kinds that are open for each goal, and code refuses another one.
 - **The first job of a goal** needs its topic, as for a look. For `ask_first`, the look opens [the question](#the-question-before-a-web-search) when the choice is research, and starts no job. When the choice is a draft, it also starts no job, and goes on with its usual work. After that, only `research` is open for such a goal until the Owner answers Yes.
 - **Once a day.** The look ends as `job_started`. A failed or stopped job counts. A look that starts a job does no other work.
+- **The pause.** The [Pause of own work](own-work.md) holds a running job at its next step, and the job goes on after the resume. It starts no look and no job.
 - **The end of the goal.** A pause, an end, and a Forget of the plan stop its running job in the same transaction. A change of the goal text or of "done when" stops it too, because the answer would be for the old goal.
 
 ### What it can do

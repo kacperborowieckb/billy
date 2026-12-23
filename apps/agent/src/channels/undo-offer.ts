@@ -1,6 +1,7 @@
 import type { ShownUndoButton } from "@repo/contracts/transcript";
 import { Option } from "effect";
 
+import type { OwnWorkMode } from "../own-work/own-work-state.ts";
 import { restOfLine, settledSendLineOf } from "../receipt/queued-send-line.ts";
 import type { SettledSendState } from "../receipt/queued-send-line.ts";
 
@@ -19,6 +20,7 @@ export interface ShownUndoOffer extends UndoOffer {
   readonly keepWatchingAnswered?: true;
   readonly watchFailureAnswered?: true;
   readonly goalAnswered?: true;
+  readonly ownWorkAnswered?: true;
   readonly sendSettledAs?: SettledSendState;
   readonly undoAfterSend?: true;
 }
@@ -224,6 +226,35 @@ export const helpIdOfWatchDetailsOfferId = idAfterPrefix(
 export const watchDetailsOfferOf = (helpId: string, goal: string) =>
   goalOfferOf(watchDetailsOfferPrefix, helpId, goal);
 
+const ownWorkOfferPrefixes = {
+  paused: "p",
+  on: "r",
+} as const satisfies Record<OwnWorkMode, string>;
+
+export const ownWorkOfferOf = (
+  mode: OwnWorkMode,
+  offerId: string
+): UndoOffer => ({
+  receiptItemId: `${ownWorkOfferPrefixes[mode]}${offerId}`,
+  lines: [],
+});
+
+export const ownWorkModeOfOfferId = (
+  offerId: string
+): Option.Option<OwnWorkMode> => {
+  if (offerId.startsWith(ownWorkOfferPrefixes.paused)) {
+    return Option.some("paused");
+  }
+  return offerId.startsWith(ownWorkOfferPrefixes.on)
+    ? Option.some("on")
+    : Option.none();
+};
+
+export const ownWorkButtonLabels = {
+  paused: "Pause",
+  on: "Resume",
+} as const satisfies Record<OwnWorkMode, string>;
+
 const startsSuggestedWatch = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(helpIdOfStartWatchOfferId(receiptItemId));
 
@@ -300,6 +331,7 @@ export const isSettledOffer = (offer: ShownUndoOffer) =>
   offer.keepWatchingAnswered === true ||
   offer.watchFailureAnswered === true ||
   offer.goalAnswered === true ||
+  offer.ownWorkAnswered === true ||
   (offer.sendSettledAs !== undefined && offer.undoAfterSend !== true);
 
 const showsSettledLine = (offer: ShownUndoOffer) =>
@@ -314,6 +346,10 @@ const shortened = (text: string) => {
 };
 
 const verbOf = (offer: UndoOffer) => {
+  const ownWorkMode = ownWorkModeOfOfferId(offer.receiptItemId);
+  if (Option.isSome(ownWorkMode)) {
+    return ownWorkButtonLabels[ownWorkMode.value];
+  }
   if (keepsWatching(offer)) {
     return "Keep watching";
   }

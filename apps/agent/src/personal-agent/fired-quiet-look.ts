@@ -8,6 +8,8 @@ import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
+import { isRunHeld } from "../own-work/own-work-state.ts";
+import { starterOfScheduleAction } from "../own-work/run-starter.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { decideCheckIn, quietHoursEnd } from "../proactive/proactive-gate.ts";
@@ -254,7 +256,8 @@ const deliverOwnMessage = Effect.fnUntraced(function* deliverOwnMessage(
   }
   if (
     (yield* deliveryStateOf(eventId))._tag === "Unsent" &&
-    (yield* decideCheckIn(fired.behavior))._tag === "Send"
+    (yield* decideCheckIn(fired.behavior))._tag === "Send" &&
+    !(yield* isRunHeld(starterOfScheduleAction.QuietLook))
   ) {
     yield* sendOwnMessage(fired, help.text);
   }

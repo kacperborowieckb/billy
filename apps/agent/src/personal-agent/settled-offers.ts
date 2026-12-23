@@ -16,6 +16,7 @@ import {
   helpIdOfWatchDetailsOfferId,
   helpIdOfYesOfferId,
   isSettledOffer,
+  ownWorkModeOfOfferId,
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
   questionIdOfKeepGoalOfferId,
@@ -29,6 +30,7 @@ import {
 import type { ShownUndoOffer, UndoOffer } from "../channels/undo-offer.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { proposedTriggerOf } from "../goal-watch/open-suggestion.ts";
+import { ownWorkState } from "../own-work/own-work-state.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import {
   ChangeUndos,
@@ -141,7 +143,7 @@ const isHelpAnswered = Effect.fnUntraced(function* isHelpAnswered(
   );
 });
 
-export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
+const shownOfferOfRecord = Effect.fnUntraced(function* shownOfferOfRecord(
   offer: UndoOffer
 ) {
   const sendId = sendIdOfOfferId(offer.receiptItemId);
@@ -212,6 +214,19 @@ export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
     ? yield* isRevoked(grantId.value)
     : yield* isUndone(offer.receiptItemId);
   return settled ? { ...offer, undone: true as const } : offer;
+});
+
+export const shownOfferOf = Effect.fnUntraced(function* shownOfferOf(
+  offer: UndoOffer
+) {
+  const ownWorkMode = ownWorkModeOfOfferId(offer.receiptItemId);
+  if (Option.isNone(ownWorkMode)) {
+    return yield* shownOfferOfRecord(offer);
+  }
+  const { mode } = yield* ownWorkState;
+  return mode === ownWorkMode.value
+    ? { ...offer, ownWorkAnswered: true as const }
+    : offer;
 });
 
 export const showSettled = Effect.fnUntraced(function* showSettled(

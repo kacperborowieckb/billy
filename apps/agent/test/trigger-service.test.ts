@@ -26,6 +26,7 @@ import {
   pressApprove,
   say,
 } from "./mcp-approval-flow.ts";
+import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 import { triggerRowOf } from "./trigger-flow.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
@@ -693,6 +694,43 @@ describe("A watch over a service that fails", () => {
       const row = await triggerRowOf(ownerId);
       expect(row?.state).toBe("active");
       expect(await countOf(ownerId, "trigger_fire_keys")).toBe(1);
+    }
+  );
+});
+
+describe("A watch while the own work of Billy is paused", () => {
+  beforeEach(resetFakes);
+  useFakeClock();
+
+  it(
+    "reads nothing, takes a new first look after the resume, and fires only for what is new then",
+    multiTurnTimeout,
+    async () => {
+      const userId = 4290;
+      const ownerId = await ownerWithServices(userId);
+      serviceHolds("Lunch with Ana");
+      await startServiceWatch(userId, ownerId);
+      await pauses(userId);
+      const held = everyCall();
+
+      serviceHolds("Lunch with Ana", "Dinner with Ana");
+      await passTime(pollMillis * 3);
+      expect(everyCall()).toEqual(held);
+
+      await resumes(userId);
+      await advanceUntil(() =>
+        expect(everyCall().service).toBe(held.service + 1)
+      );
+      await passTime(2000);
+      expect(await countOf(ownerId, "trigger_fires")).toBe(0);
+
+      scriptModel([{ say: "A walk with Ana is new." }]);
+      serviceHolds("Lunch with Ana", "Dinner with Ana", "Walk with Ana");
+      await passTime(pollMillis + 2000);
+      await advanceUntil(() =>
+        expect(sentTexts().at(-1)).toContain("A walk with Ana is new.")
+      );
+      expect(await countOf(ownerId, "trigger_fires")).toBe(1);
     }
   );
 });

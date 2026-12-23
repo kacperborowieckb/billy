@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf, approvalsOf, press } from "./mcp-approval-flow.ts";
+import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 import {
   countOf,
   localClockMinutesAgo,
@@ -348,6 +349,60 @@ async function run(api) {
       expect(fires.map(({ trust_level }) => trust_level)).toEqual([
         "untrusted",
       ]);
+    }
+  );
+});
+
+describe("A watch over records while the own work of Billy is paused", () => {
+  beforeEach(resetFakes);
+
+  it(
+    "drops a fire that waited, and fires only for a record that is new after the resume",
+    multiTurnTimeout,
+    async () => {
+      const userId = 4190;
+      const ownerId = await ownerInWarsaw(userId);
+      await startWatch(userId, ownerId);
+      await setQuietHours(
+        ownerId,
+        localClockMinutesAgo(60),
+        localClockMinutesAgo(-1)
+      );
+      await capture(userId, "invoice from Acme", []);
+      await vi.waitFor(async () =>
+        expect(await countOf(ownerId, "trigger_fires")).toBe(1)
+      );
+
+      await pauses(userId);
+      await setQuietHours(
+        ownerId,
+        localClockMinutesAgo(-120),
+        localClockMinutesAgo(-180)
+      );
+      await capture(userId, "invoice from Globex", []);
+      expect(await countOf(ownerId, "trigger_fires")).toBe(1);
+
+      await resumes(userId);
+      await sqlIn(
+        ownerId,
+        "UPDATE trigger_fires SET held_until = '2000-01-01T00:00:00.000Z'"
+      );
+      const { sent } = everyCall();
+      await ringAlarm(ownerId);
+      await vi.waitFor(async () =>
+        expect(
+          await sqlIn(
+            ownerId,
+            "SELECT event_id FROM inbox_events WHERE state = 'pending'"
+          )
+        ).toEqual([])
+      );
+      expect(everyCall().sent).toBe(sent);
+      expect(await countOf(ownerId, "trigger_fires")).toBe(1);
+
+      await capture(userId, "invoice from Initech", ["Initech is new."]);
+      expect(sentTexts().at(-1)).toContain("Initech is new.");
+      expect(await countOf(ownerId, "trigger_fires")).toBe(2);
     }
   );
 });

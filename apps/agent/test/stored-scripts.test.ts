@@ -32,6 +32,12 @@ import {
   pressApprove,
   say,
 } from "./mcp-approval-flow.ts";
+import {
+  everyCall,
+  pauses,
+  resumedAMinuteAgo,
+  resumes,
+} from "./own-work-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
@@ -747,3 +753,50 @@ describe("a Stored Script run that read untrusted File text", timeout, () => {
     expect(createdSummaries()).toEqual([]);
   });
 });
+
+const runsAt = async (ownerId: string, dueAt: string) => {
+  await rowsOf(
+    ownerId,
+    `UPDATE schedules SET next_due_at = '${dueAt}' WHERE action = 'run_stored_script'`
+  );
+  await runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.fireDueSchedules()
+  );
+};
+
+describe(
+  "a Stored Script while the own work of Billy is paused",
+  timeout,
+  () => {
+    it("reads and changes nothing, and runs again only at its next time after the resume", async () => {
+      const userId = 9190;
+      const ownerId = await ownerWithCalendar(userId);
+      await startStoredScript(userId, ownerId);
+      await seedNote(ownerId, "Weekly review");
+      await pauses(userId);
+      const held = everyCall();
+      const usage = await usageTasksOf(ownerId);
+
+      await runsAt(ownerId, "2000-01-01T00:00:00.000Z");
+      const next = await waitFor(async () => {
+        const [row] = await rowsOf<{ next_due_at: string }>(
+          ownerId,
+          "SELECT next_due_at FROM schedules WHERE action = 'run_stored_script'"
+        );
+        expect(Date.parse(row?.next_due_at ?? "")).toBeGreaterThan(Date.now());
+        return row?.next_due_at;
+      });
+      expect(next).toBeDefined();
+      expect(everyCall()).toEqual(held);
+      expect(await usageTasksOf(ownerId)).toEqual(usage);
+
+      await resumes(userId);
+      expect(createdSummaries()).toEqual([]);
+      await resumedAMinuteAgo(ownerId);
+      await runsAt(ownerId, new Date(Date.now() - 1000).toISOString());
+      await waitFor(() =>
+        expect(createdSummaries()).toEqual(["Weekly review"])
+      );
+    });
+  }
+);

@@ -12,6 +12,8 @@ import { rememberResultIds } from "../mcp/mcp-read-id-memory.ts";
 import { resultIdsOutput } from "../mcp/mcp-result-ids.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { TrustLevel } from "../notes/note.ts";
+import { isRunHeld } from "../own-work/own-work-state.ts";
+import { starterOfTurn } from "../own-work/run-starter.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { fail } from "../personal-agent/delivery.ts";
 import { Inbox } from "../personal-agent/inbox.ts";
@@ -27,14 +29,12 @@ import { sendFailureOf } from "../personal-agent/turn-failure.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { SideSession } from "../personal-agent/turn-session.ts";
 import { everyChange, receiptOf, undoableCallsOf } from "../receipt/receipt.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import {
   recordIdsOf,
   runStoredScriptOver,
 } from "../trigger/condition-check.ts";
-import type {
-  ConditionInput,
-  ScriptRunResult,
-} from "../trigger/condition-check.ts";
+import type { ConditionInput } from "../trigger/condition-check.ts";
 import { sourceConnectionOfRead } from "../trigger/trigger-card.ts";
 import { conditionServicesOf } from "../trigger/trigger-checks.ts";
 import { runTriggerRead, serviceReadOf } from "../trigger/trigger-read.ts";
@@ -49,6 +49,7 @@ import {
   runStoredIntents,
 } from "./stored-script-intents.ts";
 import type { RunServices } from "./stored-script-intents.ts";
+import { recordReads } from "./stored-script-reads.ts";
 import {
   costLimitSkipText,
   ranText,
@@ -307,19 +308,20 @@ const finishQuietly = Effect.fnUntraced(function* finishQuietly(
   yield* (yield* Inbox).markDone([run.event]);
 });
 
-const recordReads = Effect.fnUntraced(function* recordReads(
-  recordRunReads: (
-    recordIds: readonly string[],
-    eventId: string
-  ) => Effect.Effect<void>,
-  {
-    frozen,
-    handedOutRecordIds,
-  }: Extract<ScriptRunResult, { readonly _tag: "Ran" | "Failed" }>,
-  eventId: string
+const endHeldRun = Effect.fnUntraced(function* endHeldRun(
+  run: StoredScriptRun,
+  frozen: FrozenSources
 ) {
-  yield* recordRunReads(handedOutRecordIds, eventId);
-  yield* (yield* Files).recordTextReadsOfRecords(recordIdsOf(frozen), eventId);
+  const { event } = run;
+  yield* endWith(run, { failure: "paused", frozen });
+  if (event._tag === "ScheduleFired") {
+    yield* (yield* Schedules).complete(
+      event.scheduleId,
+      event.dueAt,
+      event.eventId
+    );
+  }
+  yield* (yield* Inbox).markDone([event]);
 });
 
 const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
@@ -372,6 +374,9 @@ const runScript = Effect.fnUntraced(function* runScript(run: StoredScriptRun) {
   const bounds = yield* boundContextOf(behavior);
   if (firstIntentOutside(script.manifest, bounds, intents) !== undefined) {
     return yield* failedRun(run, "outside_manifest", result.frozen);
+  }
+  if (yield* isRunHeld(starterOfTurn.trigger)) {
+    return yield* endHeldRun(run, result.frozen);
   }
   yield* runChanges(context, intents);
 });

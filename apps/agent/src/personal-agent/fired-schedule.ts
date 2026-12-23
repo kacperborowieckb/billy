@@ -9,6 +9,7 @@ import {
   briefFollowUpTopicFor,
   recordBriefFollowUpAsked,
 } from "../onboarding/onboarding-follow-up.ts";
+import { holdFiredSchedule } from "../own-work/hold-fired-run.ts";
 import type { OwnerId } from "../owner-id.ts";
 import {
   decideCheckIn,
@@ -369,6 +370,16 @@ export const handleFiredSchedule = Effect.fnUntraced(
     const schedules = yield* Schedules;
     const schedule = yield* schedules.byId(event.scheduleId);
     const fired = { ownerId, behavior, event };
+    if (Option.isSome(schedule)) {
+      const hold = yield* holdFiredSchedule(
+        event,
+        schedule.value,
+        isStillDue(schedule.value, event)
+      );
+      if (hold !== "Runs") {
+        return;
+      }
+    }
     if (Option.exists(schedule, isNightReview)) {
       yield* handleFiredNightReview(fired, Option.getOrThrow(schedule));
     } else if (Option.exists(schedule, isQuietLook)) {

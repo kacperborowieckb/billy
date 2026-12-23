@@ -18,7 +18,7 @@ import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
-import { advanceUntil, useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeJobModel, holdJobModel, resetJobModel } from "./fake-job-model.ts";
 import {
   lookCallsWithoutResearchPick,
@@ -73,6 +73,7 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
+import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 
 const helpsOf = (ownerId: string) =>
   rowsOf<{ text: string; result: string; calendar_event: string | null }>(
@@ -780,3 +781,61 @@ describe("the goal jobs of two Owners", { timeout: 60_000 }, () => {
     expect(lookCallsWithoutResearchPick()).toBe(1);
   });
 });
+
+describe(
+  "a goal job while the own work of Billy is paused",
+  { timeout: 60_000 },
+  () => {
+    it("stops at its next checkpoint, keeps its steps, and goes on after the resume", async () => {
+      const userId = 1_018_090;
+      const ownerId = await ownerWithGoal(userId);
+      const release = holdJobModel();
+      await startsJob(ownerId, [searches(), reads(), finishes()]);
+      await advanceUntil(() =>
+        expect(fakeJobModel.doGenerateCalls).toHaveLength(1)
+      );
+      release();
+      const releaseSearch = fakeWebSearch.holdAnswers();
+      await advanceUntil(() => expect(fakeWebSearch.queries).toHaveLength(1));
+
+      await pauses(userId);
+      const held = everyCall();
+      releaseSearch();
+      await advanceUntil(async () =>
+        expect(await jobsOf(ownerId)).toMatchObject([{ steps_done: 1 }])
+      );
+      const [kept] = await jobsOf(ownerId);
+      await passTime(60_000);
+      expect(everyCall()).toEqual(held);
+      expect(await jobsOf(ownerId)).toEqual([kept]);
+
+      await resumes(userId);
+      await jobsEnd(ownerId);
+      expect(await statusesOf(ownerId)).toEqual(["done"]);
+      expect(fakeWebSearch.queries).toHaveLength(1);
+      expect(fakeBrowser.reads).toEqual([foundUrl]);
+      expect(fakeJobModel.doGenerateCalls).toHaveLength(3);
+      expect(await helpsOf(ownerId)).toHaveLength(1);
+    });
+
+    it("makes no read when the pause came during its model call", async () => {
+      const userId = 1_018_091;
+      const ownerId = await ownerWithGoal(userId);
+      const release = holdJobModel();
+      await startsJob(ownerId, [searches(), searches(), reads(), finishes()]);
+      await advanceUntil(() =>
+        expect(fakeJobModel.doGenerateCalls).toHaveLength(1)
+      );
+      await pauses(userId);
+      const held = everyCall();
+      release();
+      await passTime(60_000);
+      expect(everyCall()).toEqual(held);
+      expect(await statusesOf(ownerId)).toEqual(["running"]);
+
+      await resumes(userId);
+      await jobsEnd(ownerId);
+      expect(await statusesOf(ownerId)).toEqual(["done"]);
+    });
+  }
+);

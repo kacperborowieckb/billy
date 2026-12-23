@@ -1,0 +1,58 @@
+# Own work
+
+The current rules for the Pause of own work: the one control that stops all work that Billy starts. The design is [decision 0132](../decisions/0132-the-pause-of-own-work-and-the-reasons.md), spec [#1108](https://github.com/kacperborowieckb/billy/issues/1108). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/own-work` and `personal-agent/own-work-control.ts`.
+
+The pause is built. The reasons of section 3 of the decision are not built yet ([#1112](https://github.com/kacperborowieckb/billy/issues/1112)).
+
+## The control
+
+- **The state.** The Owner Preference `own_work` is `on` or `paused`. With no stored value it is `on`. The time of the last change is the start of the pause, or the time of the resume.
+- **In words.** `settings` with op `own_work` and `ownWork` (`paused` or `on`). With no `ownWork` it reads the state. The change is `Undoable`: it has an undo item, and its undo puts the earlier state back. A resume needs a message that the Owner wrote. After outside text, that message must also have the word "resume". Else it waits for a tap. A pause needs neither.
+- **With a button.** [Resume] is under each message of a pause, and [Pause] is under each message of a resume. A reply in which the model read or changed the state has the button for the other state too.
+- **With a command.** `/pause` and `/resume`, as the whole text of an own message, in each Channel. A forward, a File, and a longer text are no command. A bot name after it (`/pause@name`) is permitted.
+- **No model.** Code reads a command and a tap when the message arrives, in the transaction that stores it. So they work with a failing model and while a Turn runs. Code answers a command at once with one fixed text. The command never joins a Burst.
+- **What Billy knows.** While the pause is on, the Turn Context Block of a reply says so, with its start and what it holds.
+
+## What it holds
+
+One table for each kind of run says who started it, the Owner or Billy (`own-work/run-starter.ts`). The type checker needs an entry for each Schedule Action, each kind of Turn, and each Job origin. `isRunHeld` is the one check.
+
+| Held | Not held |
+| --- | --- |
+| The Brief, follow-ups, coaching, Check-ins | Replies and the work of an Approval tap |
+| Scheduled Tasks and Stored Scripts | Reminders |
+| Watches: checks, fires, and their lines | Background Jobs that the Owner asked for in the chat |
+| The Night Review, Quiet Looks, Goal Jobs | The expiry of a card and its one reminder |
+| The Reminder check | Compaction |
+
+- **A Reminder** comes as the plain text of the Owner. No [Reminder check](schedules-and-proactivity.md#reminder-check) runs, and no Reminder is skipped, because its line would need the Brief.
+
+## During the pause
+
+- **A due time is skipped.** The Schedule fires, and code completes it with no run: a repeating Schedule goes to its next time, and a one-time Schedule is done.
+- **A running Turn** stops before its next model call. Code refuses each tool call that the model asks for after the pause. The finished tool calls stay in the Turn progress, and the Event waits in the Inbox.
+- **A running Goal Job** stops before its next Job Turn. When its model call ends in the pause, code drops the answer and makes no read. Its Workflow waits for the resume and looks again each hour.
+- **The Night Review and a Quiet Look** end after the model call that runs, with the result `stopped`. They change nothing and leave their input for the next run. Help of a look that was ready waits for the Brief.
+- **A Stored Script** that runs ends before its changes, with no message. It is not run again.
+- **The Outbox.** Code withdraws each waiting call of a held run, edits its Receipt line, and writes one row in the Conversation. A call of a reply or of a chat job stays.
+- **Watches** make no check, and the alarm does not wake for them.
+
+## After the resume
+
+- **No missed run is repeated.** A run whose due time is before the resume, and that did not start, is skipped. This holds also when no alarm ran in the pause.
+- **A started run goes on** from its finished steps and sends its one message.
+- **A Goal Job goes on** at the Job Turn where it stopped.
+- **A watch takes a new first look.** Code checks each active watch at once, stores the matches, and fires for nothing. A failed first look is tried again. The next check fires only for what is new then. A fire that waited for the end of the Quiet Hours is dropped.
+- A watch that the Owner paused by itself stays paused. After its own resume it also takes a first look, when the Pause of own work ended after its last check.
+
+## Known limits
+
+- A one-time Scheduled Task or follow-up that was due in the pause never runs. The text of the pause says so.
+- A first look also takes what happened between the last check and the start of the pause.
+- A model call that the pause cut in a Goal Job is made again after the resume, so it costs twice.
+- When a restart comes between the resume and its follow-up, a Goal Job goes on up to an hour later, and a watch over records takes its first look at its next write.
+
+## Why
+
+- One check and one declaration for each kind of run, so that a later kind of run cannot miss the pause.
+- Code compares times and keeps no list of missed runs, so an undo and a restart give the same result as a resume.

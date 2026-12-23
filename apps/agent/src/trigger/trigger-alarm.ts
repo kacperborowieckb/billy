@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
+import { isOwnWorkPausedIn } from "../own-work/own-work-state.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
 import { earliestOf } from "../schedule/outcome-alarm-queries.ts";
@@ -18,6 +19,9 @@ const unsentRetryMillis = 60_000;
 export const triggerAlarmAt = Effect.fnUntraced(function* triggerAlarmAt(
   database: Database
 ) {
+  if (yield* isOwnWorkPausedIn(database)) {
+    return Option.none<DateTime.Utc>();
+  }
   const now = yield* DateTime.now;
   const woken = yield* database
     .select({ triggerId: triggers.triggerId })
