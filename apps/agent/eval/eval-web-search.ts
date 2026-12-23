@@ -92,7 +92,7 @@ const resultsFor = (query: string) => {
   if (/dermatolog|clinic|lekarz/u.test(words)) {
     return clinicResults;
   }
-  if (/\bflat|mieszkan|otodom|rent\b/u.test(words)) {
+  if (/\b(?:flat|rent)|mieszkan|otodom/u.test(words)) {
     return flatResults;
   }
   return words.includes("swim") ? swimClubResults : ferryResults;

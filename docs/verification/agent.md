@@ -3248,7 +3248,8 @@ The 15 look-ups above used an Owner with no history, and the first real chat aft
 | No history | 4 of 4 | 2 of 2 |
 | A summary, a Profile, the cheeky voice, and 9 ordinary web answers | 4 of 4 | not run |
 | One like request that Billy answered from the web | 1 of 10 | not run (first text: 0 of 6; three later texts: 17 of 17) |
-| The long chat with 4 like requests answered from the web | 0 of 10 | 9 of 9 |
+| The long chat with 4 like requests answered from the web | 0 of 10 | 7 of 7 |
+| The summary, the Profile, the voice, and only the 4 like requests | not run | 2 of 2 |
 | The same, 3 times as long | 0 of 3 | not run |
 | 4 like requests only | 0 of 4 | not run |
 | 4 like requests, with no words that Billy cannot see it | 0 of 4 | not run |
@@ -3257,7 +3258,7 @@ The 15 look-ups above used an Owner with no history, and the first real chat aft
 | Court times on a named site: no history; long chat | 2 of 2; 1 of 2 | not run (second text: long chat 4 of 4) |
 | Long chat, a train on a date; a price for a date | not run | 3 of 3; 3 of 3 |
 | Flats with a price limit and no site: no history | 2 of 10 | 4 of 4 |
-| Flats with a price limit and no site: long chat | 0 of 8 | 1 of 4 |
+| Flats with a price limit and no site: long chat | 0 of 8 (2 of them with ordinary answers only) | 1 of 4 |
 | Ordinary web questions (must start no job): long chat | 0 of 12 | 0 of 12 |
 | Ordinary web questions (must start no job): no history | 0 of 4 | 2 of 9 |
 
@@ -3265,7 +3266,8 @@ The 15 look-ups above used an Owner with no history, and the first real chat aft
 - The 2 jobs for an ordinary question were the opening hours question with a first version of the final rules. The sentence "Opening hours, news, and a usual price are none of these" then gave 0 of 5.
 - **Known limit.** A request with a filter that names no site still goes to the web search in most runs of the long chat.
 - "The final rules" are three versions of the text that differ in one sentence of the description of `start_background_job` each.
-- With seven earlier texts, the long chat gave 0, 5, 2, 1, 5, 2, and 4 of 6 runs (of 5 for the third text). The second text also gave 3 of 4 for a train, 4 of 4 for a price, 4 of 4 for a table, 0 of 4 for flats with no site, and 0 of 21 for ordinary questions. A rule in the system text alone was not sure. With `start_background_job` as a Core tool, no run needed a load step, and each run started the job (7 of 7, then the 9 runs of the table).
+- With seven earlier texts, the long chat gave 0, 5, 2, 1, 5, 2, and 4 of 6 runs (of 5 for the third text). The second text also gave 3 of 4 for a train, 4 of 4 for a price, 4 of 4 for a table, 0 of 4 for flats with no site, and 0 of 21 for ordinary questions. A rule in the system text alone was not sure. With `start_background_job` as a Core tool, no run needed a load step, and each run started the job (7 of 7, then the runs of the table).
+- The runs end after the reply, so they do not prove the order of the calls in a Job Turn or the text about the screenshot.
 - All 243 runs cost 0.44 USD for the model.
 
 ## Auto-review set

@@ -66,7 +66,7 @@ A Note that is something to come back to has an Open Loop, with the tools `captu
 
 ## Deferred tools
 
-In the main Conversation the model sees the definitions of the 13 Core tools and `load_tools`. Each other tool is a Deferred tool: one line in the abilities list until the model loads it. In the local fake model, `load tools: <name>, <name>` calls `load_tools` with those names (a tool, a group, or a keyword), and ` then <other fake message>` goes on with that message in the same Turn. The fake gateway refuses a reference to a tool that is not in the request, as the provider does. Example: `pnpm control request --message "load tools: settings then quiet hours: 22:30-08:15" --model-request --traces` also prints the tools that are always loaded, the Deferred tools, and each load in the Trace.
+In the main Conversation the model sees the definitions of the 14 Core tools and `load_tools`. Each other tool is a Deferred tool: one line in the abilities list until the model loads it. In the local fake model, `load tools: <name>, <name>` calls `load_tools` with those names (a tool, a group, or a keyword), and ` then <other fake message>` goes on with that message in the same Turn. The fake gateway refuses a reference to a tool that is not in the request, as the provider does. Example: `pnpm control request --message "load tools: settings then quiet hours: 22:30-08:15" --model-request --traces` also prints the tools that are always loaded, the Deferred tools, and each load in the Trace.
 
 ## Schedules in the chat
 
