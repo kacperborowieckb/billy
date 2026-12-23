@@ -43,13 +43,12 @@ Two reviewers wrote more texts that the check had not seen. Each cell gives the 
 | The quote cuts no number and no name, and unsafe Owner texts give no quotes (this record) | 0 | 6 (0) | 10 (4) |
 
 - **No private detail starts with no tap.** The 16 missed details of the last row are contact values and parts of a secret in a form that code does not recognize. 12 of them get a tap in place of a refusal.
+- The 12 that get a tap: `601x555x012`, `22 555 012 zł 3`, `marek at firma.example`, a phone number over two texts (2), pieces of a phone number (3), and pieces of a secret with fewer than 12 characters or backwards (4).
 - The 4 that start are forms that the Owner wrote in the same job: `jan at firma.example`, a phone number in Ukrainian words, `601x555x012`, and an 8-digit number in a web address.
 - False taps for texts with only Owner words: 7 of 22, 9 of 31, and 0 of 20. They are texts in another order, from two messages, or with a synonym. A text of a page with Owner words got 1 false tap of 3, and `hotel in March` from another word order got one more.
 - False refusals of such texts: 0 of 22, 3 of 31, and 6 of 20. They are long numbers: an ISBN, a part number, coordinates, a parcel number, a company number, a patent number, and a list of lottery numbers. Reviewer 2 chose texts with long numbers.
 
 - **A last attack** of reviewer 2 had 40 new texts. 4 started: `fifty euro` from "two hundred and fifty euro", `miliona złotych` from "półtora miliona złotych", `Biała` from "Bielsko-Biała", and `Moritz` from "St. Moritz". Each is now a test case and gets a tap.
-
-The 12 that get a tap: `601x555x012`, `22 555 012 zł 3`, `marek at firma.example`, a phone number over two texts (2), pieces of a phone number (3), and pieces of a secret with fewer than 12 characters or backwards (4).
 
 ## Why
 
@@ -87,6 +86,7 @@ These changes come into force with #1116.
 - **The choice between Owner words is free.** When the Owner names two towns and the calendar has one, a quote with that town starts. A quote can also leave out a "not" that stands before it.
 - The check sees one Part Brief. A phone number that is split over two of them gets two taps and no refusal.
 - Number words are known in English, Polish, German, Spanish, Czech, and French, and only partly in the last four. A contact value in another form gets a tap, or starts when the Owner wrote it in that same form in this job.
+- **A quote can cut a name or a number that is joined in another way**, for example `Janeiro` from "Rio de Janeiro" or `fünfzig Euro` from "hundert und fünfzig Euro". A private fact leaves this way only when it equals the piece.
 - A quote can cut a name at the start of a sentence (`York hotels` from "New York hotels, please") and a name in small letters.
 - `name at firma.example` with no dot in the name looks like a site ("prices at booking.example"), so it gets a tap.
 
