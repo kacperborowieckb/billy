@@ -9,6 +9,7 @@ import { modelUsage } from "../personal-agent/storage-schema.ts";
 import { usageTasks } from "../personal-agent/storage-values.ts";
 import type { ToolCostTask } from "../personal-agent/storage-values.ts";
 import type { ModelTask } from "./model-provider.ts";
+import { isScheduledTaskUsage } from "./scheduled-task-usage.ts";
 import { costUsdOfUsage, isSelfStartedUsage } from "./self-started-usage.ts";
 import type { UnknownCostPrices } from "./self-started-usage.ts";
 
@@ -180,11 +181,10 @@ const makeUsageLedger = (ownerId: OwnerId) =>
         )
         .pipe(Effect.map(([row]) => roundedToNanoUsd(Number(row?.spent ?? 0))));
 
-    const costSpentUsd = (
-      task: ModelTask,
+    const scheduledTaskCostSpentUsd = (
       since: DateTime.Utc,
       prices: UnknownCostPrices
-    ) => costSpentWhere(eq(modelUsage.task, task), since, prices);
+    ) => costSpentWhere(isScheduledTaskUsage(database), since, prices);
 
     const selfStartedCostSpentUsd = (
       since: DateTime.Utc,
@@ -218,7 +218,7 @@ const makeUsageLedger = (ownerId: OwnerId) =>
       addToolCost,
       read,
       tokensSpent,
-      costSpentUsd,
+      scheduledTaskCostSpentUsd,
       selfStartedCostSpentUsd,
       ownerCostSpentUsd,
       eventPrefixCostUsd,

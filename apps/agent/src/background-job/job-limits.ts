@@ -5,13 +5,32 @@ import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import type { JobUse } from "./job-allowances.ts";
+import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import { jobTurnEventIdPrefixOf } from "./job-turn-event-id.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
+import { isScheduledTaskBudgetSpent } from "./start-job.ts";
 
 export const keepGoingQuestionText =
   "This is taking longer than I planned. Keep going?";
 
-export type JobLimit = "cost" | "job_turns" | "time";
+export const keepGoingQuestionOf = (
+  job: Pick<BackgroundJob, "origin" | "startContext">,
+  isAtBudget: boolean
+) => {
+  if (job.origin === "owner_message") {
+    return keepGoingQuestionText;
+  }
+  const work = `My work on "${quotedGoalOf(job)}"`;
+  return [
+    ...alertPartsOf(job),
+    isAtBudget
+      ? `${work} stopped at the daily limit for Scheduled Tasks.`
+      : `${work} is taking longer than I planned.`,
+    "Keep going?",
+  ].join(" ");
+};
+
+export type JobLimit = "cost" | "job_turns" | "time" | "scheduled_task_budget";
 
 export type KeepGoing = "KeptGoing" | "NotAsked" | "NotRunning";
 
@@ -62,10 +81,21 @@ const useOf = Effect.fnUntraced(function* useOf(
   } satisfies JobUse;
 });
 
+const isStoppedByBudget = (
+  { origin, allowance }: BackgroundJob,
+  behavior: BehaviorConfig
+) =>
+  origin === "schedule" && !allowance.keptGoing
+    ? isScheduledTaskBudgetSpent(behavior)
+    : Effect.succeed(false);
+
 export const reachedJobLimit = Effect.fnUntraced(function* reachedJobLimit(
   job: BackgroundJob,
   behavior: BehaviorConfig
 ) {
+  if (yield* isStoppedByBudget(job, behavior)) {
+    return Option.some<JobLimit>("scheduled_task_budget");
+  }
   return reachedLimitOf(
     job.allowance.from,
     yield* useOf(job, behavior),
@@ -117,18 +147,22 @@ export const pausedAtJobLimit = Effect.fnUntraced(function* pausedAtJobLimit(
   behavior: BehaviorConfig,
   onMessageWaits: () => void
 ) {
-  if (!job.allowance.asksToKeepGoing) {
-    const reached = yield* reachedJobLimit(job, behavior);
-    if (Option.isNone(reached)) {
-      return false;
-    }
-    yield* Effect.logInfo("A Background Job reached a job limit", {
-      jobId: job.jobId,
-      limit: reached.value,
-    });
+  if (job.allowance.asksToKeepGoing) {
+    return true;
   }
-  const jobs = yield* BackgroundJobs;
-  if (yield* jobs.askToKeepGoing(job.jobId, keepGoingQuestionText)) {
+  const reached = yield* reachedJobLimit(job, behavior);
+  if (Option.isNone(reached)) {
+    return false;
+  }
+  yield* Effect.logInfo("A Background Job reached a job limit", {
+    jobId: job.jobId,
+    limit: reached.value,
+  });
+  const question = keepGoingQuestionOf(
+    job,
+    reached.value === "scheduled_task_budget"
+  );
+  if (yield* (yield* BackgroundJobs).askToKeepGoing(job.jobId, question)) {
     onMessageWaits();
   }
   return true;

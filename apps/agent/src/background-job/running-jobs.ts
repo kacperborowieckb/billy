@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
@@ -23,6 +23,7 @@ export interface RunningJob {
   readonly stepsDone: number;
   readonly waitsForOwner: boolean;
   readonly asksToKeepGoing: boolean;
+  readonly waitsForPlace: boolean;
 }
 
 const endedJobStatuses = [
@@ -53,12 +54,6 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     eq(backgroundJobs.ownerId, ownerId),
     eq(backgroundJobs.status, "running")
   );
-
-  const countAskedByOwner = database
-    .select({ running: count() })
-    .from(backgroundJobs)
-    .where(and(isRunningJob, eq(backgroundJobs.origin, "owner_message")))
-    .pipe(Effect.map(([counted]) => counted?.running ?? 0));
 
   const hasOpenCards = (jobId: string, stepsDone: number) =>
     stepsDone === 0
@@ -95,6 +90,7 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
               stepsDone: row.stepsDone,
               waitsForOwner,
               asksToKeepGoing: row.asksToKeepGoing,
+              waitsForPlace: row.waitsForPlace,
             }))
           )
         )
@@ -186,7 +182,6 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
   });
 
   return {
-    countAskedByOwner,
     running,
     lastEndedSince,
     startedBy,

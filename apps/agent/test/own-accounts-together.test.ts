@@ -375,15 +375,15 @@ describe("the web in a Background Job", multiTurnTimeout, () => {
 
     await say(106_301, "Plan my day", fakeTelegram.sent.length);
     await vi.waitFor(
-      async () => expect(await approvalsOf(ownerId)).toHaveLength(1),
+      async () =>
+        expect(await waitingCallsOf(ownerId)).toEqual([
+          waitingCall("private words"),
+        ]),
       { timeout: 30_000, interval: 50 }
     );
 
     expect(fakeJobModel.doGenerateCalls.length).toBeGreaterThan(3);
     expect(sentQueries()).toEqual(["ferry times"]);
     expect(serviceTools()).toEqual(["list_events", "notion-search"]);
-    expect(await waitingCallsOf(ownerId)).toEqual([
-      waitingCall("private words"),
-    ]);
   });
 });

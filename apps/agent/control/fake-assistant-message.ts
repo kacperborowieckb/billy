@@ -307,7 +307,7 @@ const fakeTriggerOrScheduledTaskMessage = (
   systemText: string
 ) =>
   isFakeTriggerRun(systemText)
-    ? fakeTriggerRunMessage(systemText, toolResult)
+    ? fakeTriggerRunMessage(ownerText, systemText, toolResult)
     : fakeScheduledTaskTurnMessage(ownerText, toolResult, systemText);
 
 const fakeInvoiceStyleRuleOrEchoMessage = (

@@ -16,6 +16,11 @@ import { Triggers } from "../trigger/triggers.ts";
 import type { StoredFire, StoredTrigger } from "../trigger/triggers.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { fail, recordFailure, send, sendFailureNotice } from "./delivery.ts";
+import {
+  endsWithStartedJob,
+  handOverOf,
+  jobRequestOfTrigger,
+} from "./fired-job-start.ts";
 import { Inbox } from "./inbox.ts";
 import type { TriggerFiredEvent } from "./inbox.ts";
 import { runModelTurn } from "./model-turn.ts";
@@ -110,6 +115,10 @@ const runTriggerTurn = Effect.fnUntraced(function* runTriggerTurn(
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },
       },
       runWithoutOwnerWords: true,
+      handOver: yield* handOverOf(
+        jobRequestOfTrigger(trigger, fire, event.eventId),
+        behavior
+      ),
       prepare: Effect.succeed({
         situation: [triggerSection(trigger, fire)],
         situationSources:
@@ -218,6 +227,10 @@ export const handleFiredTrigger = Effect.fnUntraced(
       inputs: [goalInputOf(trigger.value)],
     });
     if (outcome === "settled") {
+      return;
+    }
+    if (yield* endsWithStartedJob(event)) {
+      yield* inbox.markDone([event]);
       return;
     }
     if ((yield* progress.usedStepCount(event.eventId)) === 0) {

@@ -5,6 +5,8 @@ import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { startJob } from "../background-job/start-job.ts";
+import type { JobRequest } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
@@ -156,6 +158,17 @@ const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
   };
 });
 
+const jobStarter = Effect.gen(function* jobStarterEffect() {
+  const startServices = Context.empty().pipe(
+    Context.add(AgentStorage, yield* AgentStorage),
+    Context.add(BackgroundJobs, yield* BackgroundJobs),
+    Context.add(OwnerPreferences, yield* OwnerPreferences),
+    Context.add(UsageLedger, yield* UsageLedger)
+  );
+  return (request: JobRequest, behavior: BehaviorConfig) =>
+    startJob(request, behavior).pipe(Effect.provideContext(startServices));
+});
+
 const toolCostRecorder = Effect.map(
   UsageLedger,
   (ledger): RecordToolCost =>
@@ -196,6 +209,7 @@ export const agentToolServices = Effect.gen(
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,
       backgroundJobs: yield* BackgroundJobs,
+      startJob: yield* jobStarter,
       inbox: yield* Inbox,
       triggers: yield* Triggers,
       storedScripts: yield* StoredScripts,

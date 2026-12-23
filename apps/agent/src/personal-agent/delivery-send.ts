@@ -5,7 +5,7 @@ import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
   jobStopOffersOf,
-  listedGoalJobStopOffersOf,
+  listedOwnJobStopOffersOf,
 } from "../background-job/job-stop-offers.ts";
 import {
   appChannelName,
@@ -182,7 +182,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
       }),
       ...goals.offers,
       ...(yield* jobStopOffersOf(event.eventId)),
-      ...listedGoalJobStopOffersOf(completedSteps),
+      ...listedOwnJobStopOffersOf(completedSteps),
       ...(yield* watchStopOffersOf(event)),
       ...(yield* ownWorkOffersOf(event, completedSteps)),
       ...Option.match(grantList, {

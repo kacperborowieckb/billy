@@ -27,6 +27,11 @@ export const backgroundJobs = sqliteTable(
     status: text("status", { enum: jobStatuses }).notNull(),
     workflowInstanceId: text("workflow_instance_id").notNull(),
     startEventId: text("start_event_id").notNull(),
+    subjectId: text("subject_id"),
+    askedInEventId: text("asked_in_event_id"),
+    waitsForPlace: integer("waits_for_place", { mode: "boolean" })
+      .notNull()
+      .default(false),
     goalPlanId: text("goal_plan_id"),
     startContext: text("start_context"),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
@@ -51,6 +56,9 @@ export const backgroundJobs = sqliteTable(
     asksToKeepGoing: integer("asks_to_keep_going", { mode: "boolean" })
       .notNull()
       .default(false),
+    keptGoing: integer("kept_going", { mode: "boolean" })
+      .notNull()
+      .default(false),
     startedAt: text("started_at").notNull(),
     endedAt: text("ended_at"),
     instanceDeletedAt: text("instance_deleted_at"),
@@ -59,6 +67,7 @@ export const backgroundJobs = sqliteTable(
   (table) => [
     index("background_jobs_status").on(table.status),
     index("background_jobs_goal_plan").on(table.goalPlanId),
+    index("background_jobs_subject").on(table.subjectId),
     check("background_jobs_origin_check", valueIn(table.origin, jobOrigins)),
     check("background_jobs_status_check", valueIn(table.status, jobStatuses)),
     check(

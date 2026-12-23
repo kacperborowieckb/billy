@@ -11,6 +11,7 @@ import {
 import { keepGoingWaitOf } from "./job-limits.ts";
 import { ownWorkWaitOf } from "./job-own-work-wait.ts";
 import { ownerWaitOf } from "./job-owner-wait.ts";
+import { placeWaitOf } from "./job-place-wait.ts";
 import { stopEveryBackgroundJob } from "./job-stop.ts";
 
 type PortEffect =
@@ -19,6 +20,7 @@ type PortEffect =
   | ReturnType<typeof ownerWaitOf>
   | ReturnType<typeof keepGoingWaitOf>
   | ReturnType<typeof ownWorkWaitOf>
+  | ReturnType<typeof placeWaitOf>
   | ReturnType<typeof tendBackgroundJobs>
   | ReturnType<typeof stopEveryBackgroundJob>
   | typeof deleteEveryBackgroundJob
@@ -67,6 +69,11 @@ export class BackgroundJobsPort extends RpcTarget {
 
   ownWorkWaitOf(jobId: string) {
     return this.host.run(ownWorkWaitOf(jobId));
+  }
+
+  async placeWaitOf(jobId: string) {
+    await this.tend();
+    return await this.host.run(placeWaitOf(jobId));
   }
 
   async failBackgroundJob(jobId: string) {

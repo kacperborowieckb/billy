@@ -9,11 +9,12 @@ import {
 } from "../personal-agent/tool-steps.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
+import { listedStarters } from "./list-background-jobs-tool.ts";
 
 export const jobStopOffersOf = (startEventId: string) =>
   BackgroundJobs.pipe(
     Effect.flatMap((jobs) => jobs.startedBy(startEventId)),
-    Effect.map((jobIds) => jobIds.map(jobStopOfferOf))
+    Effect.map((jobIds) => jobIds.map((jobId) => jobStopOfferOf(jobId)))
   );
 
 const decodeListed = Schema.decodeUnknownOption(
@@ -21,15 +22,16 @@ const decodeListed = Schema.decodeUnknownOption(
     jobs: Schema.Array(
       Schema.Struct({
         jobId: Schema.String,
-        startedBy: Schema.Literals(["billy", "owner"]),
+        startedBy: Schema.Literals(listedStarters),
+        goal: Schema.String,
       })
     ),
   })
 );
 
-export const listedGoalJobStopOffersOf = (steps: readonly ModelMessage[]) => {
+export const listedOwnJobStopOffersOf = (steps: readonly ModelMessage[]) => {
   const outputs = toolOutputsOf(steps);
-  const jobIds = steps
+  const goals = steps
     .flatMap((message) => assistantPartsOf(message).filter(isToolCall))
     .filter(({ toolName }) => toolName === listBackgroundJobsToolName)
     .flatMap(({ toolCallId }) => {
@@ -39,7 +41,9 @@ export const listedGoalJobStopOffersOf = (steps: readonly ModelMessage[]) => {
         : [];
     })
     .flatMap(({ jobs }) => jobs)
-    .filter(({ startedBy }) => startedBy === "billy")
-    .map(({ jobId }) => jobId);
-  return [...new Set(jobIds)].map(jobStopOfferOf);
+    .filter(({ startedBy }) => startedBy !== "owner")
+    .map(({ jobId, goal }) => [jobId, goal] as const);
+  return [...new Map(goals)].map(([jobId, goal]) =>
+    jobStopOfferOf(jobId, goal)
+  );
 };

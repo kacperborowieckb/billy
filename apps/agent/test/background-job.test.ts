@@ -394,10 +394,12 @@ describe("A Background Job", () => {
         { kind: "result", text: "The night summary.", state: "waiting" },
       ])
     );
-    const [held] = await jobMessagesOf(ownerId);
-    expect(Date.parse(held?.send_at ?? "")).toBeGreaterThan(
-      Date.now() + 60 * 60_000
-    );
+    await waitFor(async () => {
+      const [held] = await jobMessagesOf(ownerId);
+      expect(Date.parse(held?.send_at ?? "")).toBeGreaterThan(
+        Date.now() + 60 * 60_000
+      );
+    });
     expect(sentTexts()).toEqual([startReply]);
   });
 

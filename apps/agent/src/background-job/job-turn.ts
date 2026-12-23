@@ -25,6 +25,8 @@ import { alwaysAskReview } from "../model-gateway/tool-approval.ts";
 import { toolDefinitionsOf } from "../model-gateway/tool-definitions.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
+import { runHoldOf } from "../own-work/held-run.ts";
+import type { RunHold } from "../own-work/held-run.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { agentToolServices } from "../personal-agent/agent-tool-services.ts";
 import { ownerAskingOf } from "../personal-agent/approval-step.ts";
@@ -35,7 +37,7 @@ import {
   responseMessagesOf,
 } from "../personal-agent/turn-record.ts";
 import type { ModelOutcome } from "../personal-agent/turn-record.ts";
-import { runFacts } from "../run-tools/run-facts.ts";
+import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import { offeredToolsOfDefinitions } from "../tracing/offered-tools.ts";
 import { tracedMessageOf } from "../tracing/outside-read-traces.ts";
@@ -65,6 +67,7 @@ import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 import { jobTurnHost } from "./job-turn-host.ts";
 import { JobTurnTarget } from "./job-turn-target.ts";
 import type {
+  JobTurnEnd,
   JobTurnOpening,
   JobTurnRun,
   JobTurnSession,
@@ -114,6 +117,7 @@ interface OpenJobTurn {
   readonly closeStep: Effect.Effect<unknown>;
   readonly drafts: readonly DraftApproval[];
   readonly onMessageWaits: () => void;
+  readonly hold: RunHold;
 }
 
 const jobTurnTraceOf = Effect.fnUntraced(function* jobTurnTraceOf(
@@ -172,7 +176,10 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
   if (receiptWaits) {
     turn.onMessageWaits();
   }
-  const end = yield* committedEnd(turn, ending);
+  const end =
+    ending._tag === "Failed" && (yield* turn.hold.isHeld)
+      ? ({ _tag: "OwnWorkPaused" } satisfies JobTurnEnd)
+      : yield* committedEnd(turn, ending);
   yield* (yield* TurnProgress).forgetSettled([turn.eventId]);
   return end;
 });
@@ -205,6 +212,8 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   if (yield* pausedAtJobLimit(job, behavior, onMessageWaits)) {
     return { _tag: "JobLimitReached" } satisfies JobTurnOpening;
   }
+  const facts = factsOfJob[job.origin];
+  const hold = yield* runHoldOf(facts.startedBy);
   const eventId = jobTurnEventIdOf(jobId, stepNumber);
   const deadlineAtMillis =
     (yield* Clock.currentTimeMillis) + behavior.jobTurnTimeLimitMillis;
@@ -227,7 +236,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const ledger = yield* UsageLedger;
   const isJobRunning = jobs.isRunning(jobId).pipe(Effect.orDie);
   const tools = toolsOfRun({
-    facts: runFacts.job,
+    facts,
     eventId,
     services: { ...(yield* agentToolServices), behavior },
     burst: Option.none(),
@@ -279,24 +288,29 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     drafts,
   });
   const host = jobTurnHost({
-    host: inProcessToolHost({
-      tools,
-      turnGate: {
-        trust,
-        approvalMode: "AskOwner",
-        runWithoutOwnerWords: true,
-        eachLastingChangeWaitsForTap: true,
-        callReview: {
-          ...alwaysAskReview,
-          ...(yield* unaskedChangesOf(jobId, behavior)).review,
-          ...(yield* grantReviewOf(eventId)),
+    host: hold.guarded(
+      inProcessToolHost({
+        tools,
+        turnGate: {
+          trust,
+          approvalMode: "AskOwner",
+          runWithoutOwnerWords: true,
+          eachLastingChangeWaitsForTap: true,
+          callReview: {
+            ...alwaysAskReview,
+            ...(yield* unaskedChangesOf(jobId, behavior)).review,
+            ...(yield* grantReviewOf(eventId)),
+          },
+          askOwner: onceForEachCall((call) =>
+            askingOwner(call).pipe(
+              Effect.provide(draftingContext),
+              Effect.orDie
+            )
+          ),
         },
-        askOwner: onceForEachCall((call) =>
-          askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie)
-        ),
-      },
-      deadlineAtMillis,
-    }),
+        deadlineAtMillis,
+      })
+    ),
     keepTrust,
     isRunning: isJobRunning,
   });
@@ -325,6 +339,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     closeStep: host.endStep,
     drafts,
     onMessageWaits,
+    hold,
   };
   const session: JobTurnSession = {
     recordUsage: (modelId, usage) =>

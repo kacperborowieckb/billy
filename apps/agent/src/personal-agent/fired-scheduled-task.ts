@@ -17,6 +17,11 @@ import {
   withFailureHint,
 } from "./delivery.ts";
 import { scheduledTaskInputMessage } from "./event-message.ts";
+import {
+  endsWithStartedJob,
+  handOverOf,
+  jobRequestOfSchedule,
+} from "./fired-job-start.ts";
 import { lateNoticeFor } from "./fired-schedule-lateness.ts";
 import { nameOfPrompt } from "./fired-scheduled-task-name.ts";
 import {
@@ -121,7 +126,14 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
   const schedules = yield* Schedules;
   const inbox = yield* Inbox;
   const progress = yield* TurnProgress;
+  const endSilently = schedules
+    .complete(event.scheduleId, event.dueAt, event.eventId)
+    .pipe(Effect.andThen(inbox.markDone([event])));
 
+  if (yield* endsWithStartedJob(event)) {
+    yield* endSilently;
+    return;
+  }
   if ((yield* progress.usedStepCount(event.eventId)) === 0) {
     const startedAt = yield* Clock.currentTimeMillis;
     const reached = yield* reachedCostLimit(behavior);
@@ -163,6 +175,10 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
         origin: { _tag: "SideSessionRun", runEventId: event.eventId },
       },
       runWithoutOwnerWords: true,
+      handOver: yield* handOverOf(
+        yield* jobRequestOfSchedule(schedule, event.eventId),
+        behavior
+      ),
       prepare: scheduledTaskPreparation(behavior, event, schedule),
       traceOf: (model) => scheduledTaskTraceOf({ event, ...model }),
     },
@@ -174,7 +190,7 @@ export const runScheduledTask = Effect.fnUntraced(function* runScheduledTask({
       break;
     }
     case "Silent": {
-      yield* inbox.markDone([event]);
+      yield* endSilently;
       break;
     }
     case "Superseded":

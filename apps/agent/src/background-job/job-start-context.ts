@@ -1,12 +1,23 @@
 import { Schema } from "effect";
 
 import { GoalWorkSchema } from "../goal-job/goal-work.ts";
+import { trustLevels } from "../personal-agent/storage-values.ts";
+
+const JobWakeDataSchema = Schema.Struct({
+  source: Schema.String,
+  trustLevel: Schema.Literals(trustLevels),
+  text: Schema.String,
+});
+
+export type JobWakeData = typeof JobWakeDataSchema.Type;
 
 export const JobStartContextSchema = Schema.Struct({
   goal: Schema.String,
   earlierOwnerMessages: Schema.optionalKey(Schema.Array(Schema.String)),
   forwards: Schema.Array(Schema.String),
   fileIds: Schema.Array(Schema.String),
+  wakeData: Schema.optionalKey(Schema.Array(JobWakeDataSchema)),
+  alertText: Schema.optionalKey(Schema.String),
   goalWork: Schema.optionalKey(GoalWorkSchema),
 });
 

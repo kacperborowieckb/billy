@@ -10,7 +10,7 @@ import type {
   TurnTrust,
   TurnTrustSource,
 } from "../../src/approval/turn-trust.ts";
-import { jobStartOf } from "../../src/background-job/job-start.ts";
+import { startPartsOfBurst } from "../../src/background-job/job-start.ts";
 import {
   jobTrustOf,
   jobTurnTrustSourceOf,
@@ -76,7 +76,7 @@ const ownerMessage = (
 });
 
 const jobTrustAtStart = (states: readonly StartState[]) => {
-  const start = jobStartOf(
+  const { trust } = startPartsOfBurst(
     [
       ownerMessage(goal),
       ...(states.includes("forward")
@@ -85,7 +85,7 @@ const jobTrustAtStart = (states: readonly StartState[]) => {
     ],
     states.includes("earlier Owner messages") ? ["I look for a flat"] : []
   );
-  return Option.getOrThrow(start).trust;
+  return trust;
 };
 
 const userMessage = (content: string): ModelMessage => ({

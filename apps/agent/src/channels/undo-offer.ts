@@ -61,9 +61,13 @@ export const jobIdOfOfferId = (offerId: string): Option.Option<string> =>
     ? Option.some(offerId.slice(jobStopOfferPrefix.length))
     : Option.none();
 
-export const jobStopOfferOf = (jobId: string): UndoOffer => ({
+export const jobStopOfferOf = (
+  jobId: string,
+  buttonTarget?: string
+): UndoOffer => ({
   receiptItemId: jobStopOfferIdOf(jobId),
   lines: [],
+  ...(buttonTarget === undefined ? {} : { buttonTarget }),
 });
 
 const keepGoingOfferPrefix = "k";

@@ -51,6 +51,7 @@ export interface JobPortRpc extends Disposable {
   ) => PromiseLike<RemoteJobTurnOpening>;
   readonly keepGoingWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
   readonly ownWorkWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
+  readonly placeWaitOf: (jobId: string) => PromiseLike<OwnerWait>;
   readonly failBackgroundJob: (jobId: string) => PromiseLike<unknown>;
 }
 
@@ -59,7 +60,11 @@ export type JobStepResult =
   | Extract<
       JobTurnOpening,
       {
-        readonly _tag: "CostLimitReached" | "JobLimitReached" | "OwnWorkPaused";
+        readonly _tag:
+          | "CostLimitReached"
+          | "JobLimitReached"
+          | "OwnWorkPaused"
+          | "WaitsForPlace";
       }
     >;
 

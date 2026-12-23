@@ -2,11 +2,18 @@ import type { ModelMessage } from "ai";
 import { Effect } from "effect";
 
 import { changesNothing } from "../approval/call-class.ts";
+import { toolResultsOf } from "../approval/source-connections.ts";
+import {
+  handOverAfterOutsideTextMessage,
+  handOverAfterWorkMessage,
+} from "../background-job/hand-over-tool.ts";
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalRecord } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
+import { holdsUntrustedContent } from "../notes/note.ts";
 import { savedOutsideAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
 import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
 import {
@@ -46,7 +53,13 @@ const ownerDataChanges: ReadonlySet<JournalRecord["_tag"]> = new Set([
   "ProactiveMuteChanged",
 ]);
 
-interface OutcomeToolCall {
+const outcomeToolNames: ReadonlySet<string> = new Set([
+  staySilentToolName,
+  reactToolName,
+  startBackgroundJobToolName,
+]);
+
+export interface OutcomeToolCall {
   readonly eventId: string;
   readonly name: string;
   readonly steps: readonly ModelStep[];
@@ -113,57 +126,77 @@ const aChangingCallFailed = (
   );
 };
 
-export const refusalOfOutcomeTool = Effect.fnUntraced(
-  function* refusalOfOutcomeTool({
-    eventId,
-    name,
-    steps,
-    earlierMessages,
+const refusalOfAnswerTool = Effect.fnUntraced(function* refusalOfAnswerTool({
+  eventId,
+  name,
+  steps,
+  earlierMessages,
+  tools,
+  approvalWaits,
+  textReplyNeeded,
+  outsideChanges,
+}: OutcomeToolCall) {
+  if (approvalWaits) {
+    return outcomeWhileApprovalWaitsMessage;
+  }
+  if (textReplyNeeded) {
+    return textReplyNeededMessage;
+  }
+  const stepMessages = steps.flatMap((step) => step.responseMessages);
+  const items = receiptItemsOf(
     tools,
-    approvalWaits,
-    textReplyNeeded,
-    outsideChanges,
-  }: OutcomeToolCall) {
-    if (
-      !(name in tools) ||
-      (name !== staySilentToolName && name !== reactToolName)
-    ) {
+    [...earlierMessages, ...stepMessages],
+    savedOutsideAndNotDone(outsideChanges)
+  );
+  const changeFailed =
+    aChangingCallFailed(tools, earlierMessages, "recorded") ||
+    aChangingCallFailed(tools, stepMessages, "exact") ||
+    items.some((item) => item.case !== "done" && item.case !== "undone");
+  if (changeFailed) {
+    return name === reactToolName
+      ? reactionAfterFailureMessage
+      : silenceAfterFailureMessage;
+  }
+  if (items.length > 0) {
+    return name === reactToolName
+      ? reactionBesideReceiptMessage
+      : silenceBesideReceiptMessage;
+  }
+  if (name === reactToolName) {
+    return;
+  }
+  const journal = yield* Journal;
+  const entries = yield* journal.readForEvent(eventId);
+  return entries.some((entry) => ownerDataChanges.has(entry.record._tag))
+    ? silenceAfterChangeMessage
+    : undefined;
+});
+
+const refusalOfHandOver = Effect.fnUntraced(function* refusalOfHandOver(
+  call: OutcomeToolCall
+) {
+  const results = toolResultsOf([
+    ...call.earlierMessages,
+    ...call.steps.flatMap((step) => step.responseMessages),
+  ]);
+  if (results.some(({ output }) => holdsUntrustedContent(output))) {
+    return handOverAfterOutsideTextMessage;
+  }
+  const refusal = yield* refusalOfAnswerTool({
+    ...call,
+    name: staySilentToolName,
+  });
+  return refusal === undefined ? undefined : handOverAfterWorkMessage;
+});
+
+export const refusalOfOutcomeTool = Effect.fnUntraced(
+  function* refusalOfOutcomeTool(call: OutcomeToolCall) {
+    if (!(call.name in call.tools) || !outcomeToolNames.has(call.name)) {
       return unknownOutcomeToolMessage;
     }
-    if (approvalWaits) {
-      return outcomeWhileApprovalWaitsMessage;
-    }
-    if (textReplyNeeded) {
-      return textReplyNeededMessage;
-    }
-    const stepMessages = steps.flatMap((step) => step.responseMessages);
-    const items = receiptItemsOf(
-      tools,
-      [...earlierMessages, ...stepMessages],
-      savedOutsideAndNotDone(outsideChanges)
-    );
-    const changeFailed =
-      aChangingCallFailed(tools, earlierMessages, "recorded") ||
-      aChangingCallFailed(tools, stepMessages, "exact") ||
-      items.some((item) => item.case !== "done" && item.case !== "undone");
-    if (changeFailed) {
-      return name === reactToolName
-        ? reactionAfterFailureMessage
-        : silenceAfterFailureMessage;
-    }
-    if (items.length > 0) {
-      return name === reactToolName
-        ? reactionBesideReceiptMessage
-        : silenceBesideReceiptMessage;
-    }
-    if (name === reactToolName) {
-      return;
-    }
-    const journal = yield* Journal;
-    const entries = yield* journal.readForEvent(eventId);
-    return entries.some((entry) => ownerDataChanges.has(entry.record._tag))
-      ? silenceAfterChangeMessage
-      : undefined;
+    return call.name === startBackgroundJobToolName
+      ? yield* refusalOfHandOver(call)
+      : yield* refusalOfAnswerTool(call);
   }
 );
 

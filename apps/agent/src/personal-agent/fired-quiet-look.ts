@@ -139,7 +139,7 @@ const beginGoalJobsOf = Effect.fnUntraced(function* beginGoalJobsOf(
   const jobs = yield* BackgroundJobs;
   for (const jobId of yield* goalJobsNotBegun(database, startEventId)) {
     yield* jobs
-      .beginGoalJob(jobId)
+      .beginOnce(jobId)
       .pipe(
         Effect.catchTag("JobWorkflowFailed", ({ cause }) =>
           Effect.logWarning("A goal job did not start", { jobId, cause }).pipe(

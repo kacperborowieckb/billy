@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import type { JobOrigin } from "./background-job-values.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
 import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
 import type { RunningJob } from "./running-jobs.ts";
@@ -14,6 +15,18 @@ interface ListJobsServices extends RecordedToolServices {
   readonly backgroundJobs: BackgroundJobs["Service"];
 }
 
+const starterNames = {
+  owner_message: "owner",
+  schedule: "scheduled_task",
+  trigger: "watch",
+  goal_plan: "billy",
+} as const satisfies Record<JobOrigin, string>;
+
+export type ListedStarter = (typeof starterNames)[JobOrigin];
+
+export const listedStarters: readonly ListedStarter[] =
+  Object.values(starterNames);
+
 const listedJobOf = ({
   jobId,
   origin,
@@ -21,13 +34,15 @@ const listedJobOf = ({
   startedAt,
   stepsDone,
   waitsForOwner,
+  waitsForPlace,
 }: RunningJob) => ({
   jobId,
-  startedBy: origin === "goal_plan" ? "billy" : "owner",
+  startedBy: starterNames[origin],
   goal,
   startedAt,
   stepsDone,
   waitsForOwnerTap: waitsForOwner,
+  waitsForOtherJobs: waitsForPlace,
 });
 
 export const listBackgroundJobsTool = ({
@@ -45,7 +60,7 @@ export const listBackgroundJobsTool = ({
         hint: "List what runs in the background.",
       },
       description:
-        "List the Background Jobs that still run, also when the Owner asks what you are doing now: the goal in the Owner's words, who started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card. A job with startedBy billy is research that you started with no request for that goal: say so. An empty list means that no job runs. A job of the Owner stops with the Stop button under the reply that started it. For a job that you started, code adds a Stop button under this reply.",
+        "List the Background Jobs that still run, also when the Owner asks what you are doing now: the goal, what started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card or until another job ends. startedBy owner is a request in the chat. startedBy scheduled_task and watch are work that a Scheduled Task or a watch of the Owner started. A job with startedBy billy is research that you started with no request for that goal: say so. An empty list means that no job runs. A job of the Owner stops with the Stop button under the reply that started it. For each other job, code adds a Stop button under this reply.",
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: jobsNotListedMessage,

@@ -1,8 +1,10 @@
 import type { ModelMessage } from "ai";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { reviewStoppedReason } from "../approval/tool-gate.ts";
+import { handedOverOutput } from "../background-job/hand-over-tool.ts";
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { Channel } from "../channels/channel.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
@@ -11,6 +13,7 @@ import type { ModelRequest } from "../model-gateway/model-gateway.ts";
 import type {
   ApprovalRequestedCall,
   ModelStep,
+  PendingToolCall,
 } from "../model-gateway/model-step.ts";
 import type { CallReview, TurnGate } from "../model-gateway/tool-approval.ts";
 import { ToolPlacement } from "../model-gateway/tool-host.ts";
@@ -33,7 +36,9 @@ import {
   defaultReactionAllowed,
   outcomeWhileApprovalWaitsMessage,
   refusalOfOutcomeTool,
+  unknownOutcomeToolMessage,
 } from "./outcome-refusal.ts";
+import type { OutcomeToolCall } from "./outcome-refusal.ts";
 import {
   reactionAcceptedOutput,
   reactionFor,
@@ -52,6 +57,12 @@ import {
   withoutReplyText,
 } from "./stub-reply.ts";
 import type { ReactionOutcome } from "./turn-record.ts";
+
+export type HandOver = Effect.Effect<Option.Option<string>>;
+
+const noHandOver: HandOver = Effect.succeed(
+  Option.some(unknownOutcomeToolMessage)
+);
 
 interface OutcomeGeneration {
   readonly eventId: string;
@@ -72,7 +83,28 @@ interface OutcomeGeneration {
   readonly approvalAsking: ApprovalAsking;
   readonly textReplyNeeded: boolean;
   readonly hold: RunHold;
+  readonly handOver: HandOver | undefined;
 }
+
+const handsOver = (calls: readonly PendingToolCall[]) =>
+  calls.some(({ name }) => name === startBackgroundJobToolName);
+
+const silentOutputOf = (calls: readonly PendingToolCall[]) =>
+  handsOver(calls) ? handedOverOutput : silenceAcceptedOutput;
+
+const refusalOfCalls = Effect.fnUntraced(function* refusalOfCalls(
+  calls: readonly PendingToolCall[],
+  run: Omit<OutcomeToolCall, "name">,
+  handOver: HandOver
+) {
+  for (const { name } of calls) {
+    const refusal = yield* refusalOfOutcomeTool({ ...run, name });
+    if (refusal !== undefined) {
+      return refusal;
+    }
+  }
+  return handsOver(calls) ? Option.getOrUndefined(yield* handOver) : undefined;
+});
 
 export const generateWithOutcomeTools = Effect.fnUntraced(
   function* generateWithOutcomeTools({
@@ -87,6 +119,7 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
     approvalAsking,
     textReplyNeeded,
     hold,
+    handOver = noHandOver,
   }: OutcomeGeneration) {
     const modelGateway = yield* ModelGateway;
     const channel = yield* Channel;
@@ -248,28 +281,26 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             });
       }
       const outsideChanges = yield* callReview.outsideChanges;
-      const refusals: readonly (string | undefined)[] = yield* Effect.all(
-        calls.map((call) =>
-          refusalOfOutcomeTool({
-            eventId,
-            name: call.name,
-            steps,
-            earlierMessages,
-            tools,
-            approvalWaits: drafts.length > 0,
-            textReplyNeeded,
-            outsideChanges,
-          })
-        )
+      const refusal = yield* refusalOfCalls(
+        calls,
+        {
+          eventId,
+          steps,
+          earlierMessages,
+          tools,
+          approvalWaits: drafts.length > 0,
+          textReplyNeeded,
+          outsideChanges,
+        },
+        handOver
       );
-      const refusal = refusals.find((found) => found !== undefined);
       if (refusal === undefined) {
         const requested = requestedEmojiOf(calls);
         if (requested === undefined) {
           return replied(
             closeLastStep(
               steps,
-              sameOutputFor(calls, silenceAcceptedOutput, false)
+              sameOutputFor(calls, silentOutputOf(calls), false)
             ),
             "silent"
           );

@@ -352,6 +352,7 @@ const makeSchedules = Effect.fnUntraced(function* makeSchedules(
     rearmWithoutFailing,
     listActive: queries.listActive,
     byId: queries.byId,
+    sourceEventIdOf: queries.sourceEventIdOf,
     activeAgentDueBy: queries.activeAgentDueBy,
     activeCheckInsDueBy: queries.activeCheckInsDueBy,
     requireRoomForScheduledTask,

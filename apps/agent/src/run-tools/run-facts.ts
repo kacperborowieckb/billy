@@ -93,6 +93,35 @@ const askedEarlier = {
   changes: ["connected services", "Proposals"],
 } as const satisfies RunFacts;
 
+const mayStartAJob = {
+  ...askedEarlier,
+  startsWork: true,
+} as const satisfies RunFacts;
+
+const job = {
+  owner: [],
+  startedBy: "owner",
+  reads: [
+    "Notes",
+    "files",
+    "record queries",
+    "connected services",
+    "web pages",
+  ],
+  changes: [
+    "new Notes",
+    "Open Loops",
+    "new Schedules",
+    "draft Tracker entries",
+    "new watches",
+    "connected services",
+    "job files",
+  ],
+  hasMinutes: true,
+  startsWork: false,
+  steps: "Background Job",
+} as const satisfies RunFacts;
+
 const lookWithoutWeb = {
   ...alone,
   startedBy: "billy",
@@ -120,8 +149,8 @@ export const runFacts = {
     owner: ["in the chat", "tapped a card"],
     startsWork: false,
   },
-  scheduledTask: askedEarlier,
-  trigger: askedEarlier,
+  scheduledTask: mayStartAJob,
+  trigger: mayStartAJob,
   followUp: {
     ...alone,
     startedBy: "billy",
@@ -146,29 +175,8 @@ export const runFacts = {
     reads: [...lookWithoutWeb.reads, "web pages"],
   },
   quietLookWithoutWeb: lookWithoutWeb,
-  job: {
-    owner: [],
-    startedBy: "owner",
-    reads: [
-      "Notes",
-      "files",
-      "record queries",
-      "connected services",
-      "web pages",
-    ],
-    changes: [
-      "new Notes",
-      "Open Loops",
-      "new Schedules",
-      "draft Tracker entries",
-      "new watches",
-      "connected services",
-      "job files",
-    ],
-    hasMinutes: true,
-    startsWork: false,
-    steps: "Background Job",
-  },
+  job,
+  ownJob: { ...job, startedBy: "billy" },
   goalResearch: { ...goalDraft, reads: ["web pages"] },
   goalDraft,
   reminder: withNoTools("owner"),

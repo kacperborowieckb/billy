@@ -17,6 +17,7 @@ import {
   jobStopOfferOf,
   keepGoingOfferOf,
   textWithUndoneLines,
+  watchStopOfferOf,
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer } from "../channels/undo-offer.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
@@ -35,6 +36,8 @@ import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
+import { BackgroundJobs } from "./background-jobs.ts";
+import { outsideHeldJobsIn } from "./held-job-messages.ts";
 import { jobRetryMinutes } from "./job-alarm.ts";
 import { sendPicturesOfJob } from "./job-pictures.ts";
 import { decodeJobReceipt } from "./job-receipt.ts";
@@ -188,6 +191,20 @@ const receiptDeliveryOf = Effect.fnUntraced(function* receiptDeliveryOf(
   });
 });
 
+const watchStopOffersOfJob = Effect.fnUntraced(function* watchStopOffersOfJob(
+  jobId: string
+) {
+  const job = yield* (yield* BackgroundJobs).byId(jobId);
+  const triggerId = Option.flatMapNullishOr(
+    Option.filter(job, ({ origin }) => origin === "trigger"),
+    ({ subjectId }) => subjectId
+  );
+  return yield* Effect.forEach(
+    Option.toArray(triggerId).map(watchStopOfferOf),
+    shownOfferOf
+  );
+});
+
 const deliveryOf = Effect.fnUntraced(function* deliveryOf(
   chat: OwnerChat,
   message: JobMessageRow
@@ -202,10 +219,11 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
   const { text, approvalsEventId } = message;
   const [first, ...others] = yield* draftsToSend(approvalsEventId);
   if (approvalsEventId === null || first === undefined) {
-    const sent = yield* channel.send({ conversationId, text });
-    return sent._tag === "Confirmed"
-      ? ({ _tag: "Confirmed", recordSent: Effect.void } as const)
-      : sent;
+    return yield* offersDeliveryOf(chat, {
+      messageId: message.messageId,
+      text,
+      offers: yield* watchStopOffersOfJob(message.jobId),
+    });
   }
   const pendingApprovals = yield* PendingApprovals;
   const sent = yield* channel.sendWithApprovals({
@@ -316,7 +334,7 @@ export const sendDueJobMessages = Effect.fnUntraced(
   function* sendDueJobMessages(behavior: MessageBehavior) {
     const { database } = yield* AgentStorage;
     const now = yield* DateTime.now;
-    const dueNow = dueMessagesAt(now);
+    const dueNow = and(dueMessagesAt(now), yield* outsideHeldJobsIn(database));
     const due = yield* database
       .select()
       .from(backgroundJobMessages)

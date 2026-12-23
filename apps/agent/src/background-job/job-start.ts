@@ -8,8 +8,8 @@ import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import type { JobTrust } from "./job-trust.ts";
 
-export interface JobStartOfBurst {
-  readonly context: JobStartContext;
+export interface JobStartParts {
+  readonly data: Omit<JobStartContext, "goal">;
   readonly trust: JobTrust;
 }
 
@@ -31,18 +31,13 @@ export const ownWordsOf = (burst: Burst): Option.Option<string> => {
     : Option.some(ownWords.join("\n"));
 };
 
-export const jobStartOf = (
+export const startPartsOfBurst = (
   burst: Burst,
   earlierOwnerMessages: readonly string[]
-): Option.Option<JobStartOfBurst> => {
-  const goal = ownWordsOf(burst);
-  if (Option.isNone(goal)) {
-    return Option.none();
-  }
+): JobStartParts => {
   const forwards = burst.filter(isForward).map(forwardTextOf);
-  return Option.some({
-    context: {
-      goal: goal.value,
+  return {
+    data: {
       earlierOwnerMessages,
       forwards,
       fileIds: burst.flatMap(({ file }) =>
@@ -56,5 +51,5 @@ export const jobStartOf = (
       gotUntrustedFileText: holdsUntrustedFileText(forwards),
       mayHoldPrivateText: false,
     },
-  });
+  };
 };

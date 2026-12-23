@@ -8,19 +8,10 @@ import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
+import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import { sendDueJobMessages } from "./job-messages.ts";
+import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
-
-const quotedGoalCharacters = 200;
-
-const quotedGoalOf = ({ startContext }: Pick<BackgroundJob, "startContext">) =>
-  Option.match(startContext, {
-    onNone: () => "",
-    onSome: ({ goal }) =>
-      goal.length > quotedGoalCharacters
-        ? `${goal.slice(0, quotedGoalCharacters)}…`
-        : goal,
-  });
 
 const stepsText = (steps: number) =>
   steps === 1 ? "1 step" : `${steps} steps`;
@@ -52,6 +43,7 @@ export const failedJobText = (
 ) => {
   const goal = quotedGoalOf(job);
   return [
+    ...alertPartsOf(job),
     goal === ""
       ? "I could not finish the work that you asked for."
       : `I could not finish the work that you asked for: "${goal}".`,
@@ -86,6 +78,7 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
 export const tendBackgroundJobs = Effect.fnUntraced(
   function* tendBackgroundJobs(behavior: BehaviorConfig) {
     const jobs = yield* BackgroundJobs;
+    yield* giveFreePlaces(behavior);
     yield* sendDueJobMessages(behavior);
     yield* jobs.deleteEndedInstances(
       behavior.endedJobInstanceDeleteDelayMillis
