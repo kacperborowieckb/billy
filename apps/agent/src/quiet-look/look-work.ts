@@ -264,11 +264,10 @@ const workForGoal = Effect.fnUntraced(function* workForGoal(
     ? "not_allowed"
     : accessOf(yield* webSearchRuleOf(run, services, plan), picked);
   const earlier = helpsOfGoal(helps, plan);
-  const ownerContext = yield* ownerContextOf(
-    behavior,
-    yield* identityWithoutOffer,
-    []
-  );
+  const ownerContext = yield* ownerContextOf(behavior, {
+    identity: yield* identityWithoutOffer,
+    onboarding: [],
+  });
   const messages: readonly ModelMessage[] = [
     ownerContext,
     {

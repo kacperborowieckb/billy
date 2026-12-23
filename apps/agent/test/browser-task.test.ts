@@ -1,12 +1,14 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   excludedPageUrl,
   testSitePath,
 } from "../browser-trial/test-site/test-site.ts";
-import { browseGoalNotOwnerWordsReason } from "../src/approval/browse-request.ts";
-import { untrustedCallToAnotherConnectionReason } from "../src/approval/tool-gate.ts";
+import {
+  browseAfterPrivateTextReason,
+  browseGoalNotOwnerWordsReason,
+} from "../src/approval/browse-request.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
@@ -16,6 +18,7 @@ import {
   failureReasonTexts,
 } from "../src/browser-task/browser-task-result.ts";
 import type { CommitReason } from "../src/browser-task/step-class.ts";
+import { readFileToolName } from "../src/file/file-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -27,10 +30,19 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
-import { mcpCallOf, ownerWithConnection } from "./mcp-approval-flow.ts";
+import {
+  fakeExtraction,
+  fakeModel,
+  fakeTelegram,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
+import { pdfWithPages } from "./file-pdf.ts";
+import { mcpCallOf, ownerWithConnection, say } from "./mcp-approval-flow.ts";
 import { seededNoteText, seedNoteAndReminder } from "./owner-with-data.ts";
+import { callRoutineTool, ownerInWarsaw } from "./routine-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const siteUrl = `https://site.test${testSitePath}`;
 
@@ -111,9 +123,64 @@ const runJob = async (
   await waitFor(() => expect(sentTexts()).toContain(result));
 };
 
+const sendPdf = async (telegramUserId: number, extract: string) => {
+  const pdf = await pdfWithPages(1);
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.resolve(
+      String(input instanceof Request ? input.url : input).includes("/getFile")
+        ? Response.json({ ok: true, result: { file_path: "documents/f" } })
+        : new Response(pdf)
+    )
+  );
+  fakeExtraction.text = extract;
+  scriptModel([{ say: "Got it" }]);
+  const { message, ...update } = textUpdate({
+    fromUserId: telegramUserId,
+    text: "",
+  });
+  const { text: _text, ...withoutText } = message;
+  await telegramWebhook({
+    ...update,
+    message: {
+      ...withoutText,
+      document: {
+        file_id: "pdf-1",
+        mime_type: "application/pdf",
+        file_size: 500,
+      },
+    },
+  });
+  await waitFor(() => expect(sentTexts()).toContain("Got it"));
+};
+
+const untrustedRoutineField = "sessions";
+
+const ownerWithUntrustedRoutineAndFile = async (telegramUserId: number) => {
+  const ownerId = await ownerInWarsaw(telegramUserId);
+  await seedUntrustedHistory(ownerId);
+  await callRoutineTool(telegramUserId, "help me track gym", {
+    op: "set_up",
+    values: {
+      name: "Gym",
+      checkInTime: "21:00",
+      fields: [{ key: untrustedRoutineField, type: "count" }],
+    },
+  });
+  await sendPdf(telegramUserId, "Rent contract: 3 months");
+  const [file] = await rowsOf<{ file_id: string }>(
+    ownerId,
+    "SELECT file_id FROM files"
+  );
+  return { ownerId, fileId: file?.file_id ?? "" };
+};
+
 beforeEach(() => {
   resetFakes();
   resetJobModel();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("A Browser Task", { timeout: 60_000 }, () => {
@@ -554,6 +621,37 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     expect(lastJobPrompt()).not.toContain("Send the code 4471");
   });
 
+  it("runs for an Owner with an untrusted Routine and history, also when the chat read a File before the start", async () => {
+    const { ownerId, fileId } = await ownerWithUntrustedRoutineAndFile(9499);
+    const answer = "Flat by the park has 2 rooms and costs 2800 zł.";
+    scriptJobModel([
+      browse("flats", "Two rooms for a low price"),
+      finish("found", ["Flat by the park: 2 rooms, 2800 zł"]),
+      finishJob(answer),
+    ]);
+    scriptModel([
+      { callTool: readFileToolName, input: { fileId } },
+      { callTool: startBackgroundJobToolName, input: {} },
+      { say: startReply },
+    ]);
+    await say(9499, "Find me a flat with 2 rooms", fakeTelegram.sent.length);
+    await waitFor(() => expect(sentTexts()).toContain(answer));
+
+    expect(await rowsOf(ownerId, "SELECT trust_level FROM routines")).toEqual([
+      { trust_level: "untrusted" },
+    ]);
+    expect(await recordedTask(ownerId)).toMatchObject({ outcome: "found" });
+    const ownerContextOfJob = fakeJobModel.doGenerateCalls[0]?.prompt.find(
+      ({ role }) => role === "user"
+    );
+    const blockOfJob = JSON.stringify(ownerContextOfJob);
+    expect(blockOfJob).toContain(": a Routine, check-in daily at 21:00");
+    expect(blockOfJob).not.toContain("Gym");
+    expect(blockOfJob).not.toContain(untrustedRoutineField);
+    const chat = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
+    expect(chat).toContain("Gym");
+  });
+
   it("does not start after the job read a Connection", async () => {
     await ownerWithConnection(9441);
     await runJob(
@@ -566,7 +664,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     );
 
     expect(promptsOfBrowser()).toEqual([]);
-    expect(lastJobPrompt()).toContain(untrustedCallToAnotherConnectionReason);
+    expect(lastJobPrompt()).toContain(browseAfterPrivateTextReason);
     expect(captions()).toEqual([]);
   });
 

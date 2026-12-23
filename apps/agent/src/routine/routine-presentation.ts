@@ -1,3 +1,4 @@
+import { runScriptToolName } from "../code-mode/script-api.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import { dayMeaningOf } from "./day-meaning.ts";
@@ -68,31 +69,63 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
   })),
 });
 
-const trackerContextTextOf = (routine: StoredRoutine, tracker: StoredTracker) =>
-  [
-    `; Tracker ${tracker.trackerId} v${tracker.version}`,
-    `fields ${fieldsForModelOf(routine, tracker.fields.map(fieldWithUnitOf)).join(", ")}`,
-    `since ${tracker.startedOn ?? "no entry yet"}`,
-    `day of an entry: ${dayMeaningForModelOf(routine, tracker)}`,
-  ].join(", ");
+export type OutsideRoutineText = "marked" | "left_out";
 
-export const routineContextLineOf = (routine: StoredRoutine) =>
+const leavesOutTextOf = (
+  { trustLevel }: Pick<StoredRoutine, "trustLevel">,
+  outsideText: OutsideRoutineText
+) => outsideText === "left_out" && trustLevel === "untrusted";
+
+const trackerContextTextOf = (
+  routine: StoredRoutine,
+  tracker: StoredTracker,
+  outsideText: OutsideRoutineText
+) => {
+  const leavesOutText = leavesOutTextOf(routine, outsideText);
+  return [
+    `; Tracker ${tracker.trackerId} v${tracker.version}`,
+    ...(leavesOutText
+      ? []
+      : [
+          `fields ${fieldsForModelOf(routine, tracker.fields.map(fieldWithUnitOf)).join(", ")}`,
+        ]),
+    `since ${tracker.startedOn ?? "no entry yet"}`,
+    ...(leavesOutText
+      ? []
+      : [`day of an entry: ${dayMeaningForModelOf(routine, tracker)}`]),
+  ].join(", ");
+};
+
+export const routineContextLineOf = (
+  routine: StoredRoutine,
+  outsideText: OutsideRoutineText
+) =>
   [
-    `- ${routine.routineId} v${routine.version}: ${routineLabelOf(routine)}`,
+    `- ${routine.routineId} v${routine.version}: ${leavesOutTextOf(routine, outsideText) ? "a Routine" : routineLabelOf(routine)}`,
     `check-in ${checkInRhythmText(routine.checkIn.rhythm, routine.checkIn.time)}`,
     ...stateTextOf(routine),
   ].join(", ") +
   routine.trackers
-    .map((tracker) => trackerContextTextOf(routine, tracker))
+    .map((tracker) => trackerContextTextOf(routine, tracker, outsideText))
     .join("");
 
-export const routinesContextSection = (current: readonly StoredRoutine[]) =>
+const leftOutTextLine = `A line with "a Routine" in place of a name leaves out the name and the fields, because they hold text from outside. When the work needs them, read them with ${runScriptToolName}: name the Tracker ids in its sources and call api.trackers().`;
+
+export const routinesContextSection = (
+  current: readonly StoredRoutine[],
+  outsideText: OutsideRoutineText
+) =>
   current.length === 0
     ? []
     : [
         [
           "The Routines of the Owner (id and version, name, check-in time, and each Tracker with its fields and units, the day of its first entry, and the day that an entry counts for). Code sends each check-in with buttons and logs the tap:",
-          ...current.map(routineContextLineOf),
+          ...current.map((routine) =>
+            routineContextLineOf(routine, outsideText)
+          ),
+          ...(current.some((routine) => leavesOutTextOf(routine, outsideText))
+            ? [leftOutTextLine]
+            : []),
         ].join("\n"),
       ];
 

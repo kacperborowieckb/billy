@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  endedJobMessageRule,
   noJobRunsLine,
   startAgainRule,
 } from "../src/background-job/job-states-section.ts";
@@ -399,6 +400,28 @@ describe("Steering a running Background Job", { timeout: 60_000 }, () => {
     await waitFor(() => expect(sentTexts()).toContain("Two flats are free."));
 
     expect(jobPromptsWith("Kraków").at(-1)).toContain(`- ${goal}`);
+  });
+
+  it("tells the chat to start a new job when the Owner asks again after a job with no result, and gives that job the same words", async () => {
+    await awakeOwnerInWarsaw(9355);
+    const goal = "Find flats with 2 rooms on the site";
+    const noResult =
+      "I did not open the browser, because of my own safety rule.";
+    scriptJobModel([finishJob(noResult)]);
+    await startJob(9355, goal, 341);
+    await waitFor(() => expect(sentTexts()).toContain(noResult));
+
+    const found = "Two flats are free.";
+    scriptJobModel([finishJob(found)]);
+    await startJob(9355, goal, 342);
+    expect(lastChatPromptText()).toContain(startAgainRule);
+    expect(startAgainRule).toContain(
+      "asks again for work that ended with no result"
+    );
+    expect(lastChatPromptText()).toContain(
+      JSON.stringify(endedJobMessageRule).slice(1, -1)
+    );
+    await waitFor(() => expect(sentTexts()).toContain(found));
   });
 
   it("drops the steering of a job that the Owner stops, and a stopped job gets a plain answer", async () => {
