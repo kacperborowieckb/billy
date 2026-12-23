@@ -20,6 +20,8 @@ Section 1 is built. Section 2 is accepted but not true in code until #1111 is bu
 - **Each run declares its facts**: who started it, how the Owner takes part, what it may read and change, if it has minutes, and if it may start work. The starter of [0132](0132-the-pause-of-own-work-and-the-reasons.md) is one of these facts, so there is one declaration and not two.
 - **One function gives the tool set from both.** No kind of run keeps its own list of tools. A run that lacks a tool lacks it for a reason that the facts give.
 - **A tool can have a second, narrower declaration under the same name** (chosen in this record). The first one that the facts of the run permit is used. So a job gets `change_routine` with only `log`, and `triggers` with only `set_up`, and the chat keeps the full tools.
+- **The steps of a job engine are a fact too** (chosen in this record). A tool that ends or continues a step, such as `finish_job`, names its engine: Background Job or Goal Job. The two engines have different ends, so this fact stays until the Goal Job engine goes away.
+- **A run of a Stored Script** gets its tools from its facts too: it reads and changes connected services. No model chooses there, and its manifest still bounds each call (chosen in this record).
 - **A job can also** save a Note, log a Tracker entry, close an Open Loop, and offer a watch. The class of each call, the Undoable rule, the change limit, the Receipt, the cards, and the Grants do not change.
   - A Note of a job has the message that started the job as its source, with the Trust Level of the least trusted of the two (chosen in this record).
   - A Tracker entry of a job is always a `draft`, also after a tap on its card (chosen in this record).

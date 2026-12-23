@@ -12,6 +12,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 
 - **Tool facts.** Each tool has a declaration (`ToolDeclaration`) with what it reads, what it changes, if it needs the Owner, if it can take minutes, and if it starts work.
 - **Run facts.** `run-facts.ts` has the facts of each run: who started it, how the Owner takes part, what it may read and change, if it has minutes, and if it may start work. `facts-of-run.ts` gives the facts of a kind of Turn, a Schedule, and a Job origin. The [Pause of own work](own-work.md) reads the starter from there.
+- **Steps.** A tool that ends or continues a step (`finish_job`) names its engine, Background Job or Goal Job, and a run names the engine of its steps.
 - **One function.** `toolsOfRun` gives the tool set from both. No run has its own list. `missingReasonOf` gives the reason for a missing tool.
 - **A narrower declaration.** A tool can have a second declaration with the same name. The first one that the run permits is used. A job gets `change_routine` with only `log` and `triggers` with only `set_up`.
 - **To add a tool**, write one declaration. It reaches each run that its facts permit. `test/run-tools.test.ts` fails for a tool with no declaration and for a tool that code puts into a run by hand, and it prints the table of runs and tools.

@@ -71,7 +71,6 @@ const codeThatUsesOneToolItself: ReadonlySet<string> = new Set([
   "../src/personal-agent/help-event-card.ts",
   "../src/personal-agent/memory-changes-tool-of.ts",
   "../src/personal-agent/run-script-tool-of.ts",
-  "../src/stored-script/stored-script-intents.ts",
 ]);
 
 describe("The tools of each run", () => {

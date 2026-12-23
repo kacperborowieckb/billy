@@ -174,7 +174,12 @@ export const runFacts = {
   reminder: withNoTools("owner"),
   checkIn: withNoTools("billy"),
   nightReview: withNoTools("billy"),
-  storedScript: withNoTools("billy"),
+  storedScript: {
+    ...alone,
+    startedBy: "billy",
+    reads: ["connected services"],
+    changes: ["connected services"],
+  },
   messageAfterLook: withNoTools("billy"),
   goneSchedule: withNoTools("billy"),
 } as const satisfies Record<string, RunFacts>;
