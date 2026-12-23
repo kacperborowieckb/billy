@@ -46,7 +46,7 @@ export const cardTools: readonly ToolDeclaration[] = [
     facts: {
       reads: ["web pages"],
       changes: [],
-      needsOwner: "tapped a card",
+      needsOwner: "tapped a card of a job",
     },
     make: startPartOf,
   },

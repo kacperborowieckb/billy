@@ -62,6 +62,7 @@ const longWork = {
       isJobRunning: Effect.succeed(true),
     },
   },
+  jobStep: {} as never,
   cards: {} as never,
 };
 

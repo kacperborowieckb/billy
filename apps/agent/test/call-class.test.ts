@@ -45,6 +45,11 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   read_file_pages: [row("Read")],
   save_job_file: [row("Read")],
   run_browser_task: [row("Read")],
+  start_part: [
+    row("Read", { brief: "a", waitsForTap: false }),
+    row("AlwaysAsk", { brief: "a", waitsForTap: true }),
+  ],
+  finish_part: [row("Read")],
   keep_working: [row("Read")],
   wait_until: [row("Read")],
   finish_job: [row("Read")],

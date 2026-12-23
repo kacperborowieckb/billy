@@ -1586,7 +1586,7 @@
         "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
         "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. A job with the origin goal_plan has its own Job Turn and the Model Task goal_job (the goal-job primitive, decision 0121).",
-        "The engine does not know the tools of a Job Turn: the facts of a job give the Job Turn tool set (the run-tools primitive): Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), the change tools set_schedule, capture_note, close_open_loop, change_routine (only a draft log), and triggers (only an offer and the list), and the outcome tools keep_working (the new notepad), wait_until (a Wait), and finish_job (the result).",
+        "The engine does not know the tools of a Job Turn: the facts of a job give the Job Turn tool set (the run-tools primitive): Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), start_part (the job-part primitive), the change tools set_schedule, capture_note, close_open_loop, change_routine (only a draft log), and triggers (only an offer and the list), and the outcome tools keep_working (the new notepad), wait_until (a Wait), and finish_job (the result).",
         "A Wait lets a job rest until a date or a match of an active watch, with a latest date: recordContinued stores it with the checkpoint, the Workflow instance ends, and the job keeps the status running but no place. waits.end is the one end of a Wait, with a reason (date, fire, latest_date, steering); endDueWaits calls it from the alarm, and startDueRunners starts a new Workflow instance at the next step. A new event of code that must wake a waiting job calls waits.end with a new reason (decision 0135).",
         "workflow_instance_id of the job row names the one instance that may work; each other instance gets Ended. A Job Turn that runs again goes on from its finished tool calls (TurnProgress).",
         "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
@@ -1913,9 +1913,24 @@
         "The whole text must be one unbroken quote of the Owner words, or of a public result when the job knows no private text; quotes-of-text.ts compares the texts.",
         "contact-values-in-text.ts and operator-secrets-in-text.ts find an email address, a phone number, and an Operator secret, which no tap permits; a form that they do not recognize gets a tap, or starts when the Owner wrote it in that form.",
         "The caller gives the author of each job text, the public results, whether the job knows private text (the Profile counts), and each value of an Operator secret.",
-        "test/part-briefs holds the marked texts, and test/unit/part-brief-check.test.ts prints the missed details and the false taps of each kind. No run calls the check yet."
+        "test/part-briefs holds the marked texts, and test/unit/part-brief-check.test.ts prints the missed details and the false taps of each kind. start_part (the job-part primitive) is the caller."
       ],
       "roots": ["apps/agent/src/part-brief"],
+      "docs": [
+        "docs/areas/background-jobs.md",
+        "docs/decisions/0134-parts-and-the-part-brief.md"
+      ]
+    },
+    {
+      "id": "job-part",
+      "purpose": [
+        "A Part is a search on the web for one Background Job, with closed input and only outside reads (decision 0134). A job that read private text has no other way to the web.",
+        "start_part is the tool of a Job Turn: partBriefFactsOf gives checkPartBrief the facts of the job, the class of the call is Read for a text that may start and AlwaysAsk for a text that needs a tap, and the card shows exactly the text that leaves.",
+        "jobPartsOf (BackgroundJobs.parts) is the store and the life of the Parts in background_job_parts: start writes one row for one tool call and holds the most open Parts, startDue starts the Workflow instance after the Job Turn or the tap, end keeps the result, and reportTo gives each result to one Job Turn. deletePartsOf removes them when the job ends.",
+        "openPartTurn is the one run of a Part: the fixed system text, the Part Brief, and the time as input, the tools of runFacts.part, an untrusted run whose Owner words are the Part Brief, and the limits, the pause, and the Stop of its job. A new input of a Part must not hold text of the job.",
+        "partsForStep gives the next Job Turn the state and the results as Untrusted Content and raises the trust facts of the job."
+      ],
+      "roots": ["apps/agent/src/job-part"],
       "docs": [
         "docs/areas/background-jobs.md",
         "docs/decisions/0134-parts-and-the-part-brief.md"

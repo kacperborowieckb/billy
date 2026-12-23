@@ -20,7 +20,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 | The Brief, follow-ups, coaching, Check-ins | Replies and the work of an Approval tap |
 | Scheduled Tasks and Stored Scripts | Reminders |
 | Watches: checks, fires, and their lines | Background Jobs that the Owner asked for in the chat |
-| The Night Review, Quiet Looks, Goal Jobs, and the jobs of Scheduled Tasks and watches | The expiry of a card and its one reminder |
+| The Night Review, Quiet Looks, Goal Jobs, and the jobs of Scheduled Tasks and watches with their [Parts](background-jobs.md#parts) | The expiry of a card and its one reminder |
 | The Reminder check | Compaction |
 
 - **A Reminder** comes as the plain text of the Owner. No [Reminder check](schedules-and-proactivity.md#reminder-check) runs, and no Reminder is skipped, because its line would need the Brief.

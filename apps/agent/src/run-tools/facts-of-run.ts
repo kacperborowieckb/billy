@@ -1,3 +1,4 @@
+import type { ApprovalOrigin } from "../approval/approval-origin.ts";
 import type { JobOrigin } from "../background-job/background-job-values.ts";
 import type { TurnModelTask } from "../personal-agent/storage-values.ts";
 import type { ScheduleActionTag } from "../schedule/schedule-action.ts";
@@ -41,3 +42,11 @@ export const factsOfPart = (origin: JobOrigin): RunFacts => ({
   ...runFacts.part,
   startedBy: factsOfJob[origin].startedBy,
 });
+
+export const factsOfApprovedCall = (origin: ApprovalOrigin): RunFacts =>
+  origin._tag === "BackgroundJobRun"
+    ? {
+        ...runFacts.approvedCall,
+        owner: [...runFacts.approvedCall.owner, "tapped a card of a job"],
+      }
+    : runFacts.approvedCall;

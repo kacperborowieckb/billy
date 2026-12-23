@@ -10,22 +10,53 @@ export type ScriptedJobStep =
 
 const jobScript: ScriptedJobStep[] = [];
 
+const partScripts = new Map<string, ScriptedJobStep[]>();
+
 export const unscriptedJobStepMessage = "No Job Turn step is scripted";
 
-const nextJobStep = async (): Promise<
+const nextStepOf = async (
+  script: ScriptedJobStep[]
+): Promise<
   Exclude<ScriptedJobStep, { readonly waitsFor: Promise<unknown> }> | undefined
 > => {
-  const next = jobScript.shift();
+  const next = script.shift();
   if (next === undefined || !("waitsFor" in next)) {
     return next;
   }
   await next.waitsFor;
-  return nextJobStep();
+  return nextStepOf(script);
 };
 
 export const scriptJobModel = (steps: readonly ScriptedJobStep[]) => {
   jobScript.splice(0, jobScript.length, ...steps);
 };
+
+export const scriptPart = (
+  brief: string,
+  steps: readonly ScriptedJobStep[]
+) => {
+  partScripts.set(brief, [...steps]);
+};
+
+const isJobTurnPrompt = (prompt: string) =>
+  prompt.includes("You do one step of a Background Job");
+
+const scriptOfPrompt = (prompt: string) =>
+  isJobTurnPrompt(prompt)
+    ? jobScript
+    : ([...partScripts].find(([brief]) => prompt.includes(brief))?.[1] ??
+      jobScript);
+
+export const partCallsOf = (brief: string) =>
+  fakeJobModel.doGenerateCalls.filter(({ prompt }) => {
+    const text = JSON.stringify(prompt);
+    return !isJobTurnPrompt(text) && text.includes(brief);
+  });
+
+export const jobTurnCalls = () =>
+  fakeJobModel.doGenerateCalls.filter(({ prompt }) =>
+    isJobTurnPrompt(JSON.stringify(prompt))
+  );
 
 let jobModelHold = Promise.resolve();
 
@@ -46,6 +77,7 @@ export const fakeJobLimits = { ...defaultJobLimits };
 
 export const resetJobModel = () => {
   jobScript.length = 0;
+  partScripts.clear();
   fakeJobModel.doGenerateCalls.length = 0;
   jobModelHold = Promise.resolve();
   Object.assign(fakeJobLimits, defaultJobLimits);
@@ -61,7 +93,10 @@ export const fakeJobModel = new MockLanguageModelV4({
   modelId: "fake-job-model",
   doGenerate: async (options) => {
     await jobModelHold;
-    const scripted = await nextJobStep();
+    const callNumber = fakeJobModel.doGenerateCalls.length;
+    const scripted = await nextStepOf(
+      scriptOfPrompt(JSON.stringify(options.prompt))
+    );
     options.abortSignal?.throwIfAborted();
     if (scripted === undefined) {
       throw new Error(unscriptedJobStepMessage);
@@ -81,7 +116,7 @@ export const fakeJobModel = new MockLanguageModelV4({
       content: [
         {
           type: "tool-call",
-          toolCallId: `job-call-${fakeJobModel.doGenerateCalls.length}`,
+          toolCallId: `job-call-${callNumber}`,
           toolName: scripted.callTool,
           input: JSON.stringify(scripted.input),
         },

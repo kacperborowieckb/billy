@@ -10,7 +10,7 @@ const reminderCheckWorkerMains: Record<ReminderCheckMode, string> = {
   "at-cap": "control/spent-reminder-check-worker.ts",
 };
 
-const jobBrowsePrefix = "job: browse|";
+const browserJobPrefixes = ["job: browse|", "job: part|"] as const;
 
 export const workerMainOf = ({
   messages,
@@ -23,7 +23,11 @@ export const workerMainOf = ({
   readonly expireApprovals: boolean | undefined;
   readonly reminderCheck: ReminderCheckMode | undefined;
 }) => {
-  if (messages.some((message) => message.includes(jobBrowsePrefix))) {
+  if (
+    messages.some((message) =>
+      browserJobPrefixes.some((prefix) => message.includes(prefix))
+    )
+  ) {
     return { main: "control/browser-task-worker.ts" };
   }
   if (reminderCheck !== undefined) {

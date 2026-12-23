@@ -16,9 +16,9 @@ The current rules for what Billy may do without a tap of the Owner. Code marks w
 - A tool can also give a function from its decoded input to a call class. The class of a call is the higher of the two, in the order above, so the function can raise the class and never lower it. The function runs only on an input that matches the input schema. Any other input keeps the declared class.
 - The model never sets or sees the class. The Trace and the Trace skeleton record it for each tool call (`callClass`).
 - Local tools:
-  - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `run_browser_task`, `find_mcp_tools`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
+  - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `run_browser_task`, `start_part` with a text that may start, `find_mcp_tools`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
   - `settings` declares `Read`. Its input function raises each call that gives a value to change to `Undoable`: each call of the ops `time_zone` and `identity_preset`, a call of `quiet_hours` or `message_budget` with a value, the actions `mute` and `undo` of `mutes`, and a call of `own_work` with a value.
-  - `AlwaysAsk`: `make_proposal`, `forget_preview`, `forget_execute`, `connect_mcp_server`, and `disconnect_mcp_connection`.
+  - `AlwaysAsk`: a `start_part` call whose text needs a tap ([Background Jobs](background-jobs.md#parts)), `make_proposal`, `forget_preview`, `forget_execute`, `connect_mcp_server`, and `disconnect_mcp_connection`.
   - `Lasting`: `undo_receipt_item`.
   - `Undoable`: every other local tool.
   - So `undo_receipt_item` is the one local tool that is `Lasting`.

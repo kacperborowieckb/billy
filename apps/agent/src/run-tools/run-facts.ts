@@ -1,6 +1,10 @@
 export type RunStarter = "owner" | "billy";
 
-export type OwnerPresence = "in the chat" | "wrote a message" | "tapped a card";
+export type OwnerPresence =
+  | "in the chat"
+  | "wrote a message"
+  | "tapped a card"
+  | "tapped a card of a job";
 
 export type StepLoop = "Background Job" | "Goal Job" | "Part";
 

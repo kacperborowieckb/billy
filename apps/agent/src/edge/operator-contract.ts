@@ -238,6 +238,7 @@ export const TraceSkeletonSchema = Schema.Struct({
   task: Schema.String,
   result: Schema.String,
   jobId: Schema.optionalKey(Schema.String),
+  part: Schema.optionalKey(Schema.Number),
   jobStart: Schema.optionalKey(Schema.Literals(jobOrigins)),
   parent: Schema.optionalKey(JobParentSchema),
   modelId: Schema.optionalKey(Schema.String),

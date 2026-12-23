@@ -719,6 +719,8 @@ const readTools = [
   "read_file_pages",
   "save_job_file",
   "run_browser_task",
+  "start_part",
+  "finish_part",
   "keep_working",
   "wait_until",
   "finish_job",
