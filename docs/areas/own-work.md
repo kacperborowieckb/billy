@@ -15,7 +15,7 @@ The pause is built. The reasons of section 3 of the decision are not built yet (
 
 ## What it holds
 
-One table for each kind of run says who started it, the Owner or Billy (`own-work/run-starter.ts`). The type checker needs an entry for each Schedule Action, each kind of Turn, and each Job origin. `isRunHeld` is the one check.
+The declared facts of each run say who started it, the Owner or Billy (`run-tools/facts-of-run.ts`, [Tools of a run](background-jobs.md#tools-of-a-run)). The type checker needs an entry for each Schedule Action, each kind of Turn, and each Job origin. `isRunHeld` is the one check.
 
 | Held | Not held |
 | --- | --- |

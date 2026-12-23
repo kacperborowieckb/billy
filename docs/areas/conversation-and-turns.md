@@ -125,7 +125,7 @@ An Owner message Turn delivers exactly one outcome for its Burst: a text reply, 
 - An outcome tool ends the Turn with an outcome other than a text reply. It has no `execute` function, so the AI SDK loop stops at its call. The Model Gateway returns the pending call as `endedWith` and adds no result.
 - The outcome tools are `stay_silent` and `react`. Both are in the tool set of the main Conversation, in each Trust Level. A Side Session has neither.
 - `list_memory_changes` is in the tool set of the main Conversation only. It lists the [changes of the Night Review](receipts-and-undo.md#changes-of-the-night-review).
-- `run_script` is in the tool set of the main Conversation only, in each Trust Level ([code mode](code-mode.md#the-run_script-tool)). Its text is fixed; the Tracker list that a Script needs is in the Owner Context Block.
+- `run_script` is in the tool set of the main Conversation, in each Trust Level, and of each other run whose facts permit it ([code mode](code-mode.md#the-run_script-tool)). Its text is fixed; the Tracker list that a Script needs is in the Owner Context Block.
 - **Code decides the call.** After the loop, code decides each pending outcome call with the whole Turn in view. A refusal becomes the tool result, and the Model Turn calls the model again with the earlier steps and the refusal, inside the step limit that is left.
 - An accepted call gets a fixed result too, so the stored Conversation has no tool call without a result.
 - When the last step has several outcome calls, code decides each one. When any is refused, all get the refusal. Else all get the accepted result.

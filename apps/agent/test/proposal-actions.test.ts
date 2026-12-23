@@ -21,12 +21,12 @@ import {
   findMcpToolsToolName,
 } from "../src/mcp/mcp-tool-names.ts";
 import {
+  captureNoteTool,
   captureNoteToolName,
   noOwnerMessageMessage,
 } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { listOpenLoopsToolName } from "../src/notes/list-open-loops-tool.ts";
-import { noteToolsFor } from "../src/notes/note-tools.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
@@ -669,17 +669,19 @@ describe("each local change as an action", multiTurnTimeout, () => {
       (instance) =>
         instance.runtime.runPromise(
           Effect.gen(function* draftEffect() {
-            const tools = noteToolsFor(
-              {
-                notes: yield* Notes,
-                undos: yield* ChangeUndos,
-                progress: yield* TurnProgress,
-                redactor: yield* Redactor,
-                ownerTimeZone: Effect.succeed(Option.none()),
-              },
-              Option.none(),
-              "turn-without-owner-message"
-            );
+            const tools = {
+              [captureNoteToolName]: captureNoteTool(
+                {
+                  notes: yield* Notes,
+                  undos: yield* ChangeUndos,
+                  progress: yield* TurnProgress,
+                  redactor: yield* Redactor,
+                  ownerTimeZone: Effect.succeed(Option.none()),
+                },
+                { burst: Option.none() },
+                "turn-without-owner-message"
+              ),
+            };
             return yield* draftChoiceProposal(
               {
                 turnEventId: "turn-without-owner-message",

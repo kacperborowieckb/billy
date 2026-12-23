@@ -214,7 +214,7 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
       .filter(([, tools]) => listMemoryChangesToolName in tools)
       .map(([name]) => name);
 
-    expect(withList).toEqual(["ownerMessage", "forwardedMessage"]);
+    expect(withList).toEqual(["ownerMessage", "afterTap", "forwardedMessage"]);
   });
 
   it("gives the date, the change, the reason, and the undo id, newest first and in pages", async () => {

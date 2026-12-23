@@ -8,7 +8,6 @@ import { QueryMissCountsResponseSchema } from "../src/edge/operator-contract.ts"
 import { Files } from "../src/file/files.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { addDays, localPeriodOf } from "../src/routine/routine-period.ts";
-import { everyToolSet } from "./every-tool-set.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf, tapApprove } from "./forget-test-agent.ts";
 import { keptPhoto } from "./kept-files.ts";
@@ -393,20 +392,6 @@ describe("a Script over Tracker snapshots", multiTurnTimeout, () => {
     const records = await traceRecordsOf(ownerId);
     const runs = records.flatMap(scriptRunsOf);
     expect(runs).toHaveLength(0);
-  });
-
-  it("is a tool of the Owner message Turn only", async () => {
-    const toolSets = await everyToolSet();
-
-    expect(Object.keys(toolSets["ownerMessage"] ?? {})).toContain(
-      runScriptToolName
-    );
-    expect(Object.keys(toolSets["proactive"] ?? {})).not.toContain(
-      runScriptToolName
-    );
-    expect(Object.keys(toolSets["scheduledTask"] ?? {})).not.toContain(
-      runScriptToolName
-    );
   });
 });
 

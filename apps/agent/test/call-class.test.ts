@@ -42,6 +42,12 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   start_background_job: [row("Read")],
   list_background_jobs: [row("Read")],
   message_background_job: [row("Read")],
+  read_file_pages: [row("Read")],
+  save_job_file: [row("Read")],
+  run_browser_task: [row("Read")],
+  keep_working: [row("Read")],
+  finish_job: [row("Read")],
+  finish_goal_job: [row("Read")],
   routines: [row("Read")],
   run_script: [row("Read", { sources: { trackerIds: ["a"] }, script: "b" })],
   triggers: [row("Read", { op: "list" }), row("AlwaysAsk", { op: "set_up" })],
@@ -292,6 +298,16 @@ const askedBefore = (input: ReturnType<typeof serviceInput>) =>
   serviceToolsThatAsked.has(`${input.connection} ${input.tool}`) ||
   serviceArgumentsThatAsked.has(JSON.stringify(input));
 
+const rowsOfNarrowJobTools: Readonly<Record<string, readonly Row[]>> = {
+  change_routine: [row("Undoable", { op: "log", values: {} })],
+  triggers: [row("AlwaysAsk", { op: "set_up" })],
+};
+
+const localRowsOf = (toolName: string, toolSetName: string) =>
+  (toolSetName === "job" ? rowsOfNarrowJobTools[toolName] : undefined) ??
+  localTable[toolName] ??
+  [];
+
 const opOf = (input: unknown) =>
   Predicate.hasProperty(input, "op") ? ` ${String(input.op)}` : "";
 
@@ -301,7 +317,7 @@ describe("The call class", () => {
 
     for (const [toolSetName, tools] of Object.entries(toolSets)) {
       for (const [toolName, tool] of Object.entries(tools)) {
-        const rows = localTable[toolName] ?? [];
+        const rows = localRowsOf(toolName, toolSetName);
         const where = `${toolName} in ${toolSetName}`;
         expect(rows, where).not.toEqual([]);
         for (const { input, callClass } of rows) {
@@ -444,9 +460,9 @@ describe("The call class", () => {
     const toolSets = await everyToolSet();
     const asking = new Set<string>();
 
-    for (const tools of Object.values(toolSets)) {
+    for (const [toolSetName, tools] of Object.entries(toolSets)) {
       for (const [toolName, tool] of Object.entries(tools)) {
-        for (const { input } of localTable[toolName] ?? []) {
+        for (const { input } of localRowsOf(toolName, toolSetName)) {
           if (asksTheOwner(tool, input)) {
             asking.add(`${toolName}${opOf(input)}`);
           }

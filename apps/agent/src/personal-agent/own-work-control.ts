@@ -16,7 +16,7 @@ import {
   resumeCommand,
 } from "../own-work/own-work-text.ts";
 import { starterOfEvent } from "../own-work/run-starter-of-event.ts";
-import { starterOfJob } from "../own-work/run-starter.ts";
+import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { inChannel } from "./channel-of-event.ts";
@@ -85,7 +85,7 @@ export const withdrawHeldSendsWhenPaused = isOwnWorkPaused.pipe(
 const wakeHeldJobs = Effect.gen(function* wakeHeldJobsEffect() {
   const jobs = yield* BackgroundJobs;
   for (const { jobId, origin } of yield* jobs.running) {
-    if (starterOfJob[origin] === "billy") {
+    if (factsOfJob[origin].startedBy === "billy") {
       yield* jobs
         .wake(jobId)
         .pipe(

@@ -9,12 +9,15 @@ import type {
 } from "../personal-agent/inbox.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
+import {
+  factsOfScheduleAction,
+  factsOfTurn,
+} from "../run-tools/facts-of-run.ts";
+import type { RunStarter } from "../run-tools/run-facts.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { Triggers } from "../trigger/triggers.ts";
 import { isRunHeld, isRunMissed } from "./own-work-state.ts";
-import { starterOfScheduleAction, starterOfTurn } from "./run-starter.ts";
-import type { RunStarter } from "./run-starter.ts";
 
 export type FiredRunHold = "Runs" | "Waits" | "Skipped";
 
@@ -76,7 +79,7 @@ export const holdFiredSchedule = Effect.fnUntraced(function* holdFiredSchedule(
   | Schedules
   | TurnProgress
 > {
-  const startedBy = starterOfScheduleAction[schedule.action._tag];
+  const { startedBy } = factsOfScheduleAction[schedule.action._tag];
   if (!isStillDue) {
     return (yield* isRunHeld(startedBy)) ? "Waits" : "Runs";
   }
@@ -111,7 +114,7 @@ export const holdFiredTrigger = Effect.fnUntraced(function* holdFiredTrigger(
   }
   const hold = yield* holdOfRun(
     event.eventId,
-    starterOfTurn.trigger,
+    factsOfTurn.trigger.startedBy,
     DateTime.makeUnsafe(fire.value.firedAt)
   );
   if (hold === "Skipped") {

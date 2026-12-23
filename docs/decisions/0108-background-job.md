@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0109](0109-trigger.md): adds the origin `trigger` and its consent rule to section 4. [0113](0113-standing-permission-over-typed-effects.md): section 5: a Grant covers a job call when each deciding value is one that code can check, and an `Undoable` change runs with no tap up to the change limit, with a Receipt that code sends. Section 3: `call_mcp_tool` of a Job Turn gets each call class. [0121](0121-goal-job.md): adds the origin `goal_plan` and its consent rule to section 4. That job has its own tools, limit, and end.
+Partly superseded: [0109](0109-trigger.md): adds the origin `trigger` and its consent rule to section 4. [0113](0113-standing-permission-over-typed-effects.md): section 5: a Grant covers a job call when each deciding value is one that code can check, and an `Undoable` change runs with no tap up to the change limit, with a Receipt that code sends. Section 3: `call_mcp_tool` of a Job Turn gets each call class. [0121](0121-goal-job.md): adds the origin `goal_plan` and its consent rule to section 4. That job has its own tools, limit, and end. [0133](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md): section 3: the tool set comes from declared facts and has more change tools. Section 4: the consent rule for a start by a Schedule or a Trigger.
 
 Date: 2026-12-09
 

@@ -6,6 +6,7 @@ import { Files } from "../file/files.ts";
 import { holdFiredTrigger } from "../own-work/hold-fired-run.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { quietHoursEnd } from "../proactive/proactive-gate.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
 import { runStoredScriptOfFire } from "../stored-script/stored-script-start.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
@@ -22,7 +23,6 @@ import {
   reachedCostLimit,
   recordCostLimitReached,
 } from "./owner-cost-limit-gate.ts";
-import { scheduledTaskTools } from "./scheduled-task-tools.ts";
 import { sideSessionToolsOf } from "./side-session-tools.ts";
 import { replied } from "./stored-turn.ts";
 import { triggerInstructions, triggerSection } from "./trigger-section.ts";
@@ -182,7 +182,7 @@ export const handleFiredTrigger = Effect.fnUntraced(
       return;
     }
     const session = sideSession({
-      toolsFor: sideSessionToolsOf(behavior, scheduledTaskTools),
+      toolsFor: sideSessionToolsOf(behavior, runFacts.trigger),
       marker: yield* progress.keepWriteBackMarker(
         event.eventId,
         yield* markerOf(behavior, fire.value.firedAt)

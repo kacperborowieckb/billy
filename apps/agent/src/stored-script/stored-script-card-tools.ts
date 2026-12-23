@@ -219,20 +219,24 @@ const cardTool = (
     }
   );
 
-export const storedScriptCardTools = (
+export const lookForStoredScriptTool = (
   services: StoredScriptCardToolServices,
   eventId: string
-) => ({
-  [lookForStoredScriptToolName]: cardTool(services, eventId, {
+) =>
+  cardTool(services, eventId, {
     name: lookForStoredScriptToolName,
     summary: "Look at the data to set up a Stored Script",
     callsAService: true,
     work: look,
-  }),
-  [startStoredScriptToolName]: cardTool(services, eventId, {
+  });
+
+export const startStoredScriptTool = (
+  services: StoredScriptCardToolServices,
+  eventId: string
+) =>
+  cardTool(services, eventId, {
     name: startStoredScriptToolName,
     summary: "Start a Stored Script",
     callsAService: false,
     work: start,
-  }),
-});
+  });

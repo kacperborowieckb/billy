@@ -3,8 +3,8 @@ import { Data, Effect } from "effect";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import type { ToolHost } from "../model-gateway/tool-host.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { RunStarter } from "../run-tools/run-facts.ts";
 import { isOwnWorkPausedIn } from "./own-work-state.ts";
-import type { RunStarter } from "./run-starter.ts";
 
 export class RunHeld extends Data.TaggedError("RunHeld")<object> {}
 

@@ -17,7 +17,7 @@ import { Triggers } from "../trigger/triggers.ts";
 import type { StoredTrigger } from "../trigger/triggers.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
-import { triggerToolServicesOf } from "./triggers-tool-of.ts";
+import { triggerToolServicesOf } from "./trigger-tool-services-of.ts";
 
 export const startedWatchPressNotice = "I watch it now";
 

@@ -8,7 +8,6 @@ import { turnReviewOf } from "../auto-review/turn-review.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
-import { starterOfTurn } from "../own-work/run-starter.ts";
 import { sendPairingButtons } from "../pairing/pairing-button.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
@@ -17,6 +16,7 @@ import {
   receiptOf,
   undoableCallsOf,
 } from "../receipt/receipt.ts";
+import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { tracedRequestOf } from "../tracing/traced-request.ts";
@@ -166,7 +166,7 @@ export const runModelTurn = <Failure, Requirements>({
       stubReplyRetries: behavior.maxStubReplyRetries,
       approvalAsking: approvalAskingOf(behavior, kind.approvals),
       textReplyNeeded: kind.needsTextReply === true,
-      hold: yield* runHoldOf(starterOfTurn[task]),
+      hold: yield* runHoldOf(factsOfTurn[task].startedBy),
     }).pipe(Effect.catchTag("RunHeld", () => Effect.succeed("held" as const)));
     if (decided === "held") {
       return heldResult;

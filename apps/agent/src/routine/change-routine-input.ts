@@ -63,6 +63,14 @@ export const ChangeRoutineInput = Schema.Struct({
   }),
 });
 
+export const LogEntriesInput = Schema.Struct({
+  op: Schema.Literal("log"),
+  values: Schema.Record(Schema.String, Schema.Json).annotate({
+    description:
+      "{entries: [{routineId, values, period?}]}; values has one value for each field key.",
+  }),
+});
+
 export type ChangeRoutineCall = typeof ChangeRoutineInput.Type;
 
 const ValuesSchema = Schema.Record(Schema.String, Schema.Json);

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): the Trigger version model becomes the shared frozen-version model of Stored Scripts. A Trigger version can name a Stored Script in place of a Trigger Turn as its fire action, and the `Undoable` changes and the Grant-covered calls of a Trigger Turn run in place of Proposals. [0122](0122-suggested-watch.md): section 4: a Goal Job can suggest a page watch with no Owner words, and only the tap on Start in the Brief starts it.
+Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): the Trigger version model becomes the shared frozen-version model of Stored Scripts. A Trigger version can name a Stored Script in place of a Trigger Turn as its fire action, and the `Undoable` changes and the Grant-covered calls of a Trigger Turn run in place of Proposals. [0122](0122-suggested-watch.md): section 4: a Goal Job can suggest a page watch with no Owner words, and only the tap on Start in the Brief starts it. [0133](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md): section 5: a Trigger Turn can run Scripts and can start a job. Section 10: the stored goal is the consent for that job.
 
 Date: 2026-12-10
 

@@ -14,8 +14,6 @@ import type {
 } from "../approval/pending-approval.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { forgetExecuteTool } from "../forget/forget-execute-tool.ts";
-import { forgetExecuteToolName } from "../forget/forget-plans.ts";
 import { failureReasonOf } from "../mcp/mcp-failure.ts";
 import {
   toolNamed,
@@ -28,25 +26,15 @@ import type {
 } from "../model-gateway/agent-tool.ts";
 import { runTappedCall } from "../model-gateway/call-runner.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
-import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { undoableCallsOfApproved } from "../receipt/receipt.ts";
-import { answerCheckInTool } from "../routine/answer-check-in-tool.ts";
-import {
-  answerCheckInToolName,
-  snoozeCheckInToolName,
-} from "../routine/routine-tool-names.ts";
-import { snoozeCheckInTool } from "../routine/snooze-check-in-tool.ts";
-import { storedScriptCardTools } from "../stored-script/stored-script-card-tools.ts";
-import { ownerTimeZone } from "../time/owner-current-time.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
+import type { ToolRun } from "../run-tools/tool-declaration.ts";
+import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import { watchCardTools } from "../trigger/watch-card-tools.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import type { Burst } from "./burst.ts";
 import { originBurstOf } from "./origin-burst.ts";
-import { mainConversationTools } from "./owner-message-tools.ts";
-import { storedScriptToolServicesOf } from "./stored-scripts-tool-of.ts";
-import { triggerToolServicesOf } from "./triggers-tool-of.ts";
 
 export interface ApprovalAnswerSettings {
   readonly behavior: BehaviorConfig;
@@ -77,107 +65,53 @@ export const failedOutcomeOf = (
   };
 };
 
-const mainConversationToolsWith = Effect.fnUntraced(
-  function* mainConversationToolsWith(
-    { behavior, tools }: ApprovalAnswerSettings,
-    burst: Option.Option<Burst>,
-    eventId: string
-  ) {
-    return {
-      ...tools,
-      ...mainConversationTools(
-        { burst, eventId, answeredBurst: Option.none() },
-        { ...(yield* agentToolServices), behavior }
-      ),
-    } satisfies AgentTools;
-  }
-);
-
-export const toolsOfApproval = Effect.fnUntraced(function* toolsOfApproval(
-  settings: ApprovalAnswerSettings,
+const toolsAfterTap = Effect.fnUntraced(function* toolsAfterTap(
+  { behavior, tools }: ApprovalAnswerSettings,
   { origin, turnEventId }: PendingApproval,
-  recordingEventId: string
+  { facts, eventId }: Pick<ToolRun, "facts" | "eventId">
 ) {
-  if (origin._tag !== "OwnerMessageBurst") {
-    return Option.some<AgentTools>(
-      yield* mainConversationToolsWith(
-        settings,
-        Option.none(),
-        recordingEventId
-      )
-    );
-  }
-  const burst = yield* originBurstOf(turnEventId);
-  if (Option.isNone(burst)) {
+  const burst =
+    origin._tag === "OwnerMessageBurst"
+      ? yield* originBurstOf(turnEventId)
+      : Option.none<Burst>();
+  if (origin._tag === "OwnerMessageBurst" && Option.isNone(burst)) {
     return Option.none<AgentTools>();
   }
-  return Option.some<AgentTools>(
-    yield* mainConversationToolsWith(settings, burst, recordingEventId)
-  );
-});
-
-export const turnToolsOf = Effect.fnUntraced(function* turnToolsOf(
-  settings: ApprovalAnswerSettings,
-  approval: PendingApproval
-) {
-  const tools = yield* toolsOfApproval(
-    settings,
-    approval,
-    approval.turnEventId
-  );
-  if (Option.isNone(tools)) {
-    return tools;
-  }
-  const services = yield* agentToolServices;
   return Option.some<AgentTools>({
-    ...tools.value,
-    ...watchCardTools(
-      {
-        ...triggerToolServicesOf({
-          ...services,
-          behavior: settings.behavior,
-        }),
+    ...tools,
+    ...toolsOfRun({
+      facts,
+      eventId,
+      services: { ...(yield* agentToolServices), behavior },
+      burst,
+      answeredBurst: Option.none(),
+      ...(origin._tag === "BackgroundJobRun" ? { jobId: origin.jobId } : {}),
+      cards: {
         database: (yield* AgentStorage).database,
         draftCard: (yield* PendingApprovals).draft,
       },
-      approval.turnEventId
-    ),
-    ...storedScriptCardTools(
-      {
-        ...storedScriptToolServicesOf({
-          ...services,
-          behavior: settings.behavior,
-        }),
-        database: (yield* AgentStorage).database,
-        draftCard: (yield* PendingApprovals).draft,
-      },
-      approval.turnEventId
-    ),
-    [forgetExecuteToolName]: forgetExecuteTool({
-      forgetExecutor: services.forgetExecutor,
-      eventId: approval.turnEventId,
-      progress: services.progress,
-      redactor: services.redactor,
-    }),
-    [answerCheckInToolName]: answerCheckInTool({
-      routines: services.routines,
-      eventId: approval.turnEventId,
-      progress: services.progress,
-      redactor: services.redactor,
-    }),
-    [snoozeCheckInToolName]: snoozeCheckInTool({
-      routines: services.routines,
-      schedules: services.schedules,
-      ownerTimeZone: ownerTimeZone(settings.behavior).pipe(
-        Effect.provideService(OwnerPreferences, services.preferences),
-        Effect.orDie
-      ),
-      eventId: approval.turnEventId,
-      progress: services.progress,
-      redactor: services.redactor,
     }),
   });
 });
+
+export const toolsOfApproval = (
+  settings: ApprovalAnswerSettings,
+  approval: PendingApproval,
+  recordingEventId: string
+) =>
+  toolsAfterTap(settings, approval, {
+    facts: runFacts.afterTap,
+    eventId: recordingEventId,
+  });
+
+export const turnToolsOf = (
+  settings: ApprovalAnswerSettings,
+  approval: PendingApproval
+) =>
+  toolsAfterTap(settings, approval, {
+    facts: runFacts.approvedCall,
+    eventId: approval.turnEventId,
+  });
 
 export const hasExternalEffect = Effect.fnUntraced(function* hasExternalEffect(
   settings: ApprovalAnswerSettings,

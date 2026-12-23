@@ -99,24 +99,30 @@ const refusalOfSource = (
     ? messageNotNamedMessage
     : messageOutsideBurstMessage(message ?? 0, chosen.count);
 
-const sourceOrRefusal = (
-  burst: Option.Option<Burst>,
+export interface NoteOrigin {
+  readonly burst: Option.Option<Burst>;
+  readonly sourceWithNoBurst?: Effect.Effect<Option.Option<NoteSource>>;
+}
+
+const sourceOrRefusal = Effect.fnUntraced(function* sourceOrRefusal(
+  { burst, sourceWithNoBurst = Effect.succeedNone }: NoteOrigin,
   message: number | undefined
-) => {
+) {
   if (Option.isNone(burst)) {
-    return Effect.fail(new ToolFailed({ message: noOwnerMessageMessage }));
+    const source = yield* sourceWithNoBurst;
+    return Option.isSome(source)
+      ? source.value
+      : yield* new ToolFailed({ message: noOwnerMessageMessage });
   }
   const chosen = noteSourceOfBurst(burst.value, message);
   return chosen._tag === "Named"
-    ? Effect.succeed(chosen.source)
-    : Effect.fail(
-        new ToolFailed({ message: refusalOfSource(chosen, message) })
-      );
-};
+    ? chosen.source
+    : yield* new ToolFailed({ message: refusalOfSource(chosen, message) });
+});
 
 const resolveCapture = (
   { notes, ownerTimeZone }: Pick<NoteToolServices, "notes" | "ownerTimeZone">,
-  burst: Option.Option<Burst>
+  origin: NoteOrigin
 ) =>
   Effect.fnUntraced(function* resolveCaptureEffect({
     text,
@@ -125,7 +131,7 @@ const resolveCapture = (
     linkedNoteIds = [],
     openLoop,
   }: typeof CaptureNoteInput.Type) {
-    const source = yield* sourceOrRefusal(burst, message);
+    const source = yield* sourceOrRefusal(origin, message);
     const openLoopRequest = yield* openLoopRequestOf(openLoop, ownerTimeZone, {
       toolName: captureNoteToolName,
       consequence: "Nothing was kept.",
@@ -193,10 +199,11 @@ const keepsOnlyTheSentMessage = (
 
 export const captureNoteTool = (
   { notes, ownerTimeZone, progress, redactor, undos }: NoteToolServices,
-  burst: Option.Option<Burst>,
+  origin: NoteOrigin,
   eventId: string
-) =>
-  recordedTool(
+) => {
+  const { burst } = origin;
+  return recordedTool(
     { eventId, progress, redactor },
     {
       name: captureNoteToolName,
@@ -204,7 +211,7 @@ export const captureNoteTool = (
       change: changing("new Note"),
       createsNew: true,
       undoable: () => true,
-      resolve: resolveCapture({ notes, ownerTimeZone }, burst),
+      resolve: resolveCapture({ notes, ownerTimeZone }, origin),
       decidingValues: (input) =>
         keepsOnlyTheSentMessage(burst, input)
           ? noDecidingValues()
@@ -314,3 +321,4 @@ export const captureNoteTool = (
       }),
     }
   );
+};

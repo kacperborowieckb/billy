@@ -3,7 +3,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { ownerPreferences } from "../preferences/preferences-schema.ts";
-import type { RunStarter } from "./run-starter.ts";
+import type { RunStarter } from "../run-tools/run-facts.ts";
 
 export const ownWorkModes = ["on", "paused"] as const;
 

@@ -1,0 +1,78 @@
+import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { cardTools } from "./card-tools.ts";
+import {
+  conversationTools,
+  historyTools,
+  ownerTools,
+  proposalTools,
+  undoTools,
+  watchTools,
+} from "./chat-tools.ts";
+import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
+import { serviceTools, webTools } from "./outside-tools.ts";
+import {
+  fileTools,
+  noteTools,
+  routineTools,
+  scheduleTools,
+  scriptTools,
+} from "./record-tools.ts";
+import { runFacts } from "./run-facts.ts";
+import type { RunFacts } from "./run-facts.ts";
+import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
+import { missingReasonOf } from "./tool-facts.ts";
+
+export const everyTool: readonly ToolDeclaration[] = [
+  ...noteTools,
+  ...fileTools,
+  ...ownerTools,
+  ...scheduleTools,
+  ...routineTools,
+  ...undoTools,
+  ...serviceTools,
+  ...webTools,
+  ...proposalTools,
+  ...conversationTools,
+  ...scriptTools,
+  ...watchTools,
+  ...historyTools,
+  ...jobControlTools,
+  ...longWorkTools,
+  ...stepTools,
+  ...cardTools,
+];
+
+const permittedIn = (
+  run: RunFacts,
+  declarations: readonly ToolDeclaration[]
+): readonly ToolDeclaration[] => {
+  const permitted = new Map<string, ToolDeclaration>();
+  for (const declaration of declarations) {
+    if (
+      !permitted.has(declaration.name) &&
+      missingReasonOf(declaration.facts, run) === undefined
+    ) {
+      permitted.set(declaration.name, declaration);
+    }
+  }
+  return [...permitted.values()];
+};
+
+export const toolsOfRun = (
+  run: ToolRun,
+  declarations: readonly ToolDeclaration[] = everyTool
+): AgentTools => {
+  const permitted = permittedIn(run.facts, declarations);
+  const names = new Set(permitted.map(({ name }) => name));
+  const beside = {
+    names: () => names,
+    offerable: () =>
+      toolsOfRun(
+        { ...run, facts: runFacts.afterTap },
+        declarations.filter(({ offerable }) => offerable === true)
+      ),
+  };
+  return Object.fromEntries(
+    permitted.map(({ name, make }) => [name, make(run, beside)])
+  );
+};

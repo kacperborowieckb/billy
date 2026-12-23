@@ -9,7 +9,6 @@ import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
-import { starterOfScheduleAction } from "../own-work/run-starter.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { decideCheckIn, quietHoursEnd } from "../proactive/proactive-gate.ts";
@@ -24,6 +23,8 @@ import { quietLookSlots } from "../quiet-look/quiet-look-values.ts";
 import type { QuietLookResult } from "../quiet-look/quiet-look-values.ts";
 import { QuietLooks } from "../quiet-look/quiet-looks.ts";
 import { settleGoalHelps } from "../quiet-look/settle-goal-helps.ts";
+import { factsOfScheduleAction } from "../run-tools/facts-of-run.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
@@ -34,10 +35,7 @@ import { recordProactiveMessageSent } from "./fired-proactive.ts";
 import { Inbox } from "./inbox.ts";
 import type { ScheduleFiredEvent } from "./inbox.ts";
 import { recordDeliveredProactiveMessage } from "./proactive-delivery.ts";
-import {
-  noSideSessionTools,
-  sideSessionToolsOf,
-} from "./side-session-tools.ts";
+import { sideSessionToolsOf } from "./side-session-tools.ts";
 import { replied } from "./stored-turn.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { sideSession } from "./turn-session.ts";
@@ -227,7 +225,7 @@ const rememberOwnMessage = Effect.fnUntraced(function* rememberOwnMessage(
 ) {
   const progress = yield* TurnProgress;
   const session = sideSession({
-    toolsFor: sideSessionToolsOf(behavior, noSideSessionTools),
+    toolsFor: sideSessionToolsOf(behavior, runFacts.messageAfterLook),
     marker: yield* progress.keepWriteBackMarker(
       event.eventId,
       yield* writeBackMarkerOf(behavior, event, Option.some(schedule))
@@ -257,7 +255,7 @@ const deliverOwnMessage = Effect.fnUntraced(function* deliverOwnMessage(
   if (
     (yield* deliveryStateOf(eventId))._tag === "Unsent" &&
     (yield* decideCheckIn(fired.behavior))._tag === "Send" &&
-    !(yield* isRunHeld(starterOfScheduleAction.QuietLook))
+    !(yield* isRunHeld(factsOfScheduleAction.QuietLook.startedBy))
   ) {
     yield* sendOwnMessage(fired, help.text);
   }

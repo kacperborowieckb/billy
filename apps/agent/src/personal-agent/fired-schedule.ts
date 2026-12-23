@@ -17,6 +17,9 @@ import {
 } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { recordSkippedRemindersShown } from "../reminder-check/brief-skipped-reminders.ts";
+import { factsOfSchedule } from "../run-tools/facts-of-run.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
+import type { RunFacts } from "../run-tools/run-facts.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -47,14 +50,7 @@ import {
   reachedCostLimit,
   skipProactiveRunAtCostLimit,
 } from "./owner-cost-limit-gate.ts";
-import { proactiveTools } from "./proactive-tools.ts";
-import { readRoutineTools } from "./read-routine-tools.ts";
-import { scheduledTaskTools } from "./scheduled-task-tools.ts";
-import {
-  noSideSessionTools,
-  sideSessionToolsOf,
-} from "./side-session-tools.ts";
-import type { SideSessionToolSet } from "./side-session-tools.ts";
+import { sideSessionToolsOf } from "./side-session-tools.ts";
 import type { FailedTurnKind, FailureKind } from "./storage-values.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { settleFromJournal } from "./turn-recovery.ts";
@@ -146,19 +142,11 @@ const turnKindOf = (schedule: Option.Option<Schedule>): FailedTurnKind => {
   return sendsProactiveMessage(schedule.value) ? "proactive" : "scheduled_task";
 };
 
-const toolSetOf = (schedule: Option.Option<Schedule>): SideSessionToolSet => {
-  if (Option.isNone(schedule)) {
-    return noSideSessionTools;
-  }
-  const { action, setBy } = schedule.value;
-  if (action._tag === "Coach") {
-    return readRoutineTools;
-  }
-  if (action._tag !== "RunPrompt") {
-    return noSideSessionTools;
-  }
-  return setBy === "agent" ? proactiveTools : scheduledTaskTools;
-};
+const runFactsOf = (schedule: Option.Option<Schedule>): RunFacts =>
+  Option.match(schedule, {
+    onNone: () => runFacts.goneSchedule,
+    onSome: factsOfSchedule,
+  });
 
 const failureNoticeTextOf =
   (schedule: Option.Option<Schedule>) => (kind: FailureKind | undefined) => {
@@ -241,7 +229,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
   const inbox = yield* Inbox;
   const progress = yield* TurnProgress;
   const session = sideSession({
-    toolsFor: sideSessionToolsOf(behavior, toolSetOf(schedule)),
+    toolsFor: sideSessionToolsOf(behavior, runFactsOf(schedule)),
     marker: yield* progress.keepWriteBackMarker(
       event.eventId,
       yield* writeBackMarkerOf(behavior, event, schedule)

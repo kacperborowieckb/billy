@@ -30,6 +30,8 @@ import {
   undoReceiptItemToolName,
   unknownReceiptItemMessage,
 } from "../receipt/undo-receipt-item-tool.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
+import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { channelAnswerTimeoutMillis } from "./approval-message-edit.ts";
@@ -41,7 +43,6 @@ import { Inbox } from "./inbox.ts";
 import type { UndoPressedEvent } from "./inbox.ts";
 import { pressKeepGoing, pressStopJob } from "./job-press.ts";
 import { pressOwnWork } from "./own-work-control.ts";
-import { mainConversationTools } from "./owner-message-tools.ts";
 import { showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import {
@@ -119,10 +120,13 @@ const runUndo = Effect.fnUntraced(function* runUndo(
 ) {
   const turnTools: AgentTools = {
     ...tools,
-    ...mainConversationTools(
-      { burst: Option.none(), eventId, answeredBurst: Option.none() },
-      { ...(yield* agentToolServices), behavior }
-    ),
+    ...toolsOfRun({
+      facts: runFacts.afterTap,
+      eventId,
+      services: { ...(yield* agentToolServices), behavior },
+      burst: Option.none(),
+      answeredBurst: Option.none(),
+    }),
   };
   const tool = toolNamed(turnTools, undoReceiptItemToolName);
   if (tool === undefined) {

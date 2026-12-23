@@ -17,6 +17,8 @@ import {
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { RecordedOutcome } from "../proactive/proactive-outcomes.ts";
 import { ensureQuietLookSchedulesWithoutFailing } from "../quiet-look/quiet-look-schedule.ts";
+import { runFacts } from "../run-tools/run-facts.ts";
+import { toolsOfRun } from "../run-tools/tools-of-run.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { checkWokenTriggers } from "../trigger/trigger-checks.ts";
 import { whileAcknowledging } from "./acknowledge.ts";
@@ -59,7 +61,6 @@ import {
   refuseReplyAtCostLimit,
 } from "./owner-cost-limit-gate.ts";
 import { warnWhenCloseToCostLimit } from "./owner-cost-limit-warning.ts";
-import { ownerMessageTools } from "./owner-message-tools.ts";
 import { readBurstFiles, recordBurstTextReads } from "./read-burst-files.ts";
 import { TurnProgress } from "./turn-progress.ts";
 import { traceOf } from "./turn-record.ts";
@@ -159,7 +160,13 @@ const answer = (
     const ownWork = yield* ownWorkSection(behavior);
     const fileNotices = fileNoticesOf(burst);
     const ownerTools = withoutConnectPhoneUnlessShown(
-      ownerMessageTools(burst, { ...toolServices, behavior }),
+      toolsOfRun({
+        facts: runFacts.ownerMessage,
+        eventId: turnEventOf(burst).eventId,
+        services: { ...toolServices, behavior },
+        burst: Option.some(burst),
+        answeredBurst: Option.some(burst),
+      }),
       channel.showsOwnerProofLinks
     );
 

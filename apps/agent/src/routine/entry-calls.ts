@@ -13,6 +13,7 @@ import { entryRecordsOf, recordEntryUndo } from "./entry-undo.ts";
 import { entryGoneFailure, refusedFailure } from "./routine-call-outcomes.ts";
 import { trackerValuesOf } from "./routine-deciding-values.ts";
 import { entrySourceOf } from "./routine-owner-words.ts";
+import type { EntryWords } from "./routine-owner-words.ts";
 import { entryOutputOf, valuesForModelOf } from "./routine-presentation.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 import { changeRoutineToolName } from "./routine-tool-names.ts";
@@ -26,11 +27,15 @@ export const confirmOnlyFromTapMessage =
 const draftsNextStep = (entries: readonly StoredEntry[]) =>
   `These entries are drafts, because this run read text from outside. No query counts them. Offer them with ${makeProposalToolName}: one Choice named "Log this" with the action ${changeRoutineToolName} {"op": "confirm", "values": {"entryIds": ${JSON.stringify(entries.map(({ entryId }) => entryId))}}}.`;
 
+export const draftsOfJobNextStep =
+  "These entries are drafts, because a Background Job wrote them. No query counts them. Say in the result that they are drafts, so that the Owner can confirm them in the chat.";
+
 export const entryCallsOf = (
   services: RoutineToolServices,
   eventId: string,
-  ownerWords: string | undefined
+  words: EntryWords
 ) => {
+  const { ownerWords, logsOnlyDrafts = false } = words;
   const { routines } = services;
 
   const progressOf = Effect.fnUntraced(function* progressOf(
@@ -62,7 +67,7 @@ export const entryCallsOf = (
   ) {
     const logged = yield* routines.log({
       entries: target.entries,
-      sourceOf: entrySourceOf(call, ownerWords),
+      sourceOf: entrySourceOf(call, words),
       origin: "words",
       sourceEventId: eventId,
     });
@@ -87,7 +92,11 @@ export const entryCallsOf = (
         )
       ),
       drafts: drafts.map(entryOutputOf),
-      ...(drafts.length === 0 ? {} : { next: draftsNextStep(drafts) }),
+      ...(drafts.length === 0
+        ? {}
+        : {
+            next: logsOnlyDrafts ? draftsOfJobNextStep : draftsNextStep(drafts),
+          }),
     };
   });
 

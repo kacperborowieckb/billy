@@ -6,6 +6,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 
 ## Setup
 
+- **In a job.** A Background Job can offer a watch: its `triggers` has only `set_up`, with no `act` ([Background Jobs](background-jobs.md#changes-of-records)).
 - **The tool.** `triggers` has the ops `set_up`, `list`, `pause`, `resume`, `change`, and `stop` ([Owner controls](#owner-controls)). It is in the tool set of the main Conversation, and `make_proposal` cannot offer it. `list`, `pause`, and `stop` are `Read`. `set_up`, `resume`, and `change` are `AlwaysAsk`, so no Grant and no Owner words skip the card.
 - **Owner words.** Code refuses a setup when the Burst has no words that the Owner wrote, and in a Turn with no Burst. The stored goal is the text of the Owner's own messages of the Burst.
 - **A suggested watch.** The one other origin is a Goal Job, which can suggest a page watch for a goal ([the suggested watch](goals.md#the-suggested-watch), [decision 0122](../decisions/0122-suggested-watch.md)). It has no card: the Brief, or a message of its own, asks with [Start], [Details], and [No]. Its Trigger has `goal_plan_id`, and its stored goal is the goal of the plan. After [Start], all rules of this page hold.

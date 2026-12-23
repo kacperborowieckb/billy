@@ -23,7 +23,6 @@ import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import { outcomeWhileApprovalWaitsMessage } from "../src/personal-agent/outcome-refusal.ts";
-import { ownerMessageTools } from "../src/personal-agent/owner-message-tools.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
@@ -38,6 +37,7 @@ import { storedScriptToolName } from "../src/stored-script/stored-script-values.
 import { learnStyleToolName } from "../src/style-writer/learn-style-tool-name.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
+import { messageTools } from "./every-tool-set.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import {
   fakeLastingTools,
@@ -242,7 +242,7 @@ const changeToolNamesOfOwnerMessageTurn = async (ownerId: string) =>
   runInDurableObject(await agentOf(ownerId), (instance) =>
     instance.runtime.runPromise(
       Effect.gen(function* changeToolNamesEffect() {
-        const tools = ownerMessageTools(
+        const tools = messageTools(
           [
             {
               _tag: "OwnerMessage",

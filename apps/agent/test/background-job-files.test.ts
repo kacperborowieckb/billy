@@ -361,6 +361,9 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     expect(offered.toSorted()).toEqual(
       [
         "call_mcp_tool",
+        "capture_note",
+        "change_routine",
+        "close_open_loop",
         "find_files",
         "find_mcp_tools",
         "finish_job",
@@ -376,6 +379,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
         "search_notes",
         "search_web",
         "set_schedule",
+        "triggers",
       ].toSorted()
     );
     expect(fakeMcpServer.calls.map(({ tool }) => tool)).toEqual([

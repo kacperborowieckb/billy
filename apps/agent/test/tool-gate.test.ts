@@ -142,7 +142,7 @@ describe("The tool sets and the call class", () => {
         "forget_preview"
       );
     }
-    for (const toolSetName of ["proactive", "scheduledTask"]) {
+    for (const toolSetName of ["followUp", "scheduledTask"]) {
       expect(
         Object.keys(toolSets[toolSetName] ?? {}),
         toolSetName
@@ -706,6 +706,12 @@ const readTools = [
   "start_background_job",
   "list_background_jobs",
   "message_background_job",
+  "read_file_pages",
+  "save_job_file",
+  "run_browser_task",
+  "keep_working",
+  "finish_job",
+  "finish_goal_job",
   "routines",
   "run_script",
   "find_mcp_tools",

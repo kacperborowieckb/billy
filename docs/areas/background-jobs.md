@@ -1,10 +1,21 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job has the full read tool set (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and can propose Reminders, which wait for a tap of the Owner. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for run at once. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
+A Background Job is built: the Owner asks for long work in the chat, Billy starts a job at once, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job reads (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and changes records (a Reminder, a Note, an Open Loop, and a draft Tracker entry), and it can offer a watch. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for run at once. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
 Each ticket of #768 adds here the rules that it builds.
+
+## Tools of a run
+
+The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md). The code is in `apps/agent/src/run-tools`.
+
+- **Tool facts.** Each tool has a declaration (`ToolDeclaration`) with what it reads, what it changes, if it needs the Owner, if it can take minutes, and if it starts work.
+- **Run facts.** `run-facts.ts` has the facts of each run: who started it, how the Owner takes part, what it may read and change, if it has minutes, and if it may start work. `facts-of-run.ts` gives the facts of a kind of Turn, a Schedule, and a Job origin. The [Pause of own work](own-work.md) reads the starter from there.
+- **Steps.** A tool that ends or continues a step (`finish_job`) names its engine, Background Job or Goal Job, and a run names the engine of its steps.
+- **One function.** `toolsOfRun` gives the tool set from both. No run has its own list. `missingReasonOf` gives the reason for a missing tool.
+- **A narrower declaration.** A tool can have a second declaration with the same name. The first one that the run permits is used. A job gets `change_routine` with only `log` and `triggers` with only `set_up`.
+- **To add a tool**, write one declaration. It reaches each run that its facts permit. `test/run-tools.test.ts` fails for a tool with no declaration and for a tool that code puts into a run by hand, and it prints the table of runs and tools.
 
 ## Start
 
@@ -56,18 +67,18 @@ Each ticket of #768 adds here the rules that it builds.
 - **The model runs in the Workflow step.** The Personal Agent serves the job through one `RpcTarget` (`backgroundJobs()`). `openJobTurn` gives the fixed context, the [Tool Host](approvals-and-trust.md#the-tool-host) of the Job Turn, and a target that records Usage and finishes the Job Turn. Each tool call runs in the Personal Agent.
 - **A checkpoint for each step number.** Code saves the notepad or the result of a step once. A retried step whose checkpoint is saved runs no model call again.
 - **An ended job gets nothing.** The Tool Host of a job that ended or was forgotten gives no tools and refuses each call. Only the Usage row of a model call that already ran is still recorded.
-- **The engine does not know the tools.** `jobTurnToolsOf` gives the Job Turn tool set. `background-job/job-by-origin.ts` opens the Job Turn of the origin.
+- **The engine does not know the tools.** The declared facts of a job give the Job Turn tool set ([Tools of a run](#tools-of-a-run)). `background-job/job-by-origin.ts` opens the Job Turn of the origin.
 
 ## Job Turn
 
-- **Tool set.** `jobTurnToolsOf` gives:
+- **Tool set.** The facts `runFacts.job` give:
   - Recall and queries: `search_notes`, `list_linked_notes`, `list_open_loops`, `find_files`, `read_file`, and `run_script`.
   - Outside reads: `search_web`, `read_page`, `find_mcp_tools`, and `call_mcp_tool`. A `read_page` call of a URL that is not a Found URL, after outside text, is denied, not asked ([MCP Connections](mcp-connections.md#page-read)).
   - The browser: `run_browser_task` looks something up on a public site with steps ([Browser](browser.md#the-browser-task)). A Stop of the job also ends a running or waiting Browser Task. The system text of a Job Turn tells the model to take what to look for from the words of the Owner, to call the browser first, and to search the Notes only when those words point to a Note: after a read of text that can be private, the browser does not run in that job ([Browser](browser.md#the-browser-task)). It also tells the model to correct a refused goal or URL in the same step.
   - Files: `read_file_pages` and `save_job_file`.
-  - The change tool `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it).
+  - The change tools ([Changes of records](#changes-of-records)): `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it), `capture_note`, `close_open_loop`, `change_routine` with only `log`, and `triggers` with only `set_up`.
   - Two outcome tools: `keep_working` (the new notepad) and `finish_job` (the result, in the language of the Owner's words in the goal). When a step ends with text and no outcome tool, code asks the model one time, in the same step, for the outcome call, so the results of the step are not lost. A step that still ends with no outcome tool fails and is retried. A stopped step gets no such request.
-- **Not in the set** ([0108](../decisions/0108-background-job.md) section 3): a start of a job, a Forget, a connect or disconnect of a service, and the chat-only tools.
+- **Not in the set** ([0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md)): a start of a job, a Forget, a connect or disconnect of a service, a change of a Standing Instruction, and the chat-only tools.
 - **MCP calls keep their call class.** In a Job Turn, `call_mcp_tool` gives each call its own call class. An `Undoable` write runs under the Undoable rule, and other writes wait for a tap ([Calls that wait for the Owner](#calls-that-wait-for-the-owner)). A service question gets the fixed Side Session reason, not a Server Question.
 - **A Script** runs as in the chat. An Intent of a tool that is not in the Job Turn tool set is refused, and an Intent of `set_schedule` follows the same gate as a model call: it runs under the Undoable rule, or it waits for a tap past the change limit. A Script reads MCP services with `api.call` as in the chat ([Code mode](code-mode.md#script-reads)): a read that would make a job card gives `needs_owner`, and a read that the Job Turn denies gives `refused`. A run can wait until the Job Turn deadline (`jobTurnTimeLimitMillis`), which code sets when the Job Turn opens and which the model calls of the Job Turn also use.
 - **A PDF by page range.** `read_file_pages` reads at most 30 pages (`maxPdfPages`) of a PDF File, also of a PDF over the 30-page File limit. `find_files` gives the page count of each PDF. Code copies the pages into a new PDF, checks the Owner Cost Limit, and runs the File extractor. The Usage row is `file_extract` with the Event id of the Job Turn. The text of an `untrusted` File comes with the File text mark ([0106](../decisions/0106-file-intake.md) section 4), and each read writes a row of `file_text_reads`. A text over the output limit of the extractor is refused, and the model reads fewer pages. The read runs outside the transaction of the tool call, so its Usage row stays when the extraction fails or is refused, and the storage of the agent is not held while the extractor runs.
@@ -81,6 +92,15 @@ Each ticket of #768 adds here the rules that it builds.
 - **Cost check.** Before each Job Turn, code checks the Owner Cost Limit. At a reached window, the Workflow sleeps until the reset and sends nothing. Then code checks the job limits ([Job limits](#job-limits)).
 - **The pause.** Before each Job Turn, code checks the [Pause of own work](own-work.md). It holds only a job that no chat message started. The Workflow waits as for "Keep going", and the resume wakes it.
 - **Trace.** Each Job Turn writes a Trace with the task `job_turn`, the job id, and the step number, under the Event id `<job id>:<step number>`. The Trace keeps the full request, because the context is small, and the names of the offered tools with their input field names for the [Trace skeleton](conversation-and-turns.md#trace-skeleton).
+
+## Changes of records
+
+The call class, the change limit, the Receipt, the card, and the undo of each change are those of the same change in the chat.
+
+- **A Note** has the message that started the job as its source. Its Trust Level is the least trusted of that message and the job. With no such message, the tool saves nothing.
+- **An Open Loop** closes as in the chat.
+- **A Tracker entry** is always a `draft`, also after a tap on its card. No query counts it. The tool result tells the job to say so, and the Owner confirms the entry in the chat.
+- **An offered watch** is `AlwaysAsk`, so it always waits for a tap. Its stored goal is the Owner words of the job. It has no `act`. When the source rule asks for a look first, the tap on the Look card sends the Start card with no model call, as in the chat ([Triggers](triggers.md)), and the job goes on after the first tap. A proposed watch stays as long as a job card (`jobCardExpiryMillis`).
 
 ## Trust
 

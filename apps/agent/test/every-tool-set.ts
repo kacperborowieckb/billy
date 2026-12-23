@@ -1,15 +1,20 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { agentToolServices } from "../src/personal-agent/agent-tool-services.ts";
 import type { Burst } from "../src/personal-agent/burst.ts";
-import { ownerMessageTools } from "../src/personal-agent/owner-message-tools.ts";
+import type { OwnerMessageToolServices } from "../src/personal-agent/owner-message-tool-services.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { proactiveTools } from "../src/personal-agent/proactive-tools.ts";
-import { scheduledTaskTools } from "../src/personal-agent/scheduled-task-tools.ts";
+import { runFacts } from "../src/run-tools/run-facts.ts";
+import type { RunFacts } from "../src/run-tools/run-facts.ts";
+import type {
+  ToolDeclaration,
+  ToolRun,
+} from "../src/run-tools/tool-declaration.ts";
+import { toolsOfRun } from "../src/run-tools/tools-of-run.ts";
 import { fakeTurnServicesOf } from "./worker.ts";
 
 const burstOf = (forwardOrigin?: string): Burst => [
@@ -29,12 +34,63 @@ const burstOf = (forwardOrigin?: string): Burst => [
   },
 ];
 
-export const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
+export const messageTools = (
+  burst: Burst,
+  services: OwnerMessageToolServices,
+  declarations?: readonly ToolDeclaration[]
+) =>
+  toolsOfRun(
+    {
+      facts: runFacts.ownerMessage,
+      eventId: burst[0].eventId,
+      services,
+      burst: Option.some(burst),
+      answeredBurst: Option.some(burst),
+    },
+    declarations
+  );
+
+const longWork = {
+  jobWork: {
+    services: {} as never,
+    scope: {
+      jobId: "job-1",
+      eventId: "job-1:1",
+      deadlineAtMillis: 0,
+      ownerWords: "hello",
+      trustLevel: () => "owner" as const,
+      isJobRunning: Effect.succeed(true),
+    },
+  },
+  cards: {} as never,
+};
+
+export const runOf = (
+  facts: RunFacts,
+  services: OwnerMessageToolServices
+): ToolRun => {
+  const burst = facts.owner.includes("wrote a message")
+    ? Option.some(burstOf())
+    : Option.none<Burst>();
+  return {
+    ...longWork,
+    facts,
+    eventId: "event-1",
+    services,
+    burst,
+    answeredBurst: burst,
+  };
+};
+
+const { approvedCall: _runsWithNoModel, ...factsOfModelRuns } = runFacts;
+
+const ownerId = OwnerIdSchema.make("every-tool-set-owner");
+
+export const everyToolSet = async (
+  declarations?: readonly ToolDeclaration[]
+): Promise<Record<string, AgentTools>> =>
   runInDurableObject(
-    await personalAgentFor(
-      env.PERSONAL_AGENT,
-      OwnerIdSchema.make("every-tool-set-owner")
-    ),
+    await personalAgentFor(env.PERSONAL_AGENT, ownerId),
     (instance) =>
       instance.runtime.runPromise(
         Effect.gen(function* everyToolSetEffect() {
@@ -43,15 +99,18 @@ export const everyToolSet = async (): Promise<Record<string, AgentTools>> =>
             behavior: defaultBehaviorConfig,
           };
           return {
-            ownerMessage: ownerMessageTools(burstOf(), services),
-            forwardedMessage: ownerMessageTools(burstOf("Ana"), services),
-            proactive: proactiveTools("event-1", services),
-            scheduledTask: scheduledTaskTools("event-1", services),
+            ...Object.fromEntries(
+              Object.entries(factsOfModelRuns).map(([kind, facts]) => [
+                kind,
+                toolsOfRun(runOf(facts, services), declarations),
+              ])
+            ),
+            forwardedMessage: messageTools(
+              burstOf("Ana"),
+              services,
+              declarations
+            ),
           };
-        }).pipe(
-          Effect.provide(
-            fakeTurnServicesOf(OwnerIdSchema.make("every-tool-set-owner"))
-          )
-        )
+        }).pipe(Effect.provide(fakeTurnServicesOf(ownerId)))
       )
   );

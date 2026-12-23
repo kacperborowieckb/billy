@@ -10,9 +10,20 @@ const draftSource: EntrySource = {
   trustLevel: "untrusted",
 };
 
+export interface EntryWords {
+  readonly ownerWords: string | undefined;
+  readonly logsOnlyDrafts?: boolean;
+}
+
 export const entrySourceOf =
-  (call: WorkCall, questionTurnWords: string | undefined) =>
+  (
+    call: WorkCall,
+    { ownerWords: questionTurnWords, logsOnlyDrafts = false }: EntryWords
+  ) =>
   ({ fields, values }: CheckedEntry): EntrySource => {
+    if (logsOnlyDrafts) {
+      return draftSource;
+    }
     const run = savingRunOfCall(call, questionTurnWords);
     const trustLevel = trustLevelOfSavedValues(
       [{ _tag: "TrackerValues", fields, values }],

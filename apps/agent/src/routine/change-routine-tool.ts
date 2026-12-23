@@ -1,10 +1,12 @@
 import type { JSONValue } from "ai";
 import { DateTime, Effect, Option } from "effect";
+import type { Schema } from "effect";
 
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import {
   ChangeRoutineInput,
+  LogEntriesInput,
   noTimeZoneForRoutineMessage,
   resolveRoutineCall,
   routineNotChangedMessage,
@@ -33,6 +35,7 @@ import {
   routineValuesNeededOf,
 } from "./routine-deciding-values.ts";
 import { replacesEveryWrittenLabel } from "./routine-labels.ts";
+import type { EntryWords } from "./routine-owner-words.ts";
 import { listedRoutineOf, routineLabelOf } from "./routine-presentation.ts";
 import {
   changeResultOf,
@@ -64,13 +67,14 @@ const opsThatWaitForATap: ReadonlySet<RoutineOp> = new Set([
 const workOf = (
   services: RoutineToolServices,
   eventId: string,
-  ownerWords: string | undefined
+  words: EntryWords
 ) => {
   const { routines, undos } = services;
+  const { ownerWords } = words;
   const { log, correct, deleteEntry, confirm } = entryCallsOf(
     services,
     eventId,
-    ownerWords
+    words
   );
 
   const setUp = Effect.fnUntraced(function* setUp(
@@ -244,11 +248,34 @@ const workOf = (
   };
 };
 
-export const changeRoutineTool = (
+interface RoutineToolShape {
+  readonly description: string;
+  readonly inputSchema: Schema.Codec<ChangeRoutineCall, unknown>;
+}
+
+const everyOp: RoutineToolShape = {
+  description:
+    'Set up, log, and change the Owner\'s Routines from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. When an entry counts for a day that is not its local day, set the dayMeaning of the Tracker in set_up or change (null resets it), for example "the night that ends on the morning of this day" for sleep logged in the morning. coaching {level?, mute?, unmute?} sets the Coaching Level: "coach me harder" is strong, "less tips" is light, "stop coaching" is off, and active is the default; for one Routine, change its coachingLevel. "Less of this" about a suggestion is coaching mute "last"; mute and unmute also take a list of signal kinds. Code adds a Receipt line for a setup; do not repeat it.',
+  inputSchema: ChangeRoutineInput,
+};
+
+const logOnly: RoutineToolShape = {
+  description:
+    "Log entries of the Owner's Routines as drafts, from what this job found or did for the Owner. Take the Routine ids and fields from the Owner Context Block. Period is YYYY-MM-DD; with no period, code takes today. No query counts a draft, and the Owner confirms it in the chat.",
+  inputSchema: LogEntriesInput,
+};
+
+interface RoutineRun {
+  readonly eventId: string;
+  readonly words: EntryWords;
+}
+
+const routineToolOf = (
   services: RoutineToolServices,
-  eventId: string,
-  ownerWords: string | undefined
+  { eventId, words }: RoutineRun,
+  { description, inputSchema }: RoutineToolShape
 ) => {
+  const { ownerWords } = words;
   const { progress, redactor } = services;
   const resolve = resolveRoutineCall(services);
   const shownOf =
@@ -290,11 +317,26 @@ export const changeRoutineTool = (
         group: "Routines",
         hint: "Run Routines for a habit that the Owner asks help with: set up, log, correct, pause, hold, resume, and change them in the Owner's words, and set the Coaching Level.",
       },
-      description:
-        'Set up, log, and change the Owner\'s Routines from the Owner\'s own words. set_up for a habit, such as "help me read 20 minutes a day": guess a check-in time when none is given, usually 21:00, add fields only for values the Owner wants to track, and ask nothing more. log writes each entry that the words name, such as "ran 5k, read 30 min", with code numbers in the result. With no period, code takes today, or yesterday before 04:00. Use log only when exactly one Routine fits each entry and each required value is in the words; otherwise ask one question with Choices of log calls. correct and delete_entry take an entry id from the log result or routines. change makes a new version. When an entry counts for a day that is not its local day, set the dayMeaning of the Tracker in set_up or change (null resets it), for example "the night that ends on the morning of this day" for sleep logged in the morning. coaching {level?, mute?, unmute?} sets the Coaching Level: "coach me harder" is strong, "less tips" is light, "stop coaching" is off, and active is the default; for one Routine, change its coachingLevel. "Less of this" about a suggestion is coaching mute "last"; mute and unmute also take a list of signal kinds. Code adds a Receipt line for a setup; do not repeat it.',
-      inputSchema: ChangeRoutineInput,
+      description,
+      inputSchema,
       failureMessage: routineNotChangedMessage,
-      work: workOf(services, eventId, ownerWords),
+      work: workOf(services, eventId, words),
     }
   );
 };
+
+export const changeRoutineTool = (
+  services: RoutineToolServices,
+  eventId: string,
+  words: EntryWords
+) => routineToolOf(services, { eventId, words }, everyOp);
+
+export const logDraftEntriesTool = (
+  services: RoutineToolServices,
+  eventId: string
+) =>
+  routineToolOf(
+    services,
+    { eventId, words: { ownerWords: undefined, logsOnlyDrafts: true } },
+    logOnly
+  );
