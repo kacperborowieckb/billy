@@ -5,7 +5,7 @@ import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
 import type { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { instanceDeleteDueAt } from "./job-alarm.ts";
-import { everyRunnerIdOf } from "./job-runner-id.ts";
+import { everyInstanceIdOf } from "./job-runner-id.ts";
 import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
 import type { JobWorkflows } from "./job-workflows.ts";
 
@@ -24,6 +24,7 @@ export const endedJobInstancesOf = ({
     .select({
       jobId: backgroundJobs.jobId,
       runnerNumber: backgroundJobs.runnerNumber,
+      lastPartNumber: backgroundJobs.lastPartNumber,
       endedAt: backgroundJobs.endedAt,
     })
     .from(backgroundJobs)
@@ -51,9 +52,10 @@ export const endedJobInstancesOf = ({
       )
     );
     let failed = false;
-    for (const { jobId, runnerNumber } of due) {
+    for (const ended of due) {
+      const { jobId } = ended;
       const deleted = yield* workflows
-        .deleteInstances(everyRunnerIdOf(jobId, runnerNumber))
+        .deleteInstances(everyInstanceIdOf(ended))
         .pipe(
           Effect.as(true),
           Effect.catchTag("JobWorkflowFailed", (failure) =>

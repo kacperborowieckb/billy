@@ -38,7 +38,7 @@ const makeRedactor = (secrets: readonly string[]) => {
   const { redact, redactDeep } = secretScrubberOf(secrets);
   const redactMessage = (message: ModelMessage): ModelMessage =>
     Schema.decodeUnknownSync(ModelMessageSchema)(redactDeep(message));
-  return { redact, redactMessage };
+  return { secrets, redact, redactMessage };
 };
 
 export class Redactor extends Context.Service<

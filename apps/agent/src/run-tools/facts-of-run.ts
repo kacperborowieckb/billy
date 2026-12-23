@@ -36,3 +36,8 @@ export const factsOfJob = {
   trigger: runFacts.ownJob,
   goal_plan: runFacts.goalResearch,
 } as const satisfies Record<JobOrigin, RunFacts>;
+
+export const factsOfPart = (origin: JobOrigin): RunFacts => ({
+  ...runFacts.part,
+  startedBy: factsOfJob[origin].startedBy,
+});

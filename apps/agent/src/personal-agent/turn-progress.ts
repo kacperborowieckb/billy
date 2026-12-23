@@ -79,6 +79,46 @@ const messagesOfToolCall = (
   },
 ];
 
+export const forgetSettledIn =
+  (database: AgentStorage["Service"]["database"]) =>
+  (eventIds: readonly string[]) =>
+    database
+      .delete(turnProgress)
+      .where(inArray(turnProgress.eventId, [...eventIds]))
+      .pipe(
+        Effect.andThen(
+          database
+            .delete(turnContextBlocks)
+            .where(inArray(turnContextBlocks.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
+            .delete(turnReceipts)
+            .where(inArray(turnReceipts.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
+            .delete(turnOutsideChanges)
+            .where(inArray(turnOutsideChanges.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
+            .delete(turnStoredInputs)
+            .where(inArray(turnStoredInputs.eventId, [...eventIds]))
+        ),
+        Effect.andThen(
+          database
+            .delete(turnTargetLabels)
+            .where(inArray(turnTargetLabels.eventId, [...eventIds]))
+        ),
+        Effect.andThen(dropGrantedCalls(database, eventIds)),
+        Effect.andThen(
+          database
+            .delete(writeBackMarkers)
+            .where(inArray(writeBackMarkers.eventId, [...eventIds]))
+        )
+      );
+
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const { database } = yield* AgentStorage;
 
@@ -317,44 +357,6 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     return kept ?? marker;
   });
 
-  const forgetSettled = (eventIds: readonly string[]) =>
-    database
-      .delete(turnProgress)
-      .where(inArray(turnProgress.eventId, [...eventIds]))
-      .pipe(
-        Effect.andThen(
-          database
-            .delete(turnContextBlocks)
-            .where(inArray(turnContextBlocks.eventId, [...eventIds]))
-        ),
-        Effect.andThen(
-          database
-            .delete(turnReceipts)
-            .where(inArray(turnReceipts.eventId, [...eventIds]))
-        ),
-        Effect.andThen(
-          database
-            .delete(turnOutsideChanges)
-            .where(inArray(turnOutsideChanges.eventId, [...eventIds]))
-        ),
-        Effect.andThen(
-          database
-            .delete(turnStoredInputs)
-            .where(inArray(turnStoredInputs.eventId, [...eventIds]))
-        ),
-        Effect.andThen(
-          database
-            .delete(turnTargetLabels)
-            .where(inArray(turnTargetLabels.eventId, [...eventIds]))
-        ),
-        Effect.andThen(dropGrantedCalls(database, eventIds)),
-        Effect.andThen(
-          database
-            .delete(writeBackMarkers)
-            .where(inArray(writeBackMarkers.eventId, [...eventIds]))
-        )
-      );
-
   return {
     completedFor,
     ...turnContextRecordsIn(database),
@@ -368,7 +370,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     keepTargetLabel,
     targetLabelsFor,
     ...grantedCallsIn(database),
-    forgetSettled,
+    forgetSettled: forgetSettledIn(database),
     markModelStep,
     usedStepCount,
     recordingToolCall,

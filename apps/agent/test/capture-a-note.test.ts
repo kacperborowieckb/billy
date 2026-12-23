@@ -367,7 +367,11 @@ describe("Capture a Note", () => {
               toolCallId: "call-1",
               toolName: captureNoteToolName,
               input: { text: "buy jam" },
-              redactor: { redact: (text) => text, redactMessage: (m) => m },
+              redactor: {
+                secrets: [],
+                redact: (text) => text,
+                redactMessage: (m) => m,
+              },
             },
             Effect.succeed({ noteId: "n1" })
           );
@@ -427,7 +431,11 @@ describe("Capture a Note", () => {
                 toolCallId: `call-${index}`,
                 toolName: captureNoteToolName,
                 input: { text: `note ${index}` },
-                redactor: { redact: (text) => text, redactMessage: (m) => m },
+                redactor: {
+                  secrets: [],
+                  redact: (text) => text,
+                  redactMessage: (m) => m,
+                },
               },
               Effect.succeed({ noteId: `n${index}` })
             );
@@ -509,7 +517,11 @@ describe("Capture a Note", () => {
                 toolCallId: `call-${index}`,
                 toolName: captureNoteToolName,
                 input: { text: `note ${index}` },
-                redactor: { redact: (text) => text, redactMessage: (m) => m },
+                redactor: {
+                  secrets: [],
+                  redact: (text) => text,
+                  redactMessage: (m) => m,
+                },
               },
               Effect.succeed({ noteId: `n${index}` })
             );

@@ -338,15 +338,19 @@ const makePendingApprovals = Effect.gen(function* makePendingApprovalsEffect() {
 
   const withdrawOpenOfTurns = (
     eventId: string,
-    turnEventIds: readonly string[]
+    turnEventIds: readonly string[],
+    toolName?: string
   ) =>
     turnEventIds.length === 0
       ? Effect.succeed<readonly string[]>([])
       : database.transaction(() =>
           Effect.gen(function* withdrawOpenOfTurnsEffect() {
-            const ofTurns = inArray(pendingApprovals.turnEventId, [
-              ...turnEventIds,
-            ]);
+            const ofTurns = and(
+              inArray(pendingApprovals.turnEventId, [...turnEventIds]),
+              toolName === undefined
+                ? undefined
+                : eq(pendingApprovals.toolName, toolName)
+            );
             yield* database
               .delete(pendingApprovals)
               .where(and(ofTurns, eq(pendingApprovals.state, "draft")));

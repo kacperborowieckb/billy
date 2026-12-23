@@ -10,7 +10,13 @@ import { instantOfLocalDueTime } from "../time/local-due-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
-import { callsOfJob, expiredCallsText } from "./job-call-outcomes.ts";
+import {
+  callsOfJob,
+  callsOfJobStep,
+  expiredCallsText,
+} from "./job-call-outcomes.ts";
+import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
+import { waitsAfterStep } from "./job-owner-wait.ts";
 import type { JobTurnEnd } from "./job-turn-target.ts";
 import {
   FinishJobInput,
@@ -105,14 +111,48 @@ const newWaitOf = Effect.fnUntraced(function* newWaitOf(
 export const jobCardsText =
   "Before I go on with the work that you asked for, these changes wait for your tap:";
 
+export const jobPartCardsText =
+  'To go on with the work that you asked for, I want to search the web with details that can be private. A line "Search the web" shows exactly the text that goes out, and only after your tap:';
+
+const cardsTextOf = Effect.fnUntraced(function* cardsTextOf({
+  job,
+  stepNumber,
+}: JobTurnCommit) {
+  const calls = yield* callsOfJobStep(job.jobId, stepNumber);
+  return calls.some(({ startsPart }) => startsPart)
+    ? jobPartCardsText
+    : jobCardsText;
+});
+
+const draftsAtTheEnd = Effect.fnUntraced(function* draftsAtTheEnd({
+  job,
+  stepNumber,
+  eventId,
+  drafts,
+}: JobTurnCommit) {
+  yield* withdrawPartCardsOf(eventId, {
+    jobId: job.jobId,
+    stepsDone: stepNumber - 1,
+  });
+  const kept = new Set(
+    (yield* (yield* PendingApprovals).forTurn(eventId)).map(
+      ({ pendingApprovalId }) => pendingApprovalId
+    )
+  );
+  return drafts.filter(({ pendingApprovalId }) => kept.has(pendingApprovalId));
+});
+
 const joinedDraftsOf = Effect.fnUntraced(function* joinedDraftsOf(
-  turn: JobTurnCommit
+  turn: JobTurnCommit,
+  ending: JobTurnEnding
 ) {
   const pendingApprovals = yield* PendingApprovals;
-  yield* markDraftsFromFileText(turn.trust, turn.drafts);
-  return turn.drafts.length > 1
-    ? yield* pendingApprovals.joinDrafts(turn.eventId, turn.drafts)
-    : turn.drafts;
+  const drafts =
+    ending._tag === "Finish" ? yield* draftsAtTheEnd(turn) : turn.drafts;
+  yield* markDraftsFromFileText(turn.trust, drafts);
+  return drafts.length > 1
+    ? yield* pendingApprovals.joinDrafts(turn.eventId, drafts)
+    : drafts;
 });
 
 const resultTextOf = Effect.fnUntraced(function* resultTextOf(
@@ -141,7 +181,7 @@ export const committedEnd = Effect.fnUntraced(function* committedEnd(
   if (ending._tag === "Wait" && Option.isNone(wait)) {
     return { _tag: "Failed", reason: noTimeZoneRefusal } satisfies JobTurnEnd;
   }
-  const hasCards = (yield* joinedDraftsOf(turn)).length > 0;
+  const hasCards = (yield* joinedDraftsOf(turn, ending)).length > 0;
   const cards = hasCards ? { approvalsEventId: turn.eventId } : {};
   const committed =
     ending._tag === "Finish"
@@ -153,7 +193,7 @@ export const committedEnd = Effect.fnUntraced(function* committedEnd(
       : yield* jobs.recordContinued(jobId, turn.stepNumber, {
           notepad: ending.notepad,
           cards: hasCards
-            ? { kind: "cards", text: jobCardsText, ...cards }
+            ? { kind: "cards", text: yield* cardsTextOf(turn), ...cards }
             : undefined,
           wait: Option.getOrUndefined(wait),
         });
@@ -165,7 +205,9 @@ export const committedEnd = Effect.fnUntraced(function* committedEnd(
   }
   if (committed && ending._tag === "Continue") {
     return {
-      _tag: hasCards ? "WaitsForOwner" : "Continued",
+      _tag: (yield* waitsAfterStep(jobId, turn.stepNumber))
+        ? "WaitsForOwner"
+        : "Continued",
     } satisfies JobTurnEnd;
   }
   if (committed) {

@@ -6,9 +6,12 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 import { valueIn } from "../check-values.ts";
+import type { PartResult } from "../job-part/part-result.ts";
+import { partStatuses } from "../job-part/part-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 import {
@@ -70,6 +73,7 @@ export const backgroundJobs = sqliteTable(
     wait: text("wait", { mode: "json" }).$type<JobWait>(),
     runnerNumber: integer("runner_number").notNull().default(0),
     runnerDueAt: text("runner_due_at"),
+    lastPartNumber: integer("last_part_number").notNull().default(0),
     startedAt: text("started_at").notNull(),
     endedAt: text("ended_at"),
     instanceDeletedAt: text("instance_deleted_at"),
@@ -128,4 +132,31 @@ export const backgroundJobSteering = sqliteTable(
     receivedAt: text("received_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.jobId, table.eventId] })]
+);
+
+export const backgroundJobParts = sqliteTable(
+  "background_job_parts",
+  {
+    jobId: text("job_id").notNull(),
+    partNumber: integer("part_number").notNull(),
+    startedInStep: integer("started_in_step").notNull(),
+    toolCallId: text("tool_call_id").notNull(),
+    brief: text("brief").notNull(),
+    status: text("status", { enum: partStatuses }).notNull(),
+    result: text("result", { mode: "json" }).$type<PartResult>(),
+    reportedInStep: integer("reported_in_step"),
+    runnerDueAt: text("runner_due_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.jobId, table.partNumber] }),
+    uniqueIndex("background_job_parts_call").on(
+      table.jobId,
+      table.startedInStep,
+      table.toolCallId
+    ),
+    check(
+      "background_job_parts_status_check",
+      valueIn(table.status, partStatuses)
+    ),
+  ]
 );

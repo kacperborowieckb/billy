@@ -441,6 +441,7 @@ describe("One outcome for each Event: silence", () => {
             toolName: fakeTool.name,
             input: { word: "milk" },
             redactor: {
+              secrets: [],
               redact: (text) => text,
               redactMessage: (message) => message,
             },

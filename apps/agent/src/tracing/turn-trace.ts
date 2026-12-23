@@ -128,6 +128,7 @@ const JobTurnTraceBodySchema = Schema.Struct({
   jobStart: Schema.optionalKey(Schema.Literals(jobOrigins)),
   parent: Schema.optionalKey(JobParentSchema),
   stepNumber: Schema.Number,
+  part: Schema.optionalKey(Schema.Number),
   offeredTools: Schema.optionalKey(OfferedToolsSchema),
   ...modelTraceFields,
 });

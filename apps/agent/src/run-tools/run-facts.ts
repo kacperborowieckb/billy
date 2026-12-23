@@ -2,7 +2,7 @@ export type RunStarter = "owner" | "billy";
 
 export type OwnerPresence = "in the chat" | "wrote a message" | "tapped a card";
 
-export type StepLoop = "Background Job" | "Goal Job";
+export type StepLoop = "Background Job" | "Goal Job" | "Part";
 
 export const readAreas = [
   "Notes",
@@ -182,6 +182,14 @@ export const runFacts = {
   quietLookWithoutWeb: lookWithoutWeb,
   job,
   ownJob: { ...job, startedBy: "billy", hasWorkLog: true },
+  part: {
+    ...alone,
+    startedBy: "owner",
+    reads: ["web pages"],
+    changes: [],
+    hasMinutes: true,
+    steps: "Part",
+  },
   goalResearch: { ...goalDraft, reads: ["web pages"] },
   goalDraft,
   reminder: withNoTools("owner"),

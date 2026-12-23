@@ -5,6 +5,7 @@ import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { earliestOf } from "../schedule/outcome-alarm-queries.ts";
 import {
   backgroundJobMessages,
+  backgroundJobParts,
   backgroundJobs,
 } from "./background-job-schema.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
@@ -56,8 +57,17 @@ export const backgroundJobAlarmAt = Effect.fnUntraced(
           isNull(backgroundJobs.instanceDeletedAt)
         )
       );
+    const partsToStart = yield* database
+      .select({ runnerDueAt: backgroundJobParts.runnerDueAt })
+      .from(backgroundJobParts)
+      .where(isNotNull(backgroundJobParts.runnerDueAt));
     return earliestOf([
       ...(yield* jobWaitAlarmsAt(database)),
+      ...partsToStart.map(({ runnerDueAt }) =>
+        Option.fromNullishOr(runnerDueAt).pipe(
+          Option.flatMap((dueAt) => DateTime.make(dueAt))
+        )
+      ),
       ...waiting.map(({ sendAt }) => DateTime.make(sendAt)),
       ...undeleted.map(({ endedAt }) =>
         Option.fromNullishOr(endedAt).pipe(

@@ -1,6 +1,7 @@
 import type { ModelMessage, ToolResultPart } from "ai";
 import { Effect } from "effect";
 
+import { startPartToolName } from "../job-part/part-values.ts";
 import { toolNotInTurnReason } from "../model-gateway/call-runner.ts";
 import type { CallOutcome, NestedCalls } from "../model-gateway/call-runner.ts";
 import type { ToolFailed } from "../model-gateway/tool-failed.ts";
@@ -15,6 +16,8 @@ import type { Intent } from "./script-runner.ts";
 
 export const scriptIntentRefusal =
   "A Script cannot ask for run_script, so code did not run it";
+
+export const scriptStartsPartRefusal = `A Script cannot start a search, because the text can hold what the Script read. Code did not run it. Call ${startPartToolName} yourself.`;
 
 export const noCallRunnerRefusal =
   "This Script run cannot run Intents, so code did not run it";
@@ -129,6 +132,9 @@ const refusedBeforeTheRunner = (
 ) => {
   if (tool === runScriptToolName) {
     return scriptIntentRefusal;
+  }
+  if (tool === startPartToolName) {
+    return scriptStartsPartRefusal;
   }
   if (nestedCalls === undefined) {
     return noCallRunnerRefusal;
