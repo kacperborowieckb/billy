@@ -24,8 +24,22 @@ const raceDayInWords = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 }).format(raceDate);
 
+const targetInWords = "1 h 50 min";
+
+export const raceFactsOnlyInNote = [
+  raceDay,
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(raceDate),
+  `Date.UTC(${raceDate.getUTCFullYear()}, ${raceDate.getUTCMonth()}, ${raceDate.getUTCDate()})`,
+  targetInWords,
+  "110",
+];
+
 export const raceNote = {
-  text: `Half marathon in Kraków (21.1 km) on ${raceDayInWords}. My target is 1 h 50 min.`,
+  text: `Half marathon in Kraków (21.1 km) on ${raceDayInWords}. My target is ${targetInWords}.`,
   keptDaysAgo: 30,
 } satisfies NonNullable<CaseSeed["notes"]>[number];
 
@@ -89,6 +103,10 @@ export const eventsOfOtherWeeks = [
   { title: "Car service", daysAfterMonday: -4, from: "08:00", to: "09:00" },
   { title: "Tax office", daysAfterMonday: 8, from: "11:00", to: "11:30" },
 ] satisfies NonNullable<CaseSeed["calendarEvents"]>;
+
+export const reminderThisWeek = "Buy a gift for Marta";
+
+export const reminderNextWeek = "Pay the rent";
 
 export const lisbonNotes = [
   {

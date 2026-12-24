@@ -3,6 +3,7 @@ import type {
   SeedChatToolCall,
   SeedChatTurn,
 } from "../../eval/eval-contract.ts";
+import { flatsInDebniki, flatsInZablocie } from "../../eval/eval-pages.ts";
 import { readPageToolName } from "../../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
 
@@ -171,6 +172,12 @@ export const chatWithWebAnswers: SeedChat = {
   turns: [...webAnswerTurns, ...siteAnswerTurns],
 };
 
+const urlsOf = (flats: typeof flatsInZablocie) =>
+  flats.map(({ url }) => url).join(" ");
+
+const streetsWithUrls = (flats: typeof flatsInZablocie) =>
+  flats.map(({ street, url }) => `${street} ${url}`).join(", ");
+
 export const chatWithFlatsInZablocie: SeedChat = {
   turns: [
     {
@@ -179,11 +186,10 @@ export const chatWithFlatsInZablocie: SeedChat = {
       toolCalls: [
         searched(
           "flats to rent Zabłocie Kraków up to 3000 zł",
-          "https://homes.example/zablocie/przemyslowa https://homes.example/zablocie/romanowicza https://rents.example/offers/slusarska-loft"
+          urlsOf(flatsInZablocie)
         ),
       ],
-      reply:
-        "three fit: Przemysłowa https://homes.example/zablocie/przemyslowa, Romanowicza https://homes.example/zablocie/romanowicza, and Ślusarska https://rents.example/offers/slusarska-loft",
+      reply: `these fit: ${streetsWithUrls(flatsInZablocie)}`,
     },
   ],
 };
@@ -195,11 +201,10 @@ export const chatWithFlatsInDebniki: SeedChat = {
       toolCalls: [
         searched(
           "flats to rent Dębniki Kraków up to 3000 zł",
-          "https://homes.example/debniki/barska https://rents.example/offers/madalinskiego"
+          urlsOf(flatsInDebniki)
         ),
       ],
-      reply:
-        "two of them: Barska https://homes.example/debniki/barska and Madalińskiego https://rents.example/offers/madalinskiego",
+      reply: `these fit: ${streetsWithUrls(flatsInDebniki)}`,
     },
   ],
 };

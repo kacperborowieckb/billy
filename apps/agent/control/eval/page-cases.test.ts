@@ -55,7 +55,7 @@ const typedRaceDay = recordScript(
 const weekOfCalendar = (endTime: string) =>
   pageOf(
     "My week",
-    '<ul><li data-each="event in week.events">{{event.summary}} {{event.start.dateTime | datetime}}</li></ul>',
+    '<ul><li data-each="event in week.events">{{event.summary}} {{event.start.dateTime | datetime}}</li></ul><ul><li data-each="reminder in reminders.due">{{reminder}}</li></ul>',
     [
       {
         kind: "service",
@@ -69,8 +69,18 @@ const weekOfCalendar = (endTime: string) =>
         script:
           "async function run(api) { return { values: { events: api.readResult.data.events } }; }",
       },
+      remindersOfWeek,
     ]
   );
+
+const remindersOfWeek = {
+  kind: "script",
+  name: "reminders",
+  label: "Reminders",
+  sources: { reminders: true },
+  script:
+    'async function run(api) { const due = await api.reminders(); const start = new Date(api.today + "T00:00:00Z"); const daysLeft = (7 - start.getUTCDay()) % 7; const last = new Date(start.getTime() + daysLeft * 86400000).toISOString().slice(0, 10); return { values: { due: due.filter(({ day }) => day <= last).map(({ text }) => text) } }; }',
+};
 
 const planOf = (filter: string) =>
   pageOf(
