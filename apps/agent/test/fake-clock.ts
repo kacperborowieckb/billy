@@ -3,6 +3,7 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
+import { DateTime } from "effect";
 import { beforeEach, expect, vi } from "vitest";
 
 import { isSilencedPersonalAgent } from "./built-durable-objects.ts";
@@ -89,8 +90,20 @@ const ringDueAlarmsUntil = async (stop: AbortSignal): Promise<void> => {
   await ringDueAlarmsUntil(stop);
 };
 
+const setClockToTomorrowMorning = () => {
+  const tomorrow = DateTime.add(DateTime.nowUnsafe(), { days: 1 });
+  const tomorrowMorning = DateTime.setPartsUtc(tomorrow, {
+    hour: 10,
+    minute: 0,
+    second: 0,
+    millisecond: 0,
+  });
+  vi.setSystemTime(DateTime.toEpochMillis(tomorrowMorning));
+};
+
 export const useFakeClock = () => {
   beforeEach(() => {
+    setClockToTomorrowMorning();
     installFakeTimers();
     const stop = new AbortController();
     const ringing = ringDueAlarmsUntil(stop.signal);

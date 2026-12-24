@@ -1,6 +1,7 @@
 import {
   abortAllDurableObjects,
   env,
+  runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
@@ -674,6 +675,7 @@ describe("a Scheduled Task after a reset of the Durable Object", () => {
     await abortAllDurableObjects();
     release();
     await fireTheAlarm(ownerId);
+    await runDurableObjectAlarm(await agentOf(ownerId));
 
     await vi.waitFor(() => expect(fakeTelegram.sent).toHaveLength(2));
     expect(sentTexts()[1]).toBe("Your tasks are done");
