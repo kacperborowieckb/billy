@@ -1,3 +1,4 @@
+import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { maxPdfPages } from "../src/file/file-limits.ts";
@@ -15,6 +16,8 @@ import {
   withoutBurstLabel,
 } from "./fake-completion.ts";
 import { fakePartJobMessage } from "./fake-job-part.ts";
+
+const fakeRunningJobsRequest = "running jobs";
 
 export const fakeJobPrefix = "job: ";
 
@@ -86,6 +89,11 @@ const fakeJobStopMessage = (toolResult: string | undefined) =>
           ? "I stopped that work."
           : `I stopped nothing: ${toolResult}`,
       };
+
+const fakeRunningJobsMessage = (toolResult: string | undefined) =>
+  toolResult === undefined
+    ? callOf(0, listBackgroundJobsToolName, {})
+    : { role: "assistant", content: `Running jobs: ${toolResult}` };
 
 const textOfContent = (content: unknown) =>
   typeof content === "string" ? content : "";
@@ -286,11 +294,14 @@ export const fakeBackgroundJobMessage = (messages: Messages) => {
   if (jobContextOf(messages) !== undefined) {
     return fakeJobTurnMessage(messages);
   }
-  const ownerText = withoutBurstLabel(lastOwnerText(messages));
-  if (ownerText === fakeJobStopRequest) {
+  const request = withoutBurstLabel(lastOwnerText(messages));
+  if (request === fakeJobStopRequest) {
     return fakeJobStopMessage(toolResultOf(messages));
   }
-  return ownerText.startsWith(fakeJobPrefix)
+  if (request === fakeRunningJobsRequest) {
+    return fakeRunningJobsMessage(toolResultOf(messages));
+  }
+  return request.startsWith(fakeJobPrefix)
     ? fakeJobStartMessage(toolResultOf(messages))
     : undefined;
 };
