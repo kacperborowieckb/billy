@@ -81,9 +81,12 @@ const queryThatStaysCurrent = Effect.fnUntraced(function* queryThatStaysCurrent(
   source: FrozenQuery
 ) {
   const { to, ...openEndedQuery } = source.query;
-  return to === (yield* routineTodayOf(ownerTimeZone))
-    ? { ...source, query: openEndedQuery }
-    : source;
+  const { from, compareTo } = openEndedQuery;
+  const runsUntilNow =
+    to === (yield* routineTodayOf(ownerTimeZone)) &&
+    from !== to &&
+    compareTo === undefined;
+  return runsUntilNow ? { ...source, query: openEndedQuery } : source;
 });
 
 export const frozenLiveSourceOf = (

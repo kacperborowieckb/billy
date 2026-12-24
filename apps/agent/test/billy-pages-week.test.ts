@@ -211,15 +211,15 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
   beforeEach(resetFakes);
   useFakeClock();
 
-  it("counts the logs of later days at a later open, and keeps an end in the past", async () => {
+  it("counts the logs of later days at a later open, and keeps the end of one day or of the past", async () => {
     vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
     const { userId, runId } = await advanceWhile(ownerWithRuns(1_172_101));
     await advanceWhile(logRun(userId, runId, "8 km"));
     const source = distanceSource(runId);
-    const endingOn = (name: string, to: string) => ({
+    const endingOn = (name: string, to: string, from = "2027-03-01") => ({
       ...source,
       name,
-      query: { ...source.query, from: "2027-03-01", to },
+      query: { ...source.query, from, to },
     });
     const pageId = await advanceWhile(
       makePageCard(
@@ -227,6 +227,7 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
         pageInput([
           endingOn("runs", "2027-03-24"),
           endingOn("before", "2027-03-23"),
+          endingOn("day", "2027-03-24", "2027-03-24"),
         ])
       )
     );
@@ -238,5 +239,6 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
     expect(last["runs"]).toMatchObject({ data: { result: { value: 8 } } });
     expect(current["runs"]).toMatchObject({ data: { result: { value: 13 } } });
     expect(current["before"]).toMatchObject({ data: { to: "2027-03-23" } });
+    expect(current["day"]).toMatchObject({ data: { result: { value: 8 } } });
   });
 });

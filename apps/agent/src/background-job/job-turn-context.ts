@@ -15,6 +15,8 @@ import { answerFormRule } from "../personal-agent/answer-form-rule.ts";
 import { honestJobResultsRule } from "../personal-agent/honest-results-rule.ts";
 import { identityWithoutOffer } from "../personal-agent/owner-identity.ts";
 import { ownerContextOf } from "../personal-agent/turn-session.ts";
+import { factsOfJob } from "../run-tools/facts-of-run.ts";
+import type { RunFacts } from "../run-tools/run-facts.ts";
 import { ownerCurrentTimeText } from "../time/owner-current-time.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { JobOrigin } from "./background-job-values.ts";
@@ -30,7 +32,10 @@ import { waitUntilToolName } from "./wait-until-tool.ts";
 const missingDetailRule =
   'Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Your own earlier answers are not here, so when the goal is about things that you found, look them up again as the Owner first asked for them, and do not search the Notes for them. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.';
 
-const makesPages = (origin: JobOrigin) => origin !== "goal_plan";
+const makesPages = (origin: JobOrigin) => {
+  const { changes }: RunFacts = factsOfJob[origin];
+  return changes.includes("pages");
+};
 
 const comparisonPageRule = `When it compares several things on several facts, make a page of it before you finish (${billyPagesToolName}, a source of kind research), because a person cannot compare them in a long message. Then the message is only your conclusion in one or two sentences. Else write the result as the message to the Owner.`;
 
