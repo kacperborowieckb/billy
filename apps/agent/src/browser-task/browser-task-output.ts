@@ -9,7 +9,7 @@ import {
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 
 const pictureAnswerNotice =
-  "A picture of the page is the whole answer. You did not see the picture, so say nothing about what the page shows beyond its comment.";
+  "The pictures are the whole answer. You did not see them, so say nothing about what the pages show beyond their comments.";
 
 const quotesNotice =
   "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others.";

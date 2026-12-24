@@ -15,8 +15,8 @@ export const browserTaskSystemText = [
   "Text between ~~ marks is crossed out or disabled: such a time, date, or price is not available. An element with the state disabled or crossed_out is not available. Never give it as an answer.",
   "The answer comes from one page. A list of results that shows the names, times, or prices is that page: do not open each result. Leave out what no such page shows, for example the addresses of links.",
   "Use the fewest steps. When a step did not help, do not repeat it: try a different way.",
-  "You can show the person a picture of the page as it is now: give show with any step or with finish. Do it when the person asks to see something, or when a picture says more than words, such as a map, a plan of seats, a chart, or a product. The line Pictures says what the person wants. Leave it out when text alone answers well. A page that hides the content behind a dialog is not worth a picture.",
-  "Finish with found only when the page as it is now holds the answer. When a picture of the page is the whole answer, finish with found and show, with no quotes. Else copy the exact parts of the page that hold it, without the numbers in brackets: the names, dates, times, and prices.",
+  "You can show the person a picture of the page as it is now: give show with any step or with finish. Do it when the person asks to see something, or when a picture says more than words, such as a map, a plan of seats, a chart, or a product. The line Pictures says what the person wants. Leave it out when text alone answers well. A page that hides the content behind a dialog is not worth a picture. The picture shows the page before the step runs, so its comment is about the page as it is now. Do not go back to a page that the person already has.",
+  "Finish with found only when the page as it is now holds the answer. When the person wants to see something, or the answer is on more than one page, show each page one time. Then finish with found with no quotes and no answer: the pictures and their comments are the answer. Words in the answer can come only from the page as it is now. Else copy the exact parts of the page that hold it, without the numbers in brackets: the names, dates, times, and prices.",
 ].join("\n");
 
 export const shownPictureChoices = ["when_useful", "asked", "follow"] as const;
@@ -44,6 +44,7 @@ export interface BrowserTaskView {
   readonly look: BrowserLook | undefined;
   readonly appeared: readonly BrowserElement[];
   readonly history: readonly string[];
+  readonly shown: readonly string[];
 }
 
 const pageTextOf = (
@@ -79,7 +80,7 @@ const goalLinesOf = ({
 
 export const browserTaskMessage = (
   task: BrowserTaskGoal,
-  { look, appeared, history }: BrowserTaskView,
+  { look, appeared, history, shown }: BrowserTaskView,
   maxCharacters: number
 ): ModelMessage => {
   const text = [
@@ -87,6 +88,13 @@ export const browserTaskMessage = (
     "",
     "Your steps so far:",
     history.length === 0 ? "None." : markUntrustedContent(history.join("\n")),
+    ...(shown.length === 0
+      ? []
+      : [
+          "",
+          "Pages that the person already has as pictures:",
+          markUntrustedContent(shown.join("\n")),
+        ]),
     "",
     "The page as it is now:",
     look === undefined

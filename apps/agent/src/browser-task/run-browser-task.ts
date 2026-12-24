@@ -3,7 +3,7 @@ import { Clock, Effect, Option } from "effect";
 import type { BrowserEngine } from "../browser/browser-engine.ts";
 import { BrowserFailed } from "../browser/browser-failed.ts";
 import type { BrowserFailureReason } from "../browser/browser-failed.ts";
-import type { BrowserLook, PagePicture } from "../browser/browser-look.ts";
+import type { BrowserLook } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
 import { isOnExcludedSite } from "../browser/excluded-sites.ts";
 import { isWebAddress } from "../page-read/page-url.ts";
@@ -33,8 +33,10 @@ import type { LookOnlySession } from "./look-only-session.ts";
 import { blockReasonOf, lookPastBlock } from "./look-past-block.ts";
 import { openRuleOf } from "./open-rule.ts";
 import type { OpenRule } from "./open-rule.ts";
-import { asksForHumanProof, pageProblemOf } from "./page-problem.ts";
+import { clicksHumanProof, pageProblemOf } from "./page-problem.ts";
 import { appearedOn } from "./page-view.ts";
+import { shownPagesOf } from "./shown-pages.ts";
+import type { ShownPages, ShowPage } from "./shown-pages.ts";
 import { doingTextOf, readingText, stepTextOf } from "./step-text.ts";
 
 export interface BrowserTaskLimits {
@@ -43,17 +45,13 @@ export interface BrowserTaskLimits {
   readonly latePageWaitMillis: number;
 }
 
-export interface ShownPage extends PagePicture {
-  readonly comment: string;
-}
-
 export interface BrowserTaskRequest {
   readonly task: BrowserTaskGoal;
   readonly knownUrls: readonly string[];
   readonly limits: BrowserTaskLimits;
   readonly engine: BrowserEngine["Service"];
   readonly control: BrowserTaskControl;
-  readonly showPage: (page: ShownPage) => Effect.Effect<void>;
+  readonly showPage: ShowPage;
   readonly nextMove: NextMove<BrowserTaskView, BrowserTaskFailureReason>;
 }
 
@@ -64,7 +62,7 @@ interface TaskState {
   readonly latePageWaitMillis: number;
   readonly history: string[];
   readonly steps: BrowserStepKind[];
-  readonly showPage: BrowserTaskRequest["showPage"] | undefined;
+  readonly shown: ShownPages;
   doing: string;
   session: LookOnlySession;
   moveCount: number;
@@ -128,12 +126,6 @@ const endOfBlockIn = Effect.fnUntraced(function* endOfBlockIn(
   const reason = blockReasonOf(look);
   return reason === undefined ? undefined : blockedEnd(reason, pageOf(look));
 });
-
-const clicksHumanProof = (step: BrowserStep, look: BrowserLook | undefined) =>
-  step._tag === "Click" &&
-  look?.elements.some(
-    ({ number, name }) => number === step.element && asksForHumanProof(name)
-  ) === true;
 
 const runStep = Effect.fnUntraced(function* runStep(
   state: TaskState,
@@ -200,6 +192,9 @@ const problemOfUnfinished = (
   return pageProblemOf(look) === "page_error" ? "page_error" : undefined;
 };
 
+const alreadyShownNote =
+  "show - not needed: the person already has a picture of this page as it is now.";
+
 const finish = Effect.fnUntraced(function* finish(
   state: TaskState,
   task: BrowserTaskGoal,
@@ -216,9 +211,7 @@ const finish = Effect.fnUntraced(function* finish(
   }
   const page = {
     ...pageOf(look),
-    ...(show === undefined || state.showPage === undefined
-      ? {}
-      : { comment: show }),
+    ...(show !== undefined && state.shown.takes(look) ? { comment: show } : {}),
   };
   if (result !== "found") {
     const problem = problemOfUnfinished(state, look);
@@ -231,11 +224,12 @@ const finish = Effect.fnUntraced(function* finish(
   }
   const found = {
     quotes: quotesWithoutMarks(look, quotes),
-    ...(answer === undefined ? {} : { answer }),
+    ...(answer === undefined || quotes.length === 0 ? {} : { answer }),
   };
   const refusal = refusalOfFound(task, look, {
     ...found,
-    ...(show === undefined ? {} : { show }),
+    hasPicture:
+      (show !== undefined && state.shown.isOn) || state.shown.lines.length > 0,
   });
   if (refusal === undefined) {
     return { outcome: "found", page, ...found };
@@ -245,15 +239,17 @@ const finish = Effect.fnUntraced(function* finish(
 });
 
 const showPageNow = Effect.fnUntraced(function* showPageNow(
-  state: TaskState,
+  { shown, look, session, history }: TaskState,
   comment: string
 ) {
-  if (state.showPage === undefined || state.look === undefined) {
+  if (look === undefined || !shown.isOn) {
     return;
   }
-  const picture = yield* state.session.picture;
-  yield* state.showPage({ ...picture, comment });
-  state.history.push(`you showed this page: ${comment}`);
+  if (!shown.takes(look)) {
+    history.push(alreadyShownNote);
+    return;
+  }
+  yield* shown.show(look, { ...(yield* session.picture), comment });
 });
 
 const runNotedStep = Effect.fnUntraced(function* runNotedStep(
@@ -312,6 +308,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       look: state.look,
       appeared: state.appeared,
       history: state.history,
+      shown: state.shown.lines,
     }).pipe(Effect.result);
     if (move._tag === "Failure") {
       return failedEnd(move.failure, state);
@@ -381,7 +378,9 @@ export const runBrowserTask = (
       latePageWaitMillis: limits.latePageWaitMillis,
       history: [],
       steps: [],
-      showPage: task.pictures === "none" ? undefined : request.showPage,
+      shown: shownPagesOf(
+        task.pictures === "none" ? undefined : request.showPage
+      ),
       doing: readingText,
       session: {
         look: () => noBrowser,

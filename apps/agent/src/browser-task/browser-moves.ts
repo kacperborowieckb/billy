@@ -37,14 +37,14 @@ const FinishInput = Schema.Struct({
   quotes: Schema.Array(Schema.String).pipe(
     Schema.annotate({
       description:
-        "For found: the parts of the page that hold the answer, copied exactly from the page as it is now, each one short. Leave the list empty only when a picture of the page is the whole answer. Give parts that stand apart on the page as separate quotes, such as a day and a time in a calendar. Otherwise an empty list.",
+        "For found: the parts of the page that hold the answer, copied exactly from the page as it is now, each one short. Leave the list empty only when the pictures are the whole answer. Give parts that stand apart on the page as separate quotes, such as a day and a time in a calendar. Otherwise an empty list.",
     })
   ),
   answer: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
         description:
-          "For found: the answer in short sentences that say which quotes belong together, such as which time is on which day at which doctor. Take each number from the quotes, exactly as they show it. Leave it out when a picture of the page is the whole answer.",
+          "For found: the answer in short sentences that say which quotes belong together, such as which time is on which day at which doctor. Take each number from the quotes, exactly as they show it. Leave it out when the pictures are the whole answer.",
       })
     )
   ),

@@ -9,18 +9,16 @@ type FoundAnswer = Pick<
   "quotes" | "answer"
 >;
 
-export const refusalOfFound = (
-  { goal, currentTime, pictures }: BrowserTaskGoal,
+const picturesAnswerHint =
+  "The person has the pictures that you showed. When the answer is on more than one page, those pictures are the answer: finish with found, with no quotes and no answer.";
+
+const wrongWordsOf = (
+  { goal, currentTime }: BrowserTaskGoal,
   look: BrowserLook,
-  { quotes, answer = "", show }: FoundAnswer & { readonly show?: string }
+  { quotes, answer = "" }: FoundAnswer
 ) => {
   if (quotes.length === 0) {
-    if (pictures === "none") {
-      return "found needs exact quotes from the page.";
-    }
-    return show !== undefined && answer.trim() === ""
-      ? undefined
-      : "found needs exact quotes from the page. Only when a picture of the page is the whole answer, give show, no quotes, and no answer.";
+    return "found needs exact quotes from the page.";
   }
   const notUsable = quotesNotUsableIn(look, quotes);
   if (notUsable.length > 0) {
@@ -34,6 +32,20 @@ export const refusalOfFound = (
   return unknownNumbers.length === 0
     ? undefined
     : `these numbers of the answer are not in the page as it is now, or they are crossed out or disabled: ${unknownNumbers.join(", ")}`;
+};
+
+export const refusalOfFound = (
+  task: BrowserTaskGoal,
+  look: BrowserLook,
+  { hasPicture, ...found }: FoundAnswer & { readonly hasPicture: boolean }
+) => {
+  if (hasPicture && found.quotes.length === 0) {
+    return;
+  }
+  const refusal = wrongWordsOf(task, look, found);
+  return refusal !== undefined && hasPicture
+    ? `${refusal} ${picturesAnswerHint}`
+    : refusal;
 };
 
 export const quotesWithoutMarks = (

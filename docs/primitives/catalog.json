@@ -1085,7 +1085,7 @@
         "open-rule permits, after the first page, only the known URLs and the pages that the task saw. found-answer refuses a found with a quote or a number that the last look does not have, with the checks of page-quotes. contact-values finds an email address or a phone number in a text.",
         "The input is closed: the goal, a start URL, the locale, the time zone, and the time. The task reads no Note, Profile, File, or Connection.",
         "page-problem finds a block page, a human check, or an error page in a look, and look-past-block waits for a page that shows its content after a block status. A dropped connection gives one new browser and a new look.",
-        "Each move can have show, a comment that keeps a picture of the page for the Owner; the job gives only the closed choice pictures (when_useful, asked, follow). browser-task-queue also holds the open browser of the running task (openBrowser), so the current screen is a new picture that does not touch the task.",
+        "Each move can have show, a comment that keeps a picture of the page for the Owner (shown-pages keeps each view one time and gives the model the list); the job gives only the closed choice pictures (when_useful, asked, follow). browser-task-queue also holds the open browser of the running task (openBrowser), so the current screen is a new picture that does not touch the task.",
         "Code keeps each picture as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
       ],
       "roots": ["apps/agent/src/browser-task"],

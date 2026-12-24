@@ -16,7 +16,7 @@ It changes these records:
 **Billy picks the form that gives the Owner the most value.** The prompts give the model this goal and the reasons, and no list of cases. Code holds the safety rules and the limits of the Channels.
 
 1. **The browser model marks a page to show.** Each move can have `show`, a short comment. Code takes the picture before the step runs, with no extra model call.
-2. **A picture can be the whole answer.** `found` with `show` needs no quote and no answer. An answer in words still needs quotes from the last look.
+2. **Pictures can be the whole answer**, also pictures of more than one page. Then `found` needs no quote, and code drops an answer in words. An answer in words still needs quotes from the last look.
 3. **The end page is the fallback.** When the task marked no page, code keeps a picture of the last look, as before. It also keeps one when the site stops the task, so that the Owner can go on from there.
 4. **Billy places the pictures.** Each picture of a job has a number, also a picture of a Part. The result is one text, or a list of texts, pictures with a comment, and albums, in the order of the model. Code checks each number and writes each link.
 5. **Two defaults.** When Billy places no picture, code sends the pictures after the text. When Billy places one, the others stay out. Billy can also leave out all of them.
@@ -31,6 +31,8 @@ The job gives the browser no new free text. `pictures` has three values: `when_u
 - A fixed rule, such as the newest picture of each site, dropped pictures that the Owner asked for, and sent pictures that said nothing.
 - The model that sees the page knows best when a picture helps. The model that writes the result knows best where it belongs. So each one decides its own part.
 - An Owner who waits for a job has one question: what does it do now? A new picture answers it. An old picture as the current screen is a false answer.
+
+- With the real model, a comparison of two pages first went back and forth up to 18 times, because an answer in words can come only from the last page. The list of the shown pages, the refusal that names the way out, and the rule that no view is kept twice brought it to 2 steps.
 
 ## Rejected options
 

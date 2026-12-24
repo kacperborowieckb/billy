@@ -268,6 +268,50 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     expect(sentTexts()).toEqual([startReply]);
   });
 
+  it("show two pages as the whole answer, and never the same view twice", async () => {
+    await addOwner(9817);
+    const calendar = `https://site.test${testSitePath}/calendar`;
+    const showDay = (element: number, show: string) =>
+      move("click", { element, show });
+    await startJob(9817, [
+      move(runBrowserTaskToolName, {
+        goal: "Show Monday and Tuesday",
+        startUrl: calendar,
+        locale: "en-GB",
+        pictures: "asked",
+      }),
+      showDay(2, "Monday"),
+      showDay(1, "Tuesday"),
+      showDay(2, "Monday again"),
+      move("finish", {
+        result: "found",
+        quotes: ["14:15"],
+        answer: "Monday 10:00, Tuesday 14:15",
+      }),
+      move("finish", {
+        result: "found",
+        quotes: [],
+        answer: "Monday 10:00, Tuesday 14:15",
+      }),
+      finishJob("Here are both days."),
+    ]);
+
+    await waitFor(() => expect(captions()).toHaveLength(2));
+    expect(captions()).toEqual([
+      `Monday\n${calendar}`,
+      `Tuesday\n${calendar}?day=Tuesday`,
+    ]);
+    const lastPrompt = promptsOfBrowser().at(-1);
+    expect(lastPrompt).toContain(
+      "Pages that the person already has as pictures:"
+    );
+    expect(lastPrompt).toContain("those pictures are the answer");
+    expect(
+      JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt)
+    ).not.toContain("Monday 10:00, Tuesday 14:15");
+    expect(sentTexts().at(-1)).toBe("Here are both days.");
+  });
+
   it("take only the numbers of this job, each one time", async () => {
     await addOwner(9805);
     await startJob(9805, [

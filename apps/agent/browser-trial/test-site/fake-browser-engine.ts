@@ -37,7 +37,13 @@ import {
   testSitePath,
 } from "./test-site.ts";
 
-const fakeScreenshot = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
+const grayJpeg =
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCABAAEABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAAAAAAAAAAAAAAAAAAAAAP/Z";
+
+const fakeScreenshot = Uint8Array.from(
+  atob(grayJpeg),
+  (character) => character.codePointAt(0) ?? 0
+);
 
 interface FakeElement {
   readonly element: Omit<BrowserElement, "number">;
