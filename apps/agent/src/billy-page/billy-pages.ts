@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
+import type { RunTaint } from "../code-mode/script-taint.ts";
 import { Files } from "../file/files.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -23,10 +24,9 @@ export interface PageContent {
   readonly sources: readonly DeclaredSource[];
 }
 
-export interface StoredPage extends PageContent {
+export interface StoredPage extends PageContent, RunTaint {
   readonly pageId: string;
   readonly version: number;
-  readonly trustLevel: TrustLevel;
   readonly createdAt: string;
   readonly changedAt: string;
   readonly lastOpenedAt: string | undefined;
@@ -37,8 +37,7 @@ export interface PageValue extends Omit<ReadSource, "_tag"> {
   readonly source: string;
 }
 
-export interface NewPage extends PageContent {
-  readonly trustLevel: TrustLevel;
+export interface NewPage extends PageContent, RunTaint {
   readonly sourceEventId: string;
   readonly values: readonly PageValue[];
 }
@@ -79,6 +78,7 @@ const pageOf = ({
   layout: made.layout,
   sources: decodeDeclaredSources(made.sources),
   trustLevel: made.trustLevel,
+  readUntrustedFileText: made.readUntrustedFileText,
   createdAt: page.createdAt,
   changedAt: made.createdAt,
   lastOpenedAt: page.lastOpenedAt ?? undefined,
@@ -89,11 +89,13 @@ const valueColumnsOf = ({
   data,
   readAt,
   trustLevel,
+  readUntrustedFileText,
   recordIds,
 }: PageValue) => ({
   data: encodeData(data),
   readAt,
   trustLevel,
+  readUntrustedFileText,
   recordIds: encodeRecordIds(recordIds),
 });
 
@@ -154,6 +156,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       layout,
       sources,
       trustLevel,
+      readUntrustedFileText,
       sourceEventId,
       values,
     }: NewPage) =>
@@ -177,6 +180,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
             layout,
             sources: encodeDeclaredSources(sources),
             trustLevel,
+            readUntrustedFileText,
             sourceEventId,
             createdAt,
           });
@@ -200,11 +204,19 @@ const makeBillyPages = (ownerId: OwnerId) =>
         .pipe(
           Effect.map((rows) =>
             rows.map(
-              ({ source, data, readAt, trustLevel, recordIds }): PageValue => ({
+              ({
+                source,
+                data,
+                readAt,
+                trustLevel,
+                readUntrustedFileText,
+                recordIds,
+              }): PageValue => ({
                 source,
                 data: decodeData(data),
                 readAt,
                 trustLevel,
+                readUntrustedFileText,
                 recordIds: decodeRecordIds(recordIds),
               })
             )

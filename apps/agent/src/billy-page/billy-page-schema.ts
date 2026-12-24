@@ -36,6 +36,9 @@ export const billyPageVersions = sqliteTable(
     layout: text("layout").notNull(),
     sources: text("sources").notNull(),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
+    readUntrustedFileText: integer("read_untrusted_file_text", {
+      mode: "boolean",
+    }).notNull(),
     sourceEventId: text("source_event_id").notNull(),
     createdAt: text("created_at").notNull(),
   },
@@ -57,6 +60,9 @@ export const billyPageValues = sqliteTable(
     data: text("data").notNull(),
     readAt: text("read_at").notNull(),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
+    readUntrustedFileText: integer("read_untrusted_file_text", {
+      mode: "boolean",
+    }).notNull(),
     recordIds: text("record_ids").notNull(),
   },
   (table) => [

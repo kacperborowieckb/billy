@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
+import { forModelOf } from "../code-mode/script-taint.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { leastTrusted, markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type {
   RecordedToolServices,
@@ -14,6 +14,7 @@ import type { BillyPagesCall } from "./billy-pages-input.ts";
 import type { PageContent, StoredPage } from "./billy-pages.ts";
 import { makePage } from "./make-page.ts";
 import type { MakePageServices } from "./make-page.ts";
+import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 
 export const pageNotReadyMessage =
   "The page could not be made or read. Tell the Owner that it did not work.";
@@ -38,12 +39,9 @@ const contentOf = ({ name, locale, layout, sources }: BillyPagesCall) =>
     ? Option.none<PageContent>()
     : Option.some<PageContent>({ name, locale, layout, sources });
 
-const markedWhen = (isUntrusted: boolean, text: string) =>
-  isUntrusted ? markUntrustedContent(text) : text;
-
 const listedPageOf = (page: StoredPage) => ({
   pageId: page.pageId,
-  name: markedWhen(page.trustLevel === "untrusted", page.name),
+  name: textForModel(page.name, page),
   version: page.version,
   changedAt: page.changedAt,
   lastOpenedAt: page.lastOpenedAt ?? null,
@@ -69,14 +67,9 @@ const readStoredPage = Effect.fnUntraced(function* readStoredPage(
 ) {
   const values = yield* services.pages.lastValuesOf(page);
   yield* services.recordReads(
-    [page.pageId, ...new Set(values.flatMap(({ recordIds }) => recordIds))],
+    [page.pageId, ...recordIdsOfParts(values)],
     eventId
   );
-  const isUntrusted =
-    leastTrusted([
-      page.trustLevel,
-      ...values.map(({ trustLevel }) => trustLevel),
-    ]) === "untrusted";
   const content = {
     layout: page.layout,
     sources: page.sources,
@@ -88,7 +81,7 @@ const readStoredPage = Effect.fnUntraced(function* readStoredPage(
   };
   return {
     ...listedPageOf(page),
-    page: isUntrusted ? markUntrustedContent(JSON.stringify(content)) : content,
+    page: forModelOf(content, taintOfParts([page, ...values])),
   };
 });
 
@@ -107,6 +100,7 @@ const runCall = (services: BillyPagesToolServices, eventId: string) =>
           eventId,
           toolCallId,
           trustLevel: turnTrust?.current() ?? "untrusted",
+          readUntrustedFileText: turnTrust?.gotUntrustedFileText() ?? true,
         });
         return { ...page, status: "stored", next: cardComesNext };
       }

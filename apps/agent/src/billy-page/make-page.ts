@@ -3,14 +3,14 @@ import type { PageProblem } from "@repo/billy-page/drawing";
 import { Array as Arr, Effect, Result } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { RunTaint } from "../code-mode/script-taint.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
-import { leastTrusted, markUntrustedContent } from "../notes/note.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import { browserRunCostUsdOf } from "../page-read/page-read-outcome.ts";
 import type { BillyPages, PageContent, PageValue } from "./billy-pages.ts";
 import { pageDrawingOf } from "./page-drawing-of.ts";
 import type { DrawnPage, PagePictures } from "./page-pictures.ts";
+import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
@@ -30,10 +30,9 @@ export interface MakePageServices {
   >;
 }
 
-export interface MakingTurn {
+export interface MakingTurn extends RunTaint {
   readonly eventId: string;
   readonly toolCallId: string;
-  readonly trustLevel: TrustLevel;
 }
 
 const notStored = (reason: string) =>
@@ -74,10 +73,8 @@ interface NamedFailure {
   readonly read: SourceNotRead;
 }
 
-const failureLineOf = ({ name, read }: NamedFailure) => {
-  const line = `Source ${name}: ${read.detail}`;
-  return read.trustLevel === "untrusted" ? markUntrustedContent(line) : line;
-};
+const failureLineOf = ({ name, read }: NamedFailure) =>
+  textForModel(`Source ${name}: ${read.detail}`, read);
 
 const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
   services: MakePageServices,
@@ -96,6 +93,7 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
                 data: read.data,
                 readAt: read.readAt,
                 trustLevel: read.trustLevel,
+                readUntrustedFileText: read.readUntrustedFileText,
                 recordIds: read.recordIds,
               })
             : Result.fail({ name: source.name, read })
@@ -105,7 +103,7 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
   const [values, failures] = Arr.separate(reads);
   if (failures.length > 0) {
     yield* services.recordReads(
-      failures.flatMap(({ read }) => read.recordIds),
+      recordIdsOfParts(failures.map(({ read }) => read)),
       eventId
     );
     return yield* notStored(failures.map(failureLineOf).join("\n"));
@@ -125,13 +123,6 @@ interface ReadPage {
   readonly values: readonly PageValue[];
 }
 
-const trustOfValues = (values: readonly PageValue[]) =>
-  leastTrusted(values.map(({ trustLevel }) => trustLevel));
-
-const recordIdsOf = (values: readonly PageValue[]) => [
-  ...new Set(values.flatMap(({ recordIds }) => recordIds)),
-];
-
 const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
   services: MakePageServices,
   { problems, values }: Pick<ReadPage, "values"> & Pick<DrawnPage, "problems">,
@@ -140,12 +131,12 @@ const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
   if (problems.length === 0) {
     return;
   }
-  yield* services.recordReads(recordIdsOf(values), eventId);
+  yield* services.recordReads(recordIdsOfParts(values), eventId);
   const found = problems
     .map(({ kind, at }) => `${problemWords[kind]} (${JSON.stringify(at)})`)
     .join("; ");
   return yield* notStored(
-    `The layout has problems: ${trustOfValues(values) === "untrusted" ? markUntrustedContent(found) : found}.`
+    `The layout has problems: ${textForModel(found, taintOfParts(values))}.`
   );
 });
 
@@ -196,22 +187,28 @@ export const makePage = Effect.fnUntraced(function* makePage(
   yield* refuseManyScripts(content, services.behavior);
   const values = yield* firstValuesOf(services, content, turn);
   const picture = yield* drawnPicture(services, { content, values }, turn);
-  const trustLevel = leastTrusted([turn.trustLevel, trustOfValues(values)]);
+  const taint = taintOfParts([turn, ...values]);
   const page = yield* services.pages.store({
     ...content,
-    trustLevel,
+    ...taint,
     sourceEventId: turn.eventId,
     values,
   });
   if (picture !== undefined) {
-    yield* services.pages.keepCardPicture({
-      ...page,
-      name: content.name,
-      bytes: picture,
-      trustLevel,
-      sourceEventId: `${turn.eventId}:page:${turn.toolCallId}`,
-      recordIds: recordIdsOf(values),
-    });
+    yield* services.pages
+      .keepCardPicture({
+        ...page,
+        name: content.name,
+        bytes: picture,
+        trustLevel: taint.trustLevel,
+        sourceEventId: `${turn.eventId}:page:${turn.toolCallId}`,
+        recordIds: recordIdsOfParts(values),
+      })
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logError("The picture of a page was not kept", cause)
+        )
+      );
   }
   return page;
 });

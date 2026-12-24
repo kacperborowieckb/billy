@@ -15,7 +15,7 @@ The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `
 3. **The picture.** Browser Run draws the page body at phone size. The problems that the renderer reports refuse the page. The refusal can quote a value, so it has the Trust Level of the values, and the Turn is linked to their records. When no picture comes, the page is stored with an unchecked layout, and its card has no picture. The browser time is a Usage row with the task `page_picture`.
 4. **The store.** The page, its first version, and its first values are written in one transaction. Then the picture is kept.
 
-The Trust Level of a version is the lowest of its Turn and of the values that made it. `list` marks an untrusted name, and `read` marks the layout, the sources, and the values, so a later Turn that reads them becomes `untrusted`.
+The Trust Level of a version is the lowest of its Turn and of the values that made it. `list` marks an untrusted name, and `read` marks the layout, the sources, and the values, so a later Turn that reads them becomes `untrusted`. A version and each value also keep the fact that untrusted File text is in them. Their text then has the File text mark, so the stricter rules for such text hold in the later Turn ([approvals and trust](approvals-and-trust.md)).
 
 ## Page Sources
 
@@ -26,7 +26,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 | `query` | One Routine through the query language of `routines` |
 | `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call` |
 
-`readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them.
+`readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, the File text fact, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them.
 
 ## The card
 

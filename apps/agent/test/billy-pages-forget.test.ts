@@ -117,7 +117,7 @@ describe("Forget and pages", multiTurnTimeout, () => {
     );
     await sqlIn(
       ownerId,
-      "INSERT INTO billy_page_versions (page_id, version, name, locale, layout, sources, trust_level, source_event_id, created_at) SELECT page_id, 2, 'Plan', locale, ?, sources, trust_level, 'later-turn', created_at FROM billy_page_versions",
+      "INSERT INTO billy_page_versions (page_id, version, name, locale, layout, sources, trust_level, read_untrusted_file_text, source_event_id, created_at) SELECT page_id, 2, 'Plan', locale, ?, sources, trust_level, read_untrusted_file_text, 'later-turn', created_at FROM billy_page_versions",
       `<h1 data-note="${noteId}">Plan</h1>`
     );
     await sqlIn(ownerId, "UPDATE billy_pages SET version = 2");

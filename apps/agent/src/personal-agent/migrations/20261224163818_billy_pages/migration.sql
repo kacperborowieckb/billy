@@ -20,6 +20,7 @@ CREATE TABLE `billy_page_values` (
 	`data` text NOT NULL,
 	`read_at` text NOT NULL,
 	`trust_level` text NOT NULL,
+	`read_untrusted_file_text` integer NOT NULL,
 	`record_ids` text NOT NULL,
 	CONSTRAINT `billy_page_values_pk` PRIMARY KEY(`page_id`, `version`, `source`),
 	CONSTRAINT "billy_page_values_trust_level_check" CHECK("trust_level" IN ('owner', 'untrusted'))
@@ -33,6 +34,7 @@ CREATE TABLE `billy_page_versions` (
 	`layout` text NOT NULL,
 	`sources` text NOT NULL,
 	`trust_level` text NOT NULL,
+	`read_untrusted_file_text` integer NOT NULL,
 	`source_event_id` text NOT NULL,
 	`created_at` text NOT NULL,
 	CONSTRAINT `billy_page_versions_pk` PRIMARY KEY(`page_id`, `version`),

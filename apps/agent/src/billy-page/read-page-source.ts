@@ -12,9 +12,9 @@ import type {
   FrozenSources,
   SnapshotStores,
 } from "../code-mode/script-sources.ts";
+import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
-import { leastTrusted } from "../notes/note.ts";
-import type { TrustLevel } from "../notes/note.ts";
+import { trustLevelOfParts } from "../notes/note.ts";
 import type { Metric } from "../routine/metric.ts";
 import { routineTodayOf } from "../routine/routine-today.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
@@ -44,8 +44,7 @@ export interface PageSourceServices {
   >;
 }
 
-interface RecordsRead {
-  readonly trustLevel: TrustLevel;
+interface RecordsRead extends RunTaint {
   readonly recordIds: readonly string[];
 }
 
@@ -65,7 +64,11 @@ export type SourceRead = ReadSource | SourceNotRead;
 
 type SourceAnswer = Omit<ReadSource, "readAt"> | SourceNotRead;
 
-const nothingRead: RecordsRead = { trustLevel: "owner", recordIds: [] };
+const nothingRead: RecordsRead = {
+  trustLevel: "owner",
+  readUntrustedFileText: false,
+  recordIds: [],
+};
 
 const recordGoneProblem = "The record that this value comes from is gone.";
 
@@ -110,9 +113,8 @@ const recordsOfQuery = Effect.fnUntraced(function* recordsOfQuery(
   );
   const entries = yield* routines.entryRowsOf(trackerIds, drafts ?? false);
   return {
-    trustLevel: leastTrusted(
-      [...found, ...entries].map(({ trustLevel }) => trustLevel)
-    ),
+    trustLevel: trustLevelOfParts([...found, ...entries]),
+    readUntrustedFileText: false,
     recordIds: [
       ...found.map(({ routineId }) => routineId),
       ...trackerIds,
@@ -185,6 +187,7 @@ const runDeclaredScript = Effect.fnUntraced(function* runDeclaredScript(
     .pipe(Effect.flatMap(declaredOutcomeOf(frozen, 0)), Effect.result);
   const read: RecordsRead = {
     trustLevel: frozen.trustLevel,
+    readUntrustedFileText: frozen.readUntrustedFileText,
     recordIds: [...new Set([...frozen.rowIds.trackers, ...handedOut.ids()])],
   };
   if (ran._tag === "Failure") {

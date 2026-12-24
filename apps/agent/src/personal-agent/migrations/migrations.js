@@ -149,7 +149,7 @@ import m0147 from "./20261224061733_planned_jobs/migration.sql";
 import m0148 from "./20261224081432_approval_record_ids/migration.sql";
 import m0149 from "./20261224105521_job_pictures/migration.sql";
 import m0150 from "./20261224115427_pictures_of_earlier_jobs/migration.sql";
-import m0151 from "./20261224161714_billy_pages/migration.sql";
+import m0151 from "./20261224163818_billy_pages/migration.sql";
 
 export default {
   migrations: {
@@ -304,6 +304,6 @@ export default {
     "20261224081432_approval_record_ids": m0148,
     "20261224105521_job_pictures": m0149,
     "20261224115427_pictures_of_earlier_jobs": m0150,
-    "20261224161714_billy_pages": m0151,
+    "20261224163818_billy_pages": m0151,
   },
 };

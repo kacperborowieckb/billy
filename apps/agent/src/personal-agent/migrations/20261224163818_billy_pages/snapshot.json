@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "df4bc6eb-f7ec-4827-961a-c76d2868c516",
+  "id": "65bde5e4-2c49-4418-ac68-1d25b96ac2d7",
   "prevIds": ["ced02886-d3f7-4d67-acac-f5cf0f05eaf3"],
   "ddl": [
     {
@@ -7366,6 +7366,16 @@
     },
     {
       "table": "billy_page_values",
+      "name": "read_untrusted_file_text",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "billy_page_values",
       "name": "record_ids",
       "type": "text",
       "notNull": true,
@@ -7438,6 +7448,16 @@
       "table": "billy_page_versions",
       "name": "trust_level",
       "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "billy_page_versions",
+      "name": "read_untrusted_file_text",
+      "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": null,
