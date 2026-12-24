@@ -195,10 +195,26 @@ export class PersonalAgent extends LivePersonalAgent {
     recordBuiltPersonalAgent(ctx);
   }
 
-  override async alarm(...args: Parameters<LivePersonalAgent["alarm"]>) {
-    if (!isSilencedPersonalAgent(this.ctx.id.name)) {
-      await super.alarm(...args);
+  private earlierAlarmEnded: Promise<unknown> = Promise.resolve();
+
+  private async oneAlarmAtATime(run: () => Promise<void>) {
+    const earlierEnded = this.earlierAlarmEnded;
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    this.earlierAlarmEnded = promise;
+    await earlierEnded;
+    try {
+      await run();
+    } finally {
+      resolve(undefined);
     }
+  }
+
+  override async alarm(...args: Parameters<LivePersonalAgent["alarm"]>) {
+    await this.oneAlarmAtATime(async () => {
+      if (!isSilencedPersonalAgent(this.ctx.id.name)) {
+        await super.alarm(...args);
+      }
+    });
   }
 
   override async receiveMcpConnected(
