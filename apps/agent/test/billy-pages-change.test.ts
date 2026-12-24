@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { keepWorkingToolName } from "../src/background-job/job-turn-tools.ts";
 import {
   keptSourceInMakeMessage,
   cardComesNext,
@@ -40,8 +41,10 @@ import {
 import {
   givesNewResult,
   newFlats,
+  pageIdOfLastCard,
   searches,
   shownResult,
+  startsJob,
   tapUpdate,
 } from "./billy-page-research-flow.ts";
 import {
@@ -224,6 +227,42 @@ describe("a change of a page in words", multiTurnTimeout, () => {
     await pressApprove(userId, approval);
     await cardsShown(cards + 1);
 
+    expect(await shownPageOf(userId, pageId)).toMatchObject({
+      version: 2,
+      name: "Bills",
+    });
+  });
+
+  it("sends the card of the page with the result of the job when the Owner taps a change of a Background Job", async () => {
+    const { userId, ownerId } = await ownerWithRuns(1_171_034);
+    await keepReceipt(ownerId);
+    const pageId = await makePageCard(
+      userId,
+      pageInput([receiptsSource], receiptsLayout)
+    );
+    await startsJob(userId, [
+      { callTool: "billy_pages", input: { op: "read", pageId } },
+      changeCall(pageId, { name: "Bills" }),
+      {
+        callTool: keepWorkingToolName,
+        input: { notepad: "The change waits for the Owner." },
+      },
+      finishJob("The page has its new name."),
+    ]);
+    const approval = await waitFor(async () => {
+      const [row] = await approvalsOf(ownerId);
+      if (!row?.channel_message_id) {
+        throw new Error("No Approval waits");
+      }
+      return row;
+    });
+    expect(await shownPageOf(userId, pageId)).toMatchObject({ version: 1 });
+    const cards = pageCards().length;
+
+    await pressApprove(userId, approval);
+    await cardsShown(cards + 1);
+
+    expect(pageIdOfLastCard()).toBe(pageId);
     expect(await shownPageOf(userId, pageId)).toMatchObject({
       version: 2,
       name: "Bills",

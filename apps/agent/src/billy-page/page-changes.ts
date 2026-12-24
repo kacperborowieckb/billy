@@ -54,7 +54,7 @@ export const pageChangesOf = <Failure>(
       .where(eq(billyPages.pageId, pageId))
       .pipe(Effect.map(([row]) => row));
 
-  const holdsResults = ({ results, ...page }: PageBeforeChange) =>
+  const resultsAreStillLast = ({ results, ...page }: PageBeforeChange) =>
     lastValuesOf(page).pipe(
       Effect.map((values) =>
         results.every(({ source, readAt }) =>
@@ -76,7 +76,7 @@ export const pageChangesOf = <Failure>(
         if (
           row === undefined ||
           !(yield* isUnchanged(read)) ||
-          !(yield* holdsResults(read))
+          !(yield* resultsAreStillLast(read))
         ) {
           return Option.none<ReadPageVersion>();
         }

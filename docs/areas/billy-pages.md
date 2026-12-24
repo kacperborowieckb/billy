@@ -69,7 +69,7 @@ A change makes the next version, and its undo brings the version before it back 
 - **A change during a change.** When the page changed, was deleted, got the new result of an Update, or lost a value to a Forget while the new version was made, nothing is stored, and Billy reads the page again.
 - **After the change**, code sends a new card. Each earlier card opens the newest version, because a card names only the page.
 - **The op `delete`** marks the page (`deleted_at`). It leaves the list, and its cards open nothing. Its versions stay for the undo, and a Forget still reaches them. Its copies stay, because each is a dated File of the Owner.
-- **The gate.** Both run with no tap, also when the page has text of a stranger. After untrusted File text in the run they wait for the Owner, as each change does ([untrusted File text](approvals-and-trust.md#untrusted-file-text)).
+- **The gate.** Both run with no tap, also when the page has text of a stranger. After untrusted File text in the run they wait for the Owner, as each change does ([untrusted File text](approvals-and-trust.md#untrusted-file-text)). After the tap, a change of a Background Job sends its card with the result of the job. When the job already ended, no new card comes, and each earlier card opens the new version.
 - **The undo** is `undo_receipt_item` ([what can be undone](receipts-and-undo.md#what-can-be-undone)). The undone version stays with the mark `undone_at`: nothing shows it, and it goes when no other version is left after a Forget.
 
 ### Ask Billy about this page
@@ -87,7 +87,7 @@ A change makes the next version, and its undo brings the version before it back 
 - `billy_pages` with the op `update` gives the new result. It stays in the job (`stage-page-update.ts`) until the job is done. `applyPageUpdate` then writes the value, its date, and the new card picture to the page. The version number does not change.
 - A job that fails, is stopped, or finds nothing leaves the old result and its date.
 - **A change while the job runs.** The change does not wait, and the job does not stop. The new result goes to each version with the same research, also to the version that an undo brings back. When the Owner took items out, or undid that, while the job ran, the change of the Owner wins: the result is refused, and the page says to tap Update again. A job whose page was deleted is told that the page is gone. A result that the job gave before the delete shows only after an undo of the delete.
-- The words of the Owner in each later change go to the next Update (`later-words.ts`), so the job knows, for example, which kind of item the Owner does not want. The newest `jobEarlierOwnerMessages` (10) stay.
+- The words of the Owner in each later change in the chat go to the next Update (`later-words.ts`), so the job knows, for example, which kind of item the Owner does not want. The newest `jobEarlierOwnerMessages` (10) stay.
 - The control is outside the sandboxed page: a bar below the page in Telegram (`src/telegram/update-bar.ts` of the renderer) and a native button in the app.
 
 ## The card

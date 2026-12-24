@@ -124,6 +124,7 @@ export const noUpdateDataMessage =
 
 interface PagesRun {
   readonly eventId: string;
+  readonly jobId: string | undefined;
   readonly research: PageResearch | undefined;
   readonly laterWords: LaterWords | undefined;
 }
@@ -147,7 +148,7 @@ const copyStoredPage = Effect.fnUntraced(function* copyStoredPage(
 
 const runCall = (
   services: BillyPagesToolServices,
-  { eventId, research, laterWords }: PagesRun
+  { eventId, jobId, research, laterWords }: PagesRun
 ) => {
   const turnOf = ({ nestedCalls, ownerApproval, turnTrust }: WorkCall) => ({
     eventId,
@@ -167,7 +168,7 @@ const runCall = (
     },
   });
   const cardEventIdOf = ({ ownerApproval }: WorkCall) =>
-    ownerApproval?.questionTurn.turnEventId ?? research?.jobId ?? eventId;
+    jobId ?? ownerApproval?.questionTurn.turnEventId ?? eventId;
 
   const recordUndo =
     ({ toolCallId }: WorkCall) =>

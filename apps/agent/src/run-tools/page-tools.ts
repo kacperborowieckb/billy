@@ -52,6 +52,7 @@ export const pageTools: readonly ToolDeclaration[] = [
     make: (run) =>
       billyPagesTool(billyPagesServicesOf(run), {
         eventId: run.eventId,
+        jobId: run.jobId,
         research: undefined,
         laterWords: laterWordsOf(run.burst),
       }),
@@ -66,6 +67,7 @@ export const pageTools: readonly ToolDeclaration[] = [
     make: (run) =>
       billyPagesTool(billyPagesServicesOf(run), {
         eventId: run.eventId,
+        jobId: run.jobId,
         research: pageResearchOf(run),
         laterWords: undefined,
       }),

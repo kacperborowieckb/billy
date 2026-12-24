@@ -14,7 +14,7 @@ Issue [#1171](https://github.com/kacperborowieckb/billy/issues/1171), part 8 of 
 4. **A card names the page, not a version.** So each earlier card opens the newest version.
 5. **An item leaves a result of research by its place** (chosen in this record). Billy names the place, and code takes the item out. Billy does not write the rest of the result again.
 6. **A delete hides the page** (chosen in this record). Its versions stay for the undo, and a Forget still reaches them. The copies of the page stay, because each is a dated File of the Owner.
-7. **A change of the Owner wins over an Update that runs** (chosen in this record). The new result goes to each version with the same research. A change that code did not store yet when the result comes is refused, and Billy makes it again on the new result. When the Owner took items out after the job started, the result is refused, and the page says to tap Update again.
+7. **A change of the Owner wins over an Update that runs** (chosen in this record). The new result goes to each version with the same research. A change that code did not store yet when the result comes is refused, and Billy makes it again on the new result. When the Owner took items out, or undid that, after the job started, the result is refused, and the page says to tap Update again.
 8. **The words of the Owner in a change go to the next Update** (chosen in this record).
 9. **"Ask Billy about this page" is a reply to the page.** In the app, the page is the reply target of the next message. In Telegram, a Mini App cannot write in the chat as the Owner, so Billy sends a question that opens the reply field (chosen in this record).
 
