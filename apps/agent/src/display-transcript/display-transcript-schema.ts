@@ -36,6 +36,7 @@ export const displayTranscriptItems = sqliteTable(
     undoButtons: text("undo_buttons"),
     eventId: text("event_id"),
     fileId: text("file_id"),
+    pageId: text("page_id"),
     recordedAt: text("recorded_at").notNull(),
   },
   (table) => [

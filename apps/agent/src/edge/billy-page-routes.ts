@@ -16,12 +16,15 @@ import { Directory } from "../directory/directory.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { clientAddressOf, isOverLimit } from "./client-limits.ts";
+import { presentedDeviceOf } from "./device-authorization.ts";
 import { verifyMiniAppLogin } from "./mini-app-login.ts";
 import { recordRefusal } from "./refusal-metric.ts";
 
 const miniAppScheme = "tma ";
 
 const pageLimitKeyPrefix = "pages-";
+
+const pageListLimitKeyPrefix = "page-list-";
 
 const telegramWebOrigin = "https://web.telegram.org";
 
@@ -61,18 +64,20 @@ const answerWith = (answer: object | undefined) =>
     ? refuse("no_such_page")
     : Response.json(answer, { headers: privateHeaders });
 
-const pageOwnerOf = Effect.fnUntraced(function* pageOwnerOf(
-  request: Request,
+const ownerOfDevice = (request: Request) =>
+  presentedDeviceOf(request).pipe(
+    Effect.map((device) =>
+      device._tag === "Active"
+        ? Option.some(device.ownerId)
+        : Option.none<OwnerId>()
+    )
+  );
+
+const ownerOfMiniApp = Effect.fnUntraced(function* ownerOfMiniApp(
+  loginData: string,
   env: Env
 ) {
-  const proof = request.headers.get("Authorization") ?? "";
-  if (!proof.startsWith(miniAppScheme)) {
-    return Option.none<OwnerId>();
-  }
-  const login = yield* verifyMiniAppLogin(
-    proof.slice(miniAppScheme.length),
-    env.TELEGRAM_BOT_TOKEN
-  );
+  const login = yield* verifyMiniAppLogin(loginData, env.TELEGRAM_BOT_TOKEN);
   if (login._tag === "Refused") {
     return Option.none<OwnerId>();
   }
@@ -85,6 +90,18 @@ const pageOwnerOf = Effect.fnUntraced(function* pageOwnerOf(
     Option.map(({ ownerId }) => ownerId)
   );
 });
+
+const pageOwnerOf = (request: Request, env: Env) => {
+  const proof = request.headers.get("Authorization") ?? "";
+  return proof.startsWith(miniAppScheme)
+    ? ownerOfMiniApp(proof.slice(miniAppScheme.length), env)
+    : ownerOfDevice(request);
+};
+
+const refuseProof = (startedAt: number) =>
+  recordRefusal("owner_proof_refused", undefined, startedAt).pipe(
+    Effect.as(refuse("not_allowed"))
+  );
 
 const bodyOf = <Body>(request: Request, schema: Schema.Codec<Body, unknown>) =>
   Effect.tryPromise(() => request.json()).pipe(
@@ -112,8 +129,7 @@ const answeredForOwner = <Body>(
     const startedAt = yield* Clock.currentTimeMillis;
     const ownerId = yield* pageOwnerOf(request, env);
     if (Option.isNone(ownerId)) {
-      yield* recordRefusal("owner_proof_refused", undefined, startedAt);
-      return refuse("not_allowed");
+      return yield* refuseProof(startedAt);
     }
     const body = yield* bodyOf(request, schema);
     if (Option.isNone(body)) {
@@ -130,18 +146,43 @@ const openPage = answeredForOwner(
   async (pages, { pageId }) => await pages.lastValues(pageId)
 );
 
-export const handleLastPageValues = Effect.fnUntraced(
-  function* handleLastPageValues(request: Request, env: Env) {
+const withinLimit = <Failure, Services>(
+  limitKeyPrefix: string,
+  answer: (
+    request: Request,
+    env: Env
+  ) => Effect.Effect<Response, Failure, Services>
+) =>
+  Effect.fnUntraced(function* withinLimitEffect(request: Request, env: Env) {
     const startedAt = yield* Clock.currentTimeMillis;
     return (yield* isOverLimit(
       env.DEVICE_SOCKET_RATE_LIMIT,
-      `${pageLimitKeyPrefix}${clientAddressOf(request)}`,
+      `${limitKeyPrefix}${clientAddressOf(request)}`,
       startedAt
     ))
       ? refuse("too_many_attempts")
-      : yield* openPage(request, env);
+      : yield* answer(request, env);
+  });
+
+const listPagesOfDevice = Effect.fnUntraced(function* listPagesOfDevice(
+  request: Request,
+  env: Env
+) {
+  const startedAt = yield* Clock.currentTimeMillis;
+  const ownerId = yield* ownerOfDevice(request);
+  if (Option.isNone(ownerId)) {
+    return yield* refuseProof(startedAt);
   }
+  const pages = yield* pagesOfOwner(env, ownerId.value);
+  return answerWith(yield* Effect.tryPromise(() => pages.list()));
+});
+
+export const handleListPages = withinLimit(
+  pageListLimitKeyPrefix,
+  listPagesOfDevice
 );
+
+export const handleLastPageValues = withinLimit(pageLimitKeyPrefix, openPage);
 
 export const handleCurrentPageSource = answeredForOwner(
   CurrentPageSourceRequestSchema,

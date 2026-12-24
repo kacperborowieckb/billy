@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -19,6 +18,7 @@ import {
   withPendingMessage,
   withTextStored,
 } from "../src/chat/transcript-state.ts";
+import { phoneDatabase, phoneOf } from "./phone-database.mjs";
 
 const now = new Date(Date.UTC(2026, 11, 4, 9, 0));
 
@@ -53,40 +53,7 @@ const reading = routineProgress("r1", "Read");
 
 const gym = routineProgress("r2", "Gym");
 
-const nodeDatabase = (database) => {
-  const adapter = {
-    execAsync: (source) => {
-      database.exec(source);
-      return Promise.resolve();
-    },
-    runAsync: (source, ...params) => {
-      const { changes } = database.prepare(source).run(...params);
-      return Promise.resolve({ changes: Number(changes) });
-    },
-    getAllAsync: (source) => Promise.resolve(database.prepare(source).all()),
-    withExclusiveTransactionAsync: async (task) => {
-      database.exec("BEGIN");
-      try {
-        await task(adapter);
-        database.exec("COMMIT");
-      } catch (error) {
-        database.exec("ROLLBACK");
-        throw error;
-      }
-    },
-  };
-  return adapter;
-};
-
-const phoneDatabase = () => {
-  const database = nodeDatabase(new DatabaseSync(":memory:"));
-  return () => Promise.resolve(database);
-};
-
-const phone =
-  (openDatabase = phoneDatabase()) =>
-  (deviceId, at = now) =>
-    openPhoneCache(openDatabase, deviceId, () => at);
+const phone = (openDatabase = phoneDatabase()) => phoneOf(openDatabase, now);
 
 const writesDone = () => wait(20);
 
@@ -407,8 +374,7 @@ test("the progress of the Routines stays in the cache, and a new list drops a fo
 });
 
 test("a file that waits for its upload survives a restart and a clear removes it", async () => {
-  const database = new DatabaseSync(":memory:");
-  const open = () => Promise.resolve(nodeDatabase(database));
+  const open = phoneDatabase();
   const deviceId = "device";
   const pending = {
     clientMessageId: clientMessageIdOf(1, new Uint8Array(10)),

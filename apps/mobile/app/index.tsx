@@ -106,6 +106,12 @@ const useDocumentOpener = (chat: TranscriptChat) => {
   };
 };
 
+const usePageOpener = () => {
+  const router = useRouter();
+  return (pageId: string) =>
+    router.push({ pathname: "/pages/[page]", params: { page: pageId } });
+};
+
 const ChatScreen = ({
   chat,
   pairing,
@@ -117,6 +123,7 @@ const ChatScreen = ({
     undefined
   );
   const openDocumentItem = useDocumentOpener(chat);
+  const openPage = usePageOpener();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const insets = useSafeAreaInsets();
   const isNearEnd = useRef(true);
@@ -224,6 +231,11 @@ const ChatScreen = ({
                   onOpenOwnerProofLink={openLink}
                   onReply={setReplyTarget}
                   onOpenDocument={openDocumentItem}
+                  pageCards={{
+                    onOpen: openPage,
+                    isConnected: chat.status === "connected",
+                    readPicture: chat.readDocument,
+                  }}
                   undo={{
                     presses: chat.undoPresses,
                     onUndo: chat.pressUndo,
@@ -268,9 +280,9 @@ const MoreMenu = () => {
         symbol="ellipsis"
         items={[
           {
-            label: "Progress",
-            systemImage: "chart.bar",
-            onPress: () => router.push("/progress"),
+            label: "Pages",
+            systemImage: "doc.richtext",
+            onPress: () => router.push("/pages"),
           },
           {
             label: "Devices",

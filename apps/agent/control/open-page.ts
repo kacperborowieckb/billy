@@ -24,7 +24,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { repositoryRoot } from "./workspace.ts";
 
-class OpenPageFailed extends Data.TaggedError("OpenPageFailed")<{
+export class OpenPageFailed extends Data.TaggedError("OpenPageFailed")<{
   readonly step: string;
   readonly detail: string;
 }> {
@@ -64,19 +64,19 @@ const newestCard = (sentMessages: OpenPageOptions["sentMessages"]) =>
         });
   }).pipe(Effect.retry(cardWait));
 
-const askedWith = (workerUrl: URL, loginData: string) =>
-  Effect.fnUntraced(function* askedWithLogin(path: string, body: object) {
+export const askedWith = (workerUrl: URL, authorization: string) =>
+  Effect.fnUntraced(function* askedWithProof(path: string, body: object) {
     const client = yield* HttpClient.HttpClient;
     const response = yield* client.execute(
       HttpClientRequest.post(new URL(path, workerUrl)).pipe(
-        HttpClientRequest.setHeader("Authorization", `tma ${loginData}`),
+        HttpClientRequest.setHeader("Authorization", authorization),
         HttpClientRequest.bodyJsonUnsafe(body)
       )
     );
     return { status: response.status, body: yield* response.text };
   });
 
-const decodedAs =
+export const decodedAs =
   <Value>(step: string, schema: Schema.Codec<Value, unknown>) =>
   ({ status, body }: { readonly status: number; readonly body: string }) =>
     Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(body).pipe(
@@ -85,7 +85,7 @@ const decodedAs =
       )
     );
 
-const valueLine = (when: string, name: string, source: PageSource) =>
+export const valueLine = (when: string, name: string, source: PageSource) =>
   `${when} value of ${name}: ${JSON.stringify(source.data)}, read at ${source.readAt}${source.problem === undefined ? "" : `, problem: ${source.problem}`}`;
 
 const refusalLines = Effect.fnUntraced(function* refusalLines(
@@ -107,7 +107,7 @@ const refusalLines = Effect.fnUntraced(function* refusalLines(
     Effect.fnUntraced(function* refusalLine([name, loginData]) {
       const answer = yield* askedWith(
         workerUrl,
-        yield* Effect.promise(loginData)
+        `tma ${yield* Effect.promise(loginData)}`
       )(lastPageValuesPath, { pageId });
       return answer.status === 401
         ? `POST ${lastPageValuesPath} with ${name}: ${answer.status} ${answer.body}`
@@ -119,6 +119,37 @@ const refusalLines = Effect.fnUntraced(function* refusalLines(
   );
 });
 
+export const pageInChrome = Effect.fnUntraced(function* pageInChrome(
+  page: string,
+  folder: string,
+  surface: "app" | "telegram"
+) {
+  const bench = spawnSync(
+    process.execPath,
+    [
+      "packages/billy-page/bench/main.ts",
+      page,
+      "--surface",
+      surface,
+      "--out",
+      folder,
+    ],
+    { cwd: repositoryRoot, encoding: "utf-8" }
+  );
+  return bench.status === 0
+    ? `The page in Google Chrome: ${bench.stdout.trim()}`
+    : yield* new OpenPageFailed({
+        step: "Google Chrome",
+        detail: bench.stderr,
+      });
+});
+
+export const callerFolderOf = (out: string) => {
+  const folder = nodePath.resolve(process.env["INIT_CWD"] ?? ".", out);
+  mkdirSync(folder, { recursive: true });
+  return folder;
+};
+
 const chromeLines = Effect.fnUntraced(function* chromeLines(
   { workerUrl, out }: OpenPageOptions,
   pageId: string,
@@ -127,23 +158,11 @@ const chromeLines = Effect.fnUntraced(function* chromeLines(
   if (out === undefined) {
     return [];
   }
-  const folder = nodePath.resolve(process.env["INIT_CWD"] ?? ".", out);
-  mkdirSync(folder, { recursive: true });
   const address = new URL(
     `${openPagePath}?${pageIdParameter}=${pageId}#${telegramLaunchFields(loginData)}`,
     workerUrl
   );
-  const bench = spawnSync(
-    process.execPath,
-    ["packages/billy-page/bench/main.ts", address.href, "--out", folder],
-    { cwd: repositoryRoot, encoding: "utf-8" }
-  );
-  return bench.status === 0
-    ? [`The page in Google Chrome: ${bench.stdout.trim()}`]
-    : yield* new OpenPageFailed({
-        step: "Google Chrome",
-        detail: bench.stderr,
-      });
+  return [yield* pageInChrome(address.href, callerFolderOf(out), "telegram")];
 });
 
 export const openPageLines = Effect.fnUntraced(function* openPageLines(
@@ -156,7 +175,7 @@ export const openPageLines = Effect.fnUntraced(function* openPageLines(
   const loginData = yield* Effect.promise(() =>
     validTelegramLogin({ telegramUserId, botToken, signedAt: new Date() })
   );
-  const ask = askedWith(workerUrl, loginData);
+  const ask = askedWith(workerUrl, `tma ${loginData}`);
   const last = yield* ask(lastPageValuesPath, { pageId }).pipe(
     Effect.flatMap(decodedAs(lastPageValuesPath, LastPageValuesSchema))
   );

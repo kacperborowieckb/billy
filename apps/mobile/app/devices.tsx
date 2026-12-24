@@ -80,7 +80,7 @@ const unpairAnywayWhenUnreachable = async (
   }
   const anyway = await confirm(
     "Billy did not answer",
-    `${result.message} Unpair anyway? This iPhone forgets the pairing and its copy of the chat. Billy keeps it in the list of devices until you revoke it from another device or from Telegram.`,
+    `${result.message} Unpair anyway? This iPhone forgets the pairing and its copies of the chat and the pages. Billy keeps it in the list of devices until you revoke it from another device or from Telegram.`,
     "Unpair anyway"
   );
   if (anyway) {
@@ -209,7 +209,7 @@ export default function DevicesScreen() {
     }
     const sure = await confirm(
       `Revoke ${device.deviceName}?`,
-      "It disconnects at once, cannot connect to Billy again, and deletes its copy of the chat when it is next online.",
+      "It disconnects at once, cannot connect to Billy again, and deletes its copies of the chat and the pages when it is next online.",
       "Revoke"
     );
     if (!sure) {
@@ -232,7 +232,7 @@ export default function DevicesScreen() {
     }
     const sure = await confirm(
       "Unpair this iPhone?",
-      "This iPhone disconnects from Billy and deletes its copy of the chat. To use the app again, pair it with a new code.",
+      "This iPhone disconnects from Billy and deletes its copies of the chat and the pages. To use the app again, pair it with a new code.",
       "Unpair"
     );
     if (!sure) {

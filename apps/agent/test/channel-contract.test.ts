@@ -1,5 +1,4 @@
 import type { TranscriptItem } from "@repo/contracts/transcript";
-import { env } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,6 +80,8 @@ const approvalOfEachShape: readonly [ApprovalRequest, ...ApprovalRequest[]] = [
     },
   },
 ];
+
+const cardPageId = "0197a000-0000-7000-8000-000000001167";
 
 const answersOfEachShape: Readonly<Record<string, readonly string[]>> = {
   [pendingApprovalId]: ["approve", "reject", "details"],
@@ -330,7 +331,7 @@ const channelContract: ChannelContract = {
     const delivery = await subject.use((channel) =>
       channel.sendPageCard({
         conversationId: subject.conversationId,
-        pageId: "page-1",
+        pageId: cardPageId,
         name: "Marathon",
         picture: {
           fileId: "picture-1",
@@ -341,16 +342,7 @@ const channelContract: ChannelContract = {
     );
 
     expect(await subject.ownerSees.pictureCaptions()).toEqual(["Marathon"]);
-    expect(subject.ownerSees.openPageButtons()).toEqual(
-      subject.name === "telegram"
-        ? [
-            {
-              label: "Open",
-              url: `${env.EDGE_PUBLIC_URL}/pages/open?page=page-1`,
-            },
-          ]
-        : []
-    );
+    expect(await subject.ownerSees.pagesToOpen()).toEqual([cardPageId]);
     expect(
       itemsOfTag(await subject.transcriptItems(), "BillyDocument")
     ).toEqual([
@@ -358,6 +350,7 @@ const channelContract: ChannelContract = {
         channel: subject.name,
         channelMessageId: confirmedIdOf(delivery),
         caption: "Marathon",
+        pageId: cardPageId,
       }),
     ]);
   },

@@ -11,18 +11,15 @@ import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   callPages,
   currentSourceOf,
-  distanceSource,
-  logRun,
-  makePageCard,
   openPage,
   pageCards,
   pageInput,
   usageOf,
 } from "./billy-page-flow.ts";
 import {
-  calendarHolds,
   listCalls,
   ownerWithCalendar,
+  pageOfRunsAndCalendar,
   weekArguments,
   weekLayout,
   weekSource,
@@ -42,34 +39,6 @@ import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
-
-const everyDay = {
-  startTime: "{{today - 12 months | instant}}",
-  endTime: "{{today + 12 months | instant}}",
-};
-
-const calendarSource = {
-  ...weekSource,
-  read: { ...weekSource.read, arguments: everyDay },
-};
-
-const eventsToday = (...titles: readonly string[]) =>
-  calendarHolds(
-    titles.map((summary) => ({ summary, start: new Date().toISOString() }))
-  );
-
-const pageOfRunsAndCalendar = async (userId: number) => {
-  const owner = await ownerWithCalendar(userId);
-  eventsToday("Dentist");
-  await logRun(userId, owner.runId, "8 km");
-  const pageId = await makePageCard(
-    userId,
-    pageInput([distanceSource(owner.runId), calendarSource])
-  );
-  await logRun(userId, owner.runId, "5 km");
-  eventsToday("Dentist", "Swim");
-  return { ...owner, pageId };
-};
 
 const refusalText = () => JSON.stringify(lastToolResult());
 

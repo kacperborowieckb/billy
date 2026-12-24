@@ -6,6 +6,8 @@ export const lastPageValuesPath = "/pages/last-values";
 
 export const currentPageSourcePath = "/pages/source";
 
+export const listPagesPath = "/pages/list";
+
 export const pageIdParameter = "page";
 
 export const BillyPageIdSchema = Schema.String.pipe(
@@ -61,6 +63,20 @@ export const CurrentPageSourceSchema = Schema.Struct({
 });
 
 export type CurrentPageSource = typeof CurrentPageSourceSchema.Type;
+
+export const BillyPageSummarySchema = Schema.Struct({
+  pageId: BillyPageIdSchema,
+  name: Schema.String,
+  lastUsedAt: Schema.String,
+});
+
+export type BillyPageSummary = typeof BillyPageSummarySchema.Type;
+
+export const PageListSchema = Schema.Struct({
+  pages: Schema.Array(BillyPageSummarySchema),
+});
+
+export type PageList = typeof PageListSchema.Type;
 
 export const pageRefusals = [
   "invalid_request",

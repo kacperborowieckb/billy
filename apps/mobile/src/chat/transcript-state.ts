@@ -296,12 +296,18 @@ const replyTargetOf = (item: ShownItem): ReplyTarget | undefined =>
 
 type MessageContent = Pick<
   ChatMessage,
-  "text" | "attachment" | "ownerProofLink" | "quote"
+  "text" | "attachment" | "ownerProofLink" | "pageCard" | "quote"
 >;
 
 const contentOf = (item: ShownItem): MessageContent => {
   switch (item._tag) {
     case "BillyDocument": {
+      if (item.pageId !== undefined) {
+        return {
+          text: item.caption ?? "",
+          pageCard: { pageId: item.pageId, pictureItemId: item.itemId },
+        };
+      }
       return {
         text: item.caption ?? "",
         attachment: {
@@ -320,6 +326,9 @@ const contentOf = (item: ShownItem): MessageContent => {
     default: {
       return {
         text: item.text,
+        ...(item._tag === "BillyText" && item.pageId !== undefined
+          ? { pageCard: { pageId: item.pageId } }
+          : {}),
         ...(item.repliedTo === undefined
           ? {}
           : { quote: quoteOf(item.repliedTo) }),

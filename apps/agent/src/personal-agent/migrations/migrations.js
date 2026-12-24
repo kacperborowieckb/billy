@@ -152,6 +152,7 @@ import m0150 from "./20261224115427_pictures_of_earlier_jobs/migration.sql";
 import m0151 from "./20261224130637_changes_without_undo/migration.sql";
 import m0152 from "./20261224131147_spoken_target_labels/migration.sql";
 import m0153 from "./20261224163818_billy_pages/migration.sql";
+import m0154 from "./20261224165510_page_of_a_card/migration.sql";
 
 export default {
   migrations: {
@@ -309,5 +310,6 @@ export default {
     "20261224130637_changes_without_undo": m0151,
     "20261224131147_spoken_target_labels": m0152,
     "20261224163818_billy_pages": m0153,
+    "20261224165510_page_of_a_card": m0154,
   },
 };

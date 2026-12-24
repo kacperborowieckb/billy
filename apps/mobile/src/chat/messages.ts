@@ -61,6 +61,11 @@ export interface ReplyTarget {
   quote: MessageQuote;
 }
 
+export interface PageCard {
+  pageId: string;
+  pictureItemId?: string;
+}
+
 export interface ChatMessage {
   kind: "message";
   id: string;
@@ -70,6 +75,7 @@ export interface ChatMessage {
   attachment?: Attachment;
   rich?: RichKind;
   ownerProofLink?: OwnerProofLink;
+  pageCard?: PageCard;
   isPending?: boolean;
   quote?: MessageQuote;
   reaction?: string;

@@ -2,7 +2,7 @@
 
 The rules that are true now for Billy Pages: pages that Billy makes for the Owner, with current values. The full design is spec [#1160](https://github.com/kacperborowieckb/billy/issues/1160). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)). Not built: Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)), the open page in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)), research ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)), copies ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)), and changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
+Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)). Not built: Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)), research ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)), copies ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)), and changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
 
 ## Make a page
 
@@ -41,7 +41,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 
 - `sendPageCards` sends the Page cards after the reply of the Turn is confirmed. `card_event_id` of a page names the Event whose reply it follows. When the reply does not arrive, there is no card.
 - Telegram shows the picture, the name, and the button "Open" (`web_app`). With no picture, the card is a text message with the button.
-- The app shows the picture with the name, and no button until [#1167](https://github.com/kacperborowieckb/billy/issues/1167).
+- The app shows the picture, the name, and the button "Open". The item of the card in the Display transcript has the `pageId`, also for a card in Telegram. An app from before the page screen ignores it and shows the picture as a file.
 - When the Channel refuses the card, Billy says so in one line, and `send` sends the card again.
 - `cardPictureOf` gives the newest file of the version with the purpose `card`. A better picture is one more `keepCardPicture`.
 
@@ -54,12 +54,24 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 | `GET /pages/open?page=<id>` | The same document for each page, with no data |
 | `POST /pages/last-values` | The layout and the last values with their times. It marks the page as opened. |
 | `POST /pages/source` | The current value of one source, or its last value with the reason |
+| `GET /pages/list` | The id, the name, and the last use of each page, the last used first. Only for the app. |
 
-- `pageOwnerOf` finds the Owner from the `Authorization` header. In Telegram this is the signed login data of the Mini App. An old, changed, or missing proof, an account with no Owner, and a suspended Owner get 401. A page that this Owner does not have gets 404. The app adds its Device proof in this function.
-- `/pages/last-values` has the limit of the Device socket for each network address, under its own key.
-- A new open reads the sources again. There is no pull to refresh.
+- `pageOwnerOf` finds the Owner from the `Authorization` header. In Telegram this is the signed login data of the Mini App. An old, changed, or missing proof, an account with no Owner, and a suspended Owner get 401. A page that this Owner does not have gets 404. In the app it is the Device authorization. A wrong secret, a revoked Device, and a suspended Owner get 401.
+- The list takes only a Device proof, because the web has no list ([decision 0143](../decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md)). The last use of a page is its last open or its last change.
+- `/pages/last-values` and `/pages/list` have the limit of the Device socket for each network address, each under its own key.
+- A new open reads the sources again. In Telegram there is no pull to refresh.
 - No model runs. A Script run at an open, also the Script of a service source, is a Usage row `script_run` with an Event id that starts with `page-open:`.
 - A value is kept only when the page still has the version that was read and no Forget came between. `billy_pages.forget_count` counts each Forget for this.
+
+## The app
+
+The code is in `apps/mobile/src/pages`. One screen (`app/pages/[page].tsx`) shows each page, so a new page needs no app update.
+
+- **Pages** in the ... menu opens the list. Its first entry is Progress, which keeps its native screen ([Routines](routines.md#the-progress-screen)). Then come the pages, the last used first. A card in the chat opens the same screen.
+- `openPage` shows the values that the phone keeps, then the last values of the server, then each current value when it arrives. Pull to refresh and the Refresh button read them again.
+- When Billy does not answer, the page keeps its values and their times, and the foot says so. A page that is gone leaves the phone. A refused Device sees no values.
+- The phone cache keeps the values of each opened page and the list ([Mobile Channel](mobile-channel.md#the-app-chat)). A Forget, a revoke, and an unpair remove them. An answer that the app asked for before a Forget is not kept, because each write names the transcript revision that the app had when it asked. When two reads of one page overlap, the phone keeps the value of each source with the newest read time, and the version of the read that started last.
+- `PageWebView` shows the live page in a web view (`react-native-webview`, in Expo Go). The web view permits only `about:blank` and `about:srcdoc`, keeps no data, and shows no link preview. The app opens a link in the browser only when the page asks for it and the link is in the values that the app has.
 
 ## Versions and files
 
@@ -72,6 +84,7 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 - A version goes when the Turn that made it is in the plan, or when its name, layout, or sources name a forgotten id. The Turns that name such a page join the plan, except the Turns that made its earlier versions, because those cannot hold what a later version said.
 - A last value and a file go when their version goes, or when their `record_ids` hold a forgotten id. The next open reads the value again from what is left.
 - A page with no version left goes, and its card opens nothing. Else the newest version that is left is the current one.
+- Each Forget raises the transcript revision, so each phone drops its copies of pages and of the list at its next connect.
 - The preview names the pages that go and the pages that only lose saved values ([Storage and Forget](storage-and-forget.md)).
 
 ## The renderer
@@ -91,7 +104,7 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 
 ## Proof
 
-The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)).
+The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, `pnpm control device chat --open-page` opens it as the app does, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)).
 
 ## Why
 

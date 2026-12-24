@@ -4,7 +4,13 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
-import { ownerWithRuns } from "./billy-page-flow.ts";
+import {
+  distanceSource,
+  logRun,
+  makePageCard,
+  ownerWithRuns,
+  pageInput,
+} from "./billy-page-flow.ts";
 import { fakeMcpServer } from "./fakes.ts";
 
 export const calendarEvents = [
@@ -64,4 +70,32 @@ export const ownerWithCalendar = async (userId: number) => {
     defaultBehaviorConfig.mcpConnectTimeoutMillis
   );
   return owner;
+};
+
+const everyDay = {
+  startTime: "{{today - 12 months | instant}}",
+  endTime: "{{today + 12 months | instant}}",
+};
+
+const calendarSource = {
+  ...weekSource,
+  read: { ...weekSource.read, arguments: everyDay },
+};
+
+export const eventsToday = (...titles: readonly string[]) =>
+  calendarHolds(
+    titles.map((summary) => ({ summary, start: new Date().toISOString() }))
+  );
+
+export const pageOfRunsAndCalendar = async (userId: number) => {
+  const owner = await ownerWithCalendar(userId);
+  eventsToday("Dentist");
+  await logRun(userId, owner.runId, "8 km");
+  const pageId = await makePageCard(
+    userId,
+    pageInput([distanceSource(owner.runId), calendarSource])
+  );
+  await logRun(userId, owner.runId, "5 km");
+  eventsToday("Dentist", "Swim");
+  return { ...owner, pageId };
 };

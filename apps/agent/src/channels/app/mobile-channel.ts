@@ -209,16 +209,12 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
         ({ itemId }) => itemId
       ),
     sendAlbum: (album) => storedAlbum(sinks, album),
-    sendPageCard: (card) => {
-      const { text, picture } = shownPageCardOf(card);
-      return storedThenSynced(
+    sendPageCard: (card) =>
+      storedThenSynced(
         sinks,
-        picture === undefined
-          ? transcript.appendBillyText(appChannelName, text)
-          : transcript.appendBillyPicture(appChannelName, picture),
+        transcript.appendPageCard(appChannelName, shownPageCardOf(card)),
         ({ itemId }) => itemId
-      );
-    },
+      ),
     sendOwnerProofLink: (link) =>
       storedThenSynced(
         sinks,

@@ -1,0 +1,114 @@
+import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { NativeButton } from "../../src/blocks/native-button";
+import { PressableScale } from "../../src/chat/pressable-scale";
+import { bodyStyle } from "../../src/lab/lab-card";
+import type { PageView } from "../../src/pages/open-page";
+import { PageWebView } from "../../src/pages/page-web-view";
+import { useBillyPage } from "../../src/pages/use-billy-page";
+import { usePairing } from "../../src/pairing/pairing-provider";
+import { tokens, useColors } from "../../src/theme/theme";
+
+const { space, size } = tokens;
+
+const reasons = {
+  gone: "This page is gone. Ask Billy in the chat for a new one.",
+  notAllowed: "This page does not open on this iPhone.",
+  notOpened: "Billy did not answer. Check the network and try again.",
+} as const;
+
+const PageReason = ({
+  kind,
+  onTryAgain,
+}: {
+  kind: keyof typeof reasons;
+  onTryAgain: () => void;
+}) => {
+  const colors = useColors();
+  return (
+    <View style={{ gap: space["space-3"], padding: space["space-4"] }}>
+      <Text style={bodyStyle(colors.ink, "400")}>{reasons[kind]}</Text>
+      {kind === "gone" ? null : (
+        <NativeButton label="Try again" onPress={onTryAgain} />
+      )}
+    </View>
+  );
+};
+
+const PageBody = ({
+  view,
+  onTryAgain,
+}: {
+  view: PageView;
+  onTryAgain: () => void;
+}) => {
+  switch (view.kind) {
+    case "opening": {
+      return <ActivityIndicator style={{ padding: space["space-4"] }} />;
+    }
+    case "shown": {
+      return <PageWebView page={view.page} />;
+    }
+    default: {
+      return <PageReason kind={view.kind} onTryAgain={onTryAgain} />;
+    }
+  }
+};
+
+const RefreshButton = ({ onPress }: { onPress: () => void }) => {
+  const colors = useColors();
+  return (
+    <PressableScale
+      label="Refresh"
+      onPress={onPress}
+      style={{
+        width: size["size-touch"],
+        height: size["size-touch"],
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <SymbolView name="arrow.clockwise" tintColor={colors.ink} size={20} />
+    </PressableScale>
+  );
+};
+
+export default function PageScreen() {
+  const { page: pageId } = useLocalSearchParams<{ page: string }>();
+  const { state } = usePairing();
+  const { view, isRefreshing, refresh } = useBillyPage(pageId);
+  const insets = useSafeAreaInsets();
+
+  if (state.status === "unpaired") {
+    return <Redirect href="/connect" />;
+  }
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerTitle: view.kind === "shown" ? view.page.drawing.name : "Page",
+          headerRight: () => <RefreshButton onPress={refresh} />,
+        }}
+      />
+      <ScrollView
+        alwaysBounceVertical
+        contentContainerStyle={{ flex: 1, paddingBottom: insets.bottom }}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />
+        }
+      >
+        <PageBody view={view} onTryAgain={refresh} />
+      </ScrollView>
+    </>
+  );
+}
