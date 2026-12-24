@@ -90,7 +90,7 @@ Known limits:
 - A match of the own watch that comes while a Job Turn still runs gives the normal message of the watch. When the job then waits for that watch, the same match also ends the Wait.
 - A match that wakes a waiting job is in the wake reasons, but it has no entry of its own in the Work Log.
 - An undo of a cancelled Schedule does not bring back its stopped job.
-- After a rollback to a version before the Wait, a waiting job rests until a newer version runs.
+- A rollback to a version before [decision 0136](../decisions/0136-a-goal-uses-the-normal-job.md#known-limits) does not work: there no job can start.
 
 ### The Budget Wait
 

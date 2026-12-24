@@ -383,7 +383,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 
 - `test/goal-work.test.ts` proves a goal on the normal engine through the Edge, the Durable Object, real Workflow instances, the scripted models, and a clock that the test moves:
   - a job starts with no Owner message, reads a Note, a Connection, the web, and the browser, runs a Script, and gives one result; its Trace names its Job start
-  - the Work Log of the goal: the next job reads it, and the plan shows its done and open steps
+  - the Work Log of the goal: the next job reads it, and the plan shows its done and open steps; a draft needs no source after a job that read the web
   - a private word goes to no Browser Task, and a Part Brief with one waits for a tap
   - a pause and an end of the goal end its waiting job, also in a Budget Wait
   - two goals take turns, and a chat request starts at once while the 3 places of own work are full

@@ -70,6 +70,9 @@ The current rules are in [Goals](../areas/goals.md#the-goal-job) and [Background
 - A job whose Part waits at the Budget keeps its place until the next local day, because the job itself waits for the Part.
 - The private words of a goal are the words that the choice call marked in the plan and in the earlier help. Code does not see a private word from a Note, the Profile, the Work Log, or a steering message in a query. This is the rule of each other job ([0125](0125-own-accounts-together-and-the-web-after-private-text.md)).
 - The Goal Help has no pictures, so the screenshots of a Goal Job do not reach the Owner.
-- After a rollback to a version before this record, a job in a Budget Wait rests until a newer version runs, and the old research notes are gone from the plans.
+- A rollback to a version before this record does not work. The migration drops columns that the older version writes, so there no Background Job and no Goal Plan can start. A fault gets a fix that goes forward, as [0084](0084-model-call-cost-and-cost-budgets.md) says.
+- A Forget of a goal takes its job rows, so the cost of these jobs leaves the Self-started Budget of that day. The jobs of Scheduled Tasks work the same way.
+- A page read with no browser time in the answer of the service writes no Usage row. A job that read only such a page can finish with no source, and code still refuses a URL that it did not find.
+- The arguments of a call to a Connection have no check for private words. The Trust Level rules and the taps of each job hold there.
 - What code cannot see in a query stays as [0121](0121-goal-job.md) says: a name that the choice call did not mark, and a marked name in another grammatical form.
 - No real model has run a job of a goal on this engine. Only the scripted model proves the rules.
