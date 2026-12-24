@@ -6,7 +6,7 @@ State in one or two sentences, in product words, what changes for the Owner or t
 
 |  |  |
 | --- | --- |
-| **Proof** | Decisive results: `pnpm verify` and the control CLI proof for app behavior |
+| **Proof** | Decisive results: the tests of the change, the `Verify` check, and the control CLI proof for app behavior |
 | **Not proven** | Gaps that affect the merge, with the reason, or none |
 | **Decide** | **1.** Question **a ★** recommended option **b** other option (delete the row when there is nothing to decide) |
 | **You** | What the repository owner must do, or nothing |

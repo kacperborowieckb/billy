@@ -9,6 +9,7 @@ import {
   fakeCalendarWatchPrefix,
 } from "./fake-calendar-model.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
+import { flowOutboxLine } from "./flow-behavior.ts";
 import { approvalRequestOf, rejectedCreate } from "./flow-calendar.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
 import { expectReviews } from "./flow-reviews.ts";
@@ -46,7 +47,7 @@ const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
   yield* expectText(
     "covered create of a Scheduled Task Turn",
     taskMessage,
-    "Adds in 20 s: "
+    flowOutboxLine
   );
   yield* flowCheck(
     "Undo button of the Scheduled Task Turn send",
@@ -92,7 +93,7 @@ export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
 
     yield* owner.say(`${fakeCalendarCreatePrefix}${grantedEventTitle}`);
     const queued = yield* owner.nextMessage("covered calendar create");
-    yield* expectText("covered calendar create", queued, "Adds in 20 s: ");
+    yield* expectText("covered calendar create", queued, flowOutboxLine);
     yield* flowCheck(
       "covered calendar create waits",
       (yield* createdWithTitle(run, grantedEventTitle)).length === 1,
@@ -114,7 +115,7 @@ export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
     yield* rejectedCreate(run, "Gym", `create "Gym" Thu 3 Dec 08:00-10:00`);
     yield* coveredScheduledTask(run);
     yield* Console.log(
-      "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited 20 s in the Outbox with no card, and Sent shows only after the calendar returned an event id. A call with another title got a card. A Scheduled Task Turn, a run without Owner words, made the same call: the Grant covered it, so it waited in the Outbox with no Proposal, and the alarm sent it."
+      "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited in the Outbox with no card, and Sent shows only after the calendar returned an event id. A call with another title got a card. A Scheduled Task Turn, a run without Owner words, made the same call: the Grant covered it, so it waited in the Outbox with no Proposal, and the alarm sent it."
     );
   }
 );
@@ -210,7 +211,7 @@ export const storedScriptRunsUnderTheGrant = Effect.fnUntraced(
     yield* expectText(
       "covered create of a Stored Script run",
       ran,
-      "Adds in 20 s: "
+      flowOutboxLine
     );
     yield* expectText(
       "covered create of a Stored Script run sent",

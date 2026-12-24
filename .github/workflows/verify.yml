@@ -75,8 +75,8 @@ jobs:
   agent-mcp-flow:
     name: Agent MCP flow
     runs-on: ubuntu-latest
-    # Measured 4:28 on PR #932 (2026-12-11). Steps 15f and 15h each wait up to 1:00
-    # for the next wall-clock minute, so a run can take about 6:30. Margin about 2:30.
+    # Measured 2:53 and 3:00 on a local machine (2026-12-24). Steps 15f, 15h, and 20c each
+    # wait up to 1:00 for the next wall-clock minute, so a run can take about 5:00.
     timeout-minutes: 9
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -102,7 +102,7 @@ jobs:
         run: pnpm turbo run verify:mcp-flow --affected --filter=@repo/agent --log-order=stream
 
   agent-tests:
-    name: Agent tests ${{ matrix.shard }}/4
+    name: Agent tests ${{ matrix.shard }}/7
     runs-on: ubuntu-latest
     timeout-minutes: 7
     env:
@@ -111,7 +111,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -130,7 +130,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Run one shard of the agent tests
-        run: pnpm turbo run test --affected --filter=@repo/agent -- --shard=${{ matrix.shard }}/4
+        run: pnpm turbo run test --affected --filter=@repo/agent -- --shard=${{ matrix.shard }}/7
 
   verify:
     name: Verify
