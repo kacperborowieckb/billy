@@ -411,6 +411,7 @@ export const useTranscriptChat = (
     isReady,
     status: socket.status,
     transcript: state,
+    pages: cache?.pages,
     unreadAfter: readMarker.marker.unreadAfter,
     isTyping: typing.isTyping,
     presses,

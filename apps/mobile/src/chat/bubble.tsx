@@ -15,6 +15,8 @@ import {
 } from "./metrics";
 import { OwnerProofLinkButton } from "./owner-proof-link-button";
 import type { OpenOwnerProofLink } from "./owner-proof-link-button";
+import { OpenPageButton, PagePicture } from "./page-card";
+import type { PageCardHandlers } from "./page-card";
 import { ReactionBadge, reactionBadgeSpace } from "./reaction-badge";
 import { RichCard } from "./rich-card";
 import { SetCardButtons, SetCardFooter } from "./set-card";
@@ -56,6 +58,7 @@ export interface BubbleActions {
   onOpenDocument?: (documentItemId: string) => void;
   onOpenOwnerProofLink?: OpenOwnerProofLink;
   undo?: UndoHandlers;
+  pageCards?: PageCardHandlers;
 }
 
 const MessageBody = ({
@@ -129,8 +132,16 @@ const documentItemIdOf = (message: ChatMessage) =>
 
 const openPropsOf = (
   message: ChatMessage,
-  onOpenDocument: BubbleActions["onOpenDocument"]
+  { onOpenDocument, pageCards }: BubbleActions
 ): PressableProps => {
+  const { pageCard } = message;
+  if (pageCard !== undefined && pageCards !== undefined) {
+    return {
+      onPress: () => pageCards.onOpen(pageCard.pageId),
+      accessibilityRole: "button",
+      accessibilityHint: "Opens the page",
+    };
+  }
   const documentItemId = documentItemIdOf(message);
   return documentItemId === undefined || onOpenDocument === undefined
     ? {}
@@ -170,13 +181,14 @@ export const Bubble = ({
   onOpenDocument,
   onOpenOwnerProofLink,
   undo,
+  pageCards,
 }: PositionedMessage & BubbleActions) => {
   const colors = useColors();
   const { resolved, act, revert } = useSetItemOutcome();
   const isBilly = message.sender === "billy";
   const showsAvatar = isBilly && (position === "single" || position === "last");
   const startsGroup = position === "single" || position === "first";
-  const { setItem, ownerProofLink, reaction } = message;
+  const { setItem, ownerProofLink, pageCard, reaction } = message;
   return (
     <View
       style={{
@@ -217,7 +229,7 @@ export const Bubble = ({
             <Pressable
               accessible={!setItem}
               accessibilityLabel={spokenTextOf(message)}
-              {...openPropsOf(message, onOpenDocument)}
+              {...openPropsOf(message, { onOpenDocument, pageCards })}
               {...replyPropsOf(message, onReply)}
               style={{
                 paddingVertical: bubblePaddingVertical,
@@ -230,6 +242,7 @@ export const Bubble = ({
                 ...cornersOf(isBilly, position),
               }}
             >
+              <PagePicture card={pageCard} handlers={pageCards} />
               <MessageBody message={message} isBilly={isBilly} />
               {setItem ? (
                 <SetCardFooter
@@ -249,6 +262,7 @@ export const Bubble = ({
             <RichCard kind={message.rich} />
           </View>
         ) : null}
+        <OpenPageButton card={pageCard} handlers={pageCards} />
         <UndoButtons message={message} undo={undo} />
         {setItem?.actions?.length ? (
           <SetCardButtons

@@ -12,7 +12,16 @@ import type {
 } from "@repo/contracts/transcript";
 import { Option, Schema } from "effect";
 
+import {
+  createPageTables,
+  deletePageRows,
+  memoryOnlyPageCache,
+  pageCacheOf,
+} from "../pages/page-cache.ts";
+import type { PageCache, PageCacheAccess } from "../pages/page-cache.ts";
+import type { CacheDatabase } from "./cache-database";
 import { cursorOfFact, revisionOfFact } from "./cache-facts.ts";
+import { ignoreFailure, taskQueue } from "./cache-queue.ts";
 import type { CachedTranscript } from "./cached-transcript";
 import type { PendingMessage } from "./pending-messages";
 
@@ -44,21 +53,7 @@ CREATE TABLE IF NOT EXISTS cache_facts (
   name TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL
 );
-`;
-
-type BindValue = string | number | null;
-
-export interface CacheDatabase {
-  readonly execAsync: (source: string) => Promise<void>;
-  readonly runAsync: (
-    source: string,
-    ...params: BindValue[]
-  ) => Promise<unknown>;
-  readonly getAllAsync: <Row>(source: string) => Promise<Row[]>;
-  readonly withExclusiveTransactionAsync: (
-    task: (transaction: CacheDatabase) => Promise<void>
-  ) => Promise<void>;
-}
+${createPageTables}`;
 
 type FactName =
   | "deviceId"
@@ -172,6 +167,7 @@ export interface PhoneCache {
   readonly replaceTranscript: (revision: TranscriptRevision) => void;
   readonly keepReadCursor: (cursor: TranscriptCursor) => void;
   readonly keepProgress: (routines: readonly RoutineProgress[]) => void;
+  readonly pages: PageCache;
 }
 
 const emptyOpenedCache: OpenedCache = {
@@ -192,8 +188,7 @@ const writeFact = (database: CacheDatabase, name: FactName, value: string) =>
     value
   );
 
-const deleteEveryRow =
-  "DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM outbox_files; DELETE FROM routine_progress; DELETE FROM cache_facts;";
+const deleteEveryRow = `DELETE FROM transcript_items; DELETE FROM outbox; DELETE FROM outbox_files; DELETE FROM routine_progress; DELETE FROM cache_facts; ${deletePageRows}`;
 
 const clearedForDevice = async (
   database: CacheDatabase,
@@ -269,15 +264,6 @@ const preparedDatabase = async (
   return database;
 };
 
-const ignoreFailedWrite = () => null;
-
-const writeQueue = () => {
-  let queue: Promise<unknown> = Promise.resolve();
-  return (write: () => Promise<unknown>) => {
-    queue = queue.then(write).catch(ignoreFailedWrite);
-  };
-};
-
 interface OpenedDatabase {
   readonly database: CacheDatabase;
   readonly deviceId: DeviceId;
@@ -288,17 +274,33 @@ const cacheOf = (
   { database, deviceId, clock }: OpenedDatabase,
   opened: OpenedCache
 ): PhoneCache => {
-  const queue = writeQueue();
-  const write = (task: (transaction: CacheDatabase) => Promise<unknown>) =>
+  const queue = taskQueue();
+  const write = (task: (transaction: CacheDatabase) => Promise<unknown>) => {
     queue(() =>
       database.withExclusiveTransactionAsync(async (transaction) => {
         if (await belongsTo(transaction, deviceId)) {
           await task(transaction);
         }
       })
-    );
+    ).catch(ignoreFailure);
+  };
+  const read = <Value>(task: (opened: CacheDatabase) => Promise<Value>) =>
+    queue(async () =>
+      (await belongsTo(database, deviceId)) ? await task(database) : null
+    ).catch(ignoreFailure);
+  const writeAtRevision: PageCacheAccess["writeAtRevision"] = (
+    revision,
+    task
+  ) =>
+    write(async (transaction) => {
+      const facts = await factsOf(transaction);
+      if (facts.get("transcriptRevision") === revision) {
+        await task(transaction);
+      }
+    });
   return {
     opened,
+    pages: pageCacheOf({ read, write, writeAtRevision }),
     keepItems: (items) =>
       write(async (transaction) => {
         await Promise.all(
@@ -355,7 +357,7 @@ const cacheOf = (
     replaceTranscript: (revision) =>
       write(async (transaction) => {
         await transaction.execAsync(
-          "DELETE FROM transcript_items; DELETE FROM cache_facts WHERE name = 'startCursor';"
+          `DELETE FROM transcript_items; DELETE FROM cache_facts WHERE name = 'startCursor'; ${deletePageRows}`
         );
         await writeFact(transaction, "transcriptRevision", revision);
       }),
@@ -383,6 +385,7 @@ const keepNothing = () => null;
 
 const memoryOnlyCache: PhoneCache = {
   opened: emptyOpenedCache,
+  pages: memoryOnlyPageCache,
   keepItems: keepNothing,
   keepOutbox: keepNothing,
   keepTranscriptStart: keepNothing,
