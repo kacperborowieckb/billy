@@ -157,6 +157,7 @@ const startPlannedJob = Effect.fnUntraced(function* startPlannedJob(
       recordIds: [
         goalPlanId,
         planned.plannedJobId,
+        ...planned.recordIds,
         ...findings.map(({ entryId }) => entryId),
       ],
     },

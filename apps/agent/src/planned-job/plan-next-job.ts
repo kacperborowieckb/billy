@@ -2,6 +2,7 @@ import { Cause, DateTime, Effect, Option } from "effect";
 
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { raisedTrust } from "../background-job/job-trust.ts";
 import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
@@ -29,7 +30,11 @@ import { PlannedJobs } from "./planned-jobs.ts";
 import { planningInstructions } from "./planning-instructions.ts";
 import { decodePlanningAnswer } from "./planning-request-schema.ts";
 import type { JobInAnswer } from "./planning-request-schema.ts";
-import { isFinding, planningRequestText } from "./planning-request.ts";
+import {
+  isFinding,
+  planningRequestText,
+  shownPlannedJobsOf,
+} from "./planning-request.ts";
 import type { PlanningFacts } from "./planning-request.ts";
 import { goalToPlanOf } from "./planning-sources.ts";
 import type { GoalToPlan } from "./planning-sources.ts";
@@ -47,6 +52,24 @@ const ownerTextOf = ({ plan, entries }: PlanningFacts, job: JobInAnswer) =>
     job.task,
     job.reason,
   ].join("\n");
+
+const trustOfShown = (facts: PlanningFacts) => {
+  let trust = trustOfEntries(facts.entries);
+  for (const planned of shownPlannedJobsOf(facts)) {
+    trust = raisedTrust(trust, planned.trust);
+  }
+  return trust;
+};
+
+const recordIdsOfShown = (facts: PlanningFacts) => [
+  ...new Set([
+    ...facts.entries.map(({ entryId }) => entryId),
+    ...shownPlannedJobsOf(facts).flatMap(({ plannedJobId, recordIds }) => [
+      plannedJobId,
+      ...recordIds,
+    ]),
+  ]),
+];
 
 const workOfAnswer = Effect.fnUntraced(function* workOfAnswer(
   job: JobInAnswer | null,
@@ -79,11 +102,11 @@ const workOfAnswer = Effect.fnUntraced(function* workOfAnswer(
     findingIds: [...new Set(job.findings)],
     dueAt: DateTime.formatIso(due),
     trust: {
-      ...trustOfEntries(entries),
+      ...trustOfShown(facts),
       trustLevel: "owner",
       gotUntrustedFileText: false,
     },
-    recordIds: entries.map(({ entryId }) => entryId),
+    recordIds: recordIdsOfShown(facts),
   }));
 });
 

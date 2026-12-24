@@ -672,4 +672,55 @@ describe("a Forget", { timeout: 60_000 }, () => {
     expect(await plannedSchedules(ownerId)).toEqual([]);
     expect(await planRow(ownerId)).toMatchObject({ state: "active" });
   });
+
+  it("of a Note removes the job that a Planned Job started, when only its planning read the Note", async () => {
+    const userId = 1_118_052;
+    const ownerId = await ownerWithOpenJob(userId);
+    await keepNote(ownerId, "Falcon lease", "turn-note");
+    const noteId = await noteIdOf(ownerId, "Falcon lease");
+    await execute(ownerId, [
+      `UPDATE planned_jobs SET record_ids = '["${noteId}"]'`,
+    ]);
+    scriptJobModel([findsNothing]);
+    await firesPlannedJob(ownerId);
+    await jobsEnd(ownerId);
+    expect(await jobsOf(ownerId)).toHaveLength(1);
+
+    await approveForget(
+      userId,
+      await askToForget(userId, ownerId, { noteIds: [noteId] })
+    );
+
+    await advanceUntil(async () => expect(await jobsOf(ownerId)).toEqual([]));
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await everyStoreText(ownerId)).not.toContain(plannedTask);
+  });
+
+  it("of a Note reaches a Planned Job whose planning read a missed task from the Note", async () => {
+    const userId = 1_118_053;
+    const ownerId = await ownerWithOpenJob(userId);
+    await execute(ownerId, [
+      `UPDATE planned_jobs SET record_ids = '["note-of-the-task"]', knows_private_text = 1`,
+    ]);
+    await pauses(userId);
+    await firesPlannedJob(ownerId);
+    await resumes(userId);
+    await resumedAMinuteAgo(ownerId);
+    scriptPlanning([plans({ task: "try the race page again" })]);
+    await look(ownerId, "second", [pickNoGoal, otherTopic]);
+
+    const rows = await rowsOf<{
+      record_ids: string;
+      knows_private_text: number;
+    }>(
+      ownerId,
+      "SELECT record_ids, knows_private_text FROM planned_jobs WHERE state = 'open'"
+    );
+    expect(rows).toEqual([
+      {
+        record_ids: expect.stringContaining("note-of-the-task"),
+        knows_private_text: 1,
+      },
+    ]);
+  });
 });

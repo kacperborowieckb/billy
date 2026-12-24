@@ -27,10 +27,14 @@ interface PlanningTime {
   readonly timeZone: DateTime.TimeZone.Named;
 }
 
-const ownerTasksOf = (planned: readonly PlannedJob[]) =>
-  planned
-    .filter(({ trust }) => trust.trustLevel === "owner")
-    .map(({ task }) => task);
+const shownOf = (planned: readonly PlannedJob[]) =>
+  planned.filter(({ trust }) => trust.trustLevel === "owner");
+
+export const shownPlannedJobsOf = ({
+  missed,
+  stopped,
+}: Pick<PlanningFacts, "missed" | "stopped">) =>
+  shownOf(missed === undefined ? stopped : [missed, ...stopped]);
 
 export const isFinding = ({ kind }: Pick<WorkLogEntry, "kind">) =>
   kind === "found";
@@ -41,7 +45,7 @@ export const planningRequestText = (
 ) => {
   const at = ({ recordedAt }: WorkLogEntry) =>
     localTimeOf(DateTime.makeUnsafe(recordedAt), timeZone);
-  const [missedTask] = ownerTasksOf(missed === undefined ? [] : [missed]);
+  const [shownMissed] = shownOf(missed === undefined ? [] : [missed]);
   return encodePlanningRequest({
     now: localTimeOf(now, timeZone),
     goal: goalForModel(goalIdOf(0), plan),
@@ -59,7 +63,7 @@ export const planningRequestText = (
       isNew: entry.isNew === true,
       ...findingFactsOf(entry),
     })),
-    ...(missedTask === undefined ? {} : { missedTask }),
-    stoppedTasks: ownerTasksOf(stopped),
+    ...(shownMissed === undefined ? {} : { missedTask: shownMissed.task }),
+    stoppedTasks: shownOf(stopped).map(({ task }) => task),
   });
 };
