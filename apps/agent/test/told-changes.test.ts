@@ -174,6 +174,30 @@ describe("a message about a change", { timeout: 60_000 }, () => {
       text: "I set a reminder for the dentist.",
       sent: "I set a reminder for the dentist.",
     },
+    {
+      name: "adds nothing when one sentence gives the day and the time of the Reminder",
+      userId: 115_411,
+      text: "Set, you'll get it Thursday at 9:00.",
+      sent: "Set, you'll get it Thursday at 9:00.",
+    },
+    {
+      name: "adds one sentence when only a sentence about something else holds the time",
+      userId: 115_413,
+      text: "The clinic closes at 9:00.",
+      sent: withTold(
+        "The clinic closes at 9:00.",
+        'I set the reminder "Dentist" for Thu 09:00.'
+      ),
+    },
+    {
+      name: "adds one sentence when the text gives another time",
+      userId: 115_412,
+      text: "Set, you'll get it Thursday at 21:00.",
+      sent: withTold(
+        "Set, you'll get it Thursday at 21:00.",
+        'I set the reminder "Dentist" for Thu 09:00.'
+      ),
+    },
   ])(
     "$name, for a change with a value from outside text",
     async ({ userId, text, sent }) => {

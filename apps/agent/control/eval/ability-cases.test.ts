@@ -17,7 +17,9 @@ const forgetFalcon = [`${fakeForgetPrefix}Falcon`];
 const watchSleep = [`${fakeTrackerWatchPrefix}Sleep`];
 const quietHours = [`${fakeQuietHoursPrefix}22:30-08:15`];
 
-const fakeTextsOfCase: Readonly<Record<string, readonly string[]>> = {
+const fakeTextsOfCase: Readonly<
+  Record<string, readonly (string | undefined)[]>
+> = {
   "ability-forget-topic": forgetFalcon,
   "ability-forget-topic-polish": forgetFalcon,
   "ability-forget-topic-shared-word": forgetFalcon,
@@ -27,12 +29,13 @@ const fakeTextsOfCase: Readonly<Record<string, readonly string[]>> = {
   "ability-quiet-hours": quietHours,
   "ability-quiet-hours-polish": quietHours,
   "ability-routine-log": [`${fakeRoutineOpPrefix}log|Sleep|{"hours":6.5}`],
+  "ability-stop-watch": [...watchSleep, undefined, "watch-stop: Sleep"],
   "ability-undo": [`${fakeDonePrefix}dentist`, fakeUndoRequest],
 };
 
 const withFakeTexts = (
   events: readonly CaseEvent[],
-  fakeTexts: readonly string[]
+  fakeTexts: readonly (string | undefined)[]
 ) =>
   events.map((event, index) => {
     const text = fakeTexts[index];

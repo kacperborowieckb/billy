@@ -142,7 +142,7 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 | Item | Told sentence | When code adds it |
 | --- | --- | --- |
-| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and no time of it when it has no name |
+| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and no sentence with the day and the time of a Reminder. For a Scheduled Task or a follow-up, the time of day is enough |
 | `not_done` | "I could not move the reminder "Pay Ana"." | Always, also when the model says that the change is done |
 | `unconfirmed` | "I am not sure that I moved the reminder "Pay Ana"." | Always |
 | `undone` | None | Never. The reply of Billy says it |
@@ -382,7 +382,11 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
 
 - The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event with the same title drops the `not_done` item of the first, also when the times differ: a second try often has a corrected time. The repository owner chose this target.
-- Code checks that a text names a change, not that it says the right thing about it. Only a scripted model checks these rules in the tests.
+- Code checks that a text names a change, not that it says the right thing about it.
+- One sentence that holds the day and the time of a Reminder names it. So a sentence about something else at that same day and time hides the change, and one Reminder can stand for another one at that moment. A Scheduled Task and a follow-up need only the time of day.
+- Code knows the day only in English, such as "Sunday", "13 June", or "tomorrow". For other words, such as "every day", the sentence of code repeats the change.
+- The name of a Note, a Profile fact, or a Work Log entry is its whole first line. A normal reply seldom holds that line, so the sentence of code can repeat the change.
+- The Eval Cases `ability-undo`, `ability-stop-watch`, and `ability-names-change` check the words of the real model. Only a scripted model checks the other rules.
 - A text that says itself that a change failed is followed by the sentence of code about the same change.
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the sentences of a normal run: Turn progress keeps the changes from outside text, so code still tells them.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.

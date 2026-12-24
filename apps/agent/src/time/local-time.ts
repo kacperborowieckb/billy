@@ -1,4 +1,4 @@
-import { DateTime } from "effect";
+import { DateTime, Duration } from "effect";
 import type { Option } from "effect";
 
 import { setTimeZoneCall } from "../settings/settings-names.ts";
@@ -59,6 +59,43 @@ export const shortLocalTimeOf = (
   const local = DateTime.setZone(instant, timeZone);
   const { hour, minute, weekDay } = DateTime.toParts(local);
   return `${weekdayNames[weekDay]?.slice(0, 3)} ${twoDigits(hour)}:${twoDigits(minute)}`;
+};
+
+const daysAhead = (
+  instant: DateTime.Utc,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+) => {
+  const startOf = (moment: DateTime.Utc) =>
+    Date.parse(isoDayOf(moment, timeZone));
+  return (startOf(instant) - startOf(now)) / Duration.toMillis("1 day");
+};
+
+const relativeDayNames: Readonly<Record<number, readonly string[]>> = {
+  0: ["today", "tonight"],
+  1: ["tomorrow"],
+};
+
+export const dayNamesOf = (
+  instant: DateTime.Utc,
+  now: DateTime.Utc,
+  timeZone: DateTime.TimeZone
+): readonly string[] => {
+  const local = DateTime.setZone(instant, timeZone);
+  const { day, weekDay } = DateTime.toParts(local);
+  const weekday = weekdayNames[weekDay] ?? "";
+  const months = (["long", "short"] as const).map((month) =>
+    DateTime.format(local, { locale: "en-US", month })
+  );
+  return [
+    isoDayOf(instant, timeZone),
+    weekday,
+    weekday.slice(0, 3),
+    ...new Set(
+      months.flatMap((month) => [`${day} ${month}`, `${month} ${day}`])
+    ),
+    ...(relativeDayNames[daysAhead(instant, now, timeZone)] ?? []),
+  ];
 };
 
 export const timeZoneNotKnownText = `The time zone of the Owner is not known, so you do not know their local date or time. Before you do anything that depends on it, ask the Owner where they live or for their time zone. When they tell you, call ${setTimeZoneCall}.`;

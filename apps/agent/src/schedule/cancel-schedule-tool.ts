@@ -95,8 +95,9 @@ export const cancelScheduleTool = (
             scheduleNotCancelledMessage
           ),
           timeZone: ownerTimeZone,
+          now: DateTime.now,
         }),
-      targetLabel: ({ schedule, timeZone }) => {
+      targetLabel: ({ schedule, timeZone, now }) => {
         const cancelled = {
           action: schedule.action,
           dueAt: schedule.nextDueAt,
@@ -106,7 +107,7 @@ export const cancelScheduleTool = (
         };
         return sameTarget(
           `cancel of ${scheduleTargetText(cancelled)}`,
-          spokenSchedule("cancel", cancelled)
+          spokenSchedule("cancel", cancelled, now)
         );
       },
       change: changing("change to a Schedule"),

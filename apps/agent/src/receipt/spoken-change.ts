@@ -33,10 +33,24 @@ type SpokenVerb = keyof typeof pastOfVerb;
 
 const spokenVerbs = Object.keys(pastOfVerb) as [SpokenVerb, ...SpokenVerb[]];
 
+const SpokenMomentSchema = Schema.Struct({
+  days: Schema.Array(Schema.String),
+  clocks: Schema.Array(Schema.String),
+});
+
+export type SpokenMoment = typeof SpokenMomentSchema.Type;
+
+export const SpokenNameSchema = Schema.Union([
+  Schema.String,
+  SpokenMomentSchema,
+]);
+
+export type SpokenName = typeof SpokenNameSchema.Type;
+
 export const SpokenChangeSchema = Schema.Struct({
   verb: Schema.Literals(spokenVerbs),
   what: Schema.String,
-  names: Schema.Array(Schema.String),
+  names: Schema.Array(SpokenNameSchema),
 });
 
 export type SpokenChange = typeof SpokenChangeSchema.Type;
@@ -44,7 +58,7 @@ export type SpokenChange = typeof SpokenChangeSchema.Type;
 export const spokenChange = (
   verb: SpokenVerb,
   what: string,
-  names: readonly string[] = []
+  names: readonly SpokenName[] = []
 ): SpokenChange => ({ verb, what, names });
 
 export const spokenNameOf = (text: string) => {
@@ -95,7 +109,23 @@ export const clockNamesOf = (localTimeText: string): readonly string[] =>
 
 const comparable = (text: string) => in24Hours(text.replaceAll(/\s+/gu, " "));
 
-export const namesChange = (text: string, names: readonly string[]) => {
-  const words = comparable(text);
-  return names.some((name) => textFoundInWords(comparable(name), words));
-};
+const holdsAnyOf = (words: string, names: readonly string[]) =>
+  names.some((name) => textFoundInWords(comparable(name), words));
+
+const sentenceEndPattern =
+  /\n|(?<=[.!?])(?<!\b[apAP]\.[mM]\.)\s+|(?<=\b[apAP]\.[mM]\.)\s+(?=\p{Lu})(?!Sun|Mon|Tue|Wed|Thu|Fri|Sat)/u;
+
+const sentencesOf = (text: string) =>
+  text.split(sentenceEndPattern).map(comparable);
+
+const namesMoment = (text: string, { days, clocks }: SpokenMoment) =>
+  sentencesOf(text).some(
+    (sentence) => holdsAnyOf(sentence, days) && holdsAnyOf(sentence, clocks)
+  );
+
+export const namesChange = (text: string, names: readonly SpokenName[]) =>
+  names.some((name) =>
+    typeof name === "string"
+      ? holdsAnyOf(comparable(text), [name])
+      : namesMoment(text, name)
+  );

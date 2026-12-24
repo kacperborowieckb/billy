@@ -15,6 +15,7 @@ import { callNameOf } from "../settings/settings-names.ts";
 import { doneLabel } from "./done-prefix.ts";
 import { fixedTryCallIds } from "./fixed-tries.ts";
 import { queuedLinePrefix } from "./queued-send-line.ts";
+import { SpokenNameSchema } from "./spoken-change.ts";
 import type { SpokenChange } from "./spoken-change.ts";
 import type { TargetLabel } from "./target-label.ts";
 import { toldChangeOf } from "./told-change.ts";
@@ -100,7 +101,7 @@ const itemFields = {
     Schema.Struct({
       sentence: Schema.String,
       sentenceWhenSent: Schema.optionalKey(Schema.String),
-      names: Schema.Array(Schema.String),
+      names: Schema.Array(SpokenNameSchema),
     })
   ),
 };
