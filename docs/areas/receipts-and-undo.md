@@ -149,10 +149,10 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 - **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `close_open_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text. A follow-up has no name of its own, so the text must hold its time: "I set Thu 09:00 as the time to look again at "Buy a gift"."
 - **The name check** compares whole words, with no regard to capital letters. A time counts in its 24-hour and its 12-hour form.
-- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). At most `maxReceiptItems` different sentences come, and then the count of the others by their result: "There are 2 more changes. Ask me what I changed to see all.", "I am not sure about 1 more change.", "I could not make 1 more change." A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
+- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). At most `maxReceiptItems` different sentences come about changes that ran, and then one more: "There are 2 more changes. Ask me what I changed to see all." Each different sentence about a failed or unconfirmed change always comes. A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
 - **A sentence quotes** only text of a stored record, as a [label](#targets) does.
 - **No reaction and no silence.** A run with an item to tell delivers a text message. Code refuses `react` and `stay_silent` in it, and tells the model to name the change. A run with only silent items can end with a reaction. A run without Owner words can then also stay silent.
-- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it. At most `maxReceiptItems` (5) sentences come at the refusal limit, and then the count of the others by their result.
+- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it. The limit of the sentences is the same as in each other message.
 - **A queued change that fails later, or that a pause of the own work withdraws,** has no message to edit. Code then sends one plain message with the `not_done` or `unconfirmed` sentence to the Primary Channel.
 - **The one line with a button** is that of a queued send that nobody can take back.
 
@@ -171,7 +171,7 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 ## The refusal limit
 
-A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the [told sentences](#what-the-owner-is-told). They name at most `maxReceiptItems` (5) changes that the Turn made or tried, and gives only a count for the others, so the fixed line hides no change: each one is named or counted.
+A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the [told sentences](#what-the-owner-is-told). They name at most `maxReceiptItems` (5) changes that ran and give a count for the others, and they name each change that failed or that code cannot confirm. So the fixed line hides no change.
 
 - A change that ran gets a `done` item. This includes a change that the Owner asked for and a change of an earlier step that ran with no review.
 - A change that code cannot confirm gets an `unconfirmed` item. It can have run, so code tells it, and the sentence claims nothing that code cannot prove.

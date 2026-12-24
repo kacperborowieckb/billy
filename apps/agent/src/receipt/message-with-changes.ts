@@ -1,30 +1,14 @@
 import { Option } from "effect";
 
 import { countOf } from "../approval/approval-summary.ts";
-import type { Receipt, ReceiptCase, ReceiptItem } from "./receipt.ts";
+import type { Receipt, ReceiptItem } from "./receipt.ts";
 import { namesChange } from "./spoken-change.ts";
 
-type Outcome = "ran" | "not_run" | "unconfirmed";
+const otherChangesSentence = (count: number) =>
+  `There ${count === 1 ? "is" : "are"} ${countOf(count, "more change", "more changes")}. Ask me what I changed to see all.`;
 
-const outcomeOfCase: Readonly<Record<ReceiptCase, Outcome>> = {
-  saved: "ran",
-  undone: "ran",
-  queued: "ran",
-  done: "ran",
-  unconfirmed: "unconfirmed",
-  not_done: "not_run",
-};
-
-const sentenceOfOthers: Readonly<Record<Outcome, (count: number) => string>> = {
-  ran: (count) =>
-    `There ${count === 1 ? "is" : "are"} ${countOf(count, "more change", "more changes")}. Ask me what I changed to see all.`,
-  unconfirmed: (count) =>
-    `I am not sure about ${countOf(count, "more change", "more changes")}.`,
-  not_run: (count) =>
-    `I could not make ${countOf(count, "more change", "more changes")}.`,
-};
-
-const outcomes: readonly Outcome[] = ["ran", "unconfirmed", "not_run"];
+const mayHaveFailed = ({ case: itemCase }: ReceiptItem) =>
+  itemCase === "not_done" || itemCase === "unconfirmed";
 
 const timesOf = (sentence: string, sentences: readonly string[]) =>
   sentences.filter((other) => other === sentence).length;
@@ -32,30 +16,37 @@ const timesOf = (sentence: string, sentences: readonly string[]) =>
 const withTimes = (sentence: string, times: number) =>
   times === 1 ? sentence : `${sentence.replace(/\.$/u, "")}, ${times} times.`;
 
-const untoldSentencesOf = (
-  text: string,
-  { items, maxTold = items.length }: Receipt
-) => {
-  const untoldItems = items.flatMap(({ case: itemCase, told }) =>
+const untoldSentencesOf = (text: string, items: readonly ReceiptItem[]) =>
+  items.flatMap(({ told }) =>
     told === undefined ||
     text.includes(told.sentence) ||
     namesChange(text, told.names)
       ? []
-      : [{ sentence: told.sentence, outcome: outcomeOfCase[itemCase] }]
+      : [told.sentence]
   );
-  const untold = untoldItems.map(({ sentence }) => sentence);
+
+const countedSentencesOf = (
+  untold: readonly string[],
+  maxTold = untold.length
+) => {
   const shown = [...new Set(untold)].slice(0, maxTold);
-  const others = untoldItems.filter(
-    ({ sentence }) => !shown.includes(sentence)
-  );
+  const others = untold.filter((sentence) => !shown.includes(sentence)).length;
   return [
     ...shown.map((sentence) => withTimes(sentence, timesOf(sentence, untold))),
-    ...outcomes.flatMap((outcome) => {
-      const count = others.filter((other) => other.outcome === outcome).length;
-      return count === 0 ? [] : [sentenceOfOthers[outcome](count)];
-    }),
+    ...(others > 0 ? [otherChangesSentence(others)] : []),
   ];
 };
+
+const toldSentencesOf = (text: string, { items, maxTold }: Receipt) => [
+  ...countedSentencesOf(
+    untoldSentencesOf(
+      text,
+      items.filter((item) => !mayHaveFailed(item))
+    ),
+    maxTold
+  ),
+  ...countedSentencesOf(untoldSentencesOf(text, items.filter(mayHaveFailed))),
+];
 
 export const isShownWithButton = ({ isStoppableSend }: ReceiptItem) =>
   isStoppableSend === true;
@@ -69,7 +60,7 @@ export const messageWithChanges = (
     onSome: (kept) =>
       [
         text.trimEnd(),
-        untoldSentencesOf(text, kept).join(" "),
+        toldSentencesOf(text, kept).join(" "),
         kept.items
           .filter(isShownWithButton)
           .map(({ ownerLine }) => ownerLine)

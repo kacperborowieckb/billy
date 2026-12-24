@@ -111,11 +111,6 @@ export const triggerIdOfStopOfferId = (
     ? Option.some(offerId.slice(watchStopOfferPrefix.length))
     : Option.none();
 
-export const watchStopOfferOf = (triggerId: string): UndoOffer => ({
-  receiptItemId: `${watchStopOfferPrefix}${triggerId}`,
-  lines: [],
-});
-
 const keepWatchingOfferPrefix = "e";
 
 export const triggerIdOfKeepWatchingOfferId = (
@@ -150,11 +145,6 @@ export const triggerIdOfAcknowledgeOfferId = (
   offerId.startsWith(acknowledgeOfferPrefix)
     ? Option.some(offerId.slice(acknowledgeOfferPrefix.length))
     : Option.none();
-
-export const acknowledgeOfferOf = (triggerId: string): UndoOffer => ({
-  receiptItemId: `${acknowledgeOfferPrefix}${triggerId}`,
-  lines: [],
-});
 
 const goalOfferOf = (
   prefix: string,

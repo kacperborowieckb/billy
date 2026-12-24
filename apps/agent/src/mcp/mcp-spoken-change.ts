@@ -45,14 +45,11 @@ interface NamedServiceCall {
 const titlesOf = (names: readonly string[]) =>
   names.length === 0 ? "something" : names.map(targetTitle).join(", ");
 
-const namesToFind = ({ displayName, names }: NamedServiceCall) =>
-  names.length === 0 ? [displayName] : names.map(spokenNameOf);
-
 const spokenAddition = ({ displayName, names }: NamedServiceCall) =>
   spokenChange(
     "add",
     `${titlesOf(names)} to ${displayName}`,
-    namesToFind({ displayName, names })
+    names.map(spokenNameOf)
   );
 
 const spokenEdit = (
@@ -62,7 +59,7 @@ const spokenEdit = (
   spokenChange(
     verb,
     `${titlesOf(names)} in ${displayName}`,
-    namesToFind({ displayName, names })
+    names.map(spokenNameOf)
   );
 
 export const mcpSpokenChangeOf = (

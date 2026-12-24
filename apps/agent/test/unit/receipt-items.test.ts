@@ -330,12 +330,40 @@ describe("the items of a Receipt for every change", () => {
     }).pipe(Option.getOrThrow);
 
     expect(messageWithChanges("I am done.", Option.some(receipt))).toBe(
-      "I am done.\n\nI changed a note. I am not sure that I changed a note. I could not make 1 more change."
+      "I am done.\n\nI changed a note. I am not sure that I changed a note. I could not change a note."
     );
     expect(receiptTextForModel(receipt)).toBe(
       "(Receipt: what code recorded for this run. The Owner does not see it. Done: change_all_words. Not confirmed: change_word. Not done: change_word.)"
     );
   });
+});
+
+const itemOf = (itemCase: "done" | "not_done", sentence: string) => ({
+  case: itemCase,
+  toolName: "change_word",
+  meteredTool: "change_word",
+  connection: "",
+  ownerLine: sentence,
+  told: { sentence, names: [] },
+});
+
+it("limits only the sentences about changes that ran", () => {
+  expect(
+    messageWithChanges(
+      "I am done.",
+      Option.some({
+        items: [
+          itemOf("done", "I moved A."),
+          itemOf("done", "I moved B."),
+          itemOf("not_done", "I could not move C."),
+          itemOf("not_done", "I could not move D."),
+        ],
+        maxTold: 1,
+      })
+    )
+  ).toBe(
+    "I am done.\n\nI moved A. There is 1 more change. Ask me what I changed to see all. I could not move C. I could not move D."
+  );
 });
 
 describe("the items of a Receipt for a change with no allow", () => {

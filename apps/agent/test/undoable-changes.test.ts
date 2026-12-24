@@ -246,7 +246,7 @@ describe(
           "I set my limit to 0 messages a day.",
           "I could not change how I sound to Cheeky.",
           "I could not set the planned task for Thu 09:00.",
-          "I could not make 1 more change."
+          "I could not change what I know about you."
         ),
       ]);
       expect(sentTexts()[0]).not.toContain(reviewStoppedNotice);
