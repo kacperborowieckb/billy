@@ -35,6 +35,13 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - An Approval message and its edit, with every field of the Approvals, come back from the cache after a restart.
   - A cache of another Device is cleared. A cache that cannot open leaves the chat in memory.
   - The end of a pairing (revoke, unpair, Forget) deletes every row of the cache, and a write that the old cache queued before the clear keeps nothing.
+- `test/open-page.test.mjs` opens pages with the phone cache on `node:sqlite` and a Billy that answers, does not answer, or refuses:
+  - The last values show at once, then the current ones. A refresh reads them again.
+  - An opened page opens offline after a restart with its last values and their times. The list does the same.
+  - A source that is not read keeps its last value and says so.
+  - A page that is gone or is not in a new list leaves the phone. A refused Device sees no values.
+  - A new transcript revision (a Forget), an unpair, and another Device remove the pages and the list. An answer from before the Forget is not kept.
+- `test/transcript-state.test.mjs` checks that a page card shows its name and its picture, and names its page. `test/source.test.mjs` checks the settings of the web view: it loads only the page itself and keeps nothing on the phone.
 - `test/read-marker.test.mjs` checks the unread line and the banner:
   - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.
   - An opening with nothing new shows no line, also for a later message.
@@ -89,6 +96,16 @@ Then check the Owner proof link ([Mobile Channel](../areas/mobile-channel.md#own
 - A tap on Details of an Approval in Telegram adds a file item in the app. A tap on the file opens it in Quick Look, and its share button shares the file. With VoiceOver, the file item is a button, and a message of the app has the action Reply.
 
 Then check Approvals in the app ([Mobile Channel](../areas/mobile-channel.md#approvals-in-the-app)) with the same local Worker: send `todo: buy milk`, then `offer drop: milk`. The card shows "Drop it" as a card button, the same button as the set cards of the prototypes. A tap disables it, the card then shows `Selected "Drop it", done` with no buttons, and Billy's reply follows. With the same Owner in Telegram, a Telegram Approval shows only as Billy's text in the app.
+
+Then check Billy Pages ([Billy Pages](../areas/billy-pages.md#the-app)) with the same local Worker and the messages of [the agent guide](agent.md#billy-pages):
+
+- The card in the chat shows the name and "Open" (the local Worker makes no picture). A tap opens the page.
+- Log a new entry in the chat and open the page again: it shows the old value for a moment, then the new one. Pull down, and tap Refresh: the time at the foot changes.
+- Pages in the ... menu shows Progress first, then the pages, the last used first.
+- Turn on airplane mode, close the app, and open the page from Pages: it shows its last values with their time, and the foot says that Billy did not answer.
+- Send `hostile page` and tap everything on that page: only the link of its data opens, in Safari.
+- Forget the Routine: the app shows no copy of the page after its next connect, also offline.
+- Check dark appearance when the app has it, a large text size, and VoiceOver on the card and the page.
 
 ### Live check on a real Instance
 

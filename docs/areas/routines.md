@@ -149,7 +149,7 @@ This doc holds five slices of 0094: a daily habit from a chat message to a Check
 ### The progress screen
 
 - The app sends `ReadProgress` over the device socket, and the Personal Agent answers `Progress` with each Routine (in setup order), its name, its state (`active`, `paused`, or `held` with `heldUntil`), and its pinned Metrics with their windows (`@repo/contracts/routine-progress`). Each window has at least 2 numbers. The app computes no numbers.
-- The Progress screen of the app opens from the ... menu. It shows each Routine as a section with its pinned Metrics as metric tiles (the Week and Month chips of the tile switch the window). With 2 or more Routines, choice chips pick All or one Routine. A paused or held Routine says so next to its name.
+- The Progress screen of the app is the first entry of the Pages screen in the ... menu ([Billy Pages](billy-pages.md#the-app)). It shows each Routine as a section with its pinned Metrics as metric tiles (the Week and Month chips of the tile switch the window). With 2 or more Routines, choice chips pick All or one Routine. A paused or held Routine says so next to its name.
 - The phone cache keeps the newest list. The screen shows it at once, also offline, and the app reads a new list when the screen comes into focus, after each connect, and after each `TranscriptChanged`. Each new list replaces the cached one, so a forgotten Routine leaves the screen and the phone cache at the next read. An unpair clears it with the rest of the phone cache ([Mobile Channel](mobile-channel.md)).
 
 ## Coaching
