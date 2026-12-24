@@ -1628,6 +1628,7 @@
       "docs": [
         "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
         "docs/decisions/0108-background-job.md",
+        "docs/decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md",
         "docs/areas/background-jobs.md",
         "docs/areas/storage-and-forget.md",
