@@ -113,7 +113,7 @@ const holdsAnyOf = (words: string, names: readonly string[]) =>
   names.some((name) => textFoundInWords(comparable(name), words));
 
 const sentenceEndPattern =
-  /\n|(?<=[.!?])(?<!\b[apAP]\.[mM]\.)\s+|(?<=\b[apAP]\.[mM]\.)\s+(?=\p{Lu})/u;
+  /\n|(?<=[.!?])(?<!\b[apAP]\.[mM]\.)\s+|(?<=\b[apAP]\.[mM]\.)\s+(?=\p{Lu})(?!Sun|Mon|Tue|Wed|Thu|Fri|Sat)/u;
 
 const sentencesOf = (text: string) =>
   text.split(sentenceEndPattern).map(comparable);

@@ -69,6 +69,7 @@ describe("the check that a text names the moment of a Reminder", () => {
     { text: "I'll remind you tomorrow at 6 pm", isNamed: true },
     { text: "I'll remind you on 2027-06-13 at 18:00", isNamed: true },
     { text: "I'll remind you at 6 p.m. on Sunday", isNamed: true },
+    { text: "I'll remind you at 6 p.m. Sunday.", isNamed: true },
     { text: "The clinic closes at 18:00.", isNamed: false },
     { text: "It closes at 6 pm. See you Sunday.", isNamed: false },
     { text: "It closes at 6 p.m. See you Sunday.", isNamed: false },
