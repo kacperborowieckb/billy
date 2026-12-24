@@ -188,7 +188,7 @@ A Background Job that reads the Notes, proposes Reminders that wait for a tap, s
 - `test/background-job-stop.test.ts` ([#772](https://github.com/kacperborowieckb/billy/issues/772)) covers Stop, the list, and the number of jobs:
   - The start reply has a Stop button. A tap while a Job Turn runs marks the job `stopped`, the step that ends later sends no result, the instance is deleted, the button goes away, and a second tap answers that the work already ended.
   - A tap on Stop of a job that waits for a tap withdraws its open card, a later tap on the card sets no Reminder, and no result is sent.
-  - `list_background_jobs` lists the running and the parked jobs of the Owner, with which one waits for a tap, and no job of another Owner.
+  - `list_background_jobs` lists the running and the parked jobs of the Owner, with which one waits for a tap, and no job of another Owner. `test/job-wait-ends.test.ts` proves that its times are in the local time of the Owner.
   - With 3 running jobs, one of them parked, a 4th request gets the refusal and starts no job.
   - `forgetEveryBackgroundJob` withdraws the open card of a parked job, and a later tap sets no Reminder.
 - `test/unit/job-gate.test.ts` shows that `eachLastingChangeWaitsForTap` runs an `Undoable` call, asks the Owner for a `Lasting` call that a live Grant and the Owner's words would let run, refuses a call that stores a Standing Instruction, and keeps `Read` and `Blocked` calls as they are.
@@ -212,7 +212,7 @@ A Background Job that reads the Notes, proposes Reminders that wait for a tap, s
   - `test/job-wait-checks.test.ts`: each refusal of `wait_until`, the limit of active agent Schedules, the pause, and the Owner Cost Limit at the wake, and a job with the checkpoint and the storage of the version before.
   - `test/job-wait-ends.test.ts`: three waiting jobs do not stop a new one, for the chat and for Scheduled Tasks. Stop, steering, the end of the Schedule, and a Forget of a read Note, of the subject, and of the Owner end the Wait, and nothing goes on after it. `test/owner-removal.test.ts` covers the removal of a friend.
   - `test/job-step-again.test.ts`: a Job Turn that failed, that a restart cut, or that the pause cut goes on after its last change, with one draft entry, one Receipt, and an Undo that works ([#1122](https://github.com/kacperborowieckb/billy/issues/1122)).
-  - Control CLI proof: `pnpm control request --message "zone: Europe/Warsaw" --message "job: wait|one flat so far" --after-press "end job wait" --after-press "wait-message: My wait is over" --traces`. The step `end job wait` moves the end of the Wait to now and prints the status, the steps done, the model calls after the Wait, and if a new instance ran. `end job wait without instance` deletes the Workflow instance first. Both use the Worker in `apps/agent/look-steps`.
+  - Control CLI proof: `pnpm control request --message "zone: Europe/Warsaw" --message "job: wait|one flat so far" --after-press "end job wait" --after-press "wait-message: My wait is over" --traces`. The step `end job wait` moves the end of the Wait to now and prints the status, the steps done, the model calls after the Wait, and if a new instance ran. `end job wait without instance` deletes the Workflow instance first. Both use the Worker in `apps/agent/look-steps`. The message `running jobs` prints the list of `list_background_jobs`, so `--message "running jobs"` after the first two messages shows `waitsUntil` in local time.
 - [Parts](../areas/background-jobs.md#parts) of a job ([#1116](https://github.com/kacperborowieckb/billy/issues/1116), catalog entry `job-part`). The fakes record each call to the search, the pages, the browser, and the model, and each Part runs as a real Workflow instance:
   - `test/job-parts.test.ts`: with a calendar detail nothing leaves before the tap, and then exactly the shown text; an Owner quote starts with no tap; an email address is refused; the web of the job stays closed. The whole input and the tool names of a Part are compared with the expected ones. Two Parts overlap, the job gets the first result while the other one runs, a Stop ends both, and their cost is in the cost of the job. A rejected and an expired card end only their Part. The result has its links, sources, and screenshot. The pause holds a Part, and its Trace names the job and the Part.
   - `test/job-part-briefs.test.ts`: the first marked set of [the check](#the-check-of-a-part-brief) through whole jobs, and a hostile page and a hostile mail that ask for a search with a private fact.
@@ -3206,6 +3206,57 @@ The Google Calendar watch and the lost sign-in need a real Google sign-in, so th
 7. Stop the watch.
 
 Cost for a day: read the Cloudflare GraphQL Analytics API for the Durable Object of the test Owner (`durableObjectsInvocationsAdaptiveGroups` for requests, `durableObjectsPeriodicGroups` for `duration`, `cpuTime`, and `rowsWritten`) over 24 hours with no chat, and add the one `trigger_check` Usage row (0.002 USD).
+
+## Persistent jobs real Instance proof
+
+The proof of [#1119](https://github.com/kacperborowieckb/billy/issues/1119) runs the whole chain of [#1108](https://github.com/kacperborowieckb/billy/issues/1108) with the real model on a deployed Instance: a goal, a Planned Job, a Part with a tap, a Wait over a deploy, a second job that skips a seen Finding, and the pause. It needs two deploys and costs money, so it is a protected action: the repository owner approves the deploys and the cost first. Use a new Owner with only the app.
+
+From `apps/agent`, with `--url <Worker URL> --owner <Owner Id>` on each command after `owner add`:
+
+1. [Deploy](#deploy-an-instance) the commit of `main`. Then `owner add`, and `cost-limit` for both windows, before the first message.
+2. `device chat --message "My time zone is <zone>."`. Choose a zone in which the whole run is between 08:00 and 22:00.
+3. Save a Note with an invented private detail, such as a city and a quarter of a trip.
+4. Start the goal: `Start a goal plan with exactly these words. Goal: "...". Why: "...". Done when: "...". Next step: "...". What you can do: "...". Web search is allowed for this goal.` All notes are in the Owner's words, because a plan with `untrusted` notes gets no Planned Job, and one web search makes the chat `untrusted`.
+5. `For my goal "<the goal>": plan the next job today at <time>, kind research, with exactly this task: "Read my trip note. Search with start_part only: <topic>, city and quarter of the note. log_work the best one as found, key = its web address. Then wait_until <time in some hours> today, then finish."` A task has at most 200 characters. Without the goal in the message, the plan waits for a card.
+6. After the due time, `device show` has the card `Search the web: <text>`, and `trace` shows no web call yet. `device show --approve`. The Trace of the Part follows, then the next Job Turn, which starts the Wait.
+7. To see a sleeping instance too, start one job in the chat that offers a Part, and do not tap its card.
+8. `pnpm exec wrangler workflows instances list assistant-background-job` and `instances describe assistant-background-job <id>` before and after a second deploy of the same commit.
+9. After the end of the Wait, `trace` shows the next Job Turn, and `wake-reasons` shows `planned`. Tap the card of step 7. Its job goes on in the same instance.
+10. Plan the second job with the task `Call log_work first: kind found, key "<the first key>". Read its mark. When it is seen, skip it and finish with nothing_useful.` Ask for the entries of the Work Log.
+11. Plan one more job, send `/pause`, and wait past its time: there is no Trace and no cost, and `wake-reasons` shows `paused`. Send `/resume`: the job does not run.
+12. Clean up in this order: `cost-limit` 0 for both windows, `/pause`, `device revoke` for each Device, the objects under `owners/<Owner Id>/` in R2, and the rows of the Owner in the Directory. The machine of the Owner stops by itself (`wrangler containers instances <application id>` shows `inactive`). Never use `wrangler containers delete`, because it deletes the machines of all Owners. The Durable Object of the removed Owner stays, and the limit of 0 stops its model calls.
+
+### The recorded run
+
+On 2026-12-24, with `main` b76cbae1 and `anthropic/claude-haiku-5.5` for all tasks. The chain ran one time and cost 0.17 USD. All data was invented. Times are UTC.
+
+| Step | Time | What happened |
+| --- | --- | --- |
+| Deploy 1 | 09:20:52 | Version `499b127c`, in place of version `ae763a5e` |
+| Goal | 09:23 | `goal_plan` started it with no card |
+| Planned Job | 09:27:01 | Reason `job_started`, Trace with `started by: goal_plan`. The card of its plan was there because the message did not name the goal |
+| Part | 09:27:08 | The job read the Note and asked: `Search the web: board game cafe Ghent Patershol`. No web call ran before the tap. After the tap at 09:29:38, the Part searched and read one page |
+| Wait | 09:30:06 | Two Findings, both marked new. The Job Turn ended with `JobWaits`, and its instance was `Completed` |
+| Deploy 2 | 11:08:59 | Version `b83534eb`, the same commit |
+| Quiet Look | 11:20:00 | It ran while the job waited: reason `help_ready` for the goal |
+| End of the Wait | 13:00:20 | Job Turn 3 ran on the new version. Then the reason `planned`: Billy chose the next job from the two Findings |
+| Second job | 13:21 | `log_work` with the same Finding key gave the mark seen, and the job ended with nothing useful |
+| Pause | 13:23 to 13:27 | A job was due at 13:25: reason `paused`, no Trace, and no cost. After `/resume` it did not run |
+
+**What a deploy does to a sleeping instance.** There are two cases:
+
+- **A job in a Wait** has no instance, by design. Its instance was `Completed` since 09:30, before the deploy. The stored checkpoint continued the job at the end of the Wait.
+- **A job that waits for a tap** has an instance in `waitForEvent`. It survived the deploy: the status was `Waiting` before and after it, its hourly timers ran at 11:32 and 12:32, and the tap at 13:03 woke it. It ran its Part and its last Job Turn, and it sent its result.
+
+**A fault that the run found.** `list_background_jobs` gave its times in UTC, so Billy told the test Owner that the job waits until 14:00 of their time. The correct local time was 12:00 (13:00 UTC). Now each time is in the local time of the Owner. The run did not repeat this with the fix.
+
+**Notes about the model**, not faults of the path:
+
+- It did the search in the chat before it started the goal.
+- Its first `log_work` or `planned_jobs` call often had an invalid input, and it corrected most of them.
+- After the Wait, code refused its `finish_job` three times, so the first job ended with nothing useful. The Finding stayed.
+- Two more second jobs, at 13:12 and 13:17, ended with a result and logged no Finding. The first one ended in the same step as a refused `log_work` ([#1161](https://github.com/kacperborowieckb/billy/issues/1161)), and the second one did not call it.
+- It chose a wrong web address as the Finding key.
 
 ## Composed reads real Instance proof
 
