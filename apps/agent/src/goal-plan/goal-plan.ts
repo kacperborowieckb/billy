@@ -45,6 +45,7 @@ export interface GoalPlan extends GoalPlanContent {
   readonly goalPlanId: string;
   readonly profileEntryIds: readonly string[];
   readonly version: number;
+  readonly waitsForFirstBrief: boolean;
   readonly createdAt: string;
   readonly changedAt: string;
 }

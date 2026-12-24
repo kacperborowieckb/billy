@@ -52,6 +52,10 @@ import {
 } from "./fake-open-loops.ts";
 import { fakeOwnWorkMessage, isFakeOwnWorkMessage } from "./fake-own-work.ts";
 import { fakePageReadMessage, fakePageReadPrefix } from "./fake-page-read.ts";
+import {
+  fakePlannedJobMessage,
+  isFakePlannedJobMessage,
+} from "./fake-planned-job.ts";
 import { fakeFactMessage, isFakeFactMessage } from "./fake-profile.ts";
 import {
   fakeNoteProposalMessage,
@@ -285,6 +289,7 @@ const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeRoutineMessage(request) ||
   isFakeWorkLogMessage(request) ||
   isFakeGoalMessage(request) ||
+  isFakePlannedJobMessage(request) ||
   isFakeRecallForgetOrFile(request);
 
 const fakeRoutineRecallOrForgetMessage = (
@@ -300,6 +305,9 @@ const fakeRoutineRecallOrForgetMessage = (
   }
   if (isFakeGoalMessage(request)) {
     return fakeGoalMessage(request, toolResult);
+  }
+  if (isFakePlannedJobMessage(request)) {
+    return fakePlannedJobMessage(request, toolResult);
   }
   return isFakeRoutineMessage(request)
     ? fakeRoutineMessage(request, toolResult, systemText)

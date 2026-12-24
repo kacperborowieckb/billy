@@ -1,0 +1,1 @@
+ALTER TABLE `pending_approvals` ADD `record_ids` text DEFAULT '[]' NOT NULL;

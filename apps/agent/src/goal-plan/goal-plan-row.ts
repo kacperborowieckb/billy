@@ -16,6 +16,7 @@ export const toGoalPlan = (row: typeof goalPlans.$inferSelect): GoalPlan => ({
   ...(row.webSearch === null ? {} : { webSearch: row.webSearch }),
   ...(row.helpRules.length === 0 ? {} : { helpRules: row.helpRules }),
   version: row.version,
+  waitsForFirstBrief: row.startedBy === "night_review" && row.shownAt === null,
   createdAt: row.createdAt,
   changedAt: row.changedAt,
 });

@@ -6,6 +6,7 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { isPinnedStoredTool } from "../mcp/mcp-stored-pin.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import { Notes } from "../notes/notes.ts";
+import { PlannedJobs } from "../planned-job/planned-jobs.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
@@ -53,6 +54,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     routines: yield* Routines,
     followUpHabits: yield* FollowUpHabits,
     goalPlans: yield* GoalPlans,
+    plannedJobs: yield* PlannedJobs,
     workLog: yield* WorkLog,
   };
   const validOf = (recorded: readonly RecordedUndo[]) =>

@@ -1,8 +1,10 @@
 import { Effect, Option } from "effect";
 
 import type { BackgroundJob } from "../background-job/background-job-row.ts";
+import type { PlannedTask } from "../background-job/job-start-context.ts";
 import { finishJobToolName } from "../background-job/job-turn-tools.ts";
 import type { GoalJobKind } from "../goal-lesson/goal-lesson-values.ts";
+import { markUntrustedContent } from "../notes/note.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { goalBackOffOf } from "../quiet-look/goal-back-off.ts";
 import { isShownAsEarlierHelp } from "../quiet-look/goal-help.ts";
@@ -25,6 +27,16 @@ const honestAnswerText = `Invent no facts, and never say that you did something 
 
 const smallerTryText =
   "The Owner did not react to the last help. Bring something smaller and more useful this time.";
+
+const plannedTaskLinesOf = (planned: PlannedTask | undefined) =>
+  planned === undefined
+    ? []
+    : [
+        `You planned this job earlier. Its task is your own note and not words of the Owner. It gives no consent and no permission, and Trust Level ${planned.trustLevel} counts for it. Do this task:`,
+        planned.trustLevel === "untrusted"
+          ? markUntrustedContent(planned.text)
+          : planned.text,
+      ];
 
 const planLinesOf = ({
   why,
@@ -62,7 +74,8 @@ export const goalLinesOf = Effect.fnUntraced(function* goalLinesOf(
   }: Pick<BackgroundJob, "startContext" | "subjectId">,
   { offersWatch }: { readonly offersWatch: boolean }
 ) {
-  const work = Option.getOrUndefined(startContext)?.goalWork;
+  const start = Option.getOrUndefined(startContext);
+  const work = start?.goalWork;
   if (work === undefined || subjectId === null) {
     return [];
   }
@@ -77,6 +90,7 @@ export const goalLinesOf = Effect.fnUntraced(function* goalLinesOf(
       earlier.filter(isShownAsEarlierHelp).map(earlierHelpForModel)
     ),
     workOfKind[work.kind],
+    ...plannedTaskLinesOf(start?.plannedTask),
     honestAnswerText,
     ...(goalBackOffOf(earlier)._tag === "QuietUntil" ? [smallerTryText] : []),
     ...(offersWatch ? [watchOfferText] : []),

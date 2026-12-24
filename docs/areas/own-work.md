@@ -20,14 +20,14 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 | The Brief, follow-ups, coaching, Check-ins | Replies and the work of an Approval tap |
 | Scheduled Tasks and Stored Scripts | Reminders |
 | Watches: checks, fires, and their lines | Background Jobs that the Owner asked for in the chat |
-| The Night Review, Quiet Looks, and the jobs of goals, Scheduled Tasks, and watches with their [Parts](background-jobs.md#parts) | The expiry of a card and its one reminder |
+| The Night Review, Quiet Looks, the planning of jobs, [Planned Jobs](goals.md#planned-jobs), and the jobs of goals, Scheduled Tasks, and watches with their [Parts](background-jobs.md#parts) | The expiry of a card and its one reminder |
 | The Reminder check | Compaction |
 
 - **A Reminder** comes as the plain text of the Owner. No [Reminder check](schedules-and-proactivity.md#reminder-check) runs, and no Reminder is skipped, because its line would need the Brief.
 
 ## During the pause
 
-- **A due time is skipped.** The Schedule fires, and code completes it with no run: a repeating Schedule goes to its next time, and a one-time Schedule is done.
+- **A due time is skipped.** The Schedule fires, and code completes it with no run: a repeating Schedule goes to its next time, and a one-time Schedule is done. A Planned Job is then `missed`, and the next planning step sees its task.
 - **A running Turn** stops before its next model call. Code refuses each tool call that the model asks for after the pause. The finished tool calls stay in the Turn progress, and the Event waits in the Inbox.
 - **A job of a goal, a Scheduled Task, or a watch** starts not at all in the pause. One in the queue gets its place and waits. In a running one, code refuses each tool call, saves no checkpoint of the cut Job Turn, and sends no message. After the resume, the cut Job Turn goes on from its finished tool calls. A job in a [Wait](background-jobs.md#the-wait) or a [Budget Wait](background-jobs.md#the-budget-wait) keeps it until the resume, also when its time comes. An answer that was complete before the pause is saved, and its message waits.
 - **The Night Review and a Quiet Look** end after the model call that runs, with the result `stopped`. They change nothing and leave their input for the next run. Help of a look that was ready waits for the Brief.
@@ -53,11 +53,13 @@ Each wake that could start work writes one row in `wake_reasons` for each subjec
 | --- | --- |
 | A Quiet Look | Each active Goal Plan |
 | A Schedule whose run Billy starts: Brief, follow-up, coaching, Check-in, Scheduled Task, Stored Script, Night Review | The Schedule |
+| The time of a Planned Job, and the step that plans one | The Goal Plan |
 | A Trigger fire | The Trigger |
 | The start of a job (`startJob`) | The subject of the job; for a job of the chat, the Event of the Owner message |
 
 - **The list is closed.** `wakeReasons` in `wake-reason-values.ts` is the list, and each reason has one sentence for the Owner in `wake-reason-text.ts`. The handler of a fired Schedule or Trigger returns a `WakeReason`, and a Quiet Look maps its closed results to reasons (`look-reasons.ts`), so the type checker asks for a reason for each new end of a run.
 - **From the start of the run.** `recordWake` writes `unfinished` before the run and replaces it at the end. A run that throws ends as `failed`. A run that dies keeps `unfinished` until the next run of the same Event.
+- **A planned job.** The step that makes one writes `planned`. When the same look also brought help, `help_ready` stays.
 - **A started job wins.** After `job_started`, the end of the wake changes nothing. A refusal of a job stays when the short run then ends as usual.
 - **A job that could not start.** When a look brings no help and a goal that could have a job got none, the reason is `already_running` while an earlier job of the goal still runs or waits, and `not_trusted` for outside text in the plan, and not `nothing_new` or `nothing_useful`. A refusal of `startJob` gives its own reason, for example `budget`.
 - **Early ends** have a reason too: `paused`, `budget`, `cost_limit`, `message_limit`, `daily_limit`, `quiet_hours`, `not_trusted`, `no_consent`, `too_late`, `failed`, and others.

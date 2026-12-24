@@ -146,6 +146,7 @@ export const scheduleActions = [
   "night_review",
   "run_stored_script",
   "quiet_look",
+  "planned_job",
 ] as const;
 
 export const scheduleSetBy = ["owner", "agent"] as const;

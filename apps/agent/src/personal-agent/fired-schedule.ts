@@ -11,10 +11,7 @@ import {
 } from "../onboarding/onboarding-follow-up.ts";
 import { holdFiredSchedule } from "../own-work/hold-fired-run.ts";
 import type { OwnerId } from "../owner-id.ts";
-import {
-  decideCheckIn,
-  decideProactiveMessage,
-} from "../proactive/proactive-gate.ts";
+import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { recordSkippedRemindersShown } from "../reminder-check/brief-skipped-reminders.ts";
 import { factsOfSchedule } from "../run-tools/facts-of-run.ts";
@@ -31,11 +28,15 @@ import { agentToolServices } from "./agent-tool-services.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
-import { deliverCheckIn } from "./fired-check-in.ts";
+import { runCheckIn } from "./fired-check-in.ts";
 import { runCoaching } from "./fired-coaching.ts";
 import { foldProactiveMessage } from "./fired-fold.ts";
 import { holdProactiveMessage } from "./fired-hold.ts";
 import { completeMergedSchedules, mergedScheduleIdsOf } from "./fired-merge.ts";
+import {
+  handleFiredPlannedJob,
+  isPlannedJobSchedule,
+} from "./fired-planned-job.ts";
 import {
   recordProactiveMessageSent,
   runProactiveMessage,
@@ -267,14 +268,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
   }
   const { action } = schedule.value;
   if (action._tag === "CheckIn") {
-    const decision = yield* decideCheckIn(behavior);
-    if (decision._tag === "FoldIntoBrief") {
-      return yield* foldProactiveMessage({ ownerId, event, ...decision });
-    }
-    if (decision._tag === "Hold") {
-      return yield* holdProactiveMessage({ event, ...decision });
-    }
-    return yield* deliverCheckIn({
+    return yield* runCheckIn({
       ownerId,
       behavior,
       event,
@@ -354,6 +348,7 @@ const handleFiredMessage = Effect.fnUntraced(function* handleFiredMessage(
       );
     }
     case "NightReview":
+    case "PlannedJob":
     case "QuietLook": {
       return "subject_changed" as const;
     }
@@ -386,6 +381,10 @@ const handleOwnWork = Effect.fnUntraced(function* handleOwnWork(
     } else if (stillDue) {
       yield* recordPausedLook(event.eventId);
     }
+    return;
+  }
+  if (isPlannedJobSchedule(schedule)) {
+    yield* handleFiredPlannedJob(fired, schedule, { mayRun, stillDue });
     return;
   }
   const run = isNightReview(schedule)

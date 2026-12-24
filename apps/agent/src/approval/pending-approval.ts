@@ -55,6 +55,7 @@ const sharedFields = {
   result: Schema.NullOr(Schema.String),
   reviewerReason: Schema.NullOr(Schema.String),
   origin: Schema.fromJsonString(ApprovalOriginSchema),
+  recordIds: Schema.Array(Schema.String),
 };
 
 export const CallApprovalSchema = Schema.Struct({

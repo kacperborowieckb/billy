@@ -11,6 +11,7 @@ import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { isSaidInOwnWords } from "../personal-agent/own-words.ts";
 import { profileEntries } from "../personal-agent/storage-schema.ts";
+import { closePlannedJobsOf } from "../planned-job/close-planned-jobs.ts";
 import {
   dropWaitingPauseLines,
   endGoalBackOff,
@@ -20,12 +21,14 @@ import { goalPlanQuestions, goalPlans } from "./goal-plan-schema.ts";
 import type {
   GoalPlanChange,
   GoalPlanEndReason,
+  GoalPlanStarter,
   GoalWebSearchRule,
 } from "./goal-plan-values.ts";
 import { contentOfPlan } from "./goal-plan.ts";
 import type { GoalPlan, GoalPlanContent, PlanNotes } from "./goal-plan.ts";
 import { makeGoalQuestions } from "./goal-questions.ts";
 import {
+  mayNotUseWebSearch,
   mayUseWebSearch,
   webSearchAfterEdit,
   webSearchAfterPutBack,
@@ -39,6 +42,7 @@ export interface NewGoalPlan {
   readonly routineIds: readonly string[];
   readonly profileEntryIds: readonly string[];
   readonly sourceEventId: string;
+  readonly startedBy: GoalPlanStarter;
   readonly eventId: string;
 }
 
@@ -126,6 +130,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
     routineIds,
     profileEntryIds,
     sourceEventId,
+    startedBy,
     eventId,
   }: NewGoalPlan) {
     const now = DateTime.formatIso(yield* DateTime.now);
@@ -138,6 +143,7 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
       routineIds,
       profileEntryIds,
       sourceEventId,
+      startedBy,
       state: "active" as const,
       endReason: null,
       version: 1,
@@ -214,6 +220,13 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           changesWhatDoneMeans(before.value, after)
         ) {
           yield* dropWatchSuggestionsOf(database, goalPlanId);
+        }
+        if (
+          after.state !== "active" ||
+          mayNotUseWebSearch(after.webSearch) ||
+          changesWhatDoneMeans(before.value, after)
+        ) {
+          yield* closePlannedJobsOf(database, goalPlanId);
         }
         yield* stopHelpByOwner(
           database,

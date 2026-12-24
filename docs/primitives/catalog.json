@@ -1723,7 +1723,7 @@
         "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
         "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message, except a change that only stops or starts a kind of help (decision 0123).",
         "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
-        "A plan is data: never a Standing Instruction, and it gives no permission.",
+        "A plan is data: never a Standing Instruction. An active one permits a Planned Job (decision 0137), and no change in a service.",
         "goal-plan-notes-trust.ts applies trustLevelOfSavedValues to the goal and the notes that a start or a change of a Goal Plan writes.",
         "An untrusted plan becomes owner only by a change of all four notes.",
         "After outside text, that change needs the four notes, the goal, and ownerSaid in the Owner words.",
@@ -1738,6 +1738,7 @@
         "apps/agent/control/fake-goal-review.ts"
       ],
       "docs": [
+        "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
@@ -1815,6 +1816,7 @@
         "apps/agent/control/look-step.ts"
       ],
       "docs": [
+        "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0122-suggested-watch.md",
@@ -1840,6 +1842,7 @@
         "apps/agent/control/fake-goal-job.ts"
       ],
       "docs": [
+        "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0136-a-goal-uses-the-normal-job.md",
         "docs/decisions/0122-suggested-watch.md",
@@ -2001,6 +2004,28 @@
       ],
       "docs": [
         "docs/decisions/0132-the-pause-of-own-work-and-the-reasons.md",
+        "docs/areas/own-work.md"
+      ]
+    },
+    {
+      "id": "planned-job",
+      "purpose": [
+        "Planned Jobs (decision 0137): the one next job of an active Goal Plan, with a task, a due time, a reason, and the Findings that it needs.",
+        "PlannedJobs is the store: one open row for each goal, its one-time Schedule, and the undo with a check that nothing changed since.",
+        "planningBarOf is the one gate of the plan, before the planning and again at the due time.",
+        "planJobInLook and planJobAfterJob are the two planning steps that Billy starts. planningRequestText is their whole input: findingFactsOf turns a Finding from outside text into ids, hosts, dates, and numbers, never its text.",
+        "planned_jobs is the Deferred tool of the main Conversation: list, plan, change, and stop.",
+        "runPlannedJob starts the job at its time with startJob, or moves, misses, or closes it.",
+        "closePlannedJobsOf runs in the transaction of each change of a Goal Plan, and settlePlannedJobsAfterForget in the one of a Forget."
+      ],
+      "roots": [
+        "apps/agent/src/planned-job",
+        "apps/agent/src/personal-agent/fired-planned-job.ts",
+        "apps/agent/control/fake-planned-job.ts"
+      ],
+      "docs": [
+        "docs/decisions/0137-planned-jobs.md",
+        "docs/areas/goals.md",
         "docs/areas/own-work.md"
       ]
     }

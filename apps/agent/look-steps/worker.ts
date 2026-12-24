@@ -9,6 +9,8 @@ import {
   JobWaitRequestSchema,
   jobWaitRoute,
   nightRoute,
+  PlannedJobRequestSchema,
+  plannedJobRoute,
   QuietLookRequestSchema,
   quietLookRoute,
   WatchHourRequestSchema,
@@ -69,10 +71,19 @@ const endJobWait = async (request: Request, env: Env) => {
   return Response.json(await agent.endJobWait(withoutInstance));
 };
 
+const runPlannedJob = async (request: Request, env: Env) => {
+  const { ownerId } = Schema.decodeUnknownSync(PlannedJobRequestSchema)(
+    await request.json()
+  );
+  const agent = await lookPersonalAgentFor(env, OwnerIdSchema.make(ownerId));
+  return Response.json(await agent.runPlannedJob());
+};
+
 const lookRoutes = new Map([
   [calendarEventRoute, addCalendarEvent],
   [jobWaitRoute, endJobWait],
   [nightRoute, runNight],
+  [plannedJobRoute, runPlannedJob],
   [quietLookRoute, runLook],
   [watchHourRoute, runWatchHour],
 ]);

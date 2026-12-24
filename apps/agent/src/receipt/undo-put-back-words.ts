@@ -27,6 +27,8 @@ export const undoPutBackWords = [
   "Coaching put back",
   "Goal Plan ended",
   "Goal Plan put back",
+  "Planned Job put back",
+  "Planned Job removed",
   "Work Log put back",
   "Service change reversed",
 ] as const;
@@ -81,6 +83,11 @@ export const putBackWordsOf = ({
       return inverse.earlier.state === "ended"
         ? "Goal Plan ended"
         : "Goal Plan put back";
+    }
+    case "RestorePlannedJob": {
+      return inverse.closedId === undefined
+        ? "Planned Job removed"
+        : "Planned Job put back";
     }
     default: {
       return fixedPutBackWords[inverse._tag];

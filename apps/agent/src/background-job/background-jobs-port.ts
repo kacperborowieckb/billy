@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { partRunOf } from "../job-part/part-ids.ts";
 import { isPartRunning } from "../job-part/part-turn.ts";
+import { planJobAfterJob } from "../planned-job/plan-next-job.ts";
 import { tendBackgroundJobs } from "./job-end.ts";
 import {
   deleteEveryBackgroundJob,
@@ -27,6 +28,7 @@ type PortEffect =
   | ReturnType<typeof ownWorkWaitOf>
   | ReturnType<typeof placeWaitOf>
   | ReturnType<typeof tendBackgroundJobs>
+  | ReturnType<typeof planJobAfterJob>
   | ReturnType<typeof stopEveryBackgroundJob>
   | typeof deleteEveryBackgroundJob
   | typeof forgetEveryBackgroundJob;
@@ -134,6 +136,7 @@ export class BackgroundJobsPort extends RpcTarget {
     await this.tend();
     if (this.host.mayMessageOwner()) {
       await this.host.queueTurnWhenDue();
+      await this.host.run(planJobAfterJob(this.host.behavior));
     }
   }
 

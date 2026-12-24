@@ -13,6 +13,7 @@ import type { HelpRule } from "../goal-lesson/help-rule.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 import {
   goalPlanEndReasons,
+  goalPlanStarters,
   goalPlanStates,
   goalQuestionAnswers,
   goalWebSearchRules,
@@ -43,6 +44,9 @@ export const goalPlans = sqliteTable(
     changedAt: text("changed_at").notNull(),
     briefEventId: text("brief_event_id"),
     shownAt: text("shown_at"),
+    startedBy: text("started_by", { enum: goalPlanStarters })
+      .notNull()
+      .default("owner"),
     webSearch: text("web_search", { enum: goalWebSearchRules }),
     helpRules: text("help_rules", { mode: "json" })
       .$type<readonly HelpRule[]>()
@@ -58,6 +62,10 @@ export const goalPlans = sqliteTable(
     check(
       "goal_plans_notes_trust_level_check",
       valueIn(table.notesTrustLevel, trustLevels)
+    ),
+    check(
+      "goal_plans_started_by_check",
+      valueIn(table.startedBy, goalPlanStarters)
     ),
   ]
 );

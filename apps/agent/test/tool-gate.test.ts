@@ -674,6 +674,25 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
       reversal: "RestoreGoalPlan",
     },
   ],
+  planned_jobs: [
+    {
+      input: {
+        op: "plan",
+        goalPlanId: "a",
+        task: "b",
+        help: "research",
+        localDueTime: "2026-01-01T09:00",
+        reason: "c",
+        privateWords: [],
+      },
+      reversal: "RestorePlannedJob",
+    },
+    {
+      input: { op: "change", goalPlanId: "a" },
+      reversal: "RestorePlannedJob",
+    },
+    { input: { op: "stop", goalPlanId: "a" }, reversal: "RestorePlannedJob" },
+  ],
   change_routine: routineOps.map((op) => ({
     input: { op, values: {} },
     reversal: routineReversals[op],
@@ -1296,6 +1315,7 @@ const approvedAs = (toolCallId: string) => ({
   toolCallId,
   expectedFingerprint: undefined,
   questionTurn: { turnEventId: "turn-1", trustLevel: "owner" as const },
+  recordIds: [],
 });
 
 describe("An approved call", () => {

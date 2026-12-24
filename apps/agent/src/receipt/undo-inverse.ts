@@ -142,6 +142,11 @@ export const UndoInverseSchema = Schema.Union([
     version: Schema.Int,
     earlier: GoalPlanContentSchema,
   }),
+  Schema.TaggedStruct("RestorePlannedJob", {
+    goalPlanId: Schema.String,
+    openedId: Schema.optionalKey(Schema.String),
+    closedId: Schema.optionalKey(Schema.String),
+  }),
   Schema.TaggedStruct("RestoreWorkLogEntries", WorkLogChangeSchema.fields),
   Schema.TaggedStruct("ReverseServiceChange", {
     catalogId: Schema.String,

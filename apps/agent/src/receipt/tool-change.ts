@@ -26,6 +26,8 @@ export type ChangeWords =
   | "change to a Routine"
   | "new Goal Plan"
   | "change to a Goal Plan"
+  | "new Planned Job"
+  | "change to a Planned Job"
   | "Routine log"
   | "check-in answer"
   | "undo of a change"

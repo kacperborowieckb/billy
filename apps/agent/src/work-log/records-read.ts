@@ -33,6 +33,15 @@ const storedRecordsAmong = (database: Database, ids: readonly string[]) =>
         )
       ).pipe(Effect.map((perTable) => perTable.flat()));
 
+const recordsOfPlannedJobsAmong = (
+  database: Database,
+  ids: readonly string[]
+) =>
+  database.all<{ id: string }>(
+    sql`SELECT planned_job_id AS id FROM planned_jobs WHERE planned_job_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+      UNION SELECT record.value FROM planned_jobs, json_each(planned_jobs.record_ids) AS record WHERE planned_job_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`
+  );
+
 export const recordIdsReadIn = Effect.fnUntraced(function* recordIdsReadIn(
   database: Database,
   turnEventId: string
@@ -45,12 +54,13 @@ export const recordIdsReadIn = Effect.fnUntraced(function* recordIdsReadIn(
     sql`SELECT record_id AS id FROM script_run_reads WHERE event_id = ${turnEventId}
       UNION SELECT file_id FROM file_text_reads WHERE event_id = ${turnEventId}`
   );
-  const stored = yield* storedRecordsAmong(
-    database,
-    idsNamedIn(texts.map(({ text }) => text))
-  );
+  const namedIds = idsNamedIn(texts.map(({ text }) => text));
+  const stored = yield* storedRecordsAmong(database, namedIds);
+  const ofPlannedJobs = yield* recordsOfPlannedJobsAmong(database, namedIds);
   return [
-    ...new Set([...stored, ...readByCode].map(({ id }) => id)),
+    ...new Set(
+      [...stored, ...ofPlannedJobs, ...readByCode].map(({ id }) => id)
+    ),
   ].toSorted();
 });
 

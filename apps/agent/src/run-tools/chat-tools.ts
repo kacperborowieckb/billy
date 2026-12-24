@@ -32,6 +32,8 @@ import {
 } from "../personal-agent/stay-silent-tool.ts";
 import { storedScriptToolServicesOf } from "../personal-agent/stored-script-tool-services-of.ts";
 import { triggerToolServicesOf } from "../personal-agent/trigger-tool-services-of.ts";
+import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
+import { plannedJobsTool } from "../planned-job/planned-jobs-tool.ts";
 import { profileLimitsOf } from "../profile/profile-limits.ts";
 import {
   updateProfileTool,
@@ -257,6 +259,20 @@ export const watchTools: readonly ToolDeclaration[] = [
     },
     make: ({ services, burst, eventId }) =>
       goalPlanTool(
+        { ...services, ownerTimeZone: ownerTimeZoneOf(services) },
+        burst,
+        eventId
+      ),
+  },
+  {
+    name: plannedJobsToolName,
+    facts: {
+      reads: ["goals"],
+      changes: ["goals"],
+      needsOwner: "in the chat",
+    },
+    make: ({ services, burst, eventId }) =>
+      plannedJobsTool(
         { ...services, ownerTimeZone: ownerTimeZoneOf(services) },
         burst,
         eventId

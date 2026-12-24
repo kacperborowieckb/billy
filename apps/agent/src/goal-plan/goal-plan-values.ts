@@ -6,6 +6,10 @@ export const goalPlanEndReasons = ["reached", "stopped"] as const;
 
 export type GoalPlanEndReason = (typeof goalPlanEndReasons)[number];
 
+export const goalPlanStarters = ["owner", "night_review"] as const;
+
+export type GoalPlanStarter = (typeof goalPlanStarters)[number];
+
 export const goalPlanChanges = [
   "changed",
   "paused",

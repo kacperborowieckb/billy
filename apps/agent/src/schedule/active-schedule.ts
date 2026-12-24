@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
 import {
   noActiveScheduleMessage,
   noActiveScheduleReasonForOwner,
@@ -53,12 +54,20 @@ const quietLookScheduleFailure = new ToolFailed({
   reasonForOwner: "This is a Quiet Look at your goals",
 });
 
+export const plannedJobScheduleMessage = `This Schedule is a Planned Job of a goal, so the Schedule tools do not change or cancel it, and nothing changed. Use ${plannedJobsToolName} with op change or stop.`;
+
+const plannedJobScheduleFailure = new ToolFailed({
+  message: plannedJobScheduleMessage,
+  reasonForOwner: "This is a planned job for a goal",
+});
+
 const codeScheduleFailures = {
   CheckIn: checkInScheduleFailure,
   Coach: coachScheduleFailure,
   NightReview: nightReviewScheduleFailure,
   RunStoredScript: storedScriptScheduleFailure,
   QuietLook: quietLookScheduleFailure,
+  PlannedJob: plannedJobScheduleFailure,
 } as const;
 
 const isCodeSchedule = (

@@ -57,6 +57,7 @@ const storedApproval = {
   result: null,
   reviewerReason: null,
   origin: '{"_tag":"OwnerMessageBurst"}',
+  recordIds: [],
 };
 
 const storedCard = (toolName: string, input: unknown) => ({

@@ -27,6 +27,9 @@ export const scheduleKindOf = ({ _tag }: ScheduleAction) => {
     case "QuietLook": {
       return "Quiet Look";
     }
+    case "PlannedJob": {
+      return "Planned Job";
+    }
     default: {
       return _tag satisfies never;
     }
@@ -55,6 +58,9 @@ export const scheduleActionText = (action: ScheduleAction) => {
     }
     case "QuietLook": {
       return "Quiet Look at your goals";
+    }
+    case "PlannedJob": {
+      return "Planned Job for a goal";
     }
     default: {
       return action satisfies never;

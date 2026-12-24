@@ -11,6 +11,9 @@ export const mayBeAskedForWebSearch = (rule: GoalWebSearchRule | undefined) =>
 export const mayUseWebSearch = (rule: GoalWebSearchRule | undefined) =>
   rule === "open" || rule === "allowed";
 
+export const mayNotUseWebSearch = (rule: GoalWebSearchRule | undefined) =>
+  rule !== undefined && !mayUseWebSearch(rule);
+
 export const webSearchAfterEdit = (
   before: GoalPlanContent,
   content: Partial<GoalPlanContent>

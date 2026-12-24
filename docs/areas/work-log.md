@@ -42,6 +42,10 @@ The record of repeated work over all its runs: what each run did, found, could n
   - `knows_private_text` is for the [check of a Part Brief](background-jobs.md#the-check-of-a-part-brief). It is true when the run saw more than public text: the recent chat, a forward, a File, a match that is not from a public page, an entry with this fact, or a result of any tool other than the web tools and the tools that only write job state. So an entry with text of a short run always has it, and an entry of a job that used only the web tools does not. The words of the Owner in the goal, a steering message, or a correction do not count. It does not count the Profile, because each job has the Profile of the Owner in its own input.
 - **An entry is never consent.** It gives no Owner words to the gate, and it cannot start a job with another goal.
 
+## Findings of a goal in the planning
+
+The step that [plans the next job](goals.md#the-planning-step) of a goal sees a Finding from outside text only as facts: its id, its time, its mark, its hosts, dates, and numbers. The job that names the id gets the whole entry as data.
+
 ## In the chat
 
 - **`work_log`** is a tool of the Owner message Turn, in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries.
@@ -50,7 +54,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 
 ## Forget
 
-- **What a run read.** Each entry and each job keeps `record_ids`: the Notes, Files, Trackers, Tracker entries, Routines, Schedules, watches, Goal Plans, and Work Log entries whose id was in its input or in a tool result.
+- **What a run read.** Each entry and each job keeps `record_ids`: the Notes, Files, Trackers, Tracker entries, Routines, Schedules, watches, Goal Plans, Planned Jobs, and Work Log entries whose id was in its input or in a tool result. A Planned Job brings its own `record_ids` too. A Pending Approval saves the `record_ids` of its Turn when the card is made, because the progress of the Turn is deleted before the tap.
 - **What goes.** `reachOfForget` finds, until nothing new comes:
   - the entries of a forgotten subject, the entries that name a forgotten id, and the entries of a run that read it;
   - the jobs of a forgotten subject, each job that read a forgotten record, and each running job that has a deleted entry or a forgotten message in its input, notepad, or steering;

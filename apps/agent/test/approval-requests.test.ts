@@ -26,6 +26,7 @@ import { outcomeWhileApprovalWaitsMessage } from "../src/personal-agent/outcome-
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
+import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
@@ -233,6 +234,7 @@ const standingInstructionToolNames: ReadonlySet<string> = new Set([
 
 const undoableToolNames = [
   goalPlanToolName,
+  plannedJobsToolName,
   settingsToolName,
   cancelScheduleToolName,
   closeOpenLoopToolName,

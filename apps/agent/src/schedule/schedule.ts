@@ -130,6 +130,9 @@ const requestKeyActionOf = (action: ScheduleAction) => {
     case "QuietLook": {
       return { quietLook: action.slot };
     }
+    case "PlannedJob": {
+      return { plannedJob: action.plannedJobId };
+    }
     default: {
       return action satisfies never;
     }

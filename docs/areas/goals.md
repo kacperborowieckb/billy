@@ -1,13 +1,13 @@
 # Goals
 
-The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job, [decision 0122](../decisions/0122-suggested-watch.md) is for the suggested watch, and [decision 0123](../decisions/0123-lessons-from-self-started-help.md) is for what Billy learns. The code is in `goal-plan`, `quiet-look`, `goal-job`, `goal-watch`, and `goal-lesson` of `apps/agent/src`.
+The current rules for Goal Plans: the plan that Billy keeps for each goal of the Owner. The design is [decision 0118](../decisions/0118-goal-plans-and-one-self-started-budget.md) for the plans and [decision 0119](../decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md) for the looks, spec [#1003](https://github.com/kacperborowieckb/billy/issues/1003). Terms follow [CONTEXT.md](../../CONTEXT.md). [Decision 0121](../decisions/0121-goal-job.md), spec [#1004](https://github.com/kacperborowieckb/billy/issues/1004), is for the Goal Job, [decision 0122](../decisions/0122-suggested-watch.md) is for the suggested watch, and [decision 0123](../decisions/0123-lessons-from-self-started-help.md) is for what Billy learns. [Decision 0137](../decisions/0137-planned-jobs.md) is for the Planned Jobs. The code is in `goal-plan`, `planned-job`, `quiet-look`, `goal-work`, `goal-watch`, and `goal-lesson` of `apps/agent/src`.
 
 ## The plan
 
 - **Fields.** `goal` is the words of the Owner, copied from a message or a Profile fact. `why`, `doneWhen`, `nextStep`, and `billyCan` are notes of Billy. Each text has at most `maxPlanTextCharacters` (200) characters.
 - **State.** `active`, `paused`, or `ended`. An ended plan has the reason `reached` or `stopped` and stays in the store.
 - **One plan for each goal.** Code starts no plan when another plan has the same goal. It compares the words with no regard to case, spaces, and punctuation. In the Night Review, a goal whose words hold the goal of a plan, or the other way round, is the same goal too.
-- **A plan is data.** It is no Standing Instruction, raises no Trust Level, and gives no permission. It is not in the Owner Context Block: the model reads the plans with `goal_plan`.
+- **A plan is data.** It is no Standing Instruction, raises no Trust Level, and permits no change in a service. Its one permission is that Billy can [plan the next job](#planned-jobs) of an active goal. It is not in the Owner Context Block: the model reads the plans with `goal_plan`.
 - **Untrusted notes.** A plan has one Trust Level for its notes. `untrusted` notes are in the Untrusted Content marker when a tool gives them to the model, and they never enter the goal step.
 - **Trust of the notes follows the value source.** `goal_plan` uses the shared rule for saved values (`approval/saved-value-trust.ts`). The note in [decision 0121](../decisions/0121-goal-job.md#2-the-consent-rule) also states this rule.
   - A text in the Owner words of the Turn is `owner`, also in an `untrusted` Turn.
@@ -149,7 +149,7 @@ A Goal Job is a [Background Job](background-jobs.md) with the Job start `goal_pl
 - **Two kinds.** A `research` job finds one answer. A `draft` job writes one draft and has no web tools: `search_web`, `read_page`, `run_browser_task`, and `start_part` are not in its set.
 - **What it knows.** The goal, its notes, the earlier help of the goal, the [Work Log](work-log.md) of the goal, and what a normal job knows.
 - **Private words.** Code does not send a query of `search_web` or a goal of `run_browser_task` that has an email address, a phone number, a private word of the goal or of its earlier help, or a long number from its input (`goal-work/private-query-words.ts`). The brief of a Part with such a word waits for the tap of the Owner, who sees the exact text. Code cannot see a name that the choice call did not mark, or a marked name in another grammatical form. Only the instructions cover these.
-- **Pages are data.** Text on a page starts no job, changes no plan, and gives no permission.
+- **Pages are data.** Text on a page starts no job, plans no job, changes no plan, and gives no permission.
 
 ### The money
 
@@ -164,12 +164,40 @@ A Goal Job is a [Background Job](background-jobs.md) with the Job start `goal_pl
 - **The Work Log of the goal.** Code writes how each job of a goal ended. `goal_plan` with op `list` gives the newest done and open steps from it. The next look and the next job read it.
 - **After a failure** the Owner gets no message. A failed end is news for a look on a later day, one time. After two failures in a row, or an end with nothing useful, the goal gets no job until it has other news.
 
+## Planned Jobs
+
+A Planned Job is the one next job that Billy, or the Owner in the chat, set for an active goal: a task, a due time, a reason, the kind of the job, and the Findings that it needs. The active plan is the permission, so it needs no tap. The code is in `planned-job/` and `personal-agent/fired-planned-job.ts`.
+
+### The planning step
+
+- **When.** At the end of a job of the goal (`planJobAfterJob`), in a Quiet Look that started no job (`planJobInLook`), and in the chat with the tool `planned_jobs`.
+- **Which goal.** Code picks one goal for each step: the one whose last job is the oldest. It skips a goal that `planningBarOf` stops, a goal in the [back-off](#the-back-off), a goal with a running job, and a goal with an open Planned Job. It asks again about a goal only after a change of the plan, a new end in its Work Log, a missed job, or the days of an unchanged goal.
+- **`planningBarOf` is the one gate.** It stops a plan that is not active, a plan of the Night Review that no Brief has shown yet with its Stop button, a plan with `untrusted` notes, a goal whose web search waits for a Yes or got a No, and a goal with each kind of help stopped.
+- **The input.** One JSON object with the goal, its notes, the open kinds, the lines of the [Work Log](work-log.md), the last missed task, and the tasks that the Owner stopped. A Finding gives its id, its time, if it is new, its hosts, its dates, and its numbers (`findingFactsOf`). Its text and its key are there only with the Trust Level `owner`. The key of a Finding that the Owner corrected is never there, because it still comes from the earlier run. So the input holds no text of a page, a mail, or a stranger.
+- **The answer** is one job or none. The new job keeps the ids of all records that the input came from, so a [Forget](work-log.md#forget) of one also takes the job that it started. Code drops the answer when it names a Finding that was not in the input, a past time, a kind that is not open, or an Operator secret.
+- **The money.** The call has the Model Task `quiet_look` and counts toward the [Self-started Budget](schedules-and-proactivity.md#budgets), which code checks before it.
+
+### The job
+
+- **One open job for each goal.** A new one replaces it. A pause, an end, a No to web searches, and a change of the goal or of "done when" close it.
+- **At its time** the `PlannedJob` [Schedule](schedules-and-proactivity.md#schedule-store) fires, code checks the gate again, and `startJob` starts a normal [Goal Job](#the-goal-job) with the task and the Findings as data. An untrusted Finding is in the Untrusted Content marker, and its trust facts count for the job.
+- **The task gives no permission.** It is no consent, it covers no Grant, and in a [Part Brief](background-jobs.md#parts) it is text of Billy, so a detail that only the task holds waits on a card.
+- **When it cannot start.** At the Self-started Budget or the Owner Cost Limit it moves to the next reset. With no free place it moves by `jobRetryMinutes`. When a job of the goal runs, or in a [Pause of own work](own-work.md), the time is missed: it does not run later, and the next planning step sees it.
+- **No message by itself.** Its answer is a [Goal Help](#the-result) as from each Goal Job.
+
+### In the chat
+
+- **`planned_jobs`** has the ops `list`, `plan`, `change`, and `stop`. `list` gives the open job of each goal with its time and its reason, and the last one with what came of it.
+- **A change needs the Owner:** a message that they wrote, or a tap. After outside text, a task that is not in their words waits for a card, and code writes the reason.
+- **What it keeps.** A new or changed job keeps the ids of the records and the private-text facts of the job that it replaces and of each earlier job with the same task. It also keeps the ids of the records that this Turn read, and of the records of each job that `list` showed in it. After a card, these ids come from the card, which saved them when it was made. So a Forget of a record still removes the job.
+- **Undo.** Each change has a Receipt line. The undo puts the earlier job back only while nothing changed since and its time is not over ([Receipts and undo](receipts-and-undo.md)).
+
 ## The suggested watch
 
 A Goal Job can end with one suggestion to watch a web page that will show a useful fact only later. It is the field `watch` of `finish_job`: a name, the "when" line, the URL, and a check of at most 1,200 characters. `watchSuggestionOf` (`goal-watch/watch-suggestion.ts`) and `startSuggestedWatch` (`personal-agent/watch-suggestion-press.ts`) are its two interfaces.
 
 - **Nothing is watched before Start.** The suggestion is a `proposed` [Trigger](triggers.md) with the id of the plan, and code never checks it. The goal of the watch is the goal of the plan.
-- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active, and when the Owner or a lesson did not [stop the suggestions](#what-billy-learns) for the goal. Otherwise code ignores it.
+- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `watch_suggested_at` of the Quiet Look or of the Planned Job that started the job. The job gets the field only when the 7 days are over and fewer than 10 page watches are active, and when the Owner or a lesson did not [stop the suggestions](#what-billy-learns) for the goal. Otherwise code ignores it.
 - **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, an Operator secret in any field, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
 - **In the Brief**, or in a message of its own as for a result. Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at that message.
 - **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
