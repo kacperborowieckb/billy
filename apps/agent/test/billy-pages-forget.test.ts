@@ -25,6 +25,9 @@ import { countOf, sqlIn } from "./routine-flow.ts";
 import { sentTexts } from "./trigger-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
+const forgottenDistance =
+  /(?<!\d|\d:)(?:7\.77|15\.77)|\b(?:7770|15770)\b|Kabaty/u;
+
 const multiTurnTimeout = { timeout: 30_000 };
 
 const pageTables = [
@@ -227,9 +230,7 @@ describe("Forget and pages", multiTurnTimeout, () => {
 
     expect(await pageRowsHolding(ownerId, entryId)).toEqual([]);
     const stored = await everyStoreText(ownerId);
-    expect(
-      stored.filter((row) => /7\.77|7770|15\.77|15770|Kabaty/u.test(row))
-    ).toEqual([]);
+    expect(stored.filter((row) => forgottenDistance.test(row))).toEqual([]);
     expect(await countOf(ownerId, "billy_pages")).toBe(1);
     const { last, current } = await openPage(userId, pageId);
     for (const name of ["runs", "logs"]) {

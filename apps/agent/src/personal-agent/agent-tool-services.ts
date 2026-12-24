@@ -193,7 +193,7 @@ const jobStopper = Effect.map(
       )
 );
 
-const toolCostRecorder = Effect.map(
+export const toolCostRecorder = Effect.map(
   UsageLedger,
   (ledger): RecordToolCost =>
     (cost) =>

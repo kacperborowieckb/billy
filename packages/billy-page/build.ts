@@ -68,11 +68,11 @@ const telegramConstants = async () => {
   return constants({
     telegramScript,
     telegramScriptHash: hashOf(telegramScript),
+    telegramStyle: `${tokensStyle}\n${readFileSync(pathOf("src/telegram/telegram.css"), "utf-8")}`,
   });
 };
 
 const outputsInOrderOfUse = [
-  ["src/generated/tokens.ts", () => constants({ tokensStyle })],
   ["src/generated/body.ts", bodyConstants],
   ["src/generated/live.ts", liveConstants],
   ["src/generated/telegram.ts", telegramConstants],

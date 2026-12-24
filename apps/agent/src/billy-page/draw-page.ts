@@ -8,6 +8,7 @@ import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { browserRunCostUsdOf } from "../page-read/page-read-outcome.ts";
 import type { PageContent } from "./billy-pages.ts";
 import { pageDrawingOf } from "./page-drawing-of.ts";
+import type { PageNotDrawn } from "./page-not-drawn.ts";
 import type {
   DrawnPage,
   PagePictureRequest,
@@ -19,11 +20,15 @@ import type { PageValue } from "./page-value.ts";
 import type { PageSourceServices } from "./read-page-source.ts";
 import { withPicturesOfResearch } from "./research-pictures.ts";
 
-export interface DrawPageServices {
+export interface DrawingCost {
+  readonly recordToolCost: RecordToolCost;
+  readonly behavior: Pick<BehaviorConfig, "browserRunHourCostUsd">;
+}
+
+export interface DrawPageServices extends DrawingCost {
   readonly files: Pick<Files["Service"], "byId" | "bytesOf">;
   readonly pictures: PagePictures["Service"];
   readonly sources: Pick<PageSourceServices, "ownerTimeZone">;
-  readonly recordToolCost: RecordToolCost;
   readonly recordReads: (
     recordIds: readonly string[],
     eventId: string
@@ -63,14 +68,14 @@ const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
   );
 });
 
-export const drawPicture = Effect.fnUntraced(function* drawPicture(
-  { behavior, pictures, recordToolCost }: DrawPageServices,
-  request: Omit<PagePictureRequest, "timeoutMillis">,
+export const drawnAndPaid = Effect.fnUntraced(function* drawnAndPaid<
+  Drawn extends { readonly browserMillis: number },
+>(
+  { behavior, recordToolCost }: DrawingCost,
+  draw: Effect.Effect<Drawn, PageNotDrawn>,
   eventId: string
 ) {
-  const drawn = yield* pictures
-    .draw({ ...request, timeoutMillis: behavior.pageReadTimeoutMillis })
-    .pipe(Effect.result);
+  const drawn = yield* Effect.result(draw);
   const { browserMillis } = Result.isSuccess(drawn)
     ? drawn.success
     : drawn.failure;
@@ -82,12 +87,26 @@ export const drawPicture = Effect.fnUntraced(function* drawPicture(
     });
   }
   if (Result.isFailure(drawn)) {
-    yield* Effect.logWarning("The picture of a page was not drawn", {
+    yield* Effect.logWarning("A page was not drawn", {
       reason: drawn.failure.reason,
     });
   }
   return Result.getSuccess(drawn);
 });
+
+export const drawPicture = (
+  services: DrawPageServices,
+  request: Omit<PagePictureRequest, "timeoutMillis">,
+  eventId: string
+) =>
+  drawnAndPaid(
+    services,
+    services.pictures.draw({
+      ...request,
+      timeoutMillis: services.behavior.pageReadTimeoutMillis,
+    }),
+    eventId
+  );
 
 export interface PageOnPhone extends Pick<DrawnPage, "height" | "picture"> {
   readonly document: string;

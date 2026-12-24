@@ -1,6 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import nodePath from "node:path";
 
 import {
   changedTelegramLogin,
@@ -20,20 +18,19 @@ import {
   updatePagePath,
 } from "@repo/contracts/billy-page";
 import type { LastPageValues, PageSource } from "@repo/contracts/billy-page";
-import { Clock, Data, Effect, Schedule, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { Clock, Effect, Schedule } from "effect";
+import { FetchHttpClient } from "effect/http";
 
+import type { FakeTelegramDocument } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import {
+  askedWith,
+  callerFolderOf,
+  decodedAs,
+  OpenPageFailed,
+} from "./page-ask.ts";
+import { shareLines } from "./share-page.ts";
 import { repositoryRoot } from "./workspace.ts";
-
-export class OpenPageFailed extends Data.TaggedError("OpenPageFailed")<{
-  readonly step: string;
-  readonly detail: string;
-}> {
-  override get message() {
-    return `Open page failed at ${this.step}: ${this.detail}`;
-  }
-}
 
 interface OpenPageOptions {
   readonly workerUrl: URL;
@@ -42,6 +39,8 @@ interface OpenPageOptions {
   readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly modelCallCount: () => number;
   readonly out: string | undefined;
+  readonly share: boolean;
+  readonly documentsInChat: () => readonly FakeTelegramDocument[];
 }
 
 const cardWait = { schedule: Schedule.spaced("100 millis"), times: 100 };
@@ -65,27 +64,6 @@ const newestCard = (sentMessages: OpenPageOptions["sentMessages"]) =>
           url: new URL(button.web_app.url),
         });
   }).pipe(Effect.retry(cardWait));
-
-export const askedWith = (workerUrl: URL, authorization: string) =>
-  Effect.fnUntraced(function* askedWithProof(path: string, body: object) {
-    const client = yield* HttpClient.HttpClient;
-    const response = yield* client.execute(
-      HttpClientRequest.post(new URL(path, workerUrl)).pipe(
-        HttpClientRequest.setHeader("Authorization", authorization),
-        HttpClientRequest.bodyJsonUnsafe(body)
-      )
-    );
-    return { status: response.status, body: yield* response.text };
-  });
-
-export const decodedAs =
-  <Value>(step: string, schema: Schema.Codec<Value, unknown>) =>
-  ({ status, body }: { readonly status: number; readonly body: string }) =>
-    Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(body).pipe(
-      Effect.mapError(
-        () => new OpenPageFailed({ step, detail: `${status} ${body}` })
-      )
-    );
 
 export const valueLine = (when: string, name: string, source: PageSource) =>
   `${when} value of ${name}: ${JSON.stringify(source.data)}, read at ${source.readAt}${source.problem === undefined ? "" : `, problem: ${source.problem}`}`;
@@ -195,12 +173,6 @@ export const pageInChrome = Effect.fnUntraced(function* pageInChrome(
       });
 });
 
-export const callerFolderOf = (out: string) => {
-  const folder = nodePath.resolve(process.env["INIT_CWD"] ?? ".", out);
-  mkdirSync(folder, { recursive: true });
-  return folder;
-};
-
 const chromeLines = Effect.fnUntraced(function* chromeLines(
   { workerUrl, out }: OpenPageOptions,
   pageId: string,
@@ -231,20 +203,32 @@ export const openPageLines = Effect.fnUntraced(function* openPageLines(
     Effect.flatMap(decodedAs(lastPageValuesPath, LastPageValuesSchema))
   );
   const names = Object.entries(last.drawing.sources);
-  const currentLines = yield* Effect.forEach(names, ([source]) =>
+  const current = yield* Effect.forEach(names, ([source]) =>
     ask(currentPageSourcePath, {
       pageId,
       version: last.version,
       source,
     }).pipe(
       Effect.flatMap(decodedAs(currentPageSourcePath, CurrentPageSourceSchema)),
-      Effect.map((current) => valueLine("Current", source, current.source))
+      Effect.map((answer) => [source, answer.source] as const)
     )
   );
+  const shown = {
+    ...last,
+    drawing: { ...last.drawing, sources: Object.fromEntries(current) },
+  };
   return [
     `Page card: "${card.text}" with a web_app button "${card.label}" to ${card.url.href}`,
     ...names.map(([name, source]) => valueLine("Last", name, source)),
-    ...currentLines,
+    ...current.map(([name, source]) => valueLine("Current", name, source)),
+    ...(options.share
+      ? yield* shareLines({
+          ask,
+          shown,
+          documentsInChat: options.documentsInChat,
+          out: options.out,
+        })
+      : []),
     ...(yield* refusalLines(options, pageId)),
     ...(yield* chromeLines(options, pageId, loginData)),
     `Model calls that the open made: ${modelCallCount() - modelCallsBefore}`,

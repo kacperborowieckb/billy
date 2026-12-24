@@ -2,6 +2,14 @@ import type { PageDrawing, PageSource } from "../page-drawing.ts";
 import type { PageUpdateState } from "../page-update.ts";
 import { loginData } from "./telegram-app.ts";
 
+export type SharedForm = "pdf" | "picture" | "csv";
+
+export type ShownSource = Pick<PageSource, "problem" | "readAt">;
+
+export type ShareAnswer =
+  | { readonly _tag: "SentToChat" }
+  | { readonly _tag: "NotCopied"; readonly reason: string };
+
 export interface LastValues {
   readonly version: number;
   readonly drawing: PageDrawing;
@@ -21,15 +29,13 @@ export class RequestRefusedError extends Error {
 const {
   lastValuesPath = "",
   currentSourcePath = "",
+  sharePath = "",
   updatePath = "",
 } = document.documentElement.dataset;
 
 const pageId = new URL(window.location.href).searchParams.get("page") ?? "";
 
-const ask = async <Answer>(
-  path: string,
-  request: Readonly<Record<string, string | number>>
-): Promise<Answer> => {
+const ask = async <Answer>(path: string, request: object): Promise<Answer> => {
   const response = await fetch(path, {
     method: "POST",
     headers: {
@@ -61,3 +67,9 @@ export const readCurrentSource = async (version: number, source: string) => {
   });
   return answer.source;
 };
+
+export const sharePage = (
+  version: number,
+  form: SharedForm,
+  shown: Readonly<Record<string, ShownSource>>
+) => ask<ShareAnswer>(sharePath, { pageId, version, form, shown });

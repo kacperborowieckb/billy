@@ -262,6 +262,7 @@ const testChannel = Layer.succeed(Channel, {
   reactionChoices: [],
   showTyping: () => Effect.void,
   sendDocument: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
+  sendFile: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendPicture: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendAlbum: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendPageCard: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),

@@ -6,6 +6,7 @@ import type {
   Channel,
   OutgoingApprovalMessage,
   OutgoingDocument,
+  OutgoingFile,
   OutgoingMessage,
   OutgoingOwnerProofLink,
   OutgoingPageCard,
@@ -19,6 +20,7 @@ interface FakeAppState {
   edits: ApprovalMessageEdit[];
   pressAnswers: ApprovalPressAnswer[];
   documents: OutgoingDocument[];
+  files: OutgoingFile[];
   pictures: OutgoingPicture[];
   pageCards: OutgoingPageCard[];
   ownerProofLinks: OutgoingOwnerProofLink[];
@@ -33,6 +35,7 @@ const freshState = (): FakeAppState => ({
   edits: [],
   pressAnswers: [],
   documents: [],
+  files: [],
   pictures: [],
   pageCards: [],
   ownerProofLinks: [],
@@ -61,6 +64,9 @@ export const fakeApp = {
   },
   get pageCards(): readonly OutgoingPageCard[] {
     return state.pageCards;
+  },
+  get files(): readonly OutgoingFile[] {
+    return state.files;
   },
   get typing(): readonly string[] {
     return state.typing;
@@ -110,6 +116,11 @@ export const fakeAppChannel: Channel["Service"] = {
   sendDocument: (document) =>
     Effect.sync(() => {
       state.documents.push(document);
+      return confirmed();
+    }),
+  sendFile: (file) =>
+    Effect.sync(() => {
+      state.files.push(file);
       return confirmed();
     }),
   sendPicture: (picture) =>

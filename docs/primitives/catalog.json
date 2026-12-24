@@ -367,7 +367,7 @@
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
         "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
         "The find_files and read_file tools find a File by name, extract text, kind, and day through the files_fts index (each match with its page count when the File is a PDF) and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub.",
-        "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), Files.keepJobPicture keeps a picture of a job with its original in R2, Files.picturesOfJob lists them, and Files.deleteOfJob deletes the Files of one job with their originals."
+        "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), Files.keepJobPicture keeps a picture of a job with its original in R2, Files.picturesOfJob lists them, and Files.deleteOfJob deletes the Files of one job with their originals. Files.insertPageFile, writeBytes, and deleteBytes are the steps of BillyPages.keepFile, the one way to keep a file of a Billy Page."
       ],
       "roots": ["apps/agent/src/file"],
       "docs": [
@@ -1206,7 +1206,7 @@
         "It returns the Channel message id of the Approval message of each Pending Approval.",
         "It decodes a callback_query from a private chat whose data is approve:<id> or reject:<id> with a 12-character Pending Approval id into an ApprovalAnswered Event; data of the form details:<id> is not an Event and goes to the Personal Agent as a Details press; any other data is dropped.",
         "The edit action (editApprovalMessage) sends Telegram editMessageText with the summaries, the status lines, and an inline keyboard of the rows that still wait (empty when none wait).",
-        "The document action (sendDocument) sends a text file with Telegram sendDocument.",
+        "The document action (sendDocument) sends a text file with Telegram sendDocument. The file action (sendFile) sends the bytes of a File of Billy: a document in Telegram, and an item that opens in the app.",
         "The press answer (answerPress) sends Telegram answerCallbackQuery with an optional notice and is best-effort.",
         "The reaction action (react) sets one emoji reaction on a message with Telegram setMessageReaction and is confirmed with Telegram ok.",
         "The Channel keeps the list of reactions that Telegram allows bots to use: allowedReaction drops variation selectors and skin tones and gives an allowed emoji, a close match from a small mapping, or nothing.",
@@ -1566,7 +1566,8 @@
         "docs/decisions/0112-composed-reads.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0114-night-review.md",
-        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
+        "docs/decisions/0148-a-file-is-a-dated-copy-of-a-billy-page.md"
       ]
     },
     {
@@ -1670,7 +1671,8 @@
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/code-mode.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
-        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
+        "docs/decisions/0148-a-file-is-a-dated-copy-of-a-billy-page.md"
       ]
     },
     {
@@ -2072,6 +2074,7 @@
         "localBrowserRun answers the Browser Run actions with Google Chrome on this machine. The local Worker of the control commands draws Billy Pages with it, except with request --remote-browser.",
         "The bench can also open a page of a running local Worker by its address, and it can run on WebKit.",
         "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address.",
+        "pageCopyDocument is the document of a dated copy, and @repo/billy-page/copy has its viewports, its paper, and the selector of a drawn page.",
         "The Update bar of the Telegram document and the words of an Update (page-update.ts) are outside the sandboxed page."
       ],
       "roots": ["packages/billy-page"],
@@ -2091,8 +2094,10 @@
         "A research source holds the result that a Background Job wrote, with a date of code. researchValueOf checks its links, pictures, and size, and updatePage starts the job of an Update.",
         "checkedVersionOf is the one way to a new version: it refuses typed numbers, sources that do not answer, layout problems, and each problem that Billy sees in the pictures of the page (lookOrRefuse, with a limit of repairs). makePage stores its result with the picture.",
         "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
-        "The Edge routes /pages/open, /pages/last-values, /pages/source, /pages/update, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
-        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does."
+        "copyPage draws a dated copy (a PDF, a picture, or a CSV) and keeps it as a File; sharePage serves Share, copyCurrentPage serves the op copy, and sendPageCopies sends it after the reply with Channel.sendFile.",
+        "keepFile of BillyPages is the one way to keep a file of a page: the row and its link before the bytes, and nothing left after a failed write.",
+        "The Edge routes /pages/open, /pages/last-values, /pages/source, /pages/share, /pages/update, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
+        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does. --share also shares it in each form."
       ],
       "roots": [
         "apps/agent/src/billy-page",
@@ -2106,6 +2111,7 @@
         "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md",
         "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
         "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
+        "docs/decisions/0148-a-file-is-a-dated-copy-of-a-billy-page.md",
         "docs/decisions/0149-billy-looks-at-each-page-before-he-stores-it.md"
       ]
     }

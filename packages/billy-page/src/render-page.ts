@@ -1,3 +1,4 @@
+import type { CopyForm } from "./copy-page.ts";
 import { bodyScript, bodyStyle } from "./generated/body.ts";
 import { liveScript } from "./generated/live.ts";
 import { escapeMarkup } from "./markup.ts";
@@ -20,6 +21,8 @@ const rootAttributes = (
       : [`style="font-size: ${textScale * 100}%"`]),
   ].join(" ");
 
+const noNameLookup = '<meta http-equiv="x-dns-prefetch-control" content="off">';
+
 const documentHead = (name: string, policy: string) =>
   [
     '<meta charset="utf-8">',
@@ -29,11 +32,24 @@ const documentHead = (name: string, policy: string) =>
     `<title>${escapeMarkup(name)}</title>`,
   ].join("");
 
+const bodyDocument = (
+  drawing: PageDrawing,
+  attributes: string,
+  headOfCopy = ""
+) =>
+  `<!doctype html><html ${attributes}><head>${documentHead(drawing.name, bodyPolicy)}${headOfCopy}<style>${bodyStyle}</style></head><body><main></main>${dataBlock("page-drawing", drawing)}<script>${bodyScript}</script></body></html>`;
+
 export const pageBodyDocument = (
   drawing: PageDrawing,
   appearance: PageAppearance = {}
-) =>
-  `<!doctype html><html ${rootAttributes(drawing, appearance)}><head>${documentHead(drawing.name, bodyPolicy)}<style>${bodyStyle}</style></head><body><main></main>${dataBlock("page-drawing", drawing)}<script>${bodyScript}</script></body></html>`;
+) => bodyDocument(drawing, rootAttributes(drawing, appearance));
+
+export const pageCopyDocument = (drawing: PageDrawing, form: CopyForm) =>
+  bodyDocument(
+    drawing,
+    `${rootAttributes(drawing, { theme: "light" })} data-copy="${form}"`,
+    noNameLookup
+  );
 
 const liveStyle =
   ":root{color-scheme:light dark}html,body{margin:0;height:100%}iframe{display:block;border:0;width:100%;height:100dvh}";

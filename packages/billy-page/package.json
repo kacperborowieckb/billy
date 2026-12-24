@@ -5,13 +5,14 @@
   "exports": {
     ".": "./src/render-page.ts",
     "./drawing": "./src/page-drawing.ts",
+    "./copy": "./src/copy-page.ts",
     "./links": "./src/page-links.ts",
     "./live-page": "./src/live-page.ts",
     "./app-page": "./src/app-page.ts",
     "./telegram-page": "./src/telegram-page.ts",
     "./bench": "./bench/open-bench.ts",
-    "./bench/hostile-page": "./bench/hostile-page.ts",
     "./bench/local-browser-run": "./bench/local-browser-run.ts",
+    "./bench/hostile-page": "./bench/hostile-page.ts",
     "./bench/telegram-login": "./bench/telegram-login.ts"
   },
   "scripts": {

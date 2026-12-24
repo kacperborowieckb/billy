@@ -1,12 +1,11 @@
 import { Effect, Option, Predicate, Schema } from "effect";
 
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
+import { base64OfBytes } from "../base64.ts";
 import type { Files } from "../file/files.ts";
 import { isResearch } from "./page-source.ts";
 import type { FrozenSource } from "./page-source.ts";
 import type { PageValue } from "./page-value.ts";
-
-const base64Of = Schema.encodeSync(Schema.Uint8ArrayFromBase64);
 
 const NumberedPictureSchema = Schema.Struct({ picture: Schema.Int });
 
@@ -84,7 +83,7 @@ const pictureTextOf = Effect.fnUntraced(function* pictureTextOf(
   const { mediaType, version } = file.value;
   return Option.map(
     yield* files.bytesOf(fileId, version),
-    (bytes) => `data:${mediaType};base64,${base64Of(bytes)}`
+    (bytes) => `data:${mediaType};base64,${base64OfBytes(bytes)}`
   );
 });
 

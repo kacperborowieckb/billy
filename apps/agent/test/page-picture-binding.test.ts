@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { bindingPagePictures } from "../src/billy-page/binding-page-pictures.ts";
 import type { PagePictureBinding } from "../src/billy-page/binding-page-pictures.ts";
+import type { PageNotDrawn } from "../src/billy-page/page-not-drawn.ts";
 import { PagePictures } from "../src/billy-page/page-pictures.ts";
 
 const picture = Uint8Array.of(0xff, 0xd8, 0xff);
@@ -31,6 +32,22 @@ const answering = (response: () => Response): PagePictureBinding => ({
   quickAction: () => Promise.resolve(response()),
 });
 
+const copyThrough = (
+  form: "drawWholePage" | "print" | "readTables",
+  binding: PagePictureBinding
+) =>
+  Effect.runPromise(
+    PagePictures.pipe(
+      Effect.flatMap((pictures): Effect.Effect<object, PageNotDrawn> =>
+        pictures[form]({ document: "<!doctype html>", timeoutMillis: 200 })
+      ),
+      Effect.catchTag("PageNotDrawn", ({ reason, browserMillis }) =>
+        Effect.succeed({ reason, browserMillis })
+      ),
+      Effect.provide(bindingPagePictures(binding))
+    )
+  );
+
 const snapshot = (problems: string, height = "1200") =>
   Response.json(
     {
@@ -48,7 +65,7 @@ describe("the page picture binding", () => {
     const requests: unknown[] = [];
 
     const drawn = await drawThrough({
-      quickAction: (action, options) => {
+      quickAction: (action: string, options: object) => {
         requests.push({ action, options });
         return Promise.resolve(snapshot("[]"));
       },
@@ -66,6 +83,9 @@ describe("the page picture binding", () => {
         options: {
           html: "<!doctype html>",
           viewport: { width: 390, height: 844 },
+          waitForSelector: {
+            selector: 'html[data-problems][data-drawn-width="390"]',
+          },
           cacheTTL: 0,
         },
       },
@@ -94,6 +114,67 @@ describe("the page picture binding", () => {
         },
       },
     ]);
+  });
+
+  it.each([
+    { form: "print", action: "pdf", mediaType: "application/pdf", width: 688 },
+    {
+      form: "drawWholePage",
+      action: "screenshot",
+      mediaType: "image/png",
+      width: 390,
+    },
+  ] as const)(
+    "waits for the page at its own width, and gives the file of $action",
+    async ({ form, action, mediaType, width }) => {
+      const requests: unknown[] = [];
+
+      const drawn = await copyThrough(form, {
+        quickAction: (asked: string, options: object) => {
+          requests.push({ action: asked, options });
+          return Promise.resolve(
+            new Response(picture, {
+              headers: { "Content-Type": mediaType, "X-Browser-Ms-Used": "9" },
+            })
+          );
+        },
+      });
+
+      expect(drawn).toEqual({ bytes: picture, browserMillis: 9 });
+      expect(requests).toMatchObject([
+        {
+          action,
+          options: {
+            html: "<!doctype html>",
+            viewport: { width },
+            waitForSelector: {
+              selector: `html[data-problems][data-drawn-width="${width}"]`,
+            },
+          },
+        },
+      ]);
+    }
+  );
+
+  it("keeps no answer that is not the file", async () => {
+    expect(
+      await copyThrough(
+        "print",
+        answering(() => Response.json({ success: false }))
+      )
+    ).toEqual({ reason: "invalid_response", browserMillis: 0 });
+  });
+
+  it("reads the tables of the page, and not a text that looks like them", async () => {
+    const content =
+      '<!DOCTYPE html><html data-copy="picture" data-tables="[{&quot;name&quot;:&quot;Runs > 5&quot;,&quot;rows&quot;:[[&quot;Km&quot;],[5.5]]}]"><body data-tables="[]"></body></html>';
+
+    expect(
+      await copyThrough(
+        "readTables",
+        answering(() => Response.json({ success: true, result: content }))
+      )
+    ).toMatchObject({ tables: [{ name: "Runs > 5", rows: [["Km"], [5.5]] }] });
   });
 
   it("gives the problems that the page found in its layout", async () => {

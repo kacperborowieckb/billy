@@ -16,8 +16,10 @@ import { ChatPagesInput, JobPagesInput } from "./billy-pages-input.ts";
 import type { BillyPagesCall } from "./billy-pages-input.ts";
 import { ownAccountsOutputOf } from "./billy-pages-result-sources.ts";
 import type { StoredPage } from "./billy-pages.ts";
+import { copyCurrentPage } from "./copy-current-page.ts";
+import type { CurrentCopyRequest } from "./copy-current-page.ts";
 import { makePage } from "./make-page.ts";
-import type { DeclaredPage } from "./make-page.ts";
+import type { DeclaredPage, MakePageServices } from "./make-page.ts";
 import { serviceReadOfTurn } from "./making-service-reads.ts";
 import type { PageResearch } from "./page-research.ts";
 import { connectionsReadBy, shownDeclarationOf } from "./page-source.ts";
@@ -40,6 +42,12 @@ export const cardComesNext =
 
 export const updateComesNext =
   "The page gets this result when the job finishes, and code sends its card. Now finish the job with one short sentence.";
+
+export const fileComesNext =
+  "Code sends the file after your reply. Say in one short sentence that the file comes, with no number and no link.";
+
+export const incompleteCopyMessage =
+  "No file is made. op copy needs pageId and form.";
 
 export interface BillyPagesToolServices
   extends
@@ -127,13 +135,29 @@ interface PagesRun {
   readonly research: PageResearch | undefined;
 }
 
+const copyStoredPage = Effect.fnUntraced(function* copyStoredPage(
+  services: MakePageServices,
+  request: CurrentCopyRequest
+) {
+  const { pageId, version } = request.page;
+  yield* copyCurrentPage(services, request).pipe(
+    Effect.catchTag("PageNotCopied", ({ ownerText }) =>
+      Effect.fail(
+        new ToolFailed({
+          message: `No file is made. Tell the Owner: ${ownerText}`,
+        })
+      )
+    )
+  );
+  return { pageId, version, status: "file_sent_next", next: fileComesNext };
+});
+
 const runCall = (
   services: BillyPagesToolServices,
   { eventId, research }: PagesRun
 ) => {
-  const turnOf = ({ nestedCalls, toolCallId, turnTrust }: WorkCall) => ({
+  const turnOf = ({ nestedCalls, turnTrust }: WorkCall) => ({
     eventId,
-    toolCallId,
     deadlineAtMillis: nestedCalls?.deadlineAtMillis,
     research,
     trustLevel: turnTrust?.current() ?? ("untrusted" as const),
@@ -201,6 +225,18 @@ const runCall = (
           research,
         });
         return { pageId, status: "ready", next: updateComesNext };
+      }
+      case "copy": {
+        const { form } = call;
+        if (form === undefined) {
+          return yield* new ToolFailed({ message: incompleteCopyMessage });
+        }
+        const page = yield* pageNamed(services, call);
+        return yield* copyStoredPage(makingWith(workCall), {
+          page,
+          form,
+          eventId,
+        });
       }
       default: {
         return call.op satisfies never;

@@ -6,6 +6,8 @@ export const lastPageValuesPath = "/pages/last-values";
 
 export const currentPageSourcePath = "/pages/source";
 
+export const sharePagePath = "/pages/share";
+
 export const listPagesPath = "/pages/list";
 export const updatePagePath = "/pages/update";
 
@@ -72,6 +74,37 @@ export const CurrentPageSourceSchema = Schema.Struct({
 });
 
 export type CurrentPageSource = typeof CurrentPageSourceSchema.Type;
+
+export const pageCopyForms = ["pdf", "picture", "csv"] as const;
+
+export type PageCopyForm = (typeof pageCopyForms)[number];
+
+const ShownSourceSchema = Schema.Struct({
+  readAt: Schema.String,
+  problem: Schema.optionalKey(Schema.String),
+});
+
+export type ShownSource = typeof ShownSourceSchema.Type;
+
+export const SharePageRequestSchema = Schema.Struct({
+  pageId: BillyPageIdSchema,
+  version: Schema.Int,
+  form: Schema.Literals(pageCopyForms),
+  shown: Schema.Record(PageSourceNameSchema, ShownSourceSchema),
+});
+
+export type SharePageRequest = typeof SharePageRequestSchema.Type;
+
+export const SharePageAnswerSchema = Schema.Union([
+  Schema.TaggedStruct("SentToChat", {}),
+  Schema.TaggedStruct("Copied", {
+    filename: Schema.String,
+    base64: Schema.String,
+  }),
+  Schema.TaggedStruct("NotCopied", { reason: Schema.String }),
+]);
+
+export type SharePageAnswer = typeof SharePageAnswerSchema.Type;
 
 export const BillyPageSummarySchema = Schema.Struct({
   pageId: BillyPageIdSchema,

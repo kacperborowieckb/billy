@@ -1,3 +1,4 @@
+import { pageCopyForms } from "@repo/contracts/billy-page";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -5,7 +6,12 @@ import { messageBackgroundJobToolName } from "../src/background-job/message-back
 import { noValueKeptProblem } from "../src/billy-page/page-drawing-of.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
-import { cardsShown, lastValuesOf } from "./billy-page-flow.ts";
+import { copiesOf } from "./billy-page-copies-flow.ts";
+import {
+  cardsShown,
+  lastValuesOf,
+  shareInTelegram,
+} from "./billy-page-flow.ts";
 import {
   givesNewResult,
   madePage,
@@ -81,6 +87,16 @@ const pageRowsHolding = async (ownerId: string, text: string) => {
   return rows.filter((row) => row.startsWith("billy_page"));
 };
 
+const sharesEachForm = async (userId: number, pageId: string) => {
+  const shown = await lastValuesOf(userId, pageId);
+  for (const form of pageCopyForms) {
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await shareInTelegram(userId, shown, form)).toEqual({
+      _tag: "SentToChat",
+    });
+  }
+};
+
 const objectCountOf = async (ownerId: string) => {
   const { objects } = await env.FILES.list({
     prefix: `owners/${ownerId}/files/`,
@@ -96,15 +112,19 @@ beforeEach(() => {
 afterEach(resetJobModel);
 
 describe("Forget and a page from research", multiTurnTimeout, () => {
-  it("deletes the page of a job that read a forgotten Note", async () => {
+  it("deletes the page of a job that read a forgotten Note, and its copies", async () => {
     const { userId, ownerId, noteId } = await ownerWithWish(1_169_201);
     const pageId = await pageOfJob(userId, [
       readsNotes,
       makesResearchPage(flatsForAna),
       finishJob(madePage),
     ]);
+    await sharesEachForm(userId, pageId);
+    expect(await copiesOf(ownerId)).toHaveLength(pageCopyForms.length);
 
     await forgets(userId, ownerId, { noteIds: [noteId] });
+
+    expect(await copiesOf(ownerId)).toEqual([]);
 
     expect(await rowsHolding(ownerId, "balcony")).toEqual([]);
     expect(await countOf(ownerId, "billy_pages")).toBe(0);
@@ -138,9 +158,11 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
     expect(await countOf(ownerId, "billy_pages")).toBe(0);
   });
 
-  it("deletes only the result when the job of the last Update read the forgotten Note, and the page can be updated again", async () => {
+  it("deletes only the result when the job of the last Update read the forgotten Note, with its copies, and the page can be updated again", async () => {
     const { userId, ownerId, noteId } = await ownerWithWish(1_169_202);
     const pageId = await pageOfJob(userId);
+    await sharesEachForm(userId, pageId);
+    const olderCopies = await copiesOf(ownerId);
     scriptJobModel([
       readsNotes,
       givesNewResult(flatsForAna),
@@ -148,10 +170,12 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
     ]);
     await tapUpdate(userId, pageId);
     await cardsShown(2);
+    await sharesEachForm(userId, pageId);
 
     await forgets(userId, ownerId, { noteIds: [noteId] });
 
     expect(await rowsHolding(ownerId, "balcony")).toEqual([]);
+    expect(await copiesOf(ownerId)).toEqual(olderCopies);
     const emptied = await lastValuesOf(userId, pageId);
     expect(emptied.drawing.sources["found"]).toMatchObject({
       data: null,
@@ -198,10 +222,11 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
     });
   });
 
-  it("leaves a forgotten picture of the job on no page", async () => {
+  it("leaves a forgotten picture of the job on no page and in no copy", async () => {
     const userId = 1_169_203;
     const ownerId = await ownerInWarsaw(userId);
-    await pageOfJob(userId, picturePageSteps());
+    const pageId = await pageOfJob(userId, picturePageSteps());
+    await sharesEachForm(userId, pageId);
     const [picture] = await sqlIn<{ file_id: string }>(
       ownerId,
       "SELECT file_id FROM files WHERE source_event_id LIKE '%:browser:%'"
@@ -212,6 +237,7 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
     await forgets(userId, ownerId, { fileIds: [fileId] });
 
     expect(await rowsHolding(ownerId, fileId)).toEqual([]);
+    expect(await copiesOf(ownerId)).toEqual([]);
     expect(await objectCountOf(ownerId)).toBe(0);
   });
 });

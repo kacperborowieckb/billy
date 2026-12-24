@@ -1,5 +1,10 @@
 import { Button, Host, Image, Menu } from "@expo/ui/swift-ui";
-import { buttonStyle, frame, glassEffect } from "@expo/ui/swift-ui/modifiers";
+import {
+  accessibilityLabel,
+  buttonStyle,
+  frame,
+  glassEffect,
+} from "@expo/ui/swift-ui/modifiers";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import type { SFSymbol } from "expo-symbols";
@@ -18,8 +23,12 @@ export interface GlassMenuItem {
 export const GlassMenu = ({
   symbol,
   items,
+  label,
+  surface = "glass",
 }: {
   symbol: SFSymbol;
+  label?: string;
+  surface?: "glass" | "none";
   items: readonly GlassMenuItem[];
 }) => {
   const colors = useColors();
@@ -31,7 +40,7 @@ export const GlassMenu = ({
       color={colors.ink}
       modifiers={[
         frame({ width: touch, height: touch }),
-        ...(hasNativeGlass
+        ...(hasNativeGlass && surface === "glass"
           ? [
               glassEffect({
                 glass: { variant: "regular", interactive: true },
@@ -48,7 +57,13 @@ export const GlassMenu = ({
       alignment="center"
       style={{ width: touch, height: touch }}
     >
-      <Menu label={trigger} modifiers={[buttonStyle("plain")]}>
+      <Menu
+        label={trigger}
+        modifiers={[
+          buttonStyle("plain"),
+          ...(label === undefined ? [] : [accessibilityLabel(label)]),
+        ]}
+      >
         {items.map((item) => (
           <Button
             key={item.label}
@@ -63,7 +78,7 @@ export const GlassMenu = ({
       </Menu>
     </Host>
   );
-  if (hasNativeGlass) {
+  if (hasNativeGlass || surface === "none") {
     return menu;
   }
   return (

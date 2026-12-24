@@ -43,6 +43,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - A page that is gone or is not in a new list leaves the phone. A refused Device sees no values.
   - A new transcript revision (a Forget), an unpair, and another Device remove the pages and the list. An answer from before the Forget is not kept.
   - A new result of the same page version replaces the old one with its date. The phone does not say offline that Billy still looks again. A tap on Update shows the state that Billy answers, or that the Update did not start.
+  - Share asks for a copy of the version, the read times, and the problems that the page shows, and says why there is no copy. The share sheet has no automatic check.
 - `test/transcript-state.test.mjs` checks that a page card shows its name and its picture, and names its page. `test/source.test.mjs` checks the settings of the web view: it loads only the page itself and keeps nothing on the phone.
 - `test/read-marker.test.mjs` checks the unread line and the banner:
   - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.

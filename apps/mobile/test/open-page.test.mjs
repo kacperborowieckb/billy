@@ -5,6 +5,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { clearPhoneCache } from "../src/chat/phone-cache.ts";
 import { openPage, openPageList, refreshPage } from "../src/pages/open-page.ts";
 import { startPageUpdate } from "../src/pages/page-update.ts";
+import { sharePage } from "../src/pages/share-page.ts";
 import { phoneDatabase, phoneOf } from "./phone-database.mjs";
 
 const now = new Date(Date.UTC(2026, 11, 24, 9, 0));
@@ -407,4 +408,58 @@ test("a tap on Update shows the state that Billy answers, and says so when Billy
     await startPageUpdate({ update: answering("noAnswer") }, pageId),
     { status: "ready", problem: "The Update did not start. Try again later." }
   );
+});
+
+test("Share asks for a copy of the version and the read times that the page shows", async () => {
+  const asked = [];
+  const copy = { _tag: "Copied", filename: "Reading.pdf", base64: "JVBERg==" };
+
+  const shared = await sharePage(
+    {
+      share: (request) => {
+        asked.push(request);
+        return done(copy);
+      },
+    },
+    pageWith({
+      ...current,
+      days: { ...current.days, problem: "The Calendar did not answer." },
+    }),
+    "pdf"
+  );
+
+  assert.deepEqual(shared, { kind: "copied", copy });
+  assert.deepEqual(asked, [
+    {
+      pageId,
+      version: 1,
+      form: "pdf",
+      shown: {
+        pages: { readAt: "2026-12-24T09:00:00Z" },
+        days: {
+          readAt: "2026-12-24T09:00:00Z",
+          problem: "The Calendar did not answer.",
+        },
+      },
+    },
+  ]);
+});
+
+test("Share says why there is no copy", async () => {
+  const reason = "The page has newer values now.";
+  const answers = [
+    [() => done({ _tag: "NotCopied", reason }), reason],
+    [
+      answering("noAnswer"),
+      "Billy did not answer. Check the network and try again.",
+    ],
+    [answering("gone"), "This page changed or is gone. Refresh it first."],
+  ];
+  for (const [share, expected] of answers) {
+    // oxlint-disable-next-line no-await-in-loop
+    assert.deepEqual(await sharePage({ share }, last, "csv"), {
+      kind: "notCopied",
+      reason: expected,
+    });
+  }
 });

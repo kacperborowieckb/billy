@@ -43,8 +43,12 @@ export const writePageValue = (
     });
 };
 
-const filesOf = ({ pageId, version }: PageVersion) =>
-  and(eq(billyPageFiles.pageId, pageId), eq(billyPageFiles.version, version));
+const filesOf = ({ pageId, version }: PageVersion, purpose: PageFilePurpose) =>
+  and(
+    eq(billyPageFiles.pageId, pageId),
+    eq(billyPageFiles.version, version),
+    eq(billyPageFiles.purpose, purpose)
+  );
 
 const showCardOf = Effect.fnUntraced(function* showCardOf(
   database: Database,
@@ -52,10 +56,10 @@ const showCardOf = Effect.fnUntraced(function* showCardOf(
 ) {
   const withPurpose = (purpose: PageFilePurpose) =>
     database.update(billyPageFiles).set({ purpose });
-  yield* withPurpose("not_shown").where(filesOf(page));
+  yield* withPurpose("not_shown").where(filesOf(page, "card"));
   if (cardFileId !== undefined) {
     yield* withPurpose("card").where(
-      and(filesOf(page), eq(billyPageFiles.fileId, cardFileId))
+      and(filesOf(page, "not_shown"), eq(billyPageFiles.fileId, cardFileId))
     );
   }
 });

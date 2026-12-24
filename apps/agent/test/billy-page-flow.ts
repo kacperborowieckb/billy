@@ -2,11 +2,14 @@ import { validTelegramLogin } from "@repo/billy-page/bench/telegram-login";
 import type {
   CurrentPageSource,
   LastPageValues,
+  PageCopyForm,
+  SharePageAnswer,
 } from "@repo/contracts/billy-page";
 import {
   currentPageSourcePath,
   lastPageValuesPath,
   openPagePath,
+  sharePagePath,
   pageIdParameter,
 } from "@repo/contracts/billy-page";
 import { env } from "cloudflare:test";
@@ -169,6 +172,34 @@ export const currentSourceOf = async (
     body
   );
   return response.json<CurrentPageSource>();
+};
+
+export const shareRequestOf = (
+  { pageId, version, drawing }: LastPageValues,
+  form: PageCopyForm
+) => ({
+  pageId,
+  version,
+  form,
+  shown: Object.fromEntries(
+    Object.entries(drawing.sources).map(([name, { readAt, problem }]) => [
+      name,
+      { readAt, problem },
+    ])
+  ),
+});
+
+export const shareInTelegram = async (
+  telegramUserId: number,
+  shown: LastPageValues,
+  form: PageCopyForm
+) => {
+  const response = await answeredTo(
+    telegramUserId,
+    sharePagePath,
+    shareRequestOf(shown, form)
+  );
+  return response.json<SharePageAnswer>();
 };
 
 export const openPage = async (telegramUserId: number, pageId: string) => {

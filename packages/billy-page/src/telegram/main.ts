@@ -6,9 +6,11 @@ import {
   readCurrentSource,
   readLastValues,
   RequestRefusedError,
+  sharePage,
   startUpdate,
 } from "./page-requests.ts";
-import type { LastValues } from "./page-requests.ts";
+import type { LastValues, ShownSource } from "./page-requests.ts";
+import { showShareBar } from "./share-bar.ts";
 import { appearanceInTelegram, tellTelegram } from "./telegram-app.ts";
 import { updateBarOf } from "./update-bar.ts";
 
@@ -38,14 +40,10 @@ const openLinkOf = (event: Event) => {
 const showLivePage = async ({ drawing, update }: LastValues) => {
   const frame = document.createElement("iframe");
   frame.title = drawing.name;
-  const appearance = appearanceInTelegram();
-  frame.srcdoc = livePageDocument(drawing, appearance);
+  frame.srcdoc = livePageDocument(drawing, appearanceInTelegram());
   const { promise: loaded, resolve } = Promise.withResolvers<Event>();
   frame.addEventListener("load", resolve, { once: true });
   document.title = drawing.name;
-  if (appearance.theme !== undefined) {
-    document.documentElement.dataset["theme"] = appearance.theme;
-  }
   document
     .querySelector("p")
     ?.replaceWith(
@@ -73,20 +71,30 @@ const currentOr = async (
   }
 };
 
+const shownSourceOf = ({ readAt, problem }: PageSource): ShownSource =>
+  problem === undefined ? { readAt } : { readAt, problem };
+
 const openPage = async () => {
   const opened = await readLastValues();
   const { version, drawing } = opened;
-  const shown = showLivePage(opened);
-  await Promise.all(
+  const livePage = showLivePage(opened);
+  const shown = await Promise.all(
     Object.entries(drawing.sources).map(async ([name, last]) => {
       const current = await currentOr(version, name, last);
-      const page = await shown;
+      const page = await livePage;
       page.billyPage.showSources({ [name]: current });
+      return [name, shownSourceOf(current)] as const;
     })
   );
+  await livePage;
+  showShareBar((form) => sharePage(version, form, Object.fromEntries(shown)));
 };
 
 const open = async () => {
+  const { theme } = appearanceInTelegram();
+  if (theme !== undefined) {
+    document.documentElement.dataset["theme"] = theme;
+  }
   tellTelegram("web_app_ready");
   tellTelegram("web_app_expand");
   try {

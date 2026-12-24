@@ -287,6 +287,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   waitPictures,
   openPage,
   openPageOut,
+  share,
   target,
 }: {
   readonly messages: readonly string[];
@@ -303,6 +304,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   readonly waitPictures: number;
   readonly openPage: boolean;
   readonly openPageOut: string | undefined;
+  readonly share: boolean;
   readonly target: Option.Option<{
     readonly workerUrl: string;
     readonly ownerId: string;
@@ -368,6 +370,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
         card: yield* newestPageCard(socket),
         modelCallCount: chatTarget.modelCallCount,
         out: openPageOut,
+        share,
       }))
     );
   }

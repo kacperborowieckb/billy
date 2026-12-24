@@ -41,6 +41,8 @@ const openedPage = Effect.fnUntraced(function* openedPage(
     sentMessages: () => [card],
     modelCallCount,
     out: undefined,
+    share: false,
+    documentsInChat: () => [],
   });
   yield* Effect.forEach(lines, (line) => Console.log(line));
   const lineOf = (start: string) =>

@@ -485,10 +485,7 @@
     display: none;
   }
 
-  @media print {
-    billy-table .filter,
-    billy-table .count,
-    billy-table thead button::after,
+  :root[data-copy] {
     billy-tabs [role="tablist"] {
       display: none;
     }
@@ -497,28 +494,51 @@
       overflow: visible;
     }
 
-    billy-table tr {
-      break-inside: avoid;
-    }
-
     billy-tab[hidden] {
       display: block;
     }
 
     billy-tab .print-name {
       display: block;
+      margin-bottom: var(--space-2);
       font: var(--text-heading);
     }
 
     billy-tab + billy-tab {
       margin-top: var(--space-5);
     }
+  }
+
+  :root[data-copy="pdf"] {
+    body {
+      max-width: none;
+      padding: 0;
+    }
+
+    p,
+    li,
+    dd,
+    blockquote {
+      orphans: 3;
+      widows: 3;
+    }
+
+    tr,
+    img,
+    svg,
+    figure,
+    blockquote {
+      break-inside: avoid;
+    }
 
     h1,
     h2,
     h3,
+    h4,
+    dt,
     figcaption,
-    caption {
+    caption,
+    billy-tab .print-name {
       break-after: avoid;
     }
   }

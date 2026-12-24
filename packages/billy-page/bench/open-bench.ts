@@ -7,6 +7,8 @@ import {
   isLinkOfSources,
   showSourcesScript,
 } from "../src/app-page.ts";
+import { copyViewports, pdfPaper } from "../src/copy-page.ts";
+import type { CopyForm } from "../src/copy-page.ts";
 import { livePageEventName } from "../src/live-page.ts";
 import type { LivePageEvent } from "../src/live-page.ts";
 import type {
@@ -14,9 +16,10 @@ import type {
   PageDrawing,
   PageProblem,
   PageSources,
+  PageTable,
 } from "../src/page-drawing.ts";
 import type { PageUpdateState } from "../src/page-update.ts";
-import { livePageDocument, pageBodyDocument } from "../src/render-page.ts";
+import { livePageDocument, pageCopyDocument } from "../src/render-page.ts";
 import { telegramPageDocument } from "../src/telegram-page.ts";
 import type { Outside } from "./outside.ts";
 import { chromeServiceAddress, openOutside } from "./outside.ts";
@@ -32,10 +35,12 @@ export type BenchEngine = (typeof benchEngines)[number];
 
 export interface BenchOptions extends PageAppearance {
   readonly surface?: BenchSurface;
+  readonly copyForm?: CopyForm;
   readonly withoutNetworkBlock?: boolean;
   readonly currentSources?: PageSources;
   readonly update?: PageUpdateState;
   readonly startUpdate?: () => PageUpdateState | undefined;
+  readonly shareAnswer?: (request: unknown) => object;
 }
 
 export interface StoppedAttempt {
@@ -55,6 +60,8 @@ export interface DrawnPage {
   readonly page: Page;
   readonly body: Frame;
   readonly picture: () => Promise<Buffer>;
+  readonly print: () => Promise<Buffer>;
+  readonly tables: () => Promise<readonly PageTable[]>;
   readonly tapEverything: () => Promise<void>;
   readonly report: () => Promise<BenchReport>;
   readonly close: () => Promise<void>;
@@ -95,6 +102,8 @@ const currentSourcePath = "/source";
 
 const updatePath = "/update";
 
+const sharePath = "/share";
+
 const sourceAskedIn = (request: string): string => JSON.parse(request).source;
 
 const serveDrawing = (
@@ -102,7 +111,9 @@ const serveDrawing = (
   drawing: PageDrawing,
   {
     surface = "live",
+    copyForm = "picture",
     currentSources,
+    shareAnswer,
     update,
     startUpdate,
     ...appearance
@@ -110,7 +121,12 @@ const serveDrawing = (
 ) => {
   if (surface === "telegram") {
     outside.servePage(
-      telegramPageDocument({ lastValuesPath, currentSourcePath, updatePath }),
+      telegramPageDocument({
+        lastValuesPath,
+        currentSourcePath,
+        sharePath,
+        updatePath,
+      }),
       {
         [lastValuesPath]: () => ({
           version: 1,
@@ -127,12 +143,16 @@ const serveDrawing = (
           ];
           return source === undefined ? undefined : { source };
         },
+        [sharePath]: (request) => shareAnswer?.(JSON.parse(request)),
       }
     );
     return;
   }
-  const documentOf = surface === "copy" ? pageBodyDocument : livePageDocument;
-  outside.servePage(documentOf(drawing, appearance));
+  outside.servePage(
+    surface === "copy"
+      ? pageCopyDocument(drawing, copyForm)
+      : livePageDocument(drawing, appearance)
+  );
 };
 
 const addressOf = (
@@ -246,7 +266,7 @@ const tapEach = async (body: Frame) => {
   }
 };
 
-const problemsAtFullWidth = async (body: Frame) => {
+const problemsAtFullWidth = async (body: Frame, fullWidth: number) => {
   try {
     await body.waitForFunction(
       (width) => {
@@ -256,7 +276,7 @@ const problemsAtFullWidth = async (body: Frame) => {
           dataset["drawnWidth"] === String(clientWidth)
         );
       },
-      phone.width,
+      fullWidth,
       { timeout: drawingTimeoutMillis }
     );
   } catch (error) {
@@ -284,11 +304,13 @@ const openOn = async (
   { prepare, ownHost }: PageToOpen,
   {
     surface = "live",
+    copyForm = "picture",
     withoutNetworkBlock = false,
     currentSources,
   }: BenchOptions
 ): Promise<DrawnPage> => {
   const outside = await openOutside();
+  const viewport = surface === "copy" ? copyViewports[copyForm] : phone;
   const context = await browser.newContext({
     bypassCSP: withoutNetworkBlock,
     hasTouch: true,
@@ -298,7 +320,7 @@ const openOn = async (
       ),
       server: outside.proxyAddress,
     },
-    viewport: phone,
+    viewport,
     ...(surface === "copy" ? { deviceScaleFactor: 2, isMobile: true } : {}),
   });
   const close = async () => {
@@ -320,7 +342,7 @@ const openOn = async (
     await page.goto(address);
     watched.startWatchingNavigations();
     const body = await bodyFrameOf(page, surface);
-    const whenDrawn = problemsAtFullWidth(body);
+    const whenDrawn = problemsAtFullWidth(body, viewport.width);
     const problems: readonly PageProblem[] = JSON.parse(
       (await Promise.race([whenDrawn, outside.whenReached])) ?? "[]"
     );
@@ -331,6 +353,13 @@ const openOn = async (
       page,
       body,
       picture: () => page.screenshot({ fullPage: true }),
+      print: () => page.pdf(pdfPaper),
+      tables: async () =>
+        JSON.parse(
+          (await body.evaluate(
+            () => document.documentElement.dataset["tables"]
+          )) ?? "[]"
+        ),
       tapEverything: () => tapEach(body),
       report: async () => {
         await page.waitForTimeout(timeForLateRequestsMillis);

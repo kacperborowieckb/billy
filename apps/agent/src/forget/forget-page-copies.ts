@@ -18,6 +18,9 @@ const isOfNoEarlierVersion =
   ({ turnEventId }: ScannedRow) =>
     turnEventId === undefined || !earlierVersionTurnIds.includes(turnEventId);
 
+const onlyReadsNameTheirTurn = (row: ScannedRow) =>
+  row.store === "file_text_reads" ? row : withoutItsTurn(row);
+
 const samePages = (left: PageReach, right: PageReach) =>
   JSON.stringify(left) === JSON.stringify(right);
 
@@ -39,7 +42,7 @@ export const copiesWithPagesOf = Effect.fnUntraced(function* copiesWithPagesOf(
       idCopies: [
         ...seed.idCopies,
         ...copiesOfPages.filter(isOfNoEarlierVersion(pages)),
-        ...copiesOfFiles.map(withoutItsTurn),
+        ...copiesOfFiles.map(onlyReadsNameTheirTurn),
       ],
     });
     const next = yield* pagesReachedBy({

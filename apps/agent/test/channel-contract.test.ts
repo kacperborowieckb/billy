@@ -277,6 +277,33 @@ const channelContract: ChannelContract = {
       }),
     ]);
   },
+  sendFile: async (subject) => {
+    const file = {
+      fileId: "copy-1",
+      filename: "Marathon 2026-12-24.csv",
+      mediaType: "text/csv",
+    };
+
+    const delivery = await subject.use((channel) =>
+      channel.sendFile({
+        conversationId: subject.conversationId,
+        ...file,
+        bytes: new TextEncoder().encode("Week,Run"),
+      })
+    );
+
+    const documents = await subject.ownerSees.documents();
+    expect(documents.map(({ filename }) => filename)).toEqual([file.filename]);
+    const items = itemsOfTag(await subject.transcriptItems(), "BillyDocument");
+    expect(items).toEqual([
+      expect.objectContaining({
+        channel: subject.name,
+        channelMessageId: confirmedIdOf(delivery),
+        filename: file.filename,
+      }),
+    ]);
+    expect(items[0]).not.toHaveProperty("caption");
+  },
   sendPicture: async (subject) => {
     const picture = {
       fileId: "picture-1",

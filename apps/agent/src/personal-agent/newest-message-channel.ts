@@ -68,6 +68,7 @@ export const newestMessageChannel = Layer.effect(
         conversationOf
       ),
       sendDocument: recordingNewest(channel.sendDocument, conversationOf),
+      sendFile: recordingNewest(channel.sendFile, conversationOf),
       sendPicture: recordingNewest(channel.sendPicture, conversationOf),
       sendAlbum: recordingNewest(
         channel.sendAlbum,

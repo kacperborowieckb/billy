@@ -16,11 +16,12 @@ const pageRules = [
 
 export const chatPagesDescription = [
   ...pageRules,
+  "A file: when the Owner asks for a PDF, a picture, or a CSV of a page, use op copy. When they ask only for a file and no page has it, make the page first, and then copy it in the same turn. A copy holds the values of its time and never changes. Code sends it after your reply. You do not make Word or Excel files.",
   `A page from research on the web, or a page that takes long to make, is the work of a Background Job: call ${startBackgroundJobToolName}, and the job makes the page.`,
 ].join("\n");
 
 export const jobPagesDescription = [
   ...pageRules,
-  "In this job, code sends the card with the result of the job.",
+  "In this job, code sends the card with the result of the job. When the Owner asked for a file, make the page: the Owner shares it as a PDF, a picture, or a CSV from there.",
   "kind research: {data}, an object that you write from what this job found now, such as {flats: [{name, price, url}]}, used as {{found.flats}} when its name is found. It is the only source that you write yourself. Write only facts that a tool of this job gave you. Numbers are JSON numbers, and a day is a text such as 2027-01-31. A link is one text with the whole address, exactly as a tool gave it: code refuses a link that this job did not find, and a link inside a longer text does not open. A picture of this job is {picture: 1}, with its number, shown with <billy-picture of>. A page has one source of this kind. Code writes the date of the result on the page and gives the Owner an Update button, which starts a new job with the same goal. When the page shows the pictures, finish with leaveOutPictures true.",
 ].join("\n");

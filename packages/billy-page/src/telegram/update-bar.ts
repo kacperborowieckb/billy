@@ -6,6 +6,7 @@ export const updateBarOf = (
   startUpdate: () => Promise<PageUpdateState>
 ) => {
   const bar = document.createElement("footer");
+  bar.className = "update";
   const words = document.createElement("p");
   words.setAttribute("role", "status");
   const button = document.createElement("button");
