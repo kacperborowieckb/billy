@@ -172,8 +172,8 @@ const taps = async (userId: number, ownerId: string, label: string) => {
   await briefEnds(ownerId);
 };
 
-const marathonLine = `I made a plan for your goal "${marathon}". The next step is: ${notes.nextStep}`;
-const spanishLine = `I made a plan for your goal "${spanish}". The next step is: ${notes.nextStep}`;
+const marathonLine = `I made a plan for your goal "${marathon}", and the next step is: ${notes.nextStep}`;
+const spanishLine = `I made a plan for your goal "${spanish}", and the next step is: ${notes.nextStep}`;
 const reachedLine = `Your goal "${marathon}" looks reached. Is it done?`;
 
 const plannedMarathon = async (userId: number) => {

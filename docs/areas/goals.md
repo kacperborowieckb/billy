@@ -48,7 +48,8 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 
 ## In the Brief
 
-- **New plans.** Code adds to the next Brief one plain sentence for each plan of the Night Review that no Brief told, with no button: `I made a plan for your goal "run a marathon". The next step is: <text>` ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)). A plan that the Owner started in the chat gets none, because the reply said it. A plan that ended before the Brief gets none.
+- **New plans.** Code adds to the next Brief one plain sentence for each plan of the Night Review that no Brief told, with no button: `I made a plan for your goal "run a marathon", and the next step is: <text>` ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)). A plan that the Owner started in the chat gets none, because the reply said it. A plan that ended before the Brief gets none.
+- **Before any work.** Until a Brief told a plan of the night, no Quiet Look works on it and no Planned Job starts for it.
 - **Once.** A plan counts as shown only after that Brief is sent. A Brief that fails leaves the lines for the next one. An unconfirmed send leaves them too, so the Owner can see a line twice but never zero times.
 - **A stop in words** ends that plan only, and so does a Stop button of an earlier Brief. The same fact or the same goal starts no new plan at night. The Owner can continue it in words.
 - The Run block gives the model only the counts. When the model writes no text, the message is the code lines alone.

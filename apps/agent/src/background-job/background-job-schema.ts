@@ -134,7 +134,7 @@ export const backgroundJobChanges = sqliteTable(
     eventId: text("event_id").notNull(),
     receipt: text("receipt").notNull(),
     recordedAt: text("recorded_at").notNull(),
-    briefEventId: text("brief_event_id"),
+    toldIn: text("told_in"),
     shownAt: text("shown_at"),
   },
   (table) => [index("background_job_changes_job").on(table.jobId)]

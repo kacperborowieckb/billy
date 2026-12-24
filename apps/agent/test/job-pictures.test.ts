@@ -14,6 +14,7 @@ import {
 } from "../src/background-job/show-current-screen-tool.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   endedJobPressNotice,
@@ -292,6 +293,24 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
       expect(captions()).toEqual([`The page with the flats\n${flatsUrl}`])
     );
     expect(sentTexts()).toEqual([startReply]);
+  });
+
+  it("as the whole answer come before a sentence for the change that the job made", async () => {
+    await addOwner(9871);
+    await startJob(9871, [
+      move(captureNoteToolName, { text: "Ask about the balcony" }),
+      browse("asked"),
+      onlyPicture,
+      finishJob([{ picture: 1 }]),
+    ]);
+
+    await waitFor(() =>
+      expect(sentTexts()).toEqual([
+        startReply,
+        'I saved the note "Ask about the balcony".',
+      ])
+    );
+    expect(captions()).toHaveLength(1);
   });
 
   it("show two pages as the whole answer, and never the same view twice", async () => {

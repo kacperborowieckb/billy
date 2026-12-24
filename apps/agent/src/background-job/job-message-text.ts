@@ -1,14 +1,12 @@
-import { Effect, Option } from "effect";
-
 import { readFileToolName } from "../file/file-tool-names.ts";
 import {
   changesBeforeMessage,
+  changesNotNamedIn,
   messageWithChanges,
 } from "../receipt/message-with-changes.ts";
 import type { backgroundJobMessages } from "./background-job-schema.ts";
 import { isTextItem } from "./job-message-items.ts";
 import type { JobMessageItem } from "./job-message-items.ts";
-import { untoldChangesOfJob } from "./untold-job-changes.ts";
 import type { UntoldJobChanges } from "./untold-job-changes.ts";
 
 export type JobMessageRow = typeof backgroundJobMessages.$inferSelect;
@@ -39,25 +37,30 @@ export const itemsOf = ({
 export const textItemIndexOf = (message: JobMessageRow) =>
   itemsOf(message).findLastIndex(isTextItem);
 
-const noChanges: UntoldJobChanges = {
-  changeIds: [],
-  jobIds: [],
-  receipt: Option.none(),
-};
+export const withTextForChanges = (
+  message: JobMessageRow,
+  { changeIds }: UntoldJobChanges
+): JobMessageRow =>
+  changeIds.length === 0 || textItemIndexOf(message) !== -1
+    ? message
+    : { ...message, items: [...itemsOf(message), { text: "" }] };
 
 const asksTheOwner = ({ kind, approvalsEventId }: JobMessageRow) =>
   kind === "keep_going" || approvalsEventId !== null;
 
+const textsOf = (message: JobMessageRow) =>
+  itemsOf(message)
+    .filter(isTextItem)
+    .map(({ text }) => text)
+    .join("\n\n");
+
 export const textWithJobChanges = (
   message: JobMessageRow,
   text: string,
-  { receipt }: UntoldJobChanges
-) =>
-  asksTheOwner(message)
+  changes: UntoldJobChanges
+) => {
+  const receipt = changesNotNamedIn(textsOf(message), changes.receipt);
+  return asksTheOwner(message)
     ? changesBeforeMessage(text, receipt)
     : messageWithChanges(text, receipt);
-
-export const changesToTellIn = (message: JobMessageRow) =>
-  textItemIndexOf(message) === -1
-    ? Effect.succeed(noChanges)
-    : untoldChangesOfJob(message.jobId);
+};

@@ -332,7 +332,6 @@ The run closes an Open Loop when an Owner message says that it is done or droppe
 - **Checks.** The message must be in the batch, the Open Loop in the request, and the Note unchanged since code read it. The message must also be newer than the last change of the Note, so an old message never closes an Open Loop that changed or opened again later.
 - **The write** is the same `closeOpenLoop` as in the chat, with the same Journal Entry and the same inverse.
 - **No message names it** ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)). The close is housekeeping, so the Brief has no line about it. The Owner finds it in [the list of changes](receipts-and-undo.md#the-list-of-changes) and undoes it in words.
-- The Write-back of the Brief names the Note ids and the undo item ids of the line, with no Note text.
 
 ### The Profile question
 

@@ -285,7 +285,7 @@ The Owner can ask what Billy changed, for example "what did you change?", and un
 ### The Brief names the changes of jobs
 
 - Code adds to the Brief one plain sentence for each change of a [Background Job](background-jobs.md#calls-that-wait-for-the-owner) that no message of the job named before (`background-job/untold-job-changes.ts`). The Run block tells the model only that code does this, with no text of a change. When the model writes no text, the message is the sentences alone.
-- **Once.** The Brief marks the changes that it carries (`brief_event_id`) and the time when it was sent (`shown_at`), also after a reset that follows the send. A Brief that failed leaves them due. The next Brief deletes the rows that were shown.
+- **Once.** The Brief marks the changes that it carries (`told_in`), so no job message tells them at the same time, and it marks the time when it was sent (`shown_at`), also after a reset that follows the send. A Brief that failed leaves them due. The next Brief deletes the rows that were shown.
 - **Scope.** A job tells each change that it made, also one that the Owner asked for, because the Owner did not see the run. Housekeeping is silent as in each other run.
 - The Write-back of the Brief names the job ids, so the Forget of a job finds the Brief that quotes it.
 - The Brief does not name an Open Loop that the Night Review closed ([the close of an Open Loop](schedules-and-proactivity.md#the-close-of-an-open-loop)).

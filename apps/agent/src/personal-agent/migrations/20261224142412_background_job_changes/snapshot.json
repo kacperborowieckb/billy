@@ -4408,7 +4408,7 @@
     },
     {
       "table": "background_job_changes",
-      "name": "brief_event_id",
+      "name": "told_in",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

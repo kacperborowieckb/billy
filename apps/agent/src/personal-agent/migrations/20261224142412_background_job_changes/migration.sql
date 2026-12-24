@@ -4,7 +4,7 @@ CREATE TABLE `background_job_changes` (
 	`event_id` text NOT NULL,
 	`receipt` text NOT NULL,
 	`recorded_at` text NOT NULL,
-	`brief_event_id` text,
+	`told_in` text,
 	`shown_at` text
 );
 --> statement-breakpoint

@@ -438,7 +438,7 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     const { id: goalPlanId } = await goalSubject(ownerId);
 
     scriptPlanning([plans()]);
-    await look(ownerId, "first", [pickNoGoal, otherTopic]);
+    await look(ownerId, "first");
     await says(userId, plannedTask, [
       asksForPlannedJob("plan", { goalPlanId, ...ownerJob() }),
       { say: "Ok." },
@@ -448,7 +448,7 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
 
     await brief(ownerId);
     expect(labelsOfLast()).toEqual([]);
-    await look(ownerId, "second", [otherTopic]);
+    await look(ownerId, "second", [pickNoGoal, otherTopic]);
     expect(await plannedStatesOf(ownerId)).toEqual(["open"]);
   });
 

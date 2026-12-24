@@ -169,6 +169,22 @@ describe("the three Quiet Looks of a day", { timeout: 60_000 }, () => {
     expect(calls()).toBe(0);
   });
 
+  it("work on a plan of the night only after a Brief told it", async () => {
+    const ownerId = await ownerWithGoal(962_090);
+    await execute(ownerId, [
+      "UPDATE goal_plans SET started_by = 'night_review', shown_at = NULL",
+    ]);
+
+    await look(ownerId, "first");
+    expect(await resultsOf(ownerId)).toEqual(["nothing_new"]);
+    expect(calls()).toBe(0);
+
+    await brief(ownerId);
+    expect(lastSent().text).toContain("I made a plan for your goal");
+    await look(ownerId, "second", [pickNoGoal]);
+    expect(calls()).toBe(1);
+  });
+
   it("stop at the $0.50 cap of the day", async () => {
     const ownerId = await ownerWithGoal(962_005);
     await execute(ownerId, [

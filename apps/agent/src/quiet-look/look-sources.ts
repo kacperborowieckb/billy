@@ -47,7 +47,7 @@ export const lookSourcesOf = Effect.fnUntraced(function* lookSourcesOf(
   const now = yield* DateTime.now;
   const helps = yield* (yield* GoalHelps).all;
   const activePlans = (yield* services.goalPlans.list).filter(
-    ({ state }) => state === "active"
+    ({ state, waitsForFirstBrief }) => state === "active" && !waitsForFirstBrief
   );
   const reasons = yield* WakeReasons;
   const plans: GoalPlan[] = [];

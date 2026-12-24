@@ -1608,7 +1608,9 @@
         "workflow_instance_id of the job row names the one instance that may work; each other instance gets Ended. A Job Turn that runs again goes on from its finished tool calls (TurnProgress).",
         "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
         "A Job Turn is a run without Owner words (Turn gate facts runWithoutOwnerWords and eachLastingChangeWaitsForTap): an Undoable change runs with no tap up to maxUnaskedChangesPerRun, counted for all Job Turns of the job under the job id, a call that a Grant covers under the code-checked rule waits in the Outbox (grantReviewOf gives the Job Turn the same Grant lookups as a chat Turn), and every other call that is not Read or Blocked waits for a tap (a call that stores a Standing Instruction is refused); the waiting calls of a Job Turn join Batches of at most 10 calls with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
-        "After a Job Turn that changed something with no tap, keepJobTurnReceipt keeps the changes in background_job_changes (untold-job-changes.ts). The next message of the job, or the next Brief, whichever comes first, gets one sentence for each change that its text does not name (decision 0141). Only a send that nobody can take back gets its own message (kind receipt) with its button.",
+        "After a Job Turn that changed something with no tap, keepJobTurnReceipt keeps the changes in background_job_changes (untold-job-changes.ts).",
+        "The next message of the job, or the next Brief, whichever comes first, takes the changes and gets one sentence for each change that its text does not name (decision 0141).",
+        "Only a send that nobody can take back gets its own message (kind receipt) with its button.",
         "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent until a tap or an expiry wakes it (wakeJobOf).",
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
@@ -1714,6 +1716,7 @@
         "apps/agent/control/fake-habit-review.ts"
       ],
       "docs": [
+        "docs/decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0114-night-review.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
@@ -1744,7 +1747,7 @@
         "GoalPlans is the store: list, byId, start (no second plan for the same goal), edit, end, the undo with a version check, the links to Profile facts, the lines of the Brief, and the questions about a reached goal.",
         "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
         "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message, except a change that only stops or starts a kind of help (decision 0123).",
-        "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
+        "brief-goals.ts gives the Brief its code lines and buttons: a sentence for each new plan of the night, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction. An active one permits a Planned Job (decision 0137), and no change in a service.",
         "goal-plan-notes-trust.ts applies trustLevelOfSavedValues to the goal and the notes that a start or a change of a Goal Plan writes.",
         "An untrusted plan becomes owner only by a change of all four notes.",
@@ -1760,6 +1763,7 @@
         "apps/agent/control/fake-goal-review.ts"
       ],
       "docs": [
+        "docs/decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
@@ -1839,6 +1843,7 @@
         "apps/agent/control/look-step.ts"
       ],
       "docs": [
+        "docs/decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",

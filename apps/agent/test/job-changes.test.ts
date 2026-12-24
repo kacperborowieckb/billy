@@ -1,3 +1,5 @@
+import { runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -6,6 +8,7 @@ import {
 } from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
+import { takeJobChangesFor } from "../src/background-job/untold-job-changes.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { useFakeClock } from "./fake-clock.ts";
@@ -16,7 +19,7 @@ import {
 } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeTelegram } from "./fakes.ts";
-import { rowsOf } from "./forget-test-agent.ts";
+import { agentOf, execute, rowsOf } from "./forget-test-agent.ts";
 import {
   brief,
   ownerWithBrief,
@@ -38,7 +41,7 @@ const keepsWorking = {
   input: { notepad: "The ferry is saved." },
 } as const;
 
-const finishes = (result: string) =>
+const finishes = (result: unknown) =>
   ({ callTool: finishJobToolName, input: { result } }) as const;
 
 const lastText = () => fakeTelegram.sent.at(-1)?.body.text;
@@ -111,6 +114,20 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     expect(await untoldChangesOf(ownerId)).toEqual([]);
   });
 
+  it("gets no sentence when an earlier text of the result names it", async () => {
+    const userId = 1_154_307;
+    await ownerWithBrief(userId);
+    const sent = fakeTelegram.sent.length;
+
+    await startsJob(userId, [
+      savesFerry,
+      finishes([{ text: `I kept this: ${ferry}.` }, { text: "All set." }]),
+    ]);
+
+    await vi.waitFor(() => expect(lastText()).toBe("All set."), longWait);
+    expect(fakeTelegram.sent).toHaveLength(sent + 3);
+  });
+
   it("is told once in the Brief when the job sent nothing before it", async () => {
     const { ownerId, goesOn } = await jobHoldsAfterItsChange(1_154_303);
 
@@ -153,6 +170,70 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     fakeTelegram.answerWith("confirm");
     await brief(ownerId);
 
+    expect(lastText()).toBe(`Good morning.\n\n${savedFerry}`);
+  });
+
+  it("is told in the next message of the job after a Brief that failed", async () => {
+    const { ownerId, goesOn } = await jobHoldsAfterItsChange(1_154_308);
+    const down = { error: "down" };
+    await brief(ownerId, [down, down, down]);
+
+    goesOn();
+
+    await vi.waitFor(
+      () => expect(lastText()).toBe(`The plan is ready.\n\n${savedFerry}`),
+      longWait
+    );
+  });
+
+  it("belongs to a Brief that did not end, and no job message takes it", async () => {
+    const { ownerId } = await jobHoldsAfterItsChange(1_154_309);
+    const [change] = await rowsOf<{ job_id: string }>(
+      ownerId,
+      "SELECT job_id FROM background_job_changes"
+    );
+    const now = DateTime.formatIso(DateTime.nowUnsafe());
+    const taken = await runInDurableObject(
+      await agentOf(ownerId),
+      (instance, { storage }) => {
+        const takes = () =>
+          instance.runtime.runPromise(
+            takeJobChangesFor({
+              jobId: change?.job_id ?? "",
+              messageId: "message",
+            }).pipe(Effect.map(({ changeIds }) => changeIds.length))
+          );
+        return storage.transaction(async () => {
+          storage.sql.exec(
+            `INSERT INTO inbox_events (event_id, kind, schedule_id, due_at, received_at, state) VALUES ('brief', 'ScheduleFired', 'schedule', '${now}', '${now}', 'pending')`
+          );
+          storage.sql.exec(
+            "UPDATE background_job_changes SET told_in = 'brief'"
+          );
+          const whilePending = await takes();
+          storage.sql.exec(
+            "UPDATE inbox_events SET state = 'done' WHERE event_id = 'brief'"
+          );
+          return { whilePending, afterwards: await takes() };
+        });
+      }
+    );
+
+    expect(taken).toEqual({ whilePending: 0, afterwards: 1 });
+  });
+
+  it("belongs to a job message that was not sent, and no Brief takes it", async () => {
+    const { ownerId } = await jobHoldsAfterItsChange(1_154_310);
+    await execute(ownerId, [
+      "INSERT INTO background_job_messages (message_id, job_id, kind, text, trust_level, send_at, state) SELECT 'message', job_id, 'result', 'Later', 'owner', '2100-01-01T00:00:00.000Z', 'waiting' FROM background_job_changes",
+      "UPDATE background_job_changes SET told_in = 'message'",
+    ]);
+
+    await brief(ownerId);
+    expect(lastText()).toBe("Good morning.");
+
+    await execute(ownerId, ["DELETE FROM background_job_messages"]);
+    await brief(ownerId);
     expect(lastText()).toBe(`Good morning.\n\n${savedFerry}`);
   });
 

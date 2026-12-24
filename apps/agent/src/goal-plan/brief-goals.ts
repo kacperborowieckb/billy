@@ -85,7 +85,7 @@ export const briefGoalsSection = (goals: BriefGoals) => {
 };
 
 const newPlanSentenceOf = ({ goal, nextStep, state }: GoalPlan) =>
-  `I made a plan for your goal ${targetTitle(goal)}${state === "paused" ? ", and it is paused" : ""}. The next step is: ${nextStep}`;
+  `I made a plan for your goal ${targetTitle(goal)}${state === "paused" ? ", which is paused" : ""}, and the next step is: ${nextStep}`;
 
 export interface BriefGoalLines {
   readonly lines: readonly string[];

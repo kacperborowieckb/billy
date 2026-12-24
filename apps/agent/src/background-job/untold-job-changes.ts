@@ -1,12 +1,25 @@
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { Outbox } from "../approval/outbox.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { inboxEvents } from "../personal-agent/storage-schema.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { ReceiptSchema, receiptTextForModel } from "../receipt/receipt.ts";
 import type { Receipt, ReceiptItem } from "../receipt/receipt.ts";
-import { backgroundJobChanges } from "./background-job-schema.ts";
+import {
+  backgroundJobChanges,
+  backgroundJobMessages,
+} from "./background-job-schema.ts";
 
 const ReceiptJsonSchema = Schema.fromJsonString(ReceiptSchema);
 
@@ -111,16 +124,61 @@ const changesWhere = Effect.fnUntraced(function* changesWhere(
   } satisfies UntoldJobChanges;
 });
 
-export const untoldChangesOfJob = (jobId: string) =>
-  changesWhere(
+const isFreeToTellIn = Effect.fnUntraced(function* isFreeToTellIn(
+  messageOrBriefId: string
+) {
+  const { database } = yield* AgentStorage;
+  const { toldIn } = backgroundJobChanges;
+  return or(
+    isNull(toldIn),
+    eq(toldIn, messageOrBriefId),
     and(
-      eq(backgroundJobChanges.jobId, jobId),
-      isNull(backgroundJobChanges.shownAt)
+      notExists(
+        database
+          .select({ eventId: inboxEvents.eventId })
+          .from(inboxEvents)
+          .where(
+            and(
+              eq(inboxEvents.eventId, toldIn),
+              eq(inboxEvents.state, "pending")
+            )
+          )
+      ),
+      notExists(
+        database
+          .select({ messageId: backgroundJobMessages.messageId })
+          .from(backgroundJobMessages)
+          .where(eq(backgroundJobMessages.messageId, toldIn))
+      )
     )
   );
+});
 
-export const jobChangesOfBrief = (briefEventId: string) =>
-  changesWhere(eq(backgroundJobChanges.briefEventId, briefEventId));
+const changesToldIn = (messageOrBriefId: string) =>
+  changesWhere(eq(backgroundJobChanges.toldIn, messageOrBriefId));
+
+export const takeJobChangesFor = Effect.fnUntraced(function* takeJobChangesFor({
+  jobId,
+  messageId,
+}: {
+  readonly jobId: string;
+  readonly messageId: string;
+}) {
+  const { database } = yield* AgentStorage;
+  yield* database
+    .update(backgroundJobChanges)
+    .set({ toldIn: messageId })
+    .where(
+      and(
+        eq(backgroundJobChanges.jobId, jobId),
+        isNull(backgroundJobChanges.shownAt),
+        yield* isFreeToTellIn(messageId)
+      )
+    );
+  return yield* changesToldIn(messageId);
+});
+
+export const jobChangesOfBrief = changesToldIn;
 
 export const planJobChangesForBrief = Effect.fnUntraced(
   function* planJobChangesForBrief(briefEventId: string) {
@@ -128,7 +186,10 @@ export const planJobChangesForBrief = Effect.fnUntraced(
     yield* database
       .delete(backgroundJobChanges)
       .where(isNotNull(backgroundJobChanges.shownAt));
-    yield* database.update(backgroundJobChanges).set({ briefEventId });
+    yield* database
+      .update(backgroundJobChanges)
+      .set({ toldIn: briefEventId })
+      .where(yield* isFreeToTellIn(briefEventId));
     return Option.isSome((yield* jobChangesOfBrief(briefEventId)).receipt);
   }
 );
@@ -139,7 +200,7 @@ export const recordJobChangesShown = Effect.fnUntraced(
     yield* database
       .update(backgroundJobChanges)
       .set({ shownAt: DateTime.formatIso(yield* DateTime.now) })
-      .where(eq(backgroundJobChanges.briefEventId, briefEventId));
+      .where(eq(backgroundJobChanges.toldIn, briefEventId));
   }
 );
 

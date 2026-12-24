@@ -38,61 +38,28 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
-import { jobRetryMinutes } from "./job-alarm.ts";
 import { forgetToldJobChanges } from "./job-change-rows.ts";
 import { isTextItem } from "./job-message-items.ts";
 import {
-  changesToTellIn,
+  claimJobMessage,
+  isStillQueued,
+  recordItemSent,
+  sendAgainLater,
+} from "./job-message-state.ts";
+import {
   itemsOf,
   textItemIndexOf,
   textWithJobChanges,
+  withTextForChanges,
   writeBackText,
 } from "./job-message-text.ts";
 import type { JobMessageRow } from "./job-message-text.ts";
 import { decodeJobReceipt } from "./job-receipt.ts";
 import { sendJobPictures } from "./send-job-pictures.ts";
+import { takeJobChangesFor } from "./untold-job-changes.ts";
 import type { UntoldJobChanges } from "./untold-job-changes.ts";
 
-const retryInterval = { minutes: jobRetryMinutes } as const;
-
-type Database = AgentStorage["Service"]["database"];
-
 type MessageBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
-
-const claim = (
-  database: Database,
-  { messageId, state, sendAt }: JobMessageRow,
-  now: DateTime.Utc
-) =>
-  database
-    .update(backgroundJobMessages)
-    .set({
-      state: "sending",
-      sendAt: DateTime.formatIso(DateTime.add(now, retryInterval)),
-    })
-    .where(
-      and(
-        eq(backgroundJobMessages.messageId, messageId),
-        eq(backgroundJobMessages.state, state),
-        eq(backgroundJobMessages.sendAt, sendAt)
-      )
-    )
-    .returning({ messageId: backgroundJobMessages.messageId })
-    .pipe(Effect.map((rows) => rows.length > 0));
-
-const sendAgainLater = Effect.fnUntraced(function* sendAgainLater(
-  database: Database,
-  { messageId }: JobMessageRow,
-  now: DateTime.Utc
-) {
-  yield* database
-    .update(backgroundJobMessages)
-    .set({
-      state: "waiting",
-      sendAt: DateTime.formatIso(DateTime.add(now, retryInterval)),
-    })
-    .where(eq(backgroundJobMessages.messageId, messageId));
-});
 
 type OwnerChat = NonNullable<Effect.Success<typeof ownerChat>>;
 
@@ -224,6 +191,11 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
     : sent;
 });
 
+const nothingToSend = {
+  _tag: "Confirmed",
+  recordSent: Effect.void,
+} as const;
+
 interface ItemToSend {
   readonly index: number;
   readonly changes: UntoldJobChanges;
@@ -237,10 +209,10 @@ const itemDeliveryOf = Effect.fnUntraced(function* itemDeliveryOf(
   const item = itemsOf(message)[index];
   if (item !== undefined && isTextItem(item)) {
     if (index === textItemIndexOf(message)) {
-      return yield* deliveryOf(chat, {
-        ...message,
-        text: textWithJobChanges(message, item.text, changes),
-      });
+      const text = textWithJobChanges(message, item.text, changes);
+      return text === ""
+        ? nothingToSend
+        : yield* deliveryOf(chat, { ...message, text });
     }
     return yield* offersDeliveryOf(chat, {
       messageId: message.messageId,
@@ -249,50 +221,28 @@ const itemDeliveryOf = Effect.fnUntraced(function* itemDeliveryOf(
     });
   }
   const sent = yield* sendJobPictures(chat, item?.pictures ?? []);
-  return sent._tag === "Confirmed"
-    ? ({ _tag: "Confirmed", recordSent: Effect.void } as const)
-    : sent;
+  return sent._tag === "Confirmed" ? nothingToSend : sent;
 });
 
-const recordItemSent = (
-  database: Database,
-  message: JobMessageRow,
-  itemsSent: number
-) =>
-  itemsSent === itemsOf(message).length
-    ? database
-        .delete(backgroundJobMessages)
-        .where(eq(backgroundJobMessages.messageId, message.messageId))
-    : database
-        .update(backgroundJobMessages)
-        .set({ itemsSent })
-        .where(eq(backgroundJobMessages.messageId, message.messageId));
-
-const isStillQueued = (database: Database, { messageId }: JobMessageRow) =>
-  database
-    .select({ messageId: backgroundJobMessages.messageId })
-    .from(backgroundJobMessages)
-    .where(eq(backgroundJobMessages.messageId, messageId))
-    .pipe(Effect.map((rows) => rows.length > 0));
-
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
-  message: JobMessageRow,
+  queued: JobMessageRow,
   localTime: string,
   now: DateTime.Utc
 ) {
   const { database } = yield* AgentStorage;
-  if (!(yield* claim(database, message, now))) {
+  if (!(yield* claimJobMessage(database, queued, now))) {
     return;
   }
-  if (message.approvalsEventId !== null) {
+  if (queued.approvalsEventId !== null) {
     yield* (yield* Schedules).rearmWithoutFailing;
   }
   const chat = yield* ownerChat;
   if (chat === undefined) {
-    yield* sendAgainLater(database, message, now);
+    yield* sendAgainLater(database, queued, now);
     return;
   }
-  const changes = yield* changesToTellIn(message);
+  const changes = yield* takeJobChangesFor(queued);
+  const message = withTextForChanges(queued, changes);
   const conversation = yield* Conversation;
   const writeBack = conversation.append({
     eventId: message.messageId,
