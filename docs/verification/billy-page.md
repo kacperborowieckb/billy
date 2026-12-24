@@ -2,7 +2,7 @@
 
 Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/generated` is up to date, and runs the tests in `packages/billy-page/test`. The tests need Google Chrome on the machine (the GitHub runners have it). They need no credentials and no network: each request of a page goes to a recorder on this machine.
 
-- `test/network-block.test.ts` draws the hostile page as a live page and as a copy.
+- `test/network-block.test.ts` draws the hostile page as a live page, as a copy, in Telegram, and in the app.
   - The page tries to load, send, and navigate in each way of `bench/hostile-page.ts`, also with private text in the host name, and the test taps each link and button.
   - No request reaches the recorder, and no frame opens an outside address.
   - The same page with the network block removed reaches the outside address in each way that loads, so the test fails when the block is gone. A new window has no such counter-check, because headless Chrome closes when a page opens one.
@@ -17,6 +17,7 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
   - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.
 - `test/telegram-page.test.ts` opens the Telegram document: a current value takes the place of the last one, a source that does not answer keeps its last value and says so, the page follows the theme of Telegram, and the hostile page reaches nothing and opens only the link of the data.
+- `test/app-page.test.ts` opens the live page with the code that the app puts around it: a current value takes the place of the last one, only the link of the data opens, the web view may load only the page itself, and a message that the page does not send is ignored.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 
 ## Look at it
@@ -31,3 +32,12 @@ pnpm --filter @repo/billy-page bench hostile --surface live --out .scratch/hosti
 The bench also opens a page of a running local Worker when its address takes the place of the folder. `pnpm control request --open-page --open-page-out <folder>` does this ([agent guide](agent.md#billy-pages)).
 
 The look of a page has no automatic check. The bench uses Chrome, so it does not prove how iOS and Telegram show a page.
+
+`--engine webkit` runs the bench on WebKit, which is nearer to the web view of iOS. It needs the WebKit build of the installed `playwright-core` and its system libraries. On Ubuntu 26.04 it runs in the Playwright container image:
+
+```sh
+PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 PLAYWRIGHT_BROWSERS_PATH=<browser folder> pnpm --filter @repo/billy-page exec playwright-core install webkit
+docker run --rm --init --network none -e PLAYWRIGHT_BROWSERS_PATH=/browsers -e INIT_CWD=$PWD -v <browser folder>:/browsers:ro -v $PWD:$PWD -w $PWD/packages/billy-page mcr.microsoft.com/playwright:v1.59.1-noble node bench/main.ts hostile --surface app --engine webkit --out .scratch/hostile
+```
+
+On 2026-12-24 the hostile page reached nothing and navigated nowhere on WebKit, and the page with each kit part drew with no problem.

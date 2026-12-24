@@ -45,6 +45,7 @@ export const listedColumns = {
   undoButtons: items.undoButtons,
   eventId: items.eventId,
   fileId: items.fileId,
+  pageId: items.pageId,
   recordedAt: items.recordedAt,
 };
 
@@ -98,6 +99,9 @@ const shownFileOf = (
   return file === undefined ? {} : { file };
 };
 
+const cardPageOf = ({ pageId }: ItemRow): { readonly pageId?: string } =>
+  pageId === null ? {} : { pageId };
+
 export const itemOf = (
   row: ItemRow,
   quotes: Quotes,
@@ -121,6 +125,7 @@ export const itemOf = (
         text: row.text,
         ...repliedToOf(row, quotes),
         ...shownFileOf(row, shownFiles),
+        ...cardPageOf(row),
       };
     }
     case "BillyDocument": {
@@ -130,6 +135,7 @@ export const itemOf = (
         channelMessageId: row.channelMessageId,
         filename: row.filename ?? "",
         ...(row.text === "" ? {} : { caption: row.text }),
+        ...cardPageOf(row),
       };
     }
     case "BillyReaction": {

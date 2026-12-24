@@ -128,23 +128,17 @@ export const recordedInTranscript =
             ])
           )
         : Effect.void;
-    const recordPageCard = (card: OutgoingPageCard) => (delivery: Delivery) => {
-      if (delivery._tag !== "Confirmed") {
-        return Effect.void;
-      }
-      const { text, picture } = shownPageCardOf(card);
-      const { channelMessageId } = delivery;
-      return storedThenSynced(
-        sinks,
-        picture === undefined
-          ? transcript.appendBillyText(adapter.name, text, { channelMessageId })
-          : transcript.appendBillyPicture(
+    const recordPageCard = (card: OutgoingPageCard) => (delivery: Delivery) =>
+      delivery._tag === "Confirmed"
+        ? storedThenSynced(
+            sinks,
+            transcript.appendPageCard(
               adapter.name,
-              picture,
-              channelMessageId
+              shownPageCardOf(card),
+              delivery.channelMessageId
             )
-      );
-    };
+          )
+        : Effect.void;
     const recordOwnerProofLink =
       (link: OutgoingOwnerProofLink) => (delivery: Delivery) =>
         delivery._tag === "Confirmed"

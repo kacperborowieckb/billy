@@ -30,8 +30,14 @@ const contractsFiles = readdirSync(
   .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
   .map((file) => nodePath.join(root, "../../packages/contracts/src", file));
 
+const pageFiles = readdirSync(
+  nodePath.join(root, "../../packages/billy-page/src")
+)
+  .filter((file) => file.endsWith(".ts"))
+  .map((file) => nodePath.join(root, "../../packages/billy-page/src", file));
+
 test("the app uses no array method that Hermes in Expo Go lacks", () => {
-  for (const file of [...sourceFiles, ...contractsFiles]) {
+  for (const file of [...sourceFiles, ...contractsFiles, ...pageFiles]) {
     const text = readFileSync(file, "utf-8");
     assert.doesNotMatch(
       text,
@@ -110,4 +116,34 @@ test("the phone cache opens only its own SQLite database and keeps no secret", (
   );
   assert.match(database, /from "expo-sqlite"/u);
   assert.doesNotMatch(database, /expo-secure-store|deviceSecret/u);
+});
+
+test("a page loads only itself in the web view and leaves nothing on the phone", () => {
+  const users = sourceFiles.filter((file) =>
+    readFileSync(file, "utf-8").includes("react-native-webview")
+  );
+  assert.deepEqual(
+    users.map((file) => nodePath.relative(root, file)),
+    [nodePath.join("src", "pages", "page-web-view.tsx")]
+  );
+  const webView = readFileSync(users[0], "utf-8");
+  for (const setting of [
+    /everyAddressReachesTheGuard = \["\*"\]/u,
+    /originWhitelist=\{everyAddressReachesTheGuard\}/u,
+    /onShouldStartLoadWithRequest=\{\(\{ url \}\) => staysInThePage\(url\)\}/u,
+    /source=\{\{ html \}\}/u,
+    /\bincognito\b/u,
+    /cacheEnabled=\{false\}/u,
+    /allowsLinkPreview=\{false\}/u,
+    /dataDetectorTypes="none"/u,
+    /mediaCapturePermissionGrantType="deny"/u,
+    /isLinkOfSources\(sources, event\.url\)/u,
+  ]) {
+    assert.match(webView, setting);
+  }
+  const card = readFileSync(
+    nodePath.join(root, "src/chat/page-card.tsx"),
+    "utf-8"
+  );
+  assert.match(card, /cachePolicy="none"/u);
 });

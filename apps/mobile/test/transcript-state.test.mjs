@@ -83,6 +83,42 @@ const messagesOf = (state) =>
       ...(isPending ? { isPending } : {}),
     }));
 
+test("a page card shows its name and its picture, and opens its page", () => {
+  const pageId = "0d9f0f0e-6f0b-4c55-9d0a-0b6a1f1c2d3e";
+  const document = {
+    _tag: "BillyDocument",
+    itemId: "i1",
+    cursor: 1,
+    channel: "telegram",
+    recordedAt: at(1),
+    channelMessageId: "m1",
+    filename: "Half marathon.jpg",
+    caption: "Half marathon",
+    pageId,
+  };
+  const state = withPage(
+    emptyTranscript,
+    page(
+      { _tag: "ReadNewest" },
+      [document, { ...billyText(2, "Reading"), pageId }],
+      false
+    )
+  );
+
+  const cards = chatEntriesOf(state, new Date(at(0)))
+    .filter((entry) => entry.kind === "message")
+    .map(({ text, attachment, pageCard }) => ({ text, attachment, pageCard }));
+
+  assert.deepEqual(cards, [
+    {
+      text: "Half marathon",
+      attachment: undefined,
+      pageCard: { pageId, pictureItemId: "i1" },
+    },
+    { text: "Reading", attachment: undefined, pageCard: { pageId } },
+  ]);
+});
+
 test("the first sync reads the newest page, and later syncs read after the newest item", () => {
   assert.deepEqual(syncRead(emptyTranscript), { _tag: "ReadNewest" });
   const state = withPage(

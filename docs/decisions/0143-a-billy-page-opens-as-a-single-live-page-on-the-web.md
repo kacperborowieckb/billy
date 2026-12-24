@@ -14,6 +14,7 @@ Issue [#1165](https://github.com/kacperborowieckb/billy/issues/1165), part 2 of 
 4. **The Owner Id comes from the proof and never from the request.** The page id is looked up in the Personal Agent of that Owner. So a forwarded card opens nothing for another person, and an unknown page and a page of another Owner give the same answer.
 5. **One function finds the Owner of a request** (chosen in this record), so the Device proof of the app is one more branch and the routes stay the same.
 6. **The last values come first, then each source on its own request.** The Owner sees the page at once with the time of its values.
+7. **The app opens a page with its Device authorization** (added in [#1167](https://github.com/kacperborowieckb/billy/issues/1167)). The same routes answer it. `GET /pages/list` takes only that proof, so the web still has no list. The list is an HTTP route and not a socket frame, because an unknown frame closes the socket when the server is older than the app.
 
 ## Reasons
 

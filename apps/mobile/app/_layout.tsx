@@ -40,6 +40,14 @@ export default function RootLayout() {
               options={{ headerTitle: "Allowed without asking" }}
             />
             <Stack.Screen
+              name="pages/index"
+              options={{ headerTitle: "Pages" }}
+            />
+            <Stack.Screen
+              name="pages/[page]"
+              options={{ headerTitle: "Page" }}
+            />
+            <Stack.Screen
               name="progress"
               options={{ headerTitle: "Progress" }}
             />

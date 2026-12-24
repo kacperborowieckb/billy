@@ -2,7 +2,6 @@ import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
 import {
   transcriptPageSize,
   TranscriptCursorSchema,
-  TranscriptRevisionSchema,
 } from "@repo/contracts/transcript";
 import type {
   PageRead,
@@ -16,12 +15,10 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { OwnerMessage } from "../event.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
-import {
-  displayTranscriptItems,
-  displayTranscriptRevision,
-} from "./display-transcript-schema.ts";
+import { displayTranscriptItems } from "./display-transcript-schema.ts";
 import type {
   BillyTextPlace,
+  ShownPageCard,
   ShownOwnerProofLink,
   ShownPicture,
   ShownText,
@@ -35,6 +32,7 @@ import {
 } from "./transcript-item-rows.ts";
 import type { ItemRow } from "./transcript-item-rows.ts";
 import { withReferencesIn } from "./transcript-references.ts";
+import { transcriptRevisionIn } from "./transcript-revision.ts";
 
 interface NewItem {
   readonly kind: ItemRow["kind"];
@@ -46,6 +44,7 @@ interface NewItem {
   readonly filename?: string;
   readonly undoButtons?: string;
   readonly fileId?: string | undefined;
+  readonly pageId?: string;
 }
 
 interface ItemEdit {
@@ -67,36 +66,7 @@ export const inTranscriptTurn =
       Effect.provideService(TranscriptTurnEvent, Option.some(eventId))
     );
 
-const revisionSlot = 0;
-
-const raiseTranscriptRevision = (
-  database: AgentStorage["Service"]["database"],
-  revision: string
-) =>
-  Effect.flatMap(DateTime.now, (now) =>
-    database
-      .insert(displayTranscriptRevision)
-      .values({
-        slot: revisionSlot,
-        revision,
-        raisedAt: DateTime.formatIso(now),
-      })
-      .onConflictDoUpdate({
-        target: displayTranscriptRevision.slot,
-        set: { revision, raisedAt: DateTime.formatIso(now) },
-      })
-  );
-
-export const raiseRevisionWhenItemsDeleted = (
-  database: AgentStorage["Service"]["database"],
-  revision: string,
-  deletions: readonly { readonly store: string; readonly rows: number }[]
-) =>
-  deletions.some(
-    ({ store, rows }) => store === "display_transcript_items" && rows > 0
-  )
-    ? raiseTranscriptRevision(database, revision)
-    : Effect.void;
+const pictureFilenameOf = ({ name }: ShownPicture) => `${name}.jpg`;
 
 export interface TranscriptPage {
   readonly items: readonly TranscriptItem[];
@@ -198,7 +168,7 @@ const makeDisplayTranscript = Effect.gen(
       append({
         kind: "BillyDocument",
         channel,
-        filename: `${picture.name}.jpg`,
+        filename: pictureFilenameOf(picture),
         text: picture.caption,
         fileId: picture.fileId,
         ...(channelMessageId === undefined ? {} : { channelMessageId }),
@@ -214,6 +184,29 @@ const makeDisplayTranscript = Effect.gen(
           appendBillyPicture(channel, picture, channelMessageIds[index])
         )
       );
+
+    const appendPageCard = (
+      channel: ChannelName,
+      { pageId, text, picture }: ShownPageCard,
+      channelMessageId?: string
+    ) => {
+      const place = {
+        channel,
+        text,
+        pageId,
+        ...(channelMessageId === undefined ? {} : { channelMessageId }),
+      };
+      return append(
+        picture === undefined
+          ? { ...place, kind: "BillyText" }
+          : {
+              ...place,
+              kind: "BillyDocument",
+              filename: pictureFilenameOf(picture),
+              fileId: picture.fileId,
+            }
+      );
+    };
 
     const appendBillyReaction = (
       channel: ChannelName,
@@ -379,22 +372,9 @@ const makeDisplayTranscript = Effect.gen(
         )
       );
 
-    const revision = database
-      .select({ revision: displayTranscriptRevision.revision })
-      .from(displayTranscriptRevision)
-      .where(eq(displayTranscriptRevision.slot, revisionSlot))
-      .pipe(
-        Effect.map((rows) =>
-          Option.map(
-            Option.fromUndefinedOr(rows.at(0)),
-            ({ revision: raised }) => TranscriptRevisionSchema.make(raised)
-          )
-        )
-      );
-
     return {
       newestCursor,
-      revision,
+      revision: transcriptRevisionIn(database),
       appendOwnerText,
       appendBillyText,
       appendBillyReaction,
@@ -402,6 +382,7 @@ const makeDisplayTranscript = Effect.gen(
       appendBillyDocument,
       appendBillyPicture,
       appendBillyAlbum,
+      appendPageCard,
       appendBillyApprovals,
       editBillyApprovals,
       editBillyText,
