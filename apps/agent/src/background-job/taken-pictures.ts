@@ -60,6 +60,9 @@ export const takenPicturesOf = (
   ) =>
     database.transaction(() =>
       Effect.gen(function* insertNextEffect() {
+        if (!(yield* isRunning(picture.jobId))) {
+          return Option.none<TakenPicture>();
+        }
         const [last] = yield* database
           .select({ number: max(backgroundJobPictures.pictureNumber) })
           .from(backgroundJobPictures)
@@ -68,7 +71,9 @@ export const takenPicturesOf = (
           .insert(backgroundJobPictures)
           .values({ ...picture, pictureNumber: (last?.number ?? 0) + 1 })
           .returning();
-        return row ?? (yield* Effect.die("The picture row was not written"));
+        return Option.some(
+          row ?? (yield* Effect.die("The picture row was not written"))
+        );
       })
     );
 
@@ -78,17 +83,21 @@ export const takenPicturesOf = (
     ...picture
   }: NewPicture) {
     const kept = yield* keepFile(picture);
-    return Option.isNone(kept)
-      ? Option.none<TakenPicture>()
-      : Option.some(
-          yield* insertNext({
-            jobId: picture.jobId,
-            takenInEventId,
-            fileId: kept.value.fileId,
-            url,
-            caption: picture.caption,
-          })
-        );
+    if (Option.isNone(kept)) {
+      return Option.none<TakenPicture>();
+    }
+    const { fileId } = kept.value;
+    const taken = yield* insertNext({
+      jobId: picture.jobId,
+      takenInEventId,
+      fileId,
+      url,
+      caption: picture.caption,
+    });
+    if (Option.isNone(taken)) {
+      yield* files.deleteJobPicture(fileId);
+    }
+    return taken;
   });
 
   return { isRunning, keep, keepFile, ofJob };

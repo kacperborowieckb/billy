@@ -33,7 +33,7 @@ This doc holds only the rules that are true in code. They come from the Browser 
 
 Decided in [decision 0139](../decisions/0139-billy-picks-the-form-of-a-job-result.md).
 
-- **The model marks a page.** Each move can have `show`: a comment of at most 300 characters. Code takes a picture of the page before the step runs and adds the link. A picture that could not be taken does not end the task. The model sees the list of the pages that it already showed, and code never keeps the same view (text and element states) twice.
+- **The model marks a page.** Each move can have `show`: a comment of at most 300 characters. Code takes a picture of the page before the step runs and adds the link. A picture that could not be taken does not end the task. The model sees the list of the pages that it already showed, and code never keeps the same view (text, element states, and picture) twice.
 - **The closed choice.** The job gives the browser `pictures`: `when_useful` (the default), `asked`, or `follow`. With `follow`, code sends each picture at once. A Goal Job gets no pictures (`none`).
 - **The end page.** Code keeps the picture of the last look when the task marked no page, when `finish` has `show`, and when the task ended as `blocked` or `needs_owner`. Without a comment, code writes the caption (`Source: <url>`).
 - **Billy places them.** The output of the task lists the number and the comment of each picture. The comment is Untrusted Content. How they reach the Owner is in [Background Jobs](background-jobs.md#pictures-and-the-form-of-the-result).

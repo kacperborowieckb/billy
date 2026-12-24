@@ -290,6 +290,13 @@ const recordItemSent = (
         .set({ itemsSent })
         .where(eq(backgroundJobMessages.messageId, message.messageId));
 
+const isStillQueued = (database: Database, { messageId }: JobMessageRow) =>
+  database
+    .select({ messageId: backgroundJobMessages.messageId })
+    .from(backgroundJobMessages)
+    .where(eq(backgroundJobMessages.messageId, messageId))
+    .pipe(Effect.map((rows) => rows.length > 0));
+
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   message: JobMessageRow,
   localTime: string,
@@ -324,6 +331,9 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   });
   const { length } = itemsOf(message);
   for (let index = message.itemsSent; index < length; index += 1) {
+    if (!(yield* isStillQueued(database, message))) {
+      return;
+    }
     const delivery = yield* itemDeliveryOf(chat, message, index).pipe(
       inTranscriptTurn(message.messageId)
     );

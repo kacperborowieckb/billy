@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
 import { isEnabled } from "./browser-look.ts";
-import type { BrowserLook, PagePicture } from "./browser-look.ts";
+import type { BrowserLook } from "./browser-look.ts";
 import { textWithoutControlKeys } from "./browser-step.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
@@ -11,13 +11,14 @@ import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { PageActivity } from "./page-activity.ts";
 import { elementFailed, PageNodes } from "./page-nodes.ts";
+import { pageScreenshotOf } from "./page-screenshot.ts";
 import { pageTreeOf, snapshotStyles } from "./page-snapshot.ts";
 import { attachToPage, blankPage, closeOtherPages } from "./page-target.ts";
 import { readPageTree } from "./read-page-tree.ts";
 import type { FoundElement } from "./read-page-tree.ts";
 import { actsAlike, isSameElement } from "./same-element.ts";
+import { steadyPictureOf } from "./steady-picture.ts";
 
-const screenshotQuality = 60;
 const scrollPixels = 700;
 
 export const browserWindow = { width: 1366, height: 900 };
@@ -39,9 +40,6 @@ const HistorySchema = Schema.Struct({
       title: Schema.String,
     })
   ),
-});
-const ScreenshotSchema = Schema.Struct({
-  data: Schema.Uint8ArrayFromBase64,
 });
 
 export class BrowserTab {
@@ -129,7 +127,12 @@ export class BrowserTab {
   }
 
   picture() {
-    return this.#guard.whileOnPermittedSites(() => this.#picture());
+    return this.#guard.whileOnPermittedSites(() =>
+      steadyPictureOf({
+        page: () => this.#currentPage(),
+        screenshot: () => this.#screenshot(),
+      })
+    );
   }
 
   run(step: BrowserStep) {
@@ -150,12 +153,6 @@ export class BrowserTab {
       elements: found.map(({ element }) => element),
       ...(screenshot ? { screenshot: await this.#screenshot() } : {}),
     };
-  }
-
-  async #picture(): Promise<PagePicture> {
-    const screenshot = await this.#screenshot();
-    const { url } = await this.#currentPage();
-    return { url, screenshot };
   }
 
   async #run(step: BrowserStep) {
@@ -243,13 +240,8 @@ export class BrowserTab {
     return entries[currentIndex] ?? { id: -1, url: blankPage, title: "" };
   }
 
-  async #screenshot() {
-    return Schema.decodeUnknownSync(ScreenshotSchema)(
-      await this.#send("Page.captureScreenshot", {
-        format: "jpeg",
-        quality: screenshotQuality,
-      })
-    ).data;
+  #screenshot() {
+    return pageScreenshotOf((method, params) => this.#send(method, params));
   }
 
   async #open(url: string) {

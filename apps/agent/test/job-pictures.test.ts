@@ -238,6 +238,32 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     expect(fakeTelegram.albums).toEqual([]);
   });
 
+  it("stop when the message is deleted while its first item is sent", async () => {
+    const ownerId = await addOwner(9830);
+    const { waits, opens } = pause();
+    await startJob(9830, [
+      ...threePictures,
+      waits,
+      finishJob("One flat fits."),
+    ]);
+    const releaseSends = fakeTelegram.holdSends();
+    opens();
+    await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
+
+    await rowsOf(ownerId, "DELETE FROM background_job_messages");
+    releaseSends();
+
+    await waitFor(async () =>
+      expect(
+        JSON.stringify(
+          await rowsOf(ownerId, "SELECT * FROM conversation_messages")
+        )
+      ).toContain("[Background Job, ")
+    );
+    await scheduler.wait(200);
+    expect(captions()).toEqual([]);
+  });
+
   it("stay out when Billy leaves them out", async () => {
     const ownerId = await addOwner(9803);
     await startJob(9803, [

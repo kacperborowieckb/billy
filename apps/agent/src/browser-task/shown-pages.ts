@@ -8,15 +8,28 @@ export interface ShownPage extends PagePicture {
 
 export type ShowPage = (page: ShownPage) => Effect.Effect<void>;
 
+interface ShownView {
+  readonly view: string;
+  readonly screenshot: Uint8Array;
+}
+
 const viewOf = ({ text, elements }: BrowserLook) =>
   JSON.stringify([text, elements]);
 
+const hasSameBytes = (one: Uint8Array, other: Uint8Array) =>
+  one.length === other.length &&
+  one.every((byte, index) => byte === other[index]);
+
 export const shownPagesOf = (showPage: ShowPage | undefined) => {
-  const views = new Set<string>();
+  const views: ShownView[] = [];
   const lines: string[] = [];
 
-  const takes = (look: BrowserLook) =>
-    showPage !== undefined && !views.has(viewOf(look));
+  const takes = (look: BrowserLook, page: PagePicture) =>
+    showPage !== undefined &&
+    !views.some(
+      ({ view, screenshot }) =>
+        view === viewOf(look) && hasSameBytes(screenshot, page.screenshot)
+    );
 
   const show = Effect.fnUntraced(function* show(
     look: BrowserLook,
@@ -26,7 +39,7 @@ export const shownPagesOf = (showPage: ShowPage | undefined) => {
       return;
     }
     yield* showPage(page);
-    views.add(viewOf(look));
+    views.push({ view: viewOf(look), screenshot: page.screenshot });
     lines.push(`${page.url} - ${page.comment}`);
   });
 

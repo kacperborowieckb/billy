@@ -209,9 +209,12 @@ const finish = Effect.fnUntraced(function* finish(
   if (blocked !== undefined) {
     return blocked;
   }
+  const { url, screenshot } = look;
+  const isNewPicture =
+    screenshot !== undefined && state.shown.takes(look, { url, screenshot });
   const page = {
     ...pageOf(look),
-    ...(show !== undefined && state.shown.takes(look) ? { comment: show } : {}),
+    ...(show !== undefined && isNewPicture ? { comment: show } : {}),
   };
   if (result !== "found") {
     const problem = problemOfUnfinished(state, look);
@@ -245,11 +248,12 @@ const showPageNow = Effect.fnUntraced(function* showPageNow(
   if (look === undefined || !shown.isOn) {
     return;
   }
-  if (!shown.takes(look)) {
+  const picture = yield* session.picture;
+  if (!shown.takes(look, picture)) {
     history.push(alreadyShownNote);
     return;
   }
-  yield* shown.show(look, { ...(yield* session.picture), comment });
+  yield* shown.show(look, { ...picture, comment });
 });
 
 const runNotedStep = Effect.fnUntraced(function* runNotedStep(
