@@ -6,11 +6,11 @@ import {
   keepScreenOfJob,
   sendScreen,
 } from "../background-job/current-screen.ts";
-import { quotedGoalOf } from "../background-job/job-goal-quote.ts";
 import { keepBackgroundJobGoing } from "../background-job/job-limits.ts";
 import type { KeepGoing } from "../background-job/job-limits.ts";
 import { giveFreePlaces } from "../background-job/job-place-wait.ts";
 import { stopBackgroundJob } from "../background-job/job-stop.ts";
+import { jobWithoutScreenText } from "../background-job/job-without-screen.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { Conversation } from "./conversation.ts";
@@ -94,17 +94,6 @@ export const noScreenPressNotice = "No page is open now";
 
 export const screenNotSentPressNotice =
   "I could not send it. Tap again to retry.";
-
-export const jobWithoutScreenText = (
-  job: Pick<BackgroundJob, "startContext" | "stepsDone">
-) => {
-  const goal = quotedGoalOf(job);
-  return [
-    "I have no page open in a browser now, so there is no screen to show.",
-    goal === "" ? "The work still runs." : `I still work on this: "${goal}".`,
-    `Steps done: ${job.stepsDone}.`,
-  ].join(" ");
-};
 
 const shownJobRowOf = (content: string): ConversationRow => ({
   kind: "receipt",

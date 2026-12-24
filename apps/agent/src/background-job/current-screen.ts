@@ -9,6 +9,7 @@ import { isWebAddress, pageHostOf } from "../page-read/page-url.ts";
 import { destinationOf } from "../personal-agent/delivery-send.ts";
 import type { InboxEvent } from "../personal-agent/inbox.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
+import { jobWithoutScreenText } from "./job-without-screen.ts";
 import { sendJobPictures } from "./send-job-pictures.ts";
 
 export interface CurrentScreenServices {
@@ -77,6 +78,19 @@ export const sendScreen = Effect.fnUntraced(function* sendScreen(
   ]);
 });
 
+const sayNoPageIsOpen = Effect.fnUntraced(function* sayNoPageIsOpen(
+  conversationId: string,
+  jobId: string
+) {
+  const job = yield* (yield* BackgroundJobs).byId(jobId);
+  if (Option.isSome(job)) {
+    yield* (yield* Channel).send({
+      conversationId,
+      text: jobWithoutScreenText(job.value),
+    });
+  }
+});
+
 export const sendScreenOfTurn = Effect.fnUntraced(function* sendScreenOfTurn(
   event: InboxEvent,
   replyTo: InboxEvent,
@@ -85,12 +99,23 @@ export const sendScreenOfTurn = Effect.fnUntraced(function* sendScreenOfTurn(
   if (delivery !== "Confirmed") {
     return;
   }
-  const screen = yield* (yield* Files).ofSourceEvent(
-    screenSourceOfTurn(event.eventId)
-  );
+  const files = yield* Files;
+  const asked = yield* files.ofSourceEvent(screenSourceOfTurn(event.eventId));
   const destination =
-    screen === undefined ? undefined : yield* destinationOf(replyTo);
-  if (screen !== undefined && destination !== undefined) {
-    yield* sendScreen(destination.conversationId, screen);
+    asked === undefined ? undefined : yield* destinationOf(replyTo);
+  const jobId = asked?.jobId;
+  if (
+    asked === undefined ||
+    typeof jobId !== "string" ||
+    destination === undefined
+  ) {
+    return;
   }
+  const { conversationId } = destination;
+  const screen = yield* keepScreenOfJob(event.eventId, jobId);
+  yield* Option.match(screen, {
+    onNone: () => sayNoPageIsOpen(conversationId, jobId),
+    onSome: (file) => sendScreen(conversationId, file),
+  });
+  yield* files.deleteJobPicture(asked.fileId);
 });

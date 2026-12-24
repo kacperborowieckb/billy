@@ -27,31 +27,39 @@ const outgoingPictureOf = Effect.fnUntraced(function* outgoingPictureOf(
   }));
 });
 
-const readPictures = (chat: OwnerChat, pictures: readonly MessagePicture[]) =>
-  Effect.forEach(pictures, (picture) => outgoingPictureOf(chat, picture)).pipe(
-    Effect.map((read) => read.flatMap(Option.toArray)),
+const readPicture = (chat: OwnerChat, picture: MessagePicture) =>
+  outgoingPictureOf(chat, picture).pipe(
     Effect.catchCause((cause) =>
-      Effect.logError(
-        "The pictures of a Background Job were not read",
-        cause
-      ).pipe(Effect.as([]))
+      Effect.logError("A picture of a Background Job was not read", cause).pipe(
+        Effect.as(Option.none())
+      )
     )
   );
+
+const captionsText = (pictures: readonly MessagePicture[]) =>
+  pictures.map(({ caption }) => caption).join("\n\n");
 
 export const sendJobPictures = Effect.fnUntraced(function* sendJobPictures(
   chat: OwnerChat,
   pictures: readonly MessagePicture[]
 ) {
   const { channel, conversationId } = chat;
-  const read = yield* readPictures(chat, pictures);
+  const read = (yield* Effect.forEach(pictures, (picture) =>
+    readPicture(chat, picture)
+  )).flatMap(Option.toArray);
+  const notRead = pictures.filter(({ fileId }) =>
+    read.every((picture) => picture.fileId !== fileId)
+  );
   const [first, second, ...others] = read;
-  if (first !== undefined && read.length === pictures.length) {
+  if (first !== undefined) {
     const sent =
       second === undefined
         ? yield* channel.sendPicture(first)
         : yield* channel.sendAlbum([first, second, ...others]);
     if (sent._tag === "Confirmed") {
-      return sent;
+      return notRead.length === 0
+        ? sent
+        : yield* channel.send({ conversationId, text: captionsText(notRead) });
     }
     yield* Effect.logWarning("The pictures of a Background Job were not sent", {
       reason: sent.reason,
@@ -59,6 +67,6 @@ export const sendJobPictures = Effect.fnUntraced(function* sendJobPictures(
   }
   return yield* channel.send({
     conversationId,
-    text: pictures.map(({ caption }) => caption).join("\n\n"),
+    text: captionsText(pictures),
   });
 });

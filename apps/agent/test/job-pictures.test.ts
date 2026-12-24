@@ -430,6 +430,38 @@ describe("The pictures of a job", { timeout: 60_000 }, () => {
     );
   });
 
+  it("give the Owner the other pictures when one of an album cannot be read", async () => {
+    const ownerId = await addOwner(9831);
+    const { waits, opens } = pause();
+    await startJob(9831, [
+      ...threePictures,
+      waits,
+      finishJob([{ album: [{ picture: 1 }, { picture: 2 }, { picture: 3 }] }]),
+    ]);
+    const kept = await waitFor(async () => {
+      const rows = await rowsOf<{ file_id: string }>(
+        ownerId,
+        "SELECT file_id FROM background_job_pictures ORDER BY picture_number"
+      );
+      expect(rows).toHaveLength(3);
+      return rows;
+    });
+    const objects = await objectsOf(ownerId);
+    const second = objects.find(({ key }) =>
+      key.includes(kept[1]?.file_id ?? "none")
+    );
+    await env.FILES.delete(second?.key ?? "");
+    opens();
+
+    await waitFor(() =>
+      expect(sentTexts()).toContain(`The price is set\n${flatsUrl}`)
+    );
+    expect(captions()).toEqual([
+      `All flats\n${flatsUrl}`,
+      `The flats under 3000 zł\n${filteredUrl}`,
+    ]);
+  });
+
   it("come in the app in the order of Billy, each with its comment and link", async () => {
     fakeApp.useMobileChannel();
     const ownerId = await addOwner(9809);
@@ -518,6 +550,37 @@ describe("The current screen", { timeout: 60_000 }, () => {
     expect(await statusOf(ownerId)).toBe("running");
     click.release();
     await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
+  });
+
+  it("is no earlier picture when the page closed before the reply was sent", async () => {
+    const ownerId = await addOwner(9832);
+    const click = fakeOwnerBrowser.holdNext("Click");
+    await startJob(9832, heldFilterJob);
+    await isHeldAt(click);
+    const releaseSends = fakeTelegram.holdSends();
+    await says(9832, "Show me what you see now", [
+      { callTool: showCurrentScreenToolName, input: {} },
+      { say: "Here is my screen." },
+    ]);
+    await waitFor(() => expect(sentTexts()).toContain("Here is my screen."));
+
+    click.release();
+    await waitFor(async () =>
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT event_id FROM journal_entries WHERE kind = 'BrowserTaskRan'"
+        )
+      ).toHaveLength(1)
+    );
+    releaseSends();
+
+    await waitFor(() =>
+      expect(sentTexts()).toContainEqual(
+        expect.stringContaining("I have no page open in a browser now")
+      )
+    );
+    expect(captions()).not.toContainEqual(expect.stringMatching(screenCaption));
   });
 
   it("is a word about the job and no earlier picture when no browser is open", async () => {

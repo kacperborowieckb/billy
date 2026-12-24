@@ -139,32 +139,27 @@ const sendLongCaptions = (
       send(config)({ conversationId, text: caption })
   ).pipe(Effect.map((sent) => sent.find(({ _tag }) => _tag !== "Confirmed")));
 
-const withLongCaptions = (
+const afterLongCaptions = (
   config: TelegramConfig,
   pictures: readonly OutgoingPicture[],
   sent: Effect.Effect<Delivery>
 ) =>
-  sent.pipe(
-    Effect.flatMap((delivery) =>
-      delivery._tag === "Confirmed"
-        ? Effect.map(
-            sendLongCaptions(config, pictures),
-            (notSent) => notSent ?? delivery
-          )
-        : Effect.succeed(delivery)
+  sendLongCaptions(config, pictures).pipe(
+    Effect.flatMap((notSent) =>
+      notSent === undefined ? sent : Effect.succeed(notSent)
     )
   );
 
 export const sendPicture =
   (config: TelegramConfig) => (picture: OutgoingPicture) =>
-    withLongCaptions(
+    afterLongCaptions(
       config,
       [picture],
       sentTo(config, () => photoRequest(config, picture), photoDeliveryFrom)
     );
 
 export const sendAlbum = (config: TelegramConfig) => (album: OutgoingAlbum) =>
-  withLongCaptions(
+  afterLongCaptions(
     config,
     album,
     sentTo(config, () => mediaGroupRequest(config, album), albumDeliveryFrom)
