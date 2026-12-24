@@ -56,7 +56,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 
 ### The days of a query
 
-`from`, `to`, and `compareTo` hold relative dates such as `{{week}}` and `{{week + 6 days}}` (`page-query.ts`). Code writes them for the day of each open. A typed day under a label such as "this week" shows an old number as a new one, so code refuses a typed day in a new source. Only when the Owner means exactly this day, the source gives the reason in `typedDaysBecause`. Then a period of several days that ends on the day of the making loses its end, so that later records count. A page from before this rule keeps its typed days.
+`from`, `to`, and `compareTo` hold relative dates such as `{{week}}` and `{{week - 1 day}}` (`page-query.ts`). Code writes them for the day of each open, which starts at 04:00 as a day of a Routine does. A relative end after that day becomes that day, because a streak and a rate of done days must not count the days to come. A typed day under a label such as "this week" shows an old number as a new one, so code refuses a typed day in a new source. Only when the Owner means exactly this day, the source gives the reason in `typedDaysBecause`. A typed day then stays the same at each open. A page from before this rule keeps its typed days.
 
 ### A read of a connected service
 

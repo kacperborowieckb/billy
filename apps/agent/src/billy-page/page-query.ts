@@ -32,13 +32,20 @@ export const TypedDaysReasonSchema = Schema.String.pipe(
   })
 );
 
+const isRelative = (day: string) => day.startsWith("{{");
+
+const endOnDay = (to: string, today: string) => {
+  const end = periodOnDay(to, today);
+  return isRelative(to) && end > today ? today : end;
+};
+
 export const metricOnDay = (
   { from, to, compareTo, ...rest }: PageQuery,
   today: string
 ): Metric => ({
   ...rest,
   ...(from === undefined ? {} : { from: periodOnDay(from, today) }),
-  ...(to === undefined ? {} : { to: periodOnDay(to, today) }),
+  ...(to === undefined ? {} : { to: endOnDay(to, today) }),
   ...(compareTo === undefined
     ? {}
     : {
@@ -49,13 +56,11 @@ export const metricOnDay = (
       }),
 });
 
-const isRelative = (day: string) => day.startsWith("{{");
-
 const daysOf = ({ from, to, compareTo }: PageQuery) =>
   [from, to, compareTo?.from, compareTo?.to].filter((day) => day !== undefined);
 
 export const typedDaysMessageOf = (name: string, days: readonly string[]) =>
-  `The query of the source ${name} holds typed days: ${days.join(", ")}. A typed day stays the same at each open, so under a word such as this week the page shows an old number as a new one. Write a relative date, such as {{week}} to {{week + 6 days}} for this week, or leave from or to out. Only when the Owner means exactly this day, say why in typedDaysBecause of the source.`;
+  `The query of the source ${name} holds typed days: ${days.join(", ")}. A typed day stays the same at each open, so under a word such as this week the page shows an old number as a new one. Write a relative date, such as from {{week}} with no to for this week, or leave both out for all the time. Only when the Owner means exactly this day, say why in typedDaysBecause of the source.`;
 
 export const unknownDaysMessageOf = (name: string, days: readonly string[]) =>
   `The query of the source ${name} holds dates that code does not know: ${days.join(", ")}. Use {{today}}, {{week}}, or {{month}}, with a shift such as {{week - 3 weeks}}, and with no form.`;
@@ -66,7 +71,7 @@ interface QueryAtMaking {
   readonly typedDaysBecause?: string;
 }
 
-export const refuseStuckDays = ({
+export const refuseTypedDays = ({
   name,
   query,
   typedDaysBecause,

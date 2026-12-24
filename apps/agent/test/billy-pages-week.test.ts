@@ -214,11 +214,11 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
   });
 });
 
-describe("a query that ends on the day of the making", multiTurnTimeout, () => {
+describe("a query with days that the Owner named", multiTurnTimeout, () => {
   beforeEach(resetFakes);
   useFakeClock();
 
-  it("counts the logs of later days at a later open, and keeps the end of one day or of the past", async () => {
+  it("keeps its days at a later open, also when it ends on the day of the making", async () => {
     vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
     const { userId, runId } = await advanceWhile(ownerWithRuns(1_172_101));
     await advanceWhile(logRun(userId, runId, "8 km"));
@@ -245,7 +245,9 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
     const { last, current } = await advanceWhile(openPage(userId, pageId));
 
     expect(last["runs"]).toMatchObject({ data: { result: { value: 8 } } });
-    expect(current["runs"]).toMatchObject({ data: { result: { value: 13 } } });
+    expect(current["runs"]).toMatchObject({
+      data: { to: "2027-03-24", result: { value: 8 } },
+    });
     expect(current["before"]).toMatchObject({ data: { to: "2027-03-23" } });
     expect(current["day"]).toMatchObject({ data: { result: { value: 8 } } });
   });
@@ -260,7 +262,7 @@ describe("a query about a period that moves", multiTurnTimeout, () => {
   beforeEach(resetFakes);
   useFakeClock();
 
-  it("shows the week of the open", async () => {
+  it("shows the week of the open up to its day", async () => {
     vi.setSystemTime(new Date("2027-03-28T10:00:00Z"));
     const { userId, runId } = await advanceWhile(ownerWithRuns(1_173_141));
     await advanceWhile(logRun(userId, runId, "8 km"));
@@ -274,7 +276,7 @@ describe("a query about a period that moves", multiTurnTimeout, () => {
 
     expect(last["runs"]).toMatchObject({ data: { result: { value: 8 } } });
     expect(current["runs"]).toMatchObject({
-      data: { from: "2027-03-29", to: "2027-04-04", result: { value: 5 } },
+      data: { from: "2027-03-29", to: "2027-03-29", result: { value: 5 } },
     });
   });
 
