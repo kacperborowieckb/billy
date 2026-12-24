@@ -4,10 +4,10 @@ import type { Files } from "../file/files.ts";
 import { NoToolInput } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
-import type { BackgroundJobs } from "./background-jobs.ts";
 import { keepCurrentScreen, screenSourceOfTurn } from "./current-screen.ts";
 import type { CurrentScreenServices } from "./current-screen.ts";
-import { listedJobOf } from "./list-background-jobs-tool.ts";
+import { listedRunningJobs } from "./list-background-jobs-tool.ts";
+import type { RunningJobsServices } from "./list-background-jobs-tool.ts";
 import { showCurrentScreenToolName } from "./show-current-screen-tool-name.ts";
 
 export const screenNotShownMessage =
@@ -22,16 +22,15 @@ export const noBrowserNotice =
 export const noJobNotice =
   "No Background Job runs now, so there is no screen to show. Say so.";
 
-interface ShowScreenServices
-  extends RecordedToolServices, CurrentScreenServices {
-  readonly files: Files["Service"];
-  readonly backgroundJobs: BackgroundJobs["Service"];
-}
+type ShowScreenServices = RecordedToolServices &
+  CurrentScreenServices &
+  RunningJobsServices & { readonly files: Files["Service"] };
 
 export const showCurrentScreenTool = ({
   files,
   backgroundJobs,
   browserTaskQueue,
+  ownerTimeZone,
   eventId,
   progress,
   redactor,
@@ -62,7 +61,10 @@ export const showCurrentScreenTool = ({
         if (Option.isSome(screen)) {
           return { screenFollows: true, jobs: [], notice: screenFollowsNotice };
         }
-        const jobs = (yield* backgroundJobs.running).map(listedJobOf);
+        const jobs = yield* listedRunningJobs({
+          backgroundJobs,
+          ownerTimeZone,
+        });
         return {
           screenFollows: false,
           jobs,

@@ -3207,6 +3207,56 @@ The Google Calendar watch and the lost sign-in need a real Google sign-in, so th
 
 Cost for a day: read the Cloudflare GraphQL Analytics API for the Durable Object of the test Owner (`durableObjectsInvocationsAdaptiveGroups` for requests, `durableObjectsPeriodicGroups` for `duration`, `cpuTime`, and `rowsWritten`) over 24 hours with no chat, and add the one `trigger_check` Usage row (0.002 USD).
 
+## Persistent jobs real Instance proof
+
+The proof of [#1119](https://github.com/kacperborowieckb/billy/issues/1119) runs the whole chain of [#1108](https://github.com/kacperborowieckb/billy/issues/1108) with the real model on a deployed Instance: a goal, a Planned Job, a Part with a tap, a Wait over a deploy, a second job that skips a seen Finding, and the pause. It needs two deploys and costs money, so it is a protected action: the repository owner approves the deploys and the cost first. Use a new Owner with only the app.
+
+From `apps/agent`, with `--url <Worker URL> --owner <Owner Id>` on each command after `owner add`:
+
+1. [Deploy](#deploy-an-instance) the commit of `main`. Then `owner add`, and `cost-limit` for both windows, before the first message.
+2. `device chat --message "My time zone is <zone>."`. Choose a zone in which the whole run is between 08:00 and 22:00.
+3. Save a Note with an invented private detail, such as a city and a quarter of a trip.
+4. Start the goal: `Start a goal plan with exactly these words. Goal: "...". Why: "...". Done when: "...". Next step: "...". What you can do: "...". Web search is allowed for this goal.` All notes are in the Owner's words, because a plan with `untrusted` notes gets no Planned Job, and one web search makes the chat `untrusted`.
+5. `For my goal "<the goal>": plan the next job today at <time>, kind research, with exactly this task: "Read my trip note. Search with start_part only: <topic>, city and quarter of the note. log_work the best one as found, key = its web address. Then wait_until <time in some hours> today, then finish."` A task has at most 200 characters. Without the goal in the message, the plan waits for a card.
+6. After the due time, `device show` has the card `Search the web: <text>`, and `trace` shows no web call yet. `device show --approve`. The Trace of the Part follows, then the next Job Turn, which starts the Wait.
+7. To see a sleeping instance too, start one job in the chat that offers a Part, and do not tap its card.
+8. `pnpm exec wrangler workflows instances list assistant-background-job` and `instances describe assistant-background-job <id>` before and after a second deploy of the same commit.
+9. After the end of the Wait, `trace` shows the next Job Turn, and `wake-reasons` shows `planned`. Tap the card of step 7. Its job goes on in the same instance.
+10. Plan the second job with the task `Call log_work first: kind found, key "<the first key>". Read its mark. When it is seen, skip it and finish with nothing_useful.` Ask for the entries of the Work Log.
+11. Plan one more job, send `/pause`, and wait past its time: there is no Trace and no cost, and `wake-reasons` shows `paused`. Send `/resume`: the job does not run.
+12. Clean up in this order: `cost-limit` 0 for both windows, `/pause`, `device revoke` for each Device, the objects under `owners/<Owner Id>/` in R2, and the rows of the Owner in the Directory. The machine of the Owner stops by itself (`wrangler containers instances <application id>` shows `inactive`). Never use `wrangler containers delete`, because it deletes the machines of all Owners. The Durable Object of the removed Owner stays, and the limit of 0 stops its model calls.
+
+### The recorded run
+
+On 2026-12-24, with `main` b76cbae1 and `anthropic/claude-haiku-5.5` for all tasks. The chain ran one time and cost 0.17 USD. All data was invented. Times are UTC.
+
+| Step | Time | What happened |
+| --- | --- | --- |
+| Deploy 1 | 09:20:52 | Version `499b127c`, up from `ae763a5e` |
+| Goal | 09:23 | `goal_plan` started it with no card |
+| Planned Job | 09:27:01 | Reason `job_started`, Trace with `started by: goal_plan`. The card of its plan was there because the message did not name the goal |
+| Part | 09:27:08 | The job read the Note and asked: `Search the web: board game cafe Ghent Patershol`. No web call ran before the tap. After the tap at 09:29:38, the Part searched and read one page |
+| Wait | 09:30:06 | One Finding, marked new. The Job Turn ended with `JobWaits`, and its instance was `Completed` |
+| Deploy 2 | 11:08:59 | Version `b83534eb`, the same commit |
+| End of the Wait | 13:00:20 | Job Turn 3 ran on the new version. Then the reason `planned`: Billy chose the next job from the two Findings |
+| Second job | 13:21 | `log_work` with the same Finding key gave the mark seen, and the job ended with nothing useful |
+| Pause | 13:23 to 13:27 | A job was due at 13:25: reason `paused`, no Trace, no instance, and no cost. After `/resume` it did not run |
+
+**What a deploy does to a sleeping instance.** There are two cases:
+
+- **A job in a Wait** has no instance, by design. The stored checkpoint continued it with a new instance.
+- **A job that waits for a tap** has an instance in `waitForEvent`. It survived the deploy: the status was `Waiting` before and after it, its hourly timers ran at 11:32 and 12:32, and the tap at 13:03 woke it. It ran its Part and its last Job Turn, and it sent its result.
+
+**A fault that the run found.** `list_background_jobs` gave its times in UTC, so Billy said 14:00 for a Wait until 12:00. Now each time is in the local time of the Owner. The run did not repeat this with the fix.
+
+**Notes about the model**, not faults of the path:
+
+- It did the search in the chat before it started the goal.
+- Its first `log_work` or `planned_jobs` call often had an invalid input, and it corrected most of them.
+- After the Wait, code refused its `finish_job` three times, so the first job ended with nothing useful. The Finding stayed.
+- Two more second jobs, at 13:12 and 13:17, ended before they logged the known Finding. One of them lost its new Finding ([#1161](https://github.com/kacperborowieckb/billy/issues/1161)).
+- It chose a wrong web address as the Finding key.
+
 ## Composed reads real Instance proof
 
 The proof of [#891](https://github.com/kacperborowieckb/billy/issues/891) asks composed-read questions with the real model on a deployed Instance. It costs money, so it is a protected action. Use a new Owner with only the app. From `apps/agent`, with `--url <Worker URL> --owner <Owner Id>` on each command after `owner add`:

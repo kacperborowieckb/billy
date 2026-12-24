@@ -82,14 +82,14 @@ A job can rest for hours or weeks and then go on by itself ([#1114](https://gith
 - **The start.** A Job Turn ends with the outcome tool `wait_until`: the new notepad, a local time of the Owner, and, for a Wait for an event, the id of an active watch. Each Wait has a latest time. The model gets the watch ids from `triggers` with op `list`. A job that needs a new watch offers it on a card first and waits for it in a later Job Turn.
 - **The checks.** Code refuses a time that is not real or is past, an Owner with no known time zone, a watch that is not active, and a Wait over `maxActiveAgentSchedules` (20 with the active agent Schedules). A refusal is a tool result, and the Job Turn goes on.
 - **The state.** The job keeps the status `running`. The Wait is on the job row (`wait`): the step after which it began, the latest time, the watch, and, at the end, how it ended and when. The checkpoint of the step and the Wait are one transaction.
-- **No instance.** The Workflow instance ends when the Wait begins. The alarm of the Personal Agent wakes the job, and code starts a new instance (`<job id>-<n>`) at the next step. So a deleted instance or a deploy during the Wait changes nothing. `workflow_instance_id` names the one instance that may work. Each other instance of the job gets `Ended` and runs no step.
+- **No instance.** The Workflow instance ends when the Wait begins. The alarm of the Personal Agent wakes the job, and code starts a new instance (`<job id>-<n>`) at the next step. So a deleted instance or a deploy during the Wait changes nothing. `workflow_instance_id` names the one instance that may work. Each other instance of the job gets `Ended` and runs no step. A [run on a deployed Instance](../verification/agent.md#persistent-jobs-real-instance-proof) proved it with a deploy in a Wait of 3.5 hours.
 - **How it ends.** With the time (`date`), a match of the watch (`fire`), the latest time with no match (`latest_date`), or words of the Owner (`steering`). The next Job Turn gets one line that says which, and for a match the data that code found, as Untrusted Content when it is `untrusted`. The matches raise the trust facts of the job. Code keeps the newest matches up to `jobNotepadMaxCharacters`, at least one, and names the count of the older ones.
 - **Matches count from the start of the job**, or from the end of its last Wait. So a match that came in the Job Turn before the Wait ends the Wait at once.
 - **The checks at the wake.** Before a model call, code checks that the Schedule or the watch of the job is still active (a paused watch or one past its end date counts as active), the [Pause of own work](own-work.md), the places, the Owner Cost Limit, and the job limits. With an ended subject the job stops. In the pause a job of own work keeps its Wait until the resume.
 - **Places.** A waiting job has no place, for the chat and for own work. At the wake it queues for a place, also a chat job. A job that waits for a tap or for "Keep going" keeps its place.
 - **One message for one match.** A match of a watch that is the subject of the waiting job, or that the job offered, goes only to the job: the Trigger Turn ends with no model call and the reason `already_running`. For each other watch, the Owner also gets the normal message of the watch.
 - **Stop, steering, and Forget** work at once. Steering ends the Wait, also when the words came in the Job Turn that began it. A Forget and the end of the job delete each instance of the job.
-- **In the list**, a waiting job has `waitsUntil` and, for a watch, `waitsForWatchId`.
+- **In the list**, each time is in the local time of the Owner. A waiting job has `waitsUntil` and, for a watch, `waitsForWatchId`.
 
 Known limits:
 
@@ -262,6 +262,7 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 
 ## Known limits
 
+- When a Job Turn calls `finish_job` in the same step as a refused call, such as a `log_work` with an invalid input, the job ends, and the model cannot correct the refused call. So a Finding can be missing from the Work Log ([#1161](https://github.com/kacperborowieckb/billy/issues/1161)).
 - A Job Turn that the pause stops between two tool calls runs again after the resume, so its reads cost again. An `Undoable` change that it made stays, with its Receipt, and the new run can make it again.
 - A job of a Scheduled Task or a watch that waits for a tap keeps its place, so 3 such jobs hold the queue until a tap, an expiry, or a Stop.
 - The result of a job does not say that its Scheduled Task was late.

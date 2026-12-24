@@ -83,7 +83,11 @@ export const jobControlTools: readonly ToolDeclaration[] = [
       needsOwner: "wrote a message",
     },
     make: ({ services, eventId }) =>
-      listBackgroundJobsTool({ ...services, eventId }),
+      listBackgroundJobsTool({
+        ...services,
+        ownerTimeZone: ownerTimeZoneOf(services),
+        eventId,
+      }),
   },
   {
     name: showCurrentScreenToolName,
@@ -93,7 +97,11 @@ export const jobControlTools: readonly ToolDeclaration[] = [
       needsOwner: "wrote a message",
     },
     make: ({ services, eventId }) =>
-      showCurrentScreenTool({ ...services, eventId }),
+      showCurrentScreenTool({
+        ...services,
+        ownerTimeZone: ownerTimeZoneOf(services),
+        eventId,
+      }),
   },
   {
     name: messageBackgroundJobToolName,
