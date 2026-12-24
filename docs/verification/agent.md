@@ -1490,10 +1490,11 @@ What the tests prove now:
   - The Delivery tests check that a Journal schema without reactions reads a stored reaction plan as an empty text plan, whose Delivery state is `Unconfirmed` (recovery fails the Event) after `SendStarted` and `Sent` (done) after `ReplySent`.
   - The Telegram Channel tests check the `setMessageReaction` request, a refused Telegram (failed), an unreachable Telegram or an unreadable answer (unconfirmed), and the allowed list: every close match maps an emoji that is not allowed to one that is.
   - `react` is in the tools and the system prompt of every Owner message Turn, also for an untrusted Event, and not in a Scheduled Task Turn or a proactive Turn.
-- Outcome tool written as text (`test/outcome-written-as-text.test.ts`):
+- Outcome tool written as text (`test/outcome-written-as-text.test.ts`, `test/unit/outcome-written-as-text.test.ts`):
   - a scripted reply `react`, also with formatting marks or a full stop, gives the default reaction 👍, and `react 🔥` gives 🔥, with no `sendMessage` and one model call. The Conversation holds the `react` call and its result, not the text.
   - `stay_silent` as text ends the Turn in silence. After a `capture_note` call it is refused with the refusal as the tool result, and the model answers with text.
   - "React" and a sentence with the word "react" are sent as text.
+  - The unit test reads `react` with each emoji of `reactionChoices`, the formatting marks, and the texts that stay text.
   - `react` as text beside a finished call and a call that waits for Approval is refused, and the next request has one assistant message with the three calls before their results.
   - In the app (`test/app-replies-reactions-documents.test.ts`), `react` as text shows a reaction on the Owner message and no text.
   - Control CLI proof: `pnpm control device chat --message "answer only: react"` prints the Display transcript with a `BillyReaction`. The command takes a text or a reaction as the answer of Billy.

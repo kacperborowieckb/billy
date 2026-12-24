@@ -13,19 +13,32 @@ interface WrittenOutcome {
   readonly input: Readonly<Record<string, string>>;
 }
 
-const emojis =
-  /\p{RGI_Emoji}|\p{Extended_Pictographic}(?:\u{200D}\p{Extended_Pictographic})*/gv;
+const formatting = /[\s`*_~"'()[\].]+/gu;
 
-const formattingAround = /^[\s`*_~"'()[\].]+|[\s`*_~"'()[\].]+$/gu;
+const nameAmongEmojis =
+  /^(?<before>[[\p{Emoji}\p{Emoji_Component}\s`*_~"'\(\)\[\].]--[0-9#]]*)(?<name>[a-z]+(?:_[a-z]+)*)(?<after>[[\p{Emoji}\p{Emoji_Component}\s`*_~"'\(\)\[\].]--[0-9#]]*)$/v;
 
-const outcomeWrittenIn = (
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+const firstEmojiOf = (text: string) => {
+  const [first] = graphemes.segment(text.replaceAll(formatting, ""));
+  return first?.segment;
+};
+
+export const outcomeWrittenIn = (
   text: string,
   defaultReaction: string
 ): WrittenOutcome | undefined => {
-  const name = text.replaceAll(emojis, " ").replaceAll(formattingAround, "");
-  const [emoji = defaultReaction] = text.match(emojis) ?? [];
+  const {
+    before = "",
+    name,
+    after = "",
+  } = nameAmongEmojis.exec(text)?.groups ?? {};
   if (name === reactToolName) {
-    return { name, input: { emoji } };
+    return {
+      name,
+      input: { emoji: firstEmojiOf(`${before}${after}`) ?? defaultReaction },
+    };
   }
   return name === staySilentToolName ? { name, input: {} } : undefined;
 };

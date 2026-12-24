@@ -62,13 +62,8 @@ beforeEach(() => {
 describe("An outcome tool that the model writes as text", () => {
   it.each([
     { said: "react", emoji: "👍", telegramUserId: 6301 },
-    { said: "`react`", emoji: "👍", telegramUserId: 6302 },
     { said: "react 🔥", emoji: "🔥", telegramUserId: 6303 },
     { said: "_react_", emoji: "👍", telegramUserId: 6308 },
-    { said: "~~react~~", emoji: "👍", telegramUserId: 6309 },
-    { said: "react.", emoji: "👍", telegramUserId: 6310 },
-    { said: "react ❤", emoji: "❤", telegramUserId: 6311 },
-    { said: "react 🔥🚀", emoji: "🔥", telegramUserId: 6312 },
   ])(
     "gives the reaction $emoji for the text $said, and sends no text",
     async ({ said, emoji, telegramUserId }) => {
@@ -166,7 +161,6 @@ describe("An outcome tool that the model writes as text", () => {
 
   it.each([
     { said: "React", telegramUserId: 6306 },
-    { said: "re🔥act", telegramUserId: 6314 },
     { said: "They react to light.", telegramUserId: 6307 },
   ])("sends the reply $said as text", async ({ said, telegramUserId }) => {
     scriptModel([{ say: said }]);
