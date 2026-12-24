@@ -27,6 +27,8 @@ import type { PageReader } from "./page-reader.ts";
 import { PageUrl, pageHostOf } from "./page-url.ts";
 import { readPageOutputOf } from "./read-page-output.ts";
 import type { ReadPageOutput } from "./read-page-output.ts";
+import { shownPageTextOf } from "./shown-page-text.ts";
+import type { ShownPageRequest } from "./shown-page-text.ts";
 
 export const pageReadFailedMessage =
   "The page could not be read. Tell the Owner that the page could not be read, and never answer as if you had read it.";
@@ -37,6 +39,16 @@ const ReadPageInput = Schema.Struct({
       description:
         "The URL of the page, exactly as the Owner wrote it or as a search_web or read_page result gave it.",
     })
+  ),
+  find: Schema.optionalKey(
+    Schema.Array(
+      Schema.String.pipe(Schema.check(Schema.isPattern(/\S/u)))
+    ).pipe(
+      Schema.annotate({
+        description:
+          "Words to look for in the whole page, in the language of the page, for example the product name, the currency, or a heading.",
+      })
+    )
   ),
 });
 
@@ -81,16 +93,14 @@ const pageReadFailed = new ToolFailed({ message: pageReadFailedMessage });
 
 const scriptPageReadOf = (
   outcome: PageReadOutcome,
-  maxCharacters: number
+  request: ShownPageRequest
 ): ToolReadResult => {
   switch (outcome._tag) {
     case "Read": {
       const { markdown, finalUrl } = outcome.page;
       return readResultOfData({
         url: finalUrl,
-        markdown: markdown.slice(0, maxCharacters),
-        truncated: markdown.length > maxCharacters,
-        characterCount: markdown.length,
+        ...shownPageTextOf(markdown, request),
       });
     }
     case "Empty": {
@@ -108,9 +118,8 @@ const scriptPageReadOf = (
 const keepScriptPageRead = (
   scriptRead: ScriptReadSink | undefined,
   outcome: PageReadOutcome,
-  maxCharacters: number
-) =>
-  Effect.sync(() => scriptRead?.keep(scriptPageReadOf(outcome, maxCharacters)));
+  request: ShownPageRequest
+) => Effect.sync(() => scriptRead?.keep(scriptPageReadOf(outcome, request)));
 
 export type UrlNotFound = "AskOwner" | "Deny";
 
@@ -135,7 +144,7 @@ export const readPageTool = (
         hint: "Read a web page when a search result or a link from the Owner is not enough to answer.",
       },
       description:
-        "Read one web page and get its text as Markdown, cut at a fixed length, with the final URL. Give a URL exactly as the Owner wrote it or as a search_web or read_page result gave it, and never add to it or change it. When your answer uses the page, name its URL as the source.",
+        "Read one web page and get its text as Markdown, cut at a fixed length, with the final URL. When the result is truncated and the fact is not in it, read the page again with find: the result then has the first part of the page in markdown, and in excerpts the text around the matches in the rest of the page. matchesNotShown counts the matches that did not fit. Give a URL exactly as the Owner wrote it or as a search_web or read_page result gave it, and never add to it or change it. When your answer uses the page, name its URL as the source.",
       inputSchema: ReadPageInput,
       callClass: "Read",
       outsideDestinationsOf: ({ url }) => [pageDestinationOf(pageHostOf(url))],
@@ -148,7 +157,7 @@ export const readPageTool = (
       approvalSummary: ({ url }) => pageReadSummaryOf(url),
       hasExternalEffect: true as const,
       failureMessage: pageReadFailedMessage,
-      work: ({ url }, { scriptRead }) =>
+      work: ({ url, find }, { scriptRead }) =>
         readPageOutcome(pageReader, behavior, url).pipe(
           Effect.tap((outcome) =>
             browserMillisOf(outcome) === undefined
@@ -163,16 +172,18 @@ export const readPageTool = (
             journalPageRead(journal, { eventId, url }, outcome)
           ),
           Effect.tap((outcome) =>
-            keepScriptPageRead(
-              scriptRead,
-              outcome,
-              behavior.pageReadMaxCharacters
-            )
+            keepScriptPageRead(scriptRead, outcome, {
+              maxCharacters: behavior.pageReadMaxCharacters,
+              find,
+            })
           ),
           Effect.flatMap((outcome) =>
             outcome._tag === "Read"
               ? Effect.succeed(
-                  readPageOutputOf(outcome.page, behavior.pageReadMaxCharacters)
+                  readPageOutputOf(outcome.page, {
+                    maxCharacters: behavior.pageReadMaxCharacters,
+                    find,
+                  })
                 )
               : Effect.fail(pageReadFailed)
           )

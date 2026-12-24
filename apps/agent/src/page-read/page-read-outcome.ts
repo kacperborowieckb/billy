@@ -7,6 +7,7 @@ import type { PageReadFailureReason } from "../personal-agent/storage-values.ts"
 import type { PageReader, ReadPage } from "./page-reader.ts";
 import { pageHostOf } from "./page-url.ts";
 import { isEmptyPage } from "./read-page-output.ts";
+import { withImagesAsAltText } from "./short-markdown.ts";
 
 export type PageReadOutcome =
   | { readonly _tag: "Read"; readonly page: ReadPage }
@@ -34,6 +35,10 @@ export const readPageOutcome = (
       navigationTimeoutMillis: timeouts.pageNavigationTimeoutMillis,
     })
     .pipe(
+      Effect.map((page) => ({
+        ...page,
+        markdown: withImagesAsAltText(page.markdown),
+      })),
       Effect.match({
         onFailure: ({ reason, browserMillis }): PageReadOutcome => ({
           _tag: "Failed",
