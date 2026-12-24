@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of changes also shows a Goal Plan that the Night Review started, with an undo.
+Partly superseded: [0145](0145-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of changes also shows a Goal Plan that the Night Review started, with an undo.
 
 Date: 2026-12-16
 

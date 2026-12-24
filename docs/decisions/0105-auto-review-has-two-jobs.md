@@ -8,7 +8,7 @@ Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): the G
 
 Partly superseded: [0127](0127-private-additions-need-no-tap.md): Auto-review has a third job, which checks that the Owner asked for a private addition.
 
-Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): an undo in words has the Owner tap `UnlessInOwnerWords`, not `BeforeEveryRun`. It still gets no review.
+Partly superseded: [0145](0145-an-undo-in-the-owners-own-words-needs-no-tap.md): an undo in words has the Owner tap `UnlessInOwnerWords`, not `BeforeEveryRun`. It still gets no review.
 
 Date: 2026-12-08
 

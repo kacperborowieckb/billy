@@ -78,4 +78,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0137: Planned Jobs: Billy plans the next job of an active goal](0137-planned-jobs.md)
 - [0138: CI runs the full verification, and the push hook runs the fast checks](0138-ci-runs-the-full-verification.md)
 - [0139: Billy picks the form of a job result, and the Owner can see the current screen](0139-billy-picks-the-form-of-a-job-result.md)
-- [0140: An undo in the Owner's own words needs no tap](0140-an-undo-in-the-owners-own-words-needs-no-tap.md)
+- [0145: An undo in the Owner's own words needs no tap](0145-an-undo-in-the-owners-own-words-needs-no-tap.md)
