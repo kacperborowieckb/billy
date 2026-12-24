@@ -72,6 +72,7 @@ const telegramConstants = async () => {
 };
 
 const outputsInOrderOfUse = [
+  ["src/generated/tokens.ts", () => constants({ tokensStyle })],
   ["src/generated/body.ts", bodyConstants],
   ["src/generated/live.ts", liveConstants],
   ["src/generated/telegram.ts", telegramConstants],

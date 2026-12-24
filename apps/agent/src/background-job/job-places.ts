@@ -13,6 +13,7 @@ type Database = AgentStorage["Service"]["database"];
 
 interface ChatPlace {
   readonly origin: "owner_message";
+  readonly subjectId?: string;
   readonly maxRunningJobs: number;
 }
 
@@ -38,7 +39,7 @@ export const jobPlacesOf = (database: Database) => {
       .where(needsPlace(origins))
       .pipe(Effect.map(([counted]) => counted?.running ?? 0));
 
-  const hasRunningJob = ({ origin, subjectId }: OwnPlace) =>
+  const hasRunningJob = (origin: JobOrigin, subjectId: string) =>
     database
       .select({ jobId: backgroundJobs.jobId })
       .from(backgroundJobs)
@@ -54,19 +55,23 @@ export const jobPlacesOf = (database: Database) => {
 
   const takeChatPlace = Effect.fnUntraced(function* takeChatPlace({
     origin,
+    subjectId,
     maxRunningJobs,
   }: ChatPlace) {
+    if (subjectId !== undefined && (yield* hasRunningJob(origin, subjectId))) {
+      return yield* new SubjectHasRunningJob({ subjectId });
+    }
     if ((yield* countThatNeedPlace([origin])) >= maxRunningJobs) {
       return yield* new TooManyRunningJobs({ maxRunningJobs });
     }
-    return { origin, subjectId: null, waitsForPlace: false };
+    return { origin, subjectId: subjectId ?? null, waitsForPlace: false };
   });
 
   const takeOwnPlace = Effect.fnUntraced(function* takeOwnPlace(
     place: OwnPlace
   ) {
     const { origin, subjectId, maxRunningJobs } = place;
-    if (yield* hasRunningJob(place)) {
+    if (yield* hasRunningJob(origin, subjectId)) {
       return yield* new SubjectHasRunningJob({ subjectId });
     }
     const running = yield* countThatNeedPlace(originsOfOwnJobs);

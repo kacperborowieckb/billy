@@ -27,7 +27,7 @@ import type {
   FrozenQuery,
   FrozenScript,
   FrozenServiceSource,
-  FrozenSource,
+  LiveSource,
 } from "./page-source.ts";
 import { argumentsOnDay } from "./relative-dates.ts";
 
@@ -113,7 +113,7 @@ const notRead = (
   read: RecordsRead = nothingRead
 ): SourceNotRead => ({ _tag: "NotRead", problem, detail, ...read });
 
-const costLimitProblemOf = ({ window, resetsAtText }: WindowStatus) =>
+export const costLimitProblemOf = ({ window, resetsAtText }: WindowStatus) =>
   `The ${window} cost limit is reached, so this is the last value. I read it again after ${resetsAtText}.`;
 
 const routinesOfQuery = Effect.fnUntraced(function* routinesOfQuery(
@@ -308,7 +308,7 @@ const answerOfService = Effect.fnUntraced(function* answerOfService(
 
 const answerOf = (
   services: PageSourceServices,
-  source: FrozenSource,
+  source: LiveSource,
   eventId: string
 ) => {
   switch (source.kind) {
@@ -329,7 +329,7 @@ const answerOf = (
 
 export const readPageSource = Effect.fnUntraced(function* readPageSource(
   services: PageSourceServices,
-  source: FrozenSource,
+  source: LiveSource,
   eventId: string
 ) {
   const reached = yield* services.reachedCostLimit;

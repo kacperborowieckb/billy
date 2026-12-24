@@ -2,8 +2,9 @@ import type { PageDrawing } from "@repo/billy-page/drawing";
 import type { PageSource } from "@repo/contracts/billy-page";
 import { DateTime, Option } from "effect";
 
-import type { PageContent, PageValue } from "./billy-pages.ts";
+import type { PageContent } from "./billy-pages.ts";
 import type { FrozenSource } from "./page-source.ts";
+import type { PageValue } from "./page-value.ts";
 
 export const noValueKeptProblem = "I have no last value for this.";
 

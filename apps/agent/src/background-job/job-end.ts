@@ -11,10 +11,11 @@ import { callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
 import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
-import { unsentPictureItemsOf } from "./job-message-items.ts";
+import { pageItemsOf, unsentPictureItemsOf } from "./job-message-items.ts";
 import { sendDueJobMessages } from "./job-messages.ts";
 import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
+import { madePagesOf } from "./pages-of-job.ts";
 
 const stepsText = (steps: number) =>
   steps === 1 ? "1 step" : `${steps} steps`;
@@ -24,6 +25,9 @@ export const changesWithReceiptsText =
 
 export const picturesBeforeFailureText =
   "The pictures that I took before that follow.";
+
+export const pagesBeforeFailureText =
+  "The page that I made before that follows.";
 
 const approvedChangesText = (doneCalls: readonly JobCall[]) =>
   [
@@ -77,6 +81,7 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   const calls = yield* callsOfJob(jobId, stepsDone);
   const untappedChanges = (yield* progress.outsideChangesFor(jobId)).length;
   const pictureItems = unsentPictureItemsOf(yield* jobs.pictures.ofJob(jobId));
+  const pageItems = pageItemsOf(yield* madePagesOf(jobId));
   const failed = yield* jobs.recordFailed(jobId, (running) => {
     if (running.origin === "goal_plan") {
       return;
@@ -84,8 +89,13 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
     const text = [
       failedJobText(running, calls, untappedChanges),
       ...(pictureItems.length === 0 ? [] : [picturesBeforeFailureText]),
+      ...(pageItems.length === 0 ? [] : [pagesBeforeFailureText]),
     ].join(" ");
-    return { kind: "failure", text, items: [{ text }, ...pictureItems] };
+    return {
+      kind: "failure",
+      text,
+      items: [{ text }, ...pictureItems, ...pageItems],
+    };
   });
   if (failed) {
     yield* progress.forgetSettled([failedEventId]);

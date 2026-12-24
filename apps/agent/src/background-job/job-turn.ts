@@ -10,6 +10,7 @@ import type { ProposalActionRuns } from "../approval/proposal-action-runs.ts";
 import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { unaskedChangesOf } from "../approval/unasked-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { BillyPages } from "../billy-page/billy-pages.ts";
 import type { Channels } from "../channels/channels.ts";
 import { goalFinishOf, goalTurnOf } from "../goal-work/goal-turn.ts";
 import type { GoalTurn } from "../goal-work/goal-turn.ts";
@@ -72,6 +73,7 @@ import type { TracedJobTurn } from "./job-turn-trace.ts";
 import { workLogOfJobTurn } from "./job-turn-work-log.ts";
 import { waitLinesOf } from "./job-wait-context.ts";
 import { waitThatEndedBefore } from "./job-wait.ts";
+import { pageResearchOfJob } from "./page-research-of-job.ts";
 
 interface OpenJobTurn extends TracedJobTurn {
   readonly job: BackgroundJob;
@@ -245,6 +247,16 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     workLogRun: logOfTurn.run,
     goalFinish:
       goal === undefined ? undefined : goalFinishOf(goal, trust, urlsOfJob),
+    pageResearch: pageResearchOfJob(
+      { jobs, workLog },
+      {
+        job: steeredJob,
+        eventId,
+        trust,
+        urlsOfJob,
+        logEntryIds: logOfTurn.entryIds,
+      }
+    ),
     jobWork: {
       services: yield* jobTurnServices,
       scope: {
@@ -316,6 +328,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
   const context = yield* Effect.context<
     | AgentStorage
     | BackgroundJobs
+    | BillyPages
     | Channels
     | Inbox
     | McpConnections

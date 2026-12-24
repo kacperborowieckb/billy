@@ -25,7 +25,7 @@ export const copiesWithPagesOf = Effect.fnUntraced(function* copiesWithPagesOf(
   seed: CopySeed,
   recordIds: readonly string[]
 ) {
-  const { previewEventIds, forgottenJobIds } = seed;
+  const { previewEventIds, forgottenJobIds = [], sourceTurns } = seed;
   const scan = { previewEventIds, forgottenJobIds };
   let pages = noPageReached;
   while (true) {
@@ -44,6 +44,8 @@ export const copiesWithPagesOf = Effect.fnUntraced(function* copiesWithPagesOf(
     });
     const next = yield* pagesReachedBy({
       recordIds,
+      jobIds: forgottenJobIds,
+      requestEventIds: sourceTurns,
       turnEventIds: copies.turnEventIds,
     });
     if (samePages(pages, next)) {

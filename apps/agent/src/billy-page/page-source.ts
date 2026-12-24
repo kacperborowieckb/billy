@@ -1,6 +1,7 @@
 import { PageSourceNameSchema } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
+import { JobStartContextSchema } from "../background-job/job-start-context.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { ScriptSourcesSchema } from "../code-mode/script-sources.ts";
 import { FrozenReadSchema } from "../mcp/frozen-read.ts";
@@ -48,6 +49,40 @@ const DeclaredServiceSourceSchema = serviceSourceSchemaOf(
 
 const FrozenServiceSourceSchema = serviceSourceSchemaOf(FrozenReadSchema);
 
+const { goal, earlierOwnerMessages, messageEventIds, forwards, fileIds } =
+  JobStartContextSchema.fields;
+
+const ResearchRequestSchema = Schema.Struct({
+  goal,
+  earlierOwnerMessages,
+  messageEventIds,
+  forwards,
+  fileIds,
+  askedInEventId: Schema.String,
+});
+
+export type ResearchRequest = typeof ResearchRequestSchema.Type;
+
+export const ResearchDataSchema = Schema.Record(Schema.String, Schema.Json);
+
+export type ResearchData = typeof ResearchDataSchema.Type;
+
+const ResearchNameAndLabel = {
+  kind: Schema.Literal("research"),
+  ...NameAndLabel,
+};
+
+const DeclaredResearchSchema = Schema.Struct({
+  ...ResearchNameAndLabel,
+  data: ResearchDataSchema,
+});
+
+const FrozenResearchSchema = Schema.Struct({
+  ...ResearchNameAndLabel,
+  fields: Schema.String,
+  request: ResearchRequestSchema,
+});
+
 const haveOneNameEach = (sources: readonly { readonly name: string }[]) =>
   new Set(sources.map(({ name }) => name)).size === sources.length;
 
@@ -55,16 +90,31 @@ const oneNameEach = Schema.makeFilter(haveOneNameEach, {
   message: "each source needs its own name",
 });
 
+const haveOneResearch = (sources: readonly { readonly kind: string }[]) =>
+  sources.filter(({ kind }) => kind === "research").length <= 1;
+
+const oneResearch = Schema.makeFilter(haveOneResearch, {
+  message: "a page has at most one source of the kind research",
+});
+
+const DeclaredLiveSourceSchema = Schema.Union([
+  QuerySourceSchema,
+  ScriptSourceSchema,
+  DeclaredServiceSourceSchema,
+]);
+
 const DeclaredSourceSchema = Schema.Union([
   QuerySourceSchema,
   ScriptSourceSchema,
   DeclaredServiceSourceSchema,
+  DeclaredResearchSchema,
 ]);
 
 const FrozenSourceSchema = Schema.Union([
   QuerySourceSchema,
   ScriptSourceSchema,
   FrozenServiceSourceSchema,
+  FrozenResearchSchema,
 ]);
 
 export type DeclaredSource = typeof DeclaredSourceSchema.Type;
@@ -79,8 +129,18 @@ export type FrozenScript = typeof ScriptSourceSchema.Type;
 
 export type FrozenServiceSource = typeof FrozenServiceSourceSchema.Type;
 
+export type DeclaredResearch = typeof DeclaredResearchSchema.Type;
+
+export type FrozenResearch = typeof FrozenResearchSchema.Type;
+
+export type LiveSource = Exclude<FrozenSource, FrozenResearch>;
+
+export const DeclaredLiveSourcesSchema = Schema.Array(
+  DeclaredLiveSourceSchema
+).pipe(Schema.check(oneNameEach));
+
 export const DeclaredSourcesSchema = Schema.Array(DeclaredSourceSchema).pipe(
-  Schema.check(oneNameEach)
+  Schema.check(oneNameEach, oneResearch)
 );
 
 const FrozenSourcesJson = Schema.fromJsonString(
@@ -91,7 +151,18 @@ export const encodeFrozenSources = Schema.encodeSync(FrozenSourcesJson);
 
 export const decodeFrozenSources = Schema.decodeUnknownSync(FrozenSourcesJson);
 
-export const declaredSourceOf = (source: FrozenSource): DeclaredSource => {
+export const isResearch = (source: FrozenSource): source is FrozenResearch =>
+  source.kind === "research";
+
+export const isDeclaredResearch = (
+  source: DeclaredSource
+): source is DeclaredResearch => source.kind === "research";
+
+export const shownDeclarationOf = (source: FrozenSource) => {
+  if (source.kind === "research") {
+    const { request: _setByCodeAtMaking, ...shown } = source;
+    return shown;
+  }
   if (source.kind !== "service") {
     return source;
   }

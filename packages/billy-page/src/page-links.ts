@@ -11,8 +11,9 @@ const textsIn = (data: SourceData): readonly string[] => {
     : Object.values(data).flatMap(textsIn);
 };
 
-export const linksOfSource = (source: PageSource) =>
-  textsIn(source.data).filter(isWebLink);
+export const linksIn = (data: SourceData) => textsIn(data).filter(isWebLink);
+
+export const linksOfSource = ({ data }: PageSource) => linksIn(data);
 
 export const linksBySource = (sources: PageSources) =>
   Object.fromEntries(

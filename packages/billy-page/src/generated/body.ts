@@ -9,7 +9,8 @@ export const bodyScript = [
   "    }",
   "    return data === null || typeof data !== \"object\" ? [] : Object.values(data).flatMap(textsIn);",
   "  };",
-  "  var linksOfSource = (source) => textsIn(source.data).filter(isWebLink);",
+  "  var linksIn = (data) => textsIn(data).filter(isWebLink);",
+  "  var linksOfSource = ({ data }) => linksIn(data);",
   "  var linksBySource = (sources2) => Object.fromEntries(",
   "    Object.entries(sources2).map(([name, source]) => [",
   "      name,",
@@ -1070,7 +1071,7 @@ export const bodyScript = [
 ].join("\n");
 
 export const bodyScriptHash = [
-  "sha256-ta6BMxQgxrXmCR9tL3qzRTRzgfHDT4gtndMnJiutv1U=",
+  "sha256-FpMpJpfseQa/xcMFeMafDwbtrfikwgZamXmLQztzplw=",
 ].join("\n");
 
 export const bodyStyle = [

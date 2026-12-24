@@ -98,14 +98,14 @@ type MadeFile = Pick<
   | "extract"
 >;
 
-const isNoPageCard = sql`${files.fileId} NOT IN (SELECT ${billyPageFiles.fileId} FROM ${billyPageFiles} WHERE ${eq(billyPageFiles.purpose, "card")})`;
+const isNoPagePicture = sql`${files.fileId} NOT IN (SELECT ${billyPageFiles.fileId} FROM ${billyPageFiles})`;
 
 const filtersOf = ({ kind, from, before }: FindFilesRequest) =>
   and(
     kind === undefined ? undefined : eq(files.kind, kind),
     from === undefined ? undefined : gte(files.createdAt, from),
     before === undefined ? undefined : lt(files.createdAt, before),
-    isNoPageCard
+    isNoPagePicture
   );
 
 const makeFiles = (ownerId: OwnerId) =>
@@ -308,7 +308,7 @@ const makeFiles = (ownerId: OwnerId) =>
         .pipe(Effect.asVoid);
     };
 
-    const list = database.select().from(files).where(isNoPageCard);
+    const list = database.select().from(files).where(isNoPagePicture);
 
     const byId = (fileId: string) =>
       database

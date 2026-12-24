@@ -64,6 +64,7 @@ export const billyPageValues = sqliteTable(
       mode: "boolean",
     }).notNull(),
     recordIds: text("record_ids").notNull(),
+    ownAccounts: text("own_accounts").notNull().default("[]"),
   },
   (table) => [
     primaryKey({ columns: [table.pageId, table.version, table.source] }),

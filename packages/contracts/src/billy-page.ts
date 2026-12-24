@@ -7,6 +7,7 @@ export const lastPageValuesPath = "/pages/last-values";
 export const currentPageSourcePath = "/pages/source";
 
 export const listPagesPath = "/pages/list";
+export const updatePagePath = "/pages/update";
 
 export const pageIdParameter = "page";
 
@@ -35,6 +36,13 @@ export const LastPageValuesRequestSchema = Schema.Struct({
 
 export type LastPageValuesRequest = typeof LastPageValuesRequestSchema.Type;
 
+export const PageUpdateStateSchema = Schema.Struct({
+  status: Schema.Literals(["ready", "running"]),
+  problem: Schema.optionalKey(Schema.String),
+});
+
+export type PageUpdateState = typeof PageUpdateStateSchema.Type;
+
 export const LastPageValuesSchema = Schema.Struct({
   pageId: BillyPageIdSchema,
   version: Schema.Int,
@@ -45,6 +53,7 @@ export const LastPageValuesSchema = Schema.Struct({
     locale: Schema.String,
     timeZone: Schema.String,
   }),
+  update: Schema.optionalKey(PageUpdateStateSchema),
 });
 
 export type LastPageValues = typeof LastPageValuesSchema.Type;
@@ -77,6 +86,18 @@ export const PageListSchema = Schema.Struct({
 });
 
 export type PageList = typeof PageListSchema.Type;
+
+export const UpdatePageRequestSchema = Schema.Struct({
+  pageId: BillyPageIdSchema,
+});
+
+export type UpdatePageRequest = typeof UpdatePageRequestSchema.Type;
+
+export const UpdatePageAnswerSchema = Schema.Struct({
+  update: PageUpdateStateSchema,
+});
+
+export type UpdatePageAnswer = typeof UpdatePageAnswerSchema.Type;
 
 export const pageRefusals = [
   "invalid_request",

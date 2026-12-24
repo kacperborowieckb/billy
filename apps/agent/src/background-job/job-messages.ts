@@ -8,6 +8,7 @@ import {
   PendingApprovals,
 } from "../approval/pending-approvals.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { sendPageCardOf } from "../billy-page/send-page-cards.ts";
 import {
   appChannelName,
   appConversationId,
@@ -255,7 +256,10 @@ const itemDeliveryOf = Effect.fnUntraced(function* itemDeliveryOf(
       offers: [],
     });
   }
-  const sent = yield* sendJobPictures(chat, item?.pictures ?? []);
+  const sent =
+    item !== undefined && "page" in item
+      ? yield* sendPageCardOf(chat, item.page)
+      : yield* sendJobPictures(chat, item?.pictures ?? []);
   return sent._tag === "Confirmed"
     ? ({ _tag: "Confirmed", recordSent: Effect.void } as const)
     : sent;

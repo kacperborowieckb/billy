@@ -279,7 +279,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
         ...copiesOfEntries.map(withoutItsTurn),
       ],
     },
-    [...recordIds, ...triggerIds]
+    [...recordIds, ...triggerIds, ...jobFileIds]
   );
   if (!picksOneUnsplittableItem && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });

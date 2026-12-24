@@ -20,6 +20,7 @@ type Database = AgentStorage["Service"]["database"];
 export interface RunningJob {
   readonly jobId: string;
   readonly origin: JobOrigin;
+  readonly updatesPage: boolean;
   readonly goal: string;
   readonly startedAt: string;
   readonly stepsDone: number;
@@ -89,6 +90,8 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
             Effect.map((waitsForOwner): RunningJob => ({
               jobId: row.jobId,
               origin: row.origin,
+              updatesPage:
+                row.origin === "owner_message" && row.subjectId !== null,
               goal: goalOf(row.startContext),
               startedAt: row.startedAt,
               stepsDone: row.stepsDone,
@@ -151,6 +154,18 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     });
   });
 
+  const lastOfSubject = (subjectId: string) =>
+    database
+      .select({
+        status: backgroundJobs.status,
+        startedAt: backgroundJobs.startedAt,
+      })
+      .from(backgroundJobs)
+      .where(eq(backgroundJobs.subjectId, subjectId))
+      .orderBy(desc(backgroundJobs.startedAt))
+      .limit(1)
+      .pipe(Effect.map(([job]) => Option.fromUndefinedOr(job)));
+
   const startedBy = (startEventId: string) =>
     database
       .select({ jobId: backgroundJobs.jobId })
@@ -203,6 +218,7 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
   return {
     running,
     lastEndedSince,
+    lastOfSubject,
     startedBy,
     markStopped,
   };

@@ -1,18 +1,19 @@
 import { Schema } from "effect";
 
-import { DeclaredSourcesSchema } from "./page-source.ts";
+import {
+  DeclaredLiveSourcesSchema,
+  DeclaredSourcesSchema,
+  ResearchDataSchema,
+} from "./page-source.ts";
 
 const PageIdField = Schema.String.pipe(
   Schema.annotate({ description: "The page id that make or list gave." })
 );
 
-export const BillyPagesInput = Schema.Struct({
-  op: Schema.Literals(["make", "list", "read", "send"]).pipe(
-    Schema.annotate({
-      description:
-        "make: a new page; needs name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId.",
-    })
-  ),
+const opsText =
+  "make: a new page; needs name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId.";
+
+const pageFields = {
   pageId: Schema.optionalKey(PageIdField),
   name: Schema.optionalKey(
     Schema.Trim.pipe(
@@ -40,7 +41,32 @@ export const BillyPagesInput = Schema.Struct({
       })
     )
   ),
-  sources: Schema.optionalKey(DeclaredSourcesSchema),
+};
+
+const chatOps = ["make", "list", "read", "send"] as const;
+
+export const ChatPagesInput = Schema.Struct({
+  op: Schema.Literals(chatOps).pipe(Schema.annotate({ description: opsText })),
+  ...pageFields,
+  sources: Schema.optionalKey(DeclaredLiveSourcesSchema),
 });
 
-export type BillyPagesCall = typeof BillyPagesInput.Type;
+export const JobPagesInput = Schema.Struct({
+  op: Schema.Literals([...chatOps, "update"]).pipe(
+    Schema.annotate({
+      description: `${opsText} update: the new result of the page that this job updates; needs data.`,
+    })
+  ),
+  ...pageFields,
+  sources: Schema.optionalKey(DeclaredSourcesSchema),
+  data: Schema.optionalKey(
+    ResearchDataSchema.pipe(
+      Schema.annotate({
+        description:
+          "For op update: the new result, with the fields that the job context names.",
+      })
+    )
+  ),
+});
+
+export type BillyPagesCall = typeof JobPagesInput.Type;
