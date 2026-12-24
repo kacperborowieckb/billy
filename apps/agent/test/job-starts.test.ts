@@ -115,6 +115,8 @@ describe("A Scheduled Task", slow, () => {
 
   it("starts no second job while its job runs, and the later run sends its own message", async () => {
     const ownerId = await ownerWhoWrote(1_111_003);
+    const release = holdJobModel();
+    scriptJobModel([finishJob("The search is done.")]);
     scriptModel([handsOver]);
     const scheduleId = await firesTask(ownerId, "Look for a flat", {
       repeats: true,
@@ -136,6 +138,9 @@ describe("A Scheduled Task", slow, () => {
     );
     expect(lastChatPrompt()).toContain(handOverRefusalMessages.already_running);
     expect(await jobsOf(ownerId)).toHaveLength(1);
+
+    release();
+    await waitFor(() => expect(sentTexts()).toContain("The search is done."));
   });
 
   it("does not get the tool when a model wrote its prompt", async () => {

@@ -4,6 +4,7 @@ import nodePath from "node:path";
 import { DateTime, Effect } from "effect";
 
 import { repositoryRoot } from "../workspace.ts";
+import type { CodeVersion } from "./code-version.ts";
 import { runPassed } from "./run-eval.ts";
 import type { CaseResult } from "./run-eval.ts";
 
@@ -13,11 +14,16 @@ export const runLogDirectory = nodePath.join(
   "eval"
 );
 
-export const renderRunLog = (results: readonly CaseResult[]) =>
+export const renderRunLog = (
+  results: readonly CaseResult[],
+  { commit, uncommittedChanges }: CodeVersion
+) =>
   results
     .flatMap((result) =>
       result.runs.map((run) =>
         JSON.stringify({
+          commit,
+          uncommittedChanges,
           case: result.name,
           run: run.run,
           passed: runPassed(run),
@@ -36,16 +42,22 @@ const runLogFileName = (startedAt: DateTime.Utc) =>
 const reasonOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
 
-export const writeRunLog = (
-  results: readonly CaseResult[],
-  startedAt: DateTime.Utc,
-  directory = runLogDirectory
-) =>
+export const writeRunLog = ({
+  results,
+  codeVersion,
+  startedAt,
+  directory = runLogDirectory,
+}: {
+  readonly results: readonly CaseResult[];
+  readonly codeVersion: CodeVersion;
+  readonly startedAt: DateTime.Utc;
+  readonly directory?: string;
+}) =>
   Effect.try({
     try: () => {
       mkdirSync(directory, { recursive: true });
       const path = nodePath.join(directory, runLogFileName(startedAt));
-      writeFileSync(path, renderRunLog(results));
+      writeFileSync(path, renderRunLog(results, codeVersion));
       return path;
     },
     catch: reasonOf,

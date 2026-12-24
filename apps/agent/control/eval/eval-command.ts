@@ -2,6 +2,7 @@ import { Console, Data, DateTime, Effect, Option } from "effect";
 
 import { startLocalFakes } from "../local-fakes.ts";
 import { localValue } from "../local-values.ts";
+import { readCodeVersion, renderCodeVersion } from "./code-version.ts";
 import type { EvalCase } from "./eval-case.ts";
 import { loadEvalCases } from "./eval-cases.ts";
 import { renderEvalPlan, renderEvalReport } from "./eval-report.ts";
@@ -65,12 +66,15 @@ export const runEvalCommand = Effect.fnUntraced(function* runEvalCommand({
   readonly names: readonly string[];
 }) {
   const startedAt = yield* DateTime.now;
+  const codeVersion = yield* readCodeVersion();
   const cases = yield* loadEvalCases({ names });
   const model = yield* realModelAccess;
   yield* Console.log(renderEvalPlan(cases, k));
   const telegram = yield* startLocalFakes();
   const results = yield* runEval({ cases, k, telegram, model });
-  yield* Console.log(renderEvalReport(results, k));
-  yield* Console.log(yield* writeRunLog(results, startedAt));
+  yield* Console.log(
+    [renderCodeVersion(codeVersion), renderEvalReport(results, k)].join("\n")
+  );
+  yield* Console.log(yield* writeRunLog({ results, codeVersion, startedAt }));
   return results.every(casePassed);
 }, Effect.scoped);
