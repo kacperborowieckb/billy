@@ -1,6 +1,6 @@
 import {
   pageLookMarker,
-  reportLookToolName,
+  lookReportName,
 } from "../src/billy-page/page-look-names.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 
@@ -28,7 +28,7 @@ export const fakePageLookMessage = (messages: ChatMessages) => {
         id: "call-page-look",
         type: "function",
         function: {
-          name: reportLookToolName,
+          name: lookReportName,
           arguments: JSON.stringify({ problems }),
         },
       },

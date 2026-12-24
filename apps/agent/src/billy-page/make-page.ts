@@ -7,7 +7,6 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { BillyPages, PageContent } from "./billy-pages.ts";
 import { drawnOnPhone } from "./draw-page.ts";
-import type { DrawPageServices } from "./draw-page.ts";
 import { lookOrRefuse, refuseWhenLooksEnded } from "./look-before-storing.ts";
 import type { LookServices } from "./look-before-storing.ts";
 import { frozenLiveSourceOf } from "./making-service-reads.ts";
@@ -32,12 +31,11 @@ export interface DeclaredPage extends Omit<PageContent, "sources"> {
   readonly request: string;
 }
 
-export interface MakePageServices extends DrawPageServices, LookServices {
+export interface MakePageServices extends LookServices {
   readonly mcp: McpToolServices;
   readonly pages: BillyPages["Service"];
   readonly sources: PageSourceServices;
-  readonly behavior: DrawPageServices["behavior"] &
-    LookServices["behavior"] &
+  readonly behavior: LookServices["behavior"] &
     Pick<BehaviorConfig, "maxScriptRunsPerTurn" | "scriptResultMaxBytes">;
 }
 

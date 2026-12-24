@@ -2069,7 +2069,7 @@
         "The bench (openBench, or pnpm --filter @repo/billy-page bench) draws a page at phone size to a picture and lists each request, stopped attempt, navigation, and opened link.",
         "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.",
         "telegramPageDocument is the document of a Telegram Mini App around a live page, and telegramPolicy is its content security policy.",
-        "localBrowserRun answers the Browser Run actions with Google Chrome on this machine. The local Worker of each control command binds BROWSER to it.",
+        "localBrowserRun answers the Browser Run actions with Google Chrome on this machine. The local Worker of the control commands draws Billy Pages with it, except with request --remote-browser.",
         "The bench can also open a page of a running local Worker by its address, and it can run on WebKit.",
         "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address.",
         "The Update bar of the Telegram document and the words of an Update (page-update.ts) are outside the sandboxed page."

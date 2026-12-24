@@ -34,6 +34,7 @@ Issue [#1166](https://github.com/kacperborowieckb/billy/issues/1166), part 3 of 
 - The look sees the light theme, the first tab of `<billy-tabs>`, and the values of this moment. Another value can still break a layout at a later open.
 - The middle of a page over 8 screens has no picture.
 - The look is a model. It can miss a problem, and it can refuse a good page.
+- A look whose model call failed has no Usage row, so it does not count as a repair. Two pages that one model step makes at the same time can count each other. No page is stored without a look in either case.
 - The local Worker draws with Google Chrome, not with Browser Run.
 
 ## Revisit if

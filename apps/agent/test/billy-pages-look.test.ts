@@ -213,6 +213,13 @@ describe(
           scriptPageLooks([{ say: "Nice page" }]);
         },
       },
+      {
+        name: "the model of the look failed",
+        userId: 1_166_012,
+        breakIt: () => {
+          scriptPageLooks(Array.from({ length: 6 }, () => ({ error: "down" })));
+        },
+      },
     ])(
       "sends no page that nobody looked at: $name",
       async ({ userId, breakIt }) => {

@@ -7,7 +7,7 @@ import type { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
 import { noToolHost } from "../model-gateway/tool-host.ts";
 import type { ToolHost } from "../model-gateway/tool-host.ts";
-import { reportLookToolName } from "./page-look-names.ts";
+import { lookReportName } from "./page-look-names.ts";
 import { pageLookMessage, pageLookSystemText } from "./page-look-prompt.ts";
 import type { PageView } from "./page-look-prompt.ts";
 
@@ -21,7 +21,7 @@ const LookReport = Schema.Struct({
 });
 
 const lookTools: AgentTools = {
-  [reportLookToolName]: outcomeTool({
+  [lookReportName]: outcomeTool({
     description: "Say what must change before the person gets the page.",
     inputSchema: effectInputSchema(LookReport),
   }),
@@ -73,7 +73,7 @@ export const lookAtPageWith = ({
       })
     );
     const report = Option.fromUndefinedOr(endedWith[0]).pipe(
-      Option.filter(({ name }) => name === reportLookToolName),
+      Option.filter(({ name }) => name === lookReportName),
       Option.flatMap(({ input }) => decodeReport(input))
     );
     return Option.isSome(report)

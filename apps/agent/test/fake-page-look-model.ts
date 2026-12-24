@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 
-import { reportLookToolName } from "../src/billy-page/page-look-names.ts";
+import { lookReportName } from "../src/billy-page/page-look-names.ts";
 
 type ScriptedPageLook =
   | { readonly problems: readonly string[] }
@@ -44,7 +44,7 @@ export const fakePageLookModel = new MockLanguageModelV4({
               {
                 type: "tool-call",
                 toolCallId: `page-look-${fakePageLookModel.doGenerateCalls.length}`,
-                toolName: reportLookToolName,
+                toolName: lookReportName,
                 input: JSON.stringify(look),
               },
             ],

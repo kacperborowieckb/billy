@@ -111,13 +111,12 @@ interface PageToSee {
   readonly name: string;
   readonly request: string;
   readonly values: readonly PageValue[];
-  readonly drawn: Option.Option<PageOnPhone>;
 }
 
 const problemsSeen = Effect.fnUntraced(function* problemsSeen(
   services: LookServices,
-  { name, request }: PageToSee,
-  { drawn, run }: { readonly drawn: PageOnPhone; readonly run: LookingRun }
+  { drawn, name, request }: PageToSee & { readonly drawn: PageOnPhone },
+  run: LookingRun
 ) {
   const pictures = yield* picturesOf(services, drawn, run.eventId);
   yield* stopAtCostLimit(services);
@@ -142,18 +141,16 @@ const problemsSeen = Effect.fnUntraced(function* problemsSeen(
 
 export const lookOrRefuse = Effect.fnUntraced(function* lookOrRefuse(
   services: LookServices,
-  page: PageToSee,
+  page: PageToSee & { readonly drawn: Option.Option<PageOnPhone> },
   run: LookingRun
 ) {
   if (Option.isNone(page.drawn)) {
     return yield* notSeen;
   }
-  const problems = yield* problemsSeen(services, page, {
-    drawn: page.drawn.value,
-    run,
-  });
+  const drawn = page.drawn.value;
+  const problems = yield* problemsSeen(services, { ...page, drawn }, run);
   if (problems.length === 0) {
-    return page.drawn.value.picture;
+    return drawn.picture;
   }
   if (!(yield* hasRepairLeft(services, run))) {
     return yield* repairsEnded;
