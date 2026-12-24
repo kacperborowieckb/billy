@@ -335,7 +335,7 @@ export class PersonalAgent extends Agent<Env> {
 
   billyPages() {
     return new BillyPagesPort({
-      run: (effect) => this.runtime.runPromise(effect),
+      run: (work) => this.runtime.runPromise(work.pipe(this.withTurnServices)),
       behavior: this.behavior,
       mayOpen: () => !this.access.hasEnded(),
     });

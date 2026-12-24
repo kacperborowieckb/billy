@@ -129,6 +129,7 @@ export const recordIdsOf = ({ rowIds }: FrozenSources) => [
   ...rowIds.entries,
   ...rowIds.notes,
   ...rowIds.files,
+  ...rowIds.reminders,
 ];
 
 const stableIdOf = (

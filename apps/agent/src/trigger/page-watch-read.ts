@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 
+import { maxReadResultCharacters } from "../code-mode/script-runner.ts";
 import type { ServiceReadResult } from "../code-mode/script-runner.ts";
 import { readPageOutcome } from "../page-read/page-read-outcome.ts";
 import type {
@@ -9,7 +10,6 @@ import type {
 import type { PageReader } from "../page-read/page-reader.ts";
 import type { CheckFailureKind } from "./trigger-failure.ts";
 import type { PageWatchRead } from "./trigger-read.ts";
-import { maxTriggerReadCharacters } from "./trigger-values.ts";
 
 export type PageWatchOutcome =
   | {
@@ -28,7 +28,7 @@ const watchOutcomeOf = (page: PageReadOutcome): PageWatchOutcome => {
     return { _tag: "Unread", failureKind: "page_unread", page };
   }
   const { markdown } = page.page;
-  return markdown.length > maxTriggerReadCharacters
+  return markdown.length > maxReadResultCharacters
     ? { _tag: "Unread", failureKind: "result_too_large", page }
     : { _tag: "Read", result: { text: markdown, data: null }, page };
 };
@@ -49,7 +49,7 @@ export const pageUnreadTextOf = (page: PageReadOutcome) => {
       return "The page was empty.";
     }
     case "Read": {
-      return `The page is longer than ${maxTriggerReadCharacters} characters.`;
+      return `The page is longer than ${maxReadResultCharacters} characters.`;
     }
     default: {
       return page satisfies never;

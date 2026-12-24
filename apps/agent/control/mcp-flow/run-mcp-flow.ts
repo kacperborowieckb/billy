@@ -43,6 +43,7 @@ import {
 } from "./flow-sign-in-secrets.ts";
 import { flowEdgePublicUrl } from "./flow-sign-in.ts";
 import { setTimeZone } from "./flow-time-zone.ts";
+import { weekPageFlow } from "./flow-week-page.ts";
 import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 const flowWorkerMain = "mcp-flow/worker.ts";
@@ -86,6 +87,11 @@ const calendarChangesNameTheEvent = Effect.fnUntraced(
   }
 );
 
+const weekPageSteps = Effect.fnUntraced(function* weekPageSteps(run: FlowRun) {
+  yield* Console.log("\n== 15j. A page of the week with the calendar");
+  yield* weekPageFlow(run).pipe(expectReviews(run, "the week page", []));
+});
+
 const signInSteps = (run: FlowRun, buttonUrl: URL) =>
   signInWithTheOtherMethods(run, buttonUrl).pipe(
     expectReviews(run, "the other sign-in methods", [])
@@ -123,6 +129,7 @@ const runAllParts = Effect.fnUntraced(function* runAllParts(
   const buttonUrl = yield* notionSteps(run);
   yield* signInSteps(run, buttonUrl);
   yield* calendarChangesNameTheEvent(run, buttonUrl);
+  yield* weekPageSteps(run);
   yield* journalStep(run, [
     ...notionJournalLines,
     ...signInJournalLines,
@@ -151,6 +158,16 @@ const runPartAlone = {
     const run = yield* addFlowOwner(flowTelegramUserId);
     yield* calendarChangesNameTheEvent(run, yield* connectAndReadNotion(run));
     yield* journalStep(run, calendarJournalLines);
+  }),
+  "week-page": Effect.fnUntraced(function* weekPageAlone(
+    addFlowOwner: AddFlowOwner
+  ) {
+    const run = yield* addFlowOwner(flowTelegramUserId);
+    yield* signInWithPreRegisteredClient(
+      { ...run, buttonUrl: yield* askForConnectButton(run) },
+      calendarCatalogEntry
+    );
+    yield* weekPageSteps(run);
   }),
   gmail: Effect.fnUntraced(function* gmailAlone(addFlowOwner: AddFlowOwner) {
     const run = yield* addFlowOwner(flowTelegramUserId);

@@ -21,7 +21,7 @@ import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ChangeUndos, listReceiptCalls } from "../src/receipt/change-undos.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { Routines } from "../src/routine/routines.ts";
-import type { Schedules } from "../src/schedule/schedules.ts";
+import { Schedules } from "../src/schedule/schedules.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
@@ -225,6 +225,7 @@ const composedReaders: Readonly<Record<string, Read>> = {
           routines: yield* Routines,
           files: yield* Files,
           journal: yield* Journal,
+          schedules: yield* Schedules,
         },
         {
           sources: { notes: true },

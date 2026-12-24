@@ -32,6 +32,8 @@ export interface ScriptLimits {
   readonly resultMaxBytes: number;
 }
 
+export const maxReadResultCharacters = 500_000;
+
 export interface ServiceReadResult {
   readonly text: string;
   readonly data: unknown;
@@ -105,6 +107,7 @@ export default class ScriptEntrypoint extends WorkerEntrypoint {
       notes: (filter) => sourceSnapshot.notes(filter),
       fileExtracts: (filter) => sourceSnapshot.fileExtracts(filter),
       journal: (filter) => sourceSnapshot.journal(filter),
+      reminders: (filter) => sourceSnapshot.reminders(filter),
     });
     return await run(api);
   }

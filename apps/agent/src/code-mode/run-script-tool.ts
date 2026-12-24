@@ -158,6 +158,7 @@ const runTraceOf = (
             from: sources.journal.from ?? null,
             to: sources.journal.to ?? null,
           },
+    reminders: sources.reminders ?? false,
   },
   rowIds: frozen.rowIds,
   rowCount: frozen.rowCount,
@@ -243,6 +244,7 @@ const recordIdsOf = ({ rowIds }: FrozenSources) => [
   ...rowIds.entries,
   ...rowIds.notes,
   ...rowIds.files,
+  ...rowIds.reminders,
 ];
 
 const runFrozen = Effect.fnUntraced(function* runFrozen(

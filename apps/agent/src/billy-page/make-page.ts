@@ -4,18 +4,26 @@ import { Array as Arr, Effect, Result } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
+import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { browserRunCostUsdOf } from "../page-read/page-read-outcome.ts";
 import type { BillyPages, PageContent, PageValue } from "./billy-pages.ts";
+import { frozenPageSourcesOf } from "./making-service-reads.ts";
 import { pageDrawingOf } from "./page-drawing-of.ts";
 import type { DrawnPage, PagePictures } from "./page-pictures.ts";
+import type { DeclaredSource } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
 
+export interface DeclaredPage extends Omit<PageContent, "sources"> {
+  readonly sources: readonly DeclaredSource[];
+}
+
 export interface MakePageServices {
+  readonly mcp: McpToolServices;
   readonly pages: BillyPages["Service"];
   readonly pictures: PagePictures["Service"];
   readonly sources: PageSourceServices;
@@ -49,7 +57,7 @@ export const typedNumbersMessageOf = (numbers: readonly string[]) =>
 const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
   layout,
   sources,
-}: PageContent) {
+}: DeclaredPage) {
   const numbers = yield* typedNumbersOf(layout, sources);
   if (numbers.length > 0) {
     return yield* notStored(typedNumbersMessageOf(numbers));
@@ -57,13 +65,13 @@ const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
 });
 
 const refuseManyScripts = (
-  { sources }: PageContent,
+  { sources }: DeclaredPage,
   { maxScriptRunsPerTurn }: MakePageServices["behavior"]
 ) =>
-  sources.filter(({ kind }) => kind === "script").length > maxScriptRunsPerTurn
+  sources.filter((source) => "script" in source).length > maxScriptRunsPerTurn
     ? Effect.fail(
         notStored(
-          `A page has at most ${maxScriptRunsPerTurn} Script sources. Return more values from one Script.`
+          `A page has at most ${maxScriptRunsPerTurn} sources with a Script. Return more values from one Script.`
         )
       )
     : Effect.void;
@@ -180,11 +188,19 @@ const drawnPicture = Effect.fnUntraced(function* drawnPicture(
 
 export const makePage = Effect.fnUntraced(function* makePage(
   services: MakePageServices,
-  content: PageContent,
+  declared: DeclaredPage,
   turn: MakingTurn
 ) {
-  yield* refuseTypedNumbers(content);
-  yield* refuseManyScripts(content, services.behavior);
+  yield* refuseTypedNumbers(declared);
+  yield* refuseManyScripts(declared, services.behavior);
+  const content: PageContent = {
+    ...declared,
+    sources: yield* frozenPageSourcesOf(
+      services,
+      declared.sources,
+      turn.eventId
+    ),
+  };
   const values = yield* firstValuesOf(services, content, turn);
   const picture = yield* drawnPicture(services, { content, values }, turn);
   const taint = taintOfParts([turn, ...values]);

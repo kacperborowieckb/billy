@@ -1,9 +1,9 @@
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ScriptRunServices } from "../personal-agent/run-script-tool-of.ts";
-import type { PageSourceServices } from "./read-page-source.ts";
+import type { RecordSourceServices } from "./read-page-source.ts";
 
 interface PageSourceParts extends Pick<
-  PageSourceServices,
+  RecordSourceServices,
   "ownerTimeZone" | "stores"
 > {
   readonly scriptRuns: Pick<
@@ -18,7 +18,7 @@ export const pageSourceServicesOf = ({
   ownerTimeZone,
   scriptRuns,
   behavior,
-}: PageSourceParts): PageSourceServices => ({
+}: PageSourceParts): RecordSourceServices => ({
   stores,
   ownerTimeZone,
   runner: scriptRuns.runner,

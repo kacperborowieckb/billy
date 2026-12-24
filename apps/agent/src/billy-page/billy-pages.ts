@@ -13,15 +13,15 @@ import {
   billyPageVersions,
 } from "./billy-page-schema.ts";
 import { firstPageVersion, pagePictureMediaType } from "./billy-page-values.ts";
-import { decodeDeclaredSources, encodeDeclaredSources } from "./page-source.ts";
-import type { DeclaredSource } from "./page-source.ts";
+import { decodeFrozenSources, encodeFrozenSources } from "./page-source.ts";
+import type { FrozenSource } from "./page-source.ts";
 import type { ReadSource } from "./read-page-source.ts";
 
 export interface PageContent {
   readonly name: string;
   readonly locale: string;
   readonly layout: string;
-  readonly sources: readonly DeclaredSource[];
+  readonly sources: readonly FrozenSource[];
 }
 
 export interface StoredPage extends PageContent, RunTaint {
@@ -76,7 +76,7 @@ const pageOf = ({
   name: made.name,
   locale: made.locale,
   layout: made.layout,
-  sources: decodeDeclaredSources(made.sources),
+  sources: decodeFrozenSources(made.sources),
   trustLevel: made.trustLevel,
   readUntrustedFileText: made.readUntrustedFileText,
   createdAt: page.createdAt,
@@ -178,7 +178,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
             name,
             locale,
             layout,
-            sources: encodeDeclaredSources(sources),
+            sources: encodeFrozenSources(sources),
             trustLevel,
             readUntrustedFileText,
             sourceEventId,

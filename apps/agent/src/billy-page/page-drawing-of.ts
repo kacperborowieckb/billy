@@ -3,12 +3,12 @@ import type { PageSource } from "@repo/contracts/billy-page";
 import { DateTime, Option } from "effect";
 
 import type { PageContent, PageValue } from "./billy-pages.ts";
-import type { DeclaredSource } from "./page-source.ts";
+import type { FrozenSource } from "./page-source.ts";
 
 export const noValueKeptProblem = "I have no last value for this.";
 
 export const shownValueOf = (
-  { label }: Pick<DeclaredSource, "label">,
+  { label }: Pick<FrozenSource, "label">,
   value: Pick<PageValue, "data" | "readAt"> | undefined
 ): PageSource =>
   value === undefined

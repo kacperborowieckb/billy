@@ -4,16 +4,16 @@ import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { billyPagesTool } from "../billy-page/billy-pages-tool.ts";
 import type { BillyPagesToolServices } from "../billy-page/billy-pages-tool.ts";
 import { pageSourceServicesOf } from "../billy-page/page-source-services.ts";
-import { ownerTimeZoneOf, recordingOf } from "./run-services.ts";
+import { mcpServicesOf, ownerTimeZoneOf, recordingOf } from "./run-services.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
-const billyPagesServicesOf = ({
-  services,
-}: ToolRun): BillyPagesToolServices => {
+const billyPagesServicesOf = (run: ToolRun): BillyPagesToolServices => {
+  const { services } = run;
   const { billyPages, behavior, files, scriptRuns } = services;
   return {
     ...recordingOf({ services }),
     pages: billyPages,
+    mcp: mcpServicesOf(run),
     pictures: services.pagePictures,
     sources: pageSourceServicesOf({
       stores: services,

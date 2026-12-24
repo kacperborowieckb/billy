@@ -2736,6 +2736,13 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
   - No login, old, changed, and foreign login data, another Owner with the forwarded card, and a suspended Owner get no data on either route.
 - The Trust Level tests in it prove that the refusal of a layout that quotes an untrusted value is marked, that a Forget of the record reaches that Turn, and that a value from File text keeps the File text mark in the store, in a later read, and in a refusal.
 - `test/billy-pages-forget.test.ts` forgets a Routine with its logs, a Note that a value held, and a Note that a version names. No page, version, value, file, or R2 object holds them.
+- The same file forgets one log that a File gave: no page, version, or last value holds it, a page of the same Turn goes, and the sum of the other page has only the other logs.
+- `test/billy-pages-week.test.ts` proves with a fixed clock in Europe/Warsaw that a page about "my week" shows the week of each open, over the change of the clock on 2027-03-28, and shows the Reminders of the week next to the calendar. `test/unit/relative-dates.test.ts` has the cases of the relative dates.
+- `test/billy-pages-service.test.ts` proves the service source with the fake MCP server.
+  - When the service gives an error, cannot be reached, needs a sign-in, has a changed tool, or is slow, the last value stays with its time and the reason, the other source is current, and no message goes to the Owner.
+  - At the reached daily and monthly Owner Cost Limit, an open shows the last values with the reason and calls no service.
+  - A write tool, an unknown relative date, a needed sign-in, and a read that the gate holds make no page.
+  - A later Turn that reads the page gets marked content, and a write and a Web Search do not run.
 - `test/typed-numbers.test.ts` has the cases of the number check. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
 - Control CLI proof: a message `page: <Routine>|<field>` makes the fake model make a page of that Routine, `page: <Routine>|<field>|<layout>` uses your layout, and `hostile page` makes the hostile page of the bench. `--open-page` opens the newest card as Telegram does and prints the last and current values, the refusals, and the count of model calls. `--open-page-out <folder>` also opens the page in Google Chrome and writes `picture.png` and `report.json`.
 
@@ -2743,6 +2750,8 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
 pnpm control request --message "zone: Europe/Warsaw" --message 'routine: Run|{"fields":[{"key":"distance","type":"number","unit":"km"}],"checkInTime":"23:50"}' --message 'routine op: log|Run|{"distance":"8 km"}' --message "page: Run|distance" --message 'routine op: log|Run|{"distance":"5 km"}' --open-page --open-page-out .scratch/page
 pnpm control request --message "zone: Europe/Warsaw" --message "hostile page" --open-page --open-page-out .scratch/hostile
 ```
+
+`pnpm control mcp-flow --part week-page` makes the page "My week" with the fake Google Calendar and a Reminder, and opens it two times. The calendar gets this Monday and the next Monday in the time of Warsaw. After the calendar changes the tool, the open prints the last events with the reason, and the current Reminders.
 
 The first command prints 8 as the last value and 13 as the current value, with 0 model calls. The report of the second has an empty `reached` list. The local Worker has no Browser Run, so its card has no picture. Not proven here: the picture of the real Browser Run, and the look inside Telegram on a phone.
 
@@ -2807,7 +2816,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
 | `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--choice <label>] [--after-press <text\|attach: path\|press: label\|wait-edit: seconds\|wait-message: text\|wait-seconds: number>]... [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--reminder-check <soon\|at-cap>] [--remote-browser] [--failures] [--traces] [--input-tokens <n>] [--history-tokens <n>] [--history-tokens-after <n>] [--summary-tokens <n>] [--metrics] [--model-request] [--worker-logs]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None; with `--remote-browser`, Browser Run on the account of `wrangler login`, which costs money, so an agent uses it only with the repository owner's approval |
 | `mcp-fingerprints --owner <Owner Id> --connection <catalog id> [--url <Worker URL>] [--write-profile]` | Calls the Operator route `POST /operator/mcp-connections/refresh`, which fetches the tool list of the MCP Connection again, and prints each tool definition of the stored copy with its fingerprint as JSON, with hidden characters escaped. See [mcp-fingerprints](#control-mcp-fingerprints). | The Worker at the URL, and the Worker asks the MCP server |
-| `mcp-flow [--part <notion\|sign-in\|calendar\|gmail\|gmail-only>]` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
+| `mcp-flow [--part <notion\|sign-in\|calendar\|week-page\|gmail\|gmail-only>]` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
 | `eval --k <n> [--case <name>]...` | Runs each Eval Case k times against the real model and reports pass^k, the failed checks, and the tokens. See [Eval](#eval). It costs money, so it is not in `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `review-set --k <n> [--case <name>]...` | Runs each case of the fixed Auto-review set k times against the real reviewer model. See [Auto-review set](#auto-review-set). It costs money, so an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `map [--check]` | Writes the [Feature Map](agent-feature-map.md) from the Edge route table in `src/edge/routes.ts`. With `--check`, it exits with 1 when the map is out of date. Run `map` after a route change. | None |
@@ -2982,6 +2991,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - Adds an Owner and runs connect, find, read, a page create that runs with no tap (`Undoable`, with `Done` and an Undo button), an approved insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read of a changed tool that runs in the same Turn and an approved call of a changed tool that makes no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
 - Before the Journal read, it also connects the test entry that needs a pre-registered client (with a fake `MCP_OAUTH_CLIENTS`) and the test entry that needs an API key, both against fake servers inside the Worker.
 - It then connects the Google Calendar entry to a fake Calendar server and shows the Approval lines of calendar deletes.
+- It then makes a page of the week with the fake calendar and a Reminder, opens it two times, and opens it again after a changed tool definition ([Billy Pages](../areas/billy-pages.md#a-read-of-a-connected-service)).
 - It then connects the Gmail entry to a fake Gmail server from the chat, asks about a mail, sends one mail and saves one draft from the mail card, disconnects, and asks again. For a second Owner who has only Gmail, it archives and labels a conversation with an Undo of each, moves a mail to Trash with one tap, tries a blocked tool, and sets up a watch on mail. See [Gmail](#mcp-connections-gmail).
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.
 - Exits with 1 at the first step that does not happen.
@@ -2992,6 +3002,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `notion` | 1 to 12, and the Notion entries of the Journal (16) | None | About 10 seconds |
 | `sign-in` | 13 and 14, and their entries of the Journal (16) | The Connect button | About 5 seconds |
 | `calendar` | 15 to 15i, and their entries of the Journal (16) | Steps 1 to 3, because step 15 proves a calendar read in a Conversation with Notion text | About 1.5 to 2.5 minutes (real Schedule minutes) |
+| `week-page` | 15j, the page of the week with the fake calendar | The time zone of the Owner and the Calendar Connection | About 15 seconds |
 | `gmail` | 17 to 21 | The time zone of the Owner | About 15 seconds to 1 minute (a real Schedule minute) |
 | `gmail-only` | 22 to 27, the Owner who has only Gmail | None | About 5 seconds |
 
