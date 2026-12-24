@@ -15,6 +15,7 @@ import {
   fakeMcpServer,
   fakeModel,
   fakeTelegram,
+  resetFakes,
   scriptModel,
 } from "./fakes.ts";
 import {
@@ -25,7 +26,6 @@ import {
   pressApprove,
   say,
 } from "./mcp-approval-flow.ts";
-import { startMorning } from "./nights-and-briefs.ts";
 import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 import { triggerRowOf } from "./trigger-flow.ts";
@@ -171,7 +171,7 @@ const control = async (userId: number, input: Record<string, unknown>) => {
 const sentTexts = () => fakeTelegram.sent.map(({ body }) => body.text ?? "");
 
 describe("A watch over a connected service", () => {
-  beforeEach(startMorning);
+  beforeEach(resetFakes);
   useFakeClock();
 
   it(
@@ -550,7 +550,7 @@ const watching = async (userId: number) => {
 };
 
 describe("A watch over a service that fails", () => {
-  beforeEach(startMorning);
+  beforeEach(resetFakes);
   useFakeClock();
 
   it(
@@ -701,7 +701,7 @@ describe("A watch over a service that fails", () => {
 });
 
 describe("A watch while the own work of Billy is paused", () => {
-  beforeEach(startMorning);
+  beforeEach(resetFakes);
   useFakeClock();
 
   it(
