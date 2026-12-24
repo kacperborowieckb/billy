@@ -91,31 +91,32 @@ const sayNoPageIsOpen = Effect.fnUntraced(function* sayNoPageIsOpen(
   }
 });
 
+const sendNewScreen = Effect.fnUntraced(function* sendNewScreen(
+  eventId: string,
+  jobId: string,
+  conversationId: string
+) {
+  const screen = yield* keepScreenOfJob(eventId, jobId);
+  yield* Option.match(screen, {
+    onNone: () => sayNoPageIsOpen(conversationId, jobId),
+    onSome: (file) => sendScreen(conversationId, file),
+  });
+});
+
 export const sendScreenOfTurn = Effect.fnUntraced(function* sendScreenOfTurn(
   event: InboxEvent,
   replyTo: InboxEvent,
   delivery: "Confirmed" | "Failed" | "Unconfirmed"
 ) {
-  if (delivery !== "Confirmed") {
-    return;
-  }
   const files = yield* Files;
   const asked = yield* files.ofSourceEvent(screenSourceOfTurn(event.eventId));
-  const destination =
-    asked === undefined ? undefined : yield* destinationOf(replyTo);
-  const jobId = asked?.jobId;
-  if (
-    asked === undefined ||
-    typeof jobId !== "string" ||
-    destination === undefined
-  ) {
+  if (asked === undefined) {
     return;
   }
-  const { conversationId } = destination;
-  const screen = yield* keepScreenOfJob(event.eventId, jobId);
-  yield* Option.match(screen, {
-    onNone: () => sayNoPageIsOpen(conversationId, jobId),
-    onSome: (file) => sendScreen(conversationId, file),
-  });
+  const { jobId } = asked;
+  const destination = yield* destinationOf(replyTo);
+  if (delivery === "Confirmed" && jobId !== null && destination !== undefined) {
+    yield* sendNewScreen(event.eventId, jobId, destination.conversationId);
+  }
   yield* files.deleteJobPicture(asked.fileId);
 });

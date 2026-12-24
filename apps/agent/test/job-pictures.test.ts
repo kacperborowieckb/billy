@@ -552,6 +552,32 @@ describe("The current screen", { timeout: 60_000 }, () => {
     await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
   });
 
+  it("leaves no stored picture when the reply was not sent", async () => {
+    const ownerId = await addOwner(9833);
+    const click = fakeOwnerBrowser.holdNext("Click");
+    await startJob(9833, heldFilterJob);
+    await isHeldAt(click);
+    fakeTelegram.answerWith("refuse");
+    await says(9833, "Show me what you see now", [
+      { callTool: showCurrentScreenToolName, input: {} },
+      { say: "Here is my screen." },
+    ]);
+    await waitFor(async () =>
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT event_id FROM journal_entries WHERE kind = 'ReplyFailed'"
+        )
+      ).not.toEqual([])
+    );
+
+    await waitFor(async () => expect(await objectsOf(ownerId)).toEqual([]));
+    expect(captions()).toEqual([]);
+    fakeTelegram.answerWith("confirm");
+    click.release();
+    await waitFor(() => expect(sentTexts()).toContain("One flat fits."));
+  });
+
   it("is no earlier picture when the page closed before the reply was sent", async () => {
     const ownerId = await addOwner(9832);
     const click = fakeOwnerBrowser.holdNext("Click");
