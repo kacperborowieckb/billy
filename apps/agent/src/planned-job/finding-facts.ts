@@ -1,6 +1,7 @@
 import { DateTime, Option } from "effect";
 
 import { urlsInText } from "../approval/found-urls.ts";
+import { keyCoveredByTrustOf } from "../work-log/work-log-entry.ts";
 import type { WorkLogEntry } from "../work-log/work-log-entry.ts";
 
 const datePattern = /\b\d{4}-\d{2}-\d{2}\b/gu;
@@ -39,20 +40,19 @@ const withoutUrls = (text: string, urls: readonly string[]) => {
   return rest;
 };
 
-export const findingFactsOf = ({
-  text,
-  findingKey,
-  trust,
-}: Pick<WorkLogEntry, "findingKey" | "text" | "trust">) => {
-  const found = text ?? "";
+export const findingFactsOf = (
+  entry: Pick<WorkLogEntry, "findingKey" | "isCorrected" | "text" | "trust">
+) => {
+  const found = entry.text ?? "";
+  const key = keyCoveredByTrustOf(entry);
   const urls = urlsInText(found);
   const plainText = withoutUrls(found, urls);
   return {
     hosts: unique(urls.flatMap(hostOf)),
     dates: datesIn(plainText),
     numbers: numbersIn(plainText),
-    ...(trust.trustLevel === "owner"
-      ? { text: found, ...(findingKey === null ? {} : { key: findingKey }) }
+    ...(entry.trust.trustLevel === "owner"
+      ? { text: found, ...(key === null ? {} : { key }) }
       : {}),
   };
 };

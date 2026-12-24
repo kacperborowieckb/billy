@@ -4,7 +4,7 @@ import type { JobTrust } from "../background-job/job-trust.ts";
 import { markUntrustedFileText } from "../file/file-text.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { localTimeOf } from "../time/local-time.ts";
-import { trustOfEntries } from "./work-log-entry.ts";
+import { keyCoveredByTrustOf, trustOfEntries } from "./work-log-entry.ts";
 import type { WorkLogEntry } from "./work-log-entry.ts";
 import { runOutcomeText } from "./work-log-values.ts";
 
@@ -40,6 +40,7 @@ const lineOf = (
   entry: WorkLogEntry,
   { timeZone, namesSubject }: Pick<PageShape, "timeZone" | "namesSubject">
 ) => {
+  const findingKey = keyCoveredByTrustOf(entry);
   const facts = [
     timeText(entry.recordedAt, timeZone),
     ...(namesSubject ? [`${entry.subject.kind} ${entry.subject.id}`] : []),
@@ -48,9 +49,7 @@ const lineOf = (
     ...(entry.isNew === null ? [] : [newnessText(entry.isNew)]),
     ...(entry.costUsd === null ? [] : [costText(entry.costUsd)]),
     ...(entry.isCorrected ? ["corrected by the Owner"] : []),
-    ...(entry.findingKey === null || entry.isCorrected
-      ? []
-      : [`key ${JSON.stringify(entry.findingKey)}`]),
+    ...(findingKey === null ? [] : [`key ${JSON.stringify(findingKey)}`]),
     `id ${entry.entryId}`,
   ].join(", ");
   return entry.text === null ? `- ${facts}` : `- ${facts}: ${entry.text}`;

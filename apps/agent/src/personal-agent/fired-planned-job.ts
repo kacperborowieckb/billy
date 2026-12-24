@@ -25,7 +25,10 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { goalSubjectOf } from "../wake-reason/wake-reason-values.ts";
 import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { WakeReasons } from "../wake-reason/wake-reasons.ts";
-import { trustOfEntries } from "../work-log/work-log-entry.ts";
+import {
+  keyCoveredByTrustOf,
+  trustOfEntries,
+} from "../work-log/work-log-entry.ts";
 import type { WorkLogEntry } from "../work-log/work-log-entry.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { deliverMessageAfterLook, settleLook } from "./fired-quiet-look.ts";
@@ -56,7 +59,9 @@ type FireEnd =
       readonly reason?: WakeReason;
     };
 
-const markedTextOf = ({ text, findingKey, trust }: WorkLogEntry) => {
+const markedTextOf = (entry: WorkLogEntry) => {
+  const { text, trust } = entry;
+  const findingKey = keyCoveredByTrustOf(entry);
   const found = [
     ...(findingKey === null ? [] : [`key ${JSON.stringify(findingKey)}`]),
     ...(text === null ? [] : [text]),

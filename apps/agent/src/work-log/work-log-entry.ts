@@ -50,6 +50,12 @@ export const workLogEntryOf = (row: WorkLogRow): WorkLogEntry => ({
   isCorrected: row.correctedAt !== null,
 });
 
+export const keyCoveredByTrustOf = ({
+  findingKey,
+  isCorrected,
+}: Pick<WorkLogEntry, "findingKey" | "isCorrected">) =>
+  isCorrected ? null : findingKey;
+
 export const trustOfOwnerWords: JobTrust = {
   trustLevel: "owner",
   sourceConnections: [],

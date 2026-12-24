@@ -29,7 +29,7 @@ The current rules are in [Goals](../areas/goals.md#planned-jobs).
 ### 3. The planning input holds no untrusted text
 
 - It holds the goal, the notes of the plan, and the lines of the Work Log that hold only text of code or of trusted runs.
-- A Finding gives its id, its time, if it is new, its hosts, its dates, and its numbers. Its text and its Finding key are in the input only when the Finding has the Trust Level `owner`.
+- A Finding gives its id, its time, if it is new, its hosts, its dates, and its numbers. Its text and its Finding key are in the input only when the Finding has the Trust Level `owner`, and the key only when the Owner did not correct the text.
 - The answer names a Finding by its id. Code checks the id against the input and attaches the entry to the job as data, with its trust facts and its Untrusted Content marker.
 - Code drops the whole answer when it names an unknown Finding, a past time, or a kind that the goal cannot get.
 
@@ -79,4 +79,5 @@ The current rules are in [Goals](../areas/goals.md#planned-jobs).
 - When the Durable Object stops between the end of a job and its planning call, that call is lost. The next Quiet Look plans.
 - The words of a task that the planning call did not mark as private are not hidden from a web query of the job. A Part Brief shows a detail that only the task holds on a card.
 - A goal that the Night Review started before this record is known as such only while its Journal Entry and its Schedule row exist. Its Brief most often came before.
+- When the Durable Object stops in a Pause of own work at the exact due time, a Planned Job can stay open with no Schedule. The Owner then stops or changes it, or a change of the goal closes it.
 - No real model planned a job in the proof. Only the scripted model proves the rules.

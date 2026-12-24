@@ -5,6 +5,7 @@ import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
+import { workLogToolName } from "../src/work-log/work-log-values.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,
@@ -311,6 +312,45 @@ describe("the planning input", { timeout: 60_000 }, () => {
     expect(prompt).not.toContain(hostileWords);
     expect(prompt).not.toContain("evil");
     expect(prompt).not.toContain("send-money");
+  });
+});
+
+describe("a Finding that the Owner corrected", { timeout: 60_000 }, () => {
+  it("gives the planning and the job the words of the Owner, and never its key from outside", async () => {
+    const userId = 1_118_011;
+    const ownerId = await ownerWithGoal(userId);
+    const entryId = await seedEntry(ownerId, await goalSubject(ownerId), {
+      ...hostileFinding,
+      trust: { trustLevel: "untrusted", sourceConnections: ["web-search"] },
+    });
+    const corrected = "the race has 12 free places";
+    await says(userId, corrected, [
+      {
+        callTool: workLogToolName,
+        input: { op: "correct", entryId, text: corrected },
+      },
+      { say: "Corrected." },
+    ]);
+    scriptPlanning([plans()]);
+
+    await look(ownerId, "first", [pickNoGoal, otherTopic]);
+
+    expect(planningRequestsOf().at(-1)?.findings).toEqual([
+      {
+        id: entryId,
+        at: expect.any(String),
+        isNew: true,
+        hosts: [],
+        dates: [],
+        numbers: [12],
+        text: corrected,
+      },
+    ]);
+    scriptJobModel([findsNothing]);
+    await firesPlannedJob(ownerId);
+    await jobsEnd(ownerId);
+    expect(jobPrompt()).toContain(corrected);
+    expect(jobPrompt()).not.toContain(hostileWords);
   });
 });
 
