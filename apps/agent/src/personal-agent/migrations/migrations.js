@@ -147,7 +147,9 @@ import m0145 from "./20261223220620_job_parts/migration.sql";
 import m0146 from "./20261223234028_goal_jobs_use_the_job/migration.sql";
 import m0147 from "./20261224061733_planned_jobs/migration.sql";
 import m0148 from "./20261224081432_approval_record_ids/migration.sql";
-import m0149 from "./20261224110808_changes_without_undo/migration.sql";
+import m0149 from "./20261224105521_job_pictures/migration.sql";
+import m0150 from "./20261224115427_pictures_of_earlier_jobs/migration.sql";
+import m0151 from "./20261224130637_changes_without_undo/migration.sql";
 
 export default {
   migrations: {
@@ -300,6 +302,8 @@ export default {
     "20261223234028_goal_jobs_use_the_job": m0146,
     "20261224061733_planned_jobs": m0147,
     "20261224081432_approval_record_ids": m0148,
-    "20261224110808_changes_without_undo": m0149,
+    "20261224105521_job_pictures": m0149,
+    "20261224115427_pictures_of_earlier_jobs": m0150,
+    "20261224130637_changes_without_undo": m0151,
   },
 };

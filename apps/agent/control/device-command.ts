@@ -218,6 +218,18 @@ const deviceChat = Command.make(
       ),
       Flag.atLeast(0)
     ),
+    press: Flag.String("press").pipe(
+      Flag.withDescription(
+        "After the texts, press the newest button with this label under a text of Billy, for example 'Show me', and print the notice."
+      ),
+      Flag.optional
+    ),
+    waitPictures: Flag.Int("wait-pictures").pipe(
+      Flag.withDescription(
+        "Before the transcript is printed, wait until its newest page has this number of files of Billy, for example the pictures of a Background Job."
+      ),
+      Flag.withDefault(0)
+    ),
   },
   ({
     message,
@@ -230,6 +242,8 @@ const deviceChat = Command.make(
     always,
     grants,
     afterRevoke,
+    press,
+    waitPictures,
     url,
     owner,
   }) =>
@@ -251,6 +265,8 @@ const deviceChat = Command.make(
         always,
         grants,
         afterRevoke,
+        press: Option.getOrUndefined(press),
+        waitPictures,
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,

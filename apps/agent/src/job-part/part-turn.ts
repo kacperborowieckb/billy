@@ -23,7 +23,6 @@ import { recordJobTurnTrace } from "../background-job/job-turn-trace.ts";
 import type { TracedJobTurn } from "../background-job/job-turn-trace.ts";
 import { isForgotten } from "../background-job/job-turn.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { Files } from "../file/files.ts";
 import { inProcessToolHost } from "../model-gateway/in-process-tool-host.ts";
 import { toolHostTargetOf } from "../model-gateway/tool-host-rpc.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
@@ -82,20 +81,7 @@ const wakeJobAfterPart = (jobId: string) =>
     )
   );
 
-const picturesOfPart = (partRun: PartRun) =>
-  Files.pipe(
-    Effect.flatMap((files) => files.picturesOfJob(partRun.jobId)),
-    Effect.map((pictures) =>
-      pictures.filter(({ sourceEventId }) =>
-        sourceEventId.startsWith(`${partEventIdOf(partRun)}:`)
-      )
-    )
-  );
-
-const resultOfRun = Effect.fnUntraced(function* resultOfRun(
-  { behavior, partRun, trust }: OpenPartTurn,
-  run: JobTurnRun
-) {
+const resultOfRun = ({ behavior, trust }: OpenPartTurn, run: JobTurnRun) => {
   const ended =
     run._tag === "Replied"
       ? run.reply.endedWith.find(({ name }) => name === finishPartToolName)
@@ -111,9 +97,8 @@ const resultOfRun = Effect.fnUntraced(function* resultOfRun(
     text: result,
     links: [...new Set(links)].filter(trust.isFoundUrl),
     sources: trust.sourceConnections(),
-    screenshots: (yield* picturesOfPart(partRun)).map(({ name }) => name),
   } satisfies PartResult;
-});
+};
 
 const committedPart = Effect.fnUntraced(function* committedPart(
   turn: OpenPartTurn,
@@ -126,7 +111,7 @@ const committedPart = Effect.fnUntraced(function* committedPart(
     yield* progress.forgetSettled([eventId]);
     return { _tag: "Ended" } satisfies JobTurnEnd;
   }
-  const result = yield* resultOfRun(turn, run);
+  const result = resultOfRun(turn, run);
   if (result === undefined) {
     return (yield* hold.isHeld)
       ? ({ _tag: "OwnWorkPaused" } satisfies JobTurnEnd)
@@ -172,7 +157,10 @@ const trustSourceOf = (brief: string, input: ModelMessage) =>
 const runOfPart = Effect.fnUntraced(function* runOfPart(
   partRun: PartRun,
   { job, part }: { readonly job: BackgroundJob; readonly part: JobPart },
-  behavior: BehaviorConfig
+  {
+    behavior,
+    onMessageWaits,
+  }: Pick<JobTurnStart, "behavior" | "onMessageWaits">
 ) {
   const { jobId } = partRun;
   const { brief } = part;
@@ -189,7 +177,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
   const trustSource = trustSourceOf(brief, input);
   const trust = turnTrustGiven(trustSource, earlierSteps);
   const context = yield* Effect.context<
-    BackgroundJobs | Files | Redactor | TurnProgress | TurnTraces
+    BackgroundJobs | Redactor | TurnProgress | TurnTraces
   >();
   const isRunning = isPartRunning(partRun).pipe(
     Effect.orDie,
@@ -211,6 +199,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
         trustLevel: () => trust.current(),
         ownerWords: brief,
         isJobRunning: isRunning,
+        onMessageWaits,
       },
     },
   });
@@ -302,7 +291,10 @@ export const openPartTurn = Effect.fnUntraced(function* openPartTurn(
   if (yield* pausedAtJobLimit(running.value.job, behavior, onMessageWaits)) {
     return { _tag: "JobLimitReached" } satisfies JobTurnOpening;
   }
-  return yield* runOfPart(partRun, running.value, behavior);
+  return yield* runOfPart(partRun, running.value, {
+    behavior,
+    onMessageWaits,
+  });
 });
 
 export const failPart = Effect.fnUntraced(function* failPart(partRun: PartRun) {

@@ -41,6 +41,8 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   ask_for_grant: [row("AlwaysAsk", { connection: "a", tool: "b", bounds: {} })],
   start_background_job: [row("Read")],
   list_background_jobs: [row("Read")],
+  show_current_screen: [row("Read")],
+  send_pictures: [row("Read")],
   message_background_job: [row("Read")],
   stop_background_job: [row("Lasting")],
   read_file_pages: [row("Read")],

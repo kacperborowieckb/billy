@@ -9,6 +9,12 @@ const confirmedMessageIdOf = (exit: Exit.Exit<Delivery>) =>
     ? exit.value.channelMessageId
     : undefined;
 
+const conversationOf = ({
+  conversationId,
+}: {
+  readonly conversationId: string;
+}) => conversationId;
+
 export const newestMessageChannel = Layer.effect(
   Channel,
   Effect.gen(function* newestMessageChannelEffect() {
@@ -16,11 +22,9 @@ export const newestMessageChannel = Layer.effect(
     const ownerConversation = yield* OwnerChannelConversation;
 
     const recordingNewest =
-      <
-        Message extends { readonly conversationId: string },
-        Sent extends Delivery,
-      >(
-        send: (message: Message) => Effect.Effect<Sent>
+      <Message, Sent extends Delivery>(
+        send: (message: Message) => Effect.Effect<Sent>,
+        conversationIdOf: (message: Message) => string
       ) =>
       (message: Message) =>
         send(message).pipe(
@@ -28,7 +32,7 @@ export const newestMessageChannel = Layer.effect(
             ownerConversation
               .recordSent(
                 channel.name,
-                message.conversationId,
+                conversationIdOf(message),
                 confirmedMessageIdOf(exit)
               )
               .pipe(
@@ -40,7 +44,7 @@ export const newestMessageChannel = Layer.effect(
                     Effect.andThen(
                       ownerConversation.recordSent(
                         channel.name,
-                        message.conversationId,
+                        conversationIdOf(message),
                         undefined
                       )
                     ),
@@ -58,11 +62,21 @@ export const newestMessageChannel = Layer.effect(
 
     return {
       ...channel,
-      send: recordingNewest(channel.send),
-      sendWithApprovals: recordingNewest(channel.sendWithApprovals),
-      sendDocument: recordingNewest(channel.sendDocument),
-      sendPicture: recordingNewest(channel.sendPicture),
-      sendOwnerProofLink: recordingNewest(channel.sendOwnerProofLink),
+      send: recordingNewest(channel.send, conversationOf),
+      sendWithApprovals: recordingNewest(
+        channel.sendWithApprovals,
+        conversationOf
+      ),
+      sendDocument: recordingNewest(channel.sendDocument, conversationOf),
+      sendPicture: recordingNewest(channel.sendPicture, conversationOf),
+      sendAlbum: recordingNewest(
+        channel.sendAlbum,
+        ([{ conversationId }]) => conversationId
+      ),
+      sendOwnerProofLink: recordingNewest(
+        channel.sendOwnerProofLink,
+        conversationOf
+      ),
     };
   })
 );

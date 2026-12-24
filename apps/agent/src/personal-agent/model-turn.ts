@@ -5,7 +5,9 @@ import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
+import { sendScreenOfTurn } from "../background-job/current-screen.ts";
 import { jobTrustOf } from "../background-job/job-trust.ts";
+import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
@@ -372,6 +374,9 @@ export const runModelTurn = <Failure, Requirements>({
     });
     yield* sendConnectButtons(event, replyTo, delivery._tag);
     yield* sendPairingButtons(event, replyTo, delivery._tag);
+    yield* sendScreenOfTurn(event, replyTo, delivery._tag).pipe(
+      inTranscriptTurn(event.eventId)
+    );
     if (delivery._tag === "Failed") {
       yield* finished(steps, unanswered);
       if (kind.tracesSendFailure === true) {

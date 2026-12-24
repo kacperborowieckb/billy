@@ -305,6 +305,26 @@ const channelContract: ChannelContract = {
       }),
     ]);
   },
+  sendAlbum: async (subject) => {
+    const captions = ["The kitchen", "The garden"] as const;
+    const pictureOf = (caption: string, index: number) => ({
+      conversationId: subject.conversationId,
+      fileId: `picture-${index}`,
+      name: "Screenshot of flats.test",
+      caption,
+      mediaType: "image/jpeg",
+      bytes: Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
+    });
+
+    const delivery = await subject.use((channel) =>
+      channel.sendAlbum([pictureOf(captions[0], 1), pictureOf(captions[1], 2)])
+    );
+
+    expect(await subject.ownerSees.pictureCaptions()).toEqual(captions);
+    const shown = itemsOfTag(await subject.transcriptItems(), "BillyDocument");
+    expect(shown.map(({ caption }) => caption)).toEqual(captions);
+    expect(shown.at(-1)?.channelMessageId).toBe(confirmedIdOf(delivery));
+  },
   sendOwnerProofLink: async (subject) => {
     const delivery = await subject.use((channel) =>
       channel.sendOwnerProofLink({

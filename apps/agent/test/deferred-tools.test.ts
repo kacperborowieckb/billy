@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
+import { showCurrentScreenToolName } from "../src/background-job/show-current-screen-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { withDeferredTools } from "../src/deferred-tools/deferred-tools.ts";
@@ -51,9 +52,10 @@ const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   startBackgroundJobToolName,
   listBackgroundJobsToolName,
   messageBackgroundJobToolName,
+  showCurrentScreenToolName,
 ]);
 
-const systemTextCharacterLimit = 34_790;
+const systemTextCharacterLimit = 34_850;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 

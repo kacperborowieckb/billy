@@ -13,6 +13,7 @@ import { everyInstanceIdOf } from "./job-runner-id.ts";
 import type { jobSteeringStore } from "./job-steering.ts";
 import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
 import type { JobWorkflows } from "./job-workflows.ts";
+import { deletePicturesOf } from "./taken-pictures.ts";
 
 interface JobStores {
   readonly database: AgentStorage["Service"]["database"];
@@ -63,6 +64,7 @@ export const forgottenJobsOf = ({
         .delete(backgroundJobMessages)
         .where(eq(backgroundJobMessages.jobId, jobId));
       yield* steering.deleteOfJob(jobId);
+      yield* deletePicturesOf(database, [jobId]);
       yield* files.deleteOfJob(jobId);
       yield* deleteUnaskedChangesOf(database, jobId);
       yield* database

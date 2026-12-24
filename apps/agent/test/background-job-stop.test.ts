@@ -283,6 +283,7 @@ describe(
       }
       expect(fakeTelegram.sent[0]?.body.reply_markup?.inline_keyboard).toEqual([
         [{ text: "Stop", callback_data: stopData(job.job_id) }],
+        [{ text: "Show me", callback_data: `undo:b${job.job_id}` }],
       ]);
 
       await pressStop(9301, job.job_id, 0);

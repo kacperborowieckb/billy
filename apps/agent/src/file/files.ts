@@ -1,6 +1,5 @@
 import {
   and,
-  asc,
   desc,
   eq,
   getColumns,
@@ -182,7 +181,7 @@ const makeFiles = (ownerId: OwnerId) =>
       bytes,
       ...file
     }: JobPicture) {
-      const row = yield* jobFileRow({
+      const { fileId, ...row } = yield* jobFileRow({
         ...file,
         kind: "photo",
         mediaType: jobPictureMediaType,
@@ -191,19 +190,24 @@ const makeFiles = (ownerId: OwnerId) =>
         extract: caption,
       });
       yield* objects.put({
-        fileId: row.fileId,
+        fileId,
         version: row.version,
         mediaType: row.mediaType,
         bytes,
       });
+      if ((yield* rowOfSource(file.sourceEventId))?.fileId === fileId) {
+        return Option.some<StoredFile>({ fileId, ...row });
+      }
+      yield* objects.deleteEveryVersion(fileId);
+      return Option.none<StoredFile>();
     });
 
-    const picturesOfJob = (jobId: string) =>
-      database
-        .select()
-        .from(files)
-        .where(and(eq(files.jobId, jobId), eq(files.kind, "photo")))
-        .orderBy(asc(files.createdAt));
+    const deleteJobPicture = Effect.fnUntraced(function* deleteJobPicture(
+      fileId: string
+    ) {
+      yield* objects.deleteEveryVersion(fileId);
+      yield* database.delete(files).where(eq(files.fileId, fileId));
+    });
 
     const deleteOfJob = Effect.fnUntraced(function* deleteOfJob(jobId: string) {
       const made = yield* database
@@ -332,7 +336,7 @@ const makeFiles = (ownerId: OwnerId) =>
       keep,
       keepJobText,
       keepJobPicture,
-      picturesOfJob,
+      deleteJobPicture,
       deleteOfJob,
       ofSourceEvent,
       bytesOf: objects.bytesOf,

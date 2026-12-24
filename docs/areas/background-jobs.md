@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, a Scheduled Task or a watch needs more than one short run, or Billy finds work for a goal, and Billy starts a job, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job reads (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and changes records (a Reminder, a Note, an Open Loop, and a draft Tracker entry), and it can offer a watch. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for in the chat run at once. The jobs of Scheduled Tasks, watches, and goals have 3 places of their own and a queue. A job can also [wait](#the-wait) for a date or for a match of a watch and then go on. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
+A Background Job is built: the Owner asks for long work in the chat, a Scheduled Task or a watch needs more than one short run, or Billy finds work for a goal, and Billy starts a job, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one or more messages and a File. The job reads (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and changes records (a Reminder, a Note, an Open Loop, and a draft Tracker entry), and it can offer a watch. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for in the chat run at once. The jobs of Scheduled Tasks, watches, and goals have 3 places of their own and a queue. A job can also [wait](#the-wait) for a date or for a match of a watch and then go on. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -25,7 +25,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **The start context.** Code also keeps each forwarded message of the Burst as Untrusted Content and the id of each File of the Burst. It also keeps the newest `jobEarlierOwnerMessages` (10) messages with the Owner's own words from before the Burst, read from the Inbox, so a goal such as "those flats" has its criteria ([0108](../decisions/0108-background-job.md#4-start) section 4). A forward is never one of them. They explain the goal and are no work of their own. The model writes no text of the job.
 - **The start Trust Level** is the Trust Level of the Burst. A Burst with a forward or an `untrusted` File starts an `untrusted` job.
 - **The origin.** Each job has an origin. `owner_message` is a job that the Owner asked for. `schedule` is a job of a Scheduled Task, and `trigger` a job of a watch. `goal_plan` is a [Goal Job](goals.md#the-goal-job), which Billy starts. The rules of this page hold for all four. Only the end of a Goal Job differs: its answer is [Goal Help](goals.md#the-result) and waits for the Brief or is a [message of its own](goals.md#what-billy-learns), and its failure sends nothing.
-- **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. Code adds a Stop button under the reply ([Stop](#stop)).
+- **The reply.** The model replies in one or two sentences: what Billy will do, and that the result comes as a message. It shows no plan and no cost. Code adds the buttons Stop and Show me under the reply ([Stop](#stop), [Show me](#show-me)).
 
 - **The true state in each Turn.** The Turn Context Block of an Owner message Turn lists each running job that the Owner asked for, and the last job that ended after the oldest of the 10 messages above: its id, its time, how it ended, and if its message still waits (`jobStatesSection`). It holds no text of a job. When no job runs, it says so. When a job ended, it says that an answer, a correction, a missing detail, or a repeated request after a job with no result needs a new `start_background_job`. It also says that "done" does not mean that the job found an answer, and that a refusal by the safety rule of Billy is never a block by the site. A chat with no such job gets no list.
 - **A question ends a job too.** The system text of a Job Turn says that nobody can answer it, and that it does the work with what it has and names the open detail.
@@ -54,7 +54,15 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
 - **The Stop button.** The reply of the Turn that started a job carries a Stop button while the job runs. It uses the buttons of Receipt lines (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
 - **In words.** The Owner says "stop that", and the model calls `stop_background_job`, a tool of the Owner message Turn only. Its class is `Lasting` with the Owner tap `UnlessInOwnerWords` ([Approvals and trust](approvals-and-trust.md#owner-tap)): it runs at once from the Owner's own words, and it waits for a tap when the Turn has outside text of its own. A Turn with no words of the Owner, such as only a forwarded message, gets a refusal and no card. It takes the id of a job, or none when the Owner names none. With no id, code stops the job only when it is the only one that runs. When several run, code stops none and gives the list, so Billy asks which one. A job that no longer runs changes nothing, and Billy says that the work is over.
-- **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap. A job has `startedBy`: `owner`, `scheduled_task`, `watch`, or `billy`, and says if it waits for its place. Under a reply that listed a job with another starter than `owner`, code adds its Stop button. With more than one, each button names its goal.
+- **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap. A job has `startedBy`: `owner`, `scheduled_task`, `watch`, or `billy`, and says if it waits for its place. Under a reply that listed a job with another starter than `owner`, code adds its Stop and Show me buttons. With more than one, each button names its goal.
+
+### Show me
+
+- **The button.** It stands next to Stop on the start reply and on the job list (offer id `b<job id>`, Telegram data `undo:b<job id>`). A tap changes nothing in the job, so the buttons stay.
+- **An open browser of this job:** a new picture of the page with one line about the step ([Pictures](browser.md#pictures)), as a normal message in the Channel of the tap.
+- **No open browser:** one text that says so, with the goal and the steps done. Billy never sends an earlier picture.
+- **A job that ended:** "This work already ended".
+- **In words.** `show_current_screen` is a `Read` tool of the Owner message Turn. It keeps the picture as a File of the job, and code sends it after the reply. It returns no page text, so the Turn keeps its Trust Level. With no open browser it returns the running jobs.
 
 ## Steering
 
@@ -176,7 +184,7 @@ A job that read private text has a closed web. It looks on the web through a Par
 - **When it runs.** A Part starts when the Job Turn ends, or at the tap. It is a run of its own: a Workflow instance `<job id>-part-<n>` of the same Workflow, with one step.
 - **Closed input.** The model of a Part gets a fixed system text, the Part Brief, and the current time with the time zone. It gets no locale, because code does not store one. It gets no Owner Context Block, Note, File, Work Log, notepad, or Connection text.
 - **Only outside reads.** The facts `runFacts.part` give `search_web`, `read_page`, `run_browser_task`, and `finish_part`. The goal of a Browser Task must be words of the Part Brief. A Part changes nothing and starts no Part, and no Script can start one.
-- **The result** is a text of at most `jobNotepadMaxCharacters`, the links that the Part found itself, its sources, and the names of its screenshots. The next Job Turn gets it once, as Untrusted Content. It makes the job `untrusted` and does not open the web of the job. The screenshots go out with the result of the job.
+- **The result** is a text of at most `jobNotepadMaxCharacters`, the links that the Part found itself, and its sources. The next Job Turn gets it once, as Untrusted Content. It makes the job `untrusted` and does not open the web of the job. The pictures of a Part are pictures of the job, with a number, and the Job Turn sees them when the Part ended.
 - **The job waits** while a Part runs, and goes on at the first result. The other Parts keep running, and an open card stays open. A job with only an open card waits for the tap. After a refusal or an expiry, only that Part is over, and the next Job Turn reads `rejected` or `expired`. The next Job Turn also reads which Part failed.
 - **It belongs to the job.** The Usage rows (`<job id>:part-<n>`) count in the cost of the job, and the run time counts in its job time. Before a Part runs, code checks the job limits, the Owner Cost Limit, the [Budget](#the-budget-wait) of the job, and the [Pause of own work](own-work.md), as before a Job Turn. The end of the job, a Stop, and a Forget end each Part and withdraw its open card.
 - **The end.** `finish_job` ends the Parts that still run and withdraws the open cards of Parts.
@@ -184,7 +192,6 @@ A job that read private text has a closed web. It looks on the web through a Par
 Known limits:
 
 - A Browser Task of one Part waits for the Browser Task of another one ([Browser](browser.md#the-browser-task)). The searches and the page reads run at the same time.
-- Two Parts with a screenshot of the same host send only the newest one, as for one job.
 - A quote of the result of an earlier Part, or of a page of an earlier Job Turn, needs a tap.
 - The row of the Conversation about an answered card keeps the text of the Part Brief after a Forget of a Note that is in it, as for each other card of a job.
 
@@ -216,7 +223,7 @@ Known limits:
 
 ## Messages
 
-- **One result message.** The result of `finish_job` waits in `background_job_messages` and is sent to the primary Channel. There are no progress messages. A message with the Batch of its Job Turn (`approvals_event_id`) is sent with its card, and the send opens the card.
+- **One result.** The result of `finish_job` waits in `background_job_messages` and is sent to the primary Channel. The only progress messages are pictures ([Pictures](#pictures-and-the-form-of-the-result)). A message with the Batch of its Job Turn (`approvals_event_id`) is sent with its card, and the send opens the card.
 - **The result File.** In the same transaction, code keeps the full result as a job File (`Result of a Background Job: <goal>`) with the Trust Level of the job. The message row keeps its id.
 - **A failed job** sends one message: the goal, the number of steps that it did, and that it has no result. It names the approved changes that ran, says that the changes with no tap are in the messages with Undo buttons, or says that it changed nothing.
 - **Only Quiet Hours hold a job message.** In Quiet Hours, code moves the send time to the end of the Quiet Hours. The gate does not check a Mute, a Brief, or a Budget.
@@ -224,6 +231,18 @@ Known limits:
   - A result of an `owner` job: the text and one line with the id of the result File.
   - A result of an `untrusted` job: a Stub with the id of the result File and no text. So a later Turn reads the result only when it calls `read_file` on purpose, and that read brings the File text mark of an `untrusted` File.
 - **A failed send** tries again after 5 minutes.
+
+### Pictures and the form of the result
+
+Decided in [decision 0139](../decisions/0139-billy-picks-the-form-of-a-job-result.md).
+
+- **The form.** `result` is one text, or a list in the order that the Owner gets: a text, a picture with an optional comment, or an album of 2 or more pictures. Code refuses an unknown number and a number that is used twice. The model then corrects the call in the same step.
+- **The defaults.** When the model places no picture, code sends each picture that the Owner did not get yet after the text, one by one. When it places one, the others stay out. `leaveOutPictures` leaves out all of them.
+- **During the job.** `send_pictures` queues a message of the kind `pictures`: one picture, or an album. These pictures do not come again by default. Quiet Hours hold the message.
+- **A failed job** sends its failure message and then each picture that the Owner did not get yet.
+- **The items.** A message keeps its parts in `items` and the number of sent parts in `items_sent`. Code sends the parts one by one. A new try goes on after the last sent part. Before each part, code checks that the message is still in the queue, so a Stop or a Forget holds the parts that are left. One loop sends at a time, in the order of the queue. The last text has the card and the buttons. A result with only pictures gets a short text for them when it has a card or comes from a watch.
+- **Links and comments.** Code writes the link of each picture. A comment of the model in the result replaces the comment of the browser.
+- **The history** gets the text of the result with a line for each placed picture (`[Picture: <comment and link>]`), and for `send_pictures` only the number of pictures.
 
 ## Grants
 
@@ -236,10 +255,11 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - **The job row** (`background_jobs`): job id, Owner Id, origin, status (`running`, `done`, `failed`, `stopped`, `forgotten`), Workflow instance id, start Event id, the id of its Schedule, watch, or goal (`subject_id`), the Event in which the Owner asked for it, the ids of the records that it read (`record_ids`), whether it waits for its place, its [Wait](#the-wait) with the number and the due time of the next instance, the end of its [Budget Wait](#the-budget-wait), the URLs that it found and named in its notepad (`found_urls`), start context, trust facts, notepad, steps done, job time, the use at the last "Keep going", whether it asks to keep going, and times. When a job ends, code clears its start context, notepad, and found URLs.
 - **Delete at the end.** Code deletes each Workflow instance of the job `endedJobInstanceDeleteDelayMillis` (1 minute) after the job ends, so the last step can return first. The alarm runs at that time also when code arms it again after that time. After a failed delete, the alarm tries again 5 minutes later, until the delete succeeds. The Personal Agent keeps the time of the next try in memory, so after a restart it tries at once.
 - **The Parts** (`background_job_parts`): one row for each Part, with its text, state, result, and the Job Turn that started it. Code deletes the rows when the job ends in each way. The instances of the Parts are deleted with those of the job.
+- **The pictures** (`background_job_pictures`): one row for each picture that the job can place, with its number, File id, link, comment, the Job Turn or Part that took it, and whether it was sent. Code deletes the rows when the job ends in each way. The Files stay until a Forget.
 - **Job Files.** A File that a job made has the job id in `files.job_id`. A text File has no original in R2: its extract is its text. A screenshot of a Browser Task is a `photo` File with its picture in R2, and its extract is its caption.
 - **Forget of the Owner.** `forgetEveryBackgroundJob` marks every job `forgotten`, withdraws the open cards of the jobs as Stop does, and records the step "stop and delete the background jobs" in `forget_runs`. The step deletes each instance (which stops a running job), each job row, each waiting message, and each File of the job, with its original in R2 and its `file_text_reads` and `file_record_copies` rows. The search index triggers delete the index rows, and code optimizes the index, so no deleted text stays in it. Forget-me for the account calls it through `deleteEveryBackgroundJob`, which fails when an instance is not deleted, so the deletion runs again. A removal of a friend stops every job first (`stopEveryBackgroundJob`), and no job sends a message after it ([Invites](invites.md#remove-a-friend)).
 - **Forget of a record.** The job row keeps `record_ids`, the ids of the records that its Job Turns read. A Forget of one of them takes the job as a whole: a running job stops and sends nothing, and an ended one loses its Job Turns, Traces, Files, and sent result ([Work Log](work-log.md#forget)). The Profile and the Routines are in the input of each Job Turn and not in `record_ids`. So a Forget of a Profile entry or a Routine also takes each running job that has a Part or an open card of a Part, because its Part Brief can hold that text.
-- **Manifest.** `background_jobs`, `background_job_messages` (its `text` and `receipt` columns are Owner content), `background_job_steering`, `background_job_parts` (its `brief` and `result` columns are Owner content), and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
+- **Manifest.** `background_jobs`, `background_job_messages` (its `text`, `receipt`, and `items` columns are Owner content), `background_job_pictures` (its `url` and `caption` columns are Owner content), `background_job_steering`, `background_job_parts` (its `brief` and `result` columns are Owner content), and the binding `BACKGROUND_JOBS` have entries ([Storage and Forget](storage-and-forget.md)).
 
 ## Known limits
 
@@ -249,9 +269,11 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - A read of the Profile is not in the reads of a job, and a job that ended before [#1113](https://github.com/kacperborowieckb/billy/issues/1113) has none ([Work Log](work-log.md#known-limits)).
 - `call_mcp_tool` in a Job Turn answers a service question with the Side Session reason. A read that waited for a tap runs on the approved path with the tools of the main Conversation, so a service question there can still ask the Owner.
 - Each `read_file_pages` call runs the extractor again. Code keeps no page text unless the model saves it.
-- The Owner does not get a text File of the job with the result message. A later Turn reads the File. Only a screenshot of a Browser Task is sent, after the result or the failure message.
+- The Owner does not get a text File of the job with the result message. A later Turn reads the File.
+- Telegram shows the comment of a picture in an album only when the Owner opens the picture. The app shows an album as single pictures.
+- When a tap on Show me runs again after a crash, the Owner can get two new pictures.
 
-- A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
+- A crash while a message is sent leaves it in the state `sending`, and code does not send it again when no part was sent yet. After the first part, code sends the rest 5 minutes later. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
 - A steering message does not wake a job that waits for a tap or for "Keep going". The job reads it after the tap.

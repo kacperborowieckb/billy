@@ -4,9 +4,9 @@ import type { SqlError } from "effect/sql/SqlError";
 import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
-  jobStopOffersOf,
-  listedOwnJobStopOffersOf,
-} from "../background-job/job-stop-offers.ts";
+  jobControlOffersOfStart,
+  listedOwnJobControlOffersOf,
+} from "../background-job/job-control-offers.ts";
 import {
   appChannelName,
   appConversationId,
@@ -181,8 +181,8 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
         onSome: ({ offers: closeOffers }) => closeOffers,
       }),
       ...goals.offers,
-      ...(yield* jobStopOffersOf(event.eventId)),
-      ...listedOwnJobStopOffersOf(completedSteps),
+      ...(yield* jobControlOffersOfStart(event.eventId)),
+      ...listedOwnJobControlOffersOf(completedSteps),
       ...(yield* watchStopOffersOf(event)),
       ...(yield* ownWorkOffersOf(event, completedSteps)),
       ...Option.match(grantList, {

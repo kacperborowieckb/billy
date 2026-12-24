@@ -19,6 +19,7 @@ import {
   ownWorkModeOfOfferId,
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
+  jobIdOfShowOfferId,
   questionIdOfKeepGoalOfferId,
   questionIdOfReachedOfferId,
   sendIdOfOfferId,
@@ -150,7 +151,9 @@ const shownOfferOfRecord = Effect.fnUntraced(function* shownOfferOfRecord(
   if (Option.isSome(sendId)) {
     return yield* shownSendOfferOf(offer, sendId.value);
   }
-  const jobId = jobIdOfOfferId(offer.receiptItemId);
+  const jobId = Option.orElse(jobIdOfOfferId(offer.receiptItemId), () =>
+    jobIdOfShowOfferId(offer.receiptItemId)
+  );
   if (Option.isSome(jobId)) {
     const running = yield* (yield* BackgroundJobs).isRunning(jobId.value);
     return running ? offer : { ...offer, jobEnded: true as const };

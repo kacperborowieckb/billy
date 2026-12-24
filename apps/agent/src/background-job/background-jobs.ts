@@ -1,26 +1,23 @@
 import { eq } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option } from "effect";
+import { Context, DateTime, Effect, Layer, Option, Semaphore } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Files } from "../file/files.ts";
 import { deletePartsOf, jobPartsOf } from "../job-part/job-parts.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { mergedRecordIds } from "../work-log/records-read.ts";
 import type { RunEnding } from "../work-log/work-log-values.ts";
 import { encodeConnections, jobOfRow } from "./background-job-row.ts";
 import type { BackgroundJob } from "./background-job-row.ts";
-import {
-  backgroundJobMessages,
-  backgroundJobs,
-} from "./background-job-schema.ts";
-import type { JobMessageKind } from "./background-job-values.ts";
+import { backgroundJobs } from "./background-job-schema.ts";
 import { endedJobInstancesOf } from "./ended-job-instances.ts";
 import { forgottenJobsOf } from "./forgotten-jobs.ts";
 import { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { jobAllowanceQueriesOf } from "./job-allowances.ts";
+import { jobMessageQueueOf } from "./job-message-queue.ts";
+import type { JobMessage } from "./job-message-queue.ts";
 import { jobPlacesOf } from "./job-places.ts";
 import type { JobPlace } from "./job-places.ts";
 import {
@@ -39,7 +36,9 @@ import { beganWait, endOpenWait, jobWaitsOf } from "./job-waits.ts";
 import type { NewWait } from "./job-waits.ts";
 import { runEndOfJob } from "./job-work-log.ts";
 import { JobWorkflows } from "./job-workflows.ts";
+import { pictureQueueOf } from "./picture-queue.ts";
 import { runningJobQueriesOf } from "./running-jobs.ts";
+import { deletePicturesOf, takenPicturesOf } from "./taken-pictures.ts";
 
 export type { BackgroundJob };
 
@@ -50,12 +49,6 @@ export interface JobStart {
   readonly context: JobStartContext;
   readonly trust: JobTrust;
   readonly recordIds: readonly string[];
-}
-
-export interface JobMessage {
-  readonly kind: JobMessageKind;
-  readonly text: string;
-  readonly approvalsEventId?: string;
 }
 
 export interface JobFinish {
@@ -71,14 +64,6 @@ export interface JobContinuation {
   readonly wait?: NewWait | undefined;
 }
 
-export interface QueuedJobMessage extends JobMessage {
-  readonly trustLevel: TrustLevel;
-  readonly fileId?: string | null;
-}
-
-const jobMessageIdOf = (jobId: string) =>
-  `job-message:${jobId}:${crypto.randomUUID()}`;
-
 const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
   Effect.gen(function* makeBackgroundJobsEffect() {
     const { database } = yield* AgentStorage;
@@ -88,6 +73,9 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const endRunOfJob = runEndOfJob(database, yield* UsageLedger, behavior);
     const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
     const steering = jobSteeringStore(database);
+    const pictures = takenPicturesOf(database, files);
+    const insertMessage = jobMessageQueueOf(database);
+    const sendingTurn = yield* Semaphore.make(1);
 
     const runningJobs = runningJobQueriesOf(database, ownerId);
     const places = jobPlacesOf(database);
@@ -193,29 +181,6 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         })
       );
 
-    const insertMessage = Effect.fnUntraced(function* insertMessage(
-      jobId: string,
-      {
-        kind,
-        text,
-        approvalsEventId,
-        trustLevel,
-        fileId = null,
-      }: QueuedJobMessage
-    ) {
-      yield* database.insert(backgroundJobMessages).values({
-        messageId: jobMessageIdOf(jobId),
-        jobId,
-        kind,
-        text,
-        approvalsEventId: approvalsEventId ?? null,
-        trustLevel,
-        sendAt: yield* nowIso,
-        state: "waiting",
-        fileId,
-      });
-    });
-
     const recordContinued = (
       jobId: string,
       stepNumber: number,
@@ -299,6 +264,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           }
           yield* steering.deleteOfJob(jobId);
           yield* deletePartsOf(database, [jobId]);
+          yield* deletePicturesOf(database, [jobId]);
           if (message !== undefined) {
             yield* insertMessage(jobId, {
               ...message,
@@ -333,6 +299,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             .where(eq(backgroundJobs.jobId, jobId));
           yield* steering.deleteOfJob(jobId);
           yield* deletePartsOf(database, [jobId]);
+          yield* deletePicturesOf(database, [jobId]);
           if (message !== undefined) {
             yield* insertMessage(jobId, {
               ...message,
@@ -351,6 +318,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           const stopped = yield* runningJobs.markStopped(jobId);
           if (Option.isSome(stopped)) {
             yield* deletePartsOf(database, [jobId]);
+            yield* deletePicturesOf(database, [jobId]);
           }
           if (Option.isSome(job) && Option.isSome(stopped)) {
             yield* endRunOfJob(job.value, "stopped");
@@ -382,6 +350,9 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       wake,
       steering,
       parts,
+      pictures,
+      queuePictures: pictureQueueOf(database, pictures, insertMessage),
+      inSendingTurn: sendingTurn.withPermits(1),
       raiseTrust,
       recordContinued,
       recordFinished,

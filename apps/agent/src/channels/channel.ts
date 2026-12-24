@@ -131,6 +131,14 @@ export interface OutgoingPicture {
   readonly bytes: Uint8Array;
 }
 
+export const mostAlbumPictures = 10;
+
+export type OutgoingAlbum = readonly [
+  OutgoingPicture,
+  OutgoingPicture,
+  ...OutgoingPicture[],
+];
+
 export interface OutgoingOwnerProofLink {
   readonly conversationId: string;
   readonly text: string;
@@ -182,6 +190,7 @@ export class Channel extends Context.Service<
       document: OutgoingDocument
     ) => Effect.Effect<Delivery>;
     readonly sendPicture: (picture: OutgoingPicture) => Effect.Effect<Delivery>;
+    readonly sendAlbum: (album: OutgoingAlbum) => Effect.Effect<Delivery>;
     readonly sendOwnerProofLink: (
       link: OutgoingOwnerProofLink
     ) => Effect.Effect<Delivery>;

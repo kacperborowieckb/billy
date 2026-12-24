@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
 import type { BackgroundJob } from "../background-job/background-job-row.ts";
-import type { JobMessage } from "../background-job/background-jobs.ts";
+import type { JobMessage } from "../background-job/job-message-queue.ts";
 import { hasLiveSubject } from "../background-job/job-subject-state.ts";
 import { watchSuggestionOf } from "../goal-watch/watch-suggestion.ts";
 import type { TrustLevel } from "../notes/note.ts";

@@ -65,6 +65,11 @@ export const BrowserLookSchema = Schema.Struct({
 
 export type BrowserLook = typeof BrowserLookSchema.Type;
 
+export interface PagePicture {
+  readonly url: string;
+  readonly screenshot: Uint8Array;
+}
+
 export const elementStatesOf = ({
   disabled,
   crossedOut,

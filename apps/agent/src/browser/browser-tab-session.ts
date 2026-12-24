@@ -18,6 +18,10 @@ export class BrowserTabSession extends RpcTarget implements BrowserSessionRpc {
     return browserAnswerOf(() => this.#tab.look(options));
   }
 
+  picture() {
+    return browserAnswerOf(() => this.#tab.picture());
+  }
+
   run(step: BrowserStep) {
     return browserAnswerOf(async () => {
       await this.#tab.run(step);

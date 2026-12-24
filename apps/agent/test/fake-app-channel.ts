@@ -111,6 +111,11 @@ export const fakeAppChannel: Channel["Service"] = {
       state.pictures.push(picture);
       return confirmed();
     }),
+  sendAlbum: (album) =>
+    Effect.sync(() => {
+      state.pictures.push(...album);
+      return confirmed();
+    }),
   sendOwnerProofLink: (link) =>
     Effect.sync(() => {
       state.ownerProofLinks.push(link);

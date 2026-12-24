@@ -2,7 +2,7 @@ import { Effect } from "effect";
 
 import type { BrowserSession, LookOptions } from "../browser/browser-engine.ts";
 import type { BrowserFailed } from "../browser/browser-failed.ts";
-import type { BrowserLook } from "../browser/browser-look.ts";
+import type { BrowserLook, PagePicture } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
 import { classOfStep } from "./step-class.ts";
 import type { CommitReason } from "./step-class.ts";
@@ -15,6 +15,7 @@ export interface LookOnlySession {
   readonly look: (
     options: LookOptions
   ) => Effect.Effect<BrowserLook, BrowserFailed>;
+  readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
   readonly run: (step: BrowserStep) => Effect.Effect<StepRun, BrowserFailed>;
 }
 
@@ -29,6 +30,7 @@ export const lookOnlySessionOf = (session: BrowserSession): LookOnlySession => {
           })
         )
       ),
+    picture: session.picture,
     run: (step) =>
       Effect.suspend((): Effect.Effect<StepRun, BrowserFailed> => {
         const stepClass = classOfStep(step, lastLook);
