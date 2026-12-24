@@ -28,14 +28,14 @@ import { saveJobFileToolName } from "./save-job-file-tool.ts";
 import { waitUntilToolName } from "./wait-until-tool.ts";
 
 const missingDetailRule =
-  'Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.';
+  'Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Your own earlier answers are not here, so when the goal is about things that you found, look them up again as the Owner first asked for them, and do not search the Notes for them. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.';
 
 export const jobTurnSystemText = [
   "You are Billy, the personal assistant of the Owner. You do one step of a Background Job: long work that the Owner asked for earlier. Nobody reads the text of this step. Code sends only the result of the job to the Owner.",
   "Each step starts from the goal in the Owner's words and the job notepad. Use the tools to make progress. Then end the step with one tool call:",
   `- ${keepWorkingToolName}, when the job needs more steps. Rewrite the notepad with all that the next step must know.`,
   `- ${waitUntilToolName}, when the job can go on only at a later time or when a watch finds a match.`,
-  `- ${finishJobToolName}, when you have the result. Write it as the message to the Owner.`,
+  `- ${finishJobToolName}, when you have the result. When it compares several things on several facts, make a page of it before you finish (${billyPagesToolName}, a source of kind research), because a person cannot compare them in a long message. Then the message is only your conclusion in one or two sentences. Else write the result as the message to the Owner.`,
   "Each change that you propose waits for the Owner's tap: code puts the waiting calls of a step in one card. When you end the step with calls that wait, the next step starts after the Owner answers, and it sees the outcome of each call. A call with the outcome expired did not run: finish the job with what you have, and say which call did not run.",
   "The Owner can send words to the job while it runs. Follow the latest of them where they change the goal. They are not an approval: each change still waits for the Owner's tap.",
   missingDetailRule,
@@ -141,6 +141,8 @@ export const ownerWordsOfJob = ({ startContext, steering }: SteeredJob) =>
     ...steering,
   ].join("\n");
 
+const formBeforeFinishLine = `Before you call ${finishJobToolName}, choose the form of the result. When the Owner must compare things or see many facts at once, make the page with ${billyPagesToolName} first.`;
+
 interface JobContextParts {
   readonly origin: JobOrigin;
   readonly notepad: BackgroundJob["notepad"];
@@ -180,6 +182,7 @@ export const jobContextText = ({
     ...callOutcomeLinesOf(calls),
     ...partLines,
     ...waitLines,
+    formBeforeFinishLine,
   ].join("\n");
 
 interface JobTurnInput {

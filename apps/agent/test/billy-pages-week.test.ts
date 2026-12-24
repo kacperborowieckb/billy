@@ -2,6 +2,9 @@ import { runInDurableObject } from "cloudflare:test";
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { textResult } from "../control/fake-mcp-options.ts";
+import { examplePage } from "../src/billy-page/billy-pages-description.ts";
+import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { makePageCard, openPage, pageInput } from "./billy-page-flow.ts";
 import {
@@ -11,8 +14,8 @@ import {
   weekSource,
 } from "./billy-page-service-flow.ts";
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
-import { fakeModel, resetFakes } from "./fakes.ts";
-import { agentOf } from "./forget-test-agent.ts";
+import { fakeMcpServer, fakeModel, resetFakes } from "./fakes.ts";
+import { agentOf, keepNote } from "./forget-test-agent.ts";
 import { sqlIn } from "./routine-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
@@ -24,8 +27,9 @@ const remindersSource = {
   sources: { reminders: true },
   script: `async function run(api) {
     const shown = ({ day, time, text }) => day + " " + time + " " + text;
-    const due = await api.reminders({ to: "2027-03-28" });
-    const next = await api.reminders({ from: "2027-03-29", to: "2027-03-30", search: "plants" });
+    const daysLater = (days) => new Date(Date.parse(api.today) + days * 86400000).toISOString().slice(0, 10);
+    const due = await api.reminders({ to: daysLater(2) });
+    const next = await api.reminders({ from: daysLater(3), to: daysLater(4), search: "plants" });
     return { values: { due: due.map(shown), next: next.map(shown) } };
   }`,
 };
@@ -141,5 +145,57 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
     expect(JSON.parse(kept?.record_ids ?? "[]")).toEqual(
       expect.arrayContaining(schedules.map(({ schedule_id: id }) => id))
     );
+  });
+
+  it("runs the example of the description with a Note, a Reminder, and a calendar", async () => {
+    vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
+    const userId = 1_172_003;
+    const { ownerId } = await advanceWhile(ownerWithCalendar(userId));
+    const note = "The garden show is on 3 April 2027. Bring 12 roses.";
+    await advanceWhile(keepNote(ownerId, note, "garden-show"));
+    await remind(ownerId, {
+      text: "Cut the roses",
+      at: "2027-03-27T09:00:00Z",
+    });
+    fakeMcpServer.answerWith((name) =>
+      name === "list_events"
+        ? textResult(
+            JSON.stringify({
+              events: [
+                {
+                  summary: "Dentist",
+                  start: { dateTime: "2027-03-25T09:00:00+01:00" },
+                },
+              ],
+            })
+          )
+        : undefined
+    );
+
+    const pageId = await advanceWhile(
+      makePageCard(
+        userId,
+        pageInput(
+          JSON.parse(
+            examplePage.sources.replace("google_calendar", testMcpCatalogId)
+          ),
+          examplePage.layout
+        )
+      )
+    );
+    const { current } = await advanceWhile(openPage(userId, pageId));
+
+    expect(current["show"]?.data).toMatchObject({
+      words: note,
+      daysLeft: 10,
+      due: [{ day: "2027-03-27", time: "10:00", text: "Cut the roses" }],
+    });
+    expect(current["plans"]).toMatchObject({
+      data: {
+        events: [
+          { at: "2027-03-25T09:00:00+01:00", title: "Dentist", place: "" },
+        ],
+      },
+    });
   });
 });

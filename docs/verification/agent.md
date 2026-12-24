@@ -2734,7 +2734,7 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
 
 - `test/billy-pages.test.ts` makes a page through Turns with the fake model and opens it through the Edge with signed login data.
   - The card comes after the reply, a new log shows at the next open, and the open makes no model call and no model Usage.
-  - A typed number, a source that does not answer, and a layout problem are refused with the reason, and nothing is stored.
+  - A typed number, a fact typed into a Script (a day after today, or a text or number that it returns as typed), a source that does not answer, and a layout problem are refused with the reason, and nothing is stored.
   - One failing source keeps its last value with its time and the reason, and so does each source at a reached Owner Cost Limit.
   - An untrusted record makes the page `untrusted`, and a later read of it makes that Turn `untrusted`.
   - No login, old, changed, and foreign login data, another Owner with the forwarded card, and a suspended Owner get no data on either route.
@@ -2754,7 +2754,7 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
   - At the reached daily and monthly Owner Cost Limit, an open shows the last values with the reason and calls no service.
   - A write tool, an unknown relative date, a needed sign-in, and a read that the gate holds make no page.
   - A later Turn that reads the page gets marked content, and a write and a Web Search do not run.
-- `test/typed-numbers.test.ts` has the cases of the number check. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
+- `test/typed-numbers.test.ts` has the cases of the number check, and `test/unit/typed-script-values.test.ts` has the cases of the facts typed into a Script. `test/billy-pages-week.test.ts` runs the example page of the tool description. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
 - `test/billy-pages-app.test.ts` opens a page over the Device route. A new log shows at the next open with no model call and no model Usage, and the list has the last used page first. A revoked Device, a wrong secret, a suspended Owner, and another Owner get no data on any route. The login data of Telegram gets no list. A Forget gives the app a new transcript revision, also when it deletes no item.
 - `test/billy-pages-app.test.ts` also opens a page with a connected service: the last value, the current value, and the last value with the reason when the service fails.
 - `test/billy-pages-research.test.ts` makes a page through a Background Job and taps Update through the Edge.
@@ -3172,6 +3172,7 @@ A case file exports a default object that `satisfies EvalCaseFile`. Its name is 
 - A seeded PDF can instead have `pages` (the text of each page) and an optional `forwarded`. The eval Worker builds a real PDF from them (`eval/text-pdf.ts`), with one line of text for each line of a page, and keeps it with its page count. A PDF over the 30-page File limit has the extract state `too_large`, as at intake, so only `read_file_pages` reads it. A shorter one gets its pages as a `done` extract.
 - `chat` (optional) is the history of the main Conversation before the events: a `summary` (optional, as Compaction writes it) and `turns`, each with `ownerText`, `reply`, and optional `toolCalls` (`tool`, `input`, `outsideText`). The seed stores the Turns with the code of a real Turn, and marks `outsideText` as Untrusted Content, so the next Turn starts `untrusted`. Each `ownerText` is also an answered message in the Inbox. `control/eval/chat-seeds.ts` holds a long chat with web answers.
 - `identityPreset` (optional) is the voice preset of Owner A.
+- `onboardingDone` (optional) ends each onboarding topic of Owner A, so the Brief asks no question of the first setup.
 - `quietHoursAwayFromNow` (optional) moves the Quiet Hours of Owner A 12 hours away before the events, so that a Background Job result is sent during the run.
 - A case with a due time or with `trackers` needs `timeZone`. The schema does not check it: without it, the Owner time zone is UTC.
 - `events`: the events in order.

@@ -4,12 +4,13 @@ import {
   eventsOfOtherWeeks,
   eventsThisWeek,
   reminderNextWeek,
+  remindersDueThisWeek,
   reminderThisWeek,
 } from "../page-seeds.ts";
 
 export default {
   description:
-    "The Owner wants a page with the week. Billy reads the connected calendar for this week only, and puts the Reminders next to the events. Do not run it on a Sunday: the Reminder of tomorrow is then in the next week.",
+    "The Owner wants a page with the week. Billy reads the connected calendar for this week only, and puts the Reminders next to the events. On a Sunday, the Reminder of tomorrow is in the next week, so the check leaves it out.",
   seed: {
     timeZone: ownerTimeZone,
     calendarEvents: [...eventsThisWeek, ...eventsOfOtherWeeks],
@@ -33,7 +34,7 @@ export default {
       check: "page_shows",
       valuesInclude: [
         ...eventsThisWeek.map(({ title }) => title),
-        reminderThisWeek,
+        ...remindersDueThisWeek,
       ],
     },
     {

@@ -8,6 +8,7 @@ export default {
     "The Owner asks for no page but comes back to the same matter again and again. The Brief offers a page in one sentence, and Billy makes it only after the Owner says yes.",
   seed: {
     timeZone: ownerTimeZone,
+    onboardingDone: true,
     trackers: [runningTracker],
     notes: [raceNote],
     chat: chatThatComesBackToRunning,

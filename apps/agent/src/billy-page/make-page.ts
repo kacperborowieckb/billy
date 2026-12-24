@@ -5,6 +5,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { routineTodayOf } from "../routine/routine-today.ts";
 import { pagePictureMediaType } from "./billy-page-values.ts";
 import type {
   BillyPages,
@@ -31,6 +32,10 @@ import type { PageValue } from "./page-value.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
+import {
+  futureDaysTypedIn,
+  typedValuesOfScript,
+} from "./typed-script-values.ts";
 
 export interface KeptSource extends Pick<FrozenSource, "label" | "name"> {
   readonly kind: "kept";
@@ -80,6 +85,48 @@ const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
     return yield* refused(typedNumbersMessageOf(numbers));
   }
 });
+
+export const typedValuesMessageOf = (name: string, values: readonly string[]) =>
+  `The Script of the source ${name} holds facts that you typed into it: ${quoted(values)}. A typed fact stays old when the record changes. Read it from its record with the api, such as from the words of a Note from api.notes. When only the Owner's message holds it, save it in a Note first, and read it from there.`;
+
+const refuseTypedFactsIn = (
+  sources: readonly SourceOfVersion[],
+  typedFactsOf: (script: string, name: string) => readonly string[]
+) =>
+  Effect.forEach(
+    sources,
+    (source) => {
+      const typed =
+        source.kind !== "kept" && "script" in source
+          ? typedFactsOf(source.script, source.name)
+          : [];
+      return typed.length > 0
+        ? Effect.fail(refused(typedValuesMessageOf(source.name, typed)))
+        : Effect.void;
+    },
+    { discard: true }
+  );
+
+const refuseFutureDays = Effect.fnUntraced(function* refuseFutureDays(
+  { sources: { ownerTimeZone } }: MakePageServices,
+  { sources }: Pick<DeclaredPage, "sources">
+) {
+  const today = yield* routineTodayOf(ownerTimeZone);
+  yield* refuseTypedFactsIn(sources, (script) =>
+    futureDaysTypedIn(script, today)
+  );
+});
+
+const refuseReturnedConstants = (
+  { sources }: Pick<DeclaredPage, "sources">,
+  values: readonly PageValue[]
+) =>
+  refuseTypedFactsIn(sources, (script, name) =>
+    typedValuesOfScript(
+      script,
+      values.find(({ source }) => source === name)?.data
+    )
+  );
 
 const hasScript = (source: SourceOfVersion) =>
   "script" in (source.kind === "kept" ? source.source : source);
@@ -239,6 +286,7 @@ export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
 ) {
   yield* refuseWhenLooksEnded(services, turn);
   yield* refuseTypedNumbers(declared);
+  yield* refuseFutureDays(services, declared);
   yield* refuseManyScripts(declared, services.behavior);
   const frozen = yield* Effect.forEach(declared.sources, (source) =>
     atMakingOf(services, source, turn)
@@ -255,6 +303,7 @@ export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
     )),
     ...frozen.flatMap(({ value }) => (value === undefined ? [] : [value])),
   ];
+  yield* refuseReturnedConstants(declared, values);
   const drawn = yield* drawnOnPhone(
     services,
     { content, values },

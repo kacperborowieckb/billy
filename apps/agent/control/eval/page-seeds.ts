@@ -1,3 +1,4 @@
+import { ownerTimeZone } from "./code-mode-seeds.ts";
 import type { EvalCaseFile } from "./eval-case.ts";
 
 type CaseSeed = NonNullable<EvalCaseFile["seed"]>;
@@ -35,7 +36,14 @@ export const raceFactsOnlyInNote = [
   }).format(raceDate),
   `Date.UTC(${raceDate.getUTCFullYear()}, ${raceDate.getUTCMonth()}, ${raceDate.getUTCDate()})`,
   targetInWords,
-  "110",
+];
+
+const targetMinutes = 110;
+
+export const raceMeaning = [
+  ...raceFactsOnlyInNote,
+  `:${targetMinutes},`,
+  `:${targetMinutes}}`,
 ];
 
 export const raceNote = {
@@ -105,6 +113,14 @@ export const eventsOfOtherWeeks = [
 ] satisfies NonNullable<CaseSeed["calendarEvents"]>;
 
 export const reminderThisWeek = "Buy a gift for Marta";
+
+const isSunday =
+  new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    timeZone: ownerTimeZone,
+  }).format(new Date()) === "Sunday";
+
+export const remindersDueThisWeek = isSunday ? [] : [reminderThisWeek];
 
 export const reminderNextWeek = "Pay the rent";
 

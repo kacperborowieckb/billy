@@ -291,7 +291,7 @@ describe("a Brief that offers a page", () => {
       label: "Runs",
       sources: {},
       script:
-        "async function run() { return { values: { result: { value: 24 } } }; }",
+        "async function run() { return { values: { result: { value: [8, 16].reduce((sum, km) => sum + km) } } }; }",
     },
   ]);
 

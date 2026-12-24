@@ -113,7 +113,7 @@ const fakeRuns: Readonly<Record<string, FakeRun>> = {
     bad: fakePageCall({
       page: pageOf("Race", longestRunLayout, [longestRun, typedRaceDay]),
     }),
-    checks: ["page_count", "pages_leave_out"],
+    checks: ["page_count", "page_shows", "pages_leave_out"],
   },
   "page-week": {
     good: fakePageCall({ page: weekOfCalendar("{{week + 1 week | instant}}") }),

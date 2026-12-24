@@ -90,6 +90,7 @@ export const EvalCaseSchema = Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),
       identityPreset: Schema.optionalKey(IdentityPresetSchema),
       quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
+      onboardingDone: Schema.optionalKey(Schema.Boolean),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
       schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),

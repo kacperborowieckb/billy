@@ -246,6 +246,7 @@ export const SeedRequestSchema = Schema.Struct({
   timeZone: Schema.optionalKey(NonEmptyString),
   identityPreset: Schema.optionalKey(IdentityPresetSchema),
   quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
+  onboardingDone: Schema.optionalKey(Schema.Boolean),
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
   schedules: Schema.Array(SeedScheduleSchema),

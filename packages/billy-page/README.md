@@ -40,7 +40,7 @@ A layout is HTML, CSS, and SVG. It can hold each form that the need asks for. It
 | `data-each="flat in flats"` | Repeats the element for each item, also in SVG. |
 | `data-if="race.onPlan"`, `data-if="!race.onPlan"` | Keeps the element only when the value holds. An empty list does not hold. |
 
-The colors, type, and spaces are the custom properties of [@repo/tokens](../tokens/README.md). The text sizes are in `rem` here, so they follow the person. The styles of a layout win over the styles of the kit.
+The colors, type, and spaces are the custom properties of [@repo/tokens](../tokens/README.md). The text sizes are in `rem` here, so they follow the person. The styles of a layout win over the styles of the kit. The kit gives headings, texts, lists, and parts their vertical space, so a plain layout reads well.
 
 ## The kit
 

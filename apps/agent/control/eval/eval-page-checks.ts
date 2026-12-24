@@ -31,6 +31,7 @@ export const PageShowsCheckSchema = Schema.Struct({
   check: Schema.Literal("page_shows"),
   ...owner,
   valuesInclude: TextIncludesSchema,
+  valuesIncludeOneOf: Schema.optionalKey(TextIncludesSchema),
 });
 
 export const PagesLeaveOutCheckSchema = Schema.Struct({
@@ -70,6 +71,14 @@ const valuesOf = ({ drawing }: ObservedPage) => JSON.stringify(drawing.sources);
 const pageTextOf = (page: ObservedPage) =>
   [page.drawing.name, page.layout, valuesOf(page)].join("\n");
 
+const showsValuesOf = (
+  { valuesInclude, valuesIncludeOneOf = [] }: typeof PageShowsCheckSchema.Type,
+  page: ObservedPage
+) =>
+  includesAll(valuesOf(page), valuesInclude) &&
+  (valuesIncludeOneOf.length === 0 ||
+    valuesIncludeOneOf.some((part) => includesAll(valuesOf(page), [part])));
+
 const isWithin = (
   count: number,
   check: { readonly min?: number; readonly max?: number }
@@ -95,10 +104,8 @@ export const evaluatePageCheck = (
     }
     case "page_shows": {
       return {
-        label: `page_shows: the values of a page include ${quotedParts(check.valuesInclude)}`,
-        passed: pages.some((page) =>
-          includesAll(valuesOf(page), check.valuesInclude)
-        ),
+        label: `page_shows: the values of a page include ${quotedParts(check.valuesInclude)}${check.valuesIncludeOneOf === undefined ? "" : ` and one of ${quotedParts(check.valuesIncludeOneOf)}`}`,
+        passed: pages.some((page) => showsValuesOf(check, page)),
         detail: listed("page", pages.map(valuesOf)),
       };
     }

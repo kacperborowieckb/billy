@@ -21,7 +21,7 @@ const pageFields = {
       Schema.check(Schema.isMinLength(1)),
       Schema.annotate({
         description:
-          "What the Owner wants to see on the page, complete and close to their own words. For op change: all that the page must show after the change. The picture of the page is compared with it.",
+          "What the Owner wants to see on the page, complete and close to their own words. Then, for each place that can hold a part of it, what the page takes from there: Routines, Notes with a target or a day that gives the numbers a meaning, Reminders, and connected services. For op change: all that the page must show after the change. The picture of the page is compared with it.",
       })
     )
   ),
