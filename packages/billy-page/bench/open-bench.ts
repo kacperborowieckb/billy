@@ -101,7 +101,9 @@ const watchPage = async (page: Page) => {
 };
 
 const tapEach = async (body: Frame) => {
-  const targets = await body.locator("a, area, button, input, summary").all();
+  const targets = await body
+    .locator("a, area, math, button, input, summary")
+    .all();
   for (const target of targets) {
     // oxlint-disable-next-line no-await-in-loop
     await Promise.allSettled([

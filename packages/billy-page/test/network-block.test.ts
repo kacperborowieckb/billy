@@ -96,6 +96,12 @@ describe("a link", () => {
   });
 });
 
+it("a layout has no frame of its own", async () => {
+  const drawn = await bench.draw(hostilePage);
+  assert.deepEqual(drawn.body.childFrames(), []);
+  await drawn.close();
+});
+
 it("the body cannot read what is around it", async () => {
   const drawn = await bench.draw(hostilePage);
   const reads = await drawn.body.evaluate(() =>

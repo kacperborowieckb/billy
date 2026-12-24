@@ -17,7 +17,7 @@ export const drawTabs: DrawPart = (context, part, fillNodes) => {
   }
   const chosen = context.memory.remember(`tabs ${label}`, 0);
   const buttons = panels.map((panel, index) => {
-    const name = panel.getAttribute("label") ?? "";
+    const name = nameOfPart(context, panel);
     const panelId = `${chosen.key} panel ${index}`.replaceAll(/\s+/gu, "-");
     const buttonId = `${chosen.key} tab ${index}`.replaceAll(/\s+/gu, "-");
     panel.id = panelId;

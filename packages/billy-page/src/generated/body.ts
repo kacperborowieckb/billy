@@ -154,6 +154,7 @@ export const bodyScript = [
   "",
   "  // src/body/page-links-on-tap.ts",
   "  var anchors = \"a, area\";",
+  "  var mathMarkup = \"http://www.w3.org/1998/Math/MathML\";",
   "  var linkAttributes = [\"href\", \"xlink:href\", \"ping\", \"target\", \"download\"];",
   "  var heldLinks = /* @__PURE__ */ new WeakMap();",
   "  var knownLinks = /* @__PURE__ */ new Set();",
@@ -161,6 +162,9 @@ export const bodyScript = [
   "    knownLinks = new Set(links);",
   "  };",
   "  var holdLink = (target) => {",
+  "    if (target.namespaceURI === mathMarkup) {",
+  "      target.removeAttribute(\"href\");",
+  "    }",
   "    if (!target.matches(anchors)) {",
   "      return;",
   "    }",
@@ -705,7 +709,7 @@ export const bodyScript = [
   "    }",
   "    const chosen = context.memory.remember(`tabs ${label}`, 0);",
   "    const buttons = panels.map((panel, index) => {",
-  "      const name = panel.getAttribute(\"label\") ?? \"\";",
+  "      const name = nameOfPart(context, panel);",
   "      const panelId = `${chosen.key} panel ${index}`.replaceAll(/\\s+/gu, \"-\");",
   "      const buttonId = `${chosen.key} tab ${index}`.replaceAll(/\\s+/gu, \"-\");",
   "      panel.id = panelId;",
@@ -948,7 +952,7 @@ export const bodyScript = [
   "  };",
   "",
   "  // src/body/main.ts",
-  "  var elementsThatNoPolicyStops = \"script, link, meta, base\";",
+  "  var elementsThatNoPolicyStops = \"script, link, meta, base, iframe, frame, frameset, fencedframe, object, embed\";",
   "  var drawing = JSON.parse(",
   "    document.querySelector(\"#page-drawing\")?.textContent ?? \"null\"",
   "  );",
@@ -1031,7 +1035,7 @@ export const bodyScript = [
 ].join("\n");
 
 export const bodyScriptHash = [
-  "sha256-NOwVnkXSzIyR8SS3W9OG/tAY+nL+/bRat1t+bDGIFt0=",
+  "sha256-NR8wnd+y7n+pCvZV5SAnxjuwdapgs5Nxx5itTKVqkWs=",
 ].join("\n");
 
 export const bodyStyle = [
@@ -1386,7 +1390,7 @@ export const bodyStyle = [
   "  billy-number .value {",
   "    font: var(--text-display);",
   "    font-variant-numeric: lining-nums tabular-nums;",
-  "    letter-spacing: -0.03em;",
+  "    letter-spacing: var(--text-display-tracking);",
   "  }",
   "",
   "  billy-progress .words {",

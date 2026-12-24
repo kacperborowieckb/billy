@@ -13,7 +13,7 @@
     "build": "node build.ts",
     "bench": "node bench/main.ts",
     "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.browser.json",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-timeout=60000 --test-force-exit test/*.test.ts",
     "verify": "pnpm typecheck && node build.ts --check && pnpm test"
   },
   "devDependencies": {

@@ -6,7 +6,8 @@ import { drawPageFoot } from "./page-foot.ts";
 import { answerTaps, knowLinks } from "./page-links-on-tap.ts";
 import { makePageMemory } from "./page-memory.ts";
 
-const elementsThatNoPolicyStops = "script, link, meta, base";
+const elementsThatNoPolicyStops =
+  "script, link, meta, base, iframe, frame, frameset, fencedframe, object, embed";
 
 const drawing: PageDrawing = JSON.parse(
   document.querySelector("#page-drawing")?.textContent ?? "null"

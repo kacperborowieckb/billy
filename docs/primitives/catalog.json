@@ -2058,6 +2058,7 @@
       ],
       "roots": ["packages/billy-page"],
       "docs": [
+        "docs/areas/billy-pages.md",
         "docs/decisions/0140-billy-pages-have-a-free-layout-with-a-kit.md",
         "docs/decisions/0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md"
       ]

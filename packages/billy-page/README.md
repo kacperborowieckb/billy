@@ -2,7 +2,7 @@
 
 This package draws a **Billy Page** ([CONTEXT.md](../../CONTEXT.md)) from its layout and its named values. It has the first kit of parts and a bench that proves the page without a deploy. The reasons are in [0140](../../docs/decisions/0140-billy-pages-have-a-free-layout-with-a-kit.md) and [0141](../../docs/decisions/0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md).
 
-Built: the renderer, the kit, and the bench. Not built: Billy makes and stores no page yet ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)).
+The rules and the built status are in the area doc [Billy Pages](../../docs/areas/billy-pages.md).
 
 ## Draw a page
 
@@ -24,7 +24,7 @@ A copy is ready when its `html` element has `data-problems`.
 
 ## Sources
 
-Each source has a `label`, its `data` (JSON), `readAt`, and an optional `problem` in plain words. Code draws the time of each source, and each problem, at the foot of the page. The layout cannot hide it with its own styles.
+Each source has a `label`, its `data` (JSON), `readAt`, and an optional `problem` in plain words. Code draws the time of each source, and each problem, at the foot of the page. The foot is outside the layout, and a style that hides it has no effect. A layout can still cover it or change its colors, so Billy must look at the picture.
 
 A link of the data is a string that is one full `http` or `https` address. An address inside a longer text is not a link.
 

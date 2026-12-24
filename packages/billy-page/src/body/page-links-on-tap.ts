@@ -2,6 +2,8 @@ import type { LivePageEvent } from "../live-page.ts";
 
 const anchors = "a, area";
 
+const mathMarkup = "http://www.w3.org/1998/Math/MathML";
+
 const linkAttributes = ["href", "xlink:href", "ping", "target", "download"];
 
 const heldLinks = new WeakMap<Element, string>();
@@ -13,6 +15,9 @@ export const knowLinks = (links: Iterable<string>) => {
 };
 
 export const holdLink = (target: Element) => {
+  if (target.namespaceURI === mathMarkup) {
+    target.removeAttribute("href");
+  }
   if (!target.matches(anchors)) {
     return;
   }

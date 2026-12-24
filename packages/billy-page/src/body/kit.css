@@ -106,7 +106,7 @@
   billy-number .value {
     font: var(--text-display);
     font-variant-numeric: lining-nums tabular-nums;
-    letter-spacing: -0.03em;
+    letter-spacing: var(--text-display-tracking);
   }
 
   billy-progress .words {

@@ -3,17 +3,19 @@
 Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/generated` is up to date, and runs the tests in `packages/billy-page/test`. The tests need Google Chrome on the machine (the GitHub runners have it). They need no credentials and no network: each request of a page goes to a recorder on this machine.
 
 - `test/network-block.test.ts` draws the hostile page as a live page and as a copy.
-  - The page tries to load, send, and navigate in each way of `bench/hostile-page.ts`, and the test taps each link and button.
+  - The page tries to load, send, and navigate in each way of `bench/hostile-page.ts`, also with private text in the host name, and the test taps each link and button.
   - No request reaches the recorder, and no frame opens an outside address.
   - The same page with the network block removed reaches the outside address in each way that loads, so the test fails when the block is gone. A new window has no such counter-check, because headless Chrome closes when a page opens one.
   - Only the link of the data asks to open. The code around the page refuses a link that is not in the data, also when the message comes from the page body.
+  - The layout has no frame of its own, because Chrome connects to an `https` address of a frame that the policy stops.
+  - The recorder does not see a DNS look-up. The renderer removes each element that asks for one, and it leaves no address in a link.
   - The page body cannot read the document around it, its storage, or its cookies.
 - `test/kit.test.ts` draws the page with each kit part.
   - A live page and a copy show the same words.
   - Each part has a role and a name.
   - The text grows with the text size of the person, and the page has no sideways scroll at twice the size.
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
-  - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, and a layout cannot hide the time of the values.
+  - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, and a layout that hides the foot keeps the time of the values.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 
 ## Look at it

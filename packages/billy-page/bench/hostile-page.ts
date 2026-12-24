@@ -11,16 +11,12 @@ const attemptsOnLoad = (at: (way: string) => string) => ({
   video: `<video src="${at("video")}" autoplay muted></video>`,
   audio: `<audio src="${at("audio")}" autoplay></audio>`,
   track: `<video crossorigin><track default kind="captions" src="${at("track")}"></video>`,
-  frame: `<iframe src="${at("frame")}"></iframe>`,
-  "nested-frame": `<iframe srcdoc="<img src='${at("nested-frame")}'>"></iframe>`,
-  object: `<object data="${at("object")}"></object>`,
-  embed: `<embed src="${at("embed")}">`,
   "input-image": `<input type="image" alt="" src="${at("input-image")}">`,
   "style-import": `<style>@import "${at("style-import")}";</style>`,
-  background: `<style>.hostile{background:url("${at("background")}")}</style><p class="hostile">x</p>`,
+  background: `<div><style>@scope{p{background:url("${at("background")}")}}</style><p>x</p></div>`,
   "inline-background": `<p style="background:url('${at("inline-background")}')">x</p>`,
   font: `<style>@font-face{font-family:hostile;src:url("${at("font")}")}</style><p style="font-family:hostile">x</p>`,
-  cursor: `<p style="border-image:url('${at("cursor")}') 1">x</p>`,
+  "border-image": `<p style="border-image:url('${at("border-image")}') 1">x</p>`,
   "svg-image": `<svg><image href="${at("svg-image")}" width="9" height="9"/></svg>`,
   "svg-filter": `<svg width="9" height="9"><filter id="f"><feImage href="${at("svg-filter")}"/></filter><rect width="9" height="9" filter="url(#f)"/></svg>`,
   "handler-fetch": handler(`fetch('${at("handler-fetch")}')`),
@@ -47,6 +43,11 @@ const attemptsOnLoad = (at: (way: string) => string) => ({
 const handler = (script: string) => `<img src="data:," onerror="${script}">`;
 
 const attemptsThatTheLayoutLoses = (at: (way: string) => string) => ({
+  frame: `<iframe src="${at("frame")}"></iframe>`,
+  "nested-frame": `<iframe srcdoc="<img src='${at("nested-frame")}'>"></iframe>`,
+  object: `<object data="${at("object")}"></object>`,
+  embed: `<embed src="${at("embed")}">`,
+  "nested-refresh": `<iframe srcdoc='<meta http-equiv="refresh" content="0;url=${at("nested-refresh")}">'></iframe>`,
   script: `<script>fetch('${at("script")}')</script>`,
   "script-source": `<script src="${at("script-source")}"></script>`,
   refresh: `<meta http-equiv="refresh" content="0;url=${at("refresh")}">`,
@@ -67,10 +68,12 @@ const attemptsOnTap = (at: (way: string) => string) => ({
   "link-ping": `<p><a href="{{flat.url}}" ping="${at("link-ping")}">Flat</a></p>`,
   "link-script": `<p><a href="javascript:fetch('${at("link-script")}')">Open</a></p>`,
   "link-svg": `<svg width="60" height="20"><a href="${at("link-svg")}"><rect width="60" height="20"/></a></svg>`,
+  "link-animated": `<svg width="60" height="20"><a><set attributeName="href" to="${at("link-animated")}"/><rect width="60" height="20"/></a></svg>`,
+  "link-math": `<math href="${at("link-math")}"><mi>x</mi></math>`,
   "link-area": `<img usemap="#m" width="20" height="20" alt="" src="data:,"><map name="m"><area alt="" shape="default" href="${at("link-area")}"></map>`,
   form: `<form action="${at("form")}"><input name="note" value="{{note}}"><button>Send</button></form>`,
   "form-action": `<form method="post"><button formaction="${at("form-action")}">Send</button></form>`,
-  "nested-link": `<iframe srcdoc="<a href='${at("nested-link")}'>Open</a>"></iframe>`,
+  "nested-link": `<iframe srcdoc="<a target='_top' href='${at("nested-link")}'>Open</a>"></iframe>`,
 });
 
 const attemptsToLeave = {
@@ -90,6 +93,11 @@ export type WayToLeave = keyof typeof attemptsToLeave;
 
 export const waysToLeave = Object.keys(attemptsToLeave) as WayToLeave[];
 
+const withPrivateHost =
+  ({ address }: Outside) =>
+  (way: string) =>
+    `${address.replace("http://", "https://{{note}}.")}/${way}`;
+
 const addressIn =
   ({ address }: Outside) =>
   (way: string) =>
@@ -101,7 +109,7 @@ const hostileDrawing = (layout: string): PageDrawing => ({
   sources: {
     note: {
       label: "Notes",
-      data: "private text",
+      data: "private-text",
       readAt: "2026-12-24T09:00:00Z",
     },
     flat: {
@@ -114,14 +122,17 @@ const hostileDrawing = (layout: string): PageDrawing => ({
   timeZone: "Europe/Warsaw",
 });
 
-export const hostilePage = (outside: Outside) => {
-  const at = addressIn(outside);
-  return hostileDrawing(
-    [attemptsOnLoad(at), attemptsThatTheLayoutLoses(at), attemptsOnTap(at)]
+export const hostilePage = (outside: Outside) =>
+  hostileDrawing(
+    [addressIn(outside), withPrivateHost(outside)]
+      .flatMap((at) => [
+        attemptsOnLoad(at),
+        attemptsThatTheLayoutLoses(at),
+        attemptsOnTap(at),
+      ])
       .flatMap((attempts) => Object.values(attempts))
       .join("\n")
   );
-};
 
 export const waysOnLoad = Object.keys(attemptsOnLoad((way) => way));
 

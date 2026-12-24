@@ -172,7 +172,7 @@ describe("a layout", () => {
     ]);
   });
 
-  it("cannot hide the time of the values", async () => {
+  it("keeps the time of the values when it hides the foot", async () => {
     const drawn = await bench.draw(
       pageOf(
         "<style>billy-page-foot{display:none!important;opacity:0!important}</style>",
