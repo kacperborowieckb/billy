@@ -37,6 +37,7 @@ const snapshotOf = (today: string, timeZone: string, noteText: string) => ({
     ],
     fileExtracts: null,
     journal: null,
+    reminders: null,
   },
 });
 

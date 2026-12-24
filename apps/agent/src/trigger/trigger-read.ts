@@ -1,20 +1,16 @@
 import { Effect, Schema } from "effect";
 
-import type { ServiceReadResult } from "../code-mode/script-runner.ts";
-import { statusOf } from "../mcp/mcp-call-result.ts";
+import { FrozenReadSchema, runFrozenRead, unread } from "../mcp/frozen-read.ts";
+import type {
+  FrozenReadOutcome,
+  FrozenReadServices,
+} from "../mcp/frozen-read.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
-import { serviceReadResultOf } from "../mcp/mcp-script-read.ts";
-import { callRefusalOf, mcpCallKind } from "../mcp/mcp-tool-services.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
-import type { McpCallStatus } from "../personal-agent/storage-values.ts";
 import type { CheckFailureKind } from "./trigger-failure.ts";
-import { maxTriggerReadCharacters } from "./trigger-values.ts";
 
 const ServiceReadSchema = Schema.Struct({
-  connection: Schema.String,
-  tool: Schema.String,
-  arguments: Schema.Record(Schema.String, Schema.Json),
-  expectedFingerprint: Schema.String,
+  ...FrozenReadSchema.fields,
   signInId: Schema.optionalKey(Schema.String),
 });
 
@@ -46,87 +42,37 @@ export const encodeTriggerRead = Schema.encodeSync(ReadJsonSchema);
 
 export const decodeTriggerRead = Schema.decodeUnknownSync(ReadJsonSchema);
 
-export type ServiceReadServices = Pick<
-  McpToolServices,
-  "catalog" | "copies" | "states" | "signIns" | "hub" | "behavior"
->;
+export type ServiceReadServices = FrozenReadServices &
+  Pick<McpToolServices, "signIns">;
 
-export type ServiceReadOutcome =
-  | {
-      readonly _tag: "Read";
-      readonly result: ServiceReadResult;
-      readonly status: McpCallStatus;
-    }
-  | {
-      readonly _tag: "Unread";
-      readonly failureKind: CheckFailureKind;
-      readonly status: McpCallStatus | undefined;
-    };
-
-const unread = (
-  failureKind: CheckFailureKind,
-  status?: McpCallStatus
-): ServiceReadOutcome => ({ _tag: "Unread", failureKind, status });
+export type ServiceReadOutcome = FrozenReadOutcome<CheckFailureKind>;
 
 export const isSignedInAsApproved = (
   { signIns }: Pick<McpToolServices, "signIns">,
   { connection, signInId }: ServiceRead
 ) => signIns.get(connection) === signInId;
 
-const blockedBeforeSending = (
+const blockedBeforeReading = (
   services: ServiceReadServices,
   read: ServiceRead
 ): CheckFailureKind | undefined => {
-  const { connection, tool, arguments: args } = read;
-  const call = { connection, tool, arguments: args };
-  if (mcpEntryOf(services.catalog, connection)?.pollSeconds === undefined) {
+  if (
+    mcpEntryOf(services.catalog, read.connection)?.pollSeconds === undefined
+  ) {
     return "not_a_source";
   }
-  const state = services.states.get(connection);
-  if (state !== "ready") {
-    return state === "needs_sign_in" ? "needs_sign_in" : "not_connected";
-  }
-  if (!isSignedInAsApproved(services, read)) {
-    return "account_changed";
-  }
-  if (callRefusalOf(services, call) !== undefined) {
-    return "definition_changed";
-  }
-  return mcpCallKind(services, call) === "read" ? undefined : "not_a_read";
+  return services.states.get(read.connection) === "ready" &&
+    !isSignedInAsApproved(services, read)
+    ? "account_changed"
+    : undefined;
 };
 
-export const runTriggerRead = Effect.fnUntraced(function* runTriggerRead(
+export const runTriggerRead = (
   services: ServiceReadServices,
   read: ServiceRead
-) {
-  const blocked = blockedBeforeSending(services, read);
-  if (blocked !== undefined) {
-    return unread(blocked);
-  }
-  const outcome = yield* services.hub.callTool({
-    catalogId: read.connection,
-    tool: read.tool,
-    arguments: read.arguments,
-    expectedFingerprint: read.expectedFingerprint,
-    connectTimeoutMillis: services.behavior.mcpConnectTimeoutMillis,
-    callTimeoutMillis: services.behavior.mcpCallTimeoutMillis,
-  });
-  const status = statusOf(outcome);
-  if (outcome._tag === "Failed") {
-    return unread(outcome.reason, status);
-  }
-  if (outcome._tag === "InputRequired") {
-    return unread("input_unsupported", status);
-  }
-  if (outcome.isError) {
-    return unread("service_error", status);
-  }
-  if (outcome.text.length > maxTriggerReadCharacters) {
-    return unread("result_too_large", status);
-  }
-  return {
-    _tag: "Read",
-    status,
-    result: serviceReadResultOf(outcome.text, outcome.structured),
-  } satisfies ServiceReadOutcome;
-});
+): Effect.Effect<ServiceReadOutcome> => {
+  const blocked = blockedBeforeReading(services, read);
+  return blocked === undefined
+    ? runFrozenRead(services, read)
+    : Effect.succeed(unread(blocked));
+};

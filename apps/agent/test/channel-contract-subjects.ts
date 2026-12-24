@@ -73,10 +73,16 @@ export interface OwnerView {
   ) => Promise<readonly string[]>;
   readonly documents: () => Promise<readonly ShownDocument[]>;
   readonly pictureCaptions: () => Promise<readonly string[]>;
+  readonly openPageButtons: () => readonly ShownOpenButton[];
   readonly ownerProofLinks: () => Promise<readonly ShownOwnerProofLink[]>;
   readonly pressAnswers: () => readonly ShownPressAnswer[];
   readonly reactions: () => Promise<readonly ShownReaction[]>;
   readonly typingSignals: () => number;
+}
+
+interface ShownOpenButton {
+  readonly label: string;
+  readonly url: string;
 }
 
 export interface ChannelUnderContract {
@@ -240,6 +246,7 @@ const appSubject: ChannelSubject = {
               : []
           );
         },
+        openPageButtons: () => [],
         ownerProofLinks: async () => {
           const items = await transcriptItems();
           return items.flatMap((item) =>
@@ -413,6 +420,12 @@ const telegramSubject: ChannelSubject = {
         pictureCaptions: () =>
           Promise.resolve(
             fakeTelegram.photos.map(({ caption }) => caption ?? "")
+          ),
+        openPageButtons: () =>
+          fakeTelegram.photos.flatMap(({ buttons = [] }) =>
+            buttons.flatMap(({ text, web_app }) =>
+              web_app === undefined ? [] : [{ label: text, url: web_app.url }]
+            )
           ),
         ownerProofLinks: () =>
           Promise.resolve(

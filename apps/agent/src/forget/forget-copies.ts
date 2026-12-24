@@ -55,7 +55,7 @@ export const withoutItsTurn = (row: ScannedRow): ScannedRow => ({
   turnEventId: undefined,
 });
 
-interface CopySeed extends Omit<ReferenceScan, "ids"> {
+export interface CopySeed extends Omit<ReferenceScan, "ids"> {
   readonly sourceTurns: readonly string[];
   readonly idCopies: readonly ScannedRow[];
 }

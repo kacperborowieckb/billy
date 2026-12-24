@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
+import { billyPageFiles } from "../billy-page/billy-page-schema.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { allWordsThenAnyWord, ftsMatchesOf } from "../notes/notes-fts.ts";
@@ -23,6 +24,7 @@ import type {
   ExtractState,
   FileKind,
   FileOrigin,
+  MadeFileOrigin,
   ReceivedFileKind,
 } from "./file.ts";
 import { bestFileMatchFirst, fileMatchesQuery, filesFts } from "./files-fts.ts";
@@ -36,7 +38,7 @@ export interface KeepFileRequest {
   readonly durationSeconds?: number | undefined;
   readonly sourceEventId: string;
   readonly channel: ChannelName;
-  readonly origin: Exclude<FileOrigin, "background_job">;
+  readonly origin: Exclude<FileOrigin, MadeFileOrigin>;
   readonly trustLevel: TrustLevel;
   readonly receivedAt?: DateTime.Utc | undefined;
 }
@@ -57,6 +59,14 @@ export interface JobPicture {
   readonly bytes: Uint8Array;
 }
 
+export interface PagePictureFile {
+  readonly sourceEventId: string;
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+  readonly trustLevel: TrustLevel;
+}
+
 export const jobPictureMediaType = "image/jpeg";
 
 export const jobTextMediaType = "text/markdown";
@@ -75,8 +85,9 @@ export interface FindFilesRequest {
   readonly limit: number;
 }
 
-type JobFile = Pick<
+type MadeFile = Pick<
   StoredFile,
+  | "origin"
   | "jobId"
   | "sourceEventId"
   | "name"
@@ -87,11 +98,14 @@ type JobFile = Pick<
   | "extract"
 >;
 
+const isNoPageCard = sql`${files.fileId} NOT IN (SELECT ${billyPageFiles.fileId} FROM ${billyPageFiles} WHERE ${eq(billyPageFiles.purpose, "card")})`;
+
 const filtersOf = ({ kind, from, before }: FindFilesRequest) =>
   and(
     kind === undefined ? undefined : eq(files.kind, kind),
     from === undefined ? undefined : gte(files.createdAt, from),
-    before === undefined ? undefined : lt(files.createdAt, before)
+    before === undefined ? undefined : lt(files.createdAt, before),
+    isNoPageCard
   );
 
 const makeFiles = (ownerId: OwnerId) =>
@@ -147,7 +161,9 @@ const makeFiles = (ownerId: OwnerId) =>
       return row;
     });
 
-    const jobFileRow = Effect.fnUntraced(function* jobFileRow(file: JobFile) {
+    const madeFileRow = Effect.fnUntraced(function* madeFileRow(
+      file: MadeFile
+    ) {
       yield* database
         .insert(files)
         .values({
@@ -155,7 +171,6 @@ const makeFiles = (ownerId: OwnerId) =>
           fileId: crypto.randomUUID(),
           ownerId,
           channel: null,
-          origin: "background_job",
           version: firstFileVersion,
           extractState: "done",
           createdAt: DateTime.formatIso(yield* DateTime.now),
@@ -163,44 +178,54 @@ const makeFiles = (ownerId: OwnerId) =>
         .onConflictDoNothing({ target: files.sourceEventId });
       const row = yield* rowOfSource(file.sourceEventId);
       return (
-        row ?? (yield* Effect.die("The job File is neither written nor found"))
+        row ?? (yield* Effect.die("The made File is neither written nor found"))
       );
     });
 
     const keepJobText = ({ text, ...file }: JobTextFile) =>
-      jobFileRow({
+      madeFileRow({
         ...file,
+        origin: "background_job",
         kind: "text",
         mediaType: jobTextMediaType,
         byteSize: new TextEncoder().encode(text).byteLength,
         extract: text,
       });
 
-    const keepJobPicture = Effect.fnUntraced(function* keepJobPicture({
-      caption,
-      bytes,
-      ...file
-    }: JobPicture) {
-      const { fileId, ...row } = yield* jobFileRow({
+    const keepPicture = Effect.fnUntraced(function* keepPicture(
+      bytes: Uint8Array,
+      file: Omit<MadeFile, "byteSize" | "kind">
+    ) {
+      const row = yield* madeFileRow({
         ...file,
         kind: "photo",
-        mediaType: jobPictureMediaType,
         byteSize: bytes.byteLength,
-        trustLevel: "untrusted",
-        extract: caption,
       });
-      yield* objects.put({
-        fileId,
-        version: row.version,
-        mediaType: row.mediaType,
-        bytes,
-      });
+      const { fileId, version, mediaType } = row;
+      yield* objects.put({ fileId, version, mediaType, bytes });
       if ((yield* rowOfSource(file.sourceEventId))?.fileId === fileId) {
-        return Option.some<StoredFile>({ fileId, ...row });
+        return Option.some<StoredFile>(row);
       }
       yield* objects.deleteEveryVersion(fileId);
       return Option.none<StoredFile>();
     });
+
+    const keepJobPicture = ({ caption, bytes, ...file }: JobPicture) =>
+      keepPicture(bytes, {
+        ...file,
+        origin: "background_job",
+        mediaType: jobPictureMediaType,
+        trustLevel: "untrusted",
+        extract: caption,
+      });
+
+    const keepPagePicture = ({ bytes, ...file }: PagePictureFile) =>
+      keepPicture(bytes, {
+        ...file,
+        origin: "billy_page",
+        jobId: null,
+        extract: file.name,
+      });
 
     const deleteJobPicture = Effect.fnUntraced(function* deleteJobPicture(
       fileId: string
@@ -283,7 +308,7 @@ const makeFiles = (ownerId: OwnerId) =>
         .pipe(Effect.asVoid);
     };
 
-    const list = database.select().from(files);
+    const list = database.select().from(files).where(isNoPageCard);
 
     const byId = (fileId: string) =>
       database
@@ -336,6 +361,7 @@ const makeFiles = (ownerId: OwnerId) =>
       keep,
       keepJobText,
       keepJobPicture,
+      keepPagePicture,
       deleteJobPicture,
       deleteOfJob,
       ofSourceEvent,

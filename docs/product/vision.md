@@ -90,7 +90,7 @@ These directions are wanted, but each one needs its own grilling session and dec
 
 ## Non-goals
 
-- A web app for Owners. A web site exists only for marketing.
+- A web app for Owners, with a sign-in, a list, or navigation. The web has the marketing site and single [Billy Pages](../areas/billy-pages.md) that the Owner opens from a card in the chat ([decision 0143](../decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md)).
 - iMessage as a Channel. WhatsApp can come later as an optional adapter.
 - Two-way sync with other services. Billy stores pointers to data that other services keep.
 - A vector store as the main memory. Keyword search comes first, and similarity search is a second signal later.

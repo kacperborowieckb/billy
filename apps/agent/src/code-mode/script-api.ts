@@ -86,6 +86,20 @@ interface JournalEntry {
   trustLevel: TrustLevel;
 }
 
+/** One time at which a Reminder of the Owner is due. It is still to come: a Reminder that was sent is not here. A repeating Reminder has one row for each time in the next 62 days, all with the same id. */
+interface Reminder {
+  id: string;
+  /** The local day it is due. */
+  day: IsoDay;
+  /** The local time it is due, "HH:MM". */
+  time: string;
+  /** ISO date-time in UTC. */
+  dueAt: string;
+  text: string;
+  repeats: boolean;
+  trustLevel: TrustLevel;
+}
+
 /** Inclusive bounds. Omit a bound for no limit. */
 interface DayRange {
   from?: IsoDay;
@@ -128,6 +142,8 @@ interface Api {
   fileExtracts(filter?: TextFilter): Promise<FileExtract[]>;
   /** Journal Entries of the declared journal range, oldest first. */
   journal(filter?: JournalFilter): Promise<JournalEntry[]>;
+  /** Reminders, the earliest first. */
+  reminders(filter?: TextFilter): Promise<Reminder[]>;
   /** Reads a connected service or the web: call("call_mcp_tool", input), call("search_web", input), or call("read_page", input), with the input of your own call of that tool. search_web data is { provider, results: [{ url, title, description }] }; read_page data is { url, markdown, truncated, characterCount, excerpts?, matchesNotShown? }, where url is the final URL. Code decides each read as your own call of the same tool and never asks the Owner. Only a read runs. */
   call(tool: string, input: Json): Promise<ReadResult>;
 }
@@ -151,7 +167,7 @@ export const runScriptDescription = `Runs a short JavaScript Script once and giv
 - Many reads: make each read with api.call, and return only the values.
 - A question about each item of a set: get the full set first with a search, list, or query read, then read each item in one Script with api.call and compute the answer in code. A search for the word of the value does not answer such a question. Do not tell the Owner that the service cannot answer it before a Script reads each item.
 - Records: when the query grammar of routines answers the question, use routines op query. Do not use routines op cannot_compute for a question that a Script can answer.
-- sources: what the Script reads. trackerIds ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. notes: true, fileExtracts: true, and journal: { from?, to? } (a day range; keep it short). The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
+- sources: what the Script reads. trackerIds ([] when no Tracker holds what the question asks), and drafts: true only to read draft entries. notes: true, fileExtracts: true, reminders: true, and journal: { from?, to? } (a day range; keep it short). The Owner Context Block lists each Tracker with its id, fields and units, first day, and the day that an entry counts for, so a Script never needs to list them first.
 - script: plain JavaScript with no types, no import, and no export. It declares async function run(api) and returns { values } or { noData }. It has no network other than api.call, no timers, and a small CPU and read-call limit, so read each Tracker once and compute in memory.
 - In a Script with many reads, give api.call the input of your own call of that tool. You can make the search in the Script too, or make it yourself first and pass its URLs or ids to the Script. When you do not know the shape of a call_mcp_tool result, make one call_mcp_tool call yourself first. On needs_owner, make that call yourself so that the Owner can tap, then run the Script again.
 - To take a value from the text of a read, match it loosely: a currency or unit can come before or after the number, and a number can have a thousands separator or a decimal comma. When a match finds nothing in a text that was read, return the short part of the text around the key word (for example "price" or "score") so that you need not make the read again.

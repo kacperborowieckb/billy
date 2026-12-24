@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import type { Delivery, OutgoingAlbum, OutgoingPicture } from "../channel.ts";
+import type { InlineKeyboard } from "./approval-keyboard.ts";
 import { failed, send } from "./telegram-send.ts";
 import type { TelegramConfig } from "./telegram-send.ts";
 
@@ -38,13 +39,20 @@ const requestOf = (config: TelegramConfig, method: string, form: FormData) =>
     body: form,
   });
 
-const photoRequest = (config: TelegramConfig, picture: OutgoingPicture) => {
+const photoRequest = (
+  config: TelegramConfig,
+  picture: OutgoingPicture,
+  keyboard?: InlineKeyboard
+) => {
   const form = new FormData();
   form.set("chat_id", picture.conversationId);
   if (fitsCaption(picture)) {
     form.set("caption", picture.caption);
   }
   form.set("photo", pictureBlob(picture), "picture.jpg");
+  if (keyboard !== undefined) {
+    form.set("reply_markup", JSON.stringify({ inline_keyboard: keyboard }));
+  }
   return requestOf(config, "sendPhoto", form);
 };
 
@@ -151,11 +159,16 @@ const afterLongCaptions = (
   );
 
 export const sendPicture =
-  (config: TelegramConfig) => (picture: OutgoingPicture) =>
+  (config: TelegramConfig, keyboard?: InlineKeyboard) =>
+  (picture: OutgoingPicture) =>
     afterLongCaptions(
       config,
       [picture],
-      sentTo(config, () => photoRequest(config, picture), photoDeliveryFrom)
+      sentTo(
+        config,
+        () => photoRequest(config, picture, keyboard),
+        photoDeliveryFrom
+      )
     );
 
 export const sendAlbum = (config: TelegramConfig) => (album: OutgoingAlbum) =>

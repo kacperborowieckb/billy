@@ -22,6 +22,7 @@ An area doc holds the rules that are true now for one product area. Read it befo
 | Work Log: what repeated work did and found, Findings, reads of a record, Forget | [work-log.md](work-log.md) |
 | Triggers: watches, wakes, Fire keys, fires | [triggers.md](triggers.md) |
 | The browser: the Browser Task, the Browser Engine, looks and steps, the Owner Computer | [browser.md](browser.md) |
+| Billy Pages: the renderer and its sandbox, the page store and its sources, the card, and the open route | [billy-pages.md](billy-pages.md) |
 | Turns, Delivery, the Conversation, Compaction, the Summary | [conversation-and-turns.md](conversation-and-turns.md) |
 | Core Identity, Identity Presets, texting voice, Learned Style Rules | [identity-and-voice.md](identity-and-voice.md) |
 | The storage manifest, Forget, and the Journal field marks | [storage-and-forget.md](storage-and-forget.md) |

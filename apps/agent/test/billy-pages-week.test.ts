@@ -1,0 +1,145 @@
+import { runInDurableObject } from "cloudflare:test";
+import { DateTime, Effect } from "effect";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Schedules } from "../src/schedule/schedules.ts";
+import { makePageCard, openPage, pageInput } from "./billy-page-flow.ts";
+import {
+  listCalls,
+  ownerWithCalendar,
+  weekLayout,
+  weekSource,
+} from "./billy-page-service-flow.ts";
+import { advanceWhile, useFakeClock } from "./fake-clock.ts";
+import { fakeModel, resetFakes } from "./fakes.ts";
+import { agentOf } from "./forget-test-agent.ts";
+import { sqlIn } from "./routine-flow.ts";
+
+const multiTurnTimeout = { timeout: 60_000 };
+
+const remindersSource = {
+  kind: "script",
+  name: "reminders",
+  label: "Reminders",
+  sources: { reminders: true },
+  script: `async function run(api) {
+    const shown = ({ day, time, text }) => day + " " + time + " " + text;
+    const due = await api.reminders({ to: "2027-03-28" });
+    const next = await api.reminders({ from: "2027-03-29", to: "2027-03-30", search: "plants" });
+    return { values: { due: due.map(shown), next: next.map(shown) } };
+  }`,
+};
+
+const remind = async (
+  ownerId: string,
+  {
+    text,
+    at,
+    dailyAt,
+  }: { readonly text: string; readonly at: string; readonly dailyAt?: string }
+) =>
+  runInDurableObject(await agentOf(ownerId), (instance) =>
+    instance.runtime.runPromise(
+      Schedules.pipe(
+        Effect.flatMap((schedules) =>
+          schedules.set({
+            action: { _tag: "SendText", text },
+            setBy: "owner",
+            dueAt: DateTime.makeUnsafe(at),
+            sourceEventId: `remind-${text}`,
+            ...(dailyAt === undefined
+              ? {}
+              : {
+                  repeat: {
+                    rule: { _tag: "Daily", time: dailyAt },
+                    timeZone: DateTime.zoneMakeNamedUnsafe("Europe/Warsaw"),
+                  },
+                }),
+          })
+        )
+      )
+    )
+  );
+
+describe("a page about a week that moves", multiTurnTimeout, () => {
+  beforeEach(resetFakes);
+  useFakeClock();
+
+  it("shows the week of the open, also over the change of the clock", async () => {
+    vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
+    const userId = 1_168_001;
+    await advanceWhile(ownerWithCalendar(userId));
+    const pageId = await advanceWhile(
+      makePageCard(userId, pageInput([weekSource], weekLayout))
+    );
+    const modelCalls = fakeModel.doGenerateCalls.length;
+
+    const sameWeek = await advanceWhile(openPage(userId, pageId));
+
+    expect(sameWeek.current["week"]).toMatchObject({
+      data: { events: ["Dentist", "Sunday dinner"] },
+    });
+
+    vi.setSystemTime(new Date("2027-03-28T22:30:00Z"));
+    const nextWeek = await advanceWhile(openPage(userId, pageId));
+
+    expect(nextWeek.last["week"]).toEqual(sameWeek.current["week"]);
+    expect(nextWeek.current["week"]).toMatchObject({
+      data: { events: ["Early flight"] },
+      readAt: expect.stringContaining("2027-03-28T22:30"),
+    });
+    expect(nextWeek.current["week"]).not.toHaveProperty("problem");
+    const [made, opened, later] = listCalls().map((call) => call.arguments);
+    expect(opened).toEqual(made);
+    expect(made).toEqual({
+      startTime: "2027-03-22T00:00:00.000+01:00",
+      endTime: "2027-03-29T00:00:00.000+02:00",
+    });
+    expect(later).toEqual({
+      startTime: "2027-03-29T00:00:00.000+02:00",
+      endTime: "2027-04-05T00:00:00.000+02:00",
+    });
+    expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
+  });
+
+  it("shows the Reminders of the week next to the calendar", async () => {
+    vi.setSystemTime(new Date("2027-03-26T10:00:00Z"));
+    const userId = 1_168_002;
+    const { ownerId } = await advanceWhile(ownerWithCalendar(userId));
+    await remind(ownerId, { text: "Call Ana", at: "2027-03-27T09:00:00Z" });
+    await remind(ownerId, { text: "Pay the rent", at: "2027-04-01T08:00:00Z" });
+    await remind(ownerId, {
+      text: "Water the plants",
+      at: "2027-03-28T16:00:00Z",
+      dailyAt: "18:00",
+    });
+    const pageId = await advanceWhile(
+      makePageCard(userId, pageInput([weekSource, remindersSource], weekLayout))
+    );
+
+    const { current } = await advanceWhile(openPage(userId, pageId));
+
+    expect(current["reminders"]?.data).toEqual({
+      due: ["2027-03-27 10:00 Call Ana", "2027-03-28 18:00 Water the plants"],
+      next: [
+        "2027-03-29 18:00 Water the plants",
+        "2027-03-30 18:00 Water the plants",
+      ],
+    });
+    expect(current["week"]).toMatchObject({
+      data: { events: ["Dentist", "Sunday dinner"] },
+    });
+
+    const schedules = await sqlIn<{ schedule_id: string }>(
+      ownerId,
+      "SELECT schedule_id FROM schedules WHERE text IN ('Call Ana', 'Water the plants')"
+    );
+    const [kept] = await sqlIn<{ record_ids: string }>(
+      ownerId,
+      "SELECT record_ids FROM billy_page_values WHERE source = 'reminders'"
+    );
+    expect(JSON.parse(kept?.record_ids ?? "[]")).toEqual(
+      expect.arrayContaining(schedules.map(({ schedule_id: id }) => id))
+    );
+  });
+});

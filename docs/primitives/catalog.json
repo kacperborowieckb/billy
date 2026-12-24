@@ -148,6 +148,7 @@
         "The reaction section of the system prompt lists the Channel reactionChoices (decision 0053).",
         "Code decides it after the loop (outcome-tools): it refuses silence when the Journal of the Turn Event has an Entry that changed Owner data (a Note, an Open Loop, a Schedule, the Profile, or an Owner Preference) or when a call of a tool that may change Owner data failed, and gives the refusal to the model as the tool result, so the model answers with text within the same step limit.",
         "Accepted silence makes no Channel call and writes a StayedSilent Journal Entry, whose Delivery state Silent is final, so recovery after a reset never sends, and the other Events of its Burst are done.",
+        "A reply that is only the name react or stay_silent, with or without formatting marks and emojis, becomes the call of that tool when the Turn offers it (outcome-written-as-text), so the Owner never gets the name as a message.",
         "Code refuses react only when a changing tool call failed.",
         "An accepted reaction is checked with the Channel allowedReaction (an emoji that the Channel does not allow becomes a close match or the Behavior Config defaultReaction) and delivered on the newest Owner message of the Burst as one Delivery: a ReplyPlanned Entry that carries the reaction and its target message, SendStarted, and ReplySent or ReplyFailed.",
         "A version without reactions reads that Entry as an empty text plan, so a rollback never blocks recovery.",
@@ -1542,7 +1543,7 @@
       "purpose": [
         "The Script runner of code mode: one Effect service (ScriptRunner) that runs a model-written Script on Worker Loader (a new worker with load(), or the worker of a caller's stableId with get()), with the read binding, today, and the time zone as the argument of each call, with no network (globalOutbound null), cpuMs and subRequests limits from the Behavior Config, and a pinned compatibility date, and gives back a decoded { values } outcome or a ScriptFailed error with one Script failure kind.",
         "failureKindOfMessage maps the runtime message text to network_blocked, cpu_limit, subrequest_limit, or script_threw; a wall timeout gives timed_out, and a result of the wrong shape or size gives invalid_outcome.",
-        "The SourceSnapshot RpcTarget is the read binding over the frozen rows of one run (Trackers with dayMeaning and startedOn, entries in field units, day states, Notes, File extracts, and Journal Entries with no content fields), with a whole-word search (matchesWholeWords) over Notes and File extracts, and it collects the ids of the rows that it gives to the Script in HandedOutRecords; freezeSources reads, counts, and hashes the rows of the declared sources and gives the run its Trust Level.",
+        "The SourceSnapshot RpcTarget is the read binding over the frozen rows of one run (Trackers with dayMeaning and startedOn, entries in field units, day states, Notes, File extracts, Journal Entries with no content fields, and the Reminders to come), with a whole-word search (matchesWholeWords) over Notes, File extracts, and Reminders, and it collects the ids of the rows that it gives to the Script in HandedOutRecords; freezeSources reads, counts, and hashes the rows of the declared sources and gives the run its Trust Level.",
         "The run_script tool of the main Conversation checks the run count and the Owner Cost Limit, writes one script_run Usage row, runs the Script, and keeps the Script, row ids, snapshot hash, outcome, failure kind, limits, and Trust Level on the tool call of the Trace. Before the run it writes a File text read for each File behind its row ids (also through file_record_copies); after the run, also a failed one, it writes the ids of the records that the read binding gave to the Script to script_run_reads, so a Forget finds the Turn after the Trace is gone.",
         "A Script returns { values } or the typed refusal { noData: { kind, trackerIds } }; code records the query misses answered_by_script (once for each tool set with values) and no_data_<kind> (for each refusal) with no Owner text.",
         "A run with values can return Intents { tool, input } (at most maxIntentsPerRun); runIntents gives each one to the Call Runner of the Turn after an untrusted run marks the Turn trust, records each Intent as its own call of the Turn, and the result and the Trace keep each outcome (ran, waits_for_owner, refused, failed).",
@@ -1561,7 +1562,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0112-composed-reads.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
       ]
     },
     {
@@ -1650,7 +1652,7 @@
         "The triggers tool (set_up, list, pause, resume, change, stop) runs the condition Script once on the real data and makes the card; set_up, resume, and change are AlwaysAsk, pause and stop run in Owner words with no card, and each is refused with no Owner words.",
         "A change is a new Trigger version that code uses only after the tap; at the end date code sends one line with Keep watching. No message has a Stop button (decision 0146); the Owner stops a watch in words.",
         "Database triggers on notes, files, tracker_entries, and trackers wake each Trigger that watches the record; checkWokenTriggers runs the stored Script by a stable id, writes one trigger_check Usage row for each Trigger and local day, and in one transaction stores the Fire keys, one fire, and one TriggerFired Event for each new key.",
-        "A service watch polls its frozen MCP read on the one alarm of the Personal Agent at the pollSeconds of the Reviewed Profile; when the source rule asks, a [Look] card comes before the dry run read. The frozen read holds the sign-in of its MCP Connection.",
+        "A service watch polls its frozen MCP read (runFrozenRead in apps/agent/src/mcp/frozen-read.ts, which the service sources of a Billy Page also use) on the one alarm of the Personal Agent at the pollSeconds of the Reviewed Profile; when the source rule asks, a [Look] card comes before the dry run read. The frozen read holds the sign-in of its MCP Connection.",
         "A page watch freezes one URL and reads it each hour through the page read module (readPageOutcome); a URL that is not a Found URL in an untrusted Turn gets the [Look] card, at most 10 page watches are active, a Script throw or a failed read retries, and 72 hours with no good check pause the watch.",
         "A failure that does not fix itself (lost access, a new sign-in, a deleted Tracker, a broken check) pauses the Trigger with one plain line and buttons; a temporary failure sends one line only after a day with no working check.",
         "The Triggers store holds the Trigger, its versions, the Fire keys of the last check, the fires, and the lines that wait to be sent, moves a Trigger between active, paused, ended, and stopped, runs one check at a time, and discards a draft.",
@@ -1664,7 +1666,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/code-mode.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
       ]
     },
     {
@@ -2051,6 +2054,50 @@
         "docs/decisions/0137-planned-jobs.md",
         "docs/areas/goals.md",
         "docs/areas/own-work.md"
+      ]
+    },
+    {
+      "id": "billy-page-renderer",
+      "purpose": [
+        "Draws a Billy Page from its layout and its named values, as one page body for the live page and for each copy (packages/billy-page/README.md).",
+        "The page body has no network, runs no script of the layout, and asks the code around it to open a link of its data.",
+        "The kit has the brand tokens in light and dark and the parts for numbers, charts, tables, progress, timelines, pictures, and tabs.",
+        "Code draws the time and the problem of each source at the foot of the page.",
+        "The bench (openBench, or pnpm --filter @repo/billy-page bench) draws a page at phone size to a picture and lists each request, stopped attempt, navigation, and opened link.",
+        "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.",
+        "telegramPageDocument is the document of a Telegram Mini App around a live page, and telegramPolicy is its content security policy.",
+        "The bench can also open a page of a running local Worker by its address."
+      ],
+      "roots": ["packages/billy-page"],
+      "docs": [
+        "docs/areas/billy-pages.md",
+        "docs/decisions/0140-billy-pages-have-a-free-layout-with-a-kit.md",
+        "docs/decisions/0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md"
+      ]
+    },
+    {
+      "id": "billy-pages",
+      "purpose": [
+        "Makes, stores, sends, and opens the pages of the Owner (apps/agent/src/billy-page).",
+        "BillyPages is the store: a page, its versions, the last value of each source, and its files.",
+        "readPageSource reads one frozen Page Source of any kind (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
+        "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open.",
+        "makePage refuses typed numbers, sources that do not answer, and layout problems, and then stores the page with its picture.",
+        "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
+        "The Edge routes /pages/open, /pages/last-values, and /pages/source show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
+        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does."
+      ],
+      "roots": [
+        "apps/agent/src/billy-page",
+        "apps/agent/src/edge/billy-page-routes.ts",
+        "apps/agent/src/edge/mini-app-login.ts",
+        "apps/agent/src/channels/page-card.ts"
+      ],
+      "docs": [
+        "docs/areas/billy-pages.md",
+        "docs/decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md",
+        "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md",
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
       ]
     }
   ]

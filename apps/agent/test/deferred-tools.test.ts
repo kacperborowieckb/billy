@@ -382,6 +382,7 @@ describe("The Deferred tools of the main Conversation", () => {
         "Goals",
         "Watches",
         "Scripts",
+        "Pages",
         "Profile",
         "Forget",
         "Undo",

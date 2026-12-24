@@ -5,6 +5,8 @@ import type { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import type { StartJob } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { BillyPages } from "../billy-page/billy-pages.ts";
+import type { PagePictures } from "../billy-page/page-pictures.ts";
 import type { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import type { Files } from "../file/files.ts";
@@ -63,6 +65,8 @@ export interface OwnerMessageToolServices
   readonly webSearch: WebSearch["Service"];
   readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
   readonly pageReader: PageReader["Service"];
+  readonly billyPages: BillyPages["Service"];
+  readonly pagePictures: PagePictures["Service"];
   readonly recordToolCost: RecordToolCost;
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
