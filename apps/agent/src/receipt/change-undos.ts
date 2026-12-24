@@ -175,7 +175,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .offset(offset)
       .pipe(Effect.map((rows) => rows.map(toRecorded)));
 
-  const undoableOfReplyTo = Effect.fnUntraced(function* undoableOfReplyTo(
+  const changesOfReplyTo = Effect.fnUntraced(function* changesOfReplyTo(
     channelMessageId: string
   ) {
     const sent = yield* database
@@ -195,7 +195,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .from(receiptUndos)
       .where(
         and(
-          stillUndoable,
+          eq(receiptUndos.listed, true),
           inArray(
             receiptUndos.eventId,
             sent.map(({ eventId }) => eventId)
@@ -277,7 +277,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
     record,
     undoablePage,
     everyUndone,
-    undoableOfReplyTo,
+    changesOfReplyTo,
     openItemsOfCalls,
     find,
     ofCall,

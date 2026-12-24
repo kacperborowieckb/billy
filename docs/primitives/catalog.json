@@ -1012,7 +1012,8 @@
         "docs/decisions/0094-routines-trackers-and-coaching.md",
         "docs/decisions/0095-routine-changes-in-the-owners-own-words.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md"
       ]
     },
     {
@@ -1624,7 +1625,8 @@
         "docs/decisions/0136-a-goal-uses-the-normal-job.md",
         "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
-        "docs/decisions/0135-the-work-log-and-the-wait.md"
+        "docs/decisions/0135-the-work-log-and-the-wait.md",
+        "docs/decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md"
       ]
     },
     {
@@ -1702,7 +1704,8 @@
         "docs/decisions/0114-night-review.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
-        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md"
+        "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
+        "docs/decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md"
       ]
     },
     {
@@ -1750,6 +1753,7 @@
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/decisions/0136-a-goal-uses-the-normal-job.md",
+        "docs/decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
       ]

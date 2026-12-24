@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import { undoableCallsOf } from "../receipt/listed-calls.ts";
+import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
 import type { TargetLabels, Receipt } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
@@ -56,7 +56,7 @@ export const keepFinishedSteps = Effect.fnUntraced(function* keepFinishedSteps({
             .keepReceipt(
               eventId,
               receiptOf(steps, labels),
-              undoableCallsOf(tools, steps)
+              listedCallsOfSteps(tools, steps)
             )
             .pipe(Effect.andThen(keepStoredInputs(tools, eventId, steps)))
         )

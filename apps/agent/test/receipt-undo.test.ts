@@ -397,5 +397,17 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     expect(repliedContext).toContain(
       "The message that the Owner replies to holds u1."
     );
+
+    scriptModel([{ callTools: [undoOf("u1")] }, { say: "It is open." }]);
+    await say(userId, ownerId, { text: "undo that" });
+    scriptModel([{ say: "It is already undone." }]);
+    await say(userId, ownerId, {
+      text: "undo that",
+      replyToMessageId: replyId,
+    });
+
+    expect(lastPromptText()).toContain(
+      "The message that the Owner replies to held changes that can no longer be undone."
+    );
   });
 });

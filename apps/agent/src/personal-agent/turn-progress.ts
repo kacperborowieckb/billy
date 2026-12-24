@@ -227,7 +227,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
           )
         );
 
-  const keepReceipt = Effect.fnUntraced(function* keepReceipt(
+  const writeReceipt = Effect.fnUntraced(function* writeReceipt(
     eventId: string,
     receipt: Option.Option<Receipt>,
     undoableCalls: readonly ListedCall[]
@@ -248,6 +248,9 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       .values({ eventId, ...row })
       .onConflictDoUpdate({ target: turnReceipts.eventId, set: row });
   });
+
+  const keepReceipt = (...request: Parameters<typeof writeReceipt>) =>
+    database.transaction(() => writeReceipt(...request));
 
   const receiptFor = Effect.fnUntraced(function* receiptFor(eventId: string) {
     const [row] = yield* database

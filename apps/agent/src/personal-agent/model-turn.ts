@@ -10,7 +10,7 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
 import { sendPairingButtons } from "../pairing/pairing-button.ts";
-import { undoableCallsOf } from "../receipt/listed-calls.ts";
+import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
   everyChange,
@@ -310,7 +310,7 @@ export const runModelTurn = <Failure, Requirements>({
           committed,
           yield* targetLabelsOfSteps(kind.tools, eventId, committed)
         ),
-        undoableCallsOf(kind.tools, committed)
+        listedCallsOfSteps(kind.tools, committed)
       );
       yield* keepStoredInputs(kind.tools, eventId, committed);
       yield* finished(committed, unanswered);

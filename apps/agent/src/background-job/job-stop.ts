@@ -78,7 +78,14 @@ export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(
 ) {
   const stop = yield* stopBackgroundJob(jobId, eventId);
   if (stop === "Stopped") {
-    yield* giveFreePlaces(behavior);
+    yield* giveFreePlaces(behavior).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning(
+          "The free place of a stopped job was not given; the next end of a job gives it",
+          { jobId, cause }
+        )
+      )
+    );
   }
   return stop;
 });

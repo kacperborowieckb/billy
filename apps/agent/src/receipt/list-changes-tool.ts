@@ -78,7 +78,7 @@ const replacingNoteOf = (
 const wordsOfChat = ({ inverse, ownerLine }: RecordedUndo) => ({
   change:
     inverse._tag === "ReverseServiceChange" && !hasDonePrefix(ownerLine)
-      ? ownerLine
+      ? markUntrustedContent(ownerLine)
       : reversedChangeWordsOf(inverse).change,
 });
 

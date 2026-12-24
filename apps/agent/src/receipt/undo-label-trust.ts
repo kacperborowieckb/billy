@@ -5,7 +5,10 @@ import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 import { changedMutesOf } from "./undo-target-label.ts";
 
-type LabelTrustServices = Pick<InverseServices, "notes" | "routines">;
+type LabelTrustServices = Pick<
+  InverseServices,
+  "notes" | "routines" | "goalPlans"
+>;
 
 const hasUntrustedNote = (
   { notes }: LabelTrustServices,
@@ -29,10 +32,57 @@ const hasUntrustedRoutine = (
     )
   );
 
+const hasUntrustedGoal = (
+  { goalPlans }: LabelTrustServices,
+  goalPlanIds: readonly string[]
+) =>
+  goalPlans.list.pipe(
+    Effect.map((plans) =>
+      plans.some(
+        ({ goalPlanId, notesTrustLevel }) =>
+          goalPlanIds.includes(goalPlanId) && notesTrustLevel === "untrusted"
+      )
+    )
+  );
+
+const hasUntrustedMute = (
+  services: LabelTrustServices,
+  inverse: Extract<UndoInverse, { readonly _tag: "RestorePreference" }>
+) => {
+  const { openLoopIds, goalPlanIds, kinds } = changedMutesOf(inverse);
+  return kinds.length > 0
+    ? Effect.succeed(true)
+    : Effect.all([
+        hasUntrustedNote(services, openLoopIds),
+        hasUntrustedGoal(services, goalPlanIds),
+      ]).pipe(Effect.map((found) => found.includes(true)));
+};
+
+const tagsWithOwnWords = [
+  "RemoveFollowUpHabit",
+  "RestoreCoaching",
+  "RestorePlannedJob",
+  "RestoreProfileEntry",
+  "RestoreStyleRules",
+  "RestoreTimeZone",
+  "RestoreWorkLogEntries",
+  "ReverseServiceChange",
+] as const;
+
+const hasLabelInOwnWords = (
+  inverse: UndoInverse
+): inverse is Extract<
+  UndoInverse,
+  { readonly _tag: (typeof tagsWithOwnWords)[number] }
+> => tagsWithOwnWords.some((tag) => tag === inverse._tag);
+
 export const isUndoLabelUntrusted = (
   services: LabelTrustServices,
   inverse: UndoInverse
 ): Effect.Effect<boolean, unknown> => {
+  if (hasLabelInOwnWords(inverse)) {
+    return Effect.succeed(false);
+  }
   switch (inverse._tag) {
     case "RemoveNote": {
       return Effect.succeed(inverse.after.trustLevel === "untrusted");
@@ -51,11 +101,10 @@ export const isUndoLabelUntrusted = (
     }
     case "RestorePreference": {
       return inverse.key === "muted_proactive_messages"
-        ? hasUntrustedNote(services, changedMutesOf(inverse).openLoopIds)
+        ? hasUntrustedMute(services, inverse)
         : Effect.succeed(false);
     }
-    case "DeleteRoutine":
-    case "RestoreRoutine": {
+    case "DeleteRoutine": {
       return hasUntrustedRoutine(services, [inverse.routineId]);
     }
     case "RestoreEntries": {
@@ -64,8 +113,17 @@ export const isUndoLabelUntrusted = (
         routineIdsOfEntryChanges(inverse.changes)
       );
     }
+    case "RestoreGoalPlan": {
+      return Effect.succeed(inverse.earlier.notesTrustLevel === "untrusted");
+    }
+    case "CancelSchedule":
+    case "RestoreRoutine":
+    case "RestoreSchedule":
+    case "RestoreScheduleEdit": {
+      return Effect.succeed(true);
+    }
     default: {
-      return Effect.succeed(false);
+      return inverse satisfies never;
     }
   }
 };

@@ -27,6 +27,7 @@ import type {
   McpCallInput,
   McpToolServices,
 } from "../mcp/mcp-tool-services.ts";
+import { markUntrustedContent } from "../notes/note.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { doneLineOf } from "../receipt/queued-send-line.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
@@ -112,7 +113,7 @@ const keepUndoOfSend = Effect.fnUntraced(function* keepUndoOfSend(
   yield* (yield* ChangeUndos).list(send.eventId, {
     callId: send.toolCallId,
     ownerLine: doneLine,
-    change: doneLine,
+    change: markUntrustedContent(doneLine),
   });
 });
 

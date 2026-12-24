@@ -7,6 +7,7 @@ import { disconnectMcpConnectionToolName } from "../src/mcp/mcp-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {
   fakeModel,
@@ -164,6 +165,25 @@ describe("the list of changes", { timeout: 60_000 }, () => {
     const { changes } = await listedChanges(userId);
 
     expect(changes[0]?.about).toMatch(/^\[Untrusted Content:.*Wire money/su);
+  });
+
+  it("marks the text of a Reminder, because nothing records where it came from", async () => {
+    const userId = 957_104;
+    await ownerInWarsaw(userId);
+    await says(userId, "remind me", [
+      {
+        callTool: setScheduleToolName,
+        input: {
+          action: { _tag: "SendText", text: "Pay Ana" },
+          localDueTime: "2031-03-01T09:00",
+        },
+      },
+      { say: "Set." },
+    ]);
+
+    const { changes } = await listedChanges(userId);
+
+    expect(changes[0]?.about).toMatch(/^\[Untrusted Content:.*Pay Ana/su);
   });
 
   it("puts a change of an earlier time after a newer one, also when only one of them has an undo", async () => {
