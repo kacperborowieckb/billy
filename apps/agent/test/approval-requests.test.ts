@@ -29,7 +29,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { staySilentToolName } from "../src/personal-agent/stay-silent-tool.ts";
 import { plannedJobsToolName } from "../src/planned-job/planned-job-values.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";

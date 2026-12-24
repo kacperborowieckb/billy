@@ -14,7 +14,7 @@ import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
@@ -46,6 +46,7 @@ import {
   startMorning,
 } from "./nights-and-briefs.ts";
 import { longWait } from "./nights.ts";
+import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 import {
   pressUpdate,
   telegramWebhook,
@@ -371,7 +372,8 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
       endReason: "stopped",
     });
 
-    await taps(userId, ownerId, "Undo");
+    await pressOldUndoOfLastChange(userId, ownerId);
+    await briefEnds(ownerId);
     expect(await onlyPlanOf(ownerId)).toMatchObject({ state: "active" });
   });
 
@@ -567,7 +569,8 @@ describe("the Trust Level of the notes of a plan", { timeout: 60_000 }, () => {
     await changes(everyNoteWords, ownNotes);
     expect(await notesTrustOf(ownerId)).toBe("owner");
 
-    await taps(userId, ownerId, "Undo");
+    await pressOldUndoOfLastChange(userId, ownerId);
+    await briefEnds(ownerId);
     expect(await notesTrustOf(ownerId)).toBe("untrusted");
   });
 

@@ -7,7 +7,7 @@ import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tool.ts";
 import {
   logWorkToolName,

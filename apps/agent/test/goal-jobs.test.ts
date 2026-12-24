@@ -72,6 +72,7 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
+import { pressOldButton } from "./old-undo-button.ts";
 import { everyCall, pauses, resumes } from "./own-work-flow.ts";
 
 const helpsOf = (ownerId: string) =>
@@ -630,7 +631,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
     }
   );
 
-  it("shows in the list of jobs with its goal, and stops with a tap there", async () => {
+  it("shows in the list of jobs with its goal, with no button, and an old Stop button stops it", async () => {
     const userId = 1_018_043;
     const ownerId = await ownerWithGoal(userId);
     const release = holdJobModel();
@@ -640,8 +641,13 @@ describe("a running goal job", { timeout: 60_000 }, () => {
       { callTool: listBackgroundJobsToolName, input: {} },
       { say: "I look for a run for your marathon goal. I started it myself." },
     ]);
-    expect(labelsOfLast()).toEqual(["Stop", "Show me"]);
-    await taps(userId, ownerId, { label: "Stop" });
+    expect(labelsOfLast()).toEqual(["Show me"]);
+    const [job] = await rowsOf<{ job_id: string }>(
+      ownerId,
+      "SELECT job_id FROM background_jobs"
+    );
+    await pressOldButton(userId, `j${job?.job_id}`);
+    await briefEnds(ownerId);
     expect(await statusesOf(ownerId)).toEqual(["stopped"]);
     release();
     await brief(ownerId);

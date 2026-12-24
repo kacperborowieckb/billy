@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { periodText } from "../src/routine/routine-period.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { press, say } from "./mcp-approval-flow.ts";
@@ -29,12 +29,10 @@ beforeEach(() => {
 const multiTurnTimeout = { timeout: 30_000 };
 
 describe("a Routine set up in an owner Turn", multiTurnTimeout, () => {
-  it("makes the Routine, its Tracker, and its daily Check-in Schedule, with a saved Receipt line and no card", async () => {
+  it("makes the Routine, its Tracker, and its daily Check-in Schedule, with no text of code and no card", async () => {
     const ownerId = await ownerWithRoutine(6101);
 
-    expect(lastSentText()).toContain(
-      `Routine set: ${routineName}, check-in daily`
-    );
+    expect(lastSentText()).toBe("Done.");
     expect(await countOf(ownerId, "routines")).toBe(1);
     expect(await countOf(ownerId, "trackers")).toBe(1);
     expect(await countOf(ownerId, "tracker_versions")).toBe(1);
@@ -69,7 +67,7 @@ describe("a Routine set up in an owner Turn", multiTurnTimeout, () => {
     ]);
     await say(userId, "undo that", fakeTelegram.sent.length);
 
-    expect(lastSentText()).toContain("Undone: Routine removed");
+    expect(lastSentText()).toBe("Removed.");
     expect(await countOf(ownerId, "routines")).toBe(0);
     expect(await countOf(ownerId, "trackers")).toBe(0);
     expect(await checkInStateOf(ownerId)).toBe("cancelled");

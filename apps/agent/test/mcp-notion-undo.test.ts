@@ -5,12 +5,11 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import type { FakeMcpTool } from "../control/fake-mcp-tools.ts";
 import { fakeNotionTools } from "../control/mcp-flow/fake-notion-tools.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -23,6 +22,8 @@ import {
   press,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { pressOldButton } from "./old-undo-button.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -224,11 +225,6 @@ const grantBoundsOf = (ownerId: string) =>
     "SELECT target, bounds FROM grants WHERE revoked_at IS NULL"
   );
 
-const lastEditText = () => fakeTelegram.edits.at(-1)?.body.text ?? "";
-
-const lastEditButtons = () =>
-  JSON.stringify(fakeTelegram.edits.at(-1)?.body.reply_markup ?? {});
-
 const outboxOf = (ownerId: string) =>
   rowsOf<{ send_id: number; state: string }>(
     ownerId,
@@ -277,12 +273,12 @@ const queuedChange = async (
   scriptReviewer([{ answer: "allow" }]);
   scriptModel([call, { say: "It runs in 20 s." }]);
   await say(userId, "change my Notion again", "It runs in 20 s.");
-  const messageIndex = fakeTelegram.sent.length - 1;
+  const message = fakeTelegram.sent.at(-1)?.body;
   const [send] = await outboxOf(ownerId);
   return {
     sendId: send?.send_id ?? 0,
-    text: fakeTelegram.sent.at(-1)?.body.text ?? "",
-    messageId: fakeTelegramMessageIdAt(messageIndex),
+    text: message?.text ?? "",
+    buttons: message?.reply_markup?.inline_keyboard ?? [],
   };
 };
 
@@ -334,7 +330,7 @@ describe("a Grant for Notion page creates", { timeout: 60_000 }, () => {
 });
 
 describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
-  it("waits 20 s, shows the confirmed line, and its Undo after the send moves the page to the trash", async () => {
+  it("waits 20 s with no line and no button, and an undo after the send moves the page to the trash", async () => {
     const ownerId = await ownerWithConnection(
       100_916,
       notionCatalogEntry.catalogId
@@ -351,14 +347,18 @@ describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
       flatIn(flatsSourceId, "Flat B")
     );
 
-    expect(queued.text).toContain("Adds in 20 s: ");
+    expect(queued).toMatchObject({
+      text: withTold(
+        "It runs in 20 s.",
+        'I will add "Flat B" to Notion in 20 seconds.'
+      ),
+      buttons: [],
+    });
     expect(callsTo("notion-create-pages")).toHaveLength(1);
     await sendDueOutbox(ownerId);
     expect(callsTo("notion-create-pages")).toHaveLength(2);
-    await vi.waitFor(() => expect(lastEditText()).toContain("Added: "));
-    expect(lastEditButtons()).toContain(`undo:o${queued.sendId}`);
-
-    await press(100_916, `undo:o${queued.sendId}`, queued.messageId);
+    const sentBeforeUndo = fakeTelegram.sent.length;
+    await pressOldButton(100_916, `o${queued.sendId}`);
 
     await vi.waitFor(() =>
       expect(callsTo("notion-delete-pages")).toEqual([
@@ -368,11 +368,40 @@ describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
         },
       ])
     );
-    await vi.waitFor(() => expect(lastEditText()).toContain("Undone: "));
-    expect(lastEditButtons()).not.toContain(`undo:o${queued.sendId}`);
+    expect(fakeTelegram.sent).toHaveLength(sentBeforeUndo);
   });
 
-  it("fails a waiting row with no call after a Revoke", async () => {
+  it("is stopped by an undo in words before the send, and the service gets no call", async () => {
+    const ownerId = await ownerWithConnection(
+      100_919,
+      notionCatalogEntry.catalogId
+    );
+    await seedUntrustedHistory(ownerId);
+    await alwaysFromCard(100_919, ownerId, {
+      call: flatIn(`collection://${flatsSourceId}`, "Flat A"),
+      done: "Added Flat A.",
+    });
+    const { sendId } = await queuedChange(
+      100_919,
+      ownerId,
+      flatIn(flatsSourceId, "Flat B")
+    );
+
+    scriptModel([
+      { callTool: undoReceiptItemToolName, input: { itemId: `o${sendId}` } },
+      { say: "Stopped it." },
+    ]);
+    await say(100_919, "undo that", "Stopped it.");
+    await sendDueOutbox(ownerId);
+
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Stopped it.");
+    expect(await outboxOf(ownerId)).toEqual([
+      { send_id: sendId, state: "cancelled" },
+    ]);
+    expect(callsTo("notion-create-pages")).toHaveLength(1);
+  });
+
+  it("fails a waiting row with no call after a Revoke, and tells it in a new message", async () => {
     const ownerId = await ownerWithConnection(
       100_917,
       notionCatalogEntry.catalogId
@@ -387,7 +416,6 @@ describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
       ownerId,
       flatIn(flatsSourceId, "Flat B")
     );
-    expect(queued.text).toContain("Adds in 20 s: ");
 
     await rowsOf(
       ownerId,
@@ -398,6 +426,9 @@ describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
     expect(await outboxOf(ownerId)).toEqual([
       { send_id: queued.sendId, state: "failed" },
     ]);
+    expect(fakeTelegram.sent.at(-1)?.body).toMatchObject({
+      text: 'I could not add "Flat B" to Notion.',
+    });
     expect(callsTo("notion-create-pages")).toHaveLength(1);
   });
 
@@ -415,14 +446,12 @@ describe("a covered Notion change in the Outbox", { timeout: 60_000 }, () => {
 
     const queued = await queuedChange(100_918, ownerId, markStatusDone);
 
-    expect(queued.text).toContain("Changes in 20 s: ");
     expect(callsTo("notion-update-page")).toHaveLength(1);
     await sendDueOutbox(ownerId);
     expect(callsTo("notion-fetch").length).toBeGreaterThan(fetchesBefore);
     expect(callsTo("notion-update-page")).toHaveLength(2);
-    await vi.waitFor(() => expect(lastEditText()).toContain("Changed: "));
 
-    await press(100_918, `undo:o${queued.sendId}`, queued.messageId);
+    await pressOldButton(100_918, `o${queued.sendId}`);
 
     await vi.waitFor(() =>
       expect(callsTo("notion-update-page").at(-1)?.arguments).toEqual({

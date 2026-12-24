@@ -6,7 +6,7 @@ import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
 import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
 import { changedToolsKeepTheirGate } from "./flow-changed-tools.ts";
 import { expectText, flowCheck } from "./flow-checks.ts";
-import { createRunsWithUndo } from "./flow-create-undoable.ts";
+import { createRunsWithNoTap } from "./flow-create-undoable.ts";
 import { detailsShowTheCall } from "./flow-details.ts";
 import { disconnectFlow } from "./flow-disconnect.ts";
 import { restoreShowsItsChanges } from "./flow-restore.ts";
@@ -112,7 +112,7 @@ const writeAfterApproval = Effect.fnUntraced(function* writeAfterApproval(
   run: FlowRun
 ) {
   yield* Console.log("\n== 4. Create a page");
-  yield* createRunsWithUndo(run, createdTitle).pipe(
+  yield* createRunsWithNoTap(run, createdTitle).pipe(
     expectReviews(run, "the page create", [])
   );
   yield* Console.log("\n== 5. Add text to a page");

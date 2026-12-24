@@ -53,6 +53,7 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
+import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 
 const labelsOf = async (ownerId: string) => {
   const rows = await rowsOf<{ kind: string; label: string | null }>(
@@ -410,14 +411,15 @@ describe(
       expect(await listedLessons(userId)).toContain("stopped_by_owner");
     });
 
-    it("can be taken back with the Undo button of the Receipt", async () => {
+    it("can be taken back with an old Undo button", async () => {
       const userId = 1_020_033;
       const ownerId = await ownerWithGoal(userId);
       await changesHelp({ userId, ownerId }, "stop researching this", {
         stopHelp: ["research"],
       });
 
-      await taps(userId, ownerId, { label: "Undo" });
+      await pressOldUndoOfLastChange(userId, ownerId);
+      await briefEnds(ownerId);
 
       expect(
         await rowsOf(ownerId, "SELECT help_rules FROM goal_plans")

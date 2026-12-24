@@ -70,6 +70,7 @@ export const turnTargetLabels = sqliteTable(
     eventId: text("event_id").notNull(),
     toolCallId: text("tool_call_id").notNull(),
     label: text("label").notNull(),
+    spoken: text("spoken"),
   },
   (table) => [primaryKey({ columns: [table.eventId, table.toolCallId] })]
 );

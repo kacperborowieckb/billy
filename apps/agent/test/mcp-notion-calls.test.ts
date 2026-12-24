@@ -19,7 +19,7 @@ import {
   toolOutputOf,
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
-import { withReceipt } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 
 const notionCallOf = (tool: string, args: Record<string, unknown>) =>
   mcpCallOf(notionCatalogEntry.catalogId, tool, args);
@@ -80,9 +80,9 @@ describe("A Notion page update", { timeout: 40_000 }, () => {
 
       await vi.waitFor(() =>
         expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-          withReceipt(
+          withTold(
             "I could not change the page.",
-            "1 change in a connected service"
+            "I could not make a change in one of your connected services."
           )
         )
       );

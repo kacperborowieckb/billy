@@ -11,6 +11,7 @@ import {
   noteToolFailureMessage,
 } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { clockNamesOf, spokenChange } from "../receipt/spoken-change.ts";
 import { targetTitles } from "../receipt/target-label.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
@@ -35,7 +36,11 @@ import {
   scheduleDueText,
   scheduleKindOf,
 } from "./schedule-summary.ts";
-import { scheduleTargetText } from "./schedule-target-label.ts";
+import {
+  scheduleTargetText,
+  spokenSchedule,
+  spokenScheduleKindOf,
+} from "./schedule-target-label.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 import { isStillSetAs } from "./schedule.ts";
 import {
@@ -258,18 +263,39 @@ export const setScheduleTool = (
         due,
         timeZone,
       }) => {
+        const zone = due.repeat?.timeZone ?? timeZone;
         if (setBy === "agent") {
           const loops = targetTitles(
             knownNotes
               .filter(({ noteId }) => openLoopIds.includes(noteId))
               .map(({ text }) => text)
           );
-          return { ran: `for ${loops}`, notRun: `new follow-up for ${loops}` };
+          const time = shortLocalTimeOf(due.dueAt, zone);
+          const spoken = spokenChange(
+            "set",
+            `${time} as the time to look again at ${loops}`,
+            clockNamesOf(time)
+          );
+          return {
+            ran: `for ${loops}`,
+            notRun: `new follow-up for ${loops}`,
+            spoken: { ran: spoken, notRun: spoken },
+          };
         }
-        const zone = due.repeat?.timeZone ?? timeZone;
         return {
           ran: scheduleTargetText({ action, dueAt: due.dueAt, timeZone: zone }),
           notRun: `new ${scheduleKindOf(action)}, ${shortLocalTimeOf(due.dueAt, zone)}`,
+          spoken: {
+            ran: spokenSchedule("set", {
+              action,
+              dueAt: due.dueAt,
+              timeZone: zone,
+            }),
+            notRun: spokenChange(
+              "set",
+              `the ${spokenScheduleKindOf(action)} for ${shortLocalTimeOf(due.dueAt, zone)}`
+            ),
+          },
         };
       },
       approvalSummary: ({ action, dueText }) =>
@@ -292,6 +318,8 @@ export const setScheduleTool = (
             : [`for ${noteListText(knownNotes, openLoopIds)}`]),
         ].join(", "),
       undoable: () => true,
+      isHousekeeping: (call) =>
+        services.turnOrigin === "proactive" || isFollowUpCall(call),
       fixTarget: {
         keyOf: ({ action, noteId, openLoopIds = [] }) =>
           JSON.stringify([
@@ -309,7 +337,7 @@ export const setScheduleTool = (
         hint: "Set a Reminder, a Scheduled Task, or a follow-up, once or repeating daily, weekly, or monthly.",
         core: true,
       },
-      description: `Set a Schedule for the Owner, one-time with localDueTime or repeating with repeat. The action says what happens at the due time. With SendText, the saved text is sent to the Owner in the chat; use it for fixed words for the Owner, such as a Reminder. With RunPrompt, the agent runs the saved prompt at the due time and sends the result. This is a Scheduled Task. Give its prompt in exactly the words of the Owner's message, with no rewording, because code refuses other words. A follow-up is a RunPrompt Schedule that you set yourself with openLoopIds, when the Owner did not ask for a Schedule (leave out ownerAskedForSchedule). For a follow-up, code writes the stored prompt: a fixed text that names the Open Loops. The text of prompt is not stored, so give any short text. Add what to check in focus, only a task about the Open Loops. Code stores the Focus only after a check. When it does not, the result says focusNotStored, and the follow-up runs with the fixed text alone. Code adds a line about the follow-up under your message, so do not repeat it. Use RunPrompt for work to do at the due time, such as listing open tasks from the Notes of that day. Give times as the local time of the Owner, and never compute a UTC offset. A repeating Schedule stays active after it runs. Another rule, such as every 2 weeks or every year, does not work yet: say so. Offer the nearest rule that works as a button with ${makeProposalToolName}, when you have it. Fails with a message when the time zone is not known, neither or both of localDueTime and repeat are given, the time is in the past, or the time is not real. Give the Owner the local date, weekday, and time of the first due time that it returns, and for a repeating Schedule how it repeats.`,
+      description: `Set a Schedule for the Owner, one-time with localDueTime or repeating with repeat. The action says what happens at the due time. With SendText, the saved text is sent to the Owner in the chat; use it for fixed words for the Owner, such as a Reminder. With RunPrompt, the agent runs the saved prompt at the due time and sends the result. This is a Scheduled Task. Give its prompt in exactly the words of the Owner's message, with no rewording, because code refuses other words. A follow-up is a RunPrompt Schedule that you set yourself with openLoopIds, when the Owner did not ask for a Schedule (leave out ownerAskedForSchedule). For a follow-up, code writes the stored prompt: a fixed text that names the Open Loops. The text of prompt is not stored, so give any short text. Add what to check in focus, only a task about the Open Loops. Code stores the Focus only after a check. When it does not, the result says focusNotStored, and the follow-up runs with the fixed text alone. Use RunPrompt for work to do at the due time, such as listing open tasks from the Notes of that day. Give times as the local time of the Owner, and never compute a UTC offset. A repeating Schedule stays active after it runs. Another rule, such as every 2 weeks or every year, does not work yet: say so. Offer the nearest rule that works as a button with ${makeProposalToolName}, when you have it. Fails with a message when the time zone is not known, neither or both of localDueTime and repeat are given, the time is in the past, or the time is not real. Give the Owner the local date, weekday, and time of the first due time that it returns, and for a repeating Schedule how it repeats.`,
       inputSchema: SetScheduleInput,
       followUp: {
         isInput: Schema.is(SetScheduleInput),

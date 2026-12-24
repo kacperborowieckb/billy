@@ -29,6 +29,7 @@ const McpListValuesSchema = Schema.Struct({
   objects: Schema.optionalKey(McpFieldNameSchema),
   id: McpFieldNameSchema,
   items: McpFieldNameSchema,
+  sender: Schema.optionalKey(McpFieldNameSchema),
 });
 
 export const McpEarlierReadSchema = Schema.Struct({
@@ -55,6 +56,7 @@ export interface McpEarlierState {
   readonly values: Readonly<Record<string, Schema.Json>>;
   readonly parent: string | undefined;
   readonly lists?: readonly McpEarlierList[] | undefined;
+  readonly sender?: string | undefined;
 }
 
 const decodeEnvelope = Schema.decodeUnknownOption(
@@ -142,21 +144,29 @@ const decodeListId = Schema.decodeUnknownOption(Schema.NonEmptyString);
 const decodeListItems = Schema.decodeUnknownOption(Schema.Array(Schema.String));
 
 const listStateOf = (
-  { objects, id, items }: typeof McpListValuesSchema.Type,
+  { objects, id, items, sender }: typeof McpListValuesSchema.Type,
   envelope: Readonly<Record<string, unknown>>
 ): Option.Option<McpEarlierState> =>
   decodeObjects(objects === undefined ? [envelope] : envelope[objects]).pipe(
     Option.flatMap((found) =>
-      Option.all(
-        found.map((object) =>
-          Option.all({
-            id: decodeListId(object[id]),
-            items: decodeListItems(object[items] ?? []),
-          })
-        )
+      Option.map(
+        Option.all(
+          found.map((object) =>
+            Option.all({
+              id: decodeListId(object[id]),
+              items: decodeListItems(object[items] ?? []),
+            })
+          )
+        ),
+        (lists) => ({
+          values: {},
+          parent: undefined,
+          lists,
+          sender:
+            sender === undefined ? undefined : fieldTextOf(found[0], sender),
+        })
       )
-    ),
-    Option.map((lists) => ({ values: {}, parent: undefined, lists }))
+    )
   );
 
 const taggedStateOf = (

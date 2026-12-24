@@ -3,7 +3,7 @@ import { DateTime, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { periodGroupOf } from "../src/routine/metric-groups.ts";
 import { loggedPeriodOf, periodsFrom } from "../src/routine/routine-period.ts";
 import { monthWindow, weekWindow } from "../src/routine/routine-progress.ts";

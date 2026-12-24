@@ -5,10 +5,8 @@ import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
 import { grantTextReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import {
-  undoReceiptItemToolName,
-  unknownReceiptItemMessage,
-} from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { unknownReceiptItemMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import {

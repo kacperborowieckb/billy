@@ -29,6 +29,26 @@ interface FailedTry {
   readonly output: ToolOutput | undefined;
 }
 
+const areDisjoint = (some: readonly string[], others: readonly string[]) =>
+  some.length > 0 &&
+  others.length > 0 &&
+  !some.some((value) => others.includes(value));
+
+const areOtherRecords = (
+  tool: AgentTool,
+  failed: ToolCallPart,
+  later: ToolCallPart
+) => {
+  const records = tool.recordsOf(failed.input);
+  const laterRecords = tool.recordsOf(later.input);
+  return records.length > 0 && laterRecords.length > 0
+    ? areDisjoint(records, laterRecords)
+    : areDisjoint(
+        tool.recordNamesOf(failed.input),
+        tool.recordNamesOf(later.input)
+      );
+};
+
 const isSameChange = (
   tool: AgentTool,
   { call, output }: FailedTry,
@@ -36,7 +56,8 @@ const isSameChange = (
 ) =>
   tool.createsNew ||
   tool.isMissingTarget(failureMessageOf(output)) ||
-  tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input);
+  (tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input) &&
+    !areOtherRecords(tool, call, later));
 
 const isFixableChange = (tool: AgentTool, input: unknown) =>
   tool.createsNew || tool.fixesEveryTry || tool.isUndoable(input);

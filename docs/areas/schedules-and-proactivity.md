@@ -93,7 +93,7 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
   - At or over the Budget, code makes no model call, appends `ScheduledTaskSkipped` with the Budget and the spent cost in USD, writes a Trace `scheduled_task_skipped`, writes an Operator metric of the same kind, completes the Schedule, and sends `Your Scheduled Task "<prompt>" was skipped because of the daily limit for Scheduled Tasks.`
   - A reset after `ScheduledTaskSkipped` finishes the skip: it writes a missing Trace or metric, completes the Schedule, and sends the notice once under the rule for unconfirmed sends.
 - A Scheduled Task is not a Proactive Message: no Quiet Hours, no send Budget, no Outcome. The result of a job that it started waits for the end of Quiet Hours, as each job message.
-- A call of a Scheduled Task Turn that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and its `Adds in 20 s` line is in the Receipt under the message ([Approvals and trust](approvals-and-trust.md#grants), [#909](https://github.com/kacperborowieckb/billy/issues/909)).
+- A call of a Scheduled Task Turn that a Grant covers under the rule of a run without Owner words runs through the Outbox, in place of a Proposal, and the message tells it ([Approvals and trust](approvals-and-trust.md#grants), [#909](https://github.com/kacperborowieckb/billy/issues/909)).
 - **Stored Script Schedules** ([decision 0113](../decisions/0113-standing-permission-over-typed-effects.md), [#913](https://github.com/kacperborowieckb/billy/issues/913)): the Action `RunStoredScript`, next to `RunPrompt`, runs a Stored Script with no model call ([Code mode](code-mode.md#stored-scripts)). Only the `start_stored_script` tap sets one, `set_by` is `owner`, and the Schedule tools refuse to change or cancel it. Its Receipt message and its failure line go to the Primary Channel. Quiet Hours hold the whole run.
 
 ## Prompt Origin and start Trust Level
@@ -170,7 +170,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 ## The tool settings
 
 - One Deferred tool, `settings`, reads and changes six settings of the Owner. Its input `op` names the setting: `time_zone`, `quiet_hours`, `message_budget`, `identity_preset` ([identity-and-voice.md](identity-and-voice.md#the-op-identity_preset)), `mutes`, or `own_work` ([own-work.md](own-work.md#the-control)).
-- Each op keeps its own call class, value sources, refusals, Receipt lines, and undo. The call class of each call is in [Approvals and trust](approvals-and-trust.md). `quiet_hours`, `message_budget`, `mutes`, and `own_work` can also read. `time_zone` and `identity_preset` have no read, because the model sees both values in every Turn.
+- Each op keeps its own call class, value sources, refusals, Receipt items, and undo. The call class of each call is in [Approvals and trust](approvals-and-trust.md). `quiet_hours`, `message_budget`, `mutes`, and `own_work` can also read. `time_zone` and `identity_preset` have no read, because the model sees both values in every Turn.
 - The model sees one flat input with `op` and the fields of all ops, because the provider refuses a choice of forms at the top of an input. Code checks the fields of the op and refuses a call with a field of another op.
 - Where code shows only the name of a tool, it also names the op: `settings (op quiet_hours)` for the model and in the Trace skeleton, and `settings.quiet_hours` in the Operator metrics.
 - **Records from before this tool** ([#985](https://github.com/kacperborowieckb/billy/issues/985)). The five settings had one tool each: `set_time_zone`, `quiet_hours`, `proactive_message_budget`, `set_identity_preset`, and `mute_proactive_message`. Stored records keep these names. Code maps the name and the input to `settings` when it reads them (`settings/earlier-setting-calls.ts`): Pending Approvals, the actions of a Proposal or a Batch, the Conversation, the steps of a Turn that runs again, a stored load, and a Script Intent. An undo item stores no tool name. A Trace replays the rows as they were sent, with the old or the new names.
@@ -230,7 +230,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - **Side Session.** A follow-up of a Side Session follows the same rules. It has no Owner words, so code stores no Focus. Code drops the `noteId` of every follow-up. A `set_schedule` call that is no follow-up follows the gate like each other call: a `RunPrompt` Action is refused as a Standing Instruction, and a Reminder runs with a `done` Receipt item and an undo ([0103](../decisions/0103-no-tool-exceptions-in-the-gate.md)).
 - A follow-up is never a Pending Approval and does not count toward `maxUnaskedChangesPerRun`. The refusal stop of Auto-review still stops it.
 - A `set_schedule` action of a Proposal follows the rules of a tap, not of the run ([proposals.md](proposals.md)).
-- **Receipt.** A follow-up that Billy set by itself gets a `saved` Receipt item ([receipts-and-undo.md](receipts-and-undo.md)).
+- **Receipt.** A follow-up that Billy set by itself gets a `saved` Receipt item. The Owner is told only when the run read outside text ([receipts-and-undo.md](receipts-and-undo.md#what-the-owner-is-told)).
 
 ## Outcomes
 
@@ -405,7 +405,7 @@ A Follow-up Habit is a preference for how Billy sets its own follow-ups. The cod
 - When the Run block of a Brief holds outside text with no source, for example a quoted forwarded message, a free text mail search is denied until the Brief has read another own account, for example the calendar. An Owner with only Gmail can then get a Brief that says nothing about mail.
 - The Write-back of a `model_text` run is `untrusted`, also when its message holds no outside text.
 - A Focus of a Side Session is never stored, also one that only says what to check. The run loads only the linked Open Loops and has the fixed tool set.
-- The Receipt line of a follow-up names only the due time, not the Focus.
+- The Receipt item of a follow-up names only the due time, not the Focus.
 - An expired-Approval entry names only the tool (`call_mcp_tool` for a service), so the model can name the change only when the chat lines show it. A Brief with an uncertain send that did not arrive, or that arrived in part, still ends the period of its list.
 - Operator metrics are best effort. A reset can lose or repeat a data point. A repeat carries the same Event id, and readers count distinct Event ids.
 - No real-model Eval Case covers Outcomes, "less of this", the Focus, or the Brief list of expired Approvals.

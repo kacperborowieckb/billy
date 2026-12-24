@@ -213,7 +213,9 @@ describe("the Outbox of sends under a Grant", { timeout: 60_000 }, () => {
 
     expect(await stateOf(ownerId)).toBe("unconfirmed");
     expect(fakeMcpServer.toolCallRequests).toBe(callsBefore + 1);
-    await waitFor(() => expect(lastEditText()).toContain("Not confirmed: "));
+    await waitFor(() =>
+      expect(lastEditText()).toContain("I cannot confirm that this went out: ")
+    );
   });
 
   it("gives unconfirmed when the result has no id at the path of the Outcome declaration", async () => {
@@ -227,7 +229,9 @@ describe("the Outbox of sends under a Grant", { timeout: 60_000 }, () => {
 
     expect(sentTexts()).toEqual(["hi", "see you at eight"]);
     expect(await stateOf(ownerId)).toBe("unconfirmed");
-    await waitFor(() => expect(lastEditText()).toContain("Not confirmed: "));
+    await waitFor(() =>
+      expect(lastEditText()).toContain("I cannot confirm that this went out: ")
+    );
     expect(lastEditText()).not.toMatch(/^Sent: |\nSent: /u);
   });
 

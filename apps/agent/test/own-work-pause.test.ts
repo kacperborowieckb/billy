@@ -220,7 +220,7 @@ describe("the buttons and the words", slow, () => {
       },
       { say: "Undone." },
     ]);
-    expect(lastText()).toContain("Undone: Own work put back");
+    expect(lastText()).toBe("Undone.");
     expect(await ownWorkOf(ownerId)).toBe('"on"');
   });
 

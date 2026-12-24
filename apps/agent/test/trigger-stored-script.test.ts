@@ -237,13 +237,7 @@ describe("a Trigger fire that starts a Stored Script", timeout, () => {
     expect(createdSummaries()).toEqual(["Yoga"]);
     await expectWakeReasons(ownerId, "trigger", ["work_done"]);
     expect(fakeModel.doGenerateCalls.length).toBe(modelCalls);
-    const buttons = sent.flatMap(
-      ({ body }) =>
-        body.reply_markup?.inline_keyboard
-          .flat()
-          .map(({ callback_data }) => callback_data ?? "") ?? []
-    );
-    expect(buttons.some((data) => data.startsWith("undo:"))).toBe(true);
+    expect(sent.flatMap(({ body }) => body.reply_markup ?? [])).toEqual([]);
     const traces = await rowsOf<{ task: string; result: string }>(
       ownerId,
       "SELECT json_extract(record, '$.task') AS task, result FROM turn_traces WHERE json_extract(record, '$.task') IN ('trigger', 'stored_script_run')"

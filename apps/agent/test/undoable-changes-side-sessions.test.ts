@@ -11,7 +11,6 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -22,9 +21,10 @@ import {
   pendingProposals,
   say,
 } from "./mcp-approval-flow.ts";
+import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { pressUpdate, telegramWebhook } from "./telegram-requests.ts";
+import { withTold } from "./receipt-lines.ts";
 import { multiTurnTimeout, startWatch } from "./trigger-flow.ts";
 
 const changeLimit = defaultBehaviorConfig.maxUnaskedChangesPerRun;
@@ -91,23 +91,8 @@ const runScheduledTask = async (ownerId: string) => {
   return sentBefore;
 };
 
-const undoButtonsAt = (index: number) =>
-  fakeTelegram.sent[index]?.body.reply_markup?.inline_keyboard.map(
-    ([button]) => button?.callback_data
-  );
-
-const pressUndo = async (
-  telegramUserId: number,
-  receiptItemId: string,
-  sentIndex: number
-) => {
-  await telegramWebhook(
-    pressUpdate({
-      fromUserId: telegramUserId,
-      data: `undo:${receiptItemId}`,
-      messageId: fakeTelegramMessageIdAt(sentIndex),
-    })
-  );
+const pressUndo = async (telegramUserId: number, ownerId: string) => {
+  await pressOldUndoOfLastChange(telegramUserId, ownerId);
   await vi.waitFor(() => expect(deletedEventIds()).toHaveLength(1), {
     timeout: 10_000,
   });
@@ -124,20 +109,18 @@ describe(
   "an Undoable change in a Scheduled Task Turn",
   multiTurnTimeout,
   () => {
-    it("runs with no tap, sends the Receipt with an Undo button under the message, and the Undo deletes the event", async () => {
+    it("runs with no tap, says the change in the message with no button, and an undo deletes the event", async () => {
       const ownerId = await ownerWithCalendar(9301);
       scriptModel([createEvent("Yoga"), { say: "I added yoga." }]);
 
       const sentIndex = await runScheduledTask(ownerId);
 
       expect(createdSummaries()).toEqual(["Yoga"]);
-      expect(fakeTelegram.sent[sentIndex]?.body.text).toMatch(
-        /^I added yoga\.\n\nDone: /u
-      );
-      expect(undoButtonsAt(sentIndex)).toEqual(["undo:u1"]);
+      expect(fakeTelegram.sent[sentIndex]?.body.text).toBe("I added yoga.");
+      expect(fakeTelegram.sent[sentIndex]?.body.reply_markup).toBeUndefined();
       expect(await approvalsOf(ownerId)).toEqual([]);
 
-      await pressUndo(9301, "u1", sentIndex);
+      await pressUndo(9301, ownerId);
 
       expect(deletedEventIds()).toEqual(["new-yoga"]);
     });
@@ -167,7 +150,7 @@ describe(
 );
 
 describe("an Undoable change in a Trigger Turn", multiTurnTimeout, () => {
-  it("runs with no tap, sends the Receipt with an Undo button under the message, and the Undo deletes the event", async () => {
+  it("runs with no tap, says the change in the message with no button, and an undo deletes the event", async () => {
     const ownerId = await ownerWithCalendar(9303);
     await startWatch(9303, ownerId);
     const sentBefore = fakeTelegram.sent.length;
@@ -191,13 +174,17 @@ describe("an Undoable change in a Trigger Turn", multiTurnTimeout, () => {
     );
 
     expect(createdSummaries()).toEqual(["Pay Acme"]);
-    expect(fakeTelegram.sent[triggerIndex]?.body.text).toMatch(/\n\nDone: /u);
-    const [undoData] = undoButtonsAt(triggerIndex) ?? [];
-    expect(undoData).toMatch(/^undo:u\d+$/u);
+    expect(fakeTelegram.sent[triggerIndex]?.body).toMatchObject({
+      text: withTold(
+        "Acme sent an invoice. I added a slot to pay it.",
+        'I added "Pay Acme" to Google Calendar.'
+      ),
+    });
+    expect(fakeTelegram.sent[triggerIndex]?.body.reply_markup).toBeUndefined();
     const approvals = await approvalsOf(ownerId);
     expect(approvals.filter(({ state }) => state === "pending")).toEqual([]);
 
-    await pressUndo(9303, String(undoData).slice("undo:".length), triggerIndex);
+    await pressUndo(9303, ownerId);
 
     expect(deletedEventIds()).toEqual(["new-payacme"]);
   });

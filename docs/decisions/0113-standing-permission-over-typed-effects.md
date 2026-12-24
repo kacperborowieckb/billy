@@ -14,7 +14,7 @@ It follows these records:
 
 - [0089](0089-forget-contract-and-storage-manifest.md): the storage manifest and Forget.
 - [0090](0090-owner-cost-limit.md): the Owner Cost Limit.
-- [0098](0098-undo-button-on-receipt-lines.md): the Undo button of a Receipt line.
+- [0098](archive/0098-undo-button-on-receipt-lines.md): the Undo button of a Receipt line.
 - [0099](0099-choose-lines-of-a-batch.md): the Owner chooses the lines of a Batch.
 - [0101](0101-one-call-class.md): the call class.
 - [0102](0102-gate-decides-by-value-source.md): the gate decides from the value source.

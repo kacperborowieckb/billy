@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { SpokenChange } from "./spoken-change.ts";
+
 export type ChangeWords =
   | "new Note"
   | "change to a Note"
@@ -42,7 +44,8 @@ export type ChangeResult =
   | "not_run"
   | "unconfirmed"
   | "waits"
-  | "queued";
+  | "queued"
+  | "queued_undoable";
 
 export interface ToolChange {
   readonly words: ChangeWords;
@@ -79,6 +82,7 @@ export interface SavedItem {
   readonly savedAs: string;
   readonly listedAs?: string;
   readonly addsTarget?: true;
+  readonly spoken?: SpokenChange;
 }
 
 export interface DoneItem {
@@ -96,6 +100,7 @@ export interface FixTarget<Input> {
   readonly keyOf: (input: Input) => string;
   readonly isMiss: (failureMessage: string) => boolean;
   readonly coversEveryTry?: true;
+  readonly recordNamesOf?: (input: Input) => readonly string[];
 }
 
 export interface ChangeReport {
@@ -103,9 +108,10 @@ export interface ChangeReport {
   readonly fixesEveryTry: boolean;
   readonly fixTargetOf: (input: unknown) => string | undefined;
   readonly recordsOf: (input: unknown) => readonly string[];
+  readonly recordNamesOf: (input: unknown) => readonly string[];
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
-  readonly namesOnlyDeniedCalls: boolean;
+  readonly isHousekeeping: (input: unknown) => boolean;
   readonly changeResultOf: (output: unknown) => ChangeResult;
   readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
   readonly doneItemOf: (output: unknown) => DoneItem | undefined;
@@ -116,24 +122,26 @@ export const changeReportOf = ({
   createsNew = false,
   fixesEveryTry = false,
   changeOf = changingNothing,
-  namesOnlyDeniedCalls = false,
+  isHousekeeping = () => false,
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
   doneItemOf = namingNoItem,
   fixTargetOf = () => "",
   recordsOf = () => [],
+  recordNamesOf = () => [],
   isMissingTarget = () => false,
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
   createsNew,
   fixesEveryTry,
   changeOf,
-  namesOnlyDeniedCalls,
+  isHousekeeping,
   changeResultOf,
   savedItemsOf,
   doneItemOf,
   fixTargetOf,
   recordsOf,
+  recordNamesOf,
   isMissingTarget,
   undoneItemsOf,
 });

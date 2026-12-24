@@ -210,15 +210,6 @@ const expiredCallsOf = ({ job, stepNumber }: JobTurnCommit) =>
 
 export const resultCardsText = "These changes wait for your tap:";
 
-export const watchPicturesText = "This is from your watch.";
-
-const textForButtonsOf = ({ job }: JobTurnCommit, hasCards: boolean) => {
-  if (hasCards) {
-    return resultCardsText;
-  }
-  return job.origin === "trigger" ? watchPicturesText : undefined;
-};
-
 const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
   turn: JobTurnCommit,
   finished: FinishedJob,
@@ -228,14 +219,13 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
   const taken = yield* pictures.ofJob(turn.job.jobId);
   const expired = yield* expiredCallsOf(turn);
   const items = itemsOfFinishedJob(finished, taken, expired);
-  const textForButtons = textForButtonsOf(turn, hasCards);
   return {
     kind: "result",
     text: writtenTextOf(finished, taken, expired),
     items:
-      textForButtons === undefined || items.some(isTextItem)
-        ? items
-        : [...items, { text: textForButtons }],
+      hasCards && !items.some(isTextItem)
+        ? [...items, { text: resultCardsText }]
+        : items,
     ...(hasCards ? { approvalsEventId: turn.eventId } : {}),
   } satisfies JobMessage;
 });

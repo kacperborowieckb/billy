@@ -53,7 +53,7 @@ import { sentArgumentsOf } from "./mcp-sent-arguments.ts";
 import { unsupportedInputReason } from "./mcp-server-question-call.ts";
 import { keepServiceChangeUndo } from "./mcp-service-undo.ts";
 import { mcpShortLineOfInput } from "./mcp-short-line.ts";
-import { mcpTargetLabelOf } from "./mcp-target-label.ts";
+import { mcpCallLabelOf } from "./mcp-spoken-change.ts";
 import { callMcpToolToolName } from "./mcp-tool-names.ts";
 import {
   callRefusalOf,
@@ -257,8 +257,7 @@ export const callMcpToolTool = (
         ),
       approvalSummary: (call) =>
         mcpCallApprovalSummaryOf(services.catalog, call),
-      targetLabel: ({ connection }) =>
-        mcpTargetLabelOf(services.catalog, connection),
+      targetLabel: (call) => mcpCallLabelOf(services, call),
       shortLineOf: (input) => mcpShortLineOfInput(services, input),
       ownerSummaryOf: (input, summaryAccess) =>
         Result.match(chosenMcpCallOf(services, input), {

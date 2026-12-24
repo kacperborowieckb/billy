@@ -1,7 +1,7 @@
 import type { ModelMessage } from "ai";
 import { Effect, Option, Schema } from "effect";
 
-import { jobControlOffersOf } from "../channels/undo-offer.ts";
+import { showJobOfferOf } from "../channels/undo-offer.ts";
 import {
   assistantPartsOf,
   isToolCall,
@@ -11,10 +11,10 @@ import { BackgroundJobs } from "./background-jobs.ts";
 import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
 import { listedStarters } from "./list-background-jobs-tool.ts";
 
-export const jobControlOffersOfStart = (startEventId: string) =>
+export const showJobOffersOfStart = (startEventId: string) =>
   BackgroundJobs.pipe(
     Effect.flatMap((jobs) => jobs.startedBy(startEventId)),
-    Effect.map((jobIds) => jobIds.flatMap((jobId) => jobControlOffersOf(jobId)))
+    Effect.map((jobIds) => jobIds.map((jobId) => showJobOfferOf(jobId)))
   );
 
 const decodeListed = Schema.decodeUnknownOption(
@@ -29,7 +29,7 @@ const decodeListed = Schema.decodeUnknownOption(
   })
 );
 
-export const listedOwnJobControlOffersOf = (steps: readonly ModelMessage[]) => {
+export const listedOwnShowJobOffersOf = (steps: readonly ModelMessage[]) => {
   const outputs = toolOutputsOf(steps);
   const goals = steps
     .flatMap((message) => assistantPartsOf(message).filter(isToolCall))
@@ -43,7 +43,7 @@ export const listedOwnJobControlOffersOf = (steps: readonly ModelMessage[]) => {
     .flatMap(({ jobs }) => jobs)
     .filter(({ startedBy }) => startedBy !== "owner")
     .map(({ jobId, goal }) => [jobId, goal] as const);
-  return [...new Map(goals)].flatMap(([jobId, goal]) =>
-    jobControlOffersOf(jobId, goal)
+  return [...new Map(goals)].map(([jobId, goal]) =>
+    showJobOfferOf(jobId, goal)
   );
 };

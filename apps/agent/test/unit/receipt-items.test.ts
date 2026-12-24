@@ -8,6 +8,7 @@ import { mcpChangeResultOf } from "../../src/mcp/mcp-call-output.ts";
 import type { McpCallOutput } from "../../src/mcp/mcp-call-output.ts";
 import { agentTool } from "../../src/model-gateway/agent-tool.ts";
 import { unconfirmedToolMessage } from "../../src/personal-agent/recorded-tool.ts";
+import { messageWithChanges } from "../../src/receipt/message-with-changes.ts";
 import {
   everyChange,
   savedOutsideAndNotDone,
@@ -24,6 +25,8 @@ const isCall = (
 ): value is { readonly connection: string; readonly tool: string } =>
   z.object({ connection: z.string(), tool: z.string() }).safeParse(value)
     .success;
+
+const recordOf = z.object({ record: z.string() });
 
 const tools = {
   change_word: agentTool({
@@ -62,6 +65,14 @@ const tools = {
       isCall(input)
         ? JSON.stringify([input.connection, input.tool])
         : undefined,
+    recordsOf: (input) => {
+      const { data } = recordOf.safeParse(input);
+      return data === undefined ? [] : [data.record];
+    },
+    recordNamesOf: (input) => {
+      const { data } = z.object({ name: z.string() }).safeParse(input);
+      return data === undefined ? [] : [data.name];
+    },
     execute: () => Effect.succeed(null),
   }),
   read_word: agentTool({
@@ -106,8 +117,13 @@ const stepsOf = ({
       ]),
 ];
 
+const nothingOutside = {
+  outsideCalls: new Set<string>(),
+  readOutsideText: false,
+};
+
 const notDoneItemsOf = (steps: readonly ModelMessage[]) =>
-  receiptItemsOf(tools, steps, savedOutsideAndNotDone(new Set()));
+  receiptItemsOf(tools, steps, savedOutsideAndNotDone(nothingOutside));
 
 const serviceOutput = (
   fields: Omit<McpCallOutput, "connection" | "tool">
@@ -141,6 +157,7 @@ describe("the items of a Receipt for changes that did not run", () => {
         connection: "",
         callId: "call",
         ownerLine: "Not done: 1 change to a Note",
+        told: { sentence: "I could not change a note.", names: [] },
       },
     ]);
   });
@@ -155,9 +172,22 @@ describe("the items of a Receipt for changes that did not run", () => {
       name: "a question that waits for the Owner",
       output: serviceOutput({ status: "asks_owner", pendingApprovalId: "id" }),
     },
+    { name: "a call with no result", output: undefined },
+  ])("has none for $name", ({ output }) => {
+    expect(notDoneItemsOf(stepsOf({ output }))).toEqual([]);
+  });
+
+  it.each<{ name: string; output: ToolResultPart["output"] }>([
     {
       name: "a call that is not confirmed",
       output: { type: "error-text", value: unconfirmedToolMessage },
+    },
+    {
+      name: "a call whose unconfirmed message adds a detail",
+      output: {
+        type: "error-text",
+        value: `${unconfirmedToolMessage} The disconnect did not finish.`,
+      },
     },
     {
       name: "a call of a service that did not answer in time",
@@ -167,22 +197,13 @@ describe("the items of a Receipt for changes that did not run", () => {
       name: "a call of a service that may have run",
       output: serviceOutput({ status: "failed" }),
     },
-    { name: "a call with no result", output: undefined },
-  ])("has none for $name", ({ output }) => {
-    expect(notDoneItemsOf(stepsOf({ output }))).toEqual([]);
-  });
-
-  it("has none for a call whose unconfirmed message adds a detail", () => {
-    expect(
-      notDoneItemsOf(
-        stepsOf({
-          output: {
-            type: "error-text",
-            value: `${unconfirmedToolMessage} The disconnect did not finish.`,
-          },
-        })
-      )
-    ).toEqual([]);
+  ])("has an unconfirmed item with its sentence for $name", ({ output }) => {
+    expect(notDoneItemsOf(stepsOf({ output }))).toMatchObject([
+      {
+        case: "unconfirmed",
+        told: { sentence: "I am not sure that I changed a note.", names: [] },
+      },
+    ]);
   });
 
   it("has one for a failed call of a tool that only changes, also with an input that it cannot read", () => {
@@ -250,18 +271,6 @@ describe("the items of a Receipt for every change", () => {
 
   it.each<{ name: string; output: ToolResultPart["output"] }>([
     {
-      name: "a call that is not confirmed",
-      output: { type: "error-text", value: unconfirmedToolMessage },
-    },
-    {
-      name: "a call of a service that did not answer in time",
-      output: serviceOutput({ status: "timed_out" }),
-    },
-    {
-      name: "a call of a service that may have run",
-      output: serviceOutput({ status: "failed" }),
-    },
-    {
       name: "an output of a service that code cannot read",
       output: { type: "json", value: {} },
     },
@@ -321,18 +330,44 @@ describe("the items of a Receipt for every change", () => {
         changeAll({ changed: true }),
       ]),
       scope: everyChange,
-      maxItems: 2,
     }).pipe(Option.getOrThrow);
 
-    expect(receipt.ownerLines.split("\n")).toEqual([
-      "Done: 1 change to a Note",
-      "Not confirmed: 1 change to a Note",
-      "And 1 more change, not listed here",
-    ]);
+    expect(messageWithChanges("I am done.", Option.some(receipt))).toBe(
+      "I am done.\n\nI changed a note. I am not sure that I changed a note. I could not change a note."
+    );
     expect(receiptTextForModel(receipt)).toBe(
-      "(Receipt that code added under this message. Done: change_all_words. Not confirmed: change_word. Not done: change_word.)"
+      "(Receipt: what code recorded for this run. The Owner does not see it. Done: change_all_words. Not confirmed: change_word. Not done: change_word.)"
     );
   });
+});
+
+const itemOf = (itemCase: "done" | "not_done", sentence: string) => ({
+  case: itemCase,
+  toolName: "change_word",
+  meteredTool: "change_word",
+  connection: "",
+  ownerLine: sentence,
+  told: { sentence, names: [] },
+});
+
+it("names each change, also when there are many", () => {
+  expect(
+    messageWithChanges(
+      "I am done.",
+      Option.some({
+        items: [
+          itemOf("done", "I moved A."),
+          ...["B", "C", "D", "E", "F"].map((name) =>
+            itemOf("done", `I moved ${name}.`)
+          ),
+          itemOf("not_done", "I could not move G."),
+          itemOf("not_done", "I could not move H."),
+        ],
+      })
+    )
+  ).toBe(
+    "I am done.\n\nI moved A. I moved B. I moved C. I moved D. I moved E. I moved F. I could not move G. I could not move H."
+  );
 });
 
 describe("the items of a Receipt for a change with no allow", () => {
@@ -340,7 +375,10 @@ describe("the items of a Receipt for a change with no allow", () => {
     receiptItemsOf(
       tools,
       stepsOf(call),
-      savedOutsideAndNotDone(new Set(["call"]))
+      savedOutsideAndNotDone({
+        outsideCalls: new Set(["call"]),
+        readOutsideText: true,
+      })
     );
 
   it("has a Done item when the change ran", () => {
@@ -360,10 +398,6 @@ describe("the items of a Receipt for a change with no allow", () => {
       name: "a call that changed nothing",
       call: changeAll({ changed: false }),
     },
-    {
-      name: "a call that is not confirmed",
-      call: { output: { type: "error-text", value: unconfirmedToolMessage } },
-    },
     { name: "a call with no result", call: { output: undefined } },
   ])("has none for $name", ({ call }) => {
     expect(itemsOfUnasked(call)).toEqual([]);
@@ -381,6 +415,20 @@ const call = (
 });
 
 const ran = serviceOutput({ status: "done" });
+
+const newRecordNamed = (name: string) => ({
+  connection: "calendar",
+  tool: "create_event",
+  name,
+});
+
+const callForRecord = (
+  record: string,
+  output: ToolResultPart["output"]
+): ScriptedCall => ({
+  ...call("create_event", output),
+  input: { connection: "calendar", tool: "create_event", record },
+});
 
 const notDoneLinesOf = (calls: readonly ScriptedCall[]) =>
   notDoneItemsOf(severalCalls(calls)).map(({ ownerLine }) => ownerLine);
@@ -435,6 +483,39 @@ describe("the items of a Receipt for tries of a service call that a later call f
       ])
     ).toEqual(["Not done: 1 change in a connected service"]);
   });
+
+  it.each([
+    { name: "keeps the line", record: "b", lines: 1 },
+    { name: "has no line", record: "a", lines: 0 },
+  ])(
+    "$name when the same tool changed the record $record after a failed change of the record a",
+    ({ record, lines }) => {
+      expect(
+        notDoneLinesOf([
+          callForRecord("a", { type: "execution-denied" }),
+          callForRecord(record, ran),
+        ])
+      ).toHaveLength(lines);
+    }
+  );
+
+  it.each([
+    { name: "keeps the line", later: "Yoga", lines: 1 },
+    { name: "has no line", later: "Dentist", lines: 0 },
+  ])(
+    "$name when a failed new record with the name Dentist is followed by a new record with the name $later",
+    ({ later, lines }) => {
+      expect(
+        notDoneLinesOf([
+          {
+            ...call("create_event", { type: "execution-denied" }),
+            input: newRecordNamed("Dentist"),
+          },
+          { ...call("create_event", ran), input: newRecordNamed(later) },
+        ])
+      ).toHaveLength(lines);
+    }
+  );
 
   it("keeps the line when the success came before the failed try", () => {
     expect(

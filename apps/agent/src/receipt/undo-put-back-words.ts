@@ -31,6 +31,7 @@ export const undoPutBackWords = [
   "Planned Job removed",
   "Work Log put back",
   "Service change reversed",
+  "Waiting call stopped",
 ] as const;
 
 const putBackWordsOfPreference = {

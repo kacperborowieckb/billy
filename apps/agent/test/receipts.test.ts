@@ -39,7 +39,7 @@ import {
   fakeTool,
 } from "./fakes.ts";
 import { seedNoteAndReminder } from "./owner-with-data.ts";
-import { doneLines, notDoneLines, withReceipt } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const unknownNoteId = "00000000-0000-4000-8000-000000000000";
@@ -180,7 +180,7 @@ beforeEach(() => {
 });
 
 describe("the Receipt of a run", { timeout: 40_000 }, () => {
-  it("has one line for a change from outside text, a denied, and a failed change, and none for a change that waits for a tap", async () => {
+  it("says a change from outside text, a denied, and a failed change in plain sentences with no button, and nothing for a change that waits for a tap", async () => {
     const userId = 8401;
     const ownerId = await ownerWithDistantNightReview(userId);
     const { noteId } = await seedNoteAndReminder(ownerId);
@@ -218,22 +218,15 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     await forwardedWithRequest(userId, ownerId);
 
     expect(sentTexts()[0]).toBe(
-      [
+      withTold(
         "Here is what I did.",
-        "",
-        ...doneLines(
-          'close of the Open Loop "Seeded task"',
-          'Reminder "Pay Ana", Thu 09:00'
-        ),
-        ...notDoneLines("1 change to the Profile", "1 change to a Note"),
-      ].join("\n")
+        'I marked "Seeded task" as done.',
+        'I set the reminder "Pay Ana" for Thu 09:00.',
+        "I could not change what I know about you.",
+        "I could not change a note."
+      )
     );
-    expect(fakeTelegram.sent[0]?.body.reply_markup).toEqual({
-      inline_keyboard: [
-        [{ text: expect.stringContaining("Undo: "), callback_data: "undo:u1" }],
-        [{ text: expect.stringContaining("Undo: "), callback_data: "undo:u2" }],
-      ],
-    });
+    expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
     expect(sentTexts().slice(1).join("\n")).not.toContain("Not done");
     const entries = await changeEntriesOf(ownerId);
     expect(entries.slice(entriesBefore.length)).toEqual([
@@ -251,7 +244,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
         kind: "receipt",
         trustLevel: "owner",
         content:
-          "(Receipt that code added under this message. Done: close_open_loop, set_schedule. Not done: update_profile, update_note.)",
+          "(Receipt: what code recorded for this run. The Owner does not see it. Done: close_open_loop, set_schedule. Not done: update_profile, update_note.)",
       },
     ]);
     expect(receiptPoints().map(({ blobs }) => blobs)).toEqual(
@@ -273,34 +266,31 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     expect(JSON.stringify(receiptPoints())).not.toMatch(/Pay|rhymes|clear/u);
   });
 
-  it("shows at most the item limit and then the count of the others, and a later Turn reads its row", async () => {
+  it("says equal failures once with their count, and a later Turn reads its row", async () => {
     const userId = 8402;
     const ownerId = await ownerWithDistantNightReview(userId);
-    const limit = defaultBehaviorConfig.maxReceiptItems;
+    const failures = 7;
     scriptModel([
-      { callTools: Array.from({ length: limit + 2 }, () => closeUnknown) },
+      { callTools: Array.from({ length: failures }, () => closeUnknown) },
       { say: "None of these closed." },
     ]);
 
     await say(userId, ownerId, "close them all");
 
     expect(sentTexts()).toEqual([
-      [
-        withReceipt(
-          "None of these closed.",
-          ...Array.from({ length: limit }, () => "1 change to an Open Loop")
-        ),
-        "And 2 more changes, not listed here",
-      ].join("\n"),
+      withTold(
+        "None of these closed.",
+        `I could not mark a note as done, ${failures} times.`
+      ),
     ]);
-    expect(receiptPoints()).toHaveLength(limit + 2);
+    expect(receiptPoints()).toHaveLength(failures);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
 
     scriptModel([{ say: "Nothing was closed." }]);
     await say(userId, ownerId, "what happened?");
 
     expect(JSON.stringify(lastPrompt())).toContain(
-      "(Receipt that code added under this message. Not done: close_open_loop,"
+      "(Receipt: what code recorded for this run. The Owner does not see it. Not done: close_open_loop,"
     );
     expect(systemTextOf(lastPrompt())).toContain(honestResultsRule);
     expect(sentTexts().at(-1)).toBe("Nothing was closed.");
@@ -314,7 +304,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       refusal: silenceAfterFailureMessage,
     },
   ])(
-    "refuses $tool with a reason and delivers the lines as the message",
+    "refuses $tool with a reason and delivers the sentence as the message",
     async ({ userId, tool, input, refusal }) => {
       const ownerId = await ownerWithDistantNightReview(userId);
       scriptModel([
@@ -327,13 +317,13 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
       expect(JSON.stringify(lastPrompt())).toContain(refusal);
       expect(fakeTelegram.reactions).toEqual([]);
-      expect(sentTexts()).toEqual(notDoneLines("1 change to an Open Loop"));
+      expect(sentTexts()).toEqual(["I could not mark a note as done."]);
       expect(await lastRowOf(ownerId)).toMatchObject({ kind: "receipt" });
       expect(await rowsOfKind(ownerId, "reply")).toEqual([]);
     }
   );
 
-  it("sends the lines with the failure notice when the model call fails, and stores them", async () => {
+  it("sends the sentence with the failure notice when the model call fails, and stores them", async () => {
     const userId = 8405;
     const ownerId = await ownerWithDistantNightReview(userId);
     scriptModel([{ callTools: [closeUnknown] }]);
@@ -347,14 +337,14 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
     expect(sentTexts()[0]).toContain(honestFailureText);
     expect(sentTexts()[0]).toContain(
-      `\n\n${notDoneLines("1 change to an Open Loop").join("\n")}`
+      `\n\n${"I could not mark a note as done."}`
     );
     expect(await lastRowOf(ownerId)).toMatchObject({ kind: "receipt" });
     expect(receiptPoints()).toHaveLength(1);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
   });
 
-  it("sends the same lines once after a reset before the send", async () => {
+  it("sends the same sentence once after a reset before the send", async () => {
     const userId = 8406;
     const ownerId = await ownerWithDistantNightReview(userId);
     scriptModel([{ callTools: [closeUnknown] }]);
@@ -371,13 +361,13 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     await idleInbox(ownerId);
 
     expect(sentTexts()).toEqual([
-      withReceipt("It stays open.", "1 change to an Open Loop"),
+      withTold("It stays open.", "I could not mark a note as done."),
     ]);
     expect(await rowsOfKind(ownerId, "receipt")).toHaveLength(1);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
   });
 
-  it("stores the same lines after a reset that follows the send, and sends nothing again", async () => {
+  it("stores the same sentence after a reset that follows the send, and sends nothing again", async () => {
     const userId = 8407;
     const ownerId = await ownerWithDistantNightReview(userId);
     scriptModel([{ callTools: [closeUnknown] }, { say: "It stays open." }]);
@@ -411,7 +401,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     await idleInbox(ownerId);
 
     expect(sentTexts()).toEqual([
-      withReceipt("It stays open.", "1 change to an Open Loop"),
+      withTold("It stays open.", "I could not mark a note as done."),
     ]);
     const rows = await conversationOf(ownerId);
     expect(rows.slice(-2)).toMatchObject([
@@ -419,7 +409,7 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
       {
         kind: "receipt",
         content:
-          "(Receipt that code added under this message. Not done: close_open_loop.)",
+          "(Receipt: what code recorded for this run. The Owner does not see it. Not done: close_open_loop.)",
       },
     ]);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
@@ -428,12 +418,10 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
 
 const refusedModelText = "All of it is done.";
 
-const stoppedRunLines = [
+const stoppedRunText = [
   reviewStoppedNotice,
   "",
-  'Done: Reminder "Pay Ana", Thu 09:00',
-  'Done: close of the Open Loop "Seeded task"',
-  ...notDoneLines("1 new Note", "1 new Note", "1 new Note"),
+  'I set the reminder "Pay Ana" for Thu 09:00. I marked "Seeded task" as done. I could not save a note, 3 times.',
 ].join("\n");
 
 const stoppedRunRows = [
@@ -442,7 +430,7 @@ const stoppedRunRows = [
     kind: "receipt",
     trustLevel: "owner",
     content:
-      "(Receipt that code added under this message. Done: set_schedule, close_open_loop. Not done: keep_note, keep_note, keep_note.)",
+      "(Receipt: what code recorded for this run. The Owner does not see it. Done: set_schedule, close_open_loop. Not done: keep_note, keep_note, keep_note.)",
   },
 ];
 
@@ -496,7 +484,7 @@ describe("the Receipt at the refusal limit", { timeout: 40_000 }, () => {
       "ScheduleSet",
       "OpenLoopClosed",
     ]);
-    expect(sentTexts()[0]).toBe(stoppedRunLines);
+    expect(sentTexts()[0]).toBe(stoppedRunText);
     expect(JSON.stringify(fakeTelegram.sent[1]?.body)).toContain("approve:");
     expect(fakeModel.doGenerateCalls).toHaveLength(2);
     const rows = await conversationOf(ownerId);

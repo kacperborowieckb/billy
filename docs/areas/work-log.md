@@ -50,7 +50,7 @@ The step that [plans the next job](goals.md#the-planning-step) of a goal sees a 
 
 - **`work_log`** is a tool of the Owner message Turn, in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries.
 - **A correction** must be in the words that the Owner typed in this message. The entry then has the trust of the Owner words. Its Finding key and its mark stay.
-- **Undo.** A correction and a deletion are `Undoable`, with a Receipt line and an Undo button ([Receipts and undo](receipts-and-undo.md)).
+- **Undo.** A correction and a deletion are `Undoable`, with a Receipt item and an undo in words ([Receipts and undo](receipts-and-undo.md)).
 
 ## Forget
 

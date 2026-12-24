@@ -584,7 +584,8 @@ describe("a Batch of the waiting calls of one run", { timeout: 30_000 }, () => {
 
 const stoppedReply = "I stopped after the second page.";
 
-const failedReply = `${stoppedReply}\n\nNot done: change in Test server`;
+const unconfirmedReply = `${stoppedReply}\n\nI am not sure that I made the change in Test server.`;
+const failedReply = `${stoppedReply}\n\nI could not make the change in Test server.`;
 
 const askingForm = {
   resultType: "input_required",
@@ -678,7 +679,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
       tool: "slow_write",
       state: "unconfirmed",
       label: "Not confirmed",
-      reply: stoppedReply,
+      reply: unconfirmedReply,
     },
     {
       name: "gets a Server Question",
@@ -728,7 +729,7 @@ describe("the run of a Batch of three calls", { timeout: 30_000 }, () => {
     await expectStoppedAtSecond(ownerId, batch, {
       state: "unconfirmed",
       label: "Not confirmed",
-      reply: stoppedReply,
+      reply: unconfirmedReply,
     });
     await tapAll();
     await runDurableObjectAlarm(await agentOf(ownerId));

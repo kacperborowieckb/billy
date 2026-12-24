@@ -1,16 +1,15 @@
 import type { ModelMessage } from "ai";
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
+import { messageWithChanges } from "../receipt/message-with-changes.ts";
 import {
   everyChange,
-  messageWithReceipt,
   receiptAfter,
   ReceiptSchema,
   receiptOf,
@@ -41,7 +40,6 @@ interface JobTurnChanges {
   readonly tools: AgentTools;
   readonly steps: readonly ModelMessage[];
   readonly trustLevel: TrustLevel;
-  readonly behavior: Pick<BehaviorConfig, "maxReceiptItems">;
 }
 
 export const queueJobTurnReceipt = Effect.fnUntraced(
@@ -51,7 +49,6 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
     tools,
     steps,
     trustLevel,
-    behavior,
   }: JobTurnChanges) {
     const progress = yield* TurnProgress;
     const { database } = yield* AgentStorage;
@@ -59,15 +56,13 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
       tools,
       steps,
       scope: everyChange,
-      maxItems: behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(tools, eventId, steps),
     });
     return yield* database.transaction(() =>
       Effect.gen(function* queueUntoldChanges() {
         const untold = receiptAfter(
           yield* progress.receiptFor(eventId),
-          receipt,
-          behavior.maxReceiptItems
+          receipt
         );
         yield* progress.keepReceipt(
           eventId,
@@ -83,7 +78,7 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
             messageId: messageIdOf(eventId, untold.value),
             jobId,
             kind: "receipt",
-            text: messageWithReceipt(jobReceiptLead, untold),
+            text: messageWithChanges(jobReceiptLead, untold),
             approvalsEventId: null,
             trustLevel,
             sendAt: DateTime.formatIso(yield* DateTime.now),

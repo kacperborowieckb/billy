@@ -25,6 +25,7 @@ import {
   turnTargetLabels,
   writeBackMarkers,
 } from "./turn-progress-schema.ts";
+import { targetLabelsIn } from "./turn-target-labels.ts";
 import type { WriteBackMarker } from "./write-back.ts";
 
 const encodeMessage = Schema.encodeSync(ModelMessageJsonSchema);
@@ -348,33 +349,6 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     );
   }, Effect.orDie);
 
-  const keepTargetLabel = (
-    eventId: string,
-    toolCallId: string,
-    label: string
-  ) =>
-    database
-      .insert(turnTargetLabels)
-      .values({ eventId, toolCallId, label })
-      .onConflictDoNothing()
-      .pipe(Effect.asVoid, Effect.orDie);
-
-  const targetLabelsFor = (eventId: string) =>
-    database
-      .select({
-        toolCallId: turnTargetLabels.toolCallId,
-        label: turnTargetLabels.label,
-      })
-      .from(turnTargetLabels)
-      .where(eq(turnTargetLabels.eventId, eventId))
-      .pipe(
-        Effect.map(
-          (rows) =>
-            new Map(rows.map(({ toolCallId, label }) => [toolCallId, label]))
-        ),
-        Effect.orDie
-      );
-
   const keepWriteBackMarker = Effect.fnUntraced(function* keepWriteBackMarker(
     eventId: string,
     marker: WriteBackMarker
@@ -408,8 +382,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
     outsideChangesFor,
     keepStoredInputs,
     storedInputsFor,
-    keepTargetLabel,
-    targetLabelsFor,
+    ...targetLabelsIn(database),
     ...grantedCallsIn(database),
     forgetSettled: forgetSettledIn(database),
     markModelStep,

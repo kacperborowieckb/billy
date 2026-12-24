@@ -95,6 +95,8 @@ const lastEditTextIn = (chatId: number) =>
 
 const stoppedReply = "I stopped after the second page.";
 
+const unconfirmedReply = `${stoppedReply}\n\nI am not sure that I made the change in Test server.`;
+
 const calledTools = () => fakeMcpServer.calls.map(({ tool }) => tool);
 
 const expectStoppedAtSecond = async (
@@ -236,7 +238,7 @@ describe(
         userId: 8843,
         state: "unconfirmed",
         label: "Not confirmed",
-        reply: stoppedReply,
+        reply: unconfirmedReply,
       });
       await tapAll();
       await runDurableObjectAlarm(await agentOf(ownerId));

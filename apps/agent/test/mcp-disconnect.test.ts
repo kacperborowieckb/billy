@@ -46,6 +46,7 @@ import {
   stateChangesOf,
   storedTokensOf,
 } from "./mcp-oauth-flow.ts";
+import { withTold } from "./receipt-lines.ts";
 import {
   pressUpdate,
   telegramWebhook,
@@ -831,7 +832,10 @@ describe("a Choice whose disconnect action a Restart cuts", () => {
       await advanceUntil(async () => {
         await runDurableObjectAlarm(await agentOf(ownerId));
         expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-          "The disconnect is not confirmed."
+          withTold(
+            "The disconnect is not confirmed.",
+            "I am not sure that I disconnected Test server."
+          )
         );
       });
       await tapChoice(telegramUserId, disconnectChoice);

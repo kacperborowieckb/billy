@@ -5,10 +5,8 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { changesPerPage } from "../src/receipt/list-changes-tool.ts";
-import {
-  changedSinceMessage,
-  undoReceiptItemToolName,
-} from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { everyToolSet } from "./every-tool-set.ts";
 import {
   fakeMemoryReviewModel,

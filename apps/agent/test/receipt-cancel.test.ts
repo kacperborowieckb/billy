@@ -5,10 +5,8 @@ import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  changedSinceMessage,
-  undoReceiptItemToolName,
-} from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
@@ -24,7 +22,7 @@ import {
   seededReminderText,
   seedNoteAndReminder,
 } from "./owner-with-data.ts";
-import { notDoneLines } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const unknownNoteId = "00000000-0000-4000-8000-000000000000";
@@ -152,7 +150,7 @@ describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {
     await forwardedThenSay(userId, ownerId, "Done with the seeded task");
 
     expect(sentTexts()).toEqual([
-      'Closed it.\n\nDone: close of the Open Loop "Seeded task"',
+      'Closed it.\n\nI marked "Seeded task" as done.',
     ]);
   });
 });
@@ -211,7 +209,7 @@ describe(
       await forwardedThenSay(userId, ownerId, "keep the forward");
 
       expect(sentTexts()).toEqual([
-        ["Could not keep it.", "", ...notDoneLines("1 new Note")].join("\n"),
+        withTold("Could not keep it.", "I could not save a note."),
       ]);
       expect(await countOf(ownerId, "notes")).toBe(0);
     });
@@ -239,7 +237,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     ).toEqual([]);
     expect(sentTexts()[0]).toMatch(
       new RegExp(
-        `^Dropped it\\.\\n\\nReminder cancelled: ${seededReminderText}, \\w{3} 09:00$`,
+        `^Dropped it\\.\\n\\nI cancelled the reminder "${seededReminderText}" for \\w{3} 09:00\\.$`,
         "u"
       )
     );
@@ -254,9 +252,7 @@ describe("a cancel of a Schedule", { timeout: 60_000 }, () => {
     scriptModel([{ callTools: [undoOf("u1")] }, { say: "Back." }]);
     await say(userId, ownerId, "undo that");
 
-    expect(sentTexts().at(-1)).toBe(
-      'Back.\n\nUndone: Reminder put back: Reminder "Seeded reminder", Thu 09:00'
-    );
+    expect(sentTexts().at(-1)).toBe("Back.");
     expect(
       await rowsOf<{ text: string; state: string }>(
         ownerId,

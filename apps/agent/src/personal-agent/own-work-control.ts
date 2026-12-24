@@ -25,6 +25,7 @@ import type { ConversationRow } from "./conversation.ts";
 import { send } from "./delivery.ts";
 import { Inbox } from "./inbox.ts";
 import { showSettled } from "./settled-offers.ts";
+import { tellUnshownSend } from "./unshown-send.ts";
 
 export const ownWorkPressNotices = {
   paused: "Paused",
@@ -66,6 +67,7 @@ const withdrawSend = Effect.fnUntraced(function* withdrawSend(sendId: number) {
       recordedAs: `${eventId}:outbox:${sendId}`,
       rows: [withdrawnRowOf(withdrawn.value)],
     });
+    yield* tellUnshownSend(withdrawn.value, "failed");
   }
   yield* showSettled(queuedSendOfferIdOf(sendId));
 });

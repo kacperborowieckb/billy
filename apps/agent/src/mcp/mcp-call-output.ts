@@ -1,7 +1,9 @@
 import { Schema } from "effect";
 
 import { mcpCallStatuses } from "../personal-agent/storage-values.ts";
+import { SpokenChangeSchema } from "../receipt/spoken-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
+import { mcpNamesIn } from "./mcp-spoken-change.ts";
 
 export const McpCallOutputSchema = Schema.Struct({
   connection: Schema.String,
@@ -10,12 +12,14 @@ export const McpCallOutputSchema = Schema.Struct({
   result: Schema.optionalKey(Schema.String),
   truncated: Schema.optionalKey(Schema.Literal(true)),
   notice: Schema.optionalKey(Schema.String),
+  canBeUndone: Schema.optionalKey(Schema.Literal(true)),
   notMade: Schema.optionalKey(Schema.Literal(true)),
   notSent: Schema.optionalKey(Schema.Literal(true)),
   pendingApprovalId: Schema.optionalKey(Schema.String),
   boundedRead: Schema.optionalKey(Schema.Literal(true)),
   ownAccountRead: Schema.optionalKey(Schema.Literal(true)),
   savedLine: Schema.optionalKey(Schema.String),
+  savedItem: Schema.optionalKey(SpokenChangeSchema),
   unconfirmed: Schema.optionalKey(Schema.Literal(true)),
   resultCount: Schema.optionalKey(Schema.Int),
   omittedIds: Schema.optionalKey(Schema.Int),
@@ -49,7 +53,7 @@ export const mcpChangeResultOf = (output: unknown): ChangeResult => {
       return output.unconfirmed === true ? "unconfirmed" : "ran";
     }
     case "queued": {
-      return "queued";
+      return output.canBeUndone === true ? "queued_undoable" : "queued";
     }
     case "asks_owner": {
       return output.pendingApprovalId === undefined ? "not_run" : "waits";
@@ -71,6 +75,9 @@ export const mcpSavedItemsOf = (output: unknown): readonly SavedItem[] =>
         {
           ownerLine: output.savedLine,
           savedAs: `private item in ${output.connection}`,
+          ...(output.savedItem === undefined
+            ? {}
+            : { spoken: output.savedItem }),
         },
       ]
     : [];
@@ -91,5 +98,7 @@ export const mcpReceiptReport = {
     }) => JSON.stringify([connection, tool]),
     isMiss: () => false,
     coversEveryTry: true,
+    recordNamesOf: ({ arguments: args }: { readonly arguments?: unknown }) =>
+      mcpNamesIn(args),
   },
 } as const;

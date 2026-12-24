@@ -11,16 +11,17 @@ import {
 } from "../src/personal-agent/undo-press.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { deviceClient, newClientMessageId } from "./device-client.ts";
+import { earlierVersionSent } from "./earlier-undo-message.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { withTold } from "./receipt-lines.ts";
 import {
   pressUpdate,
   telegramWebhook,
@@ -54,6 +55,8 @@ const reminderOf = (text: string) => ({
   },
 });
 
+const lineOf = (reminder: string) => `Done: Reminder "${reminder}", Thu 09:00`;
+
 const setTwoReminders = async (userId: number, ownerId: string) => {
   fakeBurstWait.quietMillis = 400;
   fakeBurstWait.maxWaitMillis = 5000;
@@ -75,13 +78,15 @@ const setTwoReminders = async (userId: number, ownerId: string) => {
   );
   await telegramWebhook(textUpdate({ fromUserId: userId, text: "remind me" }));
   await idleInbox(ownerId);
-  const index = fakeTelegram.sent.findIndex(
-    ({ body }) => body.reply_markup !== undefined
-  );
-  return {
-    messageId: fakeTelegramMessageIdAt(index),
-    body: fakeTelegram.sent[index]?.body,
-  };
+  const reply = fakeTelegram.sent.at(-1)?.body;
+  const messageId = await earlierVersionSent(ownerId, {
+    text: `Set.\n\n${lineOf("Pay Ana")}\n${lineOf("Call Bo")}`,
+    offers: [
+      { receiptItemId: "u1", lines: [lineOf("Pay Ana")] },
+      { receiptItemId: "u2", lines: [lineOf("Call Bo")] },
+    ],
+  });
+  return { messageId, reply, earlier: fakeTelegram.sent.at(-1)?.body };
 };
 
 const activeReminders = async (ownerId: string) => {
@@ -120,94 +125,109 @@ beforeEach(() => {
   fakeApp.useMobileChannel();
 });
 
-describe("the Undo button of a Receipt line", { timeout: 60_000 }, () => {
-  it("puts back exactly that change once, in both copies", async () => {
-    const userId = 8671;
-    const ownerId = await ownerInWarsaw(userId);
-    const { messageId, body } = await setTwoReminders(userId, ownerId);
-    expect(body?.reply_markup?.inline_keyboard).toEqual([
-      [
-        {
-          text: 'Undo: Reminder "Pay Ana", Thu 09:00',
-          callback_data: "undo:u1",
+describe(
+  "the Undo button in a message of an earlier version",
+  { timeout: 60_000 },
+  () => {
+    it("puts back exactly that change once, in both copies", async () => {
+      const userId = 8671;
+      const ownerId = await ownerInWarsaw(userId);
+      const { messageId, reply, earlier } = await setTwoReminders(
+        userId,
+        ownerId
+      );
+      expect(reply?.text).toBe(
+        withTold(
+          "Set.",
+          'I set the reminder "Pay Ana" for Thu 09:00.',
+          'I set the reminder "Call Bo" for Thu 09:00.'
+        )
+      );
+      expect(reply?.reply_markup).toBeUndefined();
+      expect(earlier?.reply_markup?.inline_keyboard).toEqual([
+        [
+          {
+            text: 'Undo: Reminder "Pay Ana", Thu 09:00',
+            callback_data: "undo:u1",
+          },
+        ],
+        [
+          {
+            text: 'Undo: Reminder "Call Bo", Thu 09:00',
+            callback_data: "undo:u2",
+          },
+        ],
+      ]);
+
+      expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
+        undonePressNotice
+      );
+
+      expect(await activeReminders(ownerId)).toEqual(["Call Bo"]);
+      expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+        message_id: messageId,
+        text: 'Set.\n\nUndone: Reminder "Pay Ana", Thu 09:00\nDone: Reminder "Call Bo", Thu 09:00',
+        reply_markup: {
+          inline_keyboard: [[{ callback_data: "undo:u2" }]],
         },
-      ],
-      [
-        {
-          text: 'Undo: Reminder "Call Bo", Thu 09:00',
-          callback_data: "undo:u2",
-        },
-      ],
-    ]);
+      });
+      const app = await deviceClient(ownerId);
+      const { items } = await app.read({ _tag: "ReadNewest" });
+      const appCopy = items.find(
+        (item) => item._tag === "BillyText" && item.undoButtons !== undefined
+      );
+      expect(
+        items.findLast((item) => item._tag === "BillyTextEdited")
+      ).toMatchObject({
+        editsItemId: appCopy?.itemId,
+        text: expect.stringContaining('Undone: Reminder "Pay Ana"'),
+        undoButtons: [{ receiptItemId: "u2" }],
+      });
 
-    expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
-      undonePressNotice
-    );
+      expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
+        alreadyUndonePressNotice
+      );
+      expect(await activeReminders(ownerId)).toEqual(["Call Bo"]);
 
-    expect(await activeReminders(ownerId)).toEqual(["Call Bo"]);
-    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
-      message_id: messageId,
-      text: 'Set.\n\nUndone: Reminder "Pay Ana", Thu 09:00\nDone: Reminder "Call Bo", Thu 09:00',
-      reply_markup: {
-        inline_keyboard: [[{ callback_data: "undo:u2" }]],
-      },
+      const pressId = newClientMessageId();
+      app.socket.send(
+        clientFrameText({
+          _tag: "PressUndo",
+          pressId,
+          itemId: appCopy?.itemId ?? "",
+          receiptItemId: "u2",
+        })
+      );
+      expect(await app.pressAnswerOf(pressId)).toMatchObject({
+        notice: undonePressNotice,
+      });
+      await idleInbox(ownerId);
+      expect(await activeReminders(ownerId)).toEqual([]);
+      expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+        text: 'Set.\n\nUndone: Reminder "Pay Ana", Thu 09:00\nUndone: Reminder "Call Bo", Thu 09:00',
+        reply_markup: { inline_keyboard: [] },
+      });
     });
-    const app = await deviceClient(ownerId);
-    const { items } = await app.read({ _tag: "ReadNewest" });
-    const appCopy = items.find(
-      (item) => item._tag === "BillyText" && item.undoButtons !== undefined
-    );
-    expect(
-      items.findLast((item) => item._tag === "BillyTextEdited")
-    ).toMatchObject({
-      editsItemId: appCopy?.itemId,
-      text: expect.stringContaining('Undone: Reminder "Pay Ana"'),
-      undoButtons: [{ receiptItemId: "u2" }],
+
+    it("changes nothing when the change was changed after", async () => {
+      const userId = 8672;
+      const ownerId = await ownerInWarsaw(userId);
+      const { messageId } = await setTwoReminders(userId, ownerId);
+      await runInDurableObject(
+        await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
+        (_, state) => {
+          state.storage.sql.exec(
+            "UPDATE schedules SET changed_at = '2098-01-01T00:00:00.000Z' WHERE text = 'Pay Ana'"
+          );
+        }
+      );
+
+      expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
+        changedSincePressNotice
+      );
+
+      expect(await activeReminders(ownerId)).toEqual(["Pay Ana", "Call Bo"]);
+      expect(fakeTelegram.edits).toEqual([]);
     });
-
-    expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
-      alreadyUndonePressNotice
-    );
-    expect(await activeReminders(ownerId)).toEqual(["Call Bo"]);
-
-    const pressId = newClientMessageId();
-    app.socket.send(
-      clientFrameText({
-        _tag: "PressUndo",
-        pressId,
-        itemId: appCopy?.itemId ?? "",
-        receiptItemId: "u2",
-      })
-    );
-    expect(await app.pressAnswerOf(pressId)).toMatchObject({
-      notice: undonePressNotice,
-    });
-    await idleInbox(ownerId);
-    expect(await activeReminders(ownerId)).toEqual([]);
-    expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
-      text: 'Set.\n\nUndone: Reminder "Pay Ana", Thu 09:00\nUndone: Reminder "Call Bo", Thu 09:00',
-      reply_markup: { inline_keyboard: [] },
-    });
-  });
-
-  it("changes nothing when the change was changed after", async () => {
-    const userId = 8672;
-    const ownerId = await ownerInWarsaw(userId);
-    const { messageId } = await setTwoReminders(userId, ownerId);
-    await runInDurableObject(
-      await personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId)),
-      (_, state) => {
-        state.storage.sql.exec(
-          "UPDATE schedules SET changed_at = '2098-01-01T00:00:00.000Z' WHERE text = 'Pay Ana'"
-        );
-      }
-    );
-
-    expect(await tapUndo({ userId, ownerId, messageId }, "u1")).toBe(
-      changedSincePressNotice
-    );
-
-    expect(await activeReminders(ownerId)).toEqual(["Pay Ana", "Call Bo"]);
-    expect(fakeTelegram.edits).toEqual([]);
-  });
-});
+  }
+);

@@ -24,6 +24,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -155,9 +156,7 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
         prompt_origin: "model_text",
       },
     ]);
-    expect(sentTexts()).toEqual([
-      'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
-    ]);
+    expect(sentTexts()).toEqual(["Saved."]);
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(await pendingApprovalCount(ownerId)).toBe(0);
   });
@@ -179,9 +178,7 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
         prompt_origin: "code",
       },
     ]);
-    expect(sentTexts()).toEqual([
-      'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
-    ]);
+    expect(sentTexts()).toEqual(["Saved."]);
   });
 });
 
@@ -236,7 +233,10 @@ describe(
           },
         ]);
         expect(sentTexts()).toEqual([
-          'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+          withTold(
+            "Saved.",
+            'I set Thu 09:00 as the time to look again at "Answer Anna about dinner".'
+          ),
         ]);
         expect(await pendingApprovalCount(ownerId)).toBe(0);
         expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
@@ -292,7 +292,10 @@ describe(
         expect.objectContaining({ prompt_origin: "code" }),
       ]);
       expect(sentTexts()).toEqual([
-        'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
+        withTold(
+          "Saved.",
+          'I set Thu 09:00 as the time to look again at "Answer Anna about dinner".'
+        ),
       ]);
     });
 

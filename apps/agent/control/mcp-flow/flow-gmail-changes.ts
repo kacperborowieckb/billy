@@ -3,11 +3,16 @@ import { isDeepStrictEqual } from "node:util";
 import { Console, Effect } from "effect";
 
 import type { FlowObservation } from "../../mcp-flow/flow-contract.ts";
+import { fakeUndoRequest } from "../fake-undo.ts";
 import { fakeGmailChanges, firstTripMailId } from "./fake-gmail-changes.ts";
 import type { FakeGmailChange } from "./fake-gmail-changes.ts";
 import { fakeGmailInbox } from "./fake-gmail-inbox.ts";
 import { fakeGmailTravelLabel } from "./fake-gmail-labels.ts";
-import { expectText, flowCheck } from "./flow-checks.ts";
+import {
+  expectNoButtonsAndNoLines,
+  expectText,
+  flowCheck,
+} from "./flow-checks.ts";
 import { askAboutTheTrip, connectGmail } from "./flow-gmail.ts";
 import { checkFlowJournal, gmailChangeJournalLines } from "./flow-journal.ts";
 import type { FlowRun } from "./flow-run.ts";
@@ -74,8 +79,7 @@ const changeWithNoTap = Effect.fnUntraced(function* changeWithNoTap(
   yield* owner.say(request);
   const changed = yield* owner.nextMessage(tool);
   yield* expectText(tool, changed, reply);
-  yield* expectText(tool, changed, `Done: change in ${displayName}`);
-  return changed;
+  yield* expectNoButtonsAndNoLines(tool, changed);
 });
 
 const changeAndUndo = Effect.fnUntraced(function* changeAndUndo(
@@ -86,20 +90,20 @@ const changeAndUndo = Effect.fnUntraced(function* changeAndUndo(
   const mailIds = mailIdsOf(change.arguments["threadId"]);
   const { gmailLabels: before } = yield* run.observe;
   yield* showLabels("before the change", before, mailIds);
-  const reply = yield* changeWithNoTap(run, change);
+  yield* changeWithNoTap(run, change);
   yield* expectLabels(run, {
     moment: "after the change",
     labels: withChangedLabels(before, mailIds, changed),
     mailIds,
   });
-  yield* run.owner.press(reply, "Undo");
+  yield* run.owner.say(fakeUndoRequest);
   yield* expectText(
-    `Undo of ${change.tool}`,
-    yield* run.owner.nextEdit(`Undo of ${change.tool}`),
-    `Undone: change in ${displayName}`
+    `undo of ${change.tool}`,
+    yield* run.owner.nextMessage(`undo of ${change.tool}`),
+    "Done, "
   );
   yield* expectLabels(run, {
-    moment: "after the Undo",
+    moment: "after the undo",
     labels: before,
     mailIds,
   });

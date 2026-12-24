@@ -120,7 +120,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
   - the Owner asks to drop or change such a rule;
   - the model sees a repeated pattern, for example the Owner answers each joke with a bare "ok".
 - One message with no correction and no request is not a pattern. A "less of this" about the topic or the number of Proactive Messages is a mute, not a style rule ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
-- **Prompt rule.** The model follows the rules at once. When code saved a habit, the model says in one short clause at most what it does differently, and does not repeat the Receipt line.
+- **Prompt rule.** The model follows the rules at once. When code saved a habit, the model says in one short clause at most what it does differently, or nothing.
 - **Prompt rule.** When a rule of the source `owner` and a rule of the source `agent` conflict, the model follows the rule of the source `owner`. Code does not detect a conflict.
 - **Prompt rule.** When the Owner asks which rules Billy learned, or why it writes as it does, the model names the rules of the source `agent` apart from the rules of the Owner.
 
@@ -182,11 +182,11 @@ The writer never gets a tool result, a Note, the text of a reply or a model step
 
 **Result.** The tool result has the status `saved` with the applied changes, `no_change`, `not_saved` with the cause and a reason for the model, or `already_ran`. Each `not_saved` reason tells the model never to say that it saved a rule.
 
-### Receipt lines
+### Receipt items
 
-The Receipt rules and the `saved` habit lines ("New habit: <rule>") are in [receipts-and-undo.md](receipts-and-undo.md). For a call of `learn_style`:
+The Owner sees none of these items as a line, because a habit is housekeeping ([What the Owner is told](receipts-and-undo.md#what-the-owner-is-told)). The Receipt rules and the `saved` habit lines ("New habit: <rule>") are in [receipts-and-undo.md](receipts-and-undo.md). For a call of `learn_style`:
 
-- A run that saved nothing because of a failure, a refused answer, or the daily limit is a `not_done` item: "Not done: 1 save of a habit". A signal in a Turn that cannot use it, and a signal that the gate stopped, give the same line.
+- A run that saved nothing because of a failure, a refused answer, or the daily limit is a `not_done` item: "Not done: 1 save of a habit". A signal in a Turn that cannot use it, and a signal that the gate stopped, give the same item.
 - At the refusal limit, a call that saved only habits has its habit lines and no "Done" line. A call that saved a rule of the Owner also gets "Done: 1 save of a habit". A call that changed nothing gets no item.
 - A call of `update_profile` for a style rule gives "Not done: 1 change to the Profile", also when the signal then saves the rule.
 

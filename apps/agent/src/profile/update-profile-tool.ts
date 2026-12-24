@@ -5,6 +5,7 @@ import { targetArguments, textArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { profileEntryKinds } from "../personal-agent/storage-values.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
@@ -171,9 +172,24 @@ export const updateProfileTool = (
         ),
       targetLabel: (change) =>
         change._tag === "Add"
-          ? { ran: `change to the Profile, ${targetTitle(change.text)}` }
+          ? {
+              ran: `change to the Profile, ${targetTitle(change.text)}`,
+              spoken: {
+                ran: spokenChange(
+                  "remember",
+                  `this about you: ${targetTitle(change.text)}`,
+                  [spokenNameOf(change.text)]
+                ),
+                notRun: spokenChange("remember", "that about you"),
+              },
+            }
           : sameTarget(
-              `removal from the Profile of ${targetTitle(change.entry.text)}`
+              `removal from the Profile of ${targetTitle(change.entry.text)}`,
+              spokenChange(
+                "remove",
+                `this from what I know about you: ${targetTitle(change.entry.text)}`,
+                [spokenNameOf(change.entry.text)]
+              )
             ),
       approvalSummary: (change) =>
         change._tag === "Add"

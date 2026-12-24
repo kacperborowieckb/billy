@@ -34,7 +34,7 @@ import {
 } from "./fakes.ts";
 import type { ScriptedReview } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { withReceipt } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -365,7 +365,7 @@ describe("Auto-review of a Lasting card", () => {
       refusedByReviewReason("You did not ask for it.")
     );
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt("I did not set it.", "1 new Note")
+      withTold("I did not set it.", "I could not save a note.")
     );
   });
 
@@ -406,13 +406,7 @@ describe("Auto-review of a Lasting card", () => {
     await advanceWhile(waitForSends(1));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt(
-        reviewStoppedNotice,
-        "1 new Note",
-        "1 new Note",
-        "1 new Note",
-        "1 new Note"
-      )
+      withTold(reviewStoppedNotice, "I could not save a note, 4 times.")
     );
     expect(fakeReviewerModel.doGenerateCalls).toHaveLength(limit);
     expect(fakeModel.doGenerateCalls).toHaveLength(1);
@@ -440,13 +434,7 @@ describe("Auto-review of a Lasting card", () => {
     await advanceWhile(waitForSends(2));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt(
-        reviewStoppedNotice,
-        "1 new Note",
-        "1 new Note",
-        "1 new Note",
-        "1 new Note"
-      )
+      withTold(reviewStoppedNotice, "I could not save a note, 4 times.")
     );
     expect(fakeTool.kept).toEqual([]);
     expect(await rowsOf(ownerId, "SELECT note_id FROM notes")).toEqual([]);
@@ -470,12 +458,7 @@ describe("Auto-review of a Lasting card", () => {
       await advanceWhile(waitForSends(1));
 
       expect(fakeTelegram.sent[0]?.body.text).toBe(
-        withReceipt(
-          reviewStoppedNotice,
-          "1 new Note",
-          "1 new Note",
-          "1 new Note"
-        )
+        withTold(reviewStoppedNotice, "I could not save a note, 3 times.")
       );
       expect(fakeModel.doGenerateCalls).toHaveLength(1);
       await vi.waitFor(async () =>
@@ -509,7 +492,7 @@ describe("Auto-review of a Lasting card", () => {
     await advanceWhile(waitForSends(1));
 
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt(reviewStoppedNotice, "1 new Note", "1 new Note", "1 new Note")
+      withTold(reviewStoppedNotice, "I could not save a note, 3 times.")
     );
     expect(fakeModel.doGenerateCalls).toHaveLength(3);
   });

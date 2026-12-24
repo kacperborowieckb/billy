@@ -2,7 +2,7 @@ import { Option, Schema } from "effect";
 
 export const fakeUndoRequest = "undo that";
 
-const itemIdPattern = /^- (?<itemId>u\d+): /mu;
+const itemIdPattern = /^- (?<itemId>[uo]\d+): /mu;
 
 const UndoResultSchema = Schema.fromJsonString(
   Schema.Struct({ putBack: Schema.String })

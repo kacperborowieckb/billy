@@ -15,7 +15,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { withReceipt } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -82,7 +82,10 @@ describe("A Standing Instruction in an untrusted Turn", () => {
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(modelPrompts()).toContain(outsideStandingInstructionReason);
     expect(fakeTelegram.sent[0]?.body.text).toBe(
-      withReceipt("Your parcel is on its way.", "1 change to the Profile")
+      withTold(
+        "Your parcel is on its way.",
+        "I could not change what I know about you."
+      )
     );
   });
 

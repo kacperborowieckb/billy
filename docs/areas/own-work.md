@@ -32,7 +32,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 - **A job of a goal, a Scheduled Task, or a watch** starts not at all in the pause. One in the queue gets its place and waits. In a running one, code refuses each tool call, saves no checkpoint of the cut Job Turn, and sends no message. After the resume, the cut Job Turn goes on from its finished tool calls. A job in a [Wait](background-jobs.md#the-wait) or a [Budget Wait](background-jobs.md#the-budget-wait) keeps it until the resume, also when its time comes. An answer that was complete before the pause is saved, and its message waits.
 - **The Night Review and a Quiet Look** end after the model call that runs, with the result `stopped`. They change nothing and leave their input for the next run. Help of a look that was ready waits for the Brief.
 - **A Stored Script** that runs ends before its changes, with no message. It is not run again.
-- **The Outbox.** Code withdraws each waiting call of a held run, edits its Receipt line, and writes one row in the Conversation. A call of a reply or of a chat job stays.
+- **The Outbox.** Code withdraws each waiting call of a held run, edits its line when a message shows one, and writes one row in the Conversation. A call of a reply or of a chat job stays.
 - **Watches** make no check, and the alarm does not wake for them.
 
 ## After the resume

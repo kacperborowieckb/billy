@@ -3,6 +3,7 @@ import { Effect, Option, Schema } from "effect";
 import { textArgument } from "../approval/deciding-values.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { clockNamesOf, spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { moveBriefToNewQuietHoursEnd } from "../schedule/brief.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
@@ -95,7 +96,14 @@ const changeTargetOf = (
   services: BriefMovingServices,
   requested: QuietHours
 ): SettingTarget => ({
-  label: sameTarget(`change to Quiet Hours, ${quietHoursText(requested)}`),
+  label: sameTarget(
+    `change to Quiet Hours, ${quietHoursText(requested)}`,
+    spokenChange(
+      "set",
+      `your quiet hours to ${quietHoursText(requested)}`,
+      clockNamesOf(quietHoursText(requested))
+    )
+  ),
   approvalSummary: `Set the Quiet Hours from ${requested.start} to ${requested.end}`,
   work: ({ toolCallId }) =>
     changeQuietHours(services, requested, toolCallId).pipe(failing),

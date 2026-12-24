@@ -8,7 +8,7 @@ export const manifestLinesOf = (manifest: ScriptManifest) => [
 ];
 
 export const authorityLines = [
-  "Each change still asks you with a card, unless you allowed it without asking, or it can be undone; then you get a line with an Undo button.",
+  "Each change still asks you with a card, unless you allowed it without asking, or it can be undone. Then it runs, I tell you about it, and you can ask me to undo it.",
   "Code runs the same Script each time, with no AI model, and refuses any other change.",
 ];
 

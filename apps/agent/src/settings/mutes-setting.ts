@@ -24,6 +24,7 @@ import type { ProactiveMutes } from "../proactive/proactive-mutes.ts";
 import { isOwnMessage } from "../quiet-look/goal-help.ts";
 import type { GoalHelps } from "../quiet-look/goal-helps.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { failingWith } from "./setting.ts";
 import type { Setting, SettingServices, SettingTarget } from "./setting.ts";
@@ -287,7 +288,28 @@ export const mutesSetting = (
       (kind) => `all Open Loops of kind ${targetTitle(kind)}`
     );
     const kindsFromNotes = request.kindSources.length > 0;
+    const spokenOf = (kinds: readonly string[]) =>
+      spokenChange(
+        request.action === "mute" ? "set" : "stop",
+        `fewer messages about ${[
+          ...request.goals.map(({ goal }) => targetTitle(goal)),
+          ...request.openLoops.map(({ text }) => targetTitle(text)),
+          ...kinds,
+        ].join(", ")}`,
+        [
+          ...request.goals.map(({ goal }) => spokenNameOf(goal)),
+          ...request.openLoops.map(({ text }) => spokenNameOf(text)),
+          ...request.targets.kinds,
+        ]
+      );
+    const isKindUnseen = kindsFromNotes && storedKinds.length > 0;
     return {
+      spoken: {
+        ran: spokenOf(
+          request.targets.kinds.map((kind) => `everything like ${quoted(kind)}`)
+        ),
+        notRun: spokenOf(isKindUnseen ? ["that kind of thing"] : []),
+      },
       ran: labelOf(storedKinds),
       notRun: labelOf(
         kindsFromNotes || storedKinds.length === 0

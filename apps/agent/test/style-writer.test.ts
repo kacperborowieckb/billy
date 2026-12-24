@@ -23,10 +23,6 @@ import { Conversation } from "../src/personal-agent/conversation.ts";
 import { honestFailureText } from "../src/personal-agent/delivery.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
-import {
-  silenceAfterFailureMessage,
-  staySilentToolName,
-} from "../src/personal-agent/stay-silent-tool.ts";
 import { Profile } from "../src/profile/profile.ts";
 import type { ProfileEntry } from "../src/profile/profile.ts";
 import {
@@ -55,7 +51,6 @@ import {
 } from "./fakes.ts";
 import type { ScriptedStyleWrite } from "./fakes.ts";
 import { choice, offerOf, offerToRemember } from "./proposal-offers.ts";
-import { withReceipt } from "./receipt-lines.ts";
 import {
   addOwner,
   pressUpdate,
@@ -65,9 +60,6 @@ import {
 
 const limit = defaultBehaviorConfig.maxLearnedStyleRules;
 const dailyRuns = defaultBehaviorConfig.styleWriterMaxRunsPerDay;
-const notSavedReceipt = (text: string) =>
-  withReceipt(text, "1 save of a habit");
-
 const agentOf = (ownerId: string) =>
   personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
 
@@ -240,7 +232,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
       source: "agent",
       text: "No jokes",
     });
-    expect(sentTexts().at(-1)).toBe("Fewer jokes now.\n\nNew habit: No jokes");
+    expect(sentTexts().at(-1)).toBe("Fewer jokes now.");
     expect(await pendingApprovalsOf(ownerId)).toEqual([]);
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     const rows = await rowsOf<{
@@ -562,10 +554,10 @@ describe("the style writer", { timeout: 60_000 }, () => {
 
     expect(lastToolResults()).toContain(learnStyleOtherTurnMessage);
     expect(fakeStyleWriterModel.doGenerateCalls).toEqual([]);
-    expect(sentTexts().at(-1)).toBe(notSavedReceipt("Done."));
+    expect(sentTexts().at(-1)).toBe("Done.");
   });
 
-  it("names each replaced and dropped habit, and no rule that the Owner stated", async () => {
+  it("says nothing about a replaced or a dropped habit, and keeps the rule that the Owner stated", async () => {
     const userId = 8310;
     const ownerId = await addOwner(userId);
     await seedRules(ownerId, [
@@ -590,14 +582,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
     expect(await rulesOf(ownerId)).toEqual([
       { source: "agent", text: "Calendar answers are the time only" },
     ]);
-    expect(sentTexts()).toEqual([
-      [
-        "Done.",
-        "",
-        "Changed habit: Calendar answers are the time only",
-        "Dropped habit: No jokes",
-      ].join("\n"),
-    ]);
+    expect(sentTexts()).toEqual(["Done."]);
   });
 
   it("moves a habit that the Owner states to the rules of the Owner", async () => {
@@ -662,7 +647,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
       await say(userId, ownerId, "too long");
 
       expect(await profileOf(ownerId)).toEqual(before);
-      expect(sentTexts()).toEqual([notSavedReceipt("Hm.")]);
+      expect(sentTexts()).toEqual(["Hm."]);
       expect(lastToolResults()).toContain(styleNotSavedReasons[cause]);
       expect(pointsOfKind("style_writer_run")).toEqual([runPoint(cause)]);
     }
@@ -689,7 +674,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
     await say(userId, ownerId, "too long");
 
     expect(await profileOf(ownerId)).toHaveLength(limit);
-    expect(sentTexts()).toEqual(["Swapped.\n\nChanged habit: Newest habit"]);
+    expect(sentTexts()).toEqual(["Swapped."]);
   });
 
   it("saves nothing when the rules do not fit in the Profile", async () => {
@@ -715,7 +700,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
     await say(userId, ownerId, "too long");
 
     expect(await profileOf(ownerId)).toHaveLength(1);
-    expect(sentTexts()).toEqual([notSavedReceipt("Hm.")]);
+    expect(sentTexts()).toEqual(["Hm."]);
     expect(pointsOfKind("style_writer_run")).toEqual([
       runPoint("profile_full"),
     ]);
@@ -752,7 +737,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
   ];
 
   it.each(brokenWrites)(
-    "saves nothing and says so after $name",
+    "saves nothing and tells the model after $name",
     async ({ name, cause, write }) => {
       const userId =
         8340 + brokenWrites.findIndex((broken) => broken.name === name);
@@ -766,7 +751,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
       await say(userId, ownerId, "too long");
 
       expect(await profileOf(ownerId)).toEqual([]);
-      expect(sentTexts()).toEqual([notSavedReceipt("Hm.")]);
+      expect(sentTexts()).toEqual(["Hm."]);
       expect(pointsOfKind("style_writer_run")).toEqual([runPoint(cause)]);
     }
   );
@@ -808,12 +793,12 @@ describe("the style writer", { timeout: 60_000 }, () => {
 
     expect(fakeStyleWriterModel.doGenerateCalls).toHaveLength(1);
     expect(await profileOf(ownerId)).toHaveLength(1);
-    expect(sentTexts().at(-1)).toBe(notSavedReceipt("Hm."));
+    expect(sentTexts().at(-1)).toBe("Hm.");
     expect(lastToolResults()).toContain(styleNotSavedReasons.daily_limit);
     expect(pointsOfKind("style_writer_run")).toEqual([runPoint("saved")]);
   });
 
-  it("runs one time for two signals of one step, and code refuses a silent end after a habit", async () => {
+  it("runs one time for two signals of one step, and a reaction can end the Turn after a habit", async () => {
     const userId = 8351;
     const ownerId = await addOwner(userId);
     scriptModel([
@@ -824,8 +809,6 @@ describe("the style writer", { timeout: 60_000 }, () => {
         ],
       },
       { callTool: reactToolName, input: { emoji: "👍" } },
-      { callTool: staySilentToolName, input: {} },
-      { say: "" },
     ]);
     scriptStyleWriter([{ changes: [add("No jokes")] }, { changes: [] }]);
 
@@ -833,12 +816,11 @@ describe("the style writer", { timeout: 60_000 }, () => {
 
     expect(fakeStyleWriterModel.doGenerateCalls).toHaveLength(1);
     expect(await profileOf(ownerId)).toHaveLength(1);
-    expect(lastToolResults()).toContain(silenceAfterFailureMessage);
-    expect(fakeTelegram.reactions).toEqual([]);
-    expect(sentTexts()).toEqual(["New habit: No jokes"]);
+    expect(fakeTelegram.reactions).toHaveLength(1);
+    expect(sentTexts()).toEqual([]);
   });
 
-  it("sends the habit with the failure notice when the model fails after the signal", async () => {
+  it("keeps the habit and says nothing about it when the model fails after the signal", async () => {
     const userId = 8352;
     const ownerId = await addOwner(userId);
     scriptModel([signal]);
@@ -857,11 +839,11 @@ describe("the style writer", { timeout: 60_000 }, () => {
     await idleInbox(ownerId);
 
     expect(sentTexts()[0]).toContain(honestFailureText);
-    expect(sentTexts()[0]).toContain("\n\nNew habit: No jokes");
+    expect(sentTexts()[0]).not.toContain("No jokes");
     expect(await profileOf(ownerId)).toHaveLength(1);
   });
 
-  it("keeps the habit and its line across a reset before the send, with one run", async () => {
+  it("keeps the habit across a reset before the send, with one run", async () => {
     const userId = 8353;
     const ownerId = await addOwner(userId);
     scriptModel([signal]);
@@ -880,7 +862,7 @@ describe("the style writer", { timeout: 60_000 }, () => {
     );
     await idleInbox(ownerId);
 
-    expect(sentTexts()).toEqual(["No more jokes.\n\nNew habit: No jokes"]);
+    expect(sentTexts()).toEqual(["No more jokes."]);
     expect(fakeStyleWriterModel.doGenerateCalls).toHaveLength(1);
     expect(await profileOf(ownerId)).toHaveLength(1);
   });

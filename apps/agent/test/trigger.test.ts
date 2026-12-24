@@ -167,7 +167,7 @@ async function run(api) {
   );
 
   it(
-    "pauses with OK when a watched Tracker is deleted",
+    "pauses with no button when a watched Tracker is deleted",
     multiTurnTimeout,
     async () => {
       const ownerId = await ownerWithRoutine(4110);
@@ -188,9 +188,7 @@ async function run(api) {
       const line =
         'I stopped watching "Invoices": a Tracker it watches was deleted.';
       await vi.waitFor(() => expect(sentTexts()).toContain(line));
-      expect(
-        JSON.stringify(fakeTelegram.sent.at(-1)?.body.reply_markup)
-      ).toContain('"OK"');
+      expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
       const [watch] = await sqlIn<{ state: string; trigger_id: string }>(
         ownerId,
         "SELECT state, trigger_id FROM triggers"

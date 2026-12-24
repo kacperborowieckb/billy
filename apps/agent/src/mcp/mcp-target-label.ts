@@ -1,14 +1,7 @@
-import { sameTarget } from "../receipt/target-label.ts";
-import type { TargetLabel } from "../receipt/target-label.ts";
 import { mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalog } from "./mcp-catalog.ts";
 
-export const mcpTargetLabelOf = (
-  catalog: McpCatalog,
-  connection: string
-): TargetLabel => {
+export const mcpTargetTextOf = (catalog: McpCatalog, connection: string) => {
   const entry = mcpEntryOf(catalog, connection);
-  return entry === undefined
-    ? {}
-    : sameTarget(`change in ${entry.displayName}`);
+  return entry === undefined ? undefined : `change in ${entry.displayName}`;
 };

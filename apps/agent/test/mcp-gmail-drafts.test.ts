@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 
 describe("a draft that the Owner asks for in the chat", () => {
-  it("is saved with no tap, and the Receipt names it with its link and no Undo", async () => {
+  it("is saved with no tap, and the message names it with its link and no button", async () => {
     const { ownerId, mailbox } = await mailOwner(952_001);
 
     const reply = await replyTo(952_001, draftRequest, [
@@ -108,7 +108,7 @@ describe("a draft that the Owner asks for in the chat", () => {
     ]);
 
     expect(reply).toBe(
-      `Your draft is ready.\n\nSaved in Gmail: draft "Re: Our trip to Porto" ${draftLink}`
+      `Your draft is ready.\n\nI saved the draft "Re: Our trip to Porto" in Gmail: ${draftLink}.`
     );
     expect(mailbox.writes).toEqual([
       { tool: "create_draft", arguments: yesToAna, outcome: "Allowed" },
@@ -261,7 +261,7 @@ describe("a change of a draft", () => {
       Array.from(
         { length: 2 },
         () =>
-          `Changed.\n\nChanged in Gmail: draft "Re: Our trip to Porto" ${draftLink}`
+          `Changed.\n\nI changed the draft "Re: Our trip to Porto" in Gmail: ${draftLink}.`
       )
     );
     expect(mailbox.drafts.get("draft-1")).toMatchObject({

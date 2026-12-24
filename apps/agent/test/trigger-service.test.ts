@@ -554,7 +554,7 @@ describe("A watch over a service that fails", () => {
   useFakeClock();
 
   it(
-    "pauses at once with Fix it and Stop when the check no longer fits the answer",
+    "pauses at once with Fix it when the check no longer fits the answer",
     multiTurnTimeout,
     async () => {
       const ownerId = await watching(4210);
@@ -566,7 +566,7 @@ describe("A watch over a service that fails", () => {
       await pausedWith(4210, ownerId, line);
 
       expect(buttonsSentWith(line)).toContain("Fix it");
-      expect(buttonsSentWith(line)).toContain("Stop");
+      expect(buttonsSentWith(line)).not.toContain("Stop");
 
       await pressButton(4210, `undo:f${await watchIdOf(ownerId)}`, 1);
       await advanceUntil(() =>
@@ -594,7 +594,7 @@ describe("A watch over a service that fails", () => {
   );
 
   it(
-    "pauses with Reconnect and Stop when the sign-in is lost",
+    "pauses with Reconnect when the sign-in is lost",
     multiTurnTimeout,
     async () => {
       const ownerId = await watching(4212);
@@ -604,7 +604,7 @@ describe("A watch over a service that fails", () => {
 
       await pausedWith(4212, ownerId, line);
 
-      expect(buttonsSentWith(line)).toContain("Stop");
+      expect(buttonsSentWith(line)).not.toContain("Stop");
       await advanceUntil(() =>
         expect(buttonsSentWith("Reconnect Test server")).toContain(
           "/mcp/connect"
@@ -686,7 +686,7 @@ describe("A watch over a service that fails", () => {
       vi.setSystemTime(Date.now() + dayMillis);
       await checkedAgain(ownerId);
       await advanceUntil(() => expect(linesSent(4214, line)).toHaveLength(1));
-      expect(buttonsSentWith(line)).toContain("Stop");
+      expect(buttonsSentWith(line)).not.toContain("Stop");
 
       vi.setSystemTime(Date.now() + dayMillis);
       await checkedAgain(ownerId);

@@ -5,14 +5,10 @@ import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
 import { dropDraftsOf } from "../approval/pending-approvals.ts";
 import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import { turnReviewOf } from "../auto-review/turn-review.ts";
-import { sendScreenOfTurn } from "../background-job/current-screen.ts";
 import { jobTrustOf } from "../background-job/job-trust.ts";
-import { sendPageCards } from "../billy-page/send-page-cards.ts";
-import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
-import { sendPairingButtons } from "../pairing/pairing-button.ts";
 import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
@@ -27,10 +23,7 @@ import { tracedRequestOf } from "../tracing/traced-request.ts";
 import { TurnTraces } from "../tracing/turn-trace.ts";
 import { endRunOfTurn } from "../work-log/work-log-run.ts";
 import { AgentStorage } from "./agent-storage.ts";
-import {
-  requestReconnectButtons,
-  sendConnectButtons,
-} from "./connect-buttons.ts";
+import { requestReconnectButtons } from "./connect-buttons.ts";
 import { staySilent } from "./delivery.ts";
 import {
   deniedCallRecorder,
@@ -38,6 +31,7 @@ import {
   untappedCallRecorder,
 } from "./friction-metrics.ts";
 import { keepFinishedSteps } from "./kept-steps.ts";
+import { sendMessagesAfterReply } from "./messages-after-reply.ts";
 import { recordModelSteps } from "./model-step-metrics.ts";
 import type { ModelTurn } from "./model-turn-kind.ts";
 import {
@@ -216,8 +210,10 @@ export const runModelTurn = <Failure, Requirements>({
         labels,
         scope: callReview.stopsTurn()
           ? everyChange
-          : savedOutsideAndNotDone(outsideChanges),
-        maxItems: behavior.maxReceiptItems,
+          : savedOutsideAndNotDone({
+              outsideCalls: outsideChanges,
+              readOutsideText: trust.readOwnOutsideText(),
+            }),
       });
     const { outcome } = decided;
     yield* recordModelSteps({
@@ -373,14 +369,7 @@ export const runModelTurn = <Failure, Requirements>({
       reaction: decided.reaction,
       replyTo,
     });
-    yield* sendConnectButtons(event, replyTo, delivery._tag);
-    yield* sendPairingButtons(event, replyTo, delivery._tag);
-    yield* sendScreenOfTurn(event, replyTo, delivery._tag).pipe(
-      inTranscriptTurn(event.eventId)
-    );
-    yield* sendPageCards(event, replyTo, delivery._tag).pipe(
-      inTranscriptTurn(event.eventId)
-    );
+    yield* sendMessagesAfterReply(event, replyTo, delivery._tag);
     if (delivery._tag === "Failed") {
       yield* finished(steps, unanswered);
       if (kind.tracesSendFailure === true) {

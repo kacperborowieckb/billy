@@ -8,6 +8,7 @@ import {
   ProactiveMessageBudgetSchema,
 } from "../preferences/proactive-message-budget.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { failingWith } from "./setting.ts";
 import type { Setting, SettingServices, SettingTarget } from "./setting.ts";
@@ -54,7 +55,10 @@ const changeTargetOf = (
   const { preferences, defaultSends, eventId } = services;
   const budget = `${countOf(sends, "message", "messages")} a day`;
   return {
-    label: sameTarget(`change to the message Budget, ${budget}`),
+    label: sameTarget(
+      `change to the message Budget, ${budget}`,
+      spokenChange("set", `my limit to ${budget}`, [budget, String(sends)])
+    ),
     approvalSummary: `Set the Budget of Proactive Messages to ${budget}`,
     work: ({ toolCallId }) =>
       withPreferenceUndo(

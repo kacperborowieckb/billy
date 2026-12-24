@@ -227,15 +227,14 @@ describe("Owner controls of a watch", () => {
   );
 
   it(
-    "stops a watch with the Stop button of a fire message, once",
+    "puts no Stop button under a fire message, and an old one stops the watch once",
     multiTurnTimeout,
     async () => {
       const { ownerId, watchId } = await startedWatch(4203);
       await capture(4203, "invoice from Acme", ["Acme sent an invoice."]);
       const data = `undo:x${watchId}`;
 
-      expect(buttonDataSent().join(" ")).toContain(data);
-      expect(buttonDataSent().join(" ")).toContain('"Stop"');
+      expect(buttonDataSent().join(" ")).not.toContain("undo:x");
 
       await press(4203, data, 1);
       await vi.waitFor(async () =>

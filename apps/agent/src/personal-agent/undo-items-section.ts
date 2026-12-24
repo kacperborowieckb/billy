@@ -1,6 +1,8 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
+import { Outbox } from "../approval/outbox.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { queuedSendOfferIdOf } from "../channels/undo-offer.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import { isPinnedStoredTool } from "../mcp/mcp-stored-pin.ts";
@@ -11,8 +13,9 @@ import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Profile } from "../profile/profile.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import type { RecordedUndo, UndoableItem } from "../receipt/change-undos.ts";
+import { spokenName } from "../receipt/service-change-text.ts";
 import { isInverseStillValid } from "../receipt/undo-inverse-state.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { WorkLog } from "../work-log/work-log.ts";
@@ -24,6 +27,20 @@ export const undoItemsRule = `These changes can still be undone, also a change t
 
 const itemLine = ({ itemId, ownerLine }: UndoableItem) =>
   `- ${itemId}: ${ownerLine}`;
+
+const waitingLinesOf = Effect.fnUntraced(function* waitingLinesOf() {
+  const outbox = yield* Outbox;
+  const waiting = yield* outbox.waitingSends;
+  const sends = yield* Effect.forEach(waiting.toReversed(), ({ sendId }) =>
+    outbox.find(sendId)
+  );
+  return sends
+    .flatMap(Option.toArray)
+    .map(
+      ({ sendId, catalogId, tool }) =>
+        `- ${queuedSendOfferIdOf(sendId)}: ${spokenName(tool)} in ${spokenName(catalogId)}, which did not run yet. An undo stops it.`
+    );
+});
 
 const repliedNoLongerUndoableLine =
   'The message that the Owner replies to held changes that can no longer be undone. When the Owner says "undo that", do not undo another item. Say that it cannot be undone.';
@@ -96,12 +113,13 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     ),
   ].slice(0, behavior.maxListedUndoItems);
   const repliedLines = repliedLinesOf(named, repliedItems.length);
-  if (items.length === 0 && repliedLines.length === 0) {
+  const lines = [...(yield* waitingLinesOf()), ...items.map(itemLine)];
+  if (lines.length === 0 && repliedLines.length === 0) {
     return [];
   }
   return [
     [
-      ...(items.length === 0 ? [] : [undoItemsRule, ...items.map(itemLine)]),
+      ...(lines.length === 0 ? [] : [undoItemsRule, ...lines]),
       ...repliedLines,
     ].join("\n"),
   ];

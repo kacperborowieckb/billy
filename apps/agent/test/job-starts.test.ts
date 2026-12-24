@@ -4,7 +4,6 @@ import {
   handOverAfterOutsideTextMessage,
   handOverRefusalMessages,
 } from "../src/background-job/hand-over-tool.ts";
-import { watchPicturesText } from "../src/background-job/job-turn-commit.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { jobNeedsOwnerWordsMessage } from "../src/background-job/start-background-job-tool.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
@@ -244,15 +243,10 @@ describe("A watch", slow, () => {
     const [job, ...others] = await jobsOf(ownerId);
     expect(others).toEqual([]);
     expect(job).toMatchObject({ origin: "trigger", status: "done" });
-    expect(
-      fakeTelegram.sent
-        .at(-1)
-        ?.body.reply_markup?.inline_keyboard.flat()
-        .map(({ text }) => text)
-    ).toEqual(["Stop"]);
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
   });
 
-  it("sends a result with only a picture and a text with its Stop button", async () => {
+  it("sends a result with only a picture, with no text and no button", async () => {
     const userId = 1_111_029;
     const ownerId = await ownerWithConnection(userId);
     const prompt = `${watchRequest}, and look at ${flatsUrl}`;
@@ -267,16 +261,15 @@ describe("A watch", slow, () => {
       { say: "Noted." },
       handsOver,
     ]);
-    await say(userId, "note: invoice Ana 40", sentTexts().length);
+    const sentBefore = sentTexts();
+    await say(userId, "note: invoice Ana 40", sentBefore.length);
 
-    await waitFor(() => expect(sentTexts().at(-1)).toBe(watchPicturesText));
-    expect(fakeTelegram.photos).toHaveLength(1);
-    expect(
-      fakeTelegram.sent
-        .at(-1)
-        ?.body.reply_markup?.inline_keyboard.flat()
-        .map(({ text }) => text)
-    ).toEqual(["Stop"]);
+    await waitFor(() => expect(fakeTelegram.photos).toHaveLength(1));
+    await waitFor(async () =>
+      expect(await jobsOf(ownerId)).toMatchObject([{ status: "done" }])
+    );
+    expect(sentTexts()).toEqual([...sentBefore, "Noted."]);
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
   });
 
   it("gives the job the approved goal, and the hostile match only as data with its Trust Level and source", async () => {

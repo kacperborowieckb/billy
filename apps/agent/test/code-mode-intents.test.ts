@@ -13,7 +13,6 @@ import {
   fakeMcpServer,
   fakeModel,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -26,8 +25,8 @@ import {
   say,
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 import { lastToolResult, sqlIn } from "./routine-flow.ts";
-import { pressUpdate, telegramWebhook } from "./telegram-requests.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
 
@@ -166,11 +165,6 @@ const ownerWithGrant = async (userId: number) => {
   return ownerId;
 };
 
-const undoDataOf = (body: { readonly reply_markup?: unknown } | undefined) =>
-  /"callback_data":"(?<data>undo:[^"]+)"/u.exec(
-    JSON.stringify(body?.reply_markup)
-  )?.groups?.["data"];
-
 const lastTraceRecordOf = async (ownerId: string) => {
   const rows = await sqlIn<{ record: string }>(
     ownerId,
@@ -184,7 +178,7 @@ beforeEach(() => {
 });
 
 describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
-  it("runs an undoable change from an Intent with the same Receipt as the model call, and Undo removes it", async () => {
+  it("runs an undoable change from an Intent with the same Receipt as the model call, and an undo removes it", async () => {
     const note = noteOf("Call the bank");
     const modelOwner = await ownerWithConnection(7461);
     const modelReply = await askAsModel(7461, "write one thing down", note);
@@ -198,20 +192,9 @@ describe("Script Intents through the Call Runner", multiTurnTimeout, () => {
     expect(intentResultsOf(lastToolResult())).toMatchObject([
       { tool: captureNoteToolName, outcome: "ran" },
     ]);
-    const undoData = undoDataOf(intentReply);
-    expect(undoData).toBeDefined();
-    expect(undoDataOf(modelReply)).toBeDefined();
+    expect(intentReply?.reply_markup).toBeUndefined();
 
-    const messageIndex = fakeTelegram.sent.findLastIndex(({ body }) =>
-      body.text?.includes("Answered.")
-    );
-    await telegramWebhook(
-      pressUpdate({
-        fromUserId: 7462,
-        data: undoData ?? "",
-        messageId: fakeTelegramMessageIdAt(messageIndex),
-      })
-    );
+    await pressOldUndoOfLastChange(7462, intentOwner);
     await waitFor(async () =>
       expect(await notesOf(intentOwner)).toStrictEqual([])
     );

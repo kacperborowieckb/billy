@@ -661,7 +661,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
     );
     const buttons =
       start?._tag === "BillyText" ? (start.undoButtons ?? []) : [];
-    expect(buttons.map(({ label }) => label)).toEqual(["Stop", "Show me"]);
+    expect(buttons.map(({ label }) => label)).toEqual(["Show me"]);
 
     const pressId = newClientMessageId();
     app.socket.send(
@@ -669,7 +669,7 @@ describe("The current screen", { timeout: 60_000 }, () => {
         _tag: "PressUndo",
         pressId,
         itemId: start?.itemId ?? "",
-        receiptItemId: buttons[1]?.receiptItemId ?? "",
+        receiptItemId: buttons[0]?.receiptItemId ?? "",
       })
     );
 

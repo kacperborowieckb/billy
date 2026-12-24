@@ -12,6 +12,7 @@ import { startBackgroundJobToolName } from "../src/background-job/start-backgrou
 import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { noJobToStopNote } from "../src/background-job/stop-background-job-tool.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { jobStopOfferOf } from "../src/channels/undo-offer.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import {
   endedJobPressNotice,
@@ -21,6 +22,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
+import { earlierVersionSent } from "./earlier-undo-message.ts";
 import {
   holdJobModel,
   resetJobModel,
@@ -271,7 +273,7 @@ describe(
   "Stop, list, and the limit of Background Jobs",
   { timeout: 60_000 },
   () => {
-    it("puts a Stop button on the start reply, and a tap ends the running job at its next checkpoint with no result and deletes its instance", async () => {
+    it("puts no Stop button on the start reply, and the Stop button of an earlier version goes away and ends the running job at its next checkpoint with no result and deletes its instance", async () => {
       const ownerId = await awakeOwner(9301);
       const releaseJob = holdJobModel();
       scriptJobModel([finishJob("Too late.")]);
@@ -282,11 +284,19 @@ describe(
         throw new Error("No job was started");
       }
       expect(fakeTelegram.sent[0]?.body.reply_markup?.inline_keyboard).toEqual([
-        [{ text: "Stop", callback_data: stopData(job.job_id) }],
         [{ text: "Show me", callback_data: `undo:b${job.job_id}` }],
       ]);
 
-      await pressStop(9301, job.job_id, 0);
+      const earlierText = "I started this work.";
+      await earlierVersionSent(ownerId, {
+        text: earlierText,
+        offers: [jobStopOfferOf(job.job_id)],
+      });
+      expect(fakeTelegram.sent[1]?.body.reply_markup?.inline_keyboard).toEqual([
+        [{ text: "Stop", callback_data: stopData(job.job_id) }],
+      ]);
+
+      await pressStop(9301, job.job_id, 1);
 
       await jobWithStatus(ownerId, job.job_id, "stopped");
       await waitFor(() =>
@@ -301,13 +311,16 @@ describe(
       expect(
         fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard ?? []
       ).toEqual([]);
+      expect(fakeTelegram.edits.at(-1)?.body).toMatchObject({
+        message_id: fakeTelegramMessageIdAt(1),
+      });
 
-      await pressStop(9301, job.job_id, 0);
+      await pressStop(9301, job.job_id, 1);
       await waitFor(() =>
         expect(pressAnswerTexts()).toContain(endedJobPressNotice)
       );
       await scheduler.wait(500);
-      expect(sentTexts()).toEqual([startReply]);
+      expect(sentTexts()).toEqual([startReply, earlierText]);
     });
 
     it("cancels the open card of a parked job on Stop, so a later tap runs nothing, and sends no result", async () => {

@@ -4,7 +4,7 @@ import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import { codeStatusOpening } from "../src/personal-agent/approval-status-row.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
@@ -124,7 +124,7 @@ describe(
   "the Owner's own words after untrusted history",
   multiTurnTimeout,
   () => {
-    it("sets up a Routine at once with a Receipt line and no card, and an undo in words removes it", async () => {
+    it("sets up a Routine at once with no text of code and no card, and an undo in words removes it", async () => {
       const userId = 6451;
       const ownerId = await withUntrustedHistory(userId);
 
@@ -133,9 +133,7 @@ describe(
         values: { name: "Read 20 minutes", checkInTime: "21:00" },
       });
 
-      expect(lastSentText()).toContain(
-        "Routine set: Read 20 minutes, check-in daily at 21:00"
-      );
+      expect(lastSentText()).toBe("Done.");
       expect(await countOf(ownerId, "routines")).toBe(1);
       expect(await pendingRoutineApprovals(ownerId)).toEqual([]);
       expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
@@ -162,7 +160,7 @@ describe(
       expect(undoTurnContext).toContain(
         "Routine set: Read 20 minutes, check-in daily at 21:00"
       );
-      expect(lastSentText()).toContain("Undone: Routine removed");
+      expect(lastSentText()).toBe("Removed.");
       expect(await countOf(ownerId, "routines")).toBe(0);
     });
 
@@ -286,7 +284,7 @@ describe(
         ),
       ]);
       expect(texts[0]).toContain(
-        "Card statuses and Receipt lines are code text, not your words. Never repeat them, never say that you wrote them, and never apologize for them."
+        "Card statuses and Receipts are code text, not your words. Never repeat them, never say that you wrote them, and never apologize for them."
       );
     });
 
@@ -359,9 +357,7 @@ describe(
         }
       );
 
-      expect(lastSentText()).toContain(
-        "Coaching set: Coaching level: strong; Mute coaching: best"
-      );
+      expect(lastSentText()).toBe("Done.");
       expect(await preferencesNow()).not.toEqual(before);
 
       const [undo] = await sqlIn<{ sequence: number }>(
@@ -378,7 +374,7 @@ describe(
       ]);
       await say(userId, "undo", fakeTelegram.sent.length);
 
-      expect(lastSentText()).toContain("Undone: Coaching put back");
+      expect(lastSentText()).toBe("Back as it was.");
       expect(await preferencesNow()).toEqual(before);
     });
 

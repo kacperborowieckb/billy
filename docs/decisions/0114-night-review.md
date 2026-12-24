@@ -20,7 +20,7 @@ It follows these records:
 - [0084](0084-model-call-cost-and-cost-budgets.md) and [0090](0090-owner-cost-limit.md): Usage, the Budgets, and the Owner Cost Limit.
 - [0089](0089-forget-contract-and-storage-manifest.md): the storage manifest and Forget.
 - [0094](0094-routines-trackers-and-coaching.md): the coaching scan. Its sample values are in [Routines](../areas/routines.md#signals).
-- [0098](0098-undo-button-on-receipt-lines.md): the Undo button of a Receipt line.
+- [0098](archive/0098-undo-button-on-receipt-lines.md): the Undo button of a Receipt line.
 - [0101](0101-one-call-class.md), [0102](0102-gate-decides-by-value-source.md), [0103](0103-no-tool-exceptions-in-the-gate.md), and [0113](0113-standing-permission-over-typed-effects.md): the call class, the value source, the gate, and runs without Owner words.
 - [0076](archive/0076-style-writer.md): the style writer, whose rules are in [Identity and voice](../areas/identity-and-voice.md#the-style-writer).
 

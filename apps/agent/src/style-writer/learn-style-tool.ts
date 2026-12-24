@@ -11,6 +11,7 @@ import {
 import { toolOutputsOfTool } from "../personal-agent/tool-steps.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { AppliedStyleChange } from "../profile/style-change.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -30,6 +31,12 @@ const habitLines: Readonly<Record<AppliedStyleChange["change"], string>> = {
   removed: "Dropped habit",
 };
 
+const habitVerbs = {
+  added: "learn",
+  replaced: "change",
+  removed: "remove",
+} as const satisfies Record<AppliedStyleChange["change"], string>;
+
 const savedAs = ({ change, entryId, replacedEntryId }: AppliedStyleChange) =>
   replacedEntryId === undefined
     ? `${change} style rule ${entryId}`
@@ -47,6 +54,11 @@ const savedItemsOf = (output: unknown): readonly SavedItem[] =>
             .map((change) => ({
               ownerLine: `${habitLines[change.change]}: ${change.text}`,
               savedAs: savedAs(change),
+              spoken: spokenChange(
+                habitVerbs[change.change],
+                `this habit: ${change.text}`,
+                [change.text]
+              ),
             }))
         : [],
   });
@@ -173,6 +185,7 @@ export const learnStyleTool = (
       of: () => Effect.succeed("Learn a habit from your messages"),
     },
     changeOf: () => changing("save of a habit"),
+    isHousekeeping: () => true,
     changeResultOf,
     savedItemsOf,
     execute: (_input, { toolCallId, modelStepKey }) =>

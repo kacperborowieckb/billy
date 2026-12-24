@@ -253,7 +253,8 @@
           },
           "values": {
             "id": "id",
-            "items": "labelIds"
+            "items": "labelIds",
+            "sender": "sender"
           }
         },
         "listChange": {
@@ -338,7 +339,8 @@
           "values": {
             "objects": "messages",
             "id": "id",
-            "items": "labelIds"
+            "items": "labelIds",
+            "sender": "sender"
           }
         },
         "listChange": {
@@ -589,7 +591,8 @@
           },
           "values": {
             "id": "id",
-            "items": "labelIds"
+            "items": "labelIds",
+            "sender": "sender"
           }
         },
         "listChange": {
@@ -673,7 +676,8 @@
           "values": {
             "objects": "messages",
             "id": "id",
-            "items": "labelIds"
+            "items": "labelIds",
+            "sender": "sender"
           }
         },
         "listChange": {
@@ -835,7 +839,8 @@
           },
           "values": {
             "id": "id",
-            "items": "labelIds"
+            "items": "labelIds",
+            "sender": "sender"
           }
         },
         "listChange": {

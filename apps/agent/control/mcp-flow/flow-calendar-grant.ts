@@ -1,4 +1,4 @@
-import { Console, Effect } from "effect";
+import { Console, Effect, Schedule } from "effect";
 
 import { fakeKeepPrefix } from "../fake-keep.ts";
 import { fakeScheduledTaskPrefix } from "../fake-schedule.ts";
@@ -9,9 +9,12 @@ import {
   fakeCalendarWatchPrefix,
 } from "./fake-calendar-model.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
-import { flowOutboxLine } from "./flow-behavior.ts";
 import { approvalRequestOf, rejectedCreate } from "./flow-calendar.ts";
-import { expectText, flowCheck } from "./flow-checks.ts";
+import {
+  expectNoButtonsAndNoLines,
+  expectText,
+  flowCheck,
+} from "./flow-checks.ts";
 import { expectReviews } from "./flow-reviews.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
@@ -31,6 +34,27 @@ const createdWithTitle = Effect.fnUntraced(function* createdWithTitle(
   );
 });
 
+const outboxSendWait = { times: 30, schedule: Schedule.spaced("500 millis") };
+
+const expectCreates = (
+  run: FlowRun,
+  {
+    step,
+    title,
+    count,
+  }: { readonly step: string; readonly title: string; readonly count: number }
+) =>
+  createdWithTitle(run, title).pipe(
+    Effect.flatMap((creates) =>
+      flowCheck(
+        step,
+        creates.length === count,
+        `the server got ${creates.length} creates of "${title}", not ${count}`
+      )
+    ),
+    Effect.retry(outboxSendWait)
+  );
+
 const scheduledTaskWaits = 3;
 
 const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
@@ -44,26 +68,15 @@ const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
   const taskMessage = yield* owner
     .nextMessage("Scheduled Task Turn with the covered create")
     .pipe(Effect.retry({ times: scheduledTaskWaits - 1 }));
-  yield* expectText(
+  yield* expectNoButtonsAndNoLines(
     "covered create of a Scheduled Task Turn",
-    taskMessage,
-    flowOutboxLine
+    taskMessage
   );
-  yield* flowCheck(
-    "Undo button of the Scheduled Task Turn send",
-    (taskMessage.buttons ?? []).some(({ text }) => text.includes("Undo")),
-    `the buttons are ${JSON.stringify(taskMessage.buttons ?? [])}`
-  );
-  yield* expectText(
-    "covered create of a Scheduled Task Turn sent",
-    yield* owner.nextEdit("Outbox send of the Scheduled Task Turn create"),
-    "Added: "
-  );
-  yield* flowCheck(
-    "covered create of a Scheduled Task Turn sent once",
-    (yield* createdWithTitle(run, grantedEventTitle)).length === 3,
-    "the server did not get the Scheduled Task Turn create once"
-  );
+  yield* expectCreates(run, {
+    step: "covered create of a Scheduled Task Turn sent once",
+    title: grantedEventTitle,
+    count: 3,
+  });
 });
 
 export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
@@ -93,29 +106,22 @@ export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
 
     yield* owner.say(`${fakeCalendarCreatePrefix}${grantedEventTitle}`);
     const queued = yield* owner.nextMessage("covered calendar create");
-    yield* expectText("covered calendar create", queued, flowOutboxLine);
+    yield* expectNoButtonsAndNoLines("covered calendar create", queued);
     yield* flowCheck(
       "covered calendar create waits",
       (yield* createdWithTitle(run, grantedEventTitle)).length === 1,
       "the server got the covered create before the Outbox delay"
     );
-    const added = yield* owner.nextEdit("Outbox send of the covered create");
-    yield* expectText("covered calendar create sent", added, "Added: ");
-    yield* flowCheck(
-      "Undo button after the Outbox send of an Undoable create",
-      (added.buttons ?? []).some(({ text }) => text.includes("Undo")),
-      `the buttons are ${JSON.stringify(added.buttons ?? [])}`
-    );
-    yield* flowCheck(
-      "covered calendar create sent once",
-      (yield* createdWithTitle(run, grantedEventTitle)).length === 2,
-      "the server did not get the covered create once"
-    );
+    yield* expectCreates(run, {
+      step: "covered calendar create sent once",
+      title: grantedEventTitle,
+      count: 2,
+    });
 
     yield* rejectedCreate(run, "Gym", `create "Gym" Thu 3 Dec 08:00-10:00`);
     yield* coveredScheduledTask(run);
     yield* Console.log(
-      "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited in the Outbox with no card, and Sent shows only after the calendar returned an event id. A call with another title got a card. A Scheduled Task Turn, a run without Owner words, made the same call: the Grant covered it, so it waited in the Outbox with no Proposal, and the alarm sent it."
+      "The Always press stored a Grant with the exact values of the call. The next call inside the bounds waited in the Outbox with no card, no line, and no button, and then ran. A call with another title got a card. A Scheduled Task Turn, a run without Owner words, made the same call: the Grant covered it, so it waited in the Outbox with no Proposal, and the alarm sent it."
     );
   }
 );
@@ -208,24 +214,17 @@ export const storedScriptRunsUnderTheGrant = Effect.fnUntraced(
       ran,
       `"Daily ${grantedEventTitle}" ran.`
     );
-    yield* expectText(
+    yield* expectNoButtonsAndNoLines(
       "covered create of a Stored Script run",
-      ran,
-      flowOutboxLine
+      ran
     );
-    yield* expectText(
-      "covered create of a Stored Script run sent",
-      yield* owner.nextEdit("Outbox send of the Stored Script create"),
-      "Added: "
-    );
-    yield* flowCheck(
-      "covered create of a Stored Script run sent once",
-      (yield* createdWithTitle(run, grantedEventTitle)).length ===
-        createsBefore + 1,
-      "the server did not get the Stored Script create once"
-    );
+    yield* expectCreates(run, {
+      step: "covered create of a Stored Script run sent once",
+      title: grantedEventTitle,
+      count: createsBefore + 1,
+    });
     yield* Console.log(
-      "The Owner set up a Stored Script. Code ran it once on the real data, wrote the card from the manifest, and set a Schedule on the Start tap with one code line. At the due minute code ran the Script with no model call; the Grant covered its create, so it waited in the Outbox with Undo and the alarm sent it."
+      "The Owner set up a Stored Script. Code ran it once on the real data, wrote the card from the manifest, and set a Schedule on the Start tap with one code line. At the due minute code ran the Script with no model call; the Grant covered its create, so it waited in the Outbox and the alarm sent it. The message says the change in one sentence with no button."
     );
   }
 );

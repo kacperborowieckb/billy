@@ -76,13 +76,14 @@ export const jobIdOfShowOfferId = (offerId: string): Option.Option<string> =>
     ? Option.some(offerId.slice(showJobOfferPrefix.length))
     : Option.none();
 
-export const jobControlOffersOf = (
+export const showJobOfferOf = (
   jobId: string,
   buttonTarget?: string
-): readonly UndoOffer[] => {
-  const stop = jobStopOfferOf(jobId, buttonTarget);
-  return [stop, { ...stop, receiptItemId: `${showJobOfferPrefix}${jobId}` }];
-};
+): UndoOffer => ({
+  receiptItemId: `${showJobOfferPrefix}${jobId}`,
+  lines: [],
+  ...(buttonTarget === undefined ? {} : { buttonTarget }),
+});
 
 const keepGoingOfferPrefix = "k";
 
@@ -109,11 +110,6 @@ export const triggerIdOfStopOfferId = (
   offerId.startsWith(watchStopOfferPrefix)
     ? Option.some(offerId.slice(watchStopOfferPrefix.length))
     : Option.none();
-
-export const watchStopOfferOf = (triggerId: string): UndoOffer => ({
-  receiptItemId: `${watchStopOfferPrefix}${triggerId}`,
-  lines: [],
-});
 
 const keepWatchingOfferPrefix = "e";
 
@@ -149,11 +145,6 @@ export const triggerIdOfAcknowledgeOfferId = (
   offerId.startsWith(acknowledgeOfferPrefix)
     ? Option.some(offerId.slice(acknowledgeOfferPrefix.length))
     : Option.none();
-
-export const acknowledgeOfferOf = (triggerId: string): UndoOffer => ({
-  receiptItemId: `${acknowledgeOfferPrefix}${triggerId}`,
-  lines: [],
-});
 
 const goalOfferOf = (
   prefix: string,

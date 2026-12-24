@@ -19,7 +19,7 @@ import { openItemsOf } from "../src/personal-agent/open-items.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { ChangeUndos, listReceiptCalls } from "../src/receipt/change-undos.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { Routines } from "../src/routine/routines.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -741,9 +741,7 @@ describe("the undo tool", () => {
 
     const prompt = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
     expect(prompt).toContain("u2: Note replaced");
-    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      'Ok.\n\nUndone: Note put back: "Parcel code is 1112"'
-    );
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe("Ok.");
     expect(
       await rowsOf(
         ownerId,

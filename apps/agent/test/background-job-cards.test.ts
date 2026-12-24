@@ -20,19 +20,14 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import {
-  fakeModel,
-  fakeTelegram,
-  fakeTelegramMessageIdAt,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   earlierItems,
   jobChangeLimit,
   remindersUpToTheLimit,
   withoutEarlierItems,
 } from "./job-change-limit.ts";
+import { pressOldButton } from "./old-undo-button.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import {
   pressUpdate,
@@ -206,26 +201,13 @@ const actionItems = [1, 2, 3, 4, 5].map((item) => `Action item ${item}`);
 const receiptMessageOf = (texts: readonly string[]) =>
   expect.stringMatching(
     new RegExp(
-      `^${jobReceiptLead}\n\n${texts.map((text) => `Done: Reminder "${text}", .+`).join("\\n")}$`,
+      `^${jobReceiptLead}\n\n${texts.map((text) => `I set the reminder "${text}" for .+\\.`).join(" ")}$`,
       "u"
     )
   );
 
 const waitingReminderTextsOf = async (ownerId: string) =>
   withoutEarlierItems(await reminderTextsOf(ownerId));
-
-const undoPress = (
-  telegramUserId: number,
-  receiptItemId: string,
-  messageIndex: number
-) =>
-  telegramWebhook(
-    pressUpdate({
-      fromUserId: telegramUserId,
-      data: `undo:${receiptItemId}`,
-      messageId: fakeTelegramMessageIdAt(messageIndex),
-    })
-  );
 
 beforeEach(() => {
   resetFakes();
@@ -237,7 +219,7 @@ afterEach(() => {
 });
 
 describe("A Background Job that changes things", { timeout: 60_000 }, () => {
-  it("runs Reminders up to the change limit with a Receipt and Undo buttons, sends one Batch card for the others, sets them after the tap, and the next Job Turn sees the outcomes", async () => {
+  it("runs Reminders up to the change limit with a Receipt and no button, sends one Batch card for the others, sets them after the tap, and the next Job Turn sees the outcomes", async () => {
     const ownerId = await awakeOwnerInWarsaw(9201);
     scriptJobModel([
       ...actionItems.map((text, index) => reminder(text, index + 1)),
@@ -262,11 +244,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
       jobCardsText,
       expect.stringContaining("These wait for your Approval:"),
     ]);
-    expect(
-      fakeTelegram.sent[1]?.body.reply_markup?.inline_keyboard.map(
-        ([button]) => button?.callback_data
-      )
-    ).toEqual(ranWithoutTap.map((_, index) => `undo:u${index + 1}`));
+    expect(fakeTelegram.sent[1]?.body.reply_markup).toBeUndefined();
     expect(await reminderTextsOf(ownerId)).toEqual(ranWithoutTap);
     const modelCallsBeforeTap = fakeModel.doGenerateCalls.length;
     const parked = await theOnlyJob(ownerId);
@@ -276,7 +254,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
       steps_done: 1,
     });
 
-    await undoPress(9201, "u1", 1);
+    await pressOldButton(9201, "u1");
     await waitFor(async () =>
       expect(await reminderTextsOf(ownerId)).toEqual(ranWithoutTap.slice(1))
     );

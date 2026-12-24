@@ -13,6 +13,7 @@ import type {
   WorkCall,
 } from "../personal-agent/recorded-tool.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
 import { changing, changingNothing } from "../receipt/tool-change.ts";
@@ -112,12 +113,16 @@ const targetLabelOfCall = (call: WorkLogCall): TargetLabel => {
     }
     case "correct": {
       return sameTarget(
-        `correction of a Work Log entry to ${targetTitle(call.text)}`
+        `correction of a Work Log entry to ${targetTitle(call.text)}`,
+        spokenChange("change", `my work notes to ${targetTitle(call.text)}`, [
+          spokenNameOf(call.text),
+        ])
       );
     }
     case "delete": {
       return sameTarget(
-        `deletion of ${entriesText(call.entryIds)} of the Work Log`
+        `deletion of ${entriesText(call.entryIds)} of the Work Log`,
+        spokenChange("delete", `${entriesText(call.entryIds)} of my work notes`)
       );
     }
     default: {

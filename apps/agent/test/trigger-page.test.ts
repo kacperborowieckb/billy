@@ -348,7 +348,7 @@ describe("A watch over a web page", () => {
         expect(linesSent(4802, pauseLine)).toHaveLength(1)
       );
       expect(buttonsSentWith(pauseLine)).toContain("Fix it");
-      expect(buttonsSentWith(pauseLine)).toContain("Stop");
+      expect(buttonsSentWith(pauseLine)).not.toContain("Stop");
       expect(await stateOf(ownerId)).toBe("paused");
       expect(linesSent(4802, dayLine)).toHaveLength(1);
 

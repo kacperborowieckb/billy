@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
+import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import { jobCardsText } from "../src/background-job/job-turn-commit.ts";
 import {
   finishJobToolName,
@@ -29,12 +30,12 @@ import type { ScriptedJobStep } from "./fake-job-model.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
 import { remindersUpToTheLimit } from "./job-change-limit.ts";
-import { approvalsOf, press, pressApprove, say } from "./mcp-approval-flow.ts";
+import { approvalsOf, pressApprove, say } from "./mcp-approval-flow.ts";
+import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 import {
   entriesOf,
   ownerInWarsaw,
@@ -80,32 +81,12 @@ const jobPromptAt = (index: number) =>
 
 const lastJobPrompt = () => jobPromptAt(-1);
 
-const undoButtonsOf = ({ body }: (typeof fakeTelegram.sent)[number]) =>
-  (body.reply_markup?.inline_keyboard.flat() ?? []).flatMap(
-    ({ callback_data: data }) =>
-      data?.startsWith("undo:") === true ? [data] : []
-  );
-
-const receiptWithUndo = () =>
+const receiptText = () =>
   waitFor(() => {
-    const index = fakeTelegram.sent.findLastIndex(
-      (sent) => undoButtonsOf(sent).length > 0
-    );
-    const sent = fakeTelegram.sent[index];
-    if (sent === undefined) {
-      throw new Error("No Receipt with an Undo button was sent");
-    }
-    return {
-      text: sent.body.text ?? "",
-      undo: undoButtonsOf(sent)[0] ?? "",
-      messageId: fakeTelegramMessageIdAt(index),
-    };
+    const text = sentTexts().find((sent) => sent.includes(jobReceiptLead));
+    expect(text).toBeDefined();
+    return text ?? "";
   });
-
-const undoes = (
-  userId: number,
-  { undo, messageId }: Awaited<ReturnType<typeof receiptWithUndo>>
-) => press(userId, undo, messageId);
 
 const openCardOf = (ownerId: string, toolName: string) =>
   waitFor(async () => {
@@ -143,7 +124,7 @@ afterEach(() => {
 });
 
 describe("A Background Job that changes records", { timeout: 60_000 }, () => {
-  it("saves a Note with a Receipt, and the Undo button removes it", async () => {
+  it("saves a Note with a Receipt, and an old Undo button removes it", async () => {
     const ownerId = await ownerInWarsaw(11_101);
     await startsJob(11_101, [noteCall("The ferry leaves at 9")]);
     await jobEnds();
@@ -151,10 +132,9 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     expect(await activeNotesOf(ownerId)).toMatchObject([
       { text: "The ferry leaves at 9", trust_level: "owner" },
     ]);
-    const receipt = await receiptWithUndo();
-    expect(receipt.text).toContain("The ferry leaves at 9");
+    expect(await receiptText()).toContain("The ferry leaves at 9");
 
-    await undoes(11_101, receipt);
+    await pressOldUndoOfLastChange(11_101, ownerId);
 
     await waitFor(async () => expect(await activeNotesOf(ownerId)).toEqual([]));
   });
@@ -194,7 +174,7 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     );
   });
 
-  it("closes an Open Loop with a Receipt, and the Undo button opens it again", async () => {
+  it("closes an Open Loop with a Receipt, and an old Undo button opens it again", async () => {
     const ownerId = await ownerInWarsaw(11_103);
     scriptModel([
       noteCall("Book the ferry", { openLoop: { kind: "task" } }),
@@ -218,13 +198,12 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     await jobEnds();
 
     expect(await openLoops()).not.toEqual(before);
-    const receipt = await receiptWithUndo();
-    expect(receipt.text).toContain("Book the ferry");
-    await undoes(11_103, receipt);
+    expect(await receiptText()).toContain("Book the ferry");
+    await pressOldUndoOfLastChange(11_103, ownerId);
     await waitFor(async () => expect(await openLoops()).toEqual(before));
   });
 
-  it("logs a draft Tracker entry with a Receipt, and the Undo button removes it", async () => {
+  it("logs a draft Tracker entry with a Receipt, and an old Undo button removes it", async () => {
     const ownerId = await ownerWithRoutine(11_104);
     const routineId = await routineIdNamed(ownerId, routineName);
 
@@ -244,9 +223,8 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     expect(await entriesOf(ownerId)).toMatchObject([
       { values: '{"done":true}', record_state: "draft" },
     ]);
-    const receipt = await receiptWithUndo();
-    expect(receipt.text).toContain(routineName);
-    await undoes(11_104, receipt);
+    expect(await receiptText()).toContain(routineName);
+    await pressOldUndoOfLastChange(11_104, ownerId);
     await waitFor(async () => expect(await entriesOf(ownerId)).toEqual([]));
   });
 
