@@ -45,7 +45,6 @@ import {
   sqlIn,
 } from "./routine-flow.ts";
 import { pendingCardOf, sentTexts, triggerRowOf } from "./trigger-flow.ts";
-import { startAtNextWarsawMorning } from "./warsaw-morning.ts";
 
 const multiTurnTimeout = { timeout: 90_000 };
 
@@ -195,7 +194,6 @@ const connectToMailbox = () => {
 describe("a watch on the mail of one person", multiTurnTimeout, () => {
   beforeEach(connectToMailbox);
   useFakeClock();
-  beforeEach(startAtNextWarsawMorning);
 
   it("starts with one tap and tells each new mail once", async () => {
     const { ownerId, card, input } = await watchingAna(1_065_001);
@@ -271,7 +269,6 @@ describe("a watch on the mail of one person", multiTurnTimeout, () => {
 describe("a watch on all new mail", multiTurnTimeout, () => {
   beforeEach(connectToMailbox);
   useFakeClock();
-  beforeEach(startAtNextWarsawMorning);
 
   const threadId = "thread-with-ben";
 

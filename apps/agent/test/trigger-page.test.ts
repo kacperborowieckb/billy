@@ -27,7 +27,6 @@ import {
   setQuietHours,
   sqlIn,
 } from "./routine-flow.ts";
-import { startAtNextWarsawMorning } from "./warsaw-morning.ts";
 
 const multiTurnTimeout = { timeout: 90_000 };
 
@@ -142,6 +141,23 @@ const startPageWatch = async (userId: number, ownerId: string) => {
     expect(row?.last_checked_at).not.toBeNull();
   });
   return await watchIdOf(ownerId);
+};
+
+const warsawHourOf = (millis: number) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Warsaw",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(millis)
+  );
+
+const startAtNextWarsawMorning = () => {
+  const now = Date.now();
+  const hoursAhead = Array.from({ length: 24 }, (_, hour) => hour + 1).find(
+    (hour) => warsawHourOf(now + hour * hourMillis) === 9
+  );
+  vi.setSystemTime(now + (hoursAhead ?? 0) * hourMillis);
 };
 
 const checkedAfterAnHour = async (ownerId: string) => {
