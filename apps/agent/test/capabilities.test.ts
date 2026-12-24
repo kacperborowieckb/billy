@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { browserLookUpRule } from "../src/background-job/browser-look-up-rule.ts";
 import { jobOnlyAbilitiesText } from "../src/background-job/job-only-abilities.ts";
-import { jobTurnSystemText } from "../src/background-job/job-turn-context.ts";
+import { jobTurnSystemTextOf } from "../src/background-job/job-turn-context.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import { connectMcpServerToolName } from "../src/mcp/mcp-tool-names.ts";
@@ -69,7 +69,9 @@ describe("The tool descriptions", () => {
     expect(toolsDescribedWith(ownerMessage, honestResultPhrase)).toStrictEqual(
       []
     );
-    expect(jobTurnSystemText).toContain(honestJobResultsRule);
+    expect(jobTurnSystemTextOf("owner_message")).toContain(
+      honestJobResultsRule
+    );
   });
 });
 
@@ -83,7 +85,7 @@ describe("The rules of connected services, the web, and Scripts", () => {
     expect(toolsDescribedWith(ownerMessage, /3 or more reads/u)).toStrictEqual(
       []
     );
-    expect(jobTurnSystemText).toContain(scriptUseRule);
+    expect(jobTurnSystemTextOf("owner_message")).toContain(scriptUseRule);
   });
 
   it("that say how to use one tool are only in its description", async () => {

@@ -55,7 +55,7 @@ const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   showCurrentScreenToolName,
 ]);
 
-const systemTextCharacterLimit = 36_300;
+const systemTextCharacterLimit = 36_750;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 

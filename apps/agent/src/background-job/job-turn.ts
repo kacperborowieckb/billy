@@ -53,7 +53,7 @@ import type { JobTurnEnding } from "./job-turn-commit.ts";
 import {
   ownerWordsOfJob,
   jobTurnMessages,
-  jobTurnSystemText,
+  jobTurnSystemTextOf,
   textThatAsksForEnding,
 } from "./job-turn-context.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
@@ -343,6 +343,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     | TurnProgress
     | TurnTraces
   >();
+  const system = jobTurnSystemTextOf(job.origin);
   const turn: OpenJobTurn = {
     job,
     parent: {
@@ -352,7 +353,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     stepNumber,
     eventId,
     behavior,
-    system: jobTurnSystemText,
+    system,
     messages,
     earlierSteps,
     tools,
@@ -382,7 +383,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     _tag: "Run",
     request: {
       task: "background_job",
-      system: jobTurnSystemText,
+      system,
       messages: [...messages, ...earlierSteps],
       stepLimit: behavior.jobTurnMaxToolSteps,
       deadlineAtMillis,

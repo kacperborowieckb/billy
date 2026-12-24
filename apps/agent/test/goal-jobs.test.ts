@@ -7,6 +7,7 @@ import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import {
   incompleteAnswerRefusal,
@@ -363,6 +364,9 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
       ])
     );
     expect(names).not.toContain(goalPlanToolName);
+    expect(JSON.stringify(fakeJobModel.doGenerateCalls[0])).not.toContain(
+      billyPagesToolName
+    );
     expect(names).not.toContain(startBackgroundJobToolName);
     expect(await planRow(ownerId)).toMatchObject({
       state: "active",
