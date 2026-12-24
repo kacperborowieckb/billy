@@ -30,12 +30,18 @@ const PageListJsonSchema = Schema.fromJsonString(PageListSchema);
 
 export type RevisionAtRead = TranscriptRevision | undefined;
 
+export interface PageAsk {
+  readonly revision: RevisionAtRead;
+  readonly order: number;
+}
+
 export interface PageCache {
+  readonly nextOrder: () => number;
   readonly readPage: (pageId: string) => Promise<LastPageValues | null>;
   readonly readList: () => Promise<PageList | null>;
-  readonly keepPage: (page: LastPageValues, revision: RevisionAtRead) => void;
+  readonly keepPage: (page: LastPageValues, ask: PageAsk) => void;
   readonly keepList: (list: PageList, revision: RevisionAtRead) => void;
-  readonly dropPage: (pageId: string) => void;
+  readonly dropPage: (pageId: string, order: number) => void;
 }
 
 export interface PageCacheAccess {
@@ -71,58 +77,114 @@ const dropPagesOutsideList = async (
   );
 };
 
-export const pageCacheOf = ({
-  read,
-  write,
-  writeAtRevision,
-}: PageCacheAccess): PageCache => ({
-  readPage: (pageId) =>
-    read(async (database) => {
-      const [row] = await database.getAllAsync<{ readonly page: string }>(
-        "SELECT page FROM billy_pages WHERE page_id = ?",
-        pageId
-      );
-      return Option.getOrNull(
-        Schema.decodeUnknownOption(PageJsonSchema)(row?.page)
-      );
-    }),
-  readList: () =>
-    read(async (database) => {
-      const [row] = await database.getAllAsync<{ readonly list: string }>(
-        "SELECT list FROM billy_page_list"
-      );
-      return Option.getOrNull(
-        Schema.decodeUnknownOption(PageListJsonSchema)(row?.list)
-      );
-    }),
-  keepPage: (page, revision) =>
-    writeAtRevision(revision, (transaction) =>
-      transaction.runAsync(
-        "INSERT INTO billy_pages (page_id, page) VALUES (?, ?) ON CONFLICT (page_id) DO UPDATE SET page = excluded.page",
-        page.pageId,
-        Schema.encodeSync(PageJsonSchema)(page)
-      )
+const storedPage = async (database: CacheDatabase, pageId: string) => {
+  const [row] = await database.getAllAsync<{ readonly page: string }>(
+    "SELECT page FROM billy_pages WHERE page_id = ?",
+    pageId
+  );
+  return Option.getOrNull(
+    Schema.decodeUnknownOption(PageJsonSchema)(row?.page)
+  );
+};
+
+const withNewestValues = (
+  page: LastPageValues,
+  stored: LastPageValues
+): LastPageValues => ({
+  ...page,
+  drawing: {
+    ...page.drawing,
+    sources: Object.fromEntries(
+      Object.entries(page.drawing.sources).map(([name, source]) => {
+        const kept = stored.drawing.sources[name];
+        return [
+          name,
+          kept !== undefined && kept.readAt > source.readAt ? kept : source,
+        ];
+      })
     ),
-  keepList: (list, revision) =>
-    writeAtRevision(revision, async (transaction) => {
-      await transaction.runAsync(
-        "INSERT INTO billy_page_list (slot, list) VALUES (?, ?) ON CONFLICT (slot) DO UPDATE SET list = excluded.list",
-        listSlot,
-        Schema.encodeSync(PageListJsonSchema)(list)
-      );
-      await dropPagesOutsideList(transaction, list);
-    }),
-  dropPage: (pageId) =>
-    write((transaction) =>
-      transaction.runAsync("DELETE FROM billy_pages WHERE page_id = ?", pageId)
-    ),
+  },
 });
+
+const askOrder = () => {
+  let last = 0;
+  const newestOfPage = new Map<string, number>();
+  return {
+    next: () => {
+      last += 1;
+      return last;
+    },
+    isLate: (pageId: string, order: number) =>
+      order < (newestOfPage.get(pageId) ?? 0),
+    settle: (pageId: string, order: number) => {
+      newestOfPage.set(pageId, Math.max(order, newestOfPage.get(pageId) ?? 0));
+    },
+  };
+};
+
+export const pageCacheOf = (access: PageCacheAccess): PageCache => {
+  const { read, write, writeAtRevision } = access;
+  const asks = askOrder();
+  return {
+    nextOrder: asks.next,
+    readPage: (pageId) => read((database) => storedPage(database, pageId)),
+    readList: () =>
+      read(async (database) => {
+        const [row] = await database.getAllAsync<{ readonly list: string }>(
+          "SELECT list FROM billy_page_list"
+        );
+        return Option.getOrNull(
+          Schema.decodeUnknownOption(PageListJsonSchema)(row?.list)
+        );
+      }),
+    keepPage: (page, { revision, order }) =>
+      writeAtRevision(revision, async (transaction) => {
+        const { pageId, version } = page;
+        const stored = await storedPage(transaction, pageId);
+        const isSameVersion = stored?.version === version;
+        if (asks.isLate(pageId, order) && !isSameVersion) {
+          return;
+        }
+        asks.settle(pageId, order);
+        await transaction.runAsync(
+          "INSERT INTO billy_pages (page_id, page) VALUES (?, ?) ON CONFLICT (page_id) DO UPDATE SET page = excluded.page",
+          pageId,
+          Schema.encodeSync(PageJsonSchema)(
+            stored !== null && isSameVersion
+              ? withNewestValues(page, stored)
+              : page
+          )
+        );
+      }),
+    keepList: (list, revision) =>
+      writeAtRevision(revision, async (transaction) => {
+        await transaction.runAsync(
+          "INSERT INTO billy_page_list (slot, list) VALUES (?, ?) ON CONFLICT (slot) DO UPDATE SET list = excluded.list",
+          listSlot,
+          Schema.encodeSync(PageListJsonSchema)(list)
+        );
+        await dropPagesOutsideList(transaction, list);
+      }),
+    dropPage: (pageId, order) =>
+      write(async (transaction) => {
+        if (asks.isLate(pageId, order)) {
+          return;
+        }
+        asks.settle(pageId, order);
+        await transaction.runAsync(
+          "DELETE FROM billy_pages WHERE page_id = ?",
+          pageId
+        );
+      }),
+  };
+};
 
 const nothingKept = () => Promise.resolve(null);
 
 const keepNothing = () => null;
 
 export const memoryOnlyPageCache: PageCache = {
+  nextOrder: () => 0,
   readPage: nothingKept,
   readList: nothingKept,
   keepPage: keepNothing,

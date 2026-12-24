@@ -27,6 +27,7 @@ import {
   pageName,
   usageOf,
 } from "./billy-page-flow.ts";
+import { pageOfRunsAndCalendar } from "./billy-page-service-flow.ts";
 import { deviceClient } from "./device-client.ts";
 import {
   newAddress,
@@ -35,7 +36,7 @@ import {
   pair,
   pairedOwner,
 } from "./device-requests.ts";
-import { fakeModel, resetFakes } from "./fakes.ts";
+import { fakeMcpServer, fakeModel, resetFakes } from "./fakes.ts";
 import { keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { sendToEdge } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
@@ -145,6 +146,31 @@ describe("a page in the app", multiTurnTimeout, () => {
     expect(current.source.data).toMatchObject({ result: { value: 13 } });
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCalls);
     expect(await usageOf(ownerId)).toEqual(usage);
+  });
+
+  it("shows a connected service, and its last value with the reason when it fails", async () => {
+    const { ownerId, pageId } = await pageOfRunsAndCalendar(1_167_003);
+    const app = await pairedApp(ownerId);
+
+    const last = await app.lastValues(pageId);
+    expect(last.drawing.sources["week"]).toMatchObject({
+      label: "Calendar",
+      data: { events: ["Dentist"] },
+    });
+    const current = await app.currentSource(pageId, "week");
+    expect(current.source.data).toEqual({ events: ["Dentist", "Swim"] });
+    expect(current.source).not.toHaveProperty("problem");
+
+    fakeMcpServer.beUnavailable(true);
+    const failed = await app.currentSource(pageId, "week");
+    const runs = await app.currentSource(pageId, "runs");
+
+    expect(failed.source).toEqual({
+      ...current.source,
+      problem: "Test server did not give an answer now.",
+    });
+    expect(runs.source.data).toMatchObject({ result: { value: 13 } });
+    expect(runs.source).not.toHaveProperty("problem");
   });
 
   it("lists the pages with the last used first", async () => {

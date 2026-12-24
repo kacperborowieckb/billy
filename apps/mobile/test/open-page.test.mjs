@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 
 import { clearPhoneCache } from "../src/chat/phone-cache.ts";
 import { openPage, openPageList, refreshPage } from "../src/pages/open-page.ts";
@@ -156,6 +157,94 @@ test("a source that is not read keeps its last value and says so, and the phone 
     await reopened.pages.readPage(pageId),
     pageWith({ pages: current.pages, days: source(3) })
   );
+});
+
+test("a failed service shows its last value with the reason of Billy, also offline later", async () => {
+  const { cache } = await phoneWithCache();
+  const problem = "Google Calendar did not give an answer now.";
+  const failed = { ...source(3), problem };
+
+  const views = await opened({
+    cache,
+    requests: online(last, { pages: current.pages, days: failed }),
+  });
+
+  assert.deepEqual(valuesOf(views.at(-1)), {
+    pages: [34, undefined],
+    days: [3, problem],
+  });
+  assert.deepEqual(
+    await cache.pages.readPage(pageId),
+    pageWith({ pages: current.pages, days: failed })
+  );
+});
+
+const heldAnswer = () => {
+  const { promise, resolve } = Promise.withResolvers();
+  return { promise, answer: (value) => resolve({ kind: "done", value }) };
+};
+
+const startSlowOpen = (cache, first) => {
+  const held = heldAnswer();
+  const finished = opened({
+    cache,
+    requests: { ...online(first, current), currentSource: () => held.promise },
+  });
+  return async (slowSource) => {
+    held.answer({ source: slowSource });
+    await finished;
+  };
+};
+
+test("a slow older read does not replace a newer value on the phone", async () => {
+  const { cache } = await phoneWithCache();
+  const first = pageWith({ pages: source(12) });
+  const finishSlow = startSlowOpen(cache, first);
+  await wait(20);
+  await opened({ cache, requests: online(first, current) });
+
+  await finishSlow(source(20, "2026-12-24T08:30:00Z"));
+
+  assert.deepEqual(
+    await cache.pages.readPage(pageId),
+    pageWith({ pages: current.pages })
+  );
+});
+
+test("a value with a newer read time stays, also when its read started first", async () => {
+  const { cache } = await phoneWithCache();
+  const first = pageWith({ pages: source(12) });
+  const finishSlow = startSlowOpen(cache, first);
+  await wait(20);
+  await opened({ cache, requests: online(first, current) });
+
+  const newest = source(56, "2026-12-24T09:30:00Z");
+  await finishSlow(newest);
+
+  assert.deepEqual(
+    await cache.pages.readPage(pageId),
+    pageWith({ pages: newest })
+  );
+});
+
+test("a slow read does not bring back another version or a page that is gone", async () => {
+  const { cache } = await phoneWithCache();
+  const newer = { ...pageWith({ pages: source(12) }), version: 2 };
+  const finishFirst = startSlowOpen(cache, newer);
+  await wait(20);
+  const undone = pageWith({ pages: source(9, "2026-12-24T07:00:00Z") });
+  await opened({ cache, requests: online(undone, {}) });
+  await finishFirst(current.pages);
+  assert.deepEqual(await cache.pages.readPage(pageId), undone);
+
+  const finishSecond = startSlowOpen(cache, undone);
+  await wait(20);
+  await opened({
+    cache,
+    requests: { ...offline, lastValues: answering("gone") },
+  });
+  await finishSecond(current.pages);
+  assert.equal(await cache.pages.readPage(pageId), null);
 });
 
 test("a refresh reads the values again and keeps the shown ones when Billy does not answer", async () => {

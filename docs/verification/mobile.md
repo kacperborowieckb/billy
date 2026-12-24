@@ -39,6 +39,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - The last values show at once, then the current ones. A refresh reads them again.
   - An opened page opens offline after a restart with its last values and their times. The list does the same.
   - A source that is not read keeps its last value and says so.
+  - Two overlapping reads of one page keep the value with the newest read time, and a slow read brings back no other version and no page that is gone.
   - A page that is gone or is not in a new list leaves the phone. A refused Device sees no values.
   - A new transcript revision (a Forget), an unpair, and another Device remove the pages and the list. An answer from before the Forget is not kept.
 - `test/transcript-state.test.mjs` checks that a page card shows its name and its picture, and names its page. `test/source.test.mjs` checks the settings of the web view: it loads only the page itself and keeps nothing on the phone.

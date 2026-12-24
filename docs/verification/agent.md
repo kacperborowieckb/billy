@@ -2745,6 +2745,7 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
   - A later Turn that reads the page gets marked content, and a write and a Web Search do not run.
 - `test/typed-numbers.test.ts` has the cases of the number check. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
 - `test/billy-pages-app.test.ts` opens a page over the Device route. A new log shows at the next open with no model call and no model Usage, and the list has the last used page first. A revoked Device, a wrong secret, a suspended Owner, and another Owner get no data on any route. The login data of Telegram gets no list. A Forget gives the app a new transcript revision, also when it deletes no item.
+- `test/billy-pages-app.test.ts` also opens a page with a connected service: the last value, the current value, and the last value with the reason when the service fails.
 - `test/channel-contract.test.ts` checks the page card on both Channels: the item names the page, with and without a picture.
 - Control CLI proof: a message `page: <Routine>|<field>` makes the fake model make a page of that Routine, `page: <Routine>|<field>|<layout>` uses your layout, and `hostile page` makes the hostile page of the bench. `--open-page` opens the newest card as Telegram does and prints the last and current values, the refusals, and the count of model calls. `--open-page-out <folder>` also opens the page in Google Chrome and writes `picture.png` and `report.json`.
 

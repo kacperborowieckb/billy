@@ -4,7 +4,7 @@ import type {
   PageSource,
 } from "@repo/contracts/billy-page";
 
-import type { PageCache, RevisionAtRead } from "./page-cache";
+import type { PageAsk, PageCache, RevisionAtRead } from "./page-cache";
 import type { PageRequests } from "./page-requests";
 
 export type PageView =
@@ -59,7 +59,8 @@ const withProblemOnEachSource = (page: LastPageValues, problem: string) =>
 
 const readCurrentSources = async (
   last: LastPageValues,
-  { requests, cache, revision, show }: PageReading<PageView>
+  { requests, cache, show }: PageReading<PageView>,
+  ask: PageAsk
 ) => {
   let shown = last;
   let kept = last;
@@ -82,7 +83,7 @@ const readCurrentSources = async (
       showSource(name, { ...lastSource, problem: notReadProblem });
     })
   );
-  cache.keepPage(kept, revision);
+  cache.keepPage(kept, ask);
 };
 
 export const refreshPage = async (
@@ -91,16 +92,17 @@ export const refreshPage = async (
   reading: PageReading<PageView>
 ) => {
   const { requests, cache, revision, show } = reading;
+  const ask = { revision, order: cache.nextOrder() };
   const last = await requests.lastValues(pageId);
   switch (last.kind) {
     case "done": {
       show({ kind: "shown", page: last.value });
-      cache.keepPage(last.value, revision);
-      await readCurrentSources(last.value, reading);
+      cache.keepPage(last.value, ask);
+      await readCurrentSources(last.value, reading, ask);
       break;
     }
     case "gone": {
-      cache.dropPage(pageId);
+      cache.dropPage(pageId, ask.order);
       show(last);
       break;
     }
