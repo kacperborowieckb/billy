@@ -16,7 +16,7 @@ The gate also checks the [primitives catalog](docs/primitives/README.md) and [ve
 
 Before its other checks, the gate writes 512 MiB to the temporary directory (`TMPDIR`, or `/tmp`) and removes it. When the write fails, it stops and names the directory, because the worker tests otherwise fail with `SQLITE_IOERR`. A tmpfs can have a quota for each user, so a write can fail while `df` shows free space. Free space there, or set `TMPDIR` to a folder on a disk.
 
-To see why a CI run failed, run `pnpm ci:failures [pr-number]`. It prints the failed tests of each failed job, or the end of the job log, without color codes and timestamps.
+To see why a CI run failed, run `pnpm ci:failures [pr-number]`. It prints the failed tests of each failed job, or the end of the log of the failed step, without color codes and timestamps. It also works while other jobs of the run are still in progress.
 
 For tool configuration problems, run `pnpm exec ultracite doctor`.
 

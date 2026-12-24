@@ -26,7 +26,12 @@ const headCommitOf = (pr) =>
     ".headRefOid",
   ]).trim();
 
-const failedRunsOf = (commit) =>
+const failedJobsOf = ({ databaseId }) =>
+  JSON.parse(
+    readGitHub(["run", "view", String(databaseId), "--json", "jobs"])
+  ).jobs.filter(({ conclusion }) => conclusion === "failure");
+
+const runsWithFailedJobsOf = (commit) =>
   JSON.parse(
     readGitHub([
       "run",
@@ -36,23 +41,37 @@ const failedRunsOf = (commit) =>
       "--json",
       "databaseId,workflowName,conclusion,url",
     ])
-  ).filter((run) => run.conclusion === "failure");
+  )
+    .filter(({ conclusion }) => conclusion !== "success")
+    .map((run) => ({ ...run, failedJobs: failedJobsOf(run) }))
+    .filter(({ failedJobs }) => failedJobs.length > 0);
 
 const cleanLine = (line) =>
   stripVTControlCharacters(line)
     .replaceAll(escapedColorCode, "")
     .replace(timestamp, "");
 
-const jobLinesOf = (log) => {
-  const jobs = new Map();
-  for (const line of log.split("\n")) {
-    const [job, , ...text] = line.split("\t");
-    if (text.length > 0) {
-      jobs.set(job, [...(jobs.get(job) ?? []), cleanLine(text.join("\t"))]);
-    }
-  }
-  return jobs;
+const errorStart = "##[error]";
+const stepStart = "##[group]Run ";
+
+const linesOfFailedStep = (lines) => {
+  const lastError = lines.findLastIndex((line) => line.startsWith(errorStart));
+  const step = lastError === -1 ? lines : lines.slice(0, lastError + 1);
+  const start = step.findLastIndex((line) => line.startsWith(stepStart));
+  return start === -1 ? step : step.slice(start);
 };
+
+const linesOfFailedJob = ({ databaseId }) =>
+  linesOfFailedStep(
+    readGitHub([
+      "api",
+      "--allow-escape-sequences",
+      `repos/{owner}/{repo}/actions/jobs/${databaseId}/logs`,
+    ])
+      .trimEnd()
+      .split("\n")
+      .map(cleanLine)
+  );
 
 const failedTestsOf = (lines) => {
   const start = lines.findIndex((line) => failedTestsStart.test(line));
@@ -66,7 +85,7 @@ const failedTestsOf = (lines) => {
 };
 
 const errorAnnotationsOf = (lines) =>
-  lines.filter((line) => line.startsWith("##[error]"));
+  lines.filter((line) => line.startsWith(errorStart));
 
 const summaryOf = (lines) =>
   failedTestsOf(lines) ?? [
@@ -76,14 +95,9 @@ const summaryOf = (lines) =>
 
 const printRun = (run) => {
   process.stdout.write(`# ${run.workflowName} failed: ${run.url}\n`);
-  const log = readGitHub([
-    "run",
-    "view",
-    String(run.databaseId),
-    "--log-failed",
-  ]);
-  for (const [job, lines] of jobLinesOf(log)) {
-    process.stdout.write(`\n## ${job}\n${summaryOf(lines).join("\n")}\n`);
+  for (const job of run.failedJobs) {
+    const summary = summaryOf(linesOfFailedJob(job)).join("\n");
+    process.stdout.write(`\n## ${job.name}\n${summary}\n`);
   }
 };
 
@@ -96,9 +110,9 @@ if ((pr !== undefined && !/^\d+$/u.test(pr)) || extraArguments.length > 0) {
 }
 
 const commit = headCommitOf(pr);
-const runs = failedRunsOf(commit);
+const runs = runsWithFailedJobsOf(commit);
 if (runs.length === 0) {
-  process.stdout.write(`No failed workflow run for ${commit}.\n`);
+  process.stdout.write(`No failed job for ${commit}.\n`);
 }
 for (const run of runs) {
   printRun(run);
