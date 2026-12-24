@@ -57,10 +57,15 @@ export const browserMillisOf = (outcome: PageReadOutcome) =>
 
 const millisPerHour = 3_600_000;
 
+export const browserRunCostUsdOf = (
+  browserMillis: number,
+  { browserRunHourCostUsd }: Pick<BehaviorConfig, "browserRunHourCostUsd">
+) => (browserMillis / millisPerHour) * browserRunHourCostUsd;
+
 export const browserCostUsdOf = (
   outcome: PageReadOutcome,
-  { browserRunHourCostUsd }: Pick<BehaviorConfig, "browserRunHourCostUsd">
-) => ((browserMillisOf(outcome) ?? 0) / millisPerHour) * browserRunHourCostUsd;
+  behavior: Pick<BehaviorConfig, "browserRunHourCostUsd">
+) => browserRunCostUsdOf(browserMillisOf(outcome) ?? 0, behavior);
 
 type PageReadRecord = Extract<JournalRecord, { readonly _tag: "PageRead" }>;
 

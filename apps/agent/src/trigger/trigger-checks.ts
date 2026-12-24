@@ -5,11 +5,10 @@ import { ScriptRunner } from "../code-mode/script-runner.ts";
 import type { FrozenSources } from "../code-mode/script-sources.ts";
 import { Files } from "../file/files.ts";
 import { Journal } from "../journal/journal.ts";
+import { frozenReadServicesOf } from "../mcp/frozen-read-services.ts";
 import { journalMcpCall } from "../mcp/mcp-call-journal.ts";
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
-import { McpHubPort } from "../mcp/mcp-hub-contract.ts";
-import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import { leastTrusted } from "../notes/note.ts";
 import { Notes } from "../notes/notes.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
@@ -22,6 +21,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Routines } from "../routine/routines.ts";
 import { factsOfTurn } from "../run-tools/facts-of-run.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { recordIdsOf, runCondition } from "./condition-check.ts";
 import type {
@@ -55,6 +55,7 @@ export const conditionServicesOf = Effect.fnUntraced(
         notes: yield* Notes,
         files: yield* Files,
         journal: yield* Journal,
+        schedules: yield* Schedules,
       },
       runner: yield* ScriptRunner,
       limits: behavior,
@@ -184,21 +185,9 @@ const serviceReadServicesOf = Effect.fnUntraced(function* serviceReadServicesOf(
   behavior: BehaviorConfig,
   { connection }: ServiceRead
 ) {
-  const connections = yield* McpConnections;
-  const tools = yield* connections.tools(connection);
-  const state = yield* connections.stateOf(connection);
   return {
-    catalog: connections.catalog,
-    copies: new Map([
-      [
-        connection,
-        yield* Effect.promise(() => fingerprintedMcpCopiesOf(tools)),
-      ],
-    ]),
-    states: new Map(state === undefined ? [] : [[connection, state]]),
-    signIns: yield* connections.signIns,
-    hub: yield* McpHubPort,
-    behavior,
+    ...(yield* frozenReadServicesOf(behavior, connection)),
+    signIns: yield* (yield* McpConnections).signIns,
   };
 });
 

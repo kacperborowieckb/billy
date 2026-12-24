@@ -5,7 +5,15 @@ const encoder = new TextEncoder();
 const loginMaxAgeSeconds = 10 * 60;
 const clockSkewSeconds = 60;
 
-const hex = (bytes: ArrayBuffer) =>
+export const isFreshLogin = Effect.fnUntraced(function* isFreshLogin(
+  authDateSeconds: number
+) {
+  const nowSeconds = Math.floor((yield* Clock.currentTimeMillis) / 1000);
+  const age = nowSeconds - authDateSeconds;
+  return age <= loginMaxAgeSeconds && age >= -clockSkewSeconds;
+});
+
+export const hex = (bytes: ArrayBuffer) =>
   [...new Uint8Array(bytes)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
@@ -53,7 +61,7 @@ const signatureOf = async (botToken: string, dataCheckString: string) => {
   );
 };
 
-const sameText = (left: string, right: string) => {
+export const sameText = (left: string, right: string) => {
   const leftBytes = encoder.encode(left);
   const rightBytes = encoder.encode(right);
   if (leftBytes.byteLength !== rightBytes.byteLength) {
@@ -96,9 +104,7 @@ export const verifyTelegramLogin = Effect.fnUntraced(
         reason: "bad_signature",
       } satisfies TelegramLogin;
     }
-    const nowSeconds = Math.floor((yield* Clock.currentTimeMillis) / 1000);
-    const age = nowSeconds - authDate;
-    if (age > loginMaxAgeSeconds || age < -clockSkewSeconds) {
+    if (!(yield* isFreshLogin(authDate))) {
       return { _tag: "Refused", reason: "stale_login" } satisfies TelegramLogin;
     }
     return { _tag: "Verified", telegramUserId: id } satisfies TelegramLogin;

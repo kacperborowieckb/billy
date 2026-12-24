@@ -39,6 +39,7 @@ import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
 import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
 import { fakeOwnerBrowserLayer } from "./fake-owner-browser.ts";
+import { fakePagePicturesLayer } from "./fake-page-pictures.ts";
 import {
   fakeBurstWait,
   fakeCompletion,
@@ -116,6 +117,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
     }).pipe(Layer.provide(fakeModelProvider)),
     fakeWebSearchLayer,
     fakePageReaderLayer,
+    fakePagePicturesLayer,
     Layer.succeed(ToolPlacement, placedAsInTest)
   );
 

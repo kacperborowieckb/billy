@@ -8,6 +8,7 @@ export const FakeButtonSchema = Schema.Struct({
   text: Schema.String,
   callback_data: Schema.optionalKey(Schema.String),
   login_url: Schema.optionalKey(Schema.Struct({ url: Schema.String })),
+  web_app: Schema.optionalKey(Schema.Struct({ url: Schema.String })),
 });
 
 export type FakeTelegramButton = typeof FakeButtonSchema.Type;

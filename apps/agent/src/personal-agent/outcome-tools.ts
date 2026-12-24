@@ -39,6 +39,7 @@ import {
   unknownOutcomeToolMessage,
 } from "./outcome-refusal.ts";
 import type { OutcomeToolCall } from "./outcome-refusal.ts";
+import { withWrittenOutcomeCalled } from "./outcome-written-as-text.ts";
 import {
   reactionAcceptedOutput,
   reactionFor,
@@ -198,7 +199,11 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
           })
           .pipe(Effect.orDie))
       );
-      const { reply } = generated;
+      const reply = withWrittenOutcomeCalled(
+        generated.reply,
+        tools,
+        defaultReaction
+      );
       const steps = [...earlier, ...reply.steps];
       const replied = (
         finalSteps: readonly ModelStep[],

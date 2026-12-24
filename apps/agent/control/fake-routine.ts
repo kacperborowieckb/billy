@@ -40,10 +40,10 @@ const listedRoutineOf = (systemText: string, name: string) => {
     )?.groups;
 };
 
-const routineIdOf = (systemText: string, name: string) =>
+export const routineIdOf = (systemText: string, name: string) =>
   listedRoutineOf(systemText, name)?.["id"];
 
-const toolCall = (name: string, input: Record<string, unknown>) => ({
+export const toolCall = (name: string, input: Record<string, unknown>) => ({
   role: "assistant",
   content: null,
   tool_calls: [

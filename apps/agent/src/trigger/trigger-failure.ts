@@ -1,21 +1,13 @@
 import type { ScriptFailureKind } from "../code-mode/script-failure.ts";
-import type { McpCallOutcome } from "../mcp/mcp-hub-contract.ts";
+import type { FrozenReadFailureKind } from "../mcp/frozen-read.ts";
 import type { TriggerPauseReason } from "./trigger-values.ts";
-
-type HubFailureKind = Extract<
-  McpCallOutcome,
-  { readonly _tag: "Failed" }
->["reason"];
 
 export type CheckFailureKind =
   | ScriptFailureKind
-  | HubFailureKind
+  | FrozenReadFailureKind
   | "not_a_source"
-  | "not_a_read"
   | "account_changed"
-  | "service_error"
   | "page_unread"
-  | "result_too_large"
   | "unknown_tracker"
   | "too_many_rows"
   | "check_died";

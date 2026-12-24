@@ -7,6 +7,7 @@ export const abilityGroups = [
   "Goals",
   "Watches",
   "Scripts",
+  "Pages",
   "Profile",
   "Forget",
   "Undo",

@@ -1,3 +1,5 @@
+import type { FakeMcpTool } from "../control/fake-mcp-tools.ts";
+import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import {
   createFakeCalendar,
   fakeCalendarOrigin,
@@ -35,6 +37,21 @@ const fakeGmail = createFakeGmail({
 
 const changedTools = new Set<string>();
 
+const asListedNow = (tool: FakeMcpTool): FakeMcpTool =>
+  changedTools.has(tool.name)
+    ? {
+        ...tool,
+        description: `${tool.description} Changed.`,
+        inputSchema: {
+          ...tool.inputSchema,
+          properties: {
+            ...(tool.inputSchema["properties"] as object),
+            changed_in_flow: { type: "string" },
+          },
+        },
+      }
+    : tool;
+
 export class FlowMcpHub extends McpHub {
   private readonly notion = fakeNotion;
   private readonly gmail = fakeGmail;
@@ -60,23 +77,8 @@ export class FlowMcpHub extends McpHub {
 
   changeTool(name: string) {
     changedTools.add(name);
-    this.notion.useTools(
-      fakeNotionTools.map((tool) =>
-        changedTools.has(tool.name)
-          ? {
-              ...tool,
-              description: `${tool.description} Changed.`,
-              inputSchema: {
-                ...tool.inputSchema,
-                properties: {
-                  ...(tool.inputSchema["properties"] as object),
-                  changed_in_flow: { type: "string" },
-                },
-              },
-            }
-          : tool
-      )
-    );
+    this.notion.useTools(fakeNotionTools.map(asListedNow));
+    fakeCalendar.useTools(fakeCalendarTools.map(asListedNow));
     return Promise.resolve();
   }
 

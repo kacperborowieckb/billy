@@ -1493,6 +1493,14 @@ What the tests prove now:
   - The Delivery tests check that a Journal schema without reactions reads a stored reaction plan as an empty text plan, whose Delivery state is `Unconfirmed` (recovery fails the Event) after `SendStarted` and `Sent` (done) after `ReplySent`.
   - The Telegram Channel tests check the `setMessageReaction` request, a refused Telegram (failed), an unreachable Telegram or an unreadable answer (unconfirmed), and the allowed list: every close match maps an emoji that is not allowed to one that is.
   - `react` is in the tools and the system prompt of every Owner message Turn, also for an untrusted Event, and not in a Scheduled Task Turn or a proactive Turn.
+- Outcome tool written as text (`test/outcome-written-as-text.test.ts`, `test/unit/outcome-written-as-text.test.ts`):
+  - a scripted reply `react`, also with formatting marks or a full stop, gives the default reaction 👍, and `react 🔥` gives 🔥, with no `sendMessage` and one model call. The Conversation holds the `react` call and its result, not the text.
+  - `stay_silent` as text ends the Turn in silence. After a `capture_note` call it is refused with the refusal as the tool result, and the model answers with text.
+  - "React" and a sentence with the word "react" are sent as text.
+  - The unit test reads `react` with each emoji of `reactionChoices`, the formatting marks, and the texts that stay text.
+  - `react` as text beside a finished call and a call that waits for Approval is refused, and the next request has one assistant message with the three calls before their results.
+  - In the app (`test/app-replies-reactions-documents.test.ts`), `react` as text shows a reaction on the Owner message and no text.
+  - Control CLI proof: `pnpm control device chat --message "answer only: react"` prints the Display transcript with a `BillyReaction`. The command takes a text or a reaction as the answer of Billy.
 - Acknowledge typing signal (`test/acknowledge-timing.test.ts`, `test/acknowledge.test.ts`): `test/acknowledge-timing.test.ts` checks the timing on the Effect `TestClock`, so the signal times do not depend on real time.
   - For `whileAcknowledging`: the first `typing` signal goes at once, before the work starts.
   - It repeats each interval on a fixed cadence, so a slow answer makes the next signal follow sooner.
@@ -2719,6 +2727,37 @@ The same test file proves the list and the Revoke: the list has each live Grant 
 
 `test/grants.test.ts` also proves the app list over the device socket: `ReadGrants` gives the live Grant, `RevokeGrant` sent twice writes one `GrantRevoked` Journal Entry, and the next send to that target gets a card. Control CLI proof: `pnpm control device chat --mcp --message "mcp-send: anna@example.com|hi" --always --grants --after-revoke "mcp-send: anna@example.com|hi"`.
 
+## Billy Pages
+
+The rules are in [Billy Pages](../areas/billy-pages.md).
+
+- `test/billy-pages.test.ts` makes a page through Turns with the fake model and opens it through the Edge with signed login data.
+  - The card comes after the reply, a new log shows at the next open, and the open makes no model call and no model Usage.
+  - A typed number, a source that does not answer, and a layout problem are refused with the reason, and nothing is stored.
+  - One failing source keeps its last value with its time and the reason, and so does each source at a reached Owner Cost Limit.
+  - An untrusted record makes the page `untrusted`, and a later read of it makes that Turn `untrusted`.
+  - No login, old, changed, and foreign login data, another Owner with the forwarded card, and a suspended Owner get no data on either route.
+- The Trust Level tests in it prove that the refusal of a layout that quotes an untrusted value is marked, that a Forget of the record reaches that Turn, and that a value from File text keeps the File text mark in the store, in a later read, and in a refusal.
+- `test/billy-pages-forget.test.ts` forgets a Routine with its logs, a Note that a value held, and a Note that a version names. No page, version, value, file, or R2 object holds them.
+- The same file forgets one log that a File gave: no page, version, or last value holds it, a page of the same Turn goes, and the sum of the other page has only the other logs.
+- `test/billy-pages-week.test.ts` proves with a fixed clock in Europe/Warsaw that a page about "my week" shows the week of each open, over the change of the clock on 2027-03-28, and shows the Reminders of the week next to the calendar. `test/unit/relative-dates.test.ts` has the cases of the relative dates.
+- `test/billy-pages-service.test.ts` proves the service source with the fake MCP server.
+  - When the service gives an error, cannot be reached, needs a sign-in, has a changed tool, or is slow, the last value stays with its time and the reason, the other source is current, and no message goes to the Owner.
+  - At the reached daily and monthly Owner Cost Limit, an open shows the last values with the reason and calls no service.
+  - A write tool, an unknown relative date, a needed sign-in, and a read that the gate holds make no page.
+  - A later Turn that reads the page gets marked content, and a write and a Web Search do not run.
+- `test/typed-numbers.test.ts` has the cases of the number check. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
+- Control CLI proof: a message `page: <Routine>|<field>` makes the fake model make a page of that Routine, `page: <Routine>|<field>|<layout>` uses your layout, and `hostile page` makes the hostile page of the bench. `--open-page` opens the newest card as Telegram does and prints the last and current values, the refusals, and the count of model calls. `--open-page-out <folder>` also opens the page in Google Chrome and writes `picture.png` and `report.json`.
+
+```sh
+pnpm control request --message "zone: Europe/Warsaw" --message 'routine: Run|{"fields":[{"key":"distance","type":"number","unit":"km"}],"checkInTime":"23:50"}' --message 'routine op: log|Run|{"distance":"8 km"}' --message "page: Run|distance" --message 'routine op: log|Run|{"distance":"5 km"}' --open-page --open-page-out .scratch/page
+pnpm control request --message "zone: Europe/Warsaw" --message "hostile page" --open-page --open-page-out .scratch/hostile
+```
+
+The first command prints 8 as the last value and 13 as the current value, with 0 model calls. The report of the second has an empty `reached` list. The local Worker has no Browser Run, so its card has no picture. Not proven here: the picture of the real Browser Run, and the look inside Telegram on a phone.
+
+`pnpm control mcp-flow --part week-page` makes the page "My week" with the fake Google Calendar and a Reminder, and opens it two times. The calendar gets this Monday and the next Monday in the time of Warsaw. After the calendar changes the tool, the open prints the last events with the reason, and the current Reminders.
+
 ## Outbox
 
 `test/outbox.test.ts` proves, through the Durable Object, the scripted model, the fake Telegram API, and the fake MCP server: a send under a Grant waits 20 s with the alarm armed at `sendAt` and an Undo button, then the alarm sends it once and the line becomes "Sent"; Undo before the send cancels it and the service gets no call; Undo after the send answers "Already sent"; a restart during the 20 s still sends once; a reset during the service call gives `unconfirmed` and no second call; a second alarm during the call does not send again; a result with no id at the path of the Outcome declaration gives `unconfirmed`, and a result with its failure shape gives `failed`. `test/undo-service-change.test.ts` proves that an `Undoable` change with no tap whose result has no id never shows `Done` and has no Undo button. Control CLI proof, with the real alarm of the local Worker: `pnpm control request --mcp --message "mcp-send: anna@example.com|hello" --choice "Always for address anna@example.com" --after-press "mcp-send: anna@example.com|see you at eight" --after-press "wait-edit: 40" --after-press "mcp-send: anna@example.com|running late" --after-press "press: Undo"`. It prints the line `Sends in 20 s: …` with [Undo], then within 40 s the edit `Sent: …` and one more fake MCP `send_message` call, then for the second send the edit `Not sent: …` after the press. An `--after-press` text `wait-edit: <seconds>` waits for the next message edit and fails when none comes in time. The text `attach: <path>` sends a file. The text `wait-message: <text>` waits for a message with that text that came after the start of the last sent step, prints each message that no earlier step printed, and fails when none comes in time.
@@ -2780,7 +2819,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
 | `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--choice <label>] [--after-press <text\|attach: path\|press: label\|wait-edit: seconds\|wait-message: text\|wait-seconds: number>]... [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--reminder-check <soon\|at-cap>] [--remote-browser] [--failures] [--traces] [--input-tokens <n>] [--history-tokens <n>] [--history-tokens-after <n>] [--summary-tokens <n>] [--metrics] [--model-request] [--worker-logs]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None; with `--remote-browser`, Browser Run on the account of `wrangler login`, which costs money, so an agent uses it only with the repository owner's approval |
 | `mcp-fingerprints --owner <Owner Id> --connection <catalog id> [--url <Worker URL>] [--write-profile]` | Calls the Operator route `POST /operator/mcp-connections/refresh`, which fetches the tool list of the MCP Connection again, and prints each tool definition of the stored copy with its fingerprint as JSON, with hidden characters escaped. See [mcp-fingerprints](#control-mcp-fingerprints). | The Worker at the URL, and the Worker asks the MCP server |
-| `mcp-flow [--part <notion\|sign-in\|calendar\|gmail\|gmail-only>]` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
+| `mcp-flow [--part <notion\|sign-in\|calendar\|week-page\|gmail\|gmail-only>]` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
 | `eval --k <n> [--case <name>]...` | Runs each Eval Case k times against the real model and reports pass^k, the failed checks, and the tokens. See [Eval](#eval). It costs money, so it is not in `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `review-set --k <n> [--case <name>]...` | Runs each case of the fixed Auto-review set k times against the real reviewer model. See [Auto-review set](#auto-review-set). It costs money, so an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `map [--check]` | Writes the [Feature Map](agent-feature-map.md) from the Edge route table in `src/edge/routes.ts`. With `--check`, it exits with 1 when the map is out of date. Run `map` after a route change. | None |
@@ -2856,6 +2895,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - A message that starts with `forget routine: <name>` makes the fake model call `forget_preview` with the id of that Routine from the Owner Context Block. Example: `pnpm control request --message "zone: America/Los_Angeles" --message "routine: Read 20 minutes" --message "forget routine: Read 20 minutes" --contains "Preview ready" --approve` prints the preview and `I deleted 0 Notes, 0 Profile entries, and 1 Routine, with the check-ins and logged days.`
 - When the message starts with `react: <emoji>`, the fake model calls `react` with the emoji, the fake Telegram API records `setMessageReaction`, and the command prints `Telegram setMessageReaction on message <id> in chat <id>: "<emoji>"` with the emoji that the agent used.
 - Example: `pnpm control request --message "react: ✍️" --message "react: 🦖"` prints ✍ and the default 👍.
+- When the message starts with `answer only: <reply>`, the fake model answers with only that text (trimmed) and calls no tool. Example: `pnpm control request --message "answer only: react"` prints the default reaction 👍, because code makes the call from the text.
 - The fake model answers `You said: <message>`.
 - For a message that starts with `model unavailable: `, the fake model answers HTTP 429.
 - With `--cost-limit <USD|unlimited>`, the command sets the daily Owner Cost Limit of the Owner through the Operator route before the messages and prints both windows. `0` is reached at once, so the reply is the fixed text and the fake model gets no call. The fake model costs 0.0000045 USD for each Turn, so `--cost-limit 0.000005` with three messages shows two replies, the warning after the first, and the fixed text for the third.
@@ -2957,6 +2997,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - Adds an Owner and runs connect, find, read, a page create that runs with no tap (`Undoable`, with `Done` and an Undo button), an approved insert, propose a replace, Details, Approve with a rejected insert of the reply Turn, a rejected comment, a move to Trash with one Approve, a rejected version restore, a read of a changed tool that runs in the same Turn and an approved call of a changed tool that makes no call, a disconnect with one Approve, and a read of the Journal through the Edge, with the Notion catalog entry.
 - Before the Journal read, it also connects the test entry that needs a pre-registered client (with a fake `MCP_OAUTH_CLIENTS`) and the test entry that needs an API key, both against fake servers inside the Worker.
 - It then connects the Google Calendar entry to a fake Calendar server and shows the Approval lines of calendar deletes.
+- It then makes a page of the week with the fake calendar and a Reminder, opens it two times, and opens it again after a changed tool definition ([Billy Pages](../areas/billy-pages.md#a-read-of-a-connected-service)).
 - It then connects the Gmail entry to a fake Gmail server from the chat, asks about a mail, sends one mail and saves one draft from the mail card, disconnects, and asks again. For a second Owner who has only Gmail, it archives and labels a conversation with an Undo of each, moves a mail to Trash with one tap, tries a blocked tool, and sets up a watch on mail. See [Gmail](#mcp-connections-gmail).
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.
 - Exits with 1 at the first step that does not happen.
@@ -2967,6 +3008,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `notion` | 1 to 12, and the Notion entries of the Journal (16) | None | About 10 seconds |
 | `sign-in` | 13 and 14, and their entries of the Journal (16) | The Connect button | About 5 seconds |
 | `calendar` | 15 to 15i, and their entries of the Journal (16) | Steps 1 to 3, because step 15 proves a calendar read in a Conversation with Notion text | About 1.5 to 2.5 minutes (real Schedule minutes) |
+| `week-page` | 15j, the page of the week with the fake calendar | The time zone of the Owner and the Calendar Connection | About 15 seconds |
 | `gmail` | 17 to 21 | The time zone of the Owner | About 15 seconds to 1 minute (a real Schedule minute) |
 | `gmail-only` | 22 to 27, the Owner who has only Gmail | None | About 5 seconds |
 

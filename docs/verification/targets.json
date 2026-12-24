@@ -13,6 +13,10 @@
       "guide": "docs/verification/site.md"
     },
     {
+      "workspace": "packages/billy-page",
+      "guide": "docs/verification/billy-page.md"
+    },
+    {
       "workspace": "packages/contracts",
       "guide": "docs/verification/contracts.md"
     },

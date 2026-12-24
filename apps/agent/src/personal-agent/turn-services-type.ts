@@ -1,6 +1,7 @@
 import type { Layer } from "effect";
 
 import type { Reviewer } from "../auto-review/reviewer.ts";
+import type { PagePictures } from "../billy-page/page-pictures.ts";
 import type { BrowserEngine } from "../browser/browser-engine.ts";
 import type { Channels } from "../channels/channels.ts";
 import type { DeviceSockets } from "../display-transcript/device-sockets.ts";
@@ -21,6 +22,7 @@ export type TurnServices = Layer.Layer<
   | McpHubPort
   | ModelGateway
   | OperatorMetrics
+  | PagePictures
   | Redactor
   | Reviewer
   | WebSearch

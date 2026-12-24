@@ -39,6 +39,8 @@ export interface PreviewTexts {
   readonly fileNames: readonly string[];
   readonly watchLabels: readonly string[];
   readonly goals: readonly string[];
+  readonly pageNames: readonly string[];
+  readonly changedPageNames: readonly string[];
   readonly reminderTexts: readonly string[];
   readonly taskTexts: readonly string[];
   readonly checkInCount: number;
@@ -68,6 +70,9 @@ export const forgetCountsLine = (scope: ForgetScope) =>
     ...(scope.goalPlanIds.length === 0
       ? []
       : [countOf(scope.goalPlanIds.length, "goal plan", "goal plans")]),
+    ...(scope.pageIds.length === 0
+      ? []
+      : [countOf(scope.pageIds.length, "page", "pages")]),
     countOf(scope.turnEventIds.length, "Turn", "Turns"),
   ].join(", ");
 
@@ -95,6 +100,25 @@ export const forgetPreviewText = (scope: ForgetScope, texts: PreviewTexts) => {
   return previews.find(fitsOneApprovalRow) ?? previews.at(-1) ?? "";
 };
 
+const pageLinesOf = (
+  {
+    pageNames,
+    changedPageNames,
+  }: Pick<PreviewTexts, "pageNames" | "changedPageNames">,
+  titleCharacters: number
+) => [
+  ...(pageNames.length === 0
+    ? []
+    : [
+        `- ${countOf(pageNames.length, "page", "pages")} that came from them: ${quotedTitles(pageNames, titleCharacters)}, with every version, the saved values, and the picture.`,
+      ]),
+  ...(changedPageNames.length === 0
+    ? []
+    : [
+        `- What ${countOf(changedPageNames.length, "page", "pages")} saved from them: ${quotedTitles(changedPageNames, titleCharacters)}. ${changedPageNames.length === 1 ? "The page stays" : "The pages stay"}, and ${changedPageNames.length === 1 ? "it shows" : "they show"} what is left at the next open.`,
+      ]),
+];
+
 const previewWith = (
   scope: ForgetScope,
   {
@@ -105,6 +129,8 @@ const previewWith = (
     fileNames,
     watchLabels,
     goals,
+    pageNames,
+    changedPageNames,
     reminderTexts,
     taskTexts,
     checkInCount,
@@ -153,6 +179,7 @@ const previewWith = (
       : [
           `- ${countOf(scope.goalPlanIds.length, "goal plan", "goal plans")}: ${quotedTitles(goals, titleCharacters)}, with my notes, research, and links.`,
         ]),
+    ...pageLinesOf({ pageNames, changedPageNames }, titleCharacters),
     ...(scope.jobIds.length === 0
       ? []
       : [

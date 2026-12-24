@@ -8,6 +8,7 @@ import { BackgroundJobsPort } from "../background-job/background-jobs-port.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import { defaultBehaviorConfig } from "../behavior/behavior-config.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BillyPagesPort } from "../billy-page/billy-pages-port.ts";
 import { withSilentChannels } from "../channels/silent-channels.ts";
 import type { ScriptSandbox } from "../code-mode/script-runner.ts";
 import { scriptSandboxOf } from "../code-mode/script-sandbox.ts";
@@ -329,6 +330,14 @@ export class PersonalAgent extends Agent<Env> {
     return new OperatorReportsPort({
       run: (effect) => this.runtime.runPromise(effect),
       behavior: this.behavior,
+    });
+  }
+
+  billyPages() {
+    return new BillyPagesPort({
+      run: (work) => this.runtime.runPromise(work.pipe(this.withTurnServices)),
+      behavior: this.behavior,
+      mayOpen: () => !this.access.hasEnded(),
     });
   }
 

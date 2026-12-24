@@ -98,6 +98,18 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    openPage: Flag.Boolean("open-page").pipe(
+      Flag.withDescription(
+        "Set EDGE_PUBLIC_URL, then open the newest page card at the end as Telegram does: get the page, sign the login data of the Owner, read the last values and the current value of each source, and try old login data, changed login data, and the login data of another account. It prints the number of model calls that the open made. Use it with a message that starts with 'page: ' or is 'hostile page'."
+      ),
+      Flag.withDefault(false)
+    ),
+    openPageOut: Flag.String("open-page-out").pipe(
+      Flag.withDescription(
+        "With --open-page, also open the page in Google Chrome with the page bench, and write picture.png and report.json to this folder."
+      ),
+      Flag.optional
+    ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
         "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the message edit and for the sends to stop, and print the edit, the sends or none, and the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
@@ -198,6 +210,8 @@ export const request = Command.make(
     afterPress,
     pairPhone,
     pairPhonePage,
+    openPage,
+    openPageOut,
     expireApprovals,
     reminderCheck,
     remoteBrowser,
@@ -230,6 +244,8 @@ export const request = Command.make(
       afterPress,
       pairPhone,
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
+      openPage,
+      openPageOut: Option.getOrUndefined(openPageOut),
       expireApprovals,
       reminderCheck: Option.getOrUndefined(reminderCheck),
       remoteBrowser,

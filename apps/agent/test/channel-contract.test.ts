@@ -1,4 +1,5 @@
 import type { TranscriptItem } from "@repo/contracts/transcript";
+import { env } from "cloudflare:test";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -324,6 +325,41 @@ const channelContract: ChannelContract = {
     const shown = itemsOfTag(await subject.transcriptItems(), "BillyDocument");
     expect(shown.map(({ caption }) => caption)).toEqual(captions);
     expect(shown.at(-1)?.channelMessageId).toBe(confirmedIdOf(delivery));
+  },
+  sendPageCard: async (subject) => {
+    const delivery = await subject.use((channel) =>
+      channel.sendPageCard({
+        conversationId: subject.conversationId,
+        pageId: "page-1",
+        name: "Marathon",
+        picture: {
+          fileId: "picture-1",
+          mediaType: "image/jpeg",
+          bytes: Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
+        },
+      })
+    );
+
+    expect(await subject.ownerSees.pictureCaptions()).toEqual(["Marathon"]);
+    expect(subject.ownerSees.openPageButtons()).toEqual(
+      subject.name === "telegram"
+        ? [
+            {
+              label: "Open",
+              url: `${env.EDGE_PUBLIC_URL}/pages/open?page=page-1`,
+            },
+          ]
+        : []
+    );
+    expect(
+      itemsOfTag(await subject.transcriptItems(), "BillyDocument")
+    ).toEqual([
+      expect.objectContaining({
+        channel: subject.name,
+        channelMessageId: confirmedIdOf(delivery),
+        caption: "Marathon",
+      }),
+    ]);
   },
   sendOwnerProofLink: async (subject) => {
     const delivery = await subject.use((channel) =>
