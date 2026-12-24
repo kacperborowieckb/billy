@@ -138,6 +138,7 @@ const resolveChange = ({
       action,
       due,
       timeZone: timeZone.value,
+      now: yield* DateTime.now,
       dueText: scheduleDueText({ localDueTime, repeat }),
     };
   });
@@ -172,7 +173,7 @@ export const changeScheduleTool = (
           ])
         ),
       targetState: ({ schedule }) => scheduleTargetState(schedule),
-      targetLabel: ({ schedule, action, due, timeZone }) => {
+      targetLabel: ({ schedule, action, due, timeZone, now }) => {
         const earlier = {
           action: schedule.action,
           dueAt: schedule.nextDueAt,
@@ -196,8 +197,8 @@ export const changeScheduleTool = (
           ran: `change to ${scheduleTargetText(later)}`,
           notRun: `change to ${scheduleTargetText(earlier)}`,
           spoken: {
-            ran: spokenSchedule(verb, later),
-            notRun: spokenSchedule(verb, earlier),
+            ran: spokenSchedule(verb, later, now),
+            notRun: spokenSchedule(verb, earlier, now),
           },
         };
       },

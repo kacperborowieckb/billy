@@ -215,6 +215,7 @@ const resolveSet = (
       knownNotes,
       due: due.value,
       timeZone: timeZone.value,
+      now: yield* DateTime.now,
       dueText: scheduleDueText({ localDueTime, repeat }),
     };
   });
@@ -262,6 +263,7 @@ export const setScheduleTool = (
         openLoopIds,
         due,
         timeZone,
+        now,
       }) => {
         const zone = due.repeat?.timeZone ?? timeZone;
         if (setBy === "agent") {
@@ -286,11 +288,11 @@ export const setScheduleTool = (
           ran: scheduleTargetText({ action, dueAt: due.dueAt, timeZone: zone }),
           notRun: `new ${scheduleKindOf(action)}, ${shortLocalTimeOf(due.dueAt, zone)}`,
           spoken: {
-            ran: spokenSchedule("set", {
-              action,
-              dueAt: due.dueAt,
-              timeZone: zone,
-            }),
+            ran: spokenSchedule(
+              "set",
+              { action, dueAt: due.dueAt, timeZone: zone },
+              now
+            ),
             notRun: spokenChange(
               "set",
               `the ${spokenScheduleKindOf(action)} for ${shortLocalTimeOf(due.dueAt, zone)}`

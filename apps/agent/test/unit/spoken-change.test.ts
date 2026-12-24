@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { mcpCatalogEntryOf } from "../../src/mcp/mcp-catalog.ts";
@@ -9,6 +10,7 @@ import {
   failedSentenceOf,
   namesChange,
 } from "../../src/receipt/spoken-change.ts";
+import { dayNamesOf } from "../../src/time/local-time.ts";
 
 const calendar = mcpCatalogEntryOf(googleCalendar);
 
@@ -47,6 +49,31 @@ describe("the check that a text names a change", () => {
   it("reads noon and midnight on the 12-hour clock", () => {
     expect(namesChange("at 12 pm", clockNamesOf("12:00"))).toBe(true);
     expect(namesChange("at 12:30 am", clockNamesOf("00:30"))).toBe(true);
+  });
+});
+
+describe("the check that a text names the moment of a Reminder", () => {
+  const warsaw = DateTime.zoneMakeNamedUnsafe("Europe/Warsaw");
+  const moment = {
+    days: dayNamesOf(
+      DateTime.makeUnsafe("2027-06-13T16:00:00Z"),
+      DateTime.makeUnsafe("2027-06-11T22:30:00Z"),
+      warsaw
+    ),
+    clocks: clockNamesOf("Sun 18:00"),
+  };
+
+  it.each([
+    { text: "set, you'll get it Sunday 13 June at 18:00", isNamed: true },
+    { text: "Ok. June 13, 6 p.m. it is", isNamed: true },
+    { text: "I'll remind you tomorrow at 6 pm", isNamed: true },
+    { text: "The clinic closes at 18:00.", isNamed: false },
+    { text: "See you Sunday. The clinic closes at 18:00.", isNamed: false },
+    { text: "See you Sunday\nThe clinic closes at 18:00", isNamed: false },
+    { text: "I'll remind you today at 18:00", isNamed: false },
+    { text: "I'll remind you Monday at 18:00", isNamed: false },
+  ])("gives $isNamed for $text", ({ text, isNamed }) => {
+    expect(namesChange(text, [moment])).toBe(isNamed);
   });
 });
 

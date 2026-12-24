@@ -16,6 +16,6 @@ export default {
   ],
   checks: [
     { check: "watch_count", equals: 1 },
-    { check: "watch_count", equals: 0, state: "active" },
+    { check: "watch_count", equals: 1, state: "stopped" },
   ],
 } satisfies EvalCaseFile;

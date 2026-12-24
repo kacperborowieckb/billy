@@ -9,7 +9,11 @@ export interface RanLabel {
 export const redactedSpokenOf = (
   { redact }: Redactor["Service"],
   { verb, what, names }: SpokenChange
-): SpokenChange => ({ verb, what: redact(what), names: names.map(redact) });
+): SpokenChange => ({
+  verb,
+  what: redact(what),
+  names: names.map((name) => (typeof name === "string" ? redact(name) : name)),
+});
 
 export const redactedLabelOf = (
   redactor: Redactor["Service"],

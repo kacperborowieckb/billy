@@ -142,7 +142,7 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 | Item | Told sentence | When code adds it |
 | --- | --- | --- |
-| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and no time of it when it is a Schedule |
+| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and, for a Schedule, not its time either |
 | `not_done` | "I could not move the reminder "Pay Ana"." | Always, also when the model says that the change is done |
 | `unconfirmed` | "I am not sure that I moved the reminder "Pay Ana"." | Always |
 | `undone` | None | Never. The reply of Billy says it |
@@ -383,7 +383,8 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 
 - The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event with the same title drops the `not_done` item of the first, also when the times differ: a second try often has a corrected time. The repository owner chose this target.
 - Code checks that a text names a change, not that it says the right thing about it.
-- A text that names one Schedule by its time also counts for each other Schedule at that time of day.
+- One sentence that holds the day and the time of a Reminder names it. So a sentence about something else at that same day and time hides the change, and one Reminder can stand for another one at that moment. A Scheduled Task and a follow-up need only the time of day.
+- Code knows the day only in English, such as "Sunday", "13 June", or "tomorrow". For other words, such as "every day", the sentence of code repeats the change.
 - The name of a Note, a Profile fact, or a Work Log entry is its whole first line. A normal reply seldom holds that line, so the sentence of code can repeat the change.
 - The Eval Cases `ability-undo`, `ability-stop-watch`, and `ability-names-change` check the words of the real model. Only a scripted model checks the other rules.
 - A text that says itself that a change failed is followed by the sentence of code about the same change.

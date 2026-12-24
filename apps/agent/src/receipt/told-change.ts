@@ -8,7 +8,7 @@ import {
   ranSentenceOf,
   unconfirmedSentenceOf,
 } from "./spoken-change.ts";
-import type { SpokenChange } from "./spoken-change.ts";
+import type { SpokenChange, SpokenName } from "./spoken-change.ts";
 import type { TargetLabel } from "./target-label.ts";
 import type { ChangeWords } from "./tool-change.ts";
 import { spokenChangeOfWords } from "./words-of-change.ts";
@@ -16,7 +16,7 @@ import { spokenChangeOfWords } from "./words-of-change.ts";
 export interface ToldChange {
   readonly sentence: string;
   readonly sentenceWhenSent?: string;
-  readonly names: readonly string[];
+  readonly names: readonly SpokenName[];
 }
 
 export interface ChangeToTell {

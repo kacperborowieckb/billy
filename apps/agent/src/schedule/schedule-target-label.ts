@@ -7,7 +7,7 @@ import {
 } from "../receipt/spoken-change.ts";
 import type { SpokenChange } from "../receipt/spoken-change.ts";
 import { targetTitle } from "../receipt/target-label.ts";
-import { shortLocalTimeOf } from "../time/local-time.ts";
+import { dayNamesOf, shortLocalTimeOf } from "../time/local-time.ts";
 import type { ScheduleAction } from "./schedule-action.ts";
 import { scheduleKindOf } from "./schedule-summary.ts";
 
@@ -44,16 +44,20 @@ export const spokenScheduleKindOf = (action: ScheduleAction) =>
 
 export const spokenSchedule = (
   verb: SpokenChange["verb"],
-  { action, dueAt, timeZone }: LabelledSchedule
+  { action, dueAt, timeZone }: LabelledSchedule,
+  now: DateTime.Utc
 ) => {
   const time = shortLocalTimeOf(dueAt, timeZone);
   const kind = spokenScheduleKindOf(action);
-  const clockNames = clockNamesOf(time);
+  const clocks = clockNamesOf(time);
   return action._tag === "SendText"
     ? spokenChange(
         verb,
         `the ${kind} ${targetTitle(action.text)} for ${time}`,
-        [spokenNameOf(action.text), ...clockNames]
+        [
+          spokenNameOf(action.text),
+          { days: dayNamesOf(dueAt, now, timeZone), clocks },
+        ]
       )
-    : spokenChange(verb, `the ${kind} for ${time}`, clockNames);
+    : spokenChange(verb, `the ${kind} for ${time}`, clocks);
 };
