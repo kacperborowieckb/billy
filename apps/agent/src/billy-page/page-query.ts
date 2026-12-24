@@ -34,9 +34,13 @@ export const TypedDaysReasonSchema = Schema.String.pipe(
 
 const isRelative = (day: string) => day.startsWith("{{");
 
-const endOnDay = (to: string, today: string) => {
+const endOnDay = (
+  { from, to }: { readonly from?: string | undefined; readonly to: string },
+  today: string
+) => {
+  const hasBegun = from === undefined || periodOnDay(from, today) <= today;
   const end = periodOnDay(to, today);
-  return isRelative(to) && end > today ? today : end;
+  return hasBegun && end > today ? today : end;
 };
 
 export const metricOnDay = (
@@ -45,13 +49,13 @@ export const metricOnDay = (
 ): Metric => ({
   ...rest,
   ...(from === undefined ? {} : { from: periodOnDay(from, today) }),
-  ...(to === undefined ? {} : { to: endOnDay(to, today) }),
+  ...(to === undefined ? {} : { to: endOnDay({ from, to }, today) }),
   ...(compareTo === undefined
     ? {}
     : {
         compareTo: {
           from: periodOnDay(compareTo.from, today),
-          to: periodOnDay(compareTo.to, today),
+          to: endOnDay(compareTo, today),
         },
       }),
 });
