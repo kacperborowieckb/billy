@@ -2070,10 +2070,13 @@ export const telegramScript = [
   "",
   "  // src/page-update.ts",
   "  var runningUpdateText = \"Billy is looking again. This result stays until the new one is ready.\";",
+  "  var updateNotStarted = {",
+  "    status: \"ready\",",
+  "    problem: \"The Update did not start. Try again later.\"",
+  "  };",
+  "  var wordsOfUpdate = ({ status, problem = \"\" }) => status === \"running\" ? runningUpdateText : problem;",
   "",
   "  // src/telegram/update-bar.ts",
-  "  var updateNotStartedProblem = \"The Update did not start. Try again later.\";",
-  "  var wordsOf = ({ status, problem = \"\" }) => status === \"running\" ? runningUpdateText : problem;",
   "  var updateBarOf = (first, startUpdate2) => {",
   "    const bar = document.createElement(\"footer\");",
   "    const words = document.createElement(\"p\");",
@@ -2082,7 +2085,7 @@ export const telegramScript = [
   "    button.type = \"button\";",
   "    button.textContent = \"Update\";",
   "    const show = (state) => {",
-  "      words.textContent = wordsOf(state);",
+  "      words.textContent = wordsOfUpdate(state);",
   "      button.disabled = state.status === \"running\";",
   "    };",
   "    const update = async () => {",
@@ -2090,7 +2093,7 @@ export const telegramScript = [
   "      try {",
   "        show(await startUpdate2());",
   "      } catch {",
-  "        show({ status: \"ready\", problem: updateNotStartedProblem });",
+  "        show(updateNotStarted);",
   "      }",
   "    };",
   "    button.addEventListener(\"click\", () => {",
@@ -2174,5 +2177,5 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-Zz4wkWEjZL2Yucz8qQaHJKhFVuJY9rlc/SVjUvs/B1Q=",
+  "sha256-+Ne8qiT+umV1DBNWHh8iXepZREvRFUdW9ChQLSewmQU=",
 ].join("\n");

@@ -1,11 +1,5 @@
-import { runningUpdateText } from "../page-update.ts";
+import { updateNotStarted, wordsOfUpdate } from "../page-update.ts";
 import type { PageUpdateState } from "../page-update.ts";
-
-export const updateNotStartedProblem =
-  "The Update did not start. Try again later.";
-
-const wordsOf = ({ status, problem = "" }: PageUpdateState) =>
-  status === "running" ? runningUpdateText : problem;
 
 export const updateBarOf = (
   first: PageUpdateState,
@@ -18,7 +12,7 @@ export const updateBarOf = (
   button.type = "button";
   button.textContent = "Update";
   const show = (state: PageUpdateState) => {
-    words.textContent = wordsOf(state);
+    words.textContent = wordsOfUpdate(state);
     button.disabled = state.status === "running";
   };
   const update = async () => {
@@ -26,7 +20,7 @@ export const updateBarOf = (
     try {
       show(await startUpdate());
     } catch {
-      show({ status: "ready", problem: updateNotStartedProblem });
+      show(updateNotStarted);
     }
   };
   button.addEventListener("click", () => {

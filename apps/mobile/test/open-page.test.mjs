@@ -4,6 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { clearPhoneCache } from "../src/chat/phone-cache.ts";
 import { openPage, openPageList, refreshPage } from "../src/pages/open-page.ts";
+import { startPageUpdate } from "../src/pages/page-update.ts";
 import { phoneDatabase, phoneOf } from "./phone-database.mjs";
 
 const now = new Date(Date.UTC(2026, 11, 24, 9, 0));
@@ -353,4 +354,57 @@ test("the list opens offline with its last pages, and a page outside a new list 
     pages: views.at(-1).pages,
     isLastKnown: true,
   });
+});
+
+const researchPage = (update, research) => ({
+  ...pageWith({ flats: research }),
+  update,
+});
+
+const oldResult = source(["Flat A"], "2026-12-01T09:00:00Z");
+
+const newResult = source(["Flat B"], "2026-12-24T08:30:00Z");
+
+test("a new result of the same page version replaces the old one on the phone, with its date", async () => {
+  const { cache } = await phoneWithCache();
+  const before = researchPage({ status: "running" }, oldResult);
+  await opened({ cache, requests: online(before, { flats: oldResult }) });
+
+  const after = researchPage({ status: "ready" }, newResult);
+  const views = await opened({
+    cache,
+    requests: online(after, { flats: newResult }),
+  });
+
+  assert.deepEqual(views.at(-1), { kind: "shown", page: after });
+  assert.deepEqual(
+    await cache.pages.readPage(pageId),
+    pageWith({ flats: newResult })
+  );
+});
+
+test("the phone does not say offline that Billy still looks again", async () => {
+  const { cache } = await phoneWithCache();
+  const running = researchPage({ status: "running" }, oldResult);
+  await opened({ cache, requests: online(running, { flats: oldResult }) });
+
+  const views = await opened({ cache, requests: offline });
+
+  assert.deepEqual(
+    views.map(({ page }) => page.update),
+    [undefined, undefined]
+  );
+});
+
+test("a tap on Update shows the state that Billy answers, and says so when Billy does not answer", async () => {
+  const running = { status: "running" };
+
+  assert.deepEqual(
+    await startPageUpdate({ update: () => done({ update: running }) }, pageId),
+    running
+  );
+  assert.deepEqual(
+    await startPageUpdate({ update: answering("noAnswer") }, pageId),
+    { status: "ready", problem: "The Update did not start. Try again later." }
+  );
 });

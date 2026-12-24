@@ -1,3 +1,5 @@
+import { wordsOfUpdate } from "@repo/billy-page/app-page";
+import type { PageUpdateState } from "@repo/contracts/billy-page";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -64,6 +66,40 @@ const PageBody = ({
   }
 };
 
+const PageUpdateBar = ({
+  update,
+  onUpdate,
+}: {
+  update: PageUpdateState;
+  onUpdate: () => void;
+}) => {
+  const colors = useColors();
+  const words = wordsOfUpdate(update);
+  return (
+    <View
+      style={{
+        gap: space["space-2"],
+        paddingHorizontal: space["space-4"],
+        paddingVertical: space["space-3"],
+      }}
+    >
+      {words === "" ? null : (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={bodyStyle(colors.ink, "400")}
+        >
+          {words}
+        </Text>
+      )}
+      <NativeButton
+        label="Update"
+        onPress={onUpdate}
+        disabled={update.status === "running"}
+      />
+    </View>
+  );
+};
+
 const RefreshButton = ({ onPress }: { onPress: () => void }) => {
   const colors = useColors();
   return (
@@ -85,7 +121,8 @@ const RefreshButton = ({ onPress }: { onPress: () => void }) => {
 export default function PageScreen() {
   const { page: pageId } = useLocalSearchParams<{ page: string }>();
   const { state } = usePairing();
-  const { view, isRefreshing, refresh } = useBillyPage(pageId);
+  const { view, isRefreshing, refresh, update, startUpdate } =
+    useBillyPage(pageId);
   const insets = useSafeAreaInsets();
 
   if (state.status === "unpaired") {
@@ -108,6 +145,9 @@ export default function PageScreen() {
         }
       >
         <PageBody view={view} onTryAgain={refresh} />
+        {update === undefined ? null : (
+          <PageUpdateBar update={update} onUpdate={startUpdate} />
+        )}
       </ScrollView>
     </>
   );

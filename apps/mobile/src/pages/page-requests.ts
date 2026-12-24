@@ -6,6 +6,8 @@ import {
   listPagesPath,
   PageListSchema,
   PageRefusalSchema,
+  UpdatePageAnswerSchema,
+  updatePagePath,
 } from "@repo/contracts/billy-page";
 import type {
   CurrentPageSource,
@@ -13,6 +15,7 @@ import type {
   LastPageValues,
   PageList,
   PageRefusal,
+  UpdatePageAnswer,
 } from "@repo/contracts/billy-page";
 import type { Pairing } from "@repo/contracts/device-socket";
 import { Option, Schema } from "effect";
@@ -31,6 +34,7 @@ export interface PageRequests {
   readonly currentSource: (
     request: CurrentPageSourceRequest
   ) => Promise<PageAnswer<CurrentPageSource>>;
+  readonly update: (pageId: string) => Promise<PageAnswer<UpdatePageAnswer>>;
 }
 
 const refusedAnswers: Readonly<
@@ -74,5 +78,10 @@ export const pageRequestsOf = (pairing: Pairing): PageRequests => ({
     await answerOf(
       await deviceRequest(pairing, currentPageSourcePath, postJson(request)),
       CurrentPageSourceSchema
+    ),
+  update: async (pageId) =>
+    await answerOf(
+      await deviceRequest(pairing, updatePagePath, postJson({ pageId })),
+      UpdatePageAnswerSchema
     ),
 });

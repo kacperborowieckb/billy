@@ -3,6 +3,7 @@ import { livePageEventName } from "./live-page.ts";
 import type { PageSources } from "./page-drawing.ts";
 import { linksOfSource } from "./page-links.ts";
 
+export { updateNotStarted, wordsOfUpdate } from "./page-update.ts";
 export { livePageDocument } from "./render-page.ts";
 
 export const appPageListener = `window.addEventListener(${JSON.stringify(livePageEventName)}, ({ detail }) => { window.ReactNativeWebView.postMessage(JSON.stringify(detail)); }); true;`;
