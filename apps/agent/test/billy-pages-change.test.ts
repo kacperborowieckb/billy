@@ -64,16 +64,22 @@ import { keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { finishJob, jobsOf, waitFor } from "./job-start-flow.ts";
 import { approvalsOf, pressApprove, say } from "./mcp-approval-flow.ts";
 import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
+import { sentTexts } from "./trigger-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
 
 const refusal = () => JSON.stringify(lastToolResult());
 
-const lastJobEnds = (ownerId: string) =>
+const updateResult = "New flats.";
+
+const refusedUpdateResult = "You can tap Update again.";
+
+const lastUpdateEnds = (ownerId: string, result = updateResult) =>
   waitFor(async () => {
     const jobs = await jobsOf(ownerId);
     expect(jobs.at(-1)?.status).toBe("done");
+    expect(sentTexts()).toContain(result);
   });
 
 const receiptsSource = {
@@ -399,8 +405,8 @@ const updateRuns = async (userId: number, pageId: string) => {
   scriptJobModel([
     searches,
     givesNewResult(),
-    finishJob("New flats."),
-    finishJob("You can tap Update again."),
+    finishJob(updateResult),
+    finishJob(refusedUpdateResult),
   ]);
   await tapUpdate(userId, pageId);
   await waitFor(() => expect(jobTurnCalls().length).toBeGreaterThan(calls));
@@ -413,7 +419,7 @@ describe("an Update while the Owner changes the page", multiTurnTimeout, () => {
     const release = await updateRuns(userId, pageId);
     await changesPage(userId, pageId, { name: "Homes" });
     release();
-    await lastJobEnds(ownerId);
+    await lastUpdateEnds(ownerId);
 
     expect(await shownPageOf(userId, pageId)).toEqual({
       version: 2,
@@ -440,12 +446,15 @@ describe("an Update while the Owner changes the page", multiTurnTimeout, () => {
     ]);
     const changing = say(userId, "call it Homes", sent);
     await waitFor(() => expect(pageLooks().length).toBeGreaterThan(looks));
-    scriptJobModel([searches, givesNewResult(), finishJob("New flats.")]);
+    scriptJobModel([searches, givesNewResult(), finishJob(updateResult)]);
     await tapUpdate(userId, pageId);
-    await lastJobEnds(ownerId);
+    await lastUpdateEnds(ownerId);
 
     releaseLook();
     await changing;
+    await waitFor(() =>
+      expect(sentTexts().join("\n")).toContain("The page has its new name.")
+    );
 
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
       pageChangedMeanwhileMessage
@@ -462,7 +471,7 @@ describe("an Update while the Owner changes the page", multiTurnTimeout, () => {
     const release = await updateRuns(userId, pageId);
     await changesPage(userId, pageId, withoutSecond);
     release();
-    await lastJobEnds(ownerId);
+    await lastUpdateEnds(ownerId, refusedUpdateResult);
 
     expect(await shownPageOf(userId, pageId)).toMatchObject({
       version: 2,
@@ -474,9 +483,9 @@ describe("an Update while the Owner changes the page", multiTurnTimeout, () => {
     const { userId, ownerId, pageId } = await ownerWithFlats(1_171_032);
     await changesPage(userId, pageId, withoutSecond);
     const before = await shownResult(userId, pageId);
-    scriptJobModel([searches, givesNewResult(), finishJob("New flats.")]);
+    scriptJobModel([searches, givesNewResult(), finishJob(updateResult)]);
     await tapUpdate(userId, pageId);
-    await lastJobEnds(ownerId);
+    await lastUpdateEnds(ownerId);
 
     expect(JSON.stringify(fakeJobModel.doGenerateCalls)).toContain(
       `- ${removeSecond}`
