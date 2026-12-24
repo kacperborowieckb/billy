@@ -15,6 +15,7 @@ const layout = layoutOf(drawing.layout);
 const memory = makePageMemory();
 const main = document.querySelector("main") ?? document.body;
 let { sources } = drawing;
+let drawnWidth = 0;
 
 const controlWithFocus = () => {
   const focused = document.querySelector<HTMLElement>(":focus");
@@ -39,7 +40,7 @@ const controlWithFocus = () => {
 const picturesAreReady = () =>
   Promise.allSettled([...document.images].map((image) => image.decode()));
 
-const drawPage = async () => {
+const drawPage = async (width: number) => {
   const problems: PageProblem[] = [];
   const owner = { locale: drawing.locale, timeZone: drawing.timeZone };
   const scope: Record<string, SourceData> = Object.fromEntries(
@@ -58,6 +59,10 @@ const drawPage = async () => {
   returnFocus();
   drawPageFoot(sources, owner);
   await picturesAreReady();
+  if (width !== drawnWidth) {
+    return;
+  }
+  document.documentElement.dataset["drawnWidth"] = String(width);
   document.documentElement.dataset["problems"] = JSON.stringify(problems);
   window.parent.postMessage(
     { _tag: "PageDrawn", problems } satisfies LivePageEvent,
@@ -69,17 +74,15 @@ window.addEventListener("message", ({ source, data }) => {
   const message: ShowSources | undefined = data;
   if (source === window.parent && message?._tag === "ShowSources") {
     sources = { ...sources, ...message.sources };
-    void drawPage();
+    void drawPage(drawnWidth);
   }
 });
-
-let drawnWidth = 0;
 
 const drawAtNewWidth = () => {
   const { clientWidth } = document.documentElement;
   if (clientWidth > 0 && clientWidth !== drawnWidth) {
     drawnWidth = clientWidth;
-    void drawPage();
+    void drawPage(drawnWidth);
   }
 };
 

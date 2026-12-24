@@ -1002,6 +1002,7 @@ export const bodyScript = [
   "  var memory = makePageMemory();",
   "  var main = document.querySelector(\"main\") ?? document.body;",
   "  var { sources } = drawing;",
+  "  var drawnWidth = 0;",
   "  var controlWithFocus = () => {",
   "    const focused = document.querySelector(\":focus\");",
   "    const control = focused?.dataset[\"control\"] ?? focused?.id;",
@@ -1019,7 +1020,7 @@ export const bodyScript = [
   "    };",
   "  };",
   "  var picturesAreReady = () => Promise.allSettled([...document.images].map((image) => image.decode()));",
-  "  var drawPage = async () => {",
+  "  var drawPage = async (width) => {",
   "    const problems = [];",
   "    const owner = { locale: drawing.locale, timeZone: drawing.timeZone };",
   "    const scope = Object.fromEntries(",
@@ -1038,6 +1039,10 @@ export const bodyScript = [
   "    returnFocus();",
   "    drawPageFoot(sources, owner);",
   "    await picturesAreReady();",
+  "    if (width !== drawnWidth) {",
+  "      return;",
+  "    }",
+  "    document.documentElement.dataset[\"drawnWidth\"] = String(width);",
   "    document.documentElement.dataset[\"problems\"] = JSON.stringify(problems);",
   "    window.parent.postMessage(",
   "      { _tag: \"PageDrawn\", problems },",
@@ -1048,15 +1053,14 @@ export const bodyScript = [
   "    const message = data;",
   "    if (source === window.parent && message?._tag === \"ShowSources\") {",
   "      sources = { ...sources, ...message.sources };",
-  "      void drawPage();",
+  "      void drawPage(drawnWidth);",
   "    }",
   "  });",
-  "  var drawnWidth = 0;",
   "  var drawAtNewWidth = () => {",
   "    const { clientWidth } = document.documentElement;",
   "    if (clientWidth > 0 && clientWidth !== drawnWidth) {",
   "      drawnWidth = clientWidth;",
-  "      void drawPage();",
+  "      void drawPage(drawnWidth);",
   "    }",
   "  };",
   "  answerTaps();",
@@ -1066,7 +1070,7 @@ export const bodyScript = [
 ].join("\n");
 
 export const bodyScriptHash = [
-  "sha256-IP6pR/oKRu5DalWEj00Pq4H1VkTWeSlJpy4MVBu/CME=",
+  "sha256-ta6BMxQgxrXmCR9tL3qzRTRzgfHDT4gtndMnJiutv1U=",
 ].join("\n");
 
 export const bodyStyle = [

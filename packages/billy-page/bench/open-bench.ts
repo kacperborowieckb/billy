@@ -116,6 +116,17 @@ const tapEach = async (body: Frame) => {
   }
 };
 
+const problemsAtFullWidth = async (body: Frame) => {
+  await body.waitForFunction((width) => {
+    const { clientWidth, dataset } = document.documentElement;
+    return (
+      window.innerWidth >= width &&
+      dataset["drawnWidth"] === String(clientWidth)
+    );
+  }, phone.width);
+  return body.evaluate(() => document.documentElement.dataset["problems"]);
+};
+
 const drawOn = async (
   browser: Browser,
   makeDrawing: (outside: Outside) => PageDrawing,
@@ -144,11 +155,7 @@ const drawOn = async (
     if (body === undefined) {
       throw new Error("The page has no body frame");
     }
-    const whenDrawn = body
-      .waitForSelector("html[data-problems]", { state: "attached" })
-      .then((root) =>
-        root.evaluate(() => document.documentElement.dataset["problems"])
-      );
+    const whenDrawn = problemsAtFullWidth(body);
     const problems: readonly PageProblem[] = JSON.parse(
       (await Promise.race([whenDrawn, outside.whenReached])) ?? "[]"
     );

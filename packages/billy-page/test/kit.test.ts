@@ -95,6 +95,25 @@ describe("the page with each kit part", () => {
   }
 });
 
+it("shows more names of a chart on a wider screen", async () => {
+  const { page, body, close } = await bench.draw(everyPart);
+  const names = body.locator("billy-chart .names").first().locator("span");
+  assert.equal(await names.count(), 3);
+  await page.setViewportSize({ width: 900, height: 844 });
+  await names.nth(5).waitFor();
+  assert.equal(await names.count(), 6);
+  await close();
+});
+
+for (const surface of benchSurfaces) {
+  it(`draws a page that is wider than the screen on the ${surface} surface`, async () => {
+    const { text } = await textOf(pageOf('<p style="width: 900px">Wide</p>'), {
+      surface,
+    });
+    assert.equal(text, "Wide");
+  });
+}
+
 describe("what a person does on the page", () => {
   it("sorts and filters a table", async () => {
     const { body, close } = await bench.draw(everyPart);
