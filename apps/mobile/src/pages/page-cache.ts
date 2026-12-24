@@ -7,6 +7,7 @@ import type { TranscriptRevision } from "@repo/contracts/transcript";
 import { Option, Schema } from "effect";
 
 import type { CacheDatabase } from "../chat/cache-database";
+import { withoutUpdateState } from "./page-update.ts";
 
 export const createPageTables = `
 CREATE TABLE IF NOT EXISTS billy_pages (
@@ -150,9 +151,11 @@ export const pageCacheOf = (access: PageCacheAccess): PageCache => {
           "INSERT INTO billy_pages (page_id, page) VALUES (?, ?) ON CONFLICT (page_id) DO UPDATE SET page = excluded.page",
           pageId,
           Schema.encodeSync(PageJsonSchema)(
-            stored !== null && isSameVersion
-              ? withNewestValues(page, stored)
-              : page
+            withoutUpdateState(
+              stored !== null && isSameVersion
+                ? withNewestValues(page, stored)
+                : page
+            )
           )
         );
       }),

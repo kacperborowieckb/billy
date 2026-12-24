@@ -276,7 +276,7 @@ export const edgeRoutes = [
     path: "/pages/open",
     access: "Public. It holds no data of an Owner",
     purpose:
-      "Serves the shell of a live Billy Page for the Telegram Mini App, the same for each page and each person. The shell takes the login data that Telegram gives it and asks the two routes below for the page. Its policy lets it reach only this Instance, and only Telegram can put it in a frame.",
+      "Serves the shell of a live Billy Page for the Telegram Mini App, the same for each page and each person. The shell takes the login data that Telegram gives it and asks the routes below for the page. Its policy lets it reach only this Instance, and only Telegram can put it in a frame.",
   },
   {
     method: "GET",
@@ -300,6 +300,20 @@ export const edgeRoutes = [
     access: "The same proof as for /pages/last-values",
     purpose:
       "Reads one source of an open Billy Page now (JSON body pageId, version, and source), keeps the value, and answers with it. A source that cannot be read answers with its last value and the reason in plain words. It calls no model.",
+  },
+  {
+    method: "POST",
+    path: "/pages/share",
+    access: "The same proof as for /pages/last-values, with its own rate limit",
+    purpose:
+      "Makes a dated copy of an open Billy Page (JSON body pageId, version, form, and the time and the problem of each source that the page shows). The copy is a File of Billy. With the login data of Telegram it goes into the Telegram chat of that Owner; with the secret of a Device the answer holds it for the share sheet. It answers with the reason in plain words when the shown values are not the last ones. It calls no model.",
+  },
+  {
+    method: "POST",
+    path: "/pages/update",
+    access: "The same proof and the same rate limit as for /pages/last-values",
+    purpose:
+      "Starts one Background Job that does the research of one Billy Page of that Owner again (JSON body pageId), and answers with the state of the Update. While that job runs, a second request starts no job. A page with no research answers 404.",
   },
 ] as const;
 

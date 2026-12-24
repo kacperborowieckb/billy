@@ -1,9 +1,19 @@
 import type { PageDrawing, PageSource } from "../page-drawing.ts";
+import type { PageUpdateState } from "../page-update.ts";
 import { loginData } from "./telegram-app.ts";
 
-interface LastValues {
+export type SharedForm = "pdf" | "picture" | "csv";
+
+export type ShownSource = Pick<PageSource, "problem" | "readAt">;
+
+export type ShareAnswer =
+  | { readonly _tag: "SentToChat" }
+  | { readonly _tag: "NotCopied"; readonly reason: string };
+
+export interface LastValues {
   readonly version: number;
   readonly drawing: PageDrawing;
+  readonly update?: PageUpdateState;
 }
 
 export class RequestRefusedError extends Error {
@@ -16,15 +26,16 @@ export class RequestRefusedError extends Error {
   }
 }
 
-const { lastValuesPath = "", currentSourcePath = "" } =
-  document.documentElement.dataset;
+const {
+  lastValuesPath = "",
+  currentSourcePath = "",
+  sharePath = "",
+  updatePath = "",
+} = document.documentElement.dataset;
 
 const pageId = new URL(window.location.href).searchParams.get("page") ?? "";
 
-const ask = async <Answer>(
-  path: string,
-  request: Readonly<Record<string, string | number>>
-): Promise<Answer> => {
+const ask = async <Answer>(path: string, request: object): Promise<Answer> => {
   const response = await fetch(path, {
     method: "POST",
     headers: {
@@ -41,6 +52,13 @@ const ask = async <Answer>(
 
 export const readLastValues = () => ask<LastValues>(lastValuesPath, { pageId });
 
+export const startUpdate = async () => {
+  const answer = await ask<{ readonly update: PageUpdateState }>(updatePath, {
+    pageId,
+  });
+  return answer.update;
+};
+
 export const readCurrentSource = async (version: number, source: string) => {
   const answer = await ask<{ readonly source: PageSource }>(currentSourcePath, {
     pageId,
@@ -49,3 +67,9 @@ export const readCurrentSource = async (version: number, source: string) => {
   });
   return answer.source;
 };
+
+export const sharePage = (
+  version: number,
+  form: SharedForm,
+  shown: Readonly<Record<string, ShownSource>>
+) => ask<ShareAnswer>(sharePath, { pageId, version, form, shown });

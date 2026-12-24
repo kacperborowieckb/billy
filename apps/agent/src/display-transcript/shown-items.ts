@@ -24,6 +24,11 @@ export interface ShownText {
   readonly undoButtons?: readonly ShownUndoButton[] | undefined;
 }
 
+export interface ShownFile {
+  readonly fileId: string;
+  readonly filename: string;
+}
+
 export interface ShownPicture {
   readonly fileId: string;
   readonly name: string;

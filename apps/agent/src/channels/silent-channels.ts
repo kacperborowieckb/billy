@@ -24,6 +24,7 @@ const silentChannelOf = (channel: Channel["Service"]): Channel["Service"] => ({
   editUndoMessage: sendsNothing,
   showLineSelection: sendsNothing,
   sendDocument: sendsNothing,
+  sendFile: sendsNothing,
   sendPicture: sendsNothing,
   sendAlbum: sendsNothing,
   sendPageCard: sendsNothing,

@@ -41,6 +41,7 @@ import type {
 } from "../src/web-search/web-search.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
+import { resetPageLookModel } from "./fake-page-look-model.ts";
 import { fakePagePictures } from "./fake-page-pictures.ts";
 
 export const fakeTelegramApiUrl = "https://telegram.fake";
@@ -1252,8 +1253,20 @@ export const fakeForgetSteps: ForgetStep[] = [];
 
 export const fakeFileDeletes = { failuresLeft: 0 };
 
+export const fakeFilePuts = {
+  failuresLeft: 0,
+  beforePut: undefined as (() => Promise<void>) | undefined,
+};
+
 export const fakeFileBucketOf = (bucket: R2Bucket): FileBucket => ({
-  put: bucket.put.bind(bucket),
+  put: (async (...call: Parameters<R2Bucket["put"]>) => {
+    if (fakeFilePuts.failuresLeft > 0) {
+      fakeFilePuts.failuresLeft -= 1;
+      throw new Error("The fake R2 put failed");
+    }
+    await fakeFilePuts.beforePut?.();
+    return await bucket.put(...call);
+  }) as FileBucket["put"],
   get: bucket.get.bind(bucket),
   list: bucket.list.bind(bucket),
   delete: async (keys) => {
@@ -1313,10 +1326,13 @@ export const resetFakes = () => {
   Object.assign(fakeTranscription, { text: "", fails: false, calls: 0 });
   fakeForgetSteps.length = 0;
   fakeFileDeletes.failuresLeft = 0;
+  fakeFilePuts.failuresLeft = 0;
+  fakeFilePuts.beforePut = undefined;
   fakeApp.reset();
   fakeWebSearch.reset();
   fakeBrowser.reset();
   fakePagePictures.reset();
+  resetPageLookModel();
   fakeOwnerBrowser.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;

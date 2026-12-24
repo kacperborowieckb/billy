@@ -13,10 +13,14 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
 - `test/kit.test.ts` draws the page with each kit part.
   - A live page and a copy show the same words.
   - Each part has a role and a name.
+  - The page tells its full height, from which the agent draws each screen of it.
   - The text grows with the text size of the person, and the page has no sideways scroll at twice the size.
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
   - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.
-- `test/telegram-page.test.ts` opens the Telegram document: a current value takes the place of the last one, a source that does not answer keeps its last value and says so, the page follows the theme of Telegram, and the hostile page reaches nothing and opens only the link of the data.
+- `test/telegram-page.test.ts` opens the Telegram document: a current value takes the place of the last one, a source that does not answer keeps its last value and says so, the page follows the theme of Telegram, and the hostile page reaches nothing and opens only the link of the data. Share sends the version, the read times, and the problems that the page shows, and shows the answer or the reason.
+  - A research result with the text of a stranger opens only its own link, and not the links in that text or in the layout.
+  - Update starts one time, is off while a job runs, says why no new result came, and does not show on a page with no research.
+- `test/copy.test.ts` draws copies: the long page goes over more than one paper page, only a link of the data has an address, each tab shows, no control shows, and the tables have plain numbers. The look of the page breaks has no automatic check.
 - `test/app-page.test.ts` opens the live page with the code that the app puts around it: a current value takes the place of the last one, only the link of the data opens, the web view may load only the page itself, and a message that the page does not send is ignored.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 
@@ -41,3 +45,7 @@ docker run --rm --init --network none -e PLAYWRIGHT_BROWSERS_PATH=/browsers -e I
 ```
 
 On 2026-12-24 the hostile page reached nothing and navigated nowhere on WebKit, and the page with each kit part drew with no problem.
+
+## The real Browser Run
+
+The automatic tests use Google Chrome on this machine. On 2026-12-24 a temporary Worker with only a Browser Run binding and a request recorder drew the hostile page as a PDF and as a picture, also with six ways to leave the page. The recorder got no request. With the network block removed it got 60, so the recorder works. The same Worker drew a report of six paper pages, a card picture, and a picture of 42,680 pixels. A second Worker repeated this with the drawing code of the look. It also drew the hostile page as a card picture and gave its tables, and the recorder got no request. It drew phone screens at the start, in the middle, and at the end of a page of 7,908 pixels. Each Worker was deleted after its proof.

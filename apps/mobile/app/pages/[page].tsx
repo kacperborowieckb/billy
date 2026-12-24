@@ -1,3 +1,5 @@
+import { wordsOfUpdate } from "@repo/billy-page/app-page";
+import type { PageUpdateState } from "@repo/contracts/billy-page";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
@@ -13,6 +15,7 @@ import { NativeButton } from "../../src/blocks/native-button";
 import { PressableScale } from "../../src/chat/pressable-scale";
 import { bodyStyle } from "../../src/lab/lab-card";
 import type { PageView } from "../../src/pages/open-page";
+import { PageShareMenu } from "../../src/pages/page-share-menu";
 import { PageWebView } from "../../src/pages/page-web-view";
 import { useBillyPage } from "../../src/pages/use-billy-page";
 import { usePairing } from "../../src/pairing/pairing-provider";
@@ -64,6 +67,40 @@ const PageBody = ({
   }
 };
 
+const PageUpdateBar = ({
+  update,
+  onUpdate,
+}: {
+  update: PageUpdateState;
+  onUpdate: () => void;
+}) => {
+  const colors = useColors();
+  const words = wordsOfUpdate(update);
+  return (
+    <View
+      style={{
+        gap: space["space-2"],
+        paddingHorizontal: space["space-4"],
+        paddingVertical: space["space-3"],
+      }}
+    >
+      {words === "" ? null : (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={bodyStyle(colors.ink, "400")}
+        >
+          {words}
+        </Text>
+      )}
+      <NativeButton
+        label="Update"
+        onPress={onUpdate}
+        disabled={update.status === "running"}
+      />
+    </View>
+  );
+};
+
 const RefreshButton = ({ onPress }: { onPress: () => void }) => {
   const colors = useColors();
   return (
@@ -85,7 +122,8 @@ const RefreshButton = ({ onPress }: { onPress: () => void }) => {
 export default function PageScreen() {
   const { page: pageId } = useLocalSearchParams<{ page: string }>();
   const { state } = usePairing();
-  const { view, isRefreshing, refresh } = useBillyPage(pageId);
+  const { view, isRefreshing, refresh, update, startUpdate } =
+    useBillyPage(pageId);
   const insets = useSafeAreaInsets();
 
   if (state.status === "unpaired") {
@@ -97,7 +135,14 @@ export default function PageScreen() {
       <Stack.Screen
         options={{
           headerTitle: view.kind === "shown" ? view.page.drawing.name : "Page",
-          headerRight: () => <RefreshButton onPress={refresh} />,
+          headerRight: () => (
+            <View style={{ flexDirection: "row" }}>
+              {state.status === "paired" && view.kind === "shown" ? (
+                <PageShareMenu pairing={state.pairing} page={view.page} />
+              ) : null}
+              <RefreshButton onPress={refresh} />
+            </View>
+          ),
         }}
       />
       <ScrollView
@@ -108,6 +153,9 @@ export default function PageScreen() {
         }
       >
         <PageBody view={view} onTryAgain={refresh} />
+        {update === undefined ? null : (
+          <PageUpdateBar update={update} onUpdate={startUpdate} />
+        )}
       </ScrollView>
     </>
   );

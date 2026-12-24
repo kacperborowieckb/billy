@@ -1,38 +1,37 @@
+import {
+  copyViewports,
+  drawnPageSelector,
+  pdfPaper,
+} from "@repo/billy-page/copy";
 import type { PageProblem } from "@repo/billy-page/drawing";
 import { Effect, Layer, Option, Schema } from "effect";
 
 import { browserMillisHeader } from "../page-read/binding-page-reader.ts";
 import { PageNotDrawn } from "./page-not-drawn.ts";
 import type { PageNotDrawnReason } from "./page-not-drawn.ts";
-import { PagePictures } from "./page-pictures.ts";
-import type { DrawnPage, PagePictureRequest } from "./page-pictures.ts";
+import { PagePictures, phoneScreen } from "./page-pictures.ts";
+import type { PagePictureRequest } from "./page-pictures.ts";
+
+interface PageActions {
+  (action: "snapshot", options: BrowserRunSnapshotOptions): Promise<Response>;
+  (
+    action: "screenshot",
+    options: BrowserRunScreenshotOptions
+  ): Promise<Response>;
+  (action: "pdf", options: BrowserRunPDFOptions): Promise<Response>;
+  (action: "content", options: BrowserRunContentOptions): Promise<Response>;
+}
 
 export interface PagePictureBinding {
-  readonly quickAction?: (
-    action: "snapshot",
-    options: BrowserRunSnapshotOptions
-  ) => Promise<Response>;
+  readonly quickAction?: PageActions;
 }
 
 const phone = {
-  width: 390,
-  height: 844,
+  ...phoneScreen,
   deviceScaleFactor: 2,
   isMobile: true,
   hasTouch: true,
 };
-
-const drawnPage = "html[data-problems]";
-
-const problemsAttribute = /<html\b[^>]*?\sdata-problems="(?<problems>[^"]*)"/iu;
-
-const SnapshotAnswer = Schema.Struct({
-  success: Schema.Literal(true),
-  result: Schema.Struct({
-    content: Schema.String,
-    screenshot: Schema.Uint8ArrayFromBase64,
-  }),
-});
 
 const ProblemsJson = Schema.fromJsonString(
   Schema.Array(
@@ -48,9 +47,38 @@ const ProblemsJson = Schema.fromJsonString(
   )
 );
 
-const decodeAnswer = Schema.decodeUnknownEffect(SnapshotAnswer);
+const TablesJson = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      rows: Schema.Array(
+        Schema.Array(Schema.Union([Schema.Finite, Schema.String]))
+      ),
+    })
+  )
+);
+
+const decodeSnapshot = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    success: Schema.Literal(true),
+    result: Schema.Struct({
+      content: Schema.String,
+      screenshot: Schema.Uint8ArrayFromBase64,
+    }),
+  })
+);
+
+const decodeContent = Schema.decodeUnknownEffect(
+  Schema.Struct({ success: Schema.Literal(true), result: Schema.String })
+);
 
 const decodeProblems = Schema.decodeUnknownEffect(ProblemsJson);
+
+const decodeHeight = Schema.decodeUnknownEffect(
+  Schema.FiniteFromString.check(Schema.isGreaterThan(0))
+);
+
+const decodeTables = Schema.decodeUnknownEffect(TablesJson);
 
 const decodeMillis = Schema.decodeUnknownOption(
   Schema.FiniteFromString.check(Schema.isGreaterThanOrEqualTo(0))
@@ -61,72 +89,146 @@ const withPlainCharacters = (attribute: string) =>
     .replaceAll("&quot;", '"')
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
-    .replaceAll("&nbsp;", " ")
+    .replaceAll("&nbsp;", " ")
     .replaceAll("&amp;", "&");
 
-const problemsOf = (content: string) =>
-  decodeProblems(
-    withPlainCharacters(
-      problemsAttribute.exec(content)?.groups?.["problems"] ?? ""
-    )
-  );
+const rootTag = /<html\b(?:[^>"]|"[^"]*")*>/iu;
+
+const rootAttribute = (content: string, name: string) => {
+  const [root = ""] = rootTag.exec(content) ?? [];
+  const value = new RegExp(`\\s${name}="(?<value>[^"]*)"`, "iu").exec(root);
+  return withPlainCharacters(value?.groups?.["value"] ?? "");
+};
 
 const notDrawn = (reason: PageNotDrawnReason, browserMillis = 0) =>
   new PageNotDrawn({ reason, browserMillis });
 
-const responseOf = (
-  binding: PagePictureBinding | undefined,
-  { document, timeoutMillis }: PagePictureRequest
-) => {
-  if (typeof binding?.quickAction !== "function") {
-    return Effect.fail(notDrawn("binding_unavailable"));
-  }
-  const { quickAction } = binding;
-  return Effect.tryPromise({
-    try: async () =>
-      await quickAction.call(binding, "snapshot", {
-        html: document,
-        viewport: phone,
-        waitForSelector: { selector: drawnPage, timeout: timeoutMillis },
-        formats: ["content", "screenshot"],
-        screenshotOptions: { type: "jpeg" },
-        cacheTTL: 0,
-      }),
-    catch: () => notDrawn("request_failed"),
-  });
-};
+const pictureOptionsOf = (top: number | undefined) => ({
+  type: "jpeg" as const,
+  ...(top === undefined
+    ? {}
+    : { captureBeyondViewport: true, clip: { x: 0, y: top, ...phoneScreen } }),
+});
 
-const drawnPageOf = Effect.fnUntraced(function* drawnPageOf(
+const drawnPageOptions = (
+  { document, timeoutMillis }: PagePictureRequest,
+  viewport: NonNullable<BrowserRunBaseOptions["viewport"]>
+) => ({
+  html: document,
+  viewport,
+  waitForSelector: {
+    selector: drawnPageSelector(viewport.width),
+    timeout: timeoutMillis,
+  },
+  cacheTTL: 0,
+});
+
+const canDraw = (
+  binding: PagePictureBinding | undefined
+): binding is Required<PagePictureBinding> =>
+  typeof binding?.quickAction === "function";
+
+const drawnWith =
+  <Drawn extends Readonly<Record<string, unknown>>>(
+    binding: PagePictureBinding | undefined,
+    ask: (
+      browser: Required<PagePictureBinding>,
+      request: PagePictureRequest
+    ) => Promise<Response>,
+    read: (response: Response) => Effect.Effect<Drawn, unknown>
+  ) =>
+  (request: PagePictureRequest) =>
+    Effect.gen(function* drawnWithEffect() {
+      if (!canDraw(binding)) {
+        return yield* notDrawn("binding_unavailable");
+      }
+      const response = yield* Effect.tryPromise({
+        try: async () => await ask(binding, request),
+        catch: () => notDrawn("request_failed"),
+      });
+      const browserMillis = Option.getOrElse(
+        decodeMillis(response.headers.get(browserMillisHeader)),
+        () => 0
+      );
+      if (!response.ok) {
+        return yield* notDrawn("request_failed", browserMillis);
+      }
+      const drawn = yield* read(response).pipe(
+        Effect.mapError(() => notDrawn("invalid_response", browserMillis))
+      );
+      return { ...drawn, browserMillis };
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: `${request.timeoutMillis} millis`,
+        orElse: () => Effect.fail(notDrawn("timed_out")),
+      })
+    );
+
+const readSnapshot = Effect.fnUntraced(function* readSnapshot(
   response: Response
 ) {
-  const browserMillis = Option.getOrElse(
-    decodeMillis(response.headers.get(browserMillisHeader)),
-    () => 0
-  );
-  if (!response.ok) {
-    return yield* notDrawn("request_failed", browserMillis);
-  }
-  return yield* Effect.tryPromise(() => response.json()).pipe(
-    Effect.flatMap(decodeAnswer),
-    Effect.flatMap(({ result }) =>
-      Effect.map(problemsOf(result.content), (problems): DrawnPage => ({
-        picture: result.screenshot,
-        problems,
-        browserMillis,
-      }))
+  const answer = yield* Effect.tryPromise(() => response.json());
+  const { result } = yield* decodeSnapshot(answer);
+  return {
+    picture: result.screenshot,
+    problems: yield* decodeProblems(
+      rootAttribute(result.content, "data-problems")
     ),
-    Effect.mapError(() => notDrawn("invalid_response", browserMillis))
-  );
+    height: yield* decodeHeight(
+      rootAttribute(result.content, "data-drawn-height")
+    ),
+  };
 });
+
+const readTables = Effect.fnUntraced(function* readTables(response: Response) {
+  const answer = yield* Effect.tryPromise(() => response.json());
+  const { result } = yield* decodeContent(answer);
+  return { tables: yield* decodeTables(rootAttribute(result, "data-tables")) };
+});
+
+const readFileOf = (mediaType: string) =>
+  Effect.fnUntraced(function* readFile(response: Response) {
+    const buffer = yield* Effect.tryPromise(() => response.arrayBuffer());
+    return response.headers.get("Content-Type")?.startsWith(mediaType) ===
+      true && buffer.byteLength > 0
+      ? { bytes: new Uint8Array(buffer) }
+      : yield* Effect.fail("The answer is not the file");
+  });
 
 export const bindingPagePictures = (binding: PagePictureBinding | undefined) =>
   Layer.succeed(PagePictures, {
-    draw: (request) =>
-      responseOf(binding, request).pipe(
-        Effect.flatMap(drawnPageOf),
-        Effect.timeoutOrElse({
-          duration: `${request.timeoutMillis} millis`,
-          orElse: () => Effect.fail(notDrawn("timed_out")),
-        })
-      ),
+    draw: drawnWith(
+      binding,
+      (browser, request) =>
+        browser.quickAction("snapshot", {
+          ...drawnPageOptions(request, phone),
+          formats: ["content", "screenshot"],
+          screenshotOptions: pictureOptionsOf(request.top),
+        }),
+      readSnapshot
+    ),
+    drawWholePage: drawnWith(
+      binding,
+      (browser, request) =>
+        browser.quickAction("screenshot", {
+          ...drawnPageOptions(request, phone),
+          screenshotOptions: { type: "png", fullPage: true },
+        }),
+      readFileOf("image/png")
+    ),
+    print: drawnWith(
+      binding,
+      (browser, request) =>
+        browser.quickAction("pdf", {
+          ...drawnPageOptions(request, copyViewports.pdf),
+          pdfOptions: pdfPaper,
+        }),
+      readFileOf("application/pdf")
+    ),
+    readTables: drawnWith(
+      binding,
+      (browser, request) =>
+        browser.quickAction("content", drawnPageOptions(request, phone)),
+      readTables
+    ),
   });

@@ -242,6 +242,12 @@ const deviceChat = Command.make(
       ),
       Flag.optional
     ),
+    share: Flag.Boolean("share").pipe(
+      Flag.withDescription(
+        "With --open-page, share the page as a PDF, a picture, and a CSV with the values that it shows, print what the share sheet gets, and write the copies to the folder of --open-page-out. Google Chrome on this machine draws them in place of Browser Run."
+      ),
+      Flag.withDefault(false)
+    ),
   },
   ({
     message,
@@ -258,6 +264,7 @@ const deviceChat = Command.make(
     waitPictures,
     openPage,
     openPageOut,
+    share,
     url,
     owner,
   }) =>
@@ -283,6 +290,7 @@ const deviceChat = Command.make(
         waitPictures,
         openPage,
         openPageOut: Option.getOrUndefined(openPageOut),
+        share,
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,

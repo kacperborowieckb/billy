@@ -3,10 +3,13 @@ import nodePath from "node:path";
 import { Console, Effect } from "effect";
 
 import { throwawaySecretsForDev, throwawaySecretsPath } from "./dev-secrets.ts";
+import { startLocalBrowser } from "./local-browser-server.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { agentRoot, wranglerConfigPath } from "./workspace.ts";
 import { runWranglerAttached, runWranglerQuietly } from "./wrangler.ts";
+
+const devWorkerMain = "control/dev-worker.ts";
 
 const localState = [".wrangler/state"];
 
@@ -24,6 +27,7 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
   readonly lan: boolean;
 }) {
   const fakes = yield* startLocalFakes();
+  const localBrowserUrl = yield* startLocalBrowser();
   yield* runWranglerQuietly([
     "d1",
     "migrations",
@@ -51,6 +55,7 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
   yield* runWranglerAttached(
     [
       "dev",
+      devWorkerMain,
       "--local",
       "--persist-to",
       ...localState,
@@ -58,6 +63,8 @@ export const runLocalWorker = Effect.fnUntraced(function* runLocalWorker({
       `TELEGRAM_API_URL:${fakes.telegramApiUrl}`,
       "--var",
       `AI_GATEWAY_URL:${fakes.aiGatewayUrl}`,
+      "--var",
+      `LOCAL_BROWSER_URL:${localBrowserUrl}`,
       ...(lan ? ["--ip", allInterfaces] : []),
     ],
     secrets

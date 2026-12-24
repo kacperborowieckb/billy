@@ -42,6 +42,8 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - Two overlapping reads of one page keep the value with the newest read time, and a slow read brings back no other version and no page that is gone.
   - A page that is gone or is not in a new list leaves the phone. A refused Device sees no values.
   - A new transcript revision (a Forget), an unpair, and another Device remove the pages and the list. An answer from before the Forget is not kept.
+  - A new result of the same page version replaces the old one with its date. The phone does not say offline that Billy still looks again. A tap on Update shows the state that Billy answers, or that the Update did not start.
+  - Share asks for a copy of the version, the read times, and the problems that the page shows, and says why there is no copy. The share sheet has no automatic check.
 - `test/transcript-state.test.mjs` checks that a page card shows its name and its picture, and names its page. `test/source.test.mjs` checks the settings of the web view: it loads only the page itself and keeps nothing on the phone.
 - `test/read-marker.test.mjs` checks the unread line and the banner:
   - A Proactive Message that came while the app was closed shows under the unread line, above its time separator.
@@ -100,7 +102,7 @@ Then check Approvals in the app ([Mobile Channel](../areas/mobile-channel.md#app
 
 Then check Billy Pages ([Billy Pages](../areas/billy-pages.md#the-app)) with the same local Worker and the messages of [the agent guide](agent.md#billy-pages):
 
-- The card in the chat shows the name and "Open" (the local Worker makes no picture). A tap opens the page.
+- The card in the chat shows the picture, the name, and "Open". The local Worker needs Google Chrome for the picture. A tap opens the page.
 - Log a new entry in the chat and open the page again: it shows the old value for a moment, then the new one. Pull down, and tap Refresh: the time at the foot changes.
 - Pages in the ... menu shows Progress first, then the pages, the last used first.
 - Turn on airplane mode, close the app, and open the page from Pages: it shows its last values with their time, and the foot says that Billy did not answer.

@@ -10,6 +10,7 @@ import type { ModelRouteTable } from "../../src/model-gateway/model-routes.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "../local-worker.ts";
 import { addOwner } from "../operator.ts";
+import { edgePublicUrlVarsWhen } from "../pair-phone.ts";
 import type {
   BackgroundRunEvent,
   CaseEvent,
@@ -146,6 +147,7 @@ export const startLocalEvalAgent = Effect.fnUntraced(
         ...(burstQuietMillis === undefined
           ? {}
           : { EVAL_BURST_QUIET_MILLIS: String(burstQuietMillis) }),
+        ...edgePublicUrlVarsWhen(true),
         TELEGRAM_API_URL: telegram.telegramApiUrl,
         AI_GATEWAY_URL: model.aiGatewayUrl,
       },

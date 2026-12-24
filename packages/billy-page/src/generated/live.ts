@@ -12,7 +12,8 @@ export const liveScript = [
   "    }",
   "    return data === null || typeof data !== \"object\" ? [] : Object.values(data).flatMap(textsIn);",
   "  };",
-  "  var linksOfSource = (source) => textsIn(source.data).filter(isWebLink);",
+  "  var linksIn = (data) => textsIn(data).filter(isWebLink);",
+  "  var linksOfSource = ({ data }) => linksIn(data);",
   "  var linksBySource = (sources) => Object.fromEntries(",
   "    Object.entries(sources).map(([name, source]) => [",
   "      name,",
@@ -71,5 +72,5 @@ export const liveScript = [
 ].join("\n");
 
 export const liveScriptHash = [
-  "sha256-NJeRXKwdxQjzNV8LoMUenpaGKGVeYe7GYxTpKU9x31s=",
+  "sha256-d4nlupintCmqlg7MgnIiZAro7nw/sJaeDBe3NVZ1Gi4=",
 ].join("\n");

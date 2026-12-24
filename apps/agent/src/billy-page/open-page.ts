@@ -16,13 +16,17 @@ import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { pageOpenEventPrefix } from "./billy-page-values.ts";
 import { BillyPages } from "./billy-pages.ts";
-import type { PageValue, StoredPage } from "./billy-pages.ts";
+import type { StoredPage } from "./billy-pages.ts";
 import { serviceReadOfOpen } from "./open-service-read.ts";
 import { pageDrawingOf, shownValueOf } from "./page-drawing-of.ts";
 import { pageSourceServicesOf } from "./page-source-services.ts";
+import { isResearch } from "./page-source.ts";
 import type { FrozenSource } from "./page-source.ts";
+import type { PageValue } from "./page-value.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { SourceRead } from "./read-page-source.ts";
+import { withPicturesOfResearch } from "./research-pictures.ts";
+import { pageUpdateStateOf } from "./update-page.ts";
 
 export const lastPageValues = Effect.fnUntraced(function* lastPageValues(
   pageId: string,
@@ -34,14 +38,17 @@ export const lastPageValues = Effect.fnUntraced(function* lastPageValues(
     return Option.none<LastPageValues>();
   }
   yield* pages.markOpened(pageId);
+  const values = yield* pages.lastValuesOf(page.value);
+  const update = yield* pageUpdateStateOf(page.value, values);
   return Option.some<LastPageValues>({
     pageId,
     version: page.value.version,
     drawing: pageDrawingOf(
       page.value,
-      yield* pages.lastValuesOf(page.value),
+      yield* withPicturesOfResearch(yield* Files, page.value.sources, values),
       yield* ownerTimeZone(behavior)
     ),
+    ...(update === undefined ? {} : { update }),
   });
 });
 
@@ -72,15 +79,19 @@ interface OpenSource {
   readonly source: FrozenSource;
 }
 
-const shownWithLastValue = Effect.fnUntraced(function* shownWithLastValue(
-  { page, source }: OpenSource,
-  problem: string
-) {
+const shownLastValue = Effect.fnUntraced(function* shownLastValue({
+  page,
+  source,
+}: OpenSource) {
   const pages = yield* BillyPages;
-  const last = (yield* pages.lastValuesOf(page)).find(
-    (value) => value.source === source.name
+  const [last] = yield* withPicturesOfResearch(
+    yield* Files,
+    page.sources,
+    (yield* pages.lastValuesOf(page)).filter(
+      (value) => value.source === source.name
+    )
   );
-  return { ...shownValueOf(source, last), problem };
+  return shownValueOf(source, last);
 });
 
 const shownAfterRead = Effect.fnUntraced(function* shownAfterRead(
@@ -89,12 +100,16 @@ const shownAfterRead = Effect.fnUntraced(function* shownAfterRead(
 ) {
   if (read._tag === "NotRead") {
     return Option.some<CurrentPageSource>({
-      source: yield* shownWithLastValue(open, read.problem),
+      source: { ...(yield* shownLastValue(open)), problem: read.problem },
     });
   }
   const pages = yield* BillyPages;
   const { _tag: _read, ...current } = read;
-  const value: PageValue = { source: open.source.name, ...current };
+  const value: PageValue = {
+    source: open.source.name,
+    ...current,
+    ownAccounts: [],
+  };
   return (yield* pages.keepValue(open.page, value))
     ? Option.some<CurrentPageSource>({
         source: shownValueOf(open.source, value),
@@ -117,13 +132,16 @@ export const currentPageSource = Effect.fnUntraced(function* currentPageSource(
   if (Option.isNone(page) || Option.isNone(source)) {
     return Option.none<CurrentPageSource>();
   }
+  const open = { page: page.value, source: source.value };
+  if (isResearch(source.value)) {
+    return Option.some<CurrentPageSource>({
+      source: yield* shownLastValue(open),
+    });
+  }
   const read = yield* readPageSource(
     yield* sourceServices(behavior),
     source.value,
     `${pageOpenEventPrefix}${crypto.randomUUID()}`
   );
-  return yield* shownAfterRead(
-    { page: page.value, source: source.value },
-    read
-  );
+  return yield* shownAfterRead(open, read);
 });

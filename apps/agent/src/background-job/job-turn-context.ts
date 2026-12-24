@@ -6,6 +6,7 @@ import {
   ownSafetyRuleHonestyRule,
 } from "../approval/browse-request.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { scriptUseRule } from "../code-mode/script-use-rule.ts";
 import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
@@ -91,9 +92,19 @@ const wakeDataLinesOf = ({ wakeData = [] }: JobStartContext) =>
     text,
   ]);
 
+const pageUpdateLinesOf = ({ pageUpdate }: JobStartContext) =>
+  pageUpdate === undefined
+    ? []
+    : [
+        `The Owner tapped Update on a page that shows the result of this goal. Do its research again now: the old result is not here, so take nothing from memory. Give the new result with ${billyPagesToolName}, op update, with these fields:`,
+        pageUpdate.fields,
+        "The page keeps its layout. When you find no result, finish and say so: the page then keeps its old result.",
+      ];
+
 const startLinesOf = (origin: JobOrigin, start: JobStartContext) => [
   goalLabels[origin],
   start.goal,
+  ...pageUpdateLinesOf(start),
   ...wakeDataLinesOf(start),
   ...earlierMessagesLinesOf(start),
   ...forwardAndFileLinesOf(start),

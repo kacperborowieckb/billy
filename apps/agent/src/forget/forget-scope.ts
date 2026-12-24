@@ -150,6 +150,76 @@ const schedulesOf = Effect.fnUntraced(function* schedulesOf(
   };
 });
 
+interface ForgottenRecords {
+  readonly recordIds: readonly string[];
+  readonly triggerIds: readonly string[];
+  readonly profileEntryIds: readonly string[];
+  readonly sourceTurns: readonly string[];
+  readonly previewEventIds: readonly string[];
+}
+
+const reachThroughCopiesOf = Effect.fnUntraced(function* reachThroughCopiesOf(
+  {
+    recordIds,
+    triggerIds,
+    profileEntryIds,
+    sourceTurns,
+    previewEventIds,
+  }: ForgottenRecords,
+  copyFileIds: readonly string[]
+) {
+  const { jobIds, jobFileIds, entryIds } = yield* reachOfForget({
+    recordIds: [...recordIds, ...triggerIds, ...copyFileIds],
+    sourceEventIds: sourceTurns,
+  });
+  const scan = { previewEventIds, forgottenJobIds: jobIds };
+  const copies = yield* scanForIds({
+    ...scan,
+    ids: [
+      ...recordIds,
+      ...triggerIds,
+      ...jobFileIds,
+      ...(yield* proposalIdsOfWatches(triggerIds)),
+    ],
+  });
+  const copiesOfEntries = yield* scanForIds({ ...scan, ids: entryIds });
+  const ownerContextCopies = yield* scanForOwnerContextTexts({
+    ...scan,
+    ids: yield* profileTextsOf(profileEntryIds),
+  });
+  const reached = yield* copiesWithPagesOf(
+    {
+      ...scan,
+      sourceTurns,
+      idCopies: [
+        ...copies,
+        ...ownerContextCopies,
+        ...copiesOfEntries.map(withoutItsTurn),
+      ],
+    },
+    [...recordIds, ...triggerIds, ...jobFileIds, ...entryIds, ...copyFileIds]
+  );
+  return { ...reached, jobIds };
+});
+
+const reachWithCopiesOf = Effect.fnUntraced(function* reachWithCopiesOf(
+  forgotten: ForgottenRecords
+) {
+  const copyFileIds = new Set<string>();
+  while (true) {
+    const reach = yield* reachThroughCopiesOf(forgotten, [...copyFileIds]);
+    const newCopyFileIds = reach.pages.copyFileIds.filter(
+      (fileId) => !copyFileIds.has(fileId)
+    );
+    if (newCopyFileIds.length === 0) {
+      return reach;
+    }
+    for (const fileId of newCopyFileIds) {
+      copyFileIds.add(fileId);
+    }
+  }
+});
+
 export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   noteIds: pickedNoteIds,
   profileEntryIds: pickedProfileEntryIds,
@@ -248,39 +318,16 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   });
   const {
     jobIds: forgottenJobIds,
-    jobFileIds,
-    entryIds,
-  } = yield* reachOfForget({
-    recordIds: [...recordIds, ...triggerIds],
-    sourceEventIds: sourceTurns,
+    turnEventIds,
+    rows,
+    pages,
+  } = yield* reachWithCopiesOf({
+    recordIds,
+    triggerIds,
+    profileEntryIds,
+    sourceTurns,
+    previewEventIds,
   });
-  const scan = { previewEventIds, forgottenJobIds };
-  const copies = yield* scanForIds({
-    ...scan,
-    ids: [
-      ...recordIds,
-      ...triggerIds,
-      ...jobFileIds,
-      ...(yield* proposalIdsOfWatches(triggerIds)),
-    ],
-  });
-  const copiesOfEntries = yield* scanForIds({ ...scan, ids: entryIds });
-  const ownerContextCopies = yield* scanForOwnerContextTexts({
-    ...scan,
-    ids: yield* profileTextsOf(profileEntryIds),
-  });
-  const { turnEventIds, rows, pages } = yield* copiesWithPagesOf(
-    {
-      ...scan,
-      sourceTurns,
-      idCopies: [
-        ...copies,
-        ...ownerContextCopies,
-        ...copiesOfEntries.map(withoutItsTurn),
-      ],
-    },
-    [...recordIds, ...triggerIds]
-  );
   if (!picksOneUnsplittableItem && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }

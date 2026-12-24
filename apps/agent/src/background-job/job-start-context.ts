@@ -18,6 +18,12 @@ const PlannedTaskSchema = Schema.Struct({
 
 export type PlannedTask = typeof PlannedTaskSchema.Type;
 
+const PageUpdateGoalSchema = Schema.Struct({
+  pageId: Schema.String,
+  source: Schema.String,
+  fields: Schema.String,
+});
+
 export const JobStartContextSchema = Schema.Struct({
   goal: Schema.String,
   earlierOwnerMessages: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -28,6 +34,7 @@ export const JobStartContextSchema = Schema.Struct({
   alertText: Schema.optionalKey(Schema.String),
   plannedTask: Schema.optionalKey(PlannedTaskSchema),
   goalWork: Schema.optionalKey(GoalWorkSchema),
+  pageUpdate: Schema.optionalKey(PageUpdateGoalSchema),
 });
 
 export type JobStartContext = typeof JobStartContextSchema.Type;

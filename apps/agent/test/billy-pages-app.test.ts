@@ -3,11 +3,13 @@ import {
   currentPageSourcePath,
   lastPageValuesPath,
   listPagesPath,
+  updatePagePath,
 } from "@repo/contracts/billy-page";
 import type {
   CurrentPageSource,
   LastPageValues,
   PageList,
+  UpdatePageAnswer,
 } from "@repo/contracts/billy-page";
 import { deviceAuthorizationOf } from "@repo/contracts/device-socket";
 import type { DeviceCredential } from "@repo/contracts/device-socket";
@@ -16,6 +18,7 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  cardsShown,
   distanceSource,
   loginOf,
   logRun,
@@ -27,6 +30,12 @@ import {
   pageName,
   usageOf,
 } from "./billy-page-flow.ts";
+import {
+  givesNewResult,
+  newFlats,
+  pageOfJob,
+  searches,
+} from "./billy-page-research-flow.ts";
 import { pageOfRunsAndCalendar } from "./billy-page-service-flow.ts";
 import { deviceClient } from "./device-client.ts";
 import {
@@ -36,9 +45,11 @@ import {
   pair,
   pairedOwner,
 } from "./device-requests.ts";
+import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
 import { fakeMcpServer, fakeModel, resetFakes } from "./fakes.ts";
 import { keepNote, noteIdOf } from "./forget-test-agent.ts";
-import { sendToEdge } from "./telegram-requests.ts";
+import { finishJob } from "./job-start-flow.ts";
+import { addOwner, sendToEdge } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const multiTurnTimeout = { timeout: 30_000 };
@@ -78,11 +89,14 @@ const appOf = (device: DeviceCredential) => {
         version: 1,
         source,
       }),
+    update: (pageId: string) =>
+      answered<UpdatePageAnswer>(updatePagePath, { pageId }),
     everyAnswer: async (pageId: string) => {
       const responses = await Promise.all([
         ask(listPagesPath),
         ask(lastPageValuesPath, { pageId }),
         ask(currentPageSourcePath, { pageId, version: 1, source: "runs" }),
+        ask(updatePagePath, { pageId }),
       ]);
       return Promise.all(
         responses.map(async (response) => ({
@@ -96,7 +110,7 @@ const appOf = (device: DeviceCredential) => {
 
 const notAllowed = { status: 401, body: { refusal: "not_allowed" } };
 
-const everyRouteRefused = [notAllowed, notAllowed, notAllowed];
+const everyRouteRefused = [notAllowed, notAllowed, notAllowed, notAllowed];
 
 const pairedApp = async (ownerId: string) => {
   const device = await pair(await newCode(ownerId));
@@ -115,6 +129,7 @@ const ownerWithPageAndApp = async (userId: number) => {
 
 beforeEach(() => {
   resetFakes();
+  resetJobModel();
 });
 
 const idsOf = ({ pages }: PageList) => pages.map((page) => page.pageId);
@@ -173,6 +188,31 @@ describe("a page in the app", multiTurnTimeout, () => {
     expect(runs.source).not.toHaveProperty("problem");
   });
 
+  it("updates a page from research, and shows the new result and its date", async () => {
+    const userId = 1_169_301;
+    const ownerId = await addOwner(userId);
+    const pageId = await pageOfJob(userId);
+    const app = await pairedApp(ownerId);
+    const before = await app.lastValues(pageId);
+    expect(before.update).toEqual({ status: "ready" });
+    scriptJobModel([
+      searches,
+      givesNewResult(),
+      finishJob("The flats are new."),
+    ]);
+
+    expect(await app.update(pageId)).toEqual({ update: { status: "running" } });
+    await cardsShown(2);
+
+    const after = await app.lastValues(pageId);
+    const [old, current] = [before, after].map(
+      ({ drawing }) => drawing.sources["found"]
+    );
+    expect(after.update).toEqual({ status: "ready" });
+    expect(current?.data).toEqual(newFlats);
+    expect((current?.readAt ?? "") > (old?.readAt ?? "")).toBe(true);
+  });
+
   it("lists the pages with the last used first", async () => {
     const { userId, runId, pageId, app } = await ownerWithPageAndApp(1_167_002);
     const newer = await makePageCard(userId, {
@@ -227,6 +267,7 @@ describe("who can open a page in the app", multiTurnTimeout, () => {
     expect(await wrongSecret.everyAnswer(pageId)).toEqual(everyRouteRefused);
     expect(await appOf(otherDevice).everyAnswer(pageId)).toEqual([
       { status: 200, body: { pages: [] } },
+      { status: 404, body: { refusal: "no_such_page" } },
       { status: 404, body: { refusal: "no_such_page" } },
       { status: 404, body: { refusal: "no_such_page" } },
     ]);

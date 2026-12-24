@@ -14,21 +14,21 @@ import { deviceAuthorizationOf } from "@repo/contracts/device-socket";
 import { revokeDevicePath } from "@repo/contracts/devices";
 import type { PairedDevice } from "@repo/contracts/pairing";
 import type { TranscriptItem } from "@repo/contracts/transcript";
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { itemLine } from "./device-approval.ts";
 import { isPage } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
 import { FrameMissing } from "./frame-missing.ts";
+import { pageInChrome, updateLines, valueLine } from "./open-page.ts";
 import {
   askedWith,
   callerFolderOf,
   decodedAs,
   OpenPageFailed,
-  pageInChrome,
-  valueLine,
-} from "./open-page.ts";
+} from "./page-ask.ts";
+import { shareLines } from "./share-page.ts";
 
 interface PageCard {
   readonly item: TranscriptItem;
@@ -40,7 +40,9 @@ const pageCardOf = (item: TranscriptItem): readonly PageCard[] =>
     ? [{ item, pageId: item.pageId }]
     : [];
 
-export const newestPageCard = Effect.fnUntraced(function* newestPageCard(
+const cardWait = { schedule: Schedule.spaced("250 millis"), times: 40 };
+
+const pageCardNow = Effect.fnUntraced(function* pageCardNow(
   socket: DeviceSocket
 ) {
   const after = socket.frames.length;
@@ -50,12 +52,16 @@ export const newestPageCard = Effect.fnUntraced(function* newestPageCard(
   return card ?? (yield* new FrameMissing({ wanted: "a page card" }));
 });
 
+export const newestPageCard = (socket: DeviceSocket) =>
+  pageCardNow(socket).pipe(Effect.retry(cardWait));
+
 interface DevicePageOptions {
   readonly workerUrl: URL;
   readonly device: PairedDevice;
   readonly card: PageCard;
   readonly modelCallCount: () => number | null;
   readonly out: string | undefined;
+  readonly share: boolean;
 }
 
 const listedBy = Effect.fnUntraced(function* listedBy(
@@ -94,6 +100,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
     card: { item, pageId },
     modelCallCount,
     out,
+    share,
   }: DevicePageOptions) {
     const authorization = deviceAuthorizationOf(device);
     const ask = askedWith(workerUrl, authorization);
@@ -118,10 +125,20 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
       )
     );
     const modelCallsAfter = modelCallCount();
-    const drawn = yield* drawnLines(
-      { ...last.drawing, sources: Object.fromEntries(current) },
-      out
-    );
+    const drawing = {
+      ...last.drawing,
+      sources: Object.fromEntries(current),
+    };
+    const drawn = yield* drawnLines(drawing, out);
+    const shared = share
+      ? yield* shareLines({
+          ask,
+          shown: { ...last, drawing },
+          documentsInChat: () => [],
+          out,
+        })
+      : [];
+    const updated = yield* updateLines(ask, last);
     const revoked = yield* ask(revokeDevicePath, {
       deviceId: device.deviceId,
     });
@@ -153,7 +170,9 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
         : [
             `Model calls that the open made: ${modelCallsAfter - modelCallsBefore}`,
           ]),
+      ...shared,
       ...drawn,
+      ...updated,
       `Revoked this Device: ${revoked.status}`,
       ...Object.entries(refusals).map(
         ([route, { status, body }]) =>

@@ -141,6 +141,7 @@ describe("Model Gateway transport", () => {
             quiet_look: "secondary",
             background_job: "secondary",
             trigger: "secondary",
+            page_look: "primary",
             file_extract: "primary",
           },
         },
@@ -629,6 +630,7 @@ describe("Model Gateway transport", () => {
       quiet_look: "secondary",
       background_job: "secondary",
       trigger: "secondary",
+      page_look: "primary",
       file_extract: "primary",
     });
   });

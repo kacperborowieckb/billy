@@ -7,10 +7,17 @@ import {
   currentPageSourcePath,
   LastPageValuesRequestSchema,
   lastPageValuesPath,
+  SharePageRequestSchema,
+  sharePagePath,
+  updatePagePath,
+  UpdatePageRequestSchema,
 } from "@repo/contracts/billy-page";
 import type { PageRefusal } from "@repo/contracts/billy-page";
 import { Clock, Effect, Option, Schema } from "effect";
 
+import { appChannelName } from "../channels/app/mobile-channel.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
+import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
 import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import { Directory } from "../directory/directory.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -23,6 +30,8 @@ import { recordRefusal } from "./refusal-metric.ts";
 const miniAppScheme = "tma ";
 
 const pageLimitKeyPrefix = "pages-";
+
+const pageShareLimitKeyPrefix = "page-share-";
 
 const pageListLimitKeyPrefix = "page-list-";
 
@@ -41,6 +50,8 @@ const shellHeaders = {
 const shell = telegramPageDocument({
   lastValuesPath: lastPageValuesPath,
   currentSourcePath: currentPageSourcePath,
+  sharePath: sharePagePath,
+  updatePath: updatePagePath,
 });
 
 export const handleOpenPage = () =>
@@ -91,12 +102,18 @@ const ownerOfMiniApp = Effect.fnUntraced(function* ownerOfMiniApp(
   );
 });
 
-const pageOwnerOf = (request: Request, env: Env) => {
-  const proof = request.headers.get("Authorization") ?? "";
-  return proof.startsWith(miniAppScheme)
-    ? ownerOfMiniApp(proof.slice(miniAppScheme.length), env)
+const proofOf = (request: Request) =>
+  request.headers.get("Authorization") ?? "";
+
+const channelOfProof = (request: Request): ChannelName =>
+  proofOf(request).startsWith(miniAppScheme)
+    ? telegramChannelName
+    : appChannelName;
+
+const pageOwnerOf = (request: Request, env: Env) =>
+  channelOfProof(request) === telegramChannelName
+    ? ownerOfMiniApp(proofOf(request).slice(miniAppScheme.length), env)
     : ownerOfDevice(request);
-};
 
 const refuseProof = (startedAt: number) =>
   recordRefusal("owner_proof_refused", undefined, startedAt).pipe(
@@ -119,7 +136,8 @@ const answeredForOwner = <Body>(
   schema: Schema.Codec<Body, unknown>,
   answerOf: (
     pages: Effect.Success<ReturnType<typeof pagesOfOwner>>,
-    body: Body
+    body: Body,
+    shownIn: ChannelName
   ) => Promise<object | undefined>
 ) =>
   Effect.fnUntraced(function* answeredForOwnerEffect(
@@ -137,13 +155,20 @@ const answeredForOwner = <Body>(
     }
     const pages = yield* pagesOfOwner(env, ownerId.value);
     return answerWith(
-      yield* Effect.tryPromise(() => answerOf(pages, body.value))
+      yield* Effect.tryPromise(() =>
+        answerOf(pages, body.value, channelOfProof(request))
+      )
     );
   });
 
 const openPage = answeredForOwner(
   LastPageValuesRequestSchema,
   async (pages, { pageId }) => await pages.lastValues(pageId)
+);
+
+const updatePage = answeredForOwner(
+  UpdatePageRequestSchema,
+  async (pages, { pageId }) => await pages.update(pageId)
 );
 
 const withinLimit = <Failure, Services>(
@@ -184,7 +209,17 @@ export const handleListPages = withinLimit(
 
 export const handleLastPageValues = withinLimit(pageLimitKeyPrefix, openPage);
 
+export const handleUpdatePage = withinLimit(pageLimitKeyPrefix, updatePage);
+
 export const handleCurrentPageSource = answeredForOwner(
   CurrentPageSourceRequestSchema,
   async (pages, request) => await pages.currentSource(request)
+);
+
+export const handleSharePage = withinLimit(
+  pageShareLimitKeyPrefix,
+  answeredForOwner(
+    SharePageRequestSchema,
+    async (pages, request, shownIn) => await pages.share(request, shownIn)
+  )
 );

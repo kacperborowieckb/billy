@@ -31,6 +31,7 @@ export interface FakeTelegramKeyboardEdit {
 export interface FakeTelegramDocument {
   readonly fileName: string;
   readonly content: string;
+  readonly bytes: Uint8Array;
 }
 
 const EditBodySchema = Schema.Struct({
@@ -68,7 +69,11 @@ const documentOf = async (request: IncomingMessage) => {
   if (file === null || typeof file === "string") {
     throw new Error("sendDocument has no document");
   }
-  return { fileName: file.name, content: await file.text() };
+  return {
+    fileName: file.name,
+    content: await file.text(),
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  };
 };
 
 export const fakeTelegramButtons = Effect.fnUntraced(

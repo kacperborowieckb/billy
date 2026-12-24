@@ -171,6 +171,7 @@ export const modelTasks = [
   "quiet_look",
   "background_job",
   "trigger",
+  "page_look",
 ] as const;
 
 export const selfStartedTasks = [

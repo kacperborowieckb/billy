@@ -84,3 +84,6 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0144: A Billy Page reads a connected service with a frozen read that moves with the day](0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md)
 - [0145: An undo in the Owner's own words needs no tap](0145-an-undo-in-the-owners-own-words-needs-no-tap.md)
 - [0146: Messages show no Receipt lines and no control buttons](0146-messages-show-no-receipt-lines-and-no-control-buttons.md)
+- [0147: A page from research keeps its result, and Update is a job with the same goal](0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)
+- [0148: A file is a dated copy of a Billy Page](0148-a-file-is-a-dated-copy-of-a-billy-page.md)
+- [0149: Billy looks at each page before he stores it](0149-billy-looks-at-each-page-before-he-stores-it.md)

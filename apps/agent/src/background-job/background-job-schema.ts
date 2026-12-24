@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import type { PageUpdate } from "../billy-page/page-update.ts";
 import { valueIn } from "../check-values.ts";
 import type { PartResult } from "../job-part/part-result.ts";
 import { partStatuses } from "../job-part/part-values.ts";
@@ -71,6 +72,7 @@ export const backgroundJobs = sqliteTable(
       .$type<readonly string[]>()
       .notNull()
       .default([]),
+    pageUpdate: text("page_update", { mode: "json" }).$type<PageUpdate>(),
     wait: text("wait", { mode: "json" }).$type<JobWait>(),
     budgetWaitUntil: text("budget_wait_until"),
     runnerNumber: integer("runner_number").notNull().default(0),

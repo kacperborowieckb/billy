@@ -1,6 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import nodePath from "node:path";
 
 import {
   changedTelegramLogin,
@@ -16,22 +14,23 @@ import {
   lastPageValuesPath,
   openPagePath,
   pageIdParameter,
+  UpdatePageAnswerSchema,
+  updatePagePath,
 } from "@repo/contracts/billy-page";
-import type { PageSource } from "@repo/contracts/billy-page";
-import { Clock, Data, Effect, Schedule, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import type { LastPageValues, PageSource } from "@repo/contracts/billy-page";
+import { Clock, Effect, Schedule } from "effect";
+import { FetchHttpClient } from "effect/http";
 
+import type { FakeTelegramDocument } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
+import {
+  askedWith,
+  callerFolderOf,
+  decodedAs,
+  OpenPageFailed,
+} from "./page-ask.ts";
+import { shareLines } from "./share-page.ts";
 import { repositoryRoot } from "./workspace.ts";
-
-export class OpenPageFailed extends Data.TaggedError("OpenPageFailed")<{
-  readonly step: string;
-  readonly detail: string;
-}> {
-  override get message() {
-    return `Open page failed at ${this.step}: ${this.detail}`;
-  }
-}
 
 interface OpenPageOptions {
   readonly workerUrl: URL;
@@ -40,6 +39,8 @@ interface OpenPageOptions {
   readonly sentMessages: () => readonly FakeTelegramMessage[];
   readonly modelCallCount: () => number;
   readonly out: string | undefined;
+  readonly share: boolean;
+  readonly documentsInChat: () => readonly FakeTelegramDocument[];
 }
 
 const cardWait = { schedule: Schedule.spaced("100 millis"), times: 100 };
@@ -64,29 +65,57 @@ const newestCard = (sentMessages: OpenPageOptions["sentMessages"]) =>
         });
   }).pipe(Effect.retry(cardWait));
 
-export const askedWith = (workerUrl: URL, authorization: string) =>
-  Effect.fnUntraced(function* askedWithProof(path: string, body: object) {
-    const client = yield* HttpClient.HttpClient;
-    const response = yield* client.execute(
-      HttpClientRequest.post(new URL(path, workerUrl)).pipe(
-        HttpClientRequest.setHeader("Authorization", authorization),
-        HttpClientRequest.bodyJsonUnsafe(body)
-      )
-    );
-    return { status: response.status, body: yield* response.text };
-  });
-
-export const decodedAs =
-  <Value>(step: string, schema: Schema.Codec<Value, unknown>) =>
-  ({ status, body }: { readonly status: number; readonly body: string }) =>
-    Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(body).pipe(
-      Effect.mapError(
-        () => new OpenPageFailed({ step, detail: `${status} ${body}` })
-      )
-    );
-
 export const valueLine = (when: string, name: string, source: PageSource) =>
   `${when} value of ${name}: ${JSON.stringify(source.data)}, read at ${source.readAt}${source.problem === undefined ? "" : `, problem: ${source.problem}`}`;
+
+const updateWait = { schedule: Schedule.spaced("200 millis"), times: 150 };
+
+const updateStateText = ({ update }: Pick<LastPageValues, "update">) =>
+  update === undefined
+    ? "no Update"
+    : `${update.status}${update.problem === undefined ? "" : `, ${update.problem}`}`;
+
+const linesWithUpdate = (when: string, last: LastPageValues) => [
+  ...Object.entries(last.drawing.sources).map(([name, source]) =>
+    valueLine(when, name, source)
+  ),
+  `${when} state of Update: ${updateStateText(last)}`,
+];
+
+export const updateLines = Effect.fnUntraced(function* updateLines(
+  ask: ReturnType<typeof askedWith>,
+  { pageId, update }: LastPageValues
+) {
+  if (update === undefined) {
+    return [];
+  }
+  const lastValues = ask(lastPageValuesPath, { pageId }).pipe(
+    Effect.flatMap(decodedAs(lastPageValuesPath, LastPageValuesSchema))
+  );
+  const tap = ask(updatePagePath, { pageId }).pipe(
+    Effect.flatMap(decodedAs(updatePagePath, UpdatePageAnswerSchema))
+  );
+  const taps = yield* Effect.all([tap, tap], { concurrency: "unbounded" });
+  const during = yield* lastValues;
+  const after = yield* lastValues.pipe(
+    Effect.filterOrFail(
+      (last) => last.update?.status === "ready",
+      () =>
+        new OpenPageFailed({
+          step: "the Update",
+          detail: "the job did not end in 30 seconds",
+        })
+    ),
+    Effect.retry(updateWait)
+  );
+  return [
+    ...taps.map(
+      (answer, index) => `Update tap ${index + 1}: ${updateStateText(answer)}`
+    ),
+    ...linesWithUpdate("After the taps:", during),
+    ...linesWithUpdate("After the job:", after),
+  ];
+});
 
 const refusalLines = Effect.fnUntraced(function* refusalLines(
   { workerUrl, botToken, telegramUserId }: OpenPageOptions,
@@ -144,12 +173,6 @@ export const pageInChrome = Effect.fnUntraced(function* pageInChrome(
       });
 });
 
-export const callerFolderOf = (out: string) => {
-  const folder = nodePath.resolve(process.env["INIT_CWD"] ?? ".", out);
-  mkdirSync(folder, { recursive: true });
-  return folder;
-};
-
 const chromeLines = Effect.fnUntraced(function* chromeLines(
   { workerUrl, out }: OpenPageOptions,
   pageId: string,
@@ -180,23 +203,36 @@ export const openPageLines = Effect.fnUntraced(function* openPageLines(
     Effect.flatMap(decodedAs(lastPageValuesPath, LastPageValuesSchema))
   );
   const names = Object.entries(last.drawing.sources);
-  const currentLines = yield* Effect.forEach(names, ([source]) =>
+  const current = yield* Effect.forEach(names, ([source]) =>
     ask(currentPageSourcePath, {
       pageId,
       version: last.version,
       source,
     }).pipe(
       Effect.flatMap(decodedAs(currentPageSourcePath, CurrentPageSourceSchema)),
-      Effect.map((current) => valueLine("Current", source, current.source))
+      Effect.map((answer) => [source, answer.source] as const)
     )
   );
+  const shown = {
+    ...last,
+    drawing: { ...last.drawing, sources: Object.fromEntries(current) },
+  };
   return [
     `Page card: "${card.text}" with a web_app button "${card.label}" to ${card.url.href}`,
     ...names.map(([name, source]) => valueLine("Last", name, source)),
-    ...currentLines,
+    ...current.map(([name, source]) => valueLine("Current", name, source)),
+    ...(options.share
+      ? yield* shareLines({
+          ask,
+          shown,
+          documentsInChat: options.documentsInChat,
+          out: options.out,
+        })
+      : []),
     ...(yield* refusalLines(options, pageId)),
     ...(yield* chromeLines(options, pageId, loginData)),
     `Model calls that the open made: ${modelCallCount() - modelCallsBefore}`,
+    ...(yield* updateLines(ask, last)),
   ];
 }, Effect.provide(FetchHttpClient.layer));
 

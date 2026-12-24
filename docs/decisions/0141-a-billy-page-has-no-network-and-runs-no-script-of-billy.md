@@ -28,7 +28,7 @@ Issue [#1164](https://github.com/kacperborowieckb/billy/issues/1164), part 1 of 
 
 ## Known limits
 
-- The automatic tests prove the block in Chrome. The bench also ran on WebKit, the engine of the iOS web view, one time by hand in [#1167](https://github.com/kacperborowieckb/billy/issues/1167). A real iPhone needs its own proof in [#1173](https://github.com/kacperborowieckb/billy/issues/1173), and Browser Run in [#1170](https://github.com/kacperborowieckb/billy/issues/1170).
+- The automatic tests prove the block in Chrome. The bench also ran on WebKit, the engine of the iOS web view, one time by hand in [#1167](https://github.com/kacperborowieckb/billy/issues/1167). A real iPhone needs its own proof in [#1173](https://github.com/kacperborowieckb/billy/issues/1173). In the real Browser Run, the hostile page reached nothing as a PDF and as a picture, one time by hand in [#1170](https://github.com/kacperborowieckb/billy/issues/1170).
 - A picture must be in the values as `data:`, so a page with many large pictures is a large document.
 
 ## Revisit if

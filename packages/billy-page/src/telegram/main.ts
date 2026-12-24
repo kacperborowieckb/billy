@@ -1,13 +1,18 @@
 import { livePageEventName } from "../live-page.ts";
 import type { LivePageEvent } from "../live-page.ts";
-import type { PageDrawing, PageSource } from "../page-drawing.ts";
+import type { PageSource } from "../page-drawing.ts";
 import { livePageDocument } from "../render-page.ts";
 import {
   readCurrentSource,
   readLastValues,
   RequestRefusedError,
+  sharePage,
+  startUpdate,
 } from "./page-requests.ts";
+import type { LastValues, ShownSource } from "./page-requests.ts";
+import { showShareBar } from "./share-bar.ts";
 import { appearanceInTelegram, tellTelegram } from "./telegram-app.ts";
+import { updateBarOf } from "./update-bar.ts";
 
 const notReadProblem = "I could not read the current value.";
 
@@ -32,14 +37,19 @@ const openLinkOf = (event: Event) => {
   }
 };
 
-const showLivePage = async (drawing: PageDrawing) => {
+const showLivePage = async ({ drawing, update }: LastValues) => {
   const frame = document.createElement("iframe");
   frame.title = drawing.name;
   frame.srcdoc = livePageDocument(drawing, appearanceInTelegram());
   const { promise: loaded, resolve } = Promise.withResolvers<Event>();
   frame.addEventListener("load", resolve, { once: true });
   document.title = drawing.name;
-  document.querySelector("p")?.replaceWith(frame);
+  document
+    .querySelector("p")
+    ?.replaceWith(
+      frame,
+      ...(update === undefined ? [] : [updateBarOf(update, startUpdate)])
+    );
   await loaded;
   const page = frame.contentWindow;
   if (page === null) {
@@ -61,19 +71,30 @@ const currentOr = async (
   }
 };
 
+const shownSourceOf = ({ readAt, problem }: PageSource): ShownSource =>
+  problem === undefined ? { readAt } : { readAt, problem };
+
 const openPage = async () => {
-  const { version, drawing } = await readLastValues();
-  const shown = showLivePage(drawing);
-  await Promise.all(
+  const opened = await readLastValues();
+  const { version, drawing } = opened;
+  const livePage = showLivePage(opened);
+  const shown = await Promise.all(
     Object.entries(drawing.sources).map(async ([name, last]) => {
       const current = await currentOr(version, name, last);
-      const page = await shown;
+      const page = await livePage;
       page.billyPage.showSources({ [name]: current });
+      return [name, shownSourceOf(current)] as const;
     })
   );
+  await livePage;
+  showShareBar((form) => sharePage(version, form, Object.fromEntries(shown)));
 };
 
 const open = async () => {
+  const { theme } = appearanceInTelegram();
+  if (theme !== undefined) {
+    document.documentElement.dataset["theme"] = theme;
+  }
   tellTelegram("web_app_ready");
   tellTelegram("web_app_expand");
   try {

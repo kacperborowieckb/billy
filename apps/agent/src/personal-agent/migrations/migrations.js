@@ -154,6 +154,7 @@ import m0152 from "./20261224131147_spoken_target_labels/migration.sql";
 import m0153 from "./20261224142412_background_job_changes/migration.sql";
 import m0154 from "./20261224163818_billy_pages/migration.sql";
 import m0155 from "./20261224165510_page_of_a_card/migration.sql";
+import m0156 from "./20261224174417_page_research_and_update/migration.sql";
 
 export default {
   migrations: {
@@ -313,5 +314,6 @@ export default {
     "20261224142412_background_job_changes": m0153,
     "20261224163818_billy_pages": m0154,
     "20261224165510_page_of_a_card": m0155,
+    "20261224174417_page_research_and_update": m0156,
   },
 };

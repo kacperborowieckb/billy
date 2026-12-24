@@ -8,6 +8,7 @@ import {
   fakeGoalHelpReviewMessage,
   fakeOutcomeReviewMessage,
 } from "./fake-outcome-review.ts";
+import { fakePageLookMessage } from "./fake-page-look.ts";
 import { fakePlanningMessage } from "./fake-planned-job.ts";
 import { fakeQuietLookMessage } from "./fake-quiet-look.ts";
 import { fakeReminderCheckMessage } from "./fake-reminder-check.ts";
@@ -32,6 +33,7 @@ const silentWorkAnswers: Partial<
   "goal-choice": fakeGoalChoiceMessage,
   "goal-job": fakeGoalJobMessage,
   "reminder-check": fakeReminderCheckMessage,
+  "page-look": fakePageLookMessage,
 };
 
 export const silentWorkAnswerOf = (

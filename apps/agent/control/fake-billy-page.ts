@@ -1,14 +1,26 @@
 import { hostilePageOnItsRoute } from "@repo/billy-page/bench/hostile-page";
 
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
+import { requestSeenAsBroken } from "./fake-page-look.ts";
 import { routineIdOf, toolCall } from "./fake-routine.ts";
 
 const fakePagePrefix = "page: ";
 
+const fakeBrokenPagePrefix = "broken page: ";
+
+const fakeHopelessPagePrefix = "hopeless page: ";
+
+const recordPagePrefixes = [
+  fakePagePrefix,
+  fakeBrokenPagePrefix,
+  fakeHopelessPagePrefix,
+];
+
 const fakeHostilePageRequest = "hostile page";
 
 export const isFakeBillyPage = (request: string) =>
-  request === fakeHostilePageRequest || request.startsWith(fakePagePrefix);
+  request === fakeHostilePageRequest ||
+  recordPagePrefixes.some((prefix) => request.startsWith(prefix));
 
 const say = (content: string) => ({ role: "assistant", content });
 
@@ -16,9 +28,20 @@ const recordsLayout = `<h1>{{page.name}}</h1>
 <billy-number of="total.result.value" label="Total"></billy-number>
 <billy-chart of="days.result.groups" x="group" kind="bar" label="Each day"><billy-series of="value" label="Total"></billy-series></billy-chart>`;
 
-const recordsPageCall = (command: string, systemText: string) => {
-  const [routineName = "", field = "", layout = recordsLayout] =
-    command.split("|");
+const brokenLayout = `<div style="position: relative"><h1 style="position: absolute; inset: 0 auto auto 0">{{page.name}} and all of its days</h1>
+<billy-number of="total.result.value" label="Total of all days"></billy-number></div>
+<billy-chart of="days.result.groups" x="group" kind="bar" label="Each day"><billy-series of="value" label="Total"></billy-series></billy-chart>`;
+
+const recordsPageCall = (
+  command: string,
+  systemText: string,
+  isBroken = false
+) => {
+  const [
+    routineName = "",
+    field = "",
+    layout = isBroken ? brokenLayout : recordsLayout,
+  ] = command.split("|");
   const routineId = routineIdOf(systemText, routineName);
   if (routineId === undefined) {
     return say("I do not know this Routine.");
@@ -26,6 +49,7 @@ const recordsPageCall = (command: string, systemText: string) => {
   const query = { aggregate: "sum", field };
   return toolCall(billyPagesToolName, {
     op: "make",
+    request: `My records of ${routineName}${isBroken ? ` ${requestSeenAsBroken}` : ""}`,
     name: routineName,
     locale: "en-GB",
     layout,
@@ -53,6 +77,7 @@ const hostilePageCall = () => {
   const { name, locale, layout, sources } = hostilePageOnItsRoute();
   return toolCall(billyPagesToolName, {
     op: "make",
+    request: "The hostile page",
     name,
     locale,
     layout,
@@ -66,19 +91,35 @@ const hostilePageCall = () => {
   });
 };
 
+const callWithPrefix = (
+  request: string,
+  systemText: string,
+  isRepair: boolean
+) => {
+  if (request === fakeHostilePageRequest) {
+    return hostilePageCall();
+  }
+  const prefix =
+    recordPagePrefixes.find((known) => request.startsWith(known)) ??
+    fakePagePrefix;
+  const isBroken =
+    prefix === fakeHopelessPagePrefix ||
+    (prefix === fakeBrokenPagePrefix && !isRepair);
+  return recordsPageCall(request.slice(prefix.length), systemText, isBroken);
+};
+
 export const fakeBillyPageMessage = (
   request: string,
   toolResult: string | undefined,
   systemText: string
 ) => {
-  if (toolResult !== undefined) {
-    return say(
-      toolResult.includes('"stored"')
-        ? "The page shows your records."
-        : `Sorry, no page: ${toolResult}`
-    );
+  const isRepair = toolResult?.includes("shows problems") === true;
+  if (toolResult === undefined || isRepair) {
+    return callWithPrefix(request, systemText, isRepair);
   }
-  return request === fakeHostilePageRequest
-    ? hostilePageCall()
-    : recordsPageCall(request.slice(fakePagePrefix.length), systemText);
+  return say(
+    toolResult.includes('"stored"')
+      ? "The page shows your records."
+      : `Sorry, no page: ${toolResult}`
+  );
 };

@@ -1,9 +1,8 @@
-import { and, desc, eq, sql } from "drizzle-orm";
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
+import { and, desc, eq } from "drizzle-orm";
+import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import { Files } from "../file/files.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
@@ -12,10 +11,14 @@ import {
   billyPageValues,
   billyPageVersions,
 } from "./billy-page-schema.ts";
-import { firstPageVersion, pagePictureMediaType } from "./billy-page-values.ts";
+import { firstPageVersion } from "./billy-page-values.ts";
+import { pageFilesOf } from "./page-files.ts";
 import { decodeFrozenSources, encodeFrozenSources } from "./page-source.ts";
 import type { FrozenSource } from "./page-source.ts";
-import type { ReadSource } from "./read-page-source.ts";
+import { writePageValue } from "./page-update.ts";
+import type { PageVersion } from "./page-update.ts";
+import { decodeTextList, pageValueOf } from "./page-value.ts";
+import type { PageValue } from "./page-value.ts";
 
 export interface PageContent {
   readonly name: string;
@@ -33,36 +36,13 @@ export interface StoredPage extends PageContent, RunTaint {
   readonly forgetCount: number;
 }
 
-export interface PageValue extends Omit<ReadSource, "_tag"> {
-  readonly source: string;
-}
-
 export interface NewPage extends PageContent, RunTaint {
   readonly sourceEventId: string;
+  readonly cardEventId: string;
   readonly values: readonly PageValue[];
 }
 
-export type PageVersion = Pick<StoredPage, "pageId" | "version">;
-
-export interface PageCardPicture extends PageVersion {
-  readonly sourceEventId: string;
-  readonly name: string;
-  readonly bytes: Uint8Array;
-  readonly trustLevel: TrustLevel;
-  readonly recordIds: readonly string[];
-}
-
-const DataJson = Schema.fromJsonString(Schema.Json);
-
-const RecordIdsJson = Schema.fromJsonString(Schema.Array(Schema.String));
-
-const encodeData = Schema.encodeSync(DataJson);
-
-const decodeData = Schema.decodeUnknownSync(DataJson);
-
-const encodeRecordIds = Schema.encodeSync(RecordIdsJson);
-
-const decodeRecordIds = Schema.decodeUnknownSync(RecordIdsJson);
+export type ReadPageVersion = PageVersion & Pick<StoredPage, "forgetCount">;
 
 const pageOf = ({
   page,
@@ -83,20 +63,6 @@ const pageOf = ({
   changedAt: made.createdAt,
   lastOpenedAt: page.lastOpenedAt ?? undefined,
   forgetCount: page.forgetCount,
-});
-
-const valueColumnsOf = ({
-  data,
-  readAt,
-  trustLevel,
-  readUntrustedFileText,
-  recordIds,
-}: PageValue) => ({
-  data: encodeData(data),
-  readAt,
-  trustLevel,
-  readUntrustedFileText,
-  recordIds: encodeRecordIds(recordIds),
 });
 
 const makeBillyPages = (ownerId: OwnerId) =>
@@ -129,27 +95,6 @@ const makeBillyPages = (ownerId: OwnerId) =>
       .orderBy(desc(billyPageVersions.createdAt), desc(billyPages.pageId))
       .pipe(Effect.map((rows) => rows.map(pageOf)));
 
-    const writeValue = (page: PageVersion, value: PageValue) => {
-      const columns = valueColumnsOf(value);
-      return database
-        .insert(billyPageValues)
-        .values({
-          pageId: page.pageId,
-          version: page.version,
-          source: value.source,
-          ...columns,
-        })
-        .onConflictDoUpdate({
-          target: [
-            billyPageValues.pageId,
-            billyPageValues.version,
-            billyPageValues.source,
-          ],
-          set: columns,
-          setWhere: sql`${billyPageValues.readAt} <= excluded.read_at`,
-        });
-    };
-
     const store = ({
       name,
       locale,
@@ -158,6 +103,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       trustLevel,
       readUntrustedFileText,
       sourceEventId,
+      cardEventId,
       values,
     }: NewPage) =>
       database.transaction(() =>
@@ -171,7 +117,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
             ...page,
             ownerId,
             createdAt,
-            cardEventId: sourceEventId,
+            cardEventId,
           });
           yield* database.insert(billyPageVersions).values({
             ...page,
@@ -184,11 +130,22 @@ const makeBillyPages = (ownerId: OwnerId) =>
             sourceEventId,
             createdAt,
           });
-          yield* Effect.forEach(values, (value) => writeValue(page, value), {
-            discard: true,
-          });
-          return page;
+          yield* Effect.forEach(
+            values,
+            (value) => writePageValue(database, page, value),
+            { discard: true }
+          );
+          return { ...page, forgetCount: 0 } satisfies ReadPageVersion;
         })
+      );
+
+    const isUnchanged = ({ pageId, version, forgetCount }: ReadPageVersion) =>
+      byId(pageId).pipe(
+        Effect.map(
+          Option.exists(
+            (now) => now.version === version && now.forgetCount === forgetCount
+          )
+        )
       );
 
     const lastValuesOf = ({ pageId, version }: PageVersion) =>
@@ -201,39 +158,23 @@ const makeBillyPages = (ownerId: OwnerId) =>
             eq(billyPageValues.version, version)
           )
         )
-        .pipe(
-          Effect.map((rows) =>
-            rows.map(
-              ({
-                source,
-                data,
-                readAt,
-                trustLevel,
-                readUntrustedFileText,
-                recordIds,
-              }): PageValue => ({
-                source,
-                data: decodeData(data),
-                readAt,
-                trustLevel,
-                readUntrustedFileText,
-                recordIds: decodeRecordIds(recordIds),
-              })
-            )
-          )
-        );
+        .pipe(Effect.map((rows) => rows.map(pageValueOf)));
+
+    const ownAccountsInValues = database
+      .selectDistinct({ ownAccounts: billyPageValues.ownAccounts })
+      .from(billyPageValues)
+      .pipe(
+        Effect.map((rows) =>
+          rows.flatMap(({ ownAccounts }) => decodeTextList(ownAccounts))
+        )
+      );
 
     const keepValue = (read: StoredPage, value: PageValue) =>
       database.transaction(() =>
         Effect.gen(function* keepValueEffect() {
-          const now = yield* byId(read.pageId);
-          const isSamePage = Option.exists(
-            now,
-            ({ version, forgetCount }) =>
-              version === read.version && forgetCount === read.forgetCount
-          );
+          const isSamePage = yield* isUnchanged(read);
           if (isSamePage) {
-            yield* writeValue(read, value);
+            yield* writePageValue(database, read, value);
           }
           return isSamePage;
         })
@@ -246,30 +187,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
         .where(eq(billyPages.pageId, pageId));
     });
 
-    const keepCardPicture = Effect.fnUntraced(function* keepCardPicture({
-      pageId,
-      version,
-      recordIds,
-      ...picture
-    }: PageCardPicture) {
-      const kept = yield* files.keepPagePicture({
-        ...picture,
-        mediaType: pagePictureMediaType,
-      });
-      if (Option.isSome(kept)) {
-        yield* database
-          .insert(billyPageFiles)
-          .values({
-            fileId: kept.value.fileId,
-            pageId,
-            version,
-            purpose: "card",
-            recordIds: encodeRecordIds(recordIds),
-            createdAt: kept.value.createdAt,
-          })
-          .onConflictDoNothing();
-      }
-    });
+    const pageFiles = pageFilesOf({ database, files, isUnchanged });
 
     const cardPictureOf = Effect.fnUntraced(function* cardPictureOf({
       pageId,
@@ -299,6 +217,14 @@ const makeBillyPages = (ownerId: OwnerId) =>
         .where(eq(billyPages.pageId, pageId))
         .pipe(Effect.asVoid);
 
+    const cardRequestsOf = (eventId: string) =>
+      database
+        .select({ pageId: billyPages.pageId })
+        .from(billyPages)
+        .where(eq(billyPages.cardEventId, eventId))
+        .orderBy(billyPages.createdAt, billyPages.pageId)
+        .pipe(Effect.map((rows) => rows.map(({ pageId }) => pageId)));
+
     const takeCardRequests = (eventId: string) =>
       database.transaction(() =>
         Effect.gen(function* takeCardRequestsEffect() {
@@ -318,11 +244,13 @@ const makeBillyPages = (ownerId: OwnerId) =>
       list,
       store,
       lastValuesOf,
+      ownAccountsInValues,
       keepValue,
       markOpened,
-      keepCardPicture,
+      ...pageFiles,
       cardPictureOf,
       requestCard,
+      cardRequestsOf,
       takeCardRequests,
     };
   });

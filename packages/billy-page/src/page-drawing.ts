@@ -28,6 +28,13 @@ export interface PageAppearance {
   readonly textScale?: number;
 }
 
+export type PageTableCell = number | string;
+
+export interface PageTable {
+  readonly name: string;
+  readonly rows: readonly (readonly PageTableCell[])[];
+}
+
 export type PageProblemKind =
   | "unknown_value"
   | "wrong_type"

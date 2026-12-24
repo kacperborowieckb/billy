@@ -14,6 +14,7 @@ import {
   isFakeGoalHelpReviewRequest,
   isFakeOutcomeReviewRequest,
 } from "./fake-outcome-review.ts";
+import { isFakePageLookRequest } from "./fake-page-look.ts";
 import { isFakePlanningRequest } from "./fake-planned-job.ts";
 import { isFakeQuietLookRequest } from "./fake-quiet-look.ts";
 import { isFakeReminderCheckRequest } from "./fake-reminder-check.ts";
@@ -26,6 +27,9 @@ export const purposeOf = ({
   model,
   messages,
 }: Completion): FakeModelPurpose => {
+  if (isFakePageLookRequest(messages)) {
+    return "page-look";
+  }
   if (isFakeExtractionRequest(messages)) {
     return "extraction";
   }

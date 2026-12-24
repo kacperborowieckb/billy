@@ -45,14 +45,16 @@ export const jobSteeringStore = (database: EffectSQLiteDoDatabase) => {
 
   const ofJob = (jobId: string) =>
     database
-      .select({ text: backgroundJobSteering.text })
+      .select({
+        eventId: backgroundJobSteering.eventId,
+        text: backgroundJobSteering.text,
+      })
       .from(backgroundJobSteering)
       .where(eq(backgroundJobSteering.jobId, jobId))
       .orderBy(
         asc(backgroundJobSteering.receivedAt),
         asc(backgroundJobSteering.eventId)
-      )
-      .pipe(Effect.map((rows) => rows.map(({ text }) => text)));
+      );
 
   const deleteOfJob = (jobId: string) =>
     database

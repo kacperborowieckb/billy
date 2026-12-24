@@ -21,6 +21,10 @@ import type { JobStartParts } from "./job-start.ts";
 export type JobSubject =
   | { readonly origin: "owner_message"; readonly burst: Burst }
   | {
+      readonly origin: "owner_message";
+      readonly page: { readonly pageId: string; readonly goal: string };
+    }
+  | {
       readonly origin: "schedule";
       readonly schedule: Pick<
         Schedule,
@@ -60,7 +64,9 @@ export class JobRefused extends Data.TaggedError("JobRefused")<{
 const approvedGoalOf = (subject: JobSubject): Option.Option<string> => {
   switch (subject.origin) {
     case "owner_message": {
-      return ownWordsOf(subject.burst);
+      return "page" in subject
+        ? Option.some(subject.page.goal)
+        : ownWordsOf(subject.burst);
     }
     case "schedule": {
       const { action, promptOrigin } = subject.schedule;
@@ -105,6 +111,7 @@ const placeOf = (subject: JobSubject, behavior: BehaviorConfig) => {
   if (subject.origin === "owner_message") {
     return {
       origin: subject.origin,
+      ...("page" in subject ? { subjectId: subject.page.pageId } : {}),
       maxRunningJobs: behavior.maxRunningBackgroundJobs,
     };
   }

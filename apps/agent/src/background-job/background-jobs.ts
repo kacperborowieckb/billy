@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Semaphore } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { applyPageUpdate } from "../billy-page/page-update.ts";
+import type { PageUpdate } from "../billy-page/page-update.ts";
 import { Files } from "../file/files.ts";
 import { deletePartsOf, jobPartsOf } from "../job-part/job-parts.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
@@ -181,6 +183,19 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         })
       );
 
+    const stagePageUpdate = (jobId: string, pageUpdate: PageUpdate) =>
+      database
+        .update(backgroundJobs)
+        .set({ pageUpdate })
+        .where(
+          and(
+            eq(backgroundJobs.jobId, jobId),
+            eq(backgroundJobs.status, "running")
+          )
+        )
+        .returning({ jobId: backgroundJobs.jobId })
+        .pipe(Effect.map((rows) => rows.length > 0));
+
     const recordContinued = (
       jobId: string,
       stepNumber: number,
@@ -276,6 +291,10 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             });
           }
           if (Option.isSome(job)) {
+            const { pageUpdate, recordIds } = job.value;
+            if (pageUpdate !== null) {
+              yield* applyPageUpdate(database, pageUpdate, recordIds);
+            }
             yield* endRunOfJob(job.value, ending, text);
           }
           return true;
@@ -344,6 +363,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       giveFreePlaces: places.giveFree,
       running: runningJobs.running,
       lastEndedSince: runningJobs.lastEndedSince,
+      lastOfSubject: runningJobs.lastOfSubject,
       startedBy: runningJobs.startedBy,
       markStopped,
       wakeInstance: workflows.wake,
@@ -354,6 +374,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       queuePictures: pictureQueueOf(database, pictures, insertMessage),
       inSendingTurn: sendingTurn.withPermits(1),
       raiseTrust,
+      stagePageUpdate,
       recordContinued,
       recordFinished,
       recordFailed,

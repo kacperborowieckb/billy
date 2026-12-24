@@ -4,9 +4,12 @@ import { Effect } from "effect";
 
 import type { ScannedRow } from "../forget/reference-scan.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { PageFilePurpose } from "./billy-page-values.ts";
 
 export interface ForgottenByPages {
   readonly recordIds: readonly string[];
+  readonly jobIds: readonly string[];
+  readonly requestEventIds: readonly string[];
   readonly turnEventIds: readonly string[];
 }
 
@@ -16,6 +19,7 @@ export interface PageReach {
   readonly rewrittenPageIds: readonly string[];
   readonly earlierVersionTurnIds: readonly string[];
   readonly fileIds: readonly string[];
+  readonly copyFileIds: readonly string[];
   readonly rows: readonly ScannedRow[];
 }
 
@@ -25,6 +29,7 @@ export const noPageReached: PageReach = {
   rewrittenPageIds: [],
   earlierVersionTurnIds: [],
   fileIds: [],
+  copyFileIds: [],
   rows: [],
 };
 
@@ -37,21 +42,41 @@ const namesOne = (columns: readonly string[], ids: readonly string[]) =>
     sql` OR `
   )})`;
 
-const goneVersions = ({ recordIds, turnEventIds }: ForgottenByPages) =>
+const madeByOne = (jobIds: readonly string[]) =>
+  sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(jobIds)}) AS job WHERE substr(v.source_event_id, 1, length(job.value) + 1) = job.value || ':')`;
+
+const asksInOne = (eventIds: readonly string[]) =>
+  sql`EXISTS (SELECT 1 FROM json_each(v.sources) AS source, json_each(source.value, '$.request.messageEventIds') AS asked WHERE asked.value IN ${setOf(eventIds)})`;
+
+const goneVersions = ({
+  recordIds,
+  jobIds,
+  requestEventIds,
+  turnEventIds,
+}: ForgottenByPages) =>
   sql`SELECT v.rowid AS row_id, v.page_id, v.version FROM billy_page_versions v
-    WHERE v.source_event_id IN ${setOf(turnEventIds)} OR ${namesOne(["name", "layout", "sources"], recordIds)}`;
+    WHERE v.source_event_id IN ${setOf(turnEventIds)} OR ${namesOne(["name", "layout", "sources"], recordIds)}
+      OR ${madeByOne(jobIds)} OR ${asksInOne(requestEventIds)}`;
 
 const ofGoneVersionOrRecord = (forgotten: ForgottenByPages) =>
   sql`(held.page_id, held.version) IN (SELECT page_id, version FROM (${goneVersions(forgotten)}))
-    OR EXISTS (SELECT 1 FROM json_each(held.record_ids) AS record WHERE record.value IN ${setOf(forgotten.recordIds)})`;
+    OR EXISTS (SELECT 1 FROM json_each(held.record_ids) AS record WHERE record.value IN ${setOf([...forgotten.recordIds, ...forgotten.jobIds, ...forgotten.requestEventIds])})`;
 
 interface PageRow {
   readonly rowId: number;
   readonly pageId: string;
 }
 
+interface PageFileRow extends PageRow {
+  readonly fileId: string;
+  readonly purpose: PageFilePurpose;
+}
+
 const uniqueSorted = (ids: readonly string[]) =>
   [...new Set(ids)].toSorted((first, second) => first.localeCompare(second));
+
+const fileIdsOf = (files: readonly PageFileRow[]) =>
+  uniqueSorted(files.map(({ fileId }) => fileId));
 
 const rowsIn = (store: string, rows: readonly PageRow[]) =>
   rows.map(({ rowId }): ScannedRow => ({
@@ -71,8 +96,8 @@ export const pagesReachedBy = Effect.fnUntraced(function* pagesReachedBy(
   const values = yield* rowsOf(
     sql`SELECT held.rowid AS rowId, held.page_id AS pageId FROM billy_page_values held WHERE ${ofGoneVersionOrRecord(forgotten)} ORDER BY held.rowid`
   );
-  const files = yield* database.all<PageRow & { readonly fileId: string }>(
-    sql`SELECT held.rowid AS rowId, held.page_id AS pageId, held.file_id AS fileId FROM billy_page_files held WHERE ${ofGoneVersionOrRecord(forgotten)} ORDER BY held.rowid`
+  const files = yield* database.all<PageFileRow>(
+    sql`SELECT held.rowid AS rowId, held.page_id AS pageId, held.file_id AS fileId, held.purpose FROM billy_page_files held WHERE ${ofGoneVersionOrRecord(forgotten)} ORDER BY held.rowid`
   );
   const pages = yield* rowsOf(
     sql`SELECT p.rowid AS rowId, p.page_id AS pageId FROM billy_pages p
@@ -93,7 +118,8 @@ export const pagesReachedBy = Effect.fnUntraced(function* pagesReachedBy(
     earlierVersionTurnIds: uniqueSorted(
       earlierVersions.map(({ eventId }) => eventId)
     ),
-    fileIds: uniqueSorted(files.map(({ fileId }) => fileId)),
+    fileIds: fileIdsOf(files),
+    copyFileIds: fileIdsOf(files.filter(({ purpose }) => purpose === "copy")),
     rows: [
       ...rowsIn("billy_pages", pages),
       ...rowsIn("billy_page_versions", versions),

@@ -59,10 +59,12 @@ export interface JobPicture {
   readonly bytes: Uint8Array;
 }
 
-export interface PagePictureFile {
+export interface PageFile {
   readonly sourceEventId: string;
   readonly name: string;
+  readonly kind: FileKind;
   readonly mediaType: string;
+  readonly text: string;
   readonly bytes: Uint8Array;
   readonly trustLevel: TrustLevel;
 }
@@ -98,14 +100,14 @@ type MadeFile = Pick<
   | "extract"
 >;
 
-const isNoPageCard = sql`${files.fileId} NOT IN (SELECT ${billyPageFiles.fileId} FROM ${billyPageFiles} WHERE ${eq(billyPageFiles.purpose, "card")})`;
+const isForOwner = sql`(${files.origin} <> 'billy_page' OR ${files.fileId} IN (SELECT ${billyPageFiles.fileId} FROM ${billyPageFiles} WHERE ${eq(billyPageFiles.purpose, "copy")}))`;
 
 const filtersOf = ({ kind, from, before }: FindFilesRequest) =>
   and(
     kind === undefined ? undefined : eq(files.kind, kind),
     from === undefined ? undefined : gte(files.createdAt, from),
     before === undefined ? undefined : lt(files.createdAt, before),
-    isNoPageCard
+    isForOwner
   );
 
 const makeFiles = (ownerId: OwnerId) =>
@@ -161,21 +163,23 @@ const makeFiles = (ownerId: OwnerId) =>
       return row;
     });
 
+    const insertMade = Effect.fnUntraced(function* insertMade(file: MadeFile) {
+      return database.insert(files).values({
+        ...file,
+        fileId: crypto.randomUUID(),
+        ownerId,
+        channel: null,
+        version: firstFileVersion,
+        extractState: "done",
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+      });
+    });
+
     const madeFileRow = Effect.fnUntraced(function* madeFileRow(
       file: MadeFile
     ) {
-      yield* database
-        .insert(files)
-        .values({
-          ...file,
-          fileId: crypto.randomUUID(),
-          ownerId,
-          channel: null,
-          version: firstFileVersion,
-          extractState: "done",
-          createdAt: DateTime.formatIso(yield* DateTime.now),
-        })
-        .onConflictDoNothing({ target: files.sourceEventId });
+      const insert = yield* insertMade(file);
+      yield* insert.onConflictDoNothing({ target: files.sourceEventId });
       const row = yield* rowOfSource(file.sourceEventId);
       return (
         row ?? (yield* Effect.die("The made File is neither written nor found"))
@@ -219,13 +223,26 @@ const makeFiles = (ownerId: OwnerId) =>
         extract: caption,
       });
 
-    const keepPagePicture = ({ bytes, ...file }: PagePictureFile) =>
-      keepPicture(bytes, {
+    const insertPageFile = Effect.fnUntraced(function* insertPageFile({
+      bytes,
+      text,
+      ...file
+    }: PageFile) {
+      const insert = yield* insertMade({
         ...file,
         origin: "billy_page",
         jobId: null,
-        extract: file.name,
+        byteSize: bytes.byteLength,
+        extract: text,
       });
+      const [row] = yield* insert.returning();
+      return row ?? (yield* Effect.die("The File of a page is not written"));
+    });
+
+    const writeBytes = (
+      { fileId, version, mediaType }: StoredFile,
+      bytes: Uint8Array
+    ) => objects.put({ fileId, version, mediaType, bytes });
 
     const deleteJobPicture = Effect.fnUntraced(function* deleteJobPicture(
       fileId: string
@@ -308,7 +325,7 @@ const makeFiles = (ownerId: OwnerId) =>
         .pipe(Effect.asVoid);
     };
 
-    const list = database.select().from(files).where(isNoPageCard);
+    const list = database.select().from(files).where(isForOwner);
 
     const byId = (fileId: string) =>
       database
@@ -361,7 +378,9 @@ const makeFiles = (ownerId: OwnerId) =>
       keep,
       keepJobText,
       keepJobPicture,
-      keepPagePicture,
+      insertPageFile,
+      writeBytes,
+      deleteBytes: objects.deleteEveryVersion,
       deleteJobPicture,
       deleteOfJob,
       ofSourceEvent,

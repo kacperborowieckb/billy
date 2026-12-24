@@ -1,4 +1,5 @@
 import type { SourceData } from "../../page-drawing.ts";
+import { isCopy } from "../copy-mode.ts";
 import type { DrawingContext } from "../drawing-context.ts";
 import {
   formatOfPart,
@@ -13,6 +14,7 @@ import {
 import { element } from "../element.ts";
 import type { ValueFormat } from "../format-value.ts";
 import { holdLinks } from "../page-links-on-tap.ts";
+import { noteNumber } from "../page-tables.ts";
 import type { TableCell, TableOrder, TableRow } from "./arrange-rows.ts";
 import { filterRows, sortRows } from "./arrange-rows.ts";
 import type { DrawPart, FillNodes } from "./draw-part.ts";
@@ -73,18 +75,21 @@ interface CellDrawing {
 
 const drawCell = (
   { context, fillNodes, columns }: CellDrawing,
-  row: TableRow,
-  index: number
-): readonly Node[] => {
+  cell: Element,
+  { row, index }: { readonly row: TableRow; readonly index: number }
+) => {
   const template = columns[index]?.template ?? [];
   if (template.length === 0) {
-    return [document.createTextNode(row.cells[index]?.text ?? "")];
+    cell.append(row.cells[index]?.text ?? "");
+    noteNumber(cell, row.cells[index]?.data);
+    return cell;
   }
   const holder = document.createDocumentFragment();
   holder.append(...template.map((node) => node.cloneNode(true)));
   fillNodes(withNames(context, { item: row.item }), holder);
   holdLinks(holder);
-  return [...holder.childNodes];
+  cell.append(holder);
+  return cell;
 };
 
 export const drawTable: DrawPart = (context, part, fillNodes) => {
@@ -104,8 +109,8 @@ export const drawTable: DrawPart = (context, part, fillNodes) => {
     undefined
   );
   const search = context.memory.remember(`search ${label}`, "");
-  const canSort = part.hasAttribute("sort");
-  const filterLabel = part.getAttribute("filter");
+  const canSort = !isCopy && part.hasAttribute("sort");
+  const filterLabel = isCopy ? null : part.getAttribute("filter");
   const numberClass = columns.map((_, index) =>
     isNumberColumn(rows, index) ? "number" : undefined
   );
@@ -136,13 +141,13 @@ export const drawTable: DrawPart = (context, part, fillNodes) => {
           "tr",
           {},
           columns.map((_, index) =>
-            element(
-              index === 0 ? "th" : "td",
-              {
+            drawCell(
+              { context, fillNodes, columns },
+              element(index === 0 ? "th" : "td", {
                 class: numberClass[index],
                 scope: index === 0 ? "row" : undefined,
-              },
-              drawCell({ context, fillNodes, columns }, row, index)
+              }),
+              { row, index }
             )
           )
         )

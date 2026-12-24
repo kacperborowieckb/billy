@@ -128,6 +128,7 @@ export const requestReply = ({
   pairPhonePage,
   openPage = false,
   openPageOut,
+  share = false,
   expireApprovals,
   reminderCheck,
   remoteBrowser = false,
@@ -158,7 +159,12 @@ export const requestReply = ({
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
     const { harness, url } = yield* startInspectableWorker({
-      ...workerMainOf({ messages, afterPress, expireApprovals, reminderCheck }),
+      ...workerMainOf({
+        messages,
+        afterPress,
+        expireApprovals,
+        reminderCheck,
+      }),
       ...(metricSink === undefined
         ? {}
         : { operatorMetricSinkUrl: metricSink.url }),
@@ -352,6 +358,8 @@ export const requestReply = ({
           sentMessages: fakes.sentTelegramMessages,
           modelCallCount: () => fakes.modelCalls().length,
           out: openPageOut,
+          share,
+          documentsInChat: fakes.documents,
         })),
         ...(yield* ownerReportLines({
           failures: false,

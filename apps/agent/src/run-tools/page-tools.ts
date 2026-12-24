@@ -5,16 +5,22 @@ import { billyPagesTool } from "../billy-page/billy-pages-tool.ts";
 import type { BillyPagesToolServices } from "../billy-page/billy-pages-tool.ts";
 import { pageSourceServicesOf } from "../billy-page/page-source-services.ts";
 import { mcpServicesOf, ownerTimeZoneOf, recordingOf } from "./run-services.ts";
+import { pageResearchOf } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
 const billyPagesServicesOf = (run: ToolRun): BillyPagesToolServices => {
   const { services } = run;
-  const { billyPages, behavior, files, scriptRuns } = services;
+  const { backgroundJobs, billyPages, behavior, files, scriptRuns } = services;
   return {
     ...recordingOf({ services }),
     pages: billyPages,
+    files,
+    stagePageUpdate: (jobId, update) =>
+      backgroundJobs.stagePageUpdate(jobId, update).pipe(Effect.orDie),
     mcp: mcpServicesOf(run),
     pictures: services.pagePictures,
+    lookAtPage: services.lookAtPage,
+    refusedLooks: services.refusedLooks,
     sources: pageSourceServicesOf({
       stores: services,
       ownerTimeZone: ownerTimeZoneOf(services),
@@ -41,6 +47,23 @@ export const pageTools: readonly ToolDeclaration[] = [
       changes: ["pages"],
       needsOwner: "in the chat",
     },
-    make: (run) => billyPagesTool(billyPagesServicesOf(run), run.eventId),
+    make: (run) =>
+      billyPagesTool(billyPagesServicesOf(run), {
+        eventId: run.eventId,
+        research: undefined,
+      }),
+  },
+  {
+    name: billyPagesToolName,
+    facts: {
+      reads: ["pages", "record queries"],
+      changes: ["pages"],
+      steps: "Background Job",
+    },
+    make: (run) =>
+      billyPagesTool(billyPagesServicesOf(run), {
+        eventId: run.eventId,
+        research: pageResearchOf(run),
+      }),
   },
 ];

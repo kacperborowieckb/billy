@@ -121,6 +121,7 @@ const job = {
     "connected services",
     "web pages",
     "watches",
+    "pages",
   ],
   changes: [
     "new Notes",
@@ -130,6 +131,7 @@ const job = {
     "new watches",
     "connected services",
     "job files",
+    "pages",
   ],
   hasMinutes: true,
   startsWork: false,
@@ -150,11 +152,21 @@ const ownJob = {
   hasWorkLog: true,
 } as const satisfies RunFacts;
 
-const goalDraft = {
+const withoutPages = <Area extends ReadArea | ChangeArea>(
+  areas: readonly Area[]
+) => areas.filter((area) => area !== "pages");
+
+const goalResearch = {
   ...ownJob,
-  reads: ["Notes", "files", "record queries", "connected services", "watches"],
+  reads: withoutPages<ReadArea>(ownJob.reads),
+  changes: withoutPages<ChangeArea>(ownJob.changes),
   forGoal: true,
   sendsPictures: false,
+} as const satisfies RunFacts;
+
+const goalDraft = {
+  ...goalResearch,
+  reads: ["Notes", "files", "record queries", "connected services", "watches"],
 } as const satisfies RunFacts;
 
 export const runFacts = {
@@ -206,7 +218,7 @@ export const runFacts = {
     sendsPictures: true,
     steps: "Part",
   },
-  goalResearch: { ...ownJob, forGoal: true, sendsPictures: false },
+  goalResearch,
   goalDraft,
   reminder: withNoTools("owner"),
   checkIn: withNoTools("billy"),

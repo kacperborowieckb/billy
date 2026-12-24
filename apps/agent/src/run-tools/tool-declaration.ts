@@ -6,6 +6,7 @@ import type {
   JobTurnScope,
   JobTurnServices,
 } from "../background-job/job-turn-scope.ts";
+import type { PageResearch } from "../billy-page/page-research.ts";
 import type { GoalJobFinish } from "../goal-work/finish-goal-job-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
 import type { PartBriefFacts } from "../part-brief/part-brief-check.ts";
@@ -42,6 +43,7 @@ export interface ToolRun {
   readonly jobStep?: JobStep;
   readonly cards?: CardServices;
   readonly jobWork?: JobWork;
+  readonly pageResearch?: PageResearch;
   readonly goalFinish?: GoalJobFinish | undefined;
   readonly workLogRun?: WorkLogRun | undefined;
 }
@@ -73,6 +75,9 @@ export const jobStepOf = ({ jobStep }: ToolRun) =>
 
 export const goalFinishOf = ({ goalFinish }: ToolRun) =>
   partOf(goalFinish, "the work for a goal");
+
+export const pageResearchOf = ({ pageResearch }: ToolRun) =>
+  partOf(pageResearch, "a page from the work of a job");
 
 export const justWrittenBurstOf = ({ burst }: ToolRun) =>
   Option.getOrThrowWith(

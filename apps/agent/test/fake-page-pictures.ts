@@ -1,12 +1,20 @@
-import type { PageProblem } from "@repo/billy-page/drawing";
+import type {
+  PageDrawing,
+  PageProblem,
+  PageTable,
+} from "@repo/billy-page/drawing";
 import { Effect, Layer } from "effect";
 
 import { PageNotDrawn } from "../src/billy-page/page-not-drawn.ts";
-import { PagePictures } from "../src/billy-page/page-pictures.ts";
+import { PagePictures, phoneScreen } from "../src/billy-page/page-pictures.ts";
+import type { PagePictureRequest } from "../src/billy-page/page-pictures.ts";
 
 const freshState = () => ({
   documents: [] as string[],
+  tops: [] as number[],
+  height: phoneScreen.height as number,
   problems: [] as readonly PageProblem[],
+  hasNoTable: false,
   fails: false,
 });
 
@@ -18,8 +26,17 @@ export const fakePagePictures = {
   get documents(): readonly string[] {
     return state.documents;
   },
+  get tops(): readonly number[] {
+    return state.tops;
+  },
+  beTall: (height: number) => {
+    state.height = height;
+  },
   findProblems: (problems: readonly PageProblem[]) => {
     state.problems = problems;
+  },
+  showNoTable: () => {
+    state.hasNoTable = true;
   },
   fail: () => {
     state.fails = true;
@@ -29,18 +46,58 @@ export const fakePagePictures = {
   },
 };
 
+const drawingIn = (document: string): PageDrawing =>
+  JSON.parse(
+    /id="page-drawing">(?<drawing>.*?)<\/script>/su.exec(document)?.groups?.[
+      "drawing"
+    ] ?? "null"
+  );
+
+const shownIn = (document: string) =>
+  JSON.stringify(drawingIn(document).sources);
+
+export const fakeFileStarts = { pdf: "%PDF-1.4", picture: "PNG" } as const;
+
+const fileShowing =
+  (start: string) =>
+  (document: string): { bytes: Uint8Array } => ({
+    bytes: new TextEncoder().encode(`${start} ${shownIn(document)}`),
+  });
+
+const tablesShowing = (document: string): { tables: readonly PageTable[] } => ({
+  tables: state.hasNoTable
+    ? []
+    : Object.values(drawingIn(document).sources).map(({ label, data }) => ({
+        name: label,
+        rows: [["Values"], [JSON.stringify(data)]],
+      })),
+});
+
+const drawnAs =
+  <Drawn extends object>(drawn: (document: string) => Drawn) =>
+  ({ document, top }: PagePictureRequest) =>
+    Effect.gen(function* drawnAsEffect() {
+      if (top === undefined) {
+        state.documents.push(document);
+      } else {
+        state.tops.push(top);
+      }
+      if (state.fails) {
+        return yield* new PageNotDrawn({
+          reason: "request_failed",
+          browserMillis: 0,
+        });
+      }
+      return { ...drawn(document), browserMillis: fakePictureMillis };
+    });
+
 export const fakePagePicturesLayer = Layer.succeed(PagePictures, {
-  draw: ({ document }) =>
-    Effect.suspend(() => {
-      state.documents.push(document);
-      return state.fails
-        ? Effect.fail(
-            new PageNotDrawn({ reason: "request_failed", browserMillis: 0 })
-          )
-        : Effect.succeed({
-            picture: Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
-            problems: state.problems,
-            browserMillis: fakePictureMillis,
-          });
-    }),
+  draw: drawnAs(() => ({
+    picture: Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
+    problems: state.problems,
+    height: state.height,
+  })),
+  print: drawnAs(fileShowing(fakeFileStarts.pdf)),
+  drawWholePage: drawnAs(fileShowing(fakeFileStarts.picture)),
+  readTables: drawnAs(tablesShowing),
 });

@@ -14,6 +14,7 @@ export type FakeModelPurpose =
   | "job-planning"
   | "goal-choice"
   | "goal-job"
+  | "page-look"
   | "judge";
 
 export interface FakeModelMessage {

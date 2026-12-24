@@ -8,6 +8,7 @@ export const fakeWeekPageName = "My week";
 
 const weekPage = {
   op: "make",
+  request: "My week, with my events and my Reminders",
   name: fakeWeekPageName,
   locale: "en-GB",
   layout: `<h1>{{week.from | day}}</h1>

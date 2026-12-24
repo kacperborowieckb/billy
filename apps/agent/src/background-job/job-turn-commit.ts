@@ -26,6 +26,7 @@ import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
 import {
   isTextItem,
   itemsOfFinishedJob,
+  pageItemsOf,
   writtenTextOf,
 } from "./job-message-items.ts";
 import type { JobMessage } from "./job-message-queue.ts";
@@ -39,6 +40,7 @@ import {
 } from "./job-turn-tools.ts";
 import type { FinishedJob } from "./job-turn-tools.ts";
 import type { NewWait } from "./job-waits.ts";
+import { pagesToSendOf } from "./pages-of-job.ts";
 import {
   noTimeZoneRefusal,
   WaitUntilInputOf,
@@ -216,6 +218,7 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
   hasCards: boolean
 ) {
   const { pictures } = yield* BackgroundJobs;
+  const pageItems = pageItemsOf(yield* pagesToSendOf(turn.job.jobId));
   const taken = yield* pictures.ofJob(turn.job.jobId);
   const expired = yield* expiredCallsOf(turn);
   const items = itemsOfFinishedJob(finished, taken, expired);
@@ -224,8 +227,8 @@ const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
     text: writtenTextOf(finished, taken, expired),
     items:
       hasCards && !items.some(isTextItem)
-        ? [...items, { text: resultCardsText }]
-        : items,
+        ? [...items, { text: resultCardsText }, ...pageItems]
+        : [...items, ...pageItems],
     ...(hasCards ? { approvalsEventId: turn.eventId } : {}),
   } satisfies JobMessage;
 });
