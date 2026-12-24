@@ -221,3 +221,6 @@ export const pendingApprovalIdOfCallId = (callId: string) => {
     ? id
     : callId;
 };
+
+export const isTappedCallId = (callId: string) =>
+  isPendingApprovalId(pendingApprovalIdOfCallId(callId));

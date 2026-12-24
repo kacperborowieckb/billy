@@ -18,6 +18,8 @@ import {
 } from "./fakes.ts";
 import type { ScriptedModelStep } from "./fakes.ts";
 import { execute } from "./forget-test-agent.ts";
+import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
+import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -184,6 +186,35 @@ describe("the list of changes", { timeout: 60_000 }, () => {
     const { changes } = await listedChanges(userId);
 
     expect(changes[0]?.about).toMatch(/^\[Untrusted Content:.*Pay Ana/su);
+  });
+
+  it("gives a change that ran after a tap one time", async () => {
+    const userId = 957_106;
+    const ownerId = await ownerInWarsaw(userId);
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    );
+    await says(userId, "disconnect the test server", [
+      disconnect,
+      { say: "It waits for your tap." },
+    ]);
+    const [approval] = await approvalsOf(ownerId);
+    scriptModel([{ say: "It is disconnected now." }]);
+    await pressApprove(userId, approval as ApprovalRow);
+    await vi.waitFor(
+      () =>
+        expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
+          "It is disconnected now."
+        ),
+      longWait
+    );
+
+    const { changes } = await listedChanges(userId);
+
+    expect(changes.map(({ change }) => change)).toEqual([
+      "1 disconnect of a service",
+    ]);
   });
 
   it("orders the changes of one Turn by the time of each change", async () => {

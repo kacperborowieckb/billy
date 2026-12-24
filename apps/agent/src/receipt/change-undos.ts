@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
+import { isTappedCallId } from "../approval/proposal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { journalEntries } from "../personal-agent/storage-schema.ts";
 import { turnProgress } from "../personal-agent/turn-progress-schema.ts";
@@ -86,6 +87,15 @@ const timeOfCall = Effect.fnUntraced(function* timeOfCall(
   return step?.recordedAt ?? DateTime.formatIso(yield* DateTime.now);
 });
 
+const isSameCall = (
+  table: typeof receiptUndos | typeof changesWithoutUndo,
+  eventId: string,
+  callId: string
+) =>
+  isTappedCallId(callId)
+    ? eq(table.toolCallId, callId)
+    : and(eq(table.eventId, eventId), eq(table.toolCallId, callId));
+
 const listCall = Effect.fnUntraced(function* listCall(
   database: Database,
   eventId: string,
@@ -94,28 +104,25 @@ const listCall = Effect.fnUntraced(function* listCall(
   const withUndo = yield* database
     .update(receiptUndos)
     .set({ listed: true, ownerLine })
-    .where(
-      and(
-        eq(receiptUndos.eventId, eventId),
-        eq(receiptUndos.toolCallId, callId)
-      )
-    )
+    .where(isSameCall(receiptUndos, eventId, callId))
     .returning({ sequence: receiptUndos.sequence });
   if (withUndo.length > 0) {
     return;
   }
-  yield* database
-    .insert(changesWithoutUndo)
-    .values({
-      eventId,
-      toolCallId: callId,
-      change,
-      recordedAt: yield* timeOfCall(database, eventId, callId),
-    })
-    .onConflictDoUpdate({
-      target: [changesWithoutUndo.eventId, changesWithoutUndo.toolCallId],
-      set: { change },
-    });
+  const listedBefore = yield* database
+    .update(changesWithoutUndo)
+    .set({ change })
+    .where(isSameCall(changesWithoutUndo, eventId, callId))
+    .returning({ sequence: changesWithoutUndo.sequence });
+  if (listedBefore.length > 0) {
+    return;
+  }
+  yield* database.insert(changesWithoutUndo).values({
+    eventId,
+    toolCallId: callId,
+    change,
+    recordedAt: yield* timeOfCall(database, eventId, callId),
+  });
 });
 
 export const listReceiptCalls = Effect.fnUntraced(function* listReceiptCalls(

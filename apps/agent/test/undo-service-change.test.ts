@@ -30,6 +30,7 @@ import {
   scriptModel,
   scriptReviewer,
 } from "./fakes.ts";
+import { rowsOf } from "./forget-test-agent.ts";
 import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
@@ -180,6 +181,13 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
         ),
       { timeout: 10_000 }
     );
+
+    expect(await rowsOf(ownerId, "SELECT listed FROM receipt_undos")).toEqual([
+      { listed: 1 },
+    ]);
+    expect(
+      await rowsOf(ownerId, "SELECT change FROM changes_without_undo")
+    ).toEqual([]);
 
     await askUndo(100_684);
 
