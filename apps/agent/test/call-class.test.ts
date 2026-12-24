@@ -138,6 +138,10 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
     row("Undoable", { op: "correct", entryId: "a", text: "b" }),
     row("Undoable", { op: "delete", entryIds: ["a"] }),
   ],
+  billy_pages: [
+    row("Read", { op: "make" }),
+    row("Read", { op: "send", pageId: "a" }),
+  ],
   read_work_log: [row("Read", {})],
   log_work: [row("Read", { entries: [{ kind: "done", text: "a" }] })],
 };

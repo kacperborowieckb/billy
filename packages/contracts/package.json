@@ -9,6 +9,7 @@
     "./upload": "./src/upload.ts",
     "./owner-proof": "./src/owner-proof.ts",
     "./approval": "./src/approval.ts",
+    "./billy-page": "./src/billy-page.ts",
     "./devices": "./src/devices.ts",
     "./routine-progress": "./src/routine-progress.ts",
     "./grants": "./src/grants.ts"

@@ -26,15 +26,22 @@ const SendMessageBodySchema = Schema.Struct({
 
 const sendPhotoPath = /^\/telegram\/bot[^/]+\/sendPhoto$/u;
 
+const decodeReplyMarkup = Schema.decodeUnknownSync(
+  Schema.fromJsonString(ReplyMarkupSchema)
+);
+
 const photoOf = async (request: IncomingMessage) => {
   const form = await formOf(request);
   const photo = form.get("photo");
   const caption = form.get("caption");
+  const markup = form.get("reply_markup");
   if (photo === null || typeof photo === "string" || photo.size === 0) {
     throw new Error("sendPhoto has no photo");
   }
   return {
     chatId: Number(form.get("chat_id")),
+    buttons:
+      markup === null ? [] : decodeReplyMarkup(markup).inline_keyboard.flat(),
     text: `[Photo] ${typeof caption === "string" ? caption : ""}`,
     replyToMessageId: undefined,
   };

@@ -16,6 +16,7 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
   - The text grows with the text size of the person, and the page has no sideways scroll at twice the size.
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
   - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.
+- `test/telegram-page.test.ts` opens the Telegram document: a current value takes the place of the last one, a source that does not answer keeps its last value and says so, the page follows the theme of Telegram, and the hostile page reaches nothing and opens only the link of the data.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 
 ## Look at it
@@ -26,5 +27,7 @@ The bench draws a page at phone size and lists its requests with one command. Lo
 pnpm --filter @repo/billy-page bench packages/billy-page/bench/pages/every-part --out .scratch/page --theme dark
 pnpm --filter @repo/billy-page bench hostile --surface live --out .scratch/hostile
 ```
+
+The bench also opens a page of a running local Worker when its address takes the place of the folder. `pnpm control request --open-page --open-page-out <folder>` does this ([agent guide](agent.md#billy-pages)).
 
 The look of a page has no automatic check. The bench uses Chrome, so it does not prove how iOS and Telegram show a page.

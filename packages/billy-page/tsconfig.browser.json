@@ -4,5 +4,5 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["src/body", "src/live"]
+  "include": ["src/body", "src/live", "src/telegram"]
 }

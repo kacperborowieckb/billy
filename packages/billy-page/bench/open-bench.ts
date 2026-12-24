@@ -7,18 +7,22 @@ import type {
   PageAppearance,
   PageDrawing,
   PageProblem,
+  PageSources,
 } from "../src/page-drawing.ts";
 import { livePageDocument, pageBodyDocument } from "../src/render-page.ts";
+import { telegramPageDocument } from "../src/telegram-page.ts";
 import type { Outside } from "./outside.ts";
 import { chromeServiceAddress, openOutside } from "./outside.ts";
+import { telegramLaunchFields } from "./telegram-login.ts";
 
-export const benchSurfaces = ["live", "copy"] as const;
+export const benchSurfaces = ["live", "copy", "telegram"] as const;
 
 export type BenchSurface = (typeof benchSurfaces)[number];
 
 export interface BenchOptions extends PageAppearance {
   readonly surface?: BenchSurface;
   readonly withoutNetworkBlock?: boolean;
+  readonly currentSources?: PageSources;
 }
 
 export interface StoppedAttempt {
@@ -48,6 +52,7 @@ export interface Bench {
     drawing: PageDrawing | ((outside: Outside) => PageDrawing),
     options?: BenchOptions
   ) => Promise<DrawnPage>;
+  readonly openTelegramPage: (address: string) => Promise<DrawnPage>;
   readonly close: () => Promise<void>;
 }
 
@@ -59,10 +64,68 @@ const tapTimeoutMillis = 250;
 
 const drawingTimeoutMillis = 10_000;
 
+const framePollMillis = 25;
+
 const isInsideThePage = (address: string) =>
   address.startsWith("about:") || address.startsWith("chrome-error:");
 
-const documentsOf = { copy: pageBodyDocument, live: livePageDocument };
+const framesAroundBody = {
+  copy: 0,
+  live: 1,
+  telegram: 2,
+} as const satisfies Record<BenchSurface, number>;
+
+const lastValuesPath = "/last-values";
+
+const currentSourcePath = "/source";
+
+const sourceAskedIn = (request: string): string => JSON.parse(request).source;
+
+const serveDrawing = (
+  outside: Outside,
+  drawing: PageDrawing,
+  { surface = "live", currentSources, ...appearance }: BenchOptions
+) => {
+  if (surface === "telegram") {
+    outside.servePage(
+      telegramPageDocument({ lastValuesPath, currentSourcePath }),
+      {
+        [lastValuesPath]: () => ({ version: 1, drawing }),
+        [currentSourcePath]: (request) => {
+          const source = (currentSources ?? drawing.sources)[
+            sourceAskedIn(request)
+          ];
+          return source === undefined ? undefined : { source };
+        },
+      }
+    );
+    return;
+  }
+  const documentOf = surface === "copy" ? pageBodyDocument : livePageDocument;
+  outside.servePage(documentOf(drawing, appearance));
+};
+
+const addressOf = (
+  { pageAddress }: Outside,
+  { surface, theme = "light" }: BenchOptions
+) =>
+  surface === "telegram"
+    ? `${pageAddress}#${telegramLaunchFields("", theme)}`
+    : pageAddress;
+
+const bodyFrameOf = async (page: Page, surface: BenchSurface) => {
+  const depth = framesAroundBody[surface];
+  const deadline = Date.now() + drawingTimeoutMillis;
+  while (Date.now() < deadline) {
+    const body = page.frames().at(depth);
+    if (body !== undefined) {
+      return body;
+    }
+    // oxlint-disable-next-line no-await-in-loop
+    await page.waitForTimeout(framePollMillis);
+  }
+  throw new Error("The page has no body frame");
+};
 
 const watchPage = async (page: Page) => {
   const stopped = new Map<string, StoppedAttempt>();
@@ -143,16 +206,26 @@ const problemsAtFullWidth = async (body: Frame) => {
   return body.evaluate(() => document.documentElement.dataset["problems"]);
 };
 
-const drawOn = async (
+interface PageToOpen {
+  readonly prepare: (outside: Outside) => string;
+  readonly ownHost?: string;
+}
+
+const openOn = async (
   browser: Browser,
-  makeDrawing: (outside: Outside) => PageDrawing,
-  { surface = "live", withoutNetworkBlock = false, ...appearance }: BenchOptions
+  { prepare, ownHost }: PageToOpen,
+  { surface = "live", withoutNetworkBlock = false }: BenchOptions
 ): Promise<DrawnPage> => {
   const outside = await openOutside();
   const context = await browser.newContext({
     bypassCSP: withoutNetworkBlock,
     hasTouch: true,
-    proxy: { bypass: "<-loopback>", server: outside.proxyAddress },
+    proxy: {
+      bypass: ["<-loopback>", ...(ownHost === undefined ? [] : [ownHost])].join(
+        ","
+      ),
+      server: outside.proxyAddress,
+    },
     viewport: phone,
     ...(surface === "copy" ? { deviceScaleFactor: 2, isMobile: true } : {}),
   });
@@ -163,13 +236,9 @@ const drawOn = async (
   try {
     const page = await context.newPage();
     const watched = await watchPage(page);
-    outside.servePage(documentsOf[surface](makeDrawing(outside), appearance));
-    await page.goto(outside.pageAddress);
+    await page.goto(prepare(outside));
     watched.startWatchingNavigations();
-    const body = page.frames().at(surface === "live" ? 1 : 0);
-    if (body === undefined) {
-      throw new Error("The page has no body frame");
-    }
+    const body = await bodyFrameOf(page, surface);
     const whenDrawn = problemsAtFullWidth(body);
     const problems: readonly PageProblem[] = JSON.parse(
       (await Promise.race([whenDrawn, outside.whenReached])) ?? "[]"
@@ -197,28 +266,45 @@ const drawOn = async (
   }
 };
 
+const drawingToOpen = (
+  drawing: Parameters<Bench["draw"]>[0],
+  options: BenchOptions
+): PageToOpen => ({
+  prepare: (outside) => {
+    serveDrawing(
+      outside,
+      typeof drawing === "function" ? drawing(outside) : drawing,
+      options
+    );
+    return addressOf(outside, options);
+  },
+});
+
 export const openBench = async (): Promise<Bench> => {
   const browser = await chromium.launch({
     args: [`--autofill-server-url=${chromeServiceAddress}`],
     channel: "chrome",
   });
   const open = new Set<DrawnPage>();
+  const opened = async (pageToOpen: PageToOpen, options: BenchOptions) => {
+    const drawn = await openOn(browser, pageToOpen, options);
+    open.add(drawn);
+    return {
+      ...drawn,
+      close: async () => {
+        open.delete(drawn);
+        await drawn.close();
+      },
+    };
+  };
   return {
-    draw: async (drawing, options = {}) => {
-      const drawn = await drawOn(
-        browser,
-        typeof drawing === "function" ? drawing : () => drawing,
-        options
-      );
-      open.add(drawn);
-      return {
-        ...drawn,
-        close: async () => {
-          open.delete(drawn);
-          await drawn.close();
-        },
-      };
-    },
+    draw: (drawing, options = {}) =>
+      opened(drawingToOpen(drawing, options), options),
+    openTelegramPage: (address) =>
+      opened(
+        { prepare: () => address, ownHost: new URL(address).host },
+        { surface: "telegram" }
+      ),
     close: async () => {
       await Promise.all([...open].map((drawn) => drawn.close()));
       await browser.close();

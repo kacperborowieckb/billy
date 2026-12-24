@@ -1,6 +1,7 @@
 import { Data, Effect, Layer, Option, Schema } from "effect";
 
 import { modelReviewerLayer } from "../auto-review/model-reviewer.ts";
+import { bindingPagePictures } from "../billy-page/binding-page-pictures.ts";
 import { BrowserEngineNameSchema } from "../browser/browser-engine-name.ts";
 import { ExcludedSitesSchema } from "../browser/excluded-sites.ts";
 import { liveBrowserEngine } from "../browser/live-browser-engine.ts";
@@ -104,6 +105,7 @@ export const liveTurnServices = (env: Env, ownerId: OwnerId) =>
           provider: config.WEB_SEARCH_PROVIDER,
         }),
         bindingPageReader(env.BROWSER),
+        bindingPagePictures(env.BROWSER),
         liveBrowserEngine(
           {
             engine: config.BROWSER_ENGINE,

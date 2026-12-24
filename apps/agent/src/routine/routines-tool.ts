@@ -1,16 +1,13 @@
-import { DateTime, Effect, Option, Result, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { metricGrammar, MetricSchema } from "./metric.ts";
 import { askedMissKinds, cannotComputeYet } from "./query-miss-kinds.ts";
-import {
-  localPeriodOf,
-  loggedPeriodOf,
-  PeriodSchema,
-} from "./routine-period.ts";
+import { PeriodSchema } from "./routine-period.ts";
 import { entryOutputOf, listedRoutineOf } from "./routine-presentation.ts";
 import { routineProgressOf } from "./routine-progress-now.ts";
+import { routineTodayOf } from "./routine-today.ts";
 import { routinesToolName } from "./routine-tool-names.ts";
 import type { RoutineToolServices } from "./routine-tool-services.ts";
 import { trackerOfRoutine } from "./routine-tracker.ts";
@@ -41,15 +38,8 @@ const RoutinesInput = Schema.Struct({
 
 type RoutinesCall = typeof RoutinesInput.Type;
 
-const todayOf = Effect.fnUntraced(function* todayOf({
-  ownerTimeZone,
-}: RoutineToolServices) {
-  const now = yield* DateTime.now;
-  return Option.match(yield* ownerTimeZone, {
-    onNone: () => localPeriodOf(now, DateTime.zoneMakeOffset(0)),
-    onSome: (timeZone) => loggedPeriodOf(now, timeZone),
-  });
-});
+const todayOf = ({ ownerTimeZone }: RoutineToolServices) =>
+  routineTodayOf(ownerTimeZone);
 
 const queryProblemMessage = (problems: readonly string[]) =>
   `The query does not fit the grammar, so it ran nothing: ${problems.join("; ")}. ${metricGrammar}`;

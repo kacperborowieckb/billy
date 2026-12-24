@@ -90,8 +90,11 @@ export interface RunScriptServices extends Omit<
 export const scriptNotRunMessage =
   "The Script could not run. Tell the Owner that you could not compute it now.";
 
-const scriptLimitsOf = (
-  limits: ScriptLimitsConfig,
+export const scriptLimitsOf = (
+  limits: Pick<
+    ScriptLimitsConfig,
+    "scriptCpuMillis" | "scriptReadCalls" | "scriptResultMaxBytes"
+  >,
   wallMillis: number
 ): ScriptLimits => ({
   cpuMs: limits.scriptCpuMillis,
@@ -105,9 +108,9 @@ const refusedOutput = (reason: string) => ({
   next: "Tell the Owner the reason, and give no number of your own.",
 });
 
-const sourceDaysOf = Effect.fnUntraced(function* sourceDaysOf({
+export const sourceDaysOf = Effect.fnUntraced(function* sourceDaysOf({
   ownerTimeZone,
-}: RunScriptServices) {
+}: Pick<RunScriptServices, "ownerTimeZone">) {
   const timeZone = Option.getOrElse(
     yield* ownerTimeZone,
     (): DateTime.TimeZone => DateTime.zoneMakeOffset(0)

@@ -4,13 +4,14 @@ export interface TelegramLogin {
   readonly signedAt: Date;
 }
 
-const encoder = new TextEncoder();
+const bytesOf = (text: string) =>
+  new Uint8Array(new TextEncoder().encode(text));
 
 const keyWord = "WebAppData";
 
 const oldLoginAgeMillis = 48 * 60 * 60 * 1000;
 
-const hmac = async (key: BufferSource, text: string) =>
+const hmac = async (key: Uint8Array<ArrayBuffer> | ArrayBuffer, text: string) =>
   crypto.subtle.sign(
     "HMAC",
     await crypto.subtle.importKey(
@@ -20,7 +21,7 @@ const hmac = async (key: BufferSource, text: string) =>
       false,
       ["sign"]
     ),
-    encoder.encode(text)
+    bytesOf(text)
   );
 
 const hexOf = (bytes: ArrayBuffer) =>
@@ -36,7 +37,7 @@ export const signTelegramFields = async (
     .toSorted()
     .map((name) => `${name}=${fields[name]}`)
     .join("\n");
-  const secret = await hmac(encoder.encode(keyWord), botToken);
+  const secret = await hmac(bytesOf(keyWord), botToken);
   const hash = hexOf(await hmac(secret, checkedText));
   return new URLSearchParams({ ...fields, hash }).toString();
 };
@@ -75,3 +76,14 @@ export const changedTelegramLogin = async (
 
 export const loginOfAnotherAccount = (login: TelegramLogin) =>
   validTelegramLogin({ ...login, telegramUserId: login.telegramUserId + 1 });
+
+const backgroundColors = { light: "#ffffff", dark: "#17212b" } as const;
+
+export const telegramLaunchFields = (
+  loginData: string,
+  theme: keyof typeof backgroundColors = "light"
+) =>
+  new URLSearchParams({
+    tgWebAppData: loginData,
+    tgWebAppThemeParams: JSON.stringify({ bg_color: backgroundColors[theme] }),
+  }).toString();

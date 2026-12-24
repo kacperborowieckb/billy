@@ -188,6 +188,7 @@ export const toolCostTasks = [
   "web_search",
   "page_read",
   "browser_task",
+  "page_picture",
 ] as const;
 
 export type ToolCostTask = (typeof toolCostTasks)[number];

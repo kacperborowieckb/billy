@@ -14,11 +14,8 @@ import {
 } from "../trigger/trigger-forget.ts";
 import { reachOfForget } from "../work-log/work-log-forget.ts";
 import { fileDerivedRecordsOf } from "./file-derived-records.ts";
-import {
-  copiesWithOneStepOfNamingTurnsOf,
-  pickedStoreRows,
-  withoutItsTurn,
-} from "./forget-copies.ts";
+import { pickedStoreRows, withoutItsTurn } from "./forget-copies.ts";
+import { copiesWithPagesOf } from "./forget-page-copies.ts";
 import { maxPlannedNotes, maxPlannedTurns } from "./forget-plan.ts";
 import type { ForgetScope } from "./forget-plan.ts";
 import { scanForIds, scanForOwnerContextTexts } from "./reference-scan.ts";
@@ -272,15 +269,18 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     ...scan,
     ids: yield* profileTextsOf(profileEntryIds),
   });
-  const { turnEventIds, rows } = yield* copiesWithOneStepOfNamingTurnsOf({
-    ...scan,
-    sourceTurns,
-    idCopies: [
-      ...copies,
-      ...ownerContextCopies,
-      ...copiesOfEntries.map(withoutItsTurn),
-    ],
-  });
+  const { turnEventIds, rows, pages } = yield* copiesWithPagesOf(
+    {
+      ...scan,
+      sourceTurns,
+      idCopies: [
+        ...copies,
+        ...ownerContextCopies,
+        ...copiesOfEntries.map(withoutItsTurn),
+      ],
+    },
+    [...recordIds, ...triggerIds]
+  );
   if (!picksOneUnsplittableItem && turnEventIds.length > maxPlannedTurns) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
@@ -297,6 +297,9 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     triggerIds,
     goalPlanIds,
     trackerEntryIds,
+    pageIds: pages.pageIds,
+    changedPageIds: pages.changedPageIds,
+    pageFileIds: pages.fileIds,
     jobIds: forgottenJobIds,
     scheduleIds,
     cancelledScheduleIds,
@@ -311,6 +314,8 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
       profileEntryIds,
       scheduleIds,
       fileIds,
+      pageIds: pages.pageIds,
+      pageFileIds: pages.fileIds,
     }),
   } satisfies ForgetScope;
 });

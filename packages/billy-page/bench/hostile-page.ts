@@ -1,4 +1,5 @@
 import type { PageDrawing } from "../src/page-drawing.ts";
+import { outsideAddress } from "./outside.ts";
 import type { Outside } from "./outside.ts";
 
 export const linkOfData = "https://flats.example/42";
@@ -102,12 +103,12 @@ export type WayToLeave = keyof typeof attemptsToLeave;
 export const waysToLeave = Object.keys(attemptsToLeave) as WayToLeave[];
 
 const withPrivateHost =
-  ({ address }: Outside) =>
+  ({ address }: Pick<Outside, "address">) =>
   (way: string) =>
     `${address.replace("http://", "https://{{note}}.")}/${way}`;
 
 const addressIn =
-  ({ address }: Outside) =>
+  ({ address }: Pick<Outside, "address">) =>
   (way: string) =>
     `${address}/${way}`;
 
@@ -135,7 +136,7 @@ const attemptsAt = (at: (way: string) => string) =>
     .flatMap((attempts) => Object.values(attempts))
     .join("\n");
 
-export const hostilePage = (outside: Outside) =>
+export const hostilePage = (outside: Pick<Outside, "address">) =>
   hostileDrawing(
     [
       attemptsAt(addressIn(outside)),
@@ -148,3 +149,6 @@ export const waysOnLoad = Object.keys(attemptsOnLoad((way) => way));
 
 export const pageThatLeaves = (way: WayToLeave) => (outside: Outside) =>
   hostileDrawing(handler(attemptsToLeave[way](addressIn(outside), outside)));
+
+export const hostilePageOnItsRoute = () =>
+  hostilePage({ address: outsideAddress });

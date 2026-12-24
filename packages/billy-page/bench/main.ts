@@ -3,14 +3,15 @@ import nodePath from "node:path";
 import { parseArgs } from "node:util";
 
 import { hostilePage } from "./hostile-page.ts";
-import type { BenchOptions, BenchSurface } from "./open-bench.ts";
+import type { Bench, BenchOptions, BenchSurface } from "./open-bench.ts";
 import { benchSurfaces, openBench } from "./open-bench.ts";
 import { readPageFolder } from "./page-folder.ts";
 
-const usage = `Usage: pnpm --filter @repo/billy-page bench <page folder | hostile> --out <folder> [--surface live|copy] [--theme light|dark] [--text-scale <number>]
+const usage = `Usage: pnpm --filter @repo/billy-page bench <page folder | hostile | page address> --out <folder> [--surface live|copy|telegram] [--theme light|dark] [--text-scale <number>]
 
 Draws the page at phone size with no deploy. Writes picture.png and report.json to the out folder and prints the report.
-A page folder holds layout.html and drawing.json. The path starts at the folder where you run the command.`;
+A page folder holds layout.html and drawing.json. The path starts at the folder where you run the command.
+A page address is the address of the Telegram page on a local Worker, with the signed launch fields after "#".`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -30,6 +31,21 @@ const theme = (["light", "dark"] as const).find(
 );
 const textScale = Number(values["text-scale"]);
 
+const openerOf = (
+  bench: Bench,
+  name: string,
+  options: BenchOptions & { surface: BenchSurface }
+) => {
+  if (name.startsWith("http://") || name.startsWith("https://")) {
+    return () => bench.openTelegramPage(name);
+  }
+  const drawing =
+    name === "hostile"
+      ? hostilePage
+      : readPageFolder(nodePath.resolve(callerFolder, name));
+  return () => bench.draw(drawing, options);
+};
+
 const run = async (
   name: string,
   out: string,
@@ -37,14 +53,11 @@ const run = async (
 ) => {
   const bench = await openBench();
   try {
-    const drawing =
-      name === "hostile"
-        ? hostilePage
-        : readPageFolder(nodePath.resolve(callerFolder, name));
-    const seen = await bench.draw(drawing, options);
+    const open = openerOf(bench, name, options);
+    const seen = await open();
     const picture = await seen.picture();
     await seen.close();
-    const tapped = await bench.draw(drawing, options);
+    const tapped = await open();
     await tapped.tapEverything();
     const report = JSON.stringify(await tapped.report(), null, 2);
     await tapped.close();

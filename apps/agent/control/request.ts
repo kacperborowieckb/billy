@@ -33,13 +33,14 @@ import { isLongChatMessage, withLongChatAt } from "./long-chat.ts";
 import { messageGroups } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
 import type { ModelRequest } from "./model-request.ts";
+import { openPageLinesWhen } from "./open-page.ts";
 import {
   startOperatorMetricSink,
   renderDataPoints,
 } from "./operator-metric-points.ts";
 import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
 import { ownerReportLines } from "./owner-report-lines.ts";
-import { pairPhoneLinesWhen, pairPhoneVars } from "./pair-phone.ts";
+import { edgePublicUrlVarsWhen, pairPhoneLinesWhen } from "./pair-phone.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
 import type { RequestOptions } from "./request-options.ts";
 import { sendMessages } from "./send-messages.ts";
@@ -125,6 +126,8 @@ export const requestReply = ({
   afterPress = [],
   pairPhone = false,
   pairPhonePage,
+  openPage = false,
+  openPageOut,
   expireApprovals,
   reminderCheck,
   remoteBrowser = false,
@@ -163,7 +166,7 @@ export const requestReply = ({
         TELEGRAM_API_URL: fakes.telegramApiUrl,
         AI_GATEWAY_URL: fakes.aiGatewayUrl,
         ...(fakeMcp === undefined ? {} : { MCP_TEST_SERVER_URL: fakeMcp.url }),
-        ...pairPhoneVars(pairPhone),
+        ...edgePublicUrlVarsWhen(pairPhone || openPage),
       },
       secrets,
       transcriptionUrl: fakes.transcriptionUrl,
@@ -341,6 +344,14 @@ export const requestReply = ({
           telegramUserId: sampleTelegramUserId,
           sentMessages: fakes.sentTelegramMessages,
           pagePath: pairPhonePage,
+        })),
+        ...(yield* openPageLinesWhen(openPage, {
+          workerUrl: url,
+          botToken: secrets.TELEGRAM_BOT_TOKEN,
+          telegramUserId: sampleTelegramUserId,
+          sentMessages: fakes.sentTelegramMessages,
+          modelCallCount: () => fakes.modelCalls().length,
+          out: openPageOut,
         })),
         ...(yield* ownerReportLines({
           failures: false,
