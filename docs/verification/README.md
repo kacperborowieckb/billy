@@ -12,7 +12,7 @@ The guide states what behavior is checked, required local fixtures, and the comm
 
 ## First runnable application
 
-The agent that adds the first runnable application also adds a project control CLI and, when needed, a focused control skill. Implement commands that have real targets: `doctor` for configuration, `dev` for the local runtime, `request --contains` or `execute` for behavior, and `health --sha` when a deployed version exists. Add `login` and `browse --record` when authentication or UI behavior requires them. Never claim a command is implemented before it exercises that behavior.
+The agent that adds the first runnable application also adds a project control CLI and, when needed, a focused control skill. Implement commands that have real targets: `doctor` for configuration, `dev` for the local runtime, `request --contains` or `execute` for behavior, and `running-version` when a deployed version exists. Add `login` and `browse --record` when authentication or UI behavior requires them. Never claim a command is implemented before it exercises that behavior.
 
 Use isolated local data and mocked external services by default. Local verification must not send messages, spend money, or change production data. Document any optional live check, required secret names, and approval requirements separately.
 
