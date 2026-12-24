@@ -2,7 +2,6 @@ import { Console, Effect } from "effect";
 
 import { fakeKeepPrefix } from "../fake-keep.ts";
 import { fakeScheduledTaskPrefix } from "../fake-schedule.ts";
-import { fakeZonePrefix } from "../fake-time-zone.ts";
 import {
   fakeCalendarAllowMessage,
   fakeCalendarCreatePrefix,
@@ -15,6 +14,7 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { expectReviews } from "./flow-reviews.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
+import { setTimeZone } from "./flow-time-zone.ts";
 
 const grantedEventTitle = "Yoga";
 
@@ -68,8 +68,7 @@ const coveredScheduledTask = Effect.fnUntraced(function* coveredScheduledTask(
 export const calendarGrantCoversTheNextEvent = Effect.fnUntraced(
   function* calendarGrantCoversTheNextEvent(run: FlowRun) {
     const { owner } = run;
-    yield* owner.say(`${fakeZonePrefix}Europe/Warsaw`);
-    yield* owner.nextMessage("time zone reply");
+    yield* setTimeZone(run);
 
     const approval = yield* approvalRequestOf(
       run,

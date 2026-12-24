@@ -12,7 +12,7 @@ const shownTags = /^(?:Mcp|Approval|AutoReviewed)/u;
 const lineOf = ({ _tag, eventId: _eventId, ...fields }: JournalEntry) =>
   `${String(_tag)} ${JSON.stringify(fields)}`;
 
-const expectedLines = [
+export const notionJournalLines = [
   'McpConnectionAdded {"catalogId":"notion"}',
   'McpToolCalled {"catalogId":"notion","tool":"notion-search","callClass":"Read","status":"done"}',
   'McpToolCalled {"catalogId":"notion","tool":"notion-fetch","callClass":"Read","status":"done"}',
@@ -43,8 +43,14 @@ const expectedLines = [
   'McpToolCalled {"catalogId":"notion","tool":"notion-create-comment","callClass":"Lasting","status":"failed"}',
   '"result":"failed"',
   'McpConnectionRemoved {"catalogId":"notion","revocation":"revoked"}',
+];
+
+export const signInJournalLines = [
   'McpConnectionAdded {"catalogId":"client_test_server"}',
   'McpConnectionAdded {"catalogId":"api_key_test_server"}',
+];
+
+export const calendarJournalLines = [
   'McpConnectionAdded {"catalogId":"google_calendar"}',
   'McpToolCalled {"catalogId":"google_calendar","tool":"get_event","callClass":"Read","status":"done"}',
   "ApprovalPending",
@@ -98,7 +104,7 @@ const firstMissingInOrder = (
 export const checkFlowJournal = Effect.fnUntraced(function* checkJournal(
   observation: FlowObservation,
   seenTexts: readonly string[],
-  expected: readonly string[] = expectedLines
+  expected: readonly string[]
 ) {
   const lines = observation.journal
     .filter(({ _tag }) => shownTags.test(String(_tag)))

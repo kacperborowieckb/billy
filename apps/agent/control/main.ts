@@ -40,7 +40,7 @@ import { goalsReport, goalsReportSeed } from "./goals-report-command.ts";
 import { readHitRate } from "./hit-rate.ts";
 import { invite } from "./invite-command.ts";
 import { mcpFingerprints } from "./mcp-fingerprints-command.ts";
-import { runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
+import { mcpFlowParts, runMcpFlow } from "./mcp-flow/run-mcp-flow.ts";
 import { migrations } from "./migrations/migrations-command.ts";
 import { operatorMetricSourceOf } from "./operator-metric-query.ts";
 import {
@@ -289,7 +289,18 @@ const trace = Command.make(
   )
 );
 
-const mcpFlow = Command.make("mcp-flow", {}, () => runMcpFlow).pipe(
+const mcpFlow = Command.make(
+  "mcp-flow",
+  {
+    part: Flag.Literals("part", mcpFlowParts).pipe(
+      Flag.withDescription(
+        "Run only this part of the flow, with only the setup that it needs. Without it, the whole flow runs."
+      ),
+      Flag.optional
+    ),
+  },
+  ({ part }) => runMcpFlow(Option.getOrUndefined(part))
+).pipe(
   Command.withDescription(
     "Prove MCP Connections on the local Worker with the Notion catalog entry: connect through the Edge, find, read, propose a create, Details, Approve, disconnect, and read the Journal. Telegram, the model, and Notion are fakes. No network."
   )

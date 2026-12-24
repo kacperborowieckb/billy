@@ -1,5 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
-
 import { Console, Effect } from "effect";
 
 import {
@@ -12,29 +10,29 @@ import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarOrigin } from "./fake-calendar.ts";
 import { fakeGmailDraftRequest } from "./fake-gmail-model.ts";
 import { fakeGmailOrigin } from "./fake-gmail.ts";
-import { fakeNotionFollowUpSeparator } from "./fake-notion-model.ts";
-import { fakeNotionPageIds, fakeNotionWorkspaceName } from "./fake-notion.ts";
 import { calendarGrants } from "./flow-calendar-grant.ts";
 import {
   calendarAddIsUndone,
   calendarBatch,
   calendarLinesNameTheEvent,
 } from "./flow-calendar.ts";
-import { changedToolsKeepTheirGate } from "./flow-changed-tools.ts";
-import { expectText, flowCheck } from "./flow-checks.ts";
-import { createRunsWithUndo } from "./flow-create-undoable.ts";
-import { detailsShowTheCall } from "./flow-details.ts";
-import { disconnectFlow } from "./flow-disconnect.ts";
 import { gmailChangesFlow } from "./flow-gmail-changes.ts";
 import { gmailWatchFlow } from "./flow-gmail-watch.ts";
 import { gmailFlow } from "./flow-gmail.ts";
-import { checkFlowJournal } from "./flow-journal.ts";
-import { restoreShowsItsChanges } from "./flow-restore.ts";
+import {
+  calendarJournalLines,
+  checkFlowJournal,
+  notionJournalLines,
+  signInJournalLines,
+} from "./flow-journal.ts";
+import {
+  askForConnectButton,
+  connectAndReadNotion,
+  notionSteps,
+} from "./flow-notion.ts";
 import { expectReviews } from "./flow-reviews.ts";
 import { flowRunFor } from "./flow-run-for.ts";
-import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
-import { serverQuestionAsksTheOwner } from "./flow-server-question.ts";
 import {
   signInWithApiKey,
   signInWithPreRegisteredClient,
@@ -43,76 +41,19 @@ import {
   flowOperatorClient,
   flowTestServerUrl,
 } from "./flow-sign-in-secrets.ts";
-import { signInThroughEdge } from "./flow-sign-in.ts";
+import { flowEdgePublicUrl } from "./flow-sign-in.ts";
+import { setTimeZone } from "./flow-time-zone.ts";
 import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 const flowWorkerMain = "mcp-flow/worker.ts";
-const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
 const flowTelegramUserId = 535_353;
 const gmailOnlyTelegramUserId = 535_354;
 
-const createdTitle = "Project Hail Mary";
-const insertedText = "Piranesi";
-const replacementText = "Dune";
-const followUpText = "Emma";
-const commentText = "Booked";
-const replaceRequest = `notion replace ${replacementText}${fakeNotionFollowUpSeparator}${followUpText}`;
-
-const approvedArguments = {
-  page_id: fakeNotionPageIds.readingList,
-  command: "replace_content",
-  new_str: replacementText,
-};
-
-interface ReviewedWrite {
-  readonly say: string;
-  readonly tool: string;
-  readonly done: string;
-}
-
-const connect = Effect.fnUntraced(function* connect(run: FlowRun) {
-  const { owner, workerUrl, botToken } = run;
-  yield* Console.log("\n== 1. Connect");
-  yield* owner.say("notion connect");
-  yield* owner.nextMessage("connect reply");
-  const invitation = yield* owner.nextMessage("Connect button");
-  const loginUrl = invitation.buttons?.[0]?.login_url?.url;
-  yield* flowCheck(
-    "Connect button",
-    loginUrl?.startsWith(`${flowEdgePublicUrl}/mcp/connect?c=notion`) === true,
-    `no login_url button: ${invitation.text}`
-  );
-  const buttonUrl = new URL(loginUrl ?? flowEdgePublicUrl);
-  yield* signInThroughEdge({
-    workerUrl,
-    botToken,
-    telegramUserId: flowTelegramUserId,
-    buttonUrl,
-  });
-  const connected = yield* owner.nextMessage("connected message");
-  yield* expectText(
-    "connected message",
-    connected,
-    `Connected Notion (account ${fakeNotionWorkspaceName})`
-  );
-  return buttonUrl;
-});
-
-const signInRunOf = (
-  { owner, workerUrl, botToken }: FlowRun,
-  buttonUrl: URL,
-  telegramUserId = flowTelegramUserId
-) => ({
-  owner,
-  workerUrl,
-  botToken,
-  telegramUserId,
-  buttonUrl,
-});
+type AddFlowOwner = ReturnType<typeof flowRunFor>;
 
 const signInWithTheOtherMethods = Effect.fnUntraced(
   function* signInWithTheOtherMethods(run: FlowRun, buttonUrl: URL) {
-    const signInRun = signInRunOf(run, buttonUrl);
+    const signInRun = { ...run, buttonUrl };
     yield* Console.log("\n== 13. Connect with a pre-registered client");
     yield* signInWithPreRegisteredClient(
       signInRun,
@@ -127,7 +68,7 @@ const calendarChangesNameTheEvent = Effect.fnUntraced(
   function* calendarChangesNameTheEvent(run: FlowRun, buttonUrl: URL) {
     yield* Console.log("\n== 15. A calendar change names the event");
     yield* signInWithPreRegisteredClient(
-      signInRunOf(run, buttonUrl),
+      { ...run, buttonUrl },
       calendarCatalogEntry
     );
     yield* calendarLinesNameTheEvent(run).pipe(
@@ -145,182 +86,87 @@ const calendarChangesNameTheEvent = Effect.fnUntraced(
   }
 );
 
-const findAndRead = Effect.fnUntraced(function* findAndRead({
-  owner,
-}: FlowRun) {
-  yield* Console.log("\n== 2. Find");
-  yield* owner.say("notion find create pages");
-  yield* expectText(
-    "find",
-    yield* owner.nextMessage("find"),
-    "notion-create-pages"
+const signInSteps = (run: FlowRun, buttonUrl: URL) =>
+  signInWithTheOtherMethods(run, buttonUrl).pipe(
+    expectReviews(run, "the other sign-in methods", [])
   );
-  yield* Console.log("\n== 3. Read");
-  yield* owner.say("notion read reading list");
-  const read = yield* owner.nextMessage("read");
-  yield* expectText("read", read, "Project Hail Mary, Piranesi");
-  yield* flowCheck(
-    "read",
-    (read.buttons ?? []).length === 0,
-    "a read asked for Approval"
+
+const gmailSteps = (run: FlowRun) =>
+  gmailFlow(run).pipe(
+    expectReviews(run, "the Gmail flow", {
+      privateAdditions: [fakeGmailDraftRequest],
+    })
   );
+
+const gmailOnlySteps = Effect.fnUntraced(function* gmailOnlySteps(
+  addFlowOwner: AddFlowOwner
+) {
+  const run = yield* addFlowOwner(gmailOnlyTelegramUserId);
+  yield* gmailChangesFlow(run).pipe(
+    expectReviews(run, "the Gmail changes", [])
+  );
+  yield* gmailWatchFlow(run).pipe(expectReviews(run, "the Gmail watch", []));
 });
 
-const approveReviewedWrite = Effect.fnUntraced(function* approveReviewedWrite(
+const journalStep = Effect.fnUntraced(function* journalStep(
   run: FlowRun,
-  { say, tool, done }: ReviewedWrite
+  expected: readonly string[]
 ) {
-  const { owner } = run;
-  yield* owner.say(say);
-  yield* owner.nextMessage(`${done} reply`);
-  const approval = yield* owner.nextMessage(`${done} Approval request`);
-  const waiting = yield* callsOf(run, tool);
-  yield* flowCheck(done, waiting.length === 0, "the call ran before Approve");
-  yield* owner.press(approval, "Approve");
-  yield* owner.nextEdit(done);
-  yield* owner.nextMessage(done);
-  const calls = yield* callsOf(run, tool);
-  yield* flowCheck(
-    done,
-    calls.length === 1,
-    `the server got ${JSON.stringify(calls)}`
-  );
-  yield* Console.log(`The fake Notion server ran ${tool} after Approve.`);
+  yield* Console.log("\n== 16. Journal");
+  yield* checkFlowJournal(yield* run.observe, run.owner.seen, expected);
 });
 
-const writeAfterApproval = Effect.fnUntraced(function* writeAfterApproval(
-  run: FlowRun
+const runAllParts = Effect.fnUntraced(function* runAllParts(
+  addFlowOwner: AddFlowOwner
 ) {
-  yield* Console.log("\n== 4. Create a page");
-  yield* createRunsWithUndo(run, createdTitle).pipe(
-    expectReviews(run, "the page create", [])
-  );
-  yield* Console.log("\n== 5. Add text to a page");
-  const insert = `notion insert ${insertedText}`;
-  yield* approveReviewedWrite(run, {
-    say: insert,
-    tool: "notion-update-page",
-    done: `Added ${insertedText}.`,
-  }).pipe(expectReviews(run, "the text insert", [insert]));
+  const run = yield* addFlowOwner(flowTelegramUserId);
+  const buttonUrl = yield* notionSteps(run);
+  yield* signInSteps(run, buttonUrl);
+  yield* calendarChangesNameTheEvent(run, buttonUrl);
+  yield* journalStep(run, [
+    ...notionJournalLines,
+    ...signInJournalLines,
+    ...calendarJournalLines,
+  ]);
+  yield* gmailSteps(run);
+  yield* gmailOnlySteps(addFlowOwner);
 });
 
-const proposeAndApprove = Effect.fnUntraced(function* proposeAndApprove(
-  run: FlowRun
+const runPartAlone = {
+  notion: Effect.fnUntraced(function* notionAlone(addFlowOwner: AddFlowOwner) {
+    const run = yield* addFlowOwner(flowTelegramUserId);
+    yield* notionSteps(run);
+    yield* journalStep(run, notionJournalLines);
+  }),
+  "sign-in": Effect.fnUntraced(function* signInAlone(
+    addFlowOwner: AddFlowOwner
+  ) {
+    const run = yield* addFlowOwner(flowTelegramUserId);
+    yield* signInSteps(run, yield* askForConnectButton(run));
+    yield* journalStep(run, signInJournalLines);
+  }),
+  calendar: Effect.fnUntraced(function* calendarAlone(
+    addFlowOwner: AddFlowOwner
+  ) {
+    const run = yield* addFlowOwner(flowTelegramUserId);
+    yield* calendarChangesNameTheEvent(run, yield* connectAndReadNotion(run));
+    yield* journalStep(run, calendarJournalLines);
+  }),
+  gmail: Effect.fnUntraced(function* gmailAlone(addFlowOwner: AddFlowOwner) {
+    const run = yield* addFlowOwner(flowTelegramUserId);
+    yield* setTimeZone(run);
+    yield* gmailSteps(run);
+  }),
+  "gmail-only": gmailOnlySteps,
+};
+
+export type McpFlowPart = keyof typeof runPartAlone;
+
+export const mcpFlowParts = Object.keys(runPartAlone) as McpFlowPart[];
+
+export const runMcpFlow = Effect.fnUntraced(function* runMcpFlow(
+  part: McpFlowPart | undefined
 ) {
-  const { owner } = run;
-  yield* Console.log("\n== 6. Propose to replace the page");
-  const before = yield* callsOf(run, "notion-update-page");
-  yield* owner.say(replaceRequest);
-  yield* owner.nextMessage("replace reply");
-  const approval = yield* owner.nextMessage("Approval request");
-  yield* expectText(
-    "Approval request",
-    approval,
-    `Notion: update page "Reading list": "replace_content", text "${replacementText}" (name from Notion)`
-  );
-  const waiting = yield* callsOf(run, "notion-update-page");
-  yield* flowCheck(
-    "Approval request",
-    waiting.length === before.length,
-    "the replace ran before Approve"
-  );
-
-  yield* Console.log("\n== 7. Details");
-  yield* owner.press(approval, "Details");
-  const details = yield* owner.nextDocument("Details");
-  yield* flowCheck(
-    "Details",
-    detailsShowTheCall(details.content, {
-      connection: "notion",
-      tool: "notion-update-page",
-      arguments: approvedArguments,
-    }),
-    "the file does not hold the full arguments"
-  );
-
-  yield* Console.log("\n== 8. Approve");
-  yield* owner.press(approval, "Approve");
-  yield* owner.nextEdit("Approve");
-  yield* expectText(
-    "answer after Approve",
-    yield* owner.nextMessage("answer after Approve"),
-    "Code ran the approved call once."
-  );
-  const calls = yield* callsOf(run, "notion-update-page");
-  yield* flowCheck(
-    "Approve",
-    calls.length === before.length + 1 &&
-      isDeepStrictEqual(calls.at(-1)?.arguments, approvedArguments),
-    `the server got ${JSON.stringify(calls)}`
-  );
-  yield* Console.log(
-    "The fake Notion server replaced the page one time with the approved arguments."
-  );
-  const followUp = yield* owner.nextMessage("follow-up Approval request");
-  yield* owner.reject(followUp, "Reject of the follow-up");
-  yield* Console.log(`The reply Turn asked for the add of ${followUpText}.`);
-});
-
-const commentAsks = Effect.fnUntraced(function* commentAsks(run: FlowRun) {
-  const { owner } = run;
-  yield* Console.log("\n== 9. A comment to other people always asks");
-  yield* owner.say(`notion comment ${commentText}`);
-  yield* owner.nextMessage("comment reply");
-  const approval = yield* owner.nextMessage("comment Approval request");
-  yield* expectText(
-    "comment Approval request",
-    approval,
-    `Notion: comment on page "${fakeNotionPageIds.tripPlan}": "${commentText}"`
-  );
-  yield* owner.reject(approval, "Reject of the comment");
-  const calls = yield* callsOf(run, "notion-create-comment");
-  yield* flowCheck(
-    "comment",
-    calls.length === 0,
-    `the server got ${JSON.stringify(calls)}`
-  );
-  yield* Console.log("The fake Notion server got no comment.");
-});
-
-const trashWithOneApproval = Effect.fnUntraced(function* trashWithOneApproval({
-  owner,
-  observe,
-}: FlowRun) {
-  yield* Console.log("\n== 10. Move a page to Trash");
-  yield* owner.say(`notion trash ${fakeNotionPageIds.tripPlan}`);
-  yield* owner.nextMessage("trash reply");
-  const approval = yield* owner.nextMessage("Trash Approval request");
-  yield* expectText(
-    "Trash Approval request",
-    approval,
-    'Notion: move to Trash the page "Trip plan" (title from Notion)'
-  );
-  yield* owner.press(approval, "Approve");
-  yield* expectText(
-    "Approve of the Trash call",
-    yield* owner.nextEdit("Approve of the Trash call"),
-    "Approved, done"
-  );
-  yield* owner.nextMessage("answer after the Trash call");
-  const { serverCalls } = yield* observe;
-  const calls = serverCalls.filter(
-    ({ tool }) => tool === "notion-delete-pages"
-  );
-  yield* flowCheck(
-    "Trash",
-    calls.length === 1 &&
-      isDeepStrictEqual(calls[0]?.arguments, {
-        page_ids: [fakeNotionPageIds.tripPlan],
-        user_confirmed: true,
-      }),
-    `the server got ${JSON.stringify(calls)}`
-  );
-  yield* Console.log(
-    "The fake Notion server moved the page to Trash with user_confirmed, which the Approve press set."
-  );
-});
-
-export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
   const fakes = yield* startLocalFakes();
   const secrets = temporarySecrets();
   const workerUrl = yield* startLocalWorker({
@@ -355,50 +201,11 @@ export const runMcpFlow = Effect.gen(function* runMcpFlowEffect() {
     `Local Worker: ${workerUrl.origin} (temporary storage, fake Telegram, fake model, fake Notion, no network)`
   );
   const addFlowOwner = flowRunFor({ workerUrl, secrets, fakes });
-  const run = yield* addFlowOwner(flowTelegramUserId);
-
-  const buttonUrl = yield* connect(run).pipe(
-    expectReviews(run, "the connect", [])
-  );
-  yield* findAndRead(run).pipe(expectReviews(run, "the find and read", []));
-  yield* writeAfterApproval(run);
-  yield* proposeAndApprove(run).pipe(
-    expectReviews(run, "the page replace", [replaceRequest])
-  );
-  yield* commentAsks(run).pipe(expectReviews(run, "the comment", []));
-  yield* trashWithOneApproval(run).pipe(
-    expectReviews(run, "the move to Trash", [])
-  );
-  yield* restoreShowsItsChanges(run).pipe(
-    expectReviews(run, "the restore", [])
-  );
-  yield* serverQuestionAsksTheOwner(run).pipe(
-    expectReviews(run, "the Server Question", [])
-  );
-  yield* changedToolsKeepTheirGate(run).pipe(
-    expectReviews(run, "the changed tools", [])
-  );
-  yield* disconnectFlow(run).pipe(expectReviews(run, "the disconnect", []));
-  yield* signInWithTheOtherMethods(run, buttonUrl).pipe(
-    expectReviews(run, "the other sign-in methods", [])
-  );
-  yield* calendarChangesNameTheEvent(run, buttonUrl);
-
-  yield* Console.log("\n== 16. Journal");
-  yield* checkFlowJournal(yield* run.observe, run.owner.seen);
-
-  yield* gmailFlow(run, signInRunOf(run, buttonUrl)).pipe(
-    expectReviews(run, "the Gmail flow", {
-      privateAdditions: [fakeGmailDraftRequest],
-    })
-  );
-  const gmailOnlyRun = yield* addFlowOwner(gmailOnlyTelegramUserId);
-  yield* gmailChangesFlow(
-    gmailOnlyRun,
-    signInRunOf(gmailOnlyRun, buttonUrl, gmailOnlyTelegramUserId)
-  ).pipe(expectReviews(gmailOnlyRun, "the Gmail changes", []));
-  yield* gmailWatchFlow(gmailOnlyRun).pipe(
-    expectReviews(gmailOnlyRun, "the Gmail watch", [])
-  );
-  yield* Console.log("\nResult: the MCP flow passed.");
-}).pipe(Effect.scoped);
+  if (part === undefined) {
+    yield* runAllParts(addFlowOwner);
+    yield* Console.log("\nResult: the MCP flow passed.");
+    return;
+  }
+  yield* runPartAlone[part](addFlowOwner);
+  yield* Console.log(`\nResult: the ${part} part of the MCP flow passed.`);
+}, Effect.scoped);

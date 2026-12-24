@@ -1434,6 +1434,7 @@
       "purpose": [
         "pnpm control mcp-flow proves MCP Connections on the local Worker with the Notion entry and no network: connect through the Edge, find, read, propose a create, Details, Approve, the Approval lines of a Trash call, a version restore, and a calendar delete, a read and an approved call of tools that the server changed (neither reaches the server), disconnect, the sign-in with a pre-registered client and with an API key through two test entries, a Gmail connect with its data notice, a question about a mail, a mail card with Send and one with Save as draft, and a disconnect, then for a second Owner with only Gmail an archive and a label change with their Undo, a move to Trash with one tap, a blocked tool, and a watch on mail with one tap, and the Journal.",
         "The verify script of apps/agent runs it.",
+        "With --part, mcp-flow runs one named part alone, with only the setup that the part needs.",
         "The flow Worker (apps/agent/mcp-flow) is the real Edge, Personal Agent, and MCP Hub plus a Journal and fake server call route behind the Operator token, and a Hub whose outbound requests go to a fake Notion server, a fake Calendar server, a fake Gmail server (createFakeGmailMailbox: a fixed inbox, drafts, the labels of each mail after each change, Google's confirm question, a record of each write, and a record of each mail that left, also for Vitest), and fake test servers; the deployed Worker does not include it."
       ],
       "roots": ["apps/agent/mcp-flow", "apps/agent/control/mcp-flow"],

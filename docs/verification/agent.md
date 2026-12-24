@@ -2775,7 +2775,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 | `trace --owner <Owner Id> (--trace <Trace id>... \| --last <n> \| --since <time>) [--url <Worker URL>]` | Calls the Operator route `GET /operator/traces` for each Trace id. See [trace](#control-trace). | The Worker at `--url` |
 | `request [--contains <text>] [--message <text>]... [--wait-for-later-message] [--burst] [--forward <text>] [--reply-to-previous-reply] [--review <allow\|ask\|refuse>]... [--mcp] [--mcp-reworded] [--approve] [--choice <label>] [--after-press <text\|attach: path\|press: label\|wait-edit: seconds\|wait-message: text\|wait-seconds: number>]... [--pair-phone] [--pair-phone-page <file>] [--expire-approvals] [--reminder-check <soon\|at-cap>] [--remote-browser] [--failures] [--traces] [--input-tokens <n>] [--history-tokens <n>] [--history-tokens-after <n>] [--summary-tokens <n>] [--metrics] [--model-request]` | Starts the real Worker with temporary storage, random secrets, a fake Telegram API, and a fake model. See [request](#control-request). | None; with `--remote-browser`, Browser Run on the account of `wrangler login`, which costs money, so an agent uses it only with the repository owner's approval |
 | `mcp-fingerprints --owner <Owner Id> --connection <catalog id> [--url <Worker URL>] [--write-profile]` | Calls the Operator route `POST /operator/mcp-connections/refresh`, which fetches the tool list of the MCP Connection again, and prints each tool definition of the stored copy with its fingerprint as JSON, with hidden characters escaped. See [mcp-fingerprints](#control-mcp-fingerprints). | The Worker at the URL, and the Worker asks the MCP server |
-| `mcp-flow` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
+| `mcp-flow [--part <notion\|sign-in\|calendar\|gmail\|gmail-only>]` | Starts the flow Worker (`mcp-flow/worker.ts`) with temporary storage, random secrets, a fake Telegram API, a fake model, and a fake Notion server inside the Worker. See [mcp-flow](#control-mcp-flow). | None |
 | `eval --k <n> [--case <name>]...` | Runs each Eval Case k times against the real model and reports pass^k, the failed checks, and the tokens. See [Eval](#eval). It costs money, so it is not in `pnpm verify`, and an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `review-set --k <n> [--case <name>]...` | Runs each case of the fixed Auto-review set k times against the real reviewer model. See [Auto-review set](#auto-review-set). It costs money, so an agent runs it only with the repository owner's approval (decision 0037). | AI Gateway (real model calls) |
 | `map [--check]` | Writes the [Feature Map](agent-feature-map.md) from the Edge route table in `src/edge/routes.ts`. With `--check`, it exits with 1 when the map is out of date. Run `map` after a route change. | None |
@@ -2951,6 +2951,15 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - It then connects the Gmail entry to a fake Gmail server from the chat, asks about a mail, sends one mail and saves one draft from the mail card, disconnects, and asks again. For a second Owner who has only Gmail, it archives and labels a conversation with an Undo of each, moves a mail to Trash with one tap, tries a blocked tool, and sets up a watch on mail. See [Gmail](#mcp-connections-gmail).
 - Prints the chat, the Edge answers, the file of Details, and the MCP, Approval, and Auto-review Journal Entries.
 - Exits with 1 at the first step that does not happen.
+- With `--part <name>`, it runs only one part of the flow, with only the setup that the part needs, for a short try of a changed step. An unknown name fails and prints the list of names. `pnpm verify` and CI run the command with no `--part`, so they always run the full flow.
+
+| Part | Steps | Setup before the steps | Time |
+| --- | --- | --- | --- |
+| `notion` | 1 to 12, and the Notion entries of the Journal (16) | None | About 50 seconds |
+| `sign-in` | 13 and 14, and their entries of the Journal (16) | The Connect button | About 25 seconds |
+| `calendar` | 15 to 15i, and their entries of the Journal (16) | Steps 1 to 3, because step 15 proves a calendar read in a Conversation with Notion text | About 3.5 minutes (real Schedule minutes and Outbox delays) |
+| `gmail` | 17 to 21 | The time zone of the Owner | About 1 minute |
+| `gmail-only` | 22 to 27, the Owner who has only Gmail | None | About 35 seconds |
 
 `doctor` checks local secrets the same way as `wrangler dev`: from `.dev.vars`, or else from `.env` files and the shell environment. It does not count the throwaway values that `dev` makes. It does not check the secrets of a deployed Instance.
 

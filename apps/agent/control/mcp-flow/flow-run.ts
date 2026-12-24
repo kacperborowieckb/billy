@@ -9,6 +9,7 @@ export interface FlowRun {
   readonly owner: FlowOwner;
   readonly workerUrl: URL;
   readonly botToken: string;
+  readonly telegramUserId: number;
   readonly device: DeviceTarget;
   readonly observe: ReturnType<typeof readFlowObservation>;
   readonly reviews: LocalFakes["reviews"];

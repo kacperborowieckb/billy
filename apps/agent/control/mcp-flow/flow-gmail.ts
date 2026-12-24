@@ -31,15 +31,14 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { checkFlowJournal, gmailJournalLines } from "./flow-journal.ts";
 import type { FlowRun } from "./flow-run.ts";
 import { signInWithPreRegisteredClient } from "./flow-sign-in-methods.ts";
-import type { SignInMethodRun } from "./flow-sign-in-methods.ts";
 import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 const { catalogId, displayName } = gmailCatalogEntry;
 
 export const connectGmail = Effect.fnUntraced(function* connectGmail(
-  { owner }: FlowRun,
-  signIn: SignInMethodRun
+  run: FlowRun
 ) {
+  const { owner, workerUrl } = run;
   yield* owner.say(fakeGmailConnectMessage);
   yield* owner.nextMessage("Gmail connect reply");
   const notice = yield* owner.nextMessage("Gmail data notice");
@@ -60,7 +59,7 @@ export const connectGmail = Effect.fnUntraced(function* connectGmail(
     `no login_url button: ${invitation.text}`
   );
   const connected = yield* signInWithPreRegisteredClient(
-    { ...signIn, buttonUrl: new URL(loginUrl ?? signIn.buttonUrl) },
+    { ...run, buttonUrl: new URL(loginUrl ?? workerUrl) },
     gmailCatalogEntry
   );
   yield* expectText(
@@ -293,12 +292,9 @@ const disconnectGmail = Effect.fnUntraced(function* disconnectGmail(
   );
 });
 
-export const gmailFlow = Effect.fnUntraced(function* gmailFlow(
-  run: FlowRun,
-  signIn: SignInMethodRun
-) {
+export const gmailFlow = Effect.fnUntraced(function* gmailFlow(run: FlowRun) {
   yield* Console.log("\n== 17. Connect Gmail");
-  yield* connectGmail(run, signIn);
+  yield* connectGmail(run);
   yield* Console.log("\n== 18. Ask about a mail");
   yield* askAboutTheTrip(run);
   yield* sendTheReply(run);
