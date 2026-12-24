@@ -1,9 +1,7 @@
 import { Effect } from "effect";
 
-import { recordGoalsShown } from "../goal-plan/brief-goals.ts";
-import { recordClosesShown } from "../night-review/brief-closes.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
-import { recordSkippedRemindersShown } from "../reminder-check/brief-skipped-reminders.ts";
+import { recordBriefShown } from "./brief-shown.ts";
 import { deliveryStateOf } from "./delivery.ts";
 
 interface DeliveredProactiveMessage {
@@ -28,9 +26,7 @@ export const recordDeliveredProactiveMessage = Effect.fnUntraced(
         sentMessageId,
         responseWindowMillis
       );
-      yield* recordClosesShown(eventId);
-      yield* recordGoalsShown(eventId);
-      yield* recordSkippedRemindersShown(eventId);
+      yield* recordBriefShown(eventId);
     }
   }
 );

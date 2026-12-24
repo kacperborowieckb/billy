@@ -128,6 +128,20 @@ export const backgroundJobMessages = sqliteTable(
   ]
 );
 
+export const backgroundJobChanges = sqliteTable(
+  "background_job_changes",
+  {
+    changeId: text("change_id").primaryKey(),
+    jobId: text("job_id").notNull(),
+    eventId: text("event_id").notNull(),
+    receipt: text("receipt").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    toldIn: text("told_in"),
+    shownAt: text("shown_at"),
+  },
+  (table) => [index("background_job_changes_job").on(table.jobId)]
+);
+
 export const backgroundJobPictures = sqliteTable(
   "background_job_pictures",
   {

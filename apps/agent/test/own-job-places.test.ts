@@ -312,7 +312,11 @@ describe("The start of a job by a fire", slow, () => {
       sourceEventId: asked?.event_id ?? "",
     });
 
-    await waitFor(() => expect(sentTexts()).toContain("Saved."));
+    await waitFor(() =>
+      expect(sentTexts()).toEqual([
+        'Saved.\n\nI saved the note "The flat is taken".',
+      ])
+    );
     expect(
       await rowsOf(
         ownerId,

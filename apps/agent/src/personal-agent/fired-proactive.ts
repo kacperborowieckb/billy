@@ -1,6 +1,10 @@
 import type { DateTime } from "effect";
 import { Clock, Effect, Option } from "effect";
 
+import {
+  briefJobChangesSection,
+  planJobChangesForBrief,
+} from "../background-job/untold-job-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { briefCoachingFor } from "../coaching/coaching-plan.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
@@ -12,10 +16,6 @@ import {
   planGoalsForBrief,
 } from "../goal-plan/brief-goals.ts";
 import type { BriefGoals } from "../goal-plan/brief-goals.ts";
-import {
-  briefClosesSection,
-  planClosesForBrief,
-} from "../night-review/brief-closes.ts";
 import { profileQuestionSection } from "../night-review/profile-question-section.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
 import {
@@ -73,7 +73,7 @@ interface ProactivePreparationInput {
   readonly merged: readonly MergedSchedule[];
   readonly followUpTopic: OnboardingTopic | undefined;
   readonly isBrief: boolean;
-  readonly closeCount: number;
+  readonly hasJobChanges: boolean;
   readonly goals: BriefGoals;
   readonly skippedReminderCount: number;
 }
@@ -115,7 +115,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
   merged,
   followUpTopic,
   isBrief,
-  closeCount,
+  hasJobChanges,
   goals,
   skippedReminderCount,
 }: ProactivePreparationInput) {
@@ -156,7 +156,7 @@ const proactivePreparation = Effect.fnUntraced(function* proactivePreparation({
       ...(isBrief
         ? yield* briefQuestionSection(followUpTopic, goals, event.eventId)
         : []),
-      ...briefClosesSection(closeCount),
+      ...briefJobChangesSection(hasJobChanges),
       ...briefSkippedRemindersSection(skippedReminderCount),
       ...briefGoalsSection(goals),
       proactiveSection(
@@ -297,7 +297,8 @@ export const runProactiveMessage = Effect.fnUntraced(
     );
     const briefId = yield* briefScheduleIdOf({ journal: toolServices.journal });
     const isBrief = Option.contains(briefId, schedule.scheduleId);
-    const closeCount = isBrief ? yield* planClosesForBrief(event.eventId) : 0;
+    const hasJobChanges =
+      isBrief && (yield* planJobChangesForBrief(event.eventId));
     if (isBrief) {
       yield* settleGoalHelps(behavior, event.eventId);
     }
@@ -340,7 +341,7 @@ export const runProactiveMessage = Effect.fnUntraced(
           merged,
           followUpTopic,
           isBrief,
-          closeCount,
+          hasJobChanges,
           goals,
           skippedReminderCount,
         }),

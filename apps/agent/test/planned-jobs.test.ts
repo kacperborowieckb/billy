@@ -429,7 +429,7 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     expect(await activePlannedSchedules(ownerId)).toBe(0);
   });
 
-  it("starts only after a Brief has shown a plan of the Night Review with its Stop button", async () => {
+  it("starts only after a Brief has told a plan of the Night Review, with no button", async () => {
     const userId = 1_118_024;
     const ownerId = await ownerWithGoal(userId);
     await execute(ownerId, [
@@ -438,7 +438,7 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     const { id: goalPlanId } = await goalSubject(ownerId);
 
     scriptPlanning([plans()]);
-    await look(ownerId, "first", [pickNoGoal, otherTopic]);
+    await look(ownerId, "first");
     await says(userId, plannedTask, [
       asksForPlannedJob("plan", { goalPlanId, ...ownerJob() }),
       { say: "Ok." },
@@ -447,8 +447,8 @@ describe("the permission for a Planned Job", { timeout: 60_000 }, () => {
     expect(await plannedRowsOf(ownerId)).toEqual([]);
 
     await brief(ownerId);
-    expect(labelsOfLast()).toEqual(["Stop"]);
-    await look(ownerId, "second", [otherTopic]);
+    expect(labelsOfLast()).toEqual([]);
+    await look(ownerId, "second", [pickNoGoal, otherTopic]);
     expect(await plannedStatesOf(ownerId)).toEqual(["open"]);
   });
 

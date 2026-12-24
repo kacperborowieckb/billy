@@ -137,7 +137,6 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     expect(inBrief.text).toContain(answerText);
     expect(inBrief.text).toContain(suggestionText);
     expect(labelsOfLast()).toEqual([
-      "Stop",
       "Show me",
       "Not now",
       "Start",
@@ -259,7 +258,7 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     ]);
     await brief(ownerId);
     expect(lastSent().text).toContain(suggestionText);
-    expect(labelsOfLast()).toEqual(["Stop", "Start", "Details", "No"]);
+    expect(labelsOfLast()).toEqual(["Start", "Details", "No"]);
   });
 
   it("waits for the next Brief when this one has another question", async () => {
@@ -337,7 +336,7 @@ describe("no watch is suggested", { timeout: 60_000 }, () => {
     expect(await suggestionsOf(ownerId)).toEqual([]);
     await brief(ownerId);
     expect(lastSent().text).toContain(answerText);
-    expect(labelsOfLast()).toEqual(["Stop", "Show me", "Not now"]);
+    expect(labelsOfLast()).toEqual(["Show me", "Not now"]);
   });
 
   it("because a page asks for it", async () => {

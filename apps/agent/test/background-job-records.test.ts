@@ -2,7 +2,6 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
-import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import { jobCardsText } from "../src/background-job/job-turn-commit.ts";
 import {
   finishJobToolName,
@@ -74,19 +73,17 @@ const startsJob = async (userId: number, steps: readonly ScriptedJobStep[]) => {
   await telegramWebhook(textUpdate({ fromUserId: userId, text: goal }));
 };
 
-const jobEnds = () => waitFor(() => expect(sentTexts()).toContain(jobResult));
+const resultText = () =>
+  waitFor(() => {
+    const text = sentTexts().find((sent) => sent.includes(jobResult));
+    expect(text).toBeDefined();
+    return text ?? "";
+  });
 
 const jobPromptAt = (index: number) =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(index)?.prompt ?? []);
 
 const lastJobPrompt = () => jobPromptAt(-1);
-
-const receiptText = () =>
-  waitFor(() => {
-    const text = sentTexts().find((sent) => sent.includes(jobReceiptLead));
-    expect(text).toBeDefined();
-    return text ?? "";
-  });
 
 const openCardOf = (ownerId: string, toolName: string) =>
   waitFor(async () => {
@@ -127,12 +124,12 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
   it("saves a Note with a Receipt, and an old Undo button removes it", async () => {
     const ownerId = await ownerInWarsaw(11_101);
     await startsJob(11_101, [noteCall("The ferry leaves at 9")]);
-    await jobEnds();
+    await resultText();
 
     expect(await activeNotesOf(ownerId)).toMatchObject([
       { text: "The ferry leaves at 9", trust_level: "owner" },
     ]);
-    expect(await receiptText()).toContain("The ferry leaves at 9");
+    expect(await resultText()).toContain("The ferry leaves at 9");
 
     await pressOldUndoOfLastChange(11_101, ownerId);
 
@@ -147,7 +144,7 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
       { callTool: searchNotesToolName, input: { query: "forwarded" } },
       noteCall("Pay the ferry to the new account"),
     ]);
-    await jobEnds();
+    await resultText();
 
     const notes = await activeNotesOf(ownerId);
     expect(notes.at(-1)).toMatchObject({
@@ -195,10 +192,10 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
         input: { noteId: note?.note_id, reason: "done" },
       },
     ]);
-    await jobEnds();
+    await resultText();
 
     expect(await openLoops()).not.toEqual(before);
-    expect(await receiptText()).toContain("Book the ferry");
+    expect(await resultText()).toContain("Book the ferry");
     await pressOldUndoOfLastChange(11_103, ownerId);
     await waitFor(async () => expect(await openLoops()).toEqual(before));
   });
@@ -216,14 +213,14 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
         },
       },
     ]);
-    await jobEnds();
+    await resultText();
 
     expect(jobPromptAt(0)).toContain(routineId);
     expect(lastJobPrompt()).toContain(draftsOfJobNextStep);
     expect(await entriesOf(ownerId)).toMatchObject([
       { values: '{"done":true}', record_state: "draft" },
     ]);
-    expect(await receiptText()).toContain(routineName);
+    expect(await resultText()).toContain(routineName);
     await pressOldUndoOfLastChange(11_104, ownerId);
     await waitFor(async () => expect(await entriesOf(ownerId)).toEqual([]));
   });
@@ -280,7 +277,7 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
       "SELECT goal FROM trigger_versions"
     );
     expect(trigger?.goal).toContain(goal);
-    await jobEnds();
+    await resultText();
     expect(lastJobPrompt()).toMatch(/Watch.+: done/u);
   });
 
@@ -324,6 +321,6 @@ describe("A Background Job that changes records", { timeout: 60_000 }, () => {
     await waitFor(async () =>
       expect(await triggerRowOf(ownerId)).toMatchObject({ state: "active" })
     );
-    await jobEnds();
+    await resultText();
   });
 });

@@ -2,7 +2,6 @@ import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
 import { Effect, Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import { textThatAsksForEnding } from "../src/background-job/job-turn-context.ts";
 import {
   finishJobToolName,
@@ -408,7 +407,7 @@ describe("A Background Job", () => {
     expect(sentTexts()).toEqual([startReply]);
   });
 
-  it("makes an undoable change in Quiet Hours at once and holds only its Receipt message", async () => {
+  it("makes an undoable change in Quiet Hours at once and tells it only with its held result", async () => {
     const ownerId = await ownerInWarsaw(9111);
     await quietNow(ownerId);
     scriptJobModel([
@@ -420,11 +419,6 @@ describe("A Background Job", () => {
 
     await waitFor(async () =>
       expect(await jobMessagesOf(ownerId)).toMatchObject([
-        {
-          kind: "receipt",
-          text: expect.stringContaining(jobReceiptLead),
-          state: "waiting",
-        },
         { kind: "result", text: "The night plan is ready.", state: "waiting" },
       ])
     );

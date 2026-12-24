@@ -21,11 +21,11 @@ import {
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
-import { readFileToolName } from "../file/file-tool-names.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inPrimaryChannel } from "../personal-agent/channel-of-event.ts";
 import { Conversation } from "../personal-agent/conversation.ts";
 import { ownerChat } from "../personal-agent/owner-chat.ts";
+import { receiptRowOf } from "../personal-agent/receipt-row.ts";
 import { quietUntil } from "../personal-agent/remind-due-approvals.ts";
 import {
   shownOfferOf,
@@ -39,72 +39,28 @@ import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
-import { jobRetryMinutes } from "./job-alarm.ts";
+import { forgetToldJobChanges } from "./job-change-rows.ts";
 import { isTextItem } from "./job-message-items.ts";
-import type { JobMessageItem } from "./job-message-items.ts";
+import {
+  claimJobMessage,
+  isStillQueued,
+  recordItemSent,
+  sendAgainLater,
+} from "./job-message-state.ts";
+import {
+  itemsOf,
+  textItemIndexOf,
+  textWithJobChanges,
+  withTextForChanges,
+  writeBackText,
+} from "./job-message-text.ts";
+import type { JobMessageRow } from "./job-message-text.ts";
 import { decodeJobReceipt } from "./job-receipt.ts";
 import { sendJobPictures } from "./send-job-pictures.ts";
-
-const retryInterval = { minutes: jobRetryMinutes } as const;
-
-type Database = AgentStorage["Service"]["database"];
-
-type JobMessageRow = typeof backgroundJobMessages.$inferSelect;
+import { takeJobChangesFor } from "./untold-job-changes.ts";
+import type { UntoldJobChanges } from "./untold-job-changes.ts";
 
 type MessageBehavior = Pick<BehaviorConfig, "defaultTimeZone" | "quietHours">;
-
-const resultFileLineOf = (fileId: string) =>
-  `[The full result is the File ${fileId}. Read it with ${readFileToolName}.]`;
-
-export const untrustedResultStubOf = (fileId: string) =>
-  `[Result of a Background Job that read Untrusted Content, removed from the history. The full result is the File ${fileId}. Read it with ${readFileToolName} when the Owner asks about it.]`;
-
-const writeBackBodyOf = ({ text, trustLevel, fileId }: JobMessageRow) => {
-  if (fileId === null) {
-    return text;
-  }
-  return trustLevel === "untrusted"
-    ? untrustedResultStubOf(fileId)
-    : `${text}\n${resultFileLineOf(fileId)}`;
-};
-
-const writeBackText = (message: JobMessageRow, localTime: string) =>
-  `[Background Job, ${localTime}] ${writeBackBodyOf(message)}`;
-
-const claim = (
-  database: Database,
-  { messageId, state, sendAt }: JobMessageRow,
-  now: DateTime.Utc
-) =>
-  database
-    .update(backgroundJobMessages)
-    .set({
-      state: "sending",
-      sendAt: DateTime.formatIso(DateTime.add(now, retryInterval)),
-    })
-    .where(
-      and(
-        eq(backgroundJobMessages.messageId, messageId),
-        eq(backgroundJobMessages.state, state),
-        eq(backgroundJobMessages.sendAt, sendAt)
-      )
-    )
-    .returning({ messageId: backgroundJobMessages.messageId })
-    .pipe(Effect.map((rows) => rows.length > 0));
-
-const sendAgainLater = Effect.fnUntraced(function* sendAgainLater(
-  database: Database,
-  { messageId }: JobMessageRow,
-  now: DateTime.Utc
-) {
-  yield* database
-    .update(backgroundJobMessages)
-    .set({
-      state: "waiting",
-      sendAt: DateTime.formatIso(DateTime.add(now, retryInterval)),
-    })
-    .where(eq(backgroundJobMessages.messageId, messageId));
-});
 
 type OwnerChat = NonNullable<Effect.Success<typeof ownerChat>>;
 
@@ -236,19 +192,28 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
     : sent;
 });
 
-const itemsOf = ({ items, text }: JobMessageRow): readonly JobMessageItem[] =>
-  items ?? [{ text }];
+const nothingToSend = {
+  _tag: "Confirmed",
+  recordSent: Effect.void,
+} as const;
+
+interface ItemToSend {
+  readonly index: number;
+  readonly changes: UntoldJobChanges;
+}
 
 const itemDeliveryOf = Effect.fnUntraced(function* itemDeliveryOf(
   chat: OwnerChat,
   message: JobMessageRow,
-  index: number
+  { index, changes }: ItemToSend
 ) {
-  const items = itemsOf(message);
-  const item = items[index];
+  const item = itemsOf(message)[index];
   if (item !== undefined && isTextItem(item)) {
-    if (index === items.findLastIndex(isTextItem)) {
-      return yield* deliveryOf(chat, { ...message, text: item.text });
+    if (index === textItemIndexOf(message)) {
+      const text = textWithJobChanges(message, item.text, changes);
+      return text === ""
+        ? nothingToSend
+        : yield* deliveryOf(chat, { ...message, text });
     }
     return yield* offersDeliveryOf(chat, {
       messageId: message.messageId,
@@ -260,49 +225,28 @@ const itemDeliveryOf = Effect.fnUntraced(function* itemDeliveryOf(
     item !== undefined && "page" in item
       ? yield* sendPageCardOf(chat, item.page)
       : yield* sendJobPictures(chat, item?.pictures ?? []);
-  return sent._tag === "Confirmed"
-    ? ({ _tag: "Confirmed", recordSent: Effect.void } as const)
-    : sent;
+  return sent._tag === "Confirmed" ? nothingToSend : sent;
 });
 
-const recordItemSent = (
-  database: Database,
-  message: JobMessageRow,
-  itemsSent: number
-) =>
-  itemsSent === itemsOf(message).length
-    ? database
-        .delete(backgroundJobMessages)
-        .where(eq(backgroundJobMessages.messageId, message.messageId))
-    : database
-        .update(backgroundJobMessages)
-        .set({ itemsSent })
-        .where(eq(backgroundJobMessages.messageId, message.messageId));
-
-const isStillQueued = (database: Database, { messageId }: JobMessageRow) =>
-  database
-    .select({ messageId: backgroundJobMessages.messageId })
-    .from(backgroundJobMessages)
-    .where(eq(backgroundJobMessages.messageId, messageId))
-    .pipe(Effect.map((rows) => rows.length > 0));
-
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
-  message: JobMessageRow,
+  queued: JobMessageRow,
   localTime: string,
   now: DateTime.Utc
 ) {
   const { database } = yield* AgentStorage;
-  if (!(yield* claim(database, message, now))) {
+  if (!(yield* claimJobMessage(database, queued, now))) {
     return;
   }
-  if (message.approvalsEventId !== null) {
+  if (queued.approvalsEventId !== null) {
     yield* (yield* Schedules).rearmWithoutFailing;
   }
   const chat = yield* ownerChat;
   if (chat === undefined) {
-    yield* sendAgainLater(database, message, now);
+    yield* sendAgainLater(database, queued, now);
     return;
   }
+  const changes = yield* takeJobChangesFor(queued);
+  const message = withTextForChanges(queued, changes);
   const conversation = yield* Conversation;
   const writeBack = conversation.append({
     eventId: message.messageId,
@@ -316,16 +260,22 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
         trustLevel: message.trustLevel,
         sourceConnections: [],
       },
+      ...Option.toArray(changes.receipt).map(receiptRowOf),
     ],
   });
   const { length } = itemsOf(message);
+  if (message.itemsSent >= length) {
+    yield* recordItemSent(database, message, length);
+    return;
+  }
   for (let index = message.itemsSent; index < length; index += 1) {
     if (!(yield* isStillQueued(database, message))) {
       return;
     }
-    const delivery = yield* itemDeliveryOf(chat, message, index).pipe(
-      inTranscriptTurn(message.messageId)
-    );
+    const delivery = yield* itemDeliveryOf(chat, message, {
+      index,
+      changes,
+    }).pipe(inTranscriptTurn(message.messageId));
     if (delivery._tag !== "Confirmed") {
       yield* Effect.logWarning("A Background Job message was not sent", {
         jobId: message.jobId,
@@ -337,6 +287,11 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
     yield* database.transaction(() =>
       (index === 0 ? Effect.asVoid(writeBack) : Effect.void).pipe(
         Effect.andThen(delivery.recordSent),
+        Effect.andThen(
+          index === textItemIndexOf(message)
+            ? forgetToldJobChanges(database, changes.changeIds)
+            : Effect.void
+        ),
         Effect.andThen(recordItemSent(database, message, index + 1))
       )
     );

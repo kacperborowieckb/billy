@@ -15,6 +15,7 @@ import { spokenChangeOfWords } from "./words-of-change.ts";
 
 export interface ToldChange {
   readonly sentence: string;
+  readonly sentenceWhenSent?: string;
   readonly names: readonly string[];
 }
 
@@ -29,7 +30,10 @@ export interface ChangeToTell {
   readonly isServiceAddition: boolean;
 }
 
-type OutsideScope = Exclude<ReceiptScope, { readonly _tag: "EveryChange" }>;
+type OutsideScope = Extract<
+  ReceiptScope,
+  { readonly _tag: "SavedOutsideAndNotDone" }
+>;
 
 const sentenceOf = ({
   itemCase,
@@ -51,6 +55,7 @@ const sentenceOf = ({
     case "queued": {
       return {
         sentence: queuedSentenceOf(ran, label.sendsInSeconds ?? 0),
+        sentenceWhenSent: ranSentenceOf(ran),
         names: ran.names,
       };
     }
@@ -91,12 +96,24 @@ const mustBeTold = (change: ChangeToTell, scope: OutsideScope) => {
   }
 };
 
+const isSilentInJob = (
+  { tool, input, itemCase }: ChangeToTell,
+  readOutsideText: boolean
+) =>
+  tool.isHousekeeping(input) &&
+  (!readOutsideText || itemCase === "not_done" || itemCase === "unconfirmed");
+
 export const toldChangeOf = (
   change: ChangeToTell,
   scope: ReceiptScope
 ): ToldChange | undefined => {
   if (scope._tag === "EveryChange") {
     return { ...sentenceOf(change), names: [] };
+  }
+  if (scope._tag === "ChangesOfJob") {
+    return isSilentInJob(change, scope.readOutsideText)
+      ? undefined
+      : sentenceOf(change);
   }
   return mustBeTold(change, scope) ? sentenceOf(change) : undefined;
 };

@@ -17,6 +17,7 @@ import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
+import { earlierVersionSent } from "./earlier-undo-message.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeGoalReviewModel,
@@ -171,8 +172,8 @@ const taps = async (userId: number, ownerId: string, label: string) => {
   await briefEnds(ownerId);
 };
 
-const marathonLine = `New plan for your goal "${marathon}". Next step: ${notes.nextStep}`;
-const spanishLine = `New plan for your goal "${spanish}". Next step: ${notes.nextStep}`;
+const marathonLine = `I made a plan for your goal "${marathon}", and the next step is: ${notes.nextStep}`;
+const spanishLine = `I made a plan for your goal "${spanish}", and the next step is: ${notes.nextStep}`;
 const reachedLine = `Your goal "${marathon}" looks reached. Is it done?`;
 
 const plannedMarathon = async (userId: number) => {
@@ -308,7 +309,7 @@ describe("a goal that the Owner names in the chat", { timeout: 60_000 }, () => {
 
     await onlyPlanOf(ownerId);
     await brief(ownerId);
-    expect(lastSent().text).toContain(spanishLine);
+    expect(lastSent().text).toBe("Good morning.");
   });
 
   it("gets no plan in other words than the words of the Owner", async () => {
@@ -654,14 +655,11 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
       changes: { plan: 1 },
     });
 
-    expect(await brief(ownerId)).toContain("a line about one new Goal Plan");
+    expect(await brief(ownerId)).toContain(
+      "a sentence about one new Goal Plan"
+    );
     expect(lastSent().text).toBe(`Good morning.\n\n${marathonLine}`);
-    expect(lastSent().buttons).toEqual([
-      {
-        text: "Stop",
-        callback_data: `undo:s${plan.goalPlanId}`,
-      },
-    ]);
+    expect(lastSent().buttons).toEqual([]);
 
     await says(961_010, "I ran 5 km");
     await goalNight(ownerId, ({ profileFacts, ownerMessages }) => {
@@ -807,51 +805,65 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
   });
 });
 
-describe("Stop under a new plan in the Brief", { timeout: 60_000 }, () => {
-  it("ends that plan only, and the plan does not come back from the same fact or from new words", async () => {
-    const userId = 961_020;
-    const ownerId = await ownerWithBrief(userId);
-    await knowsFact(ownerId, marathonFact);
-    await knowsFact(ownerId, spanishMessage);
-    await goalNight(ownerId, () => ({
-      newPlans: [planOf("p1", marathon), planOf("p2", spanish)],
-    }));
-    await brief(ownerId);
-    expect(lastSent().text).toBe(
-      `Good morning.\n\n${marathonLine}\n\n${spanishLine}`
-    );
-
-    await taps(userId, ownerId, `Stop: "${marathon}"`);
-
-    const states = async () => {
-      const plans = await plansOf(ownerId);
-      return plans.map(({ goal, state, endReason }) => ({
-        goal,
-        state,
-        endReason,
+describe(
+  "Stop under a new plan in a Brief of an earlier version",
+  { timeout: 60_000 },
+  () => {
+    it("ends that plan only, and the plan does not come back from the same fact or from new words", async () => {
+      const userId = 961_020;
+      const ownerId = await ownerWithBrief(userId);
+      await knowsFact(ownerId, marathonFact);
+      await knowsFact(ownerId, spanishMessage);
+      await goalNight(ownerId, () => ({
+        newPlans: [planOf("p1", marathon), planOf("p2", spanish)],
       }));
-    };
-    const stopped = [
-      { goal: marathon, state: "ended", endReason: "stopped" },
-      { goal: spanish, state: "active", endReason: undefined },
-    ];
-    expect(await states()).toEqual(stopped);
-    expect(
-      fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard.flat()
-    ).toHaveLength(1);
+      await brief(ownerId);
+      expect(lastSent().text).toBe(
+        `Good morning.\n\n${marathonLine}\n\n${spanishLine}`
+      );
 
-    await knowsFact(ownerId, "To run a marathon is still a dream");
-    await goalNight(ownerId, ({ profileFacts, plans }) => {
-      expect(profileFacts).toHaveLength(1);
-      expect(plans[0]).toMatchObject({ goal: marathon, state: "ended" });
-      return { newPlans: [planOf("p1", marathon)] };
+      expect(lastSent().buttons).toEqual([]);
+      const newPlans = await plansOf(ownerId);
+      await earlierVersionSent(ownerId, {
+        text: "Good morning.",
+        offers: newPlans.map(({ goalPlanId, goal }) => ({
+          receiptItemId: `s${goalPlanId}`,
+          lines: [],
+          buttonTarget: `"${goal}"`,
+        })),
+      });
+      await taps(userId, ownerId, `Stop: "${marathon}"`);
+
+      const states = async () => {
+        const plans = await plansOf(ownerId);
+        return plans.map(({ goal, state, endReason }) => ({
+          goal,
+          state,
+          endReason,
+        }));
+      };
+      const stopped = [
+        { goal: marathon, state: "ended", endReason: "stopped" },
+        { goal: spanish, state: "active", endReason: undefined },
+      ];
+      expect(await states()).toEqual(stopped);
+      expect(
+        fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard.flat()
+      ).toHaveLength(1);
+
+      await knowsFact(ownerId, "To run a marathon is still a dream");
+      await goalNight(ownerId, ({ profileFacts, plans }) => {
+        expect(profileFacts).toHaveLength(1);
+        expect(plans[0]).toMatchObject({ goal: marathon, state: "ended" });
+        return { newPlans: [planOf("p1", marathon)] };
+      });
+
+      expect(await states()).toEqual(stopped);
+      await brief(ownerId);
+      expect(lastSent().text).toBe("Good morning.");
     });
-
-    expect(await states()).toEqual(stopped);
-    await brief(ownerId);
-    expect(lastSent().text).toBe("Good morning.");
-  });
-});
+  }
+);
 
 describe("a goal with a Routine", { timeout: 60_000 }, () => {
   it("links to the Routine, and the Routine gives the numbers", async () => {

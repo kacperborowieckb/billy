@@ -1,7 +1,6 @@
 import { env, introspectWorkflow, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import {
@@ -57,13 +56,13 @@ const changesOf = async (ownerId: string): Promise<ScriptedJobStep[]> => [
   await logsEntryOf(ownerId),
 ];
 
-const receipts = () =>
-  sentTexts().filter((sent) => sent.includes(jobReceiptLead));
+const resultsWithChanges = () =>
+  sentTexts().filter((sent) => sent.includes("All is kept."));
 
 const loggedOnceWithUndo = async (ownerId: string) => {
   expect(await entriesOf(ownerId)).toMatchObject([{ record_state: "draft" }]);
-  await waitFor(() => expect(receipts()).toHaveLength(1));
-  expect(receipts()[0]).toContain(routineName);
+  await waitFor(() => expect(resultsWithChanges()).toHaveLength(1));
+  expect(resultsWithChanges()[0]).toContain(routineName);
 };
 
 const undoesEachChange = async (userId: number, ownerId: string) => {
@@ -80,7 +79,7 @@ const changedOnceWithUndo = async (userId: number, ownerId: string) => {
   expect(jobPromptAt(-1)).toContain(noteText);
   expect(await notesOf(ownerId)).toEqual([{ text: noteText }]);
   await loggedOnceWithUndo(ownerId);
-  expect(receipts()[0]).toContain(noteText);
+  expect(resultsWithChanges()[0]).toContain(noteText);
 
   await undoesEachChange(userId, ownerId);
   await waitFor(async () => expect(await notesOf(ownerId)).toEqual([]));
@@ -108,7 +107,7 @@ describe("A job step that runs again", slow, () => {
     ]);
     scriptModel([handsOver, { say: "I am on it." }]);
     await say(userId, "Keep my trip", fakeTelegram.sent.length);
-    await waitFor(() => expect(sentTexts()).toContain("All is kept."));
+    await waitFor(() => expect(resultsWithChanges()).toHaveLength(1));
 
     await changedOnceWithUndo(userId, ownerId);
   });
@@ -135,7 +134,7 @@ describe("A job step that runs again", slow, () => {
       state.abort("deploy")
     ).catch(() => "restarted");
     resolve(undefined);
-    await waitFor(() => expect(sentTexts()).toContain("All is kept."));
+    await waitFor(() => expect(resultsWithChanges()).toHaveLength(1));
 
     await changedOnceWithUndo(userId, ownerId);
   });
@@ -157,12 +156,12 @@ describe("A job step that runs again", slow, () => {
     resolve(undefined);
     await waitFor(async () =>
       expect(
-        await rowsOf(ownerId, "SELECT kind FROM background_job_messages")
-      ).toEqual([{ kind: "receipt" }])
+        await rowsOf(ownerId, "SELECT job_id FROM background_job_changes")
+      ).toHaveLength(1)
     );
     scriptJobModel([finishJob("All is kept.")]);
     await resumes(userId);
-    await waitFor(() => expect(sentTexts()).toContain("All is kept."));
+    await waitFor(() => expect(resultsWithChanges()).toHaveLength(1));
 
     expect(jobPromptAt(-1)).toContain('"recordState":"draft"');
     await loggedOnceWithUndo(ownerId);

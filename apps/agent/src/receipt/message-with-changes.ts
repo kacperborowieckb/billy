@@ -12,13 +12,25 @@ const timesOf = (sentence: string, sentences: readonly string[]) =>
 const withTimes = (sentence: string, times: number) =>
   times === 1 ? sentence : `${sentence.replace(/\.$/u, "")}, ${times} times.`;
 
+const isToldIn = (text: string, { told }: ReceiptItem) =>
+  told === undefined ||
+  text.includes(told.sentence) ||
+  namesChange(text, told.names);
+
+export const changesNotNamedIn = (
+  text: string,
+  receipt: Option.Option<Receipt>
+): Option.Option<Receipt> =>
+  Option.flatMap(receipt, ({ items }) => {
+    const [first, ...rest] = items.filter((item) => !isToldIn(text, item));
+    return first === undefined
+      ? Option.none()
+      : Option.some({ items: [first, ...rest] });
+  });
+
 const untoldSentencesOf = (text: string, items: readonly ReceiptItem[]) =>
-  items.flatMap(({ told }) =>
-    told === undefined ||
-    text.includes(told.sentence) ||
-    namesChange(text, told.names)
-      ? []
-      : [told.sentence]
+  items.flatMap((item) =>
+    item.told === undefined || isToldIn(text, item) ? [] : [item.told.sentence]
   );
 
 const countedSentencesOf = (sentences: readonly string[]) =>
@@ -37,6 +49,19 @@ const toldSentencesOf = (text: string, { items }: Receipt) =>
 
 export const isShownWithButton = ({ isStoppableSend }: ReceiptItem) =>
   isStoppableSend === true;
+
+export const changesBeforeMessage = (
+  text: string,
+  receipt: Option.Option<Receipt>
+) =>
+  [
+    ...Option.toArray(receipt).map((kept) =>
+      toldSentencesOf(text, kept).join(" ")
+    ),
+    text,
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n");
 
 export const messageWithChanges = (
   text: string,

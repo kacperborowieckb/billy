@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0146](0146-messages-show-no-receipt-lines-and-no-control-buttons.md): the Brief tells the plan in one sentence with no Stop button. The permission still starts only after that Brief.
+
 Date: 2026-12-24
 
 Issue [#1118](https://github.com/kacperborowieckb/billy/issues/1118), spec [#1108](https://github.com/kacperborowieckb/billy/issues/1108), section 6. The repository owner approved the scope of the spec on 2026-12-23. Terms follow [CONTEXT.md](../../CONTEXT.md).

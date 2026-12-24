@@ -46,7 +46,7 @@ import { waitsForBudget } from "./job-budget-wait.ts";
 import { onceForEachCall } from "./job-card-asking.ts";
 import { pausedAtJobLimit } from "./job-limits.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
-import { queueJobTurnReceipt } from "./job-receipt.ts";
+import { keepJobTurnReceipt } from "./job-receipt.ts";
 import { jobTrustOf, jobTurnTrustSourceOf } from "./job-trust.ts";
 import { committedEnd, endingOfReply } from "./job-turn-commit.ts";
 import type { JobTurnEnding } from "./job-turn-commit.ts";
@@ -121,14 +121,14 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
     run._tag === "Replied"
       ? endingOfReply(run.reply, turn)
       : { _tag: "Failed", reason: failedRunReason(run) };
-  const receiptWaits = yield* queueJobTurnReceipt({
+  const sendWaits = yield* keepJobTurnReceipt({
     jobId: turn.job.jobId,
     eventId: turn.eventId,
     tools: turn.tools,
     steps: messages,
     trustLevel: turn.trust.current(),
   });
-  if (receiptWaits) {
+  if (sendWaits) {
     turn.onMessageWaits();
   }
   const end =

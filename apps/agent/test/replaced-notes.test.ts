@@ -152,7 +152,6 @@ type NonReader =
   | "reopenOpenLoop"
   | "captureStateOf"
   | "closedInEvent"
-  | "closedOpenLoopText"
   | "isUnchangedSinceReplace"
   | "isUnchangedSinceEdit"
   | "isUnchangedSinceCapture"

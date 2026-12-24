@@ -7,18 +7,21 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
-import { messageWithChanges } from "../receipt/message-with-changes.ts";
 import {
-  everyChange,
+  isShownWithButton,
+  messageWithChanges,
+} from "../receipt/message-with-changes.ts";
+import {
+  changesOfJob,
   receiptAfter,
   ReceiptSchema,
   receiptOf,
 } from "../receipt/receipt.ts";
-import type { Receipt } from "../receipt/receipt.ts";
+import type { Receipt, ReceiptItem } from "../receipt/receipt.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
+import { keepUntoldJobChanges } from "./untold-job-changes.ts";
 
-export const jobReceiptLead =
-  "While I work on what you asked for, I made these changes:";
+export const jobSendLead = "For this work, I am about to send:";
 
 const JobReceiptJsonSchema = Schema.fromJsonString(
   Schema.Struct({ eventId: Schema.String, receipt: ReceiptSchema })
@@ -29,37 +32,67 @@ const encodeJobReceipt = Schema.encodeSync(JobReceiptJsonSchema);
 export const decodeJobReceipt =
   Schema.decodeUnknownOption(JobReceiptJsonSchema);
 
-const messageIdOf = (eventId: string, { items }: Receipt) => {
+const changeIdOf = (eventId: string, { items }: Receipt) => {
   const [first] = items;
   return `${eventId}:receipt:${first.callId ?? first.ownerLine}`;
 };
 
-interface JobTurnChanges {
+const receiptOfSome = (
+  { items }: Receipt,
+  isWanted: (item: ReceiptItem) => boolean
+): Option.Option<Receipt> => {
+  const [first, ...rest] = items.filter(isWanted);
+  return first === undefined
+    ? Option.none()
+    : Option.some({ items: [first, ...rest] });
+};
+
+interface JobTurnReceipt {
   readonly jobId: string;
   readonly eventId: string;
-  readonly tools: AgentTools;
-  readonly steps: readonly ModelMessage[];
   readonly trustLevel: TrustLevel;
 }
 
-export const queueJobTurnReceipt = Effect.fnUntraced(
-  function* queueJobTurnReceipt({
-    jobId,
-    eventId,
-    tools,
-    steps,
-    trustLevel,
-  }: JobTurnChanges) {
+const queueStoppableSends = Effect.fnUntraced(function* queueStoppableSends(
+  { jobId, eventId, trustLevel }: JobTurnReceipt,
+  sends: Receipt
+) {
+  const { database } = yield* AgentStorage;
+  yield* database
+    .insert(backgroundJobMessages)
+    .values({
+      messageId: changeIdOf(eventId, sends),
+      jobId,
+      kind: "receipt",
+      text: messageWithChanges(jobSendLead, Option.some(sends)),
+      approvalsEventId: null,
+      trustLevel,
+      sendAt: DateTime.formatIso(yield* DateTime.now),
+      state: "waiting",
+      fileId: null,
+      receipt: encodeJobReceipt({ eventId, receipt: sends }),
+    })
+    .onConflictDoNothing();
+});
+
+interface FinishedJobTurn extends JobTurnReceipt {
+  readonly tools: AgentTools;
+  readonly steps: readonly ModelMessage[];
+}
+
+export const keepJobTurnReceipt = Effect.fnUntraced(
+  function* keepJobTurnReceipt({ tools, steps, ...turn }: FinishedJobTurn) {
+    const { jobId, eventId, trustLevel } = turn;
     const progress = yield* TurnProgress;
     const { database } = yield* AgentStorage;
     const receipt = receiptOf({
       tools,
       steps,
-      scope: everyChange,
+      scope: changesOfJob({ readOutsideText: trustLevel === "untrusted" }),
       labels: yield* targetLabelsOfSteps(tools, eventId, steps),
     });
     return yield* database.transaction(() =>
-      Effect.gen(function* queueUntoldChanges() {
+      Effect.gen(function* keepUntoldChanges() {
         const untold = receiptAfter(
           yield* progress.receiptFor(eventId),
           receipt
@@ -69,25 +102,24 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
           receipt,
           listedCallsOfSteps(tools, steps)
         );
-        if (Option.isNone(untold)) {
-          return false;
-        }
-        yield* database
-          .insert(backgroundJobMessages)
-          .values({
-            messageId: messageIdOf(eventId, untold.value),
+        const sends = Option.flatMap(untold, (kept) =>
+          receiptOfSome(kept, isShownWithButton)
+        );
+        const changes = Option.flatMap(untold, (kept) =>
+          receiptOfSome(kept, ({ told }) => told !== undefined)
+        );
+        if (Option.isSome(changes)) {
+          yield* keepUntoldJobChanges({
+            changeId: changeIdOf(eventId, changes.value),
             jobId,
-            kind: "receipt",
-            text: messageWithChanges(jobReceiptLead, untold),
-            approvalsEventId: null,
-            trustLevel,
-            sendAt: DateTime.formatIso(yield* DateTime.now),
-            state: "waiting",
-            fileId: null,
-            receipt: encodeJobReceipt({ eventId, receipt: untold.value }),
-          })
-          .onConflictDoNothing();
-        return true;
+            eventId,
+            receipt: changes.value,
+          });
+        }
+        if (Option.isSome(sends)) {
+          yield* queueStoppableSends(turn, sends.value);
+        }
+        return Option.isSome(sends);
       })
     );
   }

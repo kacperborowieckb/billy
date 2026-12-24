@@ -3,7 +3,6 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import {
   finishJobToolName,
   keepWorkingToolName,
@@ -352,7 +351,9 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
 
     await startJobInChat(9204, "Look up my lunch notes in my workspace");
     await waitFor(() =>
-      expect(sentTexts()).toContain("I found the lunch notes.")
+      expect(sentTexts()).toContain(
+        "I changed something in Test server.\n\nI found the lunch notes."
+      )
     );
 
     const offered = (fakeJobModel.doGenerateCalls[0]?.tools ?? []).map(
@@ -390,14 +391,6 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
       "search",
       "add_card",
     ]);
-    expect(sentTexts()).toContainEqual(
-      expect.stringMatching(
-        new RegExp(
-          `^${jobReceiptLead}\n\nI changed something in Test server\\.$`,
-          "u"
-        )
-      )
-    );
     expect(await jobOf(ownerId)).toMatchObject({ status: "done" });
     expect(
       await rowsOf(ownerId, "SELECT state FROM pending_approvals")

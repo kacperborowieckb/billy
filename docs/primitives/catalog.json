@@ -1614,7 +1614,9 @@
         "workflow_instance_id of the job row names the one instance that may work; each other instance gets Ended. A Job Turn that runs again goes on from its finished tool calls (TurnProgress).",
         "Code keeps the result of finish_job as a text File of the job with the Trust Level of the job; the Write-back of an untrusted result is a Stub with that File id, and Forget of a job deletes every File of the job.",
         "A Job Turn is a run without Owner words (Turn gate facts runWithoutOwnerWords and eachLastingChangeWaitsForTap): an Undoable change runs with no tap up to maxUnaskedChangesPerRun, counted for all Job Turns of the job under the job id, a call that a Grant covers under the code-checked rule waits in the Outbox (grantReviewOf gives the Job Turn the same Grant lookups as a chat Turn), and every other call that is not Read or Blocked waits for a tap (a call that stores a Standing Instruction is refused); the waiting calls of a Job Turn join Batches of at most 10 calls with the origin BackgroundJobRun and a 7-day expiry (jobCardExpiryMillis).",
-        "After a Job Turn that changed something with no tap, queueJobTurnReceipt queues one receipt message (kind receipt, the Receipt in its receipt column) that goes out with one sentence for each change, no button, and no model call; only Quiet Hours hold it.",
+        "After a Job Turn that changed something with no tap, keepJobTurnReceipt keeps the changes in background_job_changes (untold-job-changes.ts).",
+        "The next message of the job, or the next Brief, whichever comes first, takes the changes and gets one sentence for each change that its text does not name (decision 0146).",
+        "Only a send that nobody can take back gets its own message (kind receipt) with its button.",
         "A Job Turn that keeps working with waiting calls sends a cards message and parks the Workflow with waitForEvent until a tap or an expiry wakes it (wakeJobOf).",
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
@@ -1707,7 +1709,6 @@
         "The goal_help step (Model Task outcome_review) gives each piece of self-started help its own label: it is in the goal-lesson primitive.",
         "The habits step (Model Task outcome_review, one call of its own) learns a Follow-up Habit: followUpPatternsOf counts the clear labels of the last 56 days by part of the local day and by weekday or weekend, the model only says if the time is the cause and picks a supported value of a closed list, and code checks it again. FollowUpHabits holds the active habits; ownerContextOf writes them into the Owner Context Block, and a habit whose pattern is gone is removed with no model call.",
         "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no onboarding question asks it once, and it goes away with its fact.",
-        "brief-closes.ts owns the one line of the closes in the Brief: planClosesForBrief takes the due closes, Delivery adds briefClosesLineOf with its Undo offers, and recordClosesShown ends them when the send is confirmed.",
         "list_changes (receipt/list-changes-tool.ts) is the Read tool of the main Conversation that lists the changes of the chat, of jobs, and of the night, newest first and in pages, with the date, the change, the undo item id, and the undo state, the reason of a night change, and the active Follow-up Habits with their numbers; a new kind of night change needs only its words in night-change-words.ts. undo_receipt_item undoes a change by that id.",
         "NightReviewStore.undoneChanges gives the undone changes of a kind, so that the check of the kind does not make one again.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
@@ -1723,6 +1724,7 @@
         "apps/agent/control/fake-habit-review.ts"
       ],
       "docs": [
+        "docs/decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0114-night-review.md",
         "docs/areas/schedules-and-proactivity.md",
         "docs/areas/receipts-and-undo.md",
@@ -1753,7 +1755,7 @@
         "GoalPlans is the store: list, byId, start (no second plan for the same goal), edit, end, the undo with a version check, the links to Profile facts, the lines of the Brief, and the questions about a reached goal.",
         "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
         "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message, except a change that only stops or starts a kind of help (decision 0123).",
-        "brief-goals.ts gives the Brief its code lines and buttons: Stop for each new plan, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
+        "brief-goals.ts gives the Brief its code lines and buttons: a sentence for each new plan of the night, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction. An active one permits a Planned Job (decision 0137), and no change in a service.",
         "goal-plan-notes-trust.ts applies trustLevelOfSavedValues to the goal and the notes that a start or a change of a Goal Plan writes.",
         "An untrusted plan becomes owner only by a change of all four notes.",
@@ -1769,6 +1771,7 @@
         "apps/agent/control/fake-goal-review.ts"
       ],
       "docs": [
+        "docs/decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
@@ -1830,6 +1833,7 @@
         "Quiet Looks (decision 0119): three silent runs a day that bring finished help for an active Goal Plan.",
         "runQuietLook handles the fired Schedule: at most three looks in a local day, none in Quiet Hours, and no second model call after a restart.",
         "look-news compares the plans, the Google Calendar events, and the Open Loops with what an earlier look saw, so a look with nothing new makes no model call.",
+        "A look does not use a plan of the Night Review before a Brief told it (decision 0146).",
         "look-tools gives the work call the tools that the facts of a Quiet Look permit, and code refuses each call that does not read.",
         "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
         "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
@@ -1848,6 +1852,7 @@
         "apps/agent/control/look-step.ts"
       ],
       "docs": [
+        "docs/decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",

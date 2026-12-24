@@ -8,6 +8,7 @@ import {
   backgroundJobMessages,
   backgroundJobs,
 } from "./background-job-schema.ts";
+import { deleteChangesOfJob } from "./job-change-rows.ts";
 import { endedContent } from "./job-rows.ts";
 import { everyInstanceIdOf } from "./job-runner-id.ts";
 import type { jobSteeringStore } from "./job-steering.ts";
@@ -63,6 +64,7 @@ export const forgottenJobsOf = ({
       yield* database
         .delete(backgroundJobMessages)
         .where(eq(backgroundJobMessages.jobId, jobId));
+      yield* deleteChangesOfJob(database, jobId);
       yield* steering.deleteOfJob(jobId);
       yield* deletePicturesOf(database, [jobId]);
       yield* files.deleteOfJob(jobId);
