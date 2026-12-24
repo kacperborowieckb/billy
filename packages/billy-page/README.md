@@ -1,0 +1,76 @@
+# Billy Page renderer
+
+This package draws a **Billy Page** ([CONTEXT.md](../../CONTEXT.md)) from its layout and its named values. It has the first kit of parts and a bench that proves the page without a deploy. The reasons are in [0140](../../docs/decisions/0140-billy-pages-have-a-free-layout-with-a-kit.md) and [0141](../../docs/decisions/0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md).
+
+The rules and the built status are in the area doc [Billy Pages](../../docs/areas/billy-pages.md).
+
+## Draw a page
+
+`@repo/billy-page` gives two documents from one `PageDrawing` (name, layout, sources, locale, time zone):
+
+- `pageBodyDocument(drawing, appearance)`: the page itself. Use it alone for a copy (a picture or a PDF).
+- `livePageDocument(drawing, appearance)`: a document around the same page body, in a sandboxed frame. Use it in Telegram and in the app.
+
+`appearance` can force `theme` and `textScale`. Without it, the page follows the theme and the text size of the device.
+
+Both functions are pure and need no DOM, so the Worker, the app, and Node can call them.
+
+Around a live page, two things connect it with its surroundings (`@repo/billy-page/live-page`):
+
+- The window event `billy-page` tells `PageDrawn` (with the problems of the layout) or `OpenLink` (with one link that is in the data).
+- `window.billyPage.showSources(sources)` replaces the named sources and keeps the others. The chosen tab, the sort, the search text, and the focus stay.
+
+A copy is ready when its `html` element has `data-problems`.
+
+## Sources
+
+Each source has a `label`, its `data` (JSON), `readAt`, and an optional `problem` in plain words. Code draws the time of each source, and each problem, at the foot of the page. The foot is outside the layout, and a style on the foot element cannot hide it. A layout can still hide it in other ways, for example when it changes the color tokens or cuts the page, so Billy must look at the picture.
+
+A link of the data is a string that is one full `http` or `https` address. An address inside a longer text is not a link.
+
+## Write a layout
+
+A layout is HTML, CSS, and SVG. It can hold each form that the need asks for. It refers to values by name, and it runs no script. The renderer keeps the content of a `<form>` and removes the form, because a page sends nothing.
+
+| Write | For |
+| --- | --- |
+| `{{race.day}}` | A value, in text or in an attribute. Text gets the number format of the Owner; an attribute gets the plain value. |
+| <code>{{race.day &#124; date}}</code> | A format: `number`, `percent`, `date`, `day`, `time`, `datetime`, or `plain`. |
+| `data-each="flat in flats"` | Repeats the element for each item, also in SVG. |
+| `data-if="race.onPlan"`, `data-if="!race.onPlan"` | Keeps the element only when the value holds. An empty list does not hold. |
+
+The colors, type, and spaces are the custom properties of [@repo/tokens](../tokens/README.md). The text sizes are in `rem` here, so they follow the person. The styles of a layout win over the styles of the kit.
+
+## The kit
+
+| Part | Attributes |
+| --- | --- |
+| `<billy-number>` | `of`, `label`, `unit`, `format` |
+| `<billy-progress>` | `of`, `target`, `label`, `unit`, `format` |
+| `<billy-chart>` with `<billy-series of label>` | `of` (a list), `x`, `kind` (`bar` or `line`), `label`, `unit`, `format` (of `x`) |
+| `<billy-table>` with `<billy-column of label format>` | `of` (a list), `label`, `sort`, `filter` (the label of the search field). A column can hold its own markup with `item`. |
+| `<billy-timeline>` | `of` (a list), `time`, `label`, `format`. Its content is the markup of one `item`. |
+| `<billy-picture>` | `of` (a `data:image/` value), `alt`, `caption` |
+| `<billy-tabs>` with `<billy-tab label>` | `label` |
+
+`label` and `alt` are the names for a screen reader, so a part with no name is a problem. The renderer also reports an unknown value, a wrong type, and an unknown part. It draws "–" for a value that is not there.
+
+## The bench
+
+```sh
+pnpm --filter @repo/billy-page bench packages/billy-page/bench/pages/every-part --out .scratch/page --theme dark
+```
+
+This writes `picture.png` at phone width and `report.json`. The report lists the requests that left the page (`reached`), the attempts that the browser stopped (`stopped`), the navigations, the links that the page asked to open, and the problems of the layout. `hostile` in place of the folder draws the hostile page. `--surface live` uses the live document, and `--text-scale 1.6` a larger text.
+
+The command draws the page two times: one time for the picture and one time for the taps. After a picture, Chrome sends no tap to the sandboxed frame of a live page.
+
+A page folder holds `layout.html` and `drawing.json`. Code calls the same bench with `openBench()` from `@repo/billy-page/bench`.
+
+`@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
+
+The bench needs Google Chrome on the machine. It sends each request to a recorder on this machine, so nothing reaches the internet.
+
+## Change the renderer
+
+`src/body` runs inside the sandbox, and `src/live` runs around it. `pnpm --filter @repo/billy-page build` writes both, with the hashes that the network block permits, to `src/generated`. Commit these files and never edit them by hand.

@@ -1,0 +1,26 @@
+{
+  "name": "@repo/billy-page",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/render-page.ts",
+    "./drawing": "./src/page-drawing.ts",
+    "./live-page": "./src/live-page.ts",
+    "./bench": "./bench/open-bench.ts",
+    "./bench/telegram-login": "./bench/telegram-login.ts"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "bench": "node bench/main.ts",
+    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.browser.json",
+    "test": "node --test --test-timeout=60000 --test-force-exit test/*.test.ts",
+    "verify": "pnpm typecheck && node build.ts --check && pnpm test"
+  },
+  "devDependencies": {
+    "@repo/tokens": "workspace:*",
+    "@types/node": "^24.19.2",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "typescript": "^7.0.2"
+  }
+}

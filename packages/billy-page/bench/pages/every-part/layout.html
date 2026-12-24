@@ -1,0 +1,155 @@
+<style>
+  .opening {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+  .opening p {
+    color: var(--color-ink-muted);
+  }
+  .route {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 24px 0 8px;
+  }
+  .route text {
+    font: var(--text-body-strong);
+    fill: var(--color-ink);
+  }
+  section {
+    margin-top: 40px;
+  }
+  section > h2 {
+    margin-bottom: 12px;
+  }
+</style>
+
+<div class="opening">
+  <h1>Your half marathon in Gdynia</h1>
+  <p>
+    The race is on {{race.day | date}}. Your long run grows each week, and the
+    plan still has room.
+  </p>
+</div>
+
+<billy-number
+  of="race.longestRun"
+  label="Longest run so far"
+  unit="km"
+></billy-number>
+
+<svg
+  class="route"
+  viewBox="0 0 360 120"
+  role="img"
+  aria-label="The way to the race distance, with your longest run marked"
+>
+  <path
+    d="M10 100 C 90 100, 90 30, 170 50 S 270 90, 350 20"
+    fill="none"
+    stroke="var(--color-line-strong)"
+    stroke-width="3"
+  />
+  <path
+    d="M10 100 C 90 100, 90 30, 170 50 S 270 90, 350 20"
+    fill="none"
+    stroke="var(--color-forest)"
+    stroke-width="3"
+    pathLength="{{race.distance}}"
+    stroke-dasharray="{{race.longestRun}} {{race.distance}}"
+  />
+  <circle
+    data-each="mark in race.marks"
+    cx="{{mark.x}}"
+    cy="{{mark.y}}"
+    r="5"
+    fill="var(--color-surface)"
+    stroke="var(--color-forest)"
+    stroke-width="3"
+  />
+  <text x="10" y="118">Start</text>
+  <text x="350" y="68" text-anchor="end">{{race.distance}} km</text>
+</svg>
+
+<section>
+  <billy-progress
+    of="race.done"
+    target="race.planned"
+    label="Runs in the plan"
+    unit="runs"
+  ></billy-progress>
+  <p data-if="race.onPlan">You are on plan.</p>
+</section>
+
+<section>
+  <billy-chart
+    of="weeks"
+    kind="bar"
+    x="start"
+    format="day"
+    label="Distance each week"
+    unit="km"
+  >
+    <billy-series of="run" label="Run"></billy-series>
+    <billy-series of="plan" label="Plan"></billy-series>
+  </billy-chart>
+</section>
+
+<section>
+  <billy-chart
+    of="weeks"
+    kind="line"
+    x="start"
+    format="day"
+    label="Pace of the long run"
+    unit="minutes for each km"
+  >
+    <billy-series of="pace" label="Pace"></billy-series>
+  </billy-chart>
+</section>
+
+<section>
+  <h2>What comes next</h2>
+  <billy-tabs label="What comes next">
+    <billy-tab label="This week">
+      <billy-timeline of="next" time="at" label="Runs of this week">
+        <strong>{{item.title}}</strong>
+        <p>{{item.detail}}</p>
+      </billy-timeline>
+    </billy-tab>
+    <billy-tab label="Race day">
+      <billy-timeline
+        of="raceDay"
+        time="at"
+        format="time"
+        label="Plan of the race day"
+      >
+        <strong>{{item.title}}</strong>
+      </billy-timeline>
+    </billy-tab>
+  </billy-tabs>
+</section>
+
+<section>
+  <billy-table
+    of="shoes"
+    label="Shoes that you looked at"
+    sort
+    filter="Find a shoe"
+  >
+    <billy-column of="name" label="Shoe"
+      ><a href="{{item.url}}">{{item.name}}</a></billy-column
+    >
+    <billy-column of="price" label="Price, EUR"></billy-column>
+    <billy-column of="weight" label="Weight, g"></billy-column>
+  </billy-table>
+</section>
+
+<section>
+  <billy-picture
+    of="photo"
+    alt="A path along the sea with a low sun"
+    caption="The path of Sunday's run"
+  ></billy-picture>
+</section>
