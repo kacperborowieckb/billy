@@ -63,6 +63,7 @@ export interface RunFacts {
   readonly startsWork: boolean;
   readonly hasWorkLog?: true;
   readonly forGoal?: true;
+  readonly sendsPictures?: boolean;
   readonly steps?: StepLoop;
 }
 
@@ -129,6 +130,7 @@ const job = {
   ],
   hasMinutes: true,
   startsWork: false,
+  sendsPictures: true,
   steps: "Background Job",
 } as const satisfies RunFacts;
 
@@ -149,6 +151,7 @@ const goalDraft = {
   ...ownJob,
   reads: ["Notes", "files", "record queries", "connected services", "watches"],
   forGoal: true,
+  sendsPictures: false,
 } as const satisfies RunFacts;
 
 export const runFacts = {
@@ -197,9 +200,10 @@ export const runFacts = {
     reads: ["web pages"],
     changes: [],
     hasMinutes: true,
+    sendsPictures: true,
     steps: "Part",
   },
-  goalResearch: { ...ownJob, forGoal: true },
+  goalResearch: { ...ownJob, forGoal: true, sendsPictures: false },
   goalDraft,
   reminder: withNoTools("owner"),
   checkIn: withNoTools("billy"),

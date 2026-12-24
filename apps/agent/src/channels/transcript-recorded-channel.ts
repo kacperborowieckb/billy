@@ -9,6 +9,7 @@ import type {
   ConfirmedPart,
   Delivery,
   FailedDelivery,
+  OutgoingAlbum,
   OutgoingApprovalMessage,
   OutgoingMessage,
   OutgoingOwnerProofLink,
@@ -115,6 +116,16 @@ export const recordedInTranscript =
             )
           )
         : Effect.void;
+    const recordAlbum = (album: OutgoingAlbum) => (delivery: Delivery) =>
+      delivery._tag === "Confirmed"
+        ? storedThenSynced(
+            sinks,
+            transcript.appendBillyAlbum(adapter.name, album, [
+              ...(delivery.earlierChannelMessageIds ?? []),
+              delivery.channelMessageId,
+            ])
+          )
+        : Effect.void;
     const recordOwnerProofLink =
       (link: OutgoingOwnerProofLink) => (delivery: Delivery) =>
         delivery._tag === "Confirmed"
@@ -175,6 +186,8 @@ export const recordedInTranscript =
           .pipe(Effect.tap(recordDocument(document))),
       sendPicture: (picture) =>
         adapter.sendPicture(picture).pipe(Effect.tap(recordPicture(picture))),
+      sendAlbum: (album) =>
+        adapter.sendAlbum(album).pipe(Effect.tap(recordAlbum(album))),
       sendOwnerProofLink: (link) =>
         adapter
           .sendOwnerProofLink(link)

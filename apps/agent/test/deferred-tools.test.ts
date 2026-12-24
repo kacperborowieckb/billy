@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { showCurrentScreenToolName } from "../src/background-job/show-current-screen-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { withDeferredTools } from "../src/deferred-tools/deferred-tools.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
@@ -44,7 +45,7 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 34_465;
+const systemTextCharacterLimit = 34_520;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -547,7 +548,9 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     expect(lastCall().tools).toStrictEqual(
       beforeTap.tools?.filter(
         ({ name }) =>
-          !name.includes("background_job") && name !== workLogToolName
+          !name.includes("background_job") &&
+          name !== showCurrentScreenToolName &&
+          name !== workLogToolName
       )
     );
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([

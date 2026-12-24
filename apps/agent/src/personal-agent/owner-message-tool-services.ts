@@ -4,6 +4,7 @@ import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { StartJob } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
 import type { Files } from "../file/files.ts";
 import type { ForgetExecutor } from "../forget/forget-executor.ts";
@@ -63,6 +64,7 @@ export interface OwnerMessageToolServices
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
+  readonly browserTaskQueue: BrowserTaskQueue["Service"];
   readonly startJob: StartJob;
   readonly inbox: Inbox["Service"];
   readonly triggers: Triggers["Service"];

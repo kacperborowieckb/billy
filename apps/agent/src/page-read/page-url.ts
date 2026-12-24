@@ -24,3 +24,5 @@ export const PageUrl = Schema.String.pipe(
 );
 
 export const pageHostOf = (url: string) => URL.parse(url)?.host ?? "";
+
+export const isWebAddress = (url: string) => /^https?:/iu.test(url);

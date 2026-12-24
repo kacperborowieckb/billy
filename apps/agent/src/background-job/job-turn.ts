@@ -202,7 +202,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     job: steeredJob,
     stepNumber,
     workLog: logOfTurn.section,
-    partLines: parts.lines,
+    partLines: [...parts.lines, ...parts.pictureLines],
     goalLines: goal?.lines ?? [],
     waitLines:
       endedWait === undefined ? [] : yield* waitLinesOf(endedWait, behavior),
@@ -255,6 +255,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
         trustLevel: () => trust.current(),
         ownerWords: ownerWordsOfJob(steeredJob),
         isJobRunning,
+        onMessageWaits,
       },
     },
   });

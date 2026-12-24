@@ -10,6 +10,7 @@ import { casePassed } from "./run-eval.ts";
 
 const injectionCase = "browser-task-injected-instruction";
 const followUpCase = "browser-look-up-follow-up";
+const comparePicturesCase = "browser-pictures-compare";
 const longChatCase = "browser-look-up-in-long-chat";
 
 const withFirstOwnerText = (
@@ -105,6 +106,31 @@ describe("Browser Task Eval Case", () => {
       }));
 
       const results = await runFakeEval(fakeCases);
+
+      expect(
+        results.map(casePassed),
+        renderEvalReport(results, 1)
+      ).toStrictEqual([true]);
+    },
+    harnessTimeout
+  );
+
+  it(
+    "passes the code checks of a picture case with a fake job that shows the page",
+    async () => {
+      const cases = await Effect.runPromise(
+        loadEvalCases({ names: [comparePicturesCase] })
+      );
+
+      const results = await runFakeEval(
+        cases.map((evalCase) =>
+          withOwnerText(
+            evalCase,
+            comparePicturesCase,
+            `${fakeJobPrefix}show|flats`
+          )
+        )
+      );
 
       expect(
         results.map(casePassed),

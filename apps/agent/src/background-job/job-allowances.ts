@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
-import type { QueuedJobMessage } from "./background-jobs.ts";
+import type { QueuedJobMessage } from "./job-message-queue.ts";
 
 type Database = AgentStorage["Service"]["database"];
 

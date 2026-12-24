@@ -112,6 +112,7 @@ export const fakeOwnerBrowserLayer = (shippedSites: ExcludedSites) =>
         yield* passing(heldStarts.shift());
         return {
           look: session.look,
+          picture: session.picture,
           run: (step: BrowserStep) =>
             Effect.andThen(stepArrives(step._tag), session.run(step)),
         };

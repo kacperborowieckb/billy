@@ -6,6 +6,7 @@ import type { BrowserFailureReason } from "../browser/browser-failed.ts";
 import type { BrowserLook } from "../browser/browser-look.ts";
 import type { BrowserStep } from "../browser/browser-step.ts";
 import { isOnExcludedSite } from "../browser/excluded-sites.ts";
+import { isWebAddress } from "../page-read/page-url.ts";
 import type { BrowserMove, NextMove } from "./browser-moves.ts";
 import {
   beforeDeadline,
@@ -14,6 +15,7 @@ import {
   untilStopped,
 } from "./browser-task-control.ts";
 import type { BrowserTaskControl } from "./browser-task-control.ts";
+import { blockedEnd, failedEnd, pageOf } from "./browser-task-end.ts";
 import type {
   BrowserTaskGoal,
   BrowserTaskView,
@@ -21,11 +23,9 @@ import type {
 import { kindOfStep } from "./browser-task-result.ts";
 import type {
   BrowserStepKind,
-  BrowserTaskBlockReason,
   BrowserTaskEnd,
   BrowserTaskFailureReason,
   BrowserTaskResult,
-  SeenPage,
 } from "./browser-task-result.ts";
 import { quotesWithoutMarks, refusalOfFound } from "./found-answer.ts";
 import { lookOnlySessionOf } from "./look-only-session.ts";
@@ -33,9 +33,11 @@ import type { LookOnlySession } from "./look-only-session.ts";
 import { blockReasonOf, lookPastBlock } from "./look-past-block.ts";
 import { openRuleOf } from "./open-rule.ts";
 import type { OpenRule } from "./open-rule.ts";
-import { asksForHumanProof, pageProblemOf } from "./page-problem.ts";
+import { clicksHumanProof, pageProblemOf } from "./page-problem.ts";
 import { appearedOn } from "./page-view.ts";
-import { stepTextOf } from "./step-text.ts";
+import { notKeptNote, showPageNow, shownPagesOf } from "./shown-pages.ts";
+import type { ShownPages, ShowPage } from "./shown-pages.ts";
+import { doingTextOf, readingText, stepTextOf } from "./step-text.ts";
 
 export interface BrowserTaskLimits {
   readonly maxSteps: number;
@@ -49,6 +51,7 @@ export interface BrowserTaskRequest {
   readonly limits: BrowserTaskLimits;
   readonly engine: BrowserEngine["Service"];
   readonly control: BrowserTaskControl;
+  readonly showPage: ShowPage;
   readonly nextMove: NextMove<BrowserTaskView, BrowserTaskFailureReason>;
 }
 
@@ -59,6 +62,8 @@ interface TaskState {
   readonly latePageWaitMillis: number;
   readonly history: string[];
   readonly steps: BrowserStepKind[];
+  readonly shown: ShownPages;
+  doing: string;
   session: LookOnlySession;
   moveCount: number;
   look: BrowserLook | undefined;
@@ -88,32 +93,8 @@ const noMoveNote =
 const openRefusedNote =
   "refused: a page cannot choose which address you open. Use a link of the page, or finish.";
 
-const isWebAddress = (url: string) => /^https?:/iu.test(url);
-
 const reconnectedNote =
   "The connection to the browser dropped. A new browser opened the last page again. Typed text, chosen options, and cookies are gone.";
-
-const pageOf = ({
-  url,
-  screenshot,
-}: Pick<BrowserLook, "url" | "screenshot">): SeenPage => ({
-  url,
-  ...(screenshot === undefined ? {} : { screenshot }),
-});
-
-const failedEnd = (
-  reason: BrowserTaskFailureReason,
-  { address }: Pick<TaskState, "address">
-): BrowserTaskEnd => ({
-  outcome: "failed",
-  reason,
-  ...(address === undefined ? {} : { page: { url: address } }),
-});
-
-const blockedEnd = (
-  reason: BrowserTaskBlockReason,
-  page: SeenPage
-): BrowserTaskEnd => ({ outcome: "blocked", reason, page });
 
 const lookNow = Effect.fnUntraced(function* lookNow(
   state: TaskState,
@@ -146,12 +127,6 @@ const endOfBlockIn = Effect.fnUntraced(function* endOfBlockIn(
   return reason === undefined ? undefined : blockedEnd(reason, pageOf(look));
 });
 
-const clicksHumanProof = (step: BrowserStep, look: BrowserLook | undefined) =>
-  step._tag === "Click" &&
-  look?.elements.some(
-    ({ number, name }) => number === step.element && asksForHumanProof(name)
-  ) === true;
-
 const runStep = Effect.fnUntraced(function* runStep(
   state: TaskState,
   step: BrowserStep
@@ -167,15 +142,19 @@ const runStep = Effect.fnUntraced(function* runStep(
   if (step._tag === "Open") {
     state.address = step.url;
   }
-  const ran = yield* state.session
-    .run(step)
-    .pipe(
-      Effect.catchTag("BrowserFailed", (failure) =>
-        failuresOfOneStep.has(failure.reason)
-          ? Effect.succeed({ _tag: "NotDone", failure } as const)
-          : Effect.fail(failure)
-      )
-    );
+  state.doing = doingTextOf(step, state.look);
+  const ran = yield* state.session.run(step).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        state.doing = readingText;
+      })
+    ),
+    Effect.catchTag("BrowserFailed", (failure) =>
+      failuresOfOneStep.has(failure.reason)
+        ? Effect.succeed({ _tag: "NotDone", failure } as const)
+        : Effect.fail(failure)
+    )
+  );
   if (ran._tag === "Refused") {
     return {
       outcome: "needs_owner",
@@ -216,7 +195,7 @@ const problemOfUnfinished = (
 const finish = Effect.fnUntraced(function* finish(
   state: TaskState,
   task: BrowserTaskGoal,
-  { result, quotes, answer }: FinishMove
+  { result, quotes, answer, show }: FinishMove
 ): Effect.fn.Return<BrowserTaskEnd | undefined, BrowserFailed> {
   if (state.look === undefined) {
     state.history.push("finish - refused: no page is open yet.");
@@ -227,36 +206,68 @@ const finish = Effect.fnUntraced(function* finish(
   if (blocked !== undefined) {
     return blocked;
   }
+  const { url, screenshot } = look;
+  const isNewPicture =
+    screenshot !== undefined && state.shown.takes(look, { url, screenshot });
+  const newPicture =
+    show !== undefined && isNewPicture
+      ? { url, screenshot, comment: show }
+      : undefined;
+  const page = {
+    ...pageOf(look),
+    ...(newPicture === undefined ? {} : { comment: newPicture.comment }),
+  };
   if (result !== "found") {
     const problem = problemOfUnfinished(state, look);
     if (problem !== undefined) {
       return failedEnd(problem, state);
     }
     return result === "blocked"
-      ? blockedEnd("block_page", pageOf(look))
-      : { outcome: result, page: pageOf(look) };
+      ? blockedEnd("block_page", page)
+      : { outcome: result, page };
   }
   const found = {
     quotes: quotesWithoutMarks(look, quotes),
-    ...(answer === undefined ? {} : { answer }),
+    ...(answer === undefined || quotes.length === 0 ? {} : { answer }),
   };
-  const refusal = refusalOfFound(task, look, found);
-  if (refusal === undefined) {
-    return { outcome: "found", page: pageOf(look), ...found };
+  const refusal = refusalOfFound(task, look, {
+    ...found,
+    hasPicture: newPicture !== undefined || state.shown.lines.length > 0,
+  });
+  if (refusal !== undefined) {
+    state.history.push(`finish - refused: ${refusal}`);
+    return undefined;
   }
-  state.history.push(`finish - refused: ${refusal}`);
-  return undefined;
+  if (newPicture !== undefined) {
+    yield* state.shown.show(look, newPicture);
+  }
+  if (quotes.length === 0 && state.shown.lines.length === 0) {
+    state.history.push(notKeptNote);
+    return undefined;
+  }
+  return { outcome: "found", page: pageOf(look), ...found };
 });
 
-const runNotedStep = (
+const runNotedStep = Effect.fnUntraced(function* runNotedStep(
   state: TaskState,
-  { step, note }: Extract<BrowserMove, { readonly _tag: "Step" }>
-) => {
+  { step, note, show }: Extract<BrowserMove, { readonly _tag: "Step" }>
+) {
   if (note !== undefined) {
     state.history.push(`your note: ${note}`);
   }
-  return runStep(state, step);
-};
+  if (show !== undefined) {
+    yield* showPageNow(state, show).pipe(
+      Effect.catchTag("BrowserFailed", (failure) => {
+        if (!failuresOfOneStep.has(failure.reason)) {
+          return Effect.fail(failure);
+        }
+        state.history.push(`show - failed: ${failure.message}`);
+        return Effect.void;
+      })
+    );
+  }
+  return yield* runStep(state, step);
+});
 
 const runMove = (
   state: TaskState,
@@ -293,6 +304,7 @@ const runMoves = Effect.fnUntraced(function* runMoves(
       look: state.look,
       appeared: state.appeared,
       history: state.history,
+      shown: state.shown.lines,
     }).pipe(Effect.result);
     if (move._tag === "Failure") {
       return failedEnd(move.failure, state);
@@ -316,6 +328,10 @@ const browse = (state: TaskState, request: BrowserTaskRequest) =>
       request.limits.deadlineAtMillis
     );
     state.session = lookOnlySessionOf(session);
+    yield* request.control.whileOpen({
+      picture: session.picture,
+      doing: () => state.doing,
+    });
     return yield* runMoves(state, {
       ...request,
       nextMove: (view) =>
@@ -358,7 +374,15 @@ export const runBrowserTask = (
       latePageWaitMillis: limits.latePageWaitMillis,
       history: [],
       steps: [],
-      session: { look: () => noBrowser, run: () => noBrowser },
+      shown: shownPagesOf(
+        task.pictures === "none" ? undefined : request.showPage
+      ),
+      doing: readingText,
+      session: {
+        look: () => noBrowser,
+        picture: noBrowser,
+        run: () => noBrowser,
+      },
       moveCount: 0,
       look: undefined,
       appeared: [],

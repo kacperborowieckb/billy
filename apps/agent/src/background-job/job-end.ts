@@ -11,6 +11,7 @@ import { callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
 import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
+import { unsentPictureItemsOf } from "./job-message-items.ts";
 import { sendDueJobMessages } from "./job-messages.ts";
 import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
@@ -20,6 +21,9 @@ const stepsText = (steps: number) =>
 
 export const changesWithReceiptsText =
   "The changes that I made with no tap are in my messages with Undo buttons.";
+
+export const picturesBeforeFailureText =
+  "The pictures that I took before that follow.";
 
 const approvedChangesText = (doneCalls: readonly JobCall[]) =>
   [
@@ -72,14 +76,17 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   yield* withdrawPartCardsOf(failedEventId, job.value);
   const calls = yield* callsOfJob(jobId, stepsDone);
   const untappedChanges = (yield* progress.outsideChangesFor(jobId)).length;
-  const failed = yield* jobs.recordFailed(jobId, (running) =>
-    running.origin === "goal_plan"
-      ? undefined
-      : {
-          kind: "failure",
-          text: failedJobText(running, calls, untappedChanges),
-        }
-  );
+  const pictureItems = unsentPictureItemsOf(yield* jobs.pictures.ofJob(jobId));
+  const failed = yield* jobs.recordFailed(jobId, (running) => {
+    if (running.origin === "goal_plan") {
+      return;
+    }
+    const text = [
+      failedJobText(running, calls, untappedChanges),
+      ...(pictureItems.length === 0 ? [] : [picturesBeforeFailureText]),
+    ].join(" ");
+    return { kind: "failure", text, items: [{ text }, ...pictureItems] };
+  });
   if (failed) {
     yield* progress.forgetSettled([failedEventId]);
   }

@@ -2,7 +2,7 @@ import { Context } from "effect";
 import type { Effect, Scope } from "effect";
 
 import type { BrowserFailed, BrowserFailureReason } from "./browser-failed.ts";
-import type { BrowserLook } from "./browser-look.ts";
+import type { BrowserLook, PagePicture } from "./browser-look.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 
@@ -19,6 +19,7 @@ export interface BrowserSession {
   readonly look: (
     options: LookOptions
   ) => Effect.Effect<BrowserLook, BrowserFailed>;
+  readonly picture: Effect.Effect<PagePicture, BrowserFailed>;
   readonly run: (step: BrowserStep) => Effect.Effect<void, BrowserFailed>;
 }
 

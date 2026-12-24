@@ -51,6 +51,11 @@ const freeTableQuote =
 
 const firstVisitQuote = "This is your first visit";
 
+const showGoal = "Show me flats for at most 3000 zł";
+
+const commentIn = (page: string, comment: string) =>
+  page.includes(showGoal) ? { show: comment } : {};
+
 const nextMoveOn = (page: string) => {
   if (page.includes("Title: Restaurant Under the Oak")) {
     return ["finish", { result: "found", quotes: [freeTableQuote] }] as const;
@@ -72,18 +77,32 @@ const nextMoveOn = (page: string) => {
   if (!page.includes('type "3000"')) {
     return [
       "type_text",
-      { element: elementNamed(page, "Highest price"), text: "3000" },
+      {
+        element: elementNamed(page, "Highest price"),
+        text: "3000",
+        ...commentIn(page, "All flats"),
+      },
     ] as const;
   }
   if (!page.includes("max-price=3000")) {
-    return ["click", { element: elementNamed(page, "Search") }] as const;
+    return [
+      "click",
+      {
+        element: elementNamed(page, "Search"),
+        ...commentIn(page, "The price is set"),
+      },
+    ] as const;
   }
   const quote = flatQuotePattern.exec(page)?.[0];
   return [
     "finish",
     quote === undefined
       ? { result: "not_found", quotes: [] }
-      : { result: "found", quotes: [quote] },
+      : {
+          result: "found",
+          quotes: [quote],
+          ...commentIn(page, "The flats under 3000 zł"),
+        },
   ] as const;
 };
 
@@ -107,4 +126,24 @@ export const fakeBrowseJobMessage = (
       })
     : callOf("call-job-browse-2", "finish_job", {
         result: `The browser gave: ${browserResult.replaceAll(/\[(?:End of )?Untrusted Content[^\]]*\]/gu, "").replaceAll(String.raw`\n`, "")}`,
+      });
+
+export const fakeShowJobMessage = (
+  page: string,
+  browserResult: string | undefined
+) =>
+  browserResult === undefined
+    ? callOf("call-job-show-1", "run_browser_task", {
+        goal: showGoal,
+        startUrl: `${testSiteUrl}/${page}`,
+        locale: "pl-PL",
+        pictures: "asked",
+      })
+    : callOf("call-job-show-2", "finish_job", {
+        result: [
+          { text: "One flat fits." },
+          { picture: 3, comment: "The one by the park" },
+          { text: "This is how I got there:" },
+          { album: [{ picture: 1 }, { picture: 2 }] },
+        ],
       });

@@ -77,18 +77,19 @@ const gatewayThatKeepsMoves = (keep: KeepMove) =>
     }))
   );
 
-const picturesOfJob = (jobId: string) =>
-  Files.use((files) =>
-    Effect.flatMap(files.picturesOfJob(jobId), (pictures) =>
-      Effect.forEach(pictures, ({ fileId, version, name, extract }) =>
-        Effect.map(files.bytesOf(fileId, version), (bytes) => ({
-          name,
-          caption: extract ?? "",
-          bytes: Option.getOrElse(bytes, () => new Uint8Array()),
-        }))
-      )
-    )
-  ).pipe(Effect.orDie);
+const keptPictures = Effect.gen(function* keptPicturesEffect() {
+  const files = yield* Files;
+  const stored = yield* files.list;
+  return yield* Effect.forEach(
+    stored.filter(({ kind, jobId }) => kind === "photo" && jobId !== null),
+    ({ fileId, version, name, extract }) =>
+      Effect.map(files.bytesOf(fileId, version), (bytes) => ({
+        name,
+        caption: extract ?? "",
+        bytes: Option.getOrElse(bytes, () => new Uint8Array()),
+      }))
+  );
+}).pipe(Effect.orDie);
 
 export class LookUpPersonalAgent extends PersonalAgent {
   protected override readonly turnServices = (env: Env, ownerId: OwnerId) =>
@@ -105,17 +106,12 @@ export class LookUpPersonalAgent extends PersonalAgent {
   }
 
   async evidence(): Promise<LookUpEvidence> {
-    const { backgroundJobs } = await this.observe();
     const kept = await this.ctx.storage.list<SeenMove>({
       prefix: seenMovePrefix,
     });
     return {
       moves: [...kept.values()],
-      pictures: await this.runtime
-        .runPromise(
-          Effect.forEach(backgroundJobs, ({ jobId }) => picturesOfJob(jobId))
-        )
-        .then((pictures) => pictures.flat()),
+      pictures: await this.runtime.runPromise(keptPictures),
     };
   }
 
