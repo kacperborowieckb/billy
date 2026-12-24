@@ -2,7 +2,7 @@ import type { DrawingContext } from "./drawing-context.ts";
 import { readData, readList, showData, withNames } from "./drawing-context.ts";
 import type { ValueFormat } from "./format-value.ts";
 import { valueFormatOf } from "./format-value.ts";
-import { holdLink } from "./page-links-on-tap.ts";
+import { changesLink, holdLink } from "./page-links-on-tap.ts";
 import { drawPart, isPart } from "./parts/draw-part.ts";
 
 const valuePattern =
@@ -12,6 +12,9 @@ const eachPattern = /^\s*(?<name>\w+)\s+in\s+(?<path>\S+)\s*$/u;
 
 const eachAttribute = "data-each";
 const ifAttribute = "data-if";
+
+const partsOfItems = "billy-table, billy-chart";
+const partsWithItemContent = "billy-column, billy-series";
 
 const fillText = (
   context: DrawingContext,
@@ -76,11 +79,18 @@ const fillElement = (context: DrawingContext, target: Element) => {
     return;
   }
   fillAttributes(context, target);
+  if (changesLink(target)) {
+    target.remove();
+    return;
+  }
   holdLink(target);
+  if (target.matches(partsWithItemContent)) {
+    return;
+  }
+  if (target.matches(partsOfItems)) {
+    fillNodes(context, target);
+  }
   if (isPart(target)) {
-    for (const child of [...target.children].filter(isPart)) {
-      fillAttributes(context, child);
-    }
     drawPart(context, target, fillNodes);
     return;
   }

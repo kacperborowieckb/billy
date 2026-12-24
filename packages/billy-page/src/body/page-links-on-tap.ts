@@ -14,6 +14,9 @@ export const knowLinks = (links: Iterable<string>) => {
   knownLinks = new Set(links);
 };
 
+export const changesLink = (target: Element) =>
+  /href/iu.test(target.getAttribute("attributeName") ?? "");
+
 export const holdLink = (target: Element) => {
   if (target.namespaceURI === mathMarkup) {
     target.removeAttribute("href");
@@ -52,5 +55,4 @@ const askToOpen = (event: MouseEvent) => {
 export const answerTaps = () => {
   document.addEventListener("click", askToOpen, true);
   document.addEventListener("auxclick", askToOpen, true);
-  document.addEventListener("submit", (event) => event.preventDefault(), true);
 };

@@ -24,13 +24,13 @@ A copy is ready when its `html` element has `data-problems`.
 
 ## Sources
 
-Each source has a `label`, its `data` (JSON), `readAt`, and an optional `problem` in plain words. Code draws the time of each source, and each problem, at the foot of the page. The foot is outside the layout, and a style that hides it has no effect. A layout can still cover it or change its colors, so Billy must look at the picture.
+Each source has a `label`, its `data` (JSON), `readAt`, and an optional `problem` in plain words. Code draws the time of each source, and each problem, at the foot of the page. The foot is outside the layout, and a style on the foot element cannot hide it. A layout can still hide it in other ways, for example when it cuts the page, so Billy must look at the picture.
 
 A link of the data is a string that is one full `http` or `https` address. An address inside a longer text is not a link.
 
 ## Write a layout
 
-A layout is HTML, CSS, and SVG. It can hold each form that the need asks for. It refers to values by name, and it runs no script.
+A layout is HTML, CSS, and SVG. It can hold each form that the need asks for. It refers to values by name, and it runs no script. The renderer keeps the content of a `<form>` and removes the form, because a page sends nothing.
 
 | Write | For |
 | --- | --- |

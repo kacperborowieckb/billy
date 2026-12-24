@@ -15,7 +15,7 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
   - Each part has a role and a name.
   - The text grows with the text size of the person, and the page has no sideways scroll at twice the size.
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
-  - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, and a layout that hides the foot keeps the time of the values.
+  - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 
 ## Look at it

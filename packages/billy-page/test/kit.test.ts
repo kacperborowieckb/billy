@@ -146,6 +146,37 @@ describe("a layout", () => {
     assert.equal(text, "<b>bold</b> {{note}}");
   });
 
+  it("fills the names of repeated tabs and of parts inside a timeline once", async () => {
+    const { problems, text } = await textOf(
+      pageOf(
+        '<billy-tabs label="Flats"><billy-tab data-each="flat in flats" label="{{flat.name}}"></billy-tab></billy-tabs><billy-timeline of="flats" time="at" label="Visits"><billy-number of="item.rent" label="{{item.name}}"></billy-number></billy-timeline><billy-table of="flats" label="Rent"><billy-column data-each="column in columns" of="{{column.of}}" label="{{column.name}}"></billy-column></billy-table>',
+        {
+          columns: [{ of: "rent", name: "Rent in EUR" }],
+          flats: [{ name: "Harbour {{note}}", rent: 700, at: "2026-12-24" }],
+          note: "private",
+        }
+      )
+    );
+    assert.deepEqual(problems, []);
+    assert.equal(text?.split("Harbour {{note}}").length, 4);
+    assert.match(text ?? "", /Rent in EUR\s*700/u);
+    assert.doesNotMatch(text ?? "", /private/u);
+  });
+
+  it("cannot take the place of a part of the document with a name", async () => {
+    const drawn = await bench.draw(
+      pageOf(
+        '<div hidden><form name="body"></form><form name="documentElement"></form><form name="querySelector"></form></div><p>Shown</p>',
+        { goal: 1 }
+      )
+    );
+    const height = await drawn.body
+      .locator("billy-page-foot")
+      .evaluate((host) => host.clientHeight);
+    await drawn.close();
+    assert.ok(height > 0);
+  });
+
   it("shows days and times in the time zone of the Owner", async () => {
     const { text } = await textOf(
       pageOf("<p>{{day | date}}, {{at | datetime}}, {{share | percent}}</p>", {
