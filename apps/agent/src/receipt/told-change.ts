@@ -1,3 +1,5 @@
+import { Option } from "effect";
+
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import type { ReceiptCase, ReceiptScope } from "./receipt.ts";
 import {
@@ -26,6 +28,8 @@ export interface ChangeToTell {
   readonly spoken?: SpokenChange | undefined;
   readonly isServiceAddition: boolean;
 }
+
+type OutsideScope = Exclude<ReceiptScope, { readonly _tag: "EveryChange" }>;
 
 const sentenceOf = ({
   itemCase,
@@ -62,10 +66,12 @@ const sentenceOf = ({
   }
 };
 
-const mustBeTold = (
-  change: ChangeToTell,
-  scope: Exclude<ReceiptScope, { readonly _tag: "EveryChange" }>
-) => {
+const canHoldOutsideValue = (
+  { tool, input, callId }: ChangeToTell,
+  { outsideCalls }: OutsideScope
+) => outsideCalls.has(callId) || Option.isSome(tool.followUpOf(input));
+
+const mustBeTold = (change: ChangeToTell, scope: OutsideScope) => {
   const isHousekeeping = change.tool.isHousekeeping(change.input);
   switch (change.itemCase) {
     case "undone": {
@@ -78,7 +84,7 @@ const mustBeTold = (
     default: {
       return (
         change.isServiceAddition ||
-        (scope.outsideCalls.has(change.callId) &&
+        (canHoldOutsideValue(change, scope) &&
           (!isHousekeeping || scope.readOutsideText))
       );
     }

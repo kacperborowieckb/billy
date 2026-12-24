@@ -11,7 +11,7 @@ import {
   noteToolFailureMessage,
 } from "../notes/note-tool-failure-message.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
-import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
+import { clockNamesOf, spokenChange } from "../receipt/spoken-change.ts";
 import { targetTitles } from "../receipt/target-label.ts";
 import { changeResultOfRun, changing } from "../receipt/tool-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
@@ -263,18 +263,18 @@ export const setScheduleTool = (
         due,
         timeZone,
       }) => {
+        const zone = due.repeat?.timeZone ?? timeZone;
         if (setBy === "agent") {
           const loops = targetTitles(
             knownNotes
               .filter(({ noteId }) => openLoopIds.includes(noteId))
               .map(({ text }) => text)
           );
+          const time = shortLocalTimeOf(due.dueAt, zone);
           const spoken = spokenChange(
             "set",
-            `a time to look again at ${loops}`,
-            knownNotes
-              .filter(({ noteId }) => openLoopIds.includes(noteId))
-              .map(({ text }) => spokenNameOf(text))
+            `${time} as the time to look again at ${loops}`,
+            clockNamesOf(time)
           );
           return {
             ran: `for ${loops}`,
@@ -282,7 +282,6 @@ export const setScheduleTool = (
             spoken: { ran: spoken, notRun: spoken },
           };
         }
-        const zone = due.repeat?.timeZone ?? timeZone;
         return {
           ran: scheduleTargetText({ action, dueAt: due.dueAt, timeZone: zone }),
           notRun: `new ${scheduleKindOf(action)}, ${shortLocalTimeOf(due.dueAt, zone)}`,

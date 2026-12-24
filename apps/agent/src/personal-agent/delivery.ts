@@ -21,6 +21,7 @@ import type {
 import { unconfirmedSend } from "./turn-failure.ts";
 import type { TurnFailure } from "./turn-failure.ts";
 import { recordUnmeasuredTurnFailure } from "./turn-metric.ts";
+import { recordMetricsOfTurnReceipt } from "./turn-receipt-metrics.ts";
 import type { TurnSession } from "./turn-session.ts";
 
 export const honestFailureText =
@@ -212,7 +213,9 @@ const appendEntry = (record: JournalEntry["record"]) =>
   Journal.pipe(Effect.flatMap((journal) => journal.append(record)));
 
 export const staySilent = (event: InboxEvent) =>
-  appendEntry({ _tag: "StayedSilent", eventId: event.eventId });
+  appendEntry({ _tag: "StayedSilent", eventId: event.eventId }).pipe(
+    Effect.andThen(recordMetricsOfTurnReceipt(event.eventId))
+  );
 
 const modelIdOfTrace = (eventId: string) =>
   TurnTraces.pipe(

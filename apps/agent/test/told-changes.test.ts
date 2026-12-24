@@ -10,11 +10,16 @@ import { fakeApp } from "./fake-app-channel.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
   fakeBurstWait,
+  fakeMetrics,
   fakeTelegram,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { ownerInWarsaw, seedNoteAndReminder } from "./owner-with-data.ts";
+import {
+  ownerInWarsaw,
+  seededNoteText,
+  seedNoteAndReminder,
+} from "./owner-with-data.ts";
 import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -180,6 +185,56 @@ describe("a message about a change", { timeout: 60_000 }, () => {
       await expectInBothChannels(ownerId, sent);
     }
   );
+
+  it("counts a silent change in the Operator metrics when the reply is a reaction", async () => {
+    const ownerId = await ownerInWarsaw(115_410);
+    scriptModel([
+      {
+        callTool: closeOpenLoopToolName,
+        input: {
+          noteId: "00000000-0000-4000-8000-000000000000",
+          reason: "done",
+          onYourOwnInitiative: true,
+        },
+      },
+      { callTool: reactToolName, input: { emoji: "👍" } },
+    ]);
+
+    await says(115_410, ownerId, "thanks");
+
+    expect(fakeTelegram.reactions).toHaveLength(1);
+    expect(
+      fakeMetrics.dataPoints
+        .filter(({ blobs }) => blobs?.[0] === "receipt_item")
+        .map(({ blobs }) => [blobs?.[1], blobs?.[3]])
+    ).toEqual([["not_done", closeOpenLoopToolName]]);
+  });
+
+  it("tells a follow-up after outside text when the text names only its note", async () => {
+    const ownerId = await ownerInWarsaw(115_409);
+    const { noteId } = await seedNoteAndReminder(ownerId);
+    scriptModel([
+      {
+        callTool: setScheduleToolName,
+        input: {
+          action: { _tag: "RunPrompt", prompt: "Look at it" },
+          localDueTime: "2099-01-01T09:00",
+          openLoopIds: [noteId],
+        },
+      },
+      { say: `I read your note "${seededNoteText}".` },
+    ]);
+
+    await forwardsAndSays(115_409, ownerId, "look at this");
+
+    await expectInBothChannels(
+      ownerId,
+      withTold(
+        `I read your note "${seededNoteText}".`,
+        `I set Thu 09:00 as the time to look again at "${seededNoteText}".`
+      )
+    );
+  });
 
   it("says that a change failed when the model says that it is done", async () => {
     const ownerId = await ownerInWarsaw(115_407);

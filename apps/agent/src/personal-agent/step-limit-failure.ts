@@ -46,7 +46,10 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
       tools: kind.tools,
       steps: earlier,
       scope: savedOutsideAndNotDone({
-        outsideCalls: callIdsOf(yield* progress.outsideChangesFor(eventId)),
+        outsideCalls: new Set([
+          ...callIdsOf(yield* progress.outsideChangesFor(eventId)),
+          ...(yield* progress.grantedCallsFor(eventId)).keys(),
+        ]),
         readOutsideText:
           kind.trustLevel === "untrusted" ||
           holdsUntrustedContent([kind.inputs, earlier]),

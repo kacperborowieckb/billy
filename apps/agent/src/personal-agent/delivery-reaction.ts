@@ -10,6 +10,7 @@ import { Redactor } from "../tracing/redactor.ts";
 import { recordSend } from "./delivery-send.ts";
 import type { InboxEvent } from "./inbox.ts";
 import type { FailedSend } from "./turn-failure.ts";
+import { recordMetricsOfTurnReceipt } from "./turn-receipt-metrics.ts";
 
 export const noReactionTargetReason =
   "The Turn has no Owner message to react to";
@@ -45,13 +46,21 @@ const attemptReaction = Effect.fnUntraced(function* attemptReaction(
   return yield* recordSend(event, channel.react(reaction));
 });
 
-const settledReaction = (event: InboxEvent, delivery: ReactionDelivery) =>
-  delivery._tag === "Unconfirmed"
-    ? recordReactionFailure(event, {
-        ...delivery,
-        failureKind: "send_unconfirmed",
-      })
-    : Effect.succeed(delivery);
+const settledReaction = Effect.fnUntraced(function* settledReaction(
+  event: InboxEvent,
+  delivery: ReactionDelivery
+) {
+  if (delivery._tag === "Unconfirmed") {
+    return yield* recordReactionFailure(event, {
+      ...delivery,
+      failureKind: "send_unconfirmed",
+    });
+  }
+  if (delivery._tag === "Confirmed") {
+    yield* recordMetricsOfTurnReceipt(event.eventId);
+  }
+  return delivery;
+});
 
 export const sendReaction = Effect.fnUntraced(function* sendReaction(
   event: InboxEvent,

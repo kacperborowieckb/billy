@@ -356,7 +356,11 @@ describe(
       await runBrief(ownerId);
 
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withTold("Good morning", 'I marked "Buy a gift for Ana" as done.')
+        withTold(
+          "Good morning",
+          'I set Thu 09:00 as the time to look again at "Buy a gift for Ana".',
+          'I marked "Buy a gift for Ana" as done.'
+        )
       );
       expect(
         await rowsOf<{ text: string }>(

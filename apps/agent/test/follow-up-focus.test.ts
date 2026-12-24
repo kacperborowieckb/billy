@@ -24,6 +24,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -231,7 +232,12 @@ describe(
             prompt_origin: "code",
           },
         ]);
-        expect(sentTexts()).toEqual(["Saved."]);
+        expect(sentTexts()).toEqual([
+          withTold(
+            "Saved.",
+            'I set Thu 09:00 as the time to look again at "Answer Anna about dinner".'
+          ),
+        ]);
         expect(await pendingApprovalCount(ownerId)).toBe(0);
         expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
         expect(toolResultText()).toContain("focusNotStored");
@@ -285,7 +291,12 @@ describe(
       expect(await agentSchedulesOf(ownerId)).toEqual([
         expect.objectContaining({ prompt_origin: "code" }),
       ]);
-      expect(sentTexts()).toEqual(["Saved."]);
+      expect(sentTexts()).toEqual([
+        withTold(
+          "Saved.",
+          'I set Thu 09:00 as the time to look again at "Answer Anna about dinner".'
+        ),
+      ]);
     });
 
     it("refuses by code a Schedule with no Open Loop ids whose prompt is forwarded text", async () => {

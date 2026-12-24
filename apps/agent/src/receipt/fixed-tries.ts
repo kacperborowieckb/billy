@@ -29,6 +29,20 @@ interface FailedTry {
   readonly output: ToolOutput | undefined;
 }
 
+const areOtherRecords = (
+  tool: AgentTool,
+  failed: ToolCallPart,
+  later: ToolCallPart
+) => {
+  const records = tool.recordsOf(failed.input);
+  const laterRecords = tool.recordsOf(later.input);
+  return (
+    records.length > 0 &&
+    laterRecords.length > 0 &&
+    !records.some((record) => laterRecords.includes(record))
+  );
+};
+
 const isSameChange = (
   tool: AgentTool,
   { call, output }: FailedTry,
@@ -36,7 +50,8 @@ const isSameChange = (
 ) =>
   tool.createsNew ||
   tool.isMissingTarget(failureMessageOf(output)) ||
-  tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input);
+  (tool.fixTargetOf(call.input) === tool.fixTargetOf(later.input) &&
+    !areOtherRecords(tool, call, later));
 
 const isFixableChange = (tool: AgentTool, input: unknown) =>
   tool.createsNew || tool.fixesEveryTry || tool.isUndoable(input);

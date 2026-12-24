@@ -313,7 +313,11 @@ describe(
       ]);
       expect(await openLoopIdsAmong(ownerId, [gift.noteId])).toEqual([]);
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withTold("Good morning", 'I marked "Buy a gift for Ana" as done.')
+        withTold(
+          "Good morning",
+          'I set Thu 09:00 as the time to look again at "Buy a gift for Ana".',
+          'I marked "Buy a gift for Ana" as done.'
+        )
       );
       expect(await lastTraceOf(ownerId)).toMatchObject({
         task: "proactive",
@@ -415,7 +419,11 @@ describe("a Brief that resumes after a reset", multiTurnTimeout, () => {
       { text: fixedFollowUpPrompt([gift.noteId]), set_by: "agent" },
     ]);
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      withTold("Good morning", 'I marked "Buy a gift for Ana" as done.')
+      withTold(
+        "Good morning",
+        'I set Thu 09:00 as the time to look again at "Buy a gift for Ana".',
+        'I marked "Buy a gift for Ana" as done.'
+      )
     );
     const writeBacks = await runInDurableObject(
       await agentOf(ownerId),

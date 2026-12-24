@@ -87,7 +87,7 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 - Only a call of an undoable tool, of a tool that declares that it creates something new (`capture_note`), or of a tool that declares `coversEveryTry` (`call_mcp_tool`) can be a fixed try.
 - A failed call is a call with an error result. A call that the reviewer or the gate denied (`execution-denied`) keeps its item, except for a `coversEveryTry` tool. A call that is not confirmed is not a failed try.
-- For `call_mcp_tool`, a failed try is also a denied call and a call with the result `not_run` (code did not make it, or the service answered with an error). Its target is the Connection and the tool, whatever the arguments. A failed try with no later success of the same Connection and tool keeps its line.
+- For `call_mcp_tool`, a failed try is also a denied call and a call with the result `not_run` (code did not make it, or the service answered with an error). Its target is the Connection and the tool, whatever the arguments. When both calls name a service record and the records are not the same, the later call fixes nothing. A failed try with no later success of the same Connection and tool keeps its line.
 - A success is a later call of the same tool with the result `ran`, `changed_nothing`, or `listed_as_saved`.
 - Each tool declares its target, "the same thing":
 
@@ -147,12 +147,12 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 | `unconfirmed` | "I am not sure that I moved the reminder "Pay Ana"." | Always |
 | `undone` | None | Never. The reply of Billy says it |
 
-- **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `close_open_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text.
+- **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `close_open_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text. A follow-up has no name of its own, so the text must hold its time: "I set Thu 09:00 as the time to look again at "Buy a gift"."
 - **The name check** compares whole words, with no regard to capital letters. A time counts in its 24-hour and its 12-hour form.
-- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). At most `maxReceiptItems` different sentences come, and then one more: "There are 2 more changes. Ask me what I changed to see all." A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
+- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). At most `maxReceiptItems` different sentences come, and then the count of the others by their result: "There are 2 more changes. Ask me what I changed to see all.", "I am not sure about 1 more change.", "I could not make 1 more change." A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
 - **A sentence quotes** only text of a stored record, as a [label](#targets) does.
 - **No reaction and no silence.** A run with an item to tell delivers a text message. Code refuses `react` and `stay_silent` in it, and tells the model to name the change. A run with only silent items can end with a reaction. A run without Owner words can then also stay silent.
-- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it. At most `maxReceiptItems` (5) sentences come at the refusal limit, and then "There are <n> more changes. Ask me what I changed to see all."
+- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it. At most `maxReceiptItems` (5) sentences come at the refusal limit, and then the count of the others by their result.
 - **A queued change that fails later, or that a pause of the own work withdraws,** has no message to edit. Code then sends one plain message with the `not_done` or `unconfirmed` sentence to the Primary Channel.
 - **The one line with a button** is that of a queued send that nobody can take back.
 
@@ -201,7 +201,7 @@ A Turn that stops at the refusal limit of Auto-review sends no text of the model
 
 ## The metric
 
-- Code writes one Operator metric data point for each item of a message that the Channel did not refuse: the kind `receipt_item`, the case, the Owner Id, the Event, the tool, and the catalog id of the Connection. The layout is that of the Approval tap points.
+- Code writes one Operator metric data point for each item of a run whose message or reaction the Channel did not refuse, and of a run that stayed silent: the kind `receipt_item`, the case, the Owner Id, the Event, the tool, and the catalog id of the Connection. The layout is that of the Approval tap points.
 - For a call of a connected service, the tool is the name of the tool of the service.
 - A point holds no argument and no result.
 - A delivered `undone` item also writes one point of the kind `undo` with the tool of the change that was put back.

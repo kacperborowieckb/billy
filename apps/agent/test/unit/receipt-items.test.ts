@@ -26,6 +26,8 @@ const isCall = (
   z.object({ connection: z.string(), tool: z.string() }).safeParse(value)
     .success;
 
+const recordOf = z.object({ record: z.string() });
+
 const tools = {
   change_word: agentTool({
     description: "Change a word",
@@ -63,6 +65,10 @@ const tools = {
       isCall(input)
         ? JSON.stringify([input.connection, input.tool])
         : undefined,
+    recordsOf: (input) => {
+      const { data } = recordOf.safeParse(input);
+      return data === undefined ? [] : [data.record];
+    },
     execute: () => Effect.succeed(null),
   }),
   read_word: agentTool({
@@ -324,7 +330,7 @@ describe("the items of a Receipt for every change", () => {
     }).pipe(Option.getOrThrow);
 
     expect(messageWithChanges("I am done.", Option.some(receipt))).toBe(
-      "I am done.\n\nI changed a note. I am not sure that I changed a note. There is 1 more change. Ask me what I changed to see all."
+      "I am done.\n\nI changed a note. I am not sure that I changed a note. I could not make 1 more change."
     );
     expect(receiptTextForModel(receipt)).toBe(
       "(Receipt: what code recorded for this run. The Owner does not see it. Done: change_all_words. Not confirmed: change_word. Not done: change_word.)"
@@ -377,6 +383,14 @@ const call = (
 });
 
 const ran = serviceOutput({ status: "done" });
+
+const callForRecord = (
+  record: string,
+  output: ToolResultPart["output"]
+): ScriptedCall => ({
+  ...call("create_event", output),
+  input: { connection: "calendar", tool: "create_event", record },
+});
 
 const notDoneLinesOf = (calls: readonly ScriptedCall[]) =>
   notDoneItemsOf(severalCalls(calls)).map(({ ownerLine }) => ownerLine);
@@ -431,6 +445,21 @@ describe("the items of a Receipt for tries of a service call that a later call f
       ])
     ).toEqual(["Not done: 1 change in a connected service"]);
   });
+
+  it.each([
+    { name: "keeps the line", record: "b", lines: 1 },
+    { name: "has no line", record: "a", lines: 0 },
+  ])(
+    "$name when the same tool changed the record $record after a failed change of the record a",
+    ({ record, lines }) => {
+      expect(
+        notDoneLinesOf([
+          callForRecord("a", { type: "execution-denied" }),
+          callForRecord(record, ran),
+        ])
+      ).toHaveLength(lines);
+    }
+  );
 
   it("keeps the line when the success came before the failed try", () => {
     expect(
