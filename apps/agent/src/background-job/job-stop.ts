@@ -54,6 +54,19 @@ const wakeToEnd = (runnerId: string) =>
     )
   );
 
+const afterStop = <Services>(
+  jobId: string,
+  step: Effect.Effect<unknown, unknown, Services>
+) =>
+  step.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("A step after the stop of a job failed", {
+        jobId,
+        cause,
+      })
+    )
+  );
+
 export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   jobId: string,
   eventId: string
@@ -63,7 +76,7 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
     return "NotRunning" satisfies JobStop;
   }
   const { runnerId, withdrawn } = stopped.value;
-  yield* showWithdrawnCards(withdrawn);
+  yield* afterStop(jobId, showWithdrawnCards(withdrawn));
   if (runnerId !== undefined) {
     yield* wakeToEnd(runnerId);
   }
@@ -78,14 +91,7 @@ export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(
 ) {
   const stop = yield* stopBackgroundJob(jobId, eventId);
   if (stop === "Stopped") {
-    yield* giveFreePlaces(behavior).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning(
-          "The free place of a stopped job was not given; the next end of a job gives it",
-          { jobId, cause }
-        )
-      )
-    );
+    yield* afterStop(jobId, giveFreePlaces(behavior));
   }
   return stop;
 });

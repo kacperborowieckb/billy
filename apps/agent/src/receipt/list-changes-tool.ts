@@ -14,7 +14,6 @@ import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { RecordedUndo } from "./change-undos.ts";
-import { hasDonePrefix } from "./done-prefix.ts";
 import { listChangesToolName } from "./list-changes-tool-name.ts";
 import type {
   ListedChange,
@@ -75,11 +74,8 @@ const replacingNoteOf = (
     ? { replacedBy: mark(targetTitle(inverse.replacingText)) }
     : {};
 
-const wordsOfChat = ({ inverse, ownerLine }: RecordedUndo) => ({
-  change:
-    inverse._tag === "ReverseServiceChange" && !hasDonePrefix(ownerLine)
-      ? markUntrustedContent(ownerLine)
-      : reversedChangeWordsOf(inverse).change,
+const wordsOfChat = ({ inverse }: RecordedUndo) => ({
+  change: reversedChangeWordsOf(inverse).change,
 });
 
 const wordsOfNight = ({ kind, noteIds }: NightChange) => ({

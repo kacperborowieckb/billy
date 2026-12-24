@@ -12,6 +12,7 @@ import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { journalEntries } from "../personal-agent/storage-schema.ts";
+import { turnProgress } from "../personal-agent/turn-progress-schema.ts";
 import { changesWithoutUndo, receiptUndos } from "./receipt-undo-schema.ts";
 import { UndoInverseJsonSchema } from "./undo-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
@@ -66,6 +67,25 @@ const decodeInverse = Schema.decodeUnknownSync(UndoInverseJsonSchema);
 
 type Database = AgentStorage["Service"]["database"];
 
+const timeOfCall = Effect.fnUntraced(function* timeOfCall(
+  database: Database,
+  eventId: string,
+  callId: string
+) {
+  const [step] = yield* database
+    .select({ recordedAt: turnProgress.recordedAt })
+    .from(turnProgress)
+    .where(
+      and(
+        eq(turnProgress.eventId, eventId),
+        sql`instr(${turnProgress.message}, ${JSON.stringify(callId)}) > 0`
+      )
+    )
+    .orderBy(desc(turnProgress.sequence))
+    .limit(1);
+  return step?.recordedAt ?? DateTime.formatIso(yield* DateTime.now);
+});
+
 const listCall = Effect.fnUntraced(function* listCall(
   database: Database,
   eventId: string,
@@ -90,7 +110,7 @@ const listCall = Effect.fnUntraced(function* listCall(
       eventId,
       toolCallId: callId,
       change,
-      recordedAt: DateTime.formatIso(yield* DateTime.now),
+      recordedAt: yield* timeOfCall(database, eventId, callId),
     })
     .onConflictDoUpdate({
       target: [changesWithoutUndo.eventId, changesWithoutUndo.toolCallId],

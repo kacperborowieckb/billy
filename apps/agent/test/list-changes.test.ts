@@ -186,6 +186,28 @@ describe("the list of changes", { timeout: 60_000 }, () => {
     expect(changes[0]?.about).toMatch(/^\[Untrusted Content:.*Pay Ana/su);
   });
 
+  it("orders the changes of one Turn by the time of each change", async () => {
+    const userId = 957_105;
+    const ownerId = await ownerInWarsaw(userId);
+    await env.MCP_HUB.getByName(ownerId).addConnection(
+      testMcpCatalogId,
+      defaultBehaviorConfig.mcpConnectTimeoutMillis
+    );
+    fakeUntappedTools.add(disconnectMcpConnectionToolName);
+    await says(userId, "disconnect the test server and keep: buy milk", [
+      disconnect,
+      keep("Buy milk"),
+      { say: "Both are done." },
+    ]);
+
+    const { changes } = await listedChanges(userId);
+
+    expect(changes.map(({ change }) => change)).toEqual([
+      "A new Note was kept",
+      "1 disconnect of a service",
+    ]);
+  });
+
   it("puts a change of an earlier time after a newer one, also when only one of them has an undo", async () => {
     const userId = 957_103;
     const ownerId = await ownerInWarsaw(userId);

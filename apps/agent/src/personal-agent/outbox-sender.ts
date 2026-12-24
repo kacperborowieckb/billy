@@ -29,7 +29,9 @@ import type {
 } from "../mcp/mcp-tool-services.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { doneLabel } from "../receipt/done-prefix.ts";
 import { doneLineOf } from "../receipt/queued-send-line.ts";
+import { serviceChangeText } from "../receipt/service-change-text.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
@@ -112,7 +114,7 @@ const keepUndoOfSend = Effect.fnUntraced(function* keepUndoOfSend(
   const doneLine = yield* doneLineOfSend({ services, send });
   yield* (yield* ChangeUndos).list(send.eventId, {
     callId: send.toolCallId,
-    ownerLine: doneLine,
+    ownerLine: `${doneLabel}: ${serviceChangeText(send.catalogId, send.tool)}`,
     change: markUntrustedContent(doneLine),
   });
 });

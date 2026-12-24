@@ -5,11 +5,15 @@ import { listGrantsToolName } from "../src/approval/list-grants-tool-name.ts";
 import { grantTextReviewerInstructions } from "../src/auto-review/reviewer-instructions.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import {
+  undoReceiptItemToolName,
+  unknownReceiptItemMessage,
+} from "../src/receipt/undo-receipt-item-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { deviceClient, rowsOf } from "./device-client.ts";
 import {
   fakeMcpServer,
+  fakeModel,
   fakeReviewerModel,
   fakeTelegram,
   fakeTelegramMessageIdAt,
@@ -177,6 +181,9 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
     ]);
     await say(693_002, "stop allowing anna", fakeTelegram.sent.length);
 
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      unknownReceiptItemMessage
+    );
     expect(fakeTelegram.sent.at(-1)?.body.text).toContain("I could not.");
     expect(await pendingCount(ownerId)).toBe(0);
     expect(await grantsOf(ownerId)).toHaveLength(1);

@@ -35,7 +35,7 @@ The mark **(chosen in this record)** shows a rule that the spec does not say.
 
 - The gate reads one more fact of the Turn, and no tool name.
 - Text of an earlier Turn can still influence which item the model picks. The refusals, the message that says what was put back, and the list of changes limit the harm.
-- Code checks that the Owner wrote words in the Turn, not that the words ask for an undo or a stop. With several running jobs, the model picks the job from the words of the Owner, and code stops none when the model names none.
+- Code checks that the Owner wrote words in the Turn, not that the words ask for an undo or a stop. With several running jobs, the model picks the job from the words of the Owner, and code stops none when the model names none. The repository owner chose this on 2026-12-24.
 - Billy asks which change or job the Owner means when more than one fits, because no card shows the choice.
 
 ## Considered options
