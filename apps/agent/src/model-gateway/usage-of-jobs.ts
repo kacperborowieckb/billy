@@ -1,4 +1,4 @@
-import { and, eq, exists, like, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, like, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
 import { backgroundJobs } from "../background-job/background-job-schema.ts";
@@ -27,14 +27,14 @@ export const isUsageOfJobFrom = (
 export const jobHasUsage = (
   database: AgentStorage["Service"]["database"],
   jobId: string,
-  task: UsageTask
+  tasks: readonly UsageTask[]
 ) =>
   database
     .select({ sequence: modelUsage.sequence })
     .from(modelUsage)
     .where(
       and(
-        eq(modelUsage.task, task),
+        inArray(modelUsage.task, tasks),
         like(modelUsage.eventId, `${jobTurnEventIdPrefixOf(jobId)}%`)
       )
     )

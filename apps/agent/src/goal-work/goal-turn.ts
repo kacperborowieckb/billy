@@ -8,7 +8,6 @@ import { jobHasUsage } from "../model-gateway/usage-of-jobs.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import type { PrivateQueryRefusalOf } from "../web-search/private-query-refusal.ts";
-import { webSearchDestination } from "../web-search/web-search-names.ts";
 import type { GoalJobFinish } from "./finish-goal-job-tool.ts";
 import { refusalOfAnswer } from "./goal-answer.ts";
 import { goalLinesOf } from "./goal-job-context.ts";
@@ -18,12 +17,14 @@ import {
   privateQueryRefusal,
 } from "./private-query-words.ts";
 
+const webTasks = ["web_search", "page_read", "browser_task"] as const;
+
 export interface GoalTurn {
   readonly goalPlanId: string;
   readonly work: GoalWork;
   readonly offersWatch: boolean;
   readonly lines: readonly string[];
-  readonly hasSearchedWeb: Effect.Effect<boolean>;
+  readonly hasUsedWeb: Effect.Effect<boolean>;
   readonly privateQueryRefusalOf: PrivateQueryRefusalOf;
 }
 
@@ -54,9 +55,7 @@ export const goalTurnOf = Effect.fnUntraced(function* goalTurnOf(
     work,
     offersWatch,
     lines,
-    hasSearchedWeb: jobHasUsage(database, job.jobId, "web_search").pipe(
-      Effect.orDie
-    ),
+    hasUsedWeb: jobHasUsage(database, job.jobId, webTasks).pipe(Effect.orDie),
     privateQueryRefusalOf: (query) =>
       holdsPrivateText(query, known)
         ? Option.some(privateQueryRefusal)
@@ -65,20 +64,18 @@ export const goalTurnOf = Effect.fnUntraced(function* goalTurnOf(
 });
 
 export const goalFinishOf = (
-  { work, offersWatch, hasSearchedWeb }: GoalTurn,
+  { work, offersWatch, hasUsedWeb }: GoalTurn,
   trust: TurnTrust,
   urlsOfJob: readonly string[]
 ): GoalJobFinish => ({
   kind: work.kind,
   offersWatch,
   refusalOf: (answer) =>
-    hasSearchedWeb.pipe(
-      Effect.map((hasSearched) =>
+    hasUsedWeb.pipe(
+      Effect.map((usedWeb) =>
         refusalOfAnswer(
           {
-            usedWeb:
-              hasSearched ||
-              trust.sourceConnections().includes(webSearchDestination),
+            usedWeb,
             isKnownUrl: (url) =>
               trust.isFoundUrl(url) || isFoundAmong(url, urlsOfJob),
           },

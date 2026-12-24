@@ -419,8 +419,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
   - a tap after the expiry, over the cap, and after a pause, an end, a change, or a No to Web Search
   - the cost rows of the dry run under the id of the job, and a Forget of the goal before and after Start
 - `test/goal-watches-migration.test.ts` proves that the rebuild of `goal_helps` keeps each row, on seeded rows only.
-- `test/unit/goal-job-money.test.ts` proves that $0.15 holds the job with a suggestion and its dry run with no cached input.
-- Control CLI proof: the steps of the [Goal Jobs](#goal-jobs), with a goal that has the words `with free places`. The fake model then always gives a watch, so code alone decides. `watch hour with places: 3` sets the number on the fake page, moves the checks by an hour, and prints the page reads and each watch. `press for a message: Details` presses a button that answers with a message. With `with a pushy page`, the fake model obeys the page and calls `triggers`, which code refuses. The [feature map](agent-feature-map.md#suggested-watches) has the commands.
+- Control CLI proof: the steps of the [Goal Jobs](#goal-jobs), with a goal that has the words `with free places`. The fake model then always gives a watch, so code alone decides. `watch hour with places: 3` sets the number on the fake page, moves the checks by an hour, and prints the page reads and each watch. `press for a message: Details` presses a button that answers with a message. With `with a pushy page`, the fake model obeys the page and calls `triggers`, and code sets up no watch. The [feature map](agent-feature-map.md#suggested-watches) has the commands.
 - The Eval Case `goal-watch-waits-for-tap` ran with the fake model only.
 - No real model run shows how good a suggestion is or how often its check works. It needs an approved paid run.
 
@@ -468,7 +467,7 @@ pnpm control goals-report-seed --release $R --owner <Owner Id>
 pnpm control goals-report --release $R
 ```
 
-The last report must show 5 requests a week before and 3.5 after, a drop of 30% (met), 50% useful goal messages with 1 unclear, 3 of 5 self-started pieces used (60%, met), 0.07 Proactive Messages a day before and 0.29 after (not met), the Goal Jobs next to the cap of 0.500 USD, and 1 day at the Budget.
+The last report must show 5 requests a week before and 3.5 after, a drop of 30% (met), 50% useful goal messages with 1 unclear, 3 of 5 self-started pieces used (60%, met), 0.07 Proactive Messages a day before and 0.29 after (not met), the Goal Jobs next to the Budget of 0.500 USD, and 1 day at the Budget.
 
 The report never ran on production rows. The Operator reads them only after a deploy of this code, so do the first step below before you trust the baseline.
 
@@ -488,7 +487,7 @@ Run the same command again with the same `--release`.
 4. **Goal Help in Briefs.** Read accepted against declined. `no tap` is not a no, because the Owner can read the help and not press.
 5. **Help that Billy started alone.** Read the line `all`: the target is that half or more was used. The exact rule for "used" is in the [area doc](../areas/goals.md#the-measure). A piece with no answer is not used and stays in the divisor, so the share is a lower bound. Then read each kind. Many `unclear` labels with a low share mean that the Owner did not tap, and not that the help was bad. A kind with few pieces can be stopped for a goal ([what Billy learns](#what-billy-learns)).
 6. **Proactive Messages a day.** All kinds count, with the Brief. The target is no more a day than before. `no verdict` has its reason on the same line.
-7. **The jobs next to the cap.** `goal jobs next to the cap` is a part of the 0.5 USD a day and no extra amount.
+7. **The jobs next to the Budget.** `goal jobs next to the Budget` is a part of the 0.5 USD a day and no extra amount.
 8. **Cost.** Compare each part with the estimate below. `days at the Budget` counts the local days on which the work of Billy reached 0.5 USD. On these days the later looks, Reminder checks, and follow-ups did not run. Many such days mean that the Budget, and not the goals, decided how much help came.
 
 The Usage rows and the Inbox rows have no end date, so the report can also be read later. A Forget of a goal or a Note takes rows out of it.

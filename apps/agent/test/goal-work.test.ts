@@ -203,6 +203,24 @@ describe("a job of a goal", slow, () => {
     expect(jobPromptAt(1)).toContain(answerText);
   });
 
+  it("gives a draft with no source after a job that read the web", async () => {
+    const userId = 1_117_009;
+    const ownerId = await ownerWithGoal(userId);
+    await runsJob(ownerId, [searches(), finishes()]);
+    await brief(ownerId);
+    await taps(userId, ownerId, { label: "Show me" });
+    await daysPass(ownerId, 1);
+    await changesGoal(ownerId);
+    const draft = "i wrote you a training plan";
+    await runsJob(ownerId, [drafts(draft)], {
+      firstOfGoal: false,
+      slot: "second",
+      help: "draft",
+    });
+    await brief(ownerId);
+    expect(lastSent().text).toContain(draft);
+  });
+
   it("sends no private words of the goal to a browser or to a Part", async () => {
     const words = "run with anna kowalska";
     const ownerId = await ownerWithGoal(1_117_004, words);
