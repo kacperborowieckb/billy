@@ -6,6 +6,8 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import { moveCheckIn } from "./check-in-move.ts";
+import type { PinnedMetric } from "./pinned-metric.ts";
+import { changedPinnedMetricsOf } from "./pinned-metrics.ts";
 import {
   changedCheckInOf,
   changedFieldsOf,
@@ -92,6 +94,7 @@ interface NextVersion {
   readonly stateOn: RoutineStateOn;
   readonly target: WeeklyTarget | undefined;
   readonly coachingLevel: CoachingLevel | undefined;
+  readonly pinnedMetrics: readonly PinnedMetric[] | undefined;
   readonly trustLevel: TrustLevel;
   readonly replacesEveryWrittenLabel?: boolean;
   readonly sourceEventId: string;
@@ -184,6 +187,7 @@ export const makeRoutineChanges = ({
     stateOn,
     target,
     coachingLevel,
+    pinnedMetrics,
     trustLevel,
     replacesEveryWrittenLabel,
     sourceEventId,
@@ -199,6 +203,7 @@ export const makeRoutineChanges = ({
         stateOn,
         target,
         coachingLevel,
+        pinnedMetrics,
       }),
       sourceEventId,
       createdAt: nowText,
@@ -246,6 +251,17 @@ export const makeRoutineChanges = ({
         problems: targetProblems,
       } satisfies RoutineChanged;
     }
+    const pinnedMetrics = changedPinnedMetricsOf(
+      before.pinnedMetrics,
+      fields.success,
+      request.change
+    );
+    if (Result.isFailure(pinnedMetrics)) {
+      return {
+        _tag: "Refused",
+        problems: pinnedMetrics.failure,
+      } satisfies RoutineChanged;
+    }
     const now = yield* DateTime.now;
     const nowText = DateTime.formatIso(now);
     const name = request.change.name ?? before.name;
@@ -291,6 +307,7 @@ export const makeRoutineChanges = ({
         before.coachingLevel,
         request.change.coachingLevel
       ),
+      pinnedMetrics: pinnedMetrics.success,
       trustLevel: request.trustLevel,
       replacesEveryWrittenLabel: request.replacesEveryWrittenLabel === true,
       sourceEventId: request.sourceEventId,
@@ -327,6 +344,7 @@ export const makeRoutineChanges = ({
       },
       target: current.routine.target,
       coachingLevel: current.routine.coachingLevel,
+      pinnedMetrics: current.routine.pinnedMetrics,
       trustLevel,
       sourceEventId,
       nowText: DateTime.formatIso(yield* DateTime.now),

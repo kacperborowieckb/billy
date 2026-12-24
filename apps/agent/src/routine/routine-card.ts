@@ -5,6 +5,7 @@ import type { AnswerLabels, CodeCard } from "../approval/approval-summary.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import { defaultDayMeaning } from "./day-meaning.ts";
+import { pinnedMetricsOf } from "./pinned-metrics.ts";
 import type { RoutineChange } from "./routine-change.ts";
 import {
   changedValue,
@@ -52,6 +53,7 @@ const changeLinesOfTarget = ({
   change,
   checkIn,
   fields,
+  pinnedMetrics,
 }: Extract<RoutineTarget, { readonly op: "change" }>) => [
   ...changeLinesOf(
     {
@@ -60,6 +62,10 @@ const changeLinesOfTarget = ({
       fields: fieldsOfRoutine(routine),
       target: routine.target,
       coachingLevel: routine.coachingLevel,
+      pinnedMetrics: pinnedMetricsOf(
+        routine.pinnedMetrics,
+        fieldsOfRoutine(routine)
+      ),
     },
     {
       name: change.name ?? routine.name,
@@ -67,6 +73,7 @@ const changeLinesOfTarget = ({
       fields,
       target: changedValue(routine.target, change.target),
       coachingLevel: changedValue(routine.coachingLevel, change.coachingLevel),
+      pinnedMetrics: pinnedMetricsOf(pinnedMetrics, fields),
     }
   ),
   ...dayMeaningLineOf(change),

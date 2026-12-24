@@ -5,6 +5,7 @@ import { setTimeZoneCall } from "../settings/settings-names.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import { rhythmOfInput, RhythmInputSchema } from "./check-in-rhythm.ts";
 import { coachingChangeOf } from "./coaching-call.ts";
+import { changedPinnedMetricsOf } from "./pinned-metrics.ts";
 import {
   changedCheckInOf,
   changedFieldsOf,
@@ -59,7 +60,7 @@ export type RoutineOp = (typeof routineOps)[number];
 export const ChangeRoutineInput = Schema.Struct({
   op: Schema.Literals(routineOps),
   values: Schema.Record(Schema.String, Schema.Json).annotate({
-    description: `set_up {name (≤${maxRoutineNameCharacters} chars), checkInTime HH:mm, rhythm?, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, rhythm daily|weekdays|{weekdays: [Monday]}|{everyDays: n}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, any of name, checkInTime, rhythm, onlyIfNotLogged, nudge, addFields, renameFields: [{key, label}], units: [{key, unit}], target, coachingLevel}. pause, resume {routineId, version}. hold {routineId, version, until}. Dates are YYYY-MM-DD.`,
+    description: `set_up {name (≤${maxRoutineNameCharacters} chars), checkInTime HH:mm, rhythm?, preset?: workout_set (exercise, weight, reps, sets; unit? kg|lb), fields?: [{key, type, unit?, options?}]}, rhythm daily|weekdays|{weekdays: [Monday]}|{everyDays: n}, type one of ${fieldTypes.filter((type) => type !== "done").join(", ")}. log {entries: [{routineId, values, period?}]}; bench 80x5x3 = {exercise, weight 80, reps 5, sets 3}. correct {entryId, values}. delete_entry {entryId}. change {routineId, version, any of name, checkInTime, rhythm, onlyIfNotLogged, nudge, addFields, renameFields: [{key, label}], units: [{key, unit}], target, coachingLevel, pin: [{name, query: {aggregate, field?, where?, derived?}}], unpin: [name]}. pause, resume {routineId, version}. hold {routineId, version, until}. Dates are YYYY-MM-DD.`,
   }),
 });
 
@@ -317,6 +318,14 @@ const resolveChange = Effect.fnUntraced(function* resolveChange(
   if (Result.isFailure(fields)) {
     return yield* failWith("change", fields.failure);
   }
+  const pinnedMetrics = changedPinnedMetricsOf(
+    routine.pinnedMetrics,
+    fields.success,
+    change
+  );
+  if (Result.isFailure(pinnedMetrics)) {
+    return yield* failWith("change", pinnedMetrics.failure);
+  }
   const timeZone = yield* timeZoneOf(services);
   return {
     op: "change",
@@ -328,6 +337,7 @@ const resolveChange = Effect.fnUntraced(function* resolveChange(
       localPeriodOf(yield* DateTime.now, timeZone)
     ),
     fields: fields.success,
+    pinnedMetrics: pinnedMetrics.success,
     timeZone,
   } satisfies RoutineTarget;
 });

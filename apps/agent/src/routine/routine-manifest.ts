@@ -5,6 +5,8 @@ import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import { LocalClockTimeSchema } from "../time/recurrence-rule.ts";
 import { CheckInRhythmSchema, dailyRhythm } from "./check-in-rhythm.ts";
 import type { CheckInRhythm } from "./check-in-rhythm.ts";
+import { PinnedMetricSchema } from "./pinned-metric.ts";
+import type { PinnedMetric } from "./pinned-metric.ts";
 import { PeriodSchema } from "./routine-period.ts";
 import type { RoutineStateOn } from "./routine-state.ts";
 import { routineStates } from "./routine-values.ts";
@@ -39,6 +41,7 @@ const StoredManifestSchema = Schema.Struct({
   heldUntil: Schema.optionalKey(PeriodSchema),
   target: Schema.optionalKey(WeeklyTargetSchema),
   coachingLevel: Schema.optionalKey(CoachingLevelSchema),
+  pinnedMetrics: Schema.optionalKey(Schema.Array(PinnedMetricSchema)),
 });
 
 const StoredManifestJsonSchema = Schema.fromJsonString(StoredManifestSchema);
@@ -63,6 +66,7 @@ export interface RoutineManifest {
   readonly stateOn: RoutineStateOn;
   readonly target?: WeeklyTarget | undefined;
   readonly coachingLevel?: CoachingLevel | undefined;
+  readonly pinnedMetrics?: readonly PinnedMetric[] | undefined;
 }
 
 export const encodeManifest = ({
@@ -71,6 +75,7 @@ export const encodeManifest = ({
   stateOn: { state, heldUntil },
   target,
   coachingLevel,
+  pinnedMetrics,
 }: RoutineManifest) =>
   encodeStoredManifest({
     trackerIds,
@@ -79,11 +84,19 @@ export const encodeManifest = ({
     ...(heldUntil === undefined ? {} : { heldUntil }),
     ...(target === undefined ? {} : { target }),
     ...(coachingLevel === undefined ? {} : { coachingLevel }),
+    ...(pinnedMetrics === undefined ? {} : { pinnedMetrics }),
   });
 
 export const decodeManifest = (text: string): RoutineManifest => {
-  const { trackerIds, checkIn, state, heldUntil, target, coachingLevel } =
-    decodeStoredManifest(text);
+  const {
+    trackerIds,
+    checkIn,
+    state,
+    heldUntil,
+    target,
+    coachingLevel,
+    pinnedMetrics,
+  } = decodeStoredManifest(text);
   return {
     trackerIds,
     checkIn: {
@@ -97,6 +110,7 @@ export const decodeManifest = (text: string): RoutineManifest => {
     stateOn: { state: state ?? "active", heldUntil },
     target,
     coachingLevel,
+    pinnedMetrics,
   };
 };
 

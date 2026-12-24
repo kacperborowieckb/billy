@@ -62,6 +62,7 @@ const routineNamed = (name: string): StoredRoutine => ({
   checkIn: daily.manifest.checkIn,
   target: undefined,
   coachingLevel: undefined,
+  pinnedMetrics: undefined,
   trackers: [],
 });
 

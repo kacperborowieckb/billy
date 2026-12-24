@@ -3,12 +3,18 @@ import { DateTime, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { periodGroupOf } from "../src/routine/metric-groups.ts";
 import { loggedPeriodOf, periodsFrom } from "../src/routine/routine-period.ts";
 import { monthWindow, weekWindow } from "../src/routine/routine-progress.ts";
 import { routinesToolName } from "../src/routine/routine-tool-names.ts";
 import { deviceClient } from "./device-client.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  fakeTelegram,
+  fakeUntappedTools,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { press, say } from "./mcp-approval-flow.ts";
 import {
   callRoutineTool,
@@ -31,6 +37,7 @@ const day = (days: number) => dayBefore(today(), days);
 
 beforeEach(() => {
   resetFakes();
+  fakeUntappedTools.add("undo_receipt_item");
 });
 
 const ownerWithReadingAndGym = async (userId: number) => {
@@ -93,6 +100,21 @@ const queriedGroups = async (
   ]);
   await say(userId, "how am I doing?", fakeTelegram.sent.length);
   return decodeGroupsOutput(lastToolResult()).value.result.groups;
+};
+
+const undoLastChange = async (userId: number, ownerId: string) => {
+  const [undo] = await sqlIn<{ sequence: number }>(
+    ownerId,
+    "SELECT sequence FROM receipt_undos WHERE listed = 1 ORDER BY sequence DESC LIMIT 1"
+  );
+  scriptModel([
+    {
+      callTool: undoReceiptItemToolName,
+      input: { itemId: `u${undo?.sequence ?? 0}` },
+    },
+    { say: "Undone." },
+  ]);
+  await say(userId, "undo that", fakeTelegram.sent.length);
 };
 
 interface ShownWindow {
@@ -204,6 +226,105 @@ describe("the progress screen of the app", multiTurnTimeout, () => {
     });
     expect(week?.values.at(-1)).toBe(1200);
     expect(week?.delta).toBe("+1200 vs last week");
+  });
+
+  it("shows the Metrics that the Owner pins and unpins in words, an undo brings back the code defaults, and a pause keeps the pins", async () => {
+    const userId = 6703;
+    const { ownerId, readId, gymId } = await ownerWithReadingAndGym(userId);
+    const client = await deviceClient(ownerId);
+    const namesOf = async (routineId: string) => {
+      const { routines } = await client.readProgress();
+      return routines
+        .find((routine) => routine.routineId === routineId)
+        ?.metrics.map(({ name }) => name);
+    };
+
+    const pinSquatSets = (version: number) =>
+      callRoutineTool(userId, "show my squat sets in place of the volume", {
+        op: "change",
+        values: {
+          routineId: gymId,
+          version,
+          unpin: ["volume"],
+          pin: [
+            {
+              name: "Squat sets",
+              query: {
+                aggregate: "count",
+                where: [{ field: "exercise", op: "=", value: "squat" }],
+              },
+            },
+          ],
+        },
+      });
+
+    await pinSquatSets(1);
+
+    expect(JSON.stringify(lastToolResult())).toContain(
+      "Squat sets: count where exercise = squat"
+    );
+    expect(await namesOf(gymId)).toStrictEqual(["Done days", "Squat sets"]);
+    expect(await namesOf(readId)).toStrictEqual(["Done days"]);
+    const month = windowOf(await client.readProgress(), {
+      routineId: gymId,
+      metricId: "squat-sets",
+      label: "Month",
+    });
+    expect(month?.values.reduce((total, value) => total + value, 0)).toBe(1);
+
+    await undoLastChange(userId, ownerId);
+    expect(await namesOf(gymId)).toStrictEqual(["Done days", "Volume"]);
+
+    await pinSquatSets(3);
+    await callRoutineTool(userId, "pause the gym", {
+      op: "pause",
+      values: { routineId: gymId, version: 4 },
+    });
+    expect(await namesOf(gymId)).toStrictEqual(["Done days", "Squat sets"]);
+  });
+
+  it("refuses a pin that cannot give a number for each week, and changes nothing", async () => {
+    const userId = 6704;
+    const { ownerId, gymId } = await ownerWithReadingAndGym(userId);
+
+    await callRoutineTool(userId, "unpin the steps", {
+      op: "change",
+      values: {
+        routineId: gymId,
+        version: 1,
+        unpin: ["Steps"],
+      },
+    });
+    expect(JSON.stringify(lastToolResult())).toContain(
+      "Steps is not a pinned Metric"
+    );
+
+    await callRoutineTool(userId, "pin my streak and my last exercise", {
+      op: "change",
+      values: {
+        routineId: gymId,
+        version: 1,
+        pin: [
+          { name: "Streak", query: { aggregate: "streak" } },
+          {
+            name: "Last exercise",
+            query: { aggregate: "last", field: "exercise" },
+          },
+        ],
+      },
+    });
+    const refused = JSON.stringify(lastToolResult());
+    expect(refused).toContain("Streak: a streak has no groups");
+    expect(refused).toContain(
+      "Last exercise: last of exercise is not a number"
+    );
+    expect(
+      await sqlIn(
+        ownerId,
+        "SELECT current_version FROM routines WHERE routine_id = ?",
+        gymId
+      )
+    ).toEqual([{ current_version: 1 }]);
   });
 
   it("drops a forgotten Routine from the progress", async () => {
