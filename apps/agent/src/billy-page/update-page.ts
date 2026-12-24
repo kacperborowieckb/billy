@@ -43,10 +43,8 @@ export const pageUpdateStateOf = Effect.fnUntraced(function* pageUpdateStateOf(
     : ready;
 });
 
-const startPartsOf = (
-  pageId: string,
-  { name, fields, request, madeWith }: FrozenResearch
-) => {
+const startPartsOf = (pageId: string, research: FrozenResearch) => {
+  const { name, fields, request, madeWith, laterWords, cutInCall } = research;
   const { goal: _goal, askedInEventId: _asked, ...asked } = request;
   return {
     data: {
@@ -58,6 +56,8 @@ const startPartsOf = (
           trustLevel: madeWith.trustLevel,
           readUntrustedFileText: madeWith.gotUntrustedFileText,
         }),
+        ...(laterWords === undefined ? {} : { laterWords }),
+        ...(cutInCall === undefined ? {} : { cutInCall }),
       },
     },
     trust: madeWith,

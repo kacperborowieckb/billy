@@ -9,6 +9,8 @@ import type { Profile } from "../profile/profile.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { WorkLog } from "../work-log/work-log.ts";
+import { isPageInverse, isPageUnchangedSince } from "./page-inverse.ts";
+import type { PagesOfUndo } from "./page-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 export interface InverseServices {
@@ -21,6 +23,7 @@ export interface InverseServices {
   readonly goalPlans: GoalPlans["Service"];
   readonly plannedJobs: PlannedJobs["Service"];
   readonly workLog: WorkLog["Service"];
+  readonly billyPages: PagesOfUndo;
 }
 
 const openLoopFieldsOf = ({
@@ -108,12 +111,16 @@ export const isInverseStillValid = (
     goalPlans,
     plannedJobs,
     workLog,
+    billyPages,
     isPinnedServiceTool,
   }: InverseServices & ServiceToolPins,
   inverse: UndoInverse
 ): Effect.Effect<boolean, unknown> => {
   if (isNoteInverse(inverse)) {
     return isNoteUnchangedSince(notes, inverse);
+  }
+  if (isPageInverse(inverse)) {
+    return isPageUnchangedSince(billyPages, inverse);
   }
   switch (inverse._tag) {
     case "CancelSchedule": {

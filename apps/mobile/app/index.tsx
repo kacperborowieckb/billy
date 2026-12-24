@@ -1,7 +1,7 @@
 import type { Pairing } from "@repo/contracts/device-socket";
 import type { DocumentFrame } from "@repo/contracts/transcript";
 import { Redirect, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { ComponentRef } from "react";
 import { ActivityIndicator, Alert, Text, View } from "react-native";
 import type {
@@ -21,11 +21,12 @@ import { Bubble } from "../src/chat/bubble";
 import { useChat } from "../src/chat/chat-provider";
 import { Composer } from "../src/chat/composer";
 import { GlassMenu } from "../src/chat/glass-menu";
-import type { OwnerProofLink, ReplyTarget } from "../src/chat/messages";
+import type { OwnerProofLink } from "../src/chat/messages";
 import { screenEdgeInset } from "../src/chat/metrics";
 import { clearOpenedDocuments, openDocument } from "../src/chat/open-document";
 import type { PickedAttachment } from "../src/chat/pending-file";
 import { ReplyBar } from "../src/chat/reply-bar";
+import { useReplyTarget } from "../src/chat/reply-target";
 import { TimeSeparatorRow } from "../src/chat/time-separator";
 import { buildTimeline } from "../src/chat/timeline";
 import { chatEntriesOf } from "../src/chat/transcript-state";
@@ -119,9 +120,7 @@ const ChatScreen = ({
   chat: TranscriptChat;
   pairing: Pairing;
 }) => {
-  const [replyTarget, setReplyTarget] = useState<ReplyTarget | undefined>(
-    undefined
-  );
+  const [replyTarget, setReplyTarget] = useReplyTarget();
   const openDocumentItem = useDocumentOpener(chat);
   const openPage = usePageOpener();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);

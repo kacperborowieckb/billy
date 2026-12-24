@@ -32,6 +32,7 @@ import {
   undoButtonsText,
 } from "./transcript-item-rows.ts";
 import type { ItemRow } from "./transcript-item-rows.ts";
+import { transcriptPagesIn } from "./transcript-pages.ts";
 import { withReferencesIn } from "./transcript-references.ts";
 import { transcriptRevisionIn } from "./transcript-revision.ts";
 
@@ -136,13 +137,14 @@ const makeDisplayTranscript = Effect.gen(
     const appendBillyText = (
       channel: ChannelName,
       text: string,
-      { undoButtons, ...place }: BillyTextPlace = {}
+      { undoButtons, pageId, ...place }: BillyTextPlace = {}
     ) =>
       append({
         kind: "BillyText",
         channel,
         text,
         ...place,
+        ...(pageId === undefined ? {} : { pageId }),
         ...(undoButtons === undefined
           ? {}
           : { undoButtons: undoButtonsText(undoButtons) }),
@@ -405,6 +407,7 @@ const makeDisplayTranscript = Effect.gen(
       page,
       document: documentIn(database),
       appSendOfTurn,
+      ...transcriptPagesIn(database),
     };
   }
 );

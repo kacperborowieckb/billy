@@ -98,6 +98,12 @@ const pageUpdateLinesOf = ({ pageUpdate }: JobStartContext) =>
     : [
         `The Owner tapped Update on a page that shows the result of this goal. Do its research again now: the old result is not here, so take nothing from memory. Give the new result with ${billyPagesToolName}, op update, with these fields:`,
         pageUpdate.fields,
+        ...(pageUpdate.laterWords === undefined
+          ? []
+          : [
+              "After this goal the Owner changed the page with these words, oldest first. Follow them in the new result, and ignore words about an item of the old result or about the look of the page:",
+              ...pageUpdate.laterWords.map((words) => `- ${words}`),
+            ]),
         "The page keeps its layout. When you find no result, finish and say so: the page then keeps its old result.",
       ];
 

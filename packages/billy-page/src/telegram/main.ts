@@ -3,6 +3,7 @@ import type { LivePageEvent } from "../live-page.ts";
 import type { PageSource } from "../page-drawing.ts";
 import { livePageDocument } from "../render-page.ts";
 import {
+  askAboutPage,
   readCurrentSource,
   readLastValues,
   RequestRefusedError,
@@ -10,7 +11,7 @@ import {
   startUpdate,
 } from "./page-requests.ts";
 import type { LastValues, ShownSource } from "./page-requests.ts";
-import { showShareBar } from "./share-bar.ts";
+import { showPageActions } from "./share-bar.ts";
 import { appearanceInTelegram, tellTelegram } from "./telegram-app.ts";
 import { updateBarOf } from "./update-bar.ts";
 
@@ -74,6 +75,11 @@ const currentOr = async (
 const shownSourceOf = ({ readAt, problem }: PageSource): ShownSource =>
   problem === undefined ? { readAt } : { readAt, problem };
 
+const askInChat = async () => {
+  await askAboutPage();
+  tellTelegram("web_app_close");
+};
+
 const openPage = async () => {
   const opened = await readLastValues();
   const { version, drawing } = opened;
@@ -87,7 +93,10 @@ const openPage = async () => {
     })
   );
   await livePage;
-  showShareBar((form) => sharePage(version, form, Object.fromEntries(shown)));
+  showPageActions({
+    share: (form) => sharePage(version, form, Object.fromEntries(shown)),
+    ask: askInChat,
+  });
 };
 
 const open = async () => {

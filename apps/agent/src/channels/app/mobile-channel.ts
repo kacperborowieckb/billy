@@ -161,6 +161,7 @@ const sentText = (sinks: TranscriptSinks, message: OutgoingMessage) =>
     sinks,
     sinks.transcript.appendBillyText(appChannelName, message.text, {
       repliedToChannelMessageId: message.inReplyTo,
+      pageId: message.asksAboutPageId,
       undoButtons: buttonsOfOffers(message.undoOffers),
     }),
     ({ itemId }) => itemId

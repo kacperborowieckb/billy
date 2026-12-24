@@ -12,6 +12,7 @@ export interface OutgoingMessage {
   readonly inReplyTo?: string;
   readonly text: string;
   readonly undoOffers?: readonly ShownUndoOffer[];
+  readonly asksAboutPageId?: string;
 }
 
 export interface ShownServerQuestion {

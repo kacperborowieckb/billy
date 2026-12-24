@@ -53,6 +53,7 @@ import {
   isFakeOpenLoopMessage,
 } from "./fake-open-loops.ts";
 import { fakeOwnWorkMessage, isFakeOwnWorkMessage } from "./fake-own-work.ts";
+import { fakePageChangeMessage, isFakePageChange } from "./fake-page-change.ts";
 import { fakePageReadMessage, fakePageReadPrefix } from "./fake-page-read.ts";
 import {
   fakePlannedJobMessage,
@@ -279,6 +280,7 @@ const fakeRecallForgetOrFileMessage = (
 const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeWatchRequest(request) ||
   isFakeBillyPage(request) ||
+  isFakePageChange(request) ||
   isFakeRoutineMessage(request) ||
   isFakeWorkLogMessage(request) ||
   isFakeGoalMessage(request) ||
@@ -292,6 +294,9 @@ const fakeRoutineRecallOrForgetMessage = (
 ) => {
   if (isFakeBillyPage(request)) {
     return fakeBillyPageMessage(request, toolResult, systemText);
+  }
+  if (isFakePageChange(request)) {
+    return fakePageChangeMessage(request, toolResult, systemText);
   }
   if (isFakeWatchRequest(request)) {
     return fakeWatchMessage(request, toolResult, systemText);

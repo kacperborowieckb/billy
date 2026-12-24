@@ -40,6 +40,8 @@ export const spokenChangeOfWords: Readonly<Record<ChangeWords, SpokenChange>> =
       "change",
       "the work planned for that goal"
     ),
+    "change to a page": spokenChange("change", "that page"),
+    "delete of a page": spokenChange("delete", "that page"),
     "Routine log": spokenChange("log", "that"),
     "check-in answer": spokenChange("log", "that check-in"),
     "undo of a change": spokenChange("undo", "that change"),

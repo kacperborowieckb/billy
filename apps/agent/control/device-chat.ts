@@ -1,14 +1,16 @@
-import type { ServerFrame } from "@repo/contracts/device-socket";
+import { pageReplyTargetOf } from "@repo/contracts/billy-page";
 import { pairPath, PairedDeviceSchema } from "@repo/contracts/pairing";
 import type { InstanceUrl, PairingCode } from "@repo/contracts/pairing";
-import type {
-  ClientMessageId,
-  TranscriptItem,
-} from "@repo/contracts/transcript";
 import { Effect, Option, Schema } from "effect";
 
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { itemLine, pressNewestApproval } from "./device-approval.ts";
+import {
+  billyAnswerAfter,
+  exchange,
+  ownerTextOf,
+  sayInApp,
+} from "./device-exchange.ts";
 import { grantLines, revokeGrantLines } from "./device-grants.ts";
 import { DeviceNotPaired } from "./device-not-paired.ts";
 import { newestPageCard, openPageOfDeviceLines } from "./device-open-page.ts";
@@ -19,13 +21,10 @@ import {
   isPage,
   newClientMessageId,
   openDeviceSocket,
-  readAfter,
-  replyTimeout,
 } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
 import { uploadAttachment } from "./device-upload.ts";
 import { startFakeMcpServer } from "./fake-mcp-http.ts";
-import { FrameMissing } from "./frame-missing.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
 import {
@@ -59,71 +58,6 @@ const pairDevice = Effect.fnUntraced(function* pairDevice(
   return Schema.decodeUnknownSync(Schema.fromJsonString(PairedDeviceSchema))(
     body
   );
-});
-
-const isAppAnswer = (item: TranscriptItem) =>
-  (item._tag === "BillyText" || item._tag === "BillyReaction") &&
-  item.channel === "app";
-
-const billyAnswerAfter = Effect.fnUntraced(
-  function* billyAnswerAfter(socket: DeviceSocket, ownerText: TranscriptItem) {
-    let readFrom = ownerText;
-    for (;;) {
-      const changes = socket.frames.length;
-      const page = yield* readAfter(socket, readFrom);
-      const reply = page.items.find(isAppAnswer);
-      if (reply !== undefined) {
-        return reply;
-      }
-      readFrom = page.items.at(-1) ?? readFrom;
-      if (!page.hasMore) {
-        yield* socket.frameAfter(
-          changes,
-          "TranscriptChanged",
-          (frame): frame is ServerFrame => frame._tag === "TranscriptChanged"
-        );
-      }
-    }
-  },
-  Effect.timeoutOrElse({
-    duration: replyTimeout,
-    orElse: () =>
-      Effect.fail(
-        new FrameMissing({ wanted: "app BillyText or BillyReaction item" })
-      ),
-  })
-);
-
-export const sendText = Effect.fnUntraced(function* sendText(
-  socket: DeviceSocket,
-  clientMessageId: ClientMessageId,
-  text: string
-) {
-  const after = socket.frames.length;
-  socket.send({ _tag: "SendText", clientMessageId, text });
-  return yield* socket.frameAfter(
-    after,
-    "TextStored",
-    (frame): frame is Extract<ServerFrame, { _tag: "TextStored" }> =>
-      frame._tag === "TextStored" && frame.clientMessageId === clientMessageId
-  );
-});
-
-const ownerTextOf = Effect.fnUntraced(function* ownerTextOf(
-  socket: DeviceSocket,
-  clientMessageId: ClientMessageId
-) {
-  const after = socket.frames.length;
-  socket.send({ _tag: "ReadNewest" });
-  const page = yield* socket.frameAfter(after, "Page", isPage);
-  const found = page.items.find(
-    (item) =>
-      item._tag === "OwnerText" && item.channelMessageId === clientMessageId
-  );
-  if (found === undefined) {
-    return yield* new FrameMissing({ wanted: "OwnerText item" });
-  }
-  return found;
 });
 
 interface ChatTarget {
@@ -235,26 +169,6 @@ const sendAttachment = Effect.fnUntraced(function* sendAttachment(
   };
 });
 
-const exchange = Effect.fnUntraced(function* exchange(
-  socket: DeviceSocket,
-  message: string,
-  sends: number
-) {
-  const clientMessageId = yield* newClientMessageId;
-  const lines: string[] = [];
-  for (let send = 1; send <= sends; send += 1) {
-    yield* sendText(socket, clientMessageId, message);
-    lines.push(
-      `App SendText ${clientMessageId} (send ${send} of ${sends}): "${message}" -> TextStored`
-    );
-  }
-  const reply = yield* billyAnswerAfter(
-    socket,
-    yield* ownerTextOf(socket, clientMessageId)
-  );
-  return { lines, replyText: reply._tag === "BillyText" ? reply.text : "" };
-});
-
 const transcriptLines = Effect.fnUntraced(function* transcriptLines(
   socket: DeviceSocket
 ) {
@@ -288,6 +202,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   openPage,
   openPageOut,
   share,
+  sayAboutPage,
   target,
 }: {
   readonly messages: readonly string[];
@@ -305,6 +220,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   readonly openPage: boolean;
   readonly openPageOut: string | undefined;
   readonly share: boolean;
+  readonly sayAboutPage: readonly string[];
   readonly target: Option.Option<{
     readonly workerUrl: string;
     readonly ownerId: string;
@@ -329,7 +245,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
             caption: message,
             path: attach,
           })
-        : yield* exchange(socket, message, sendTwice ? 2 : 1);
+        : yield* exchange(socket, message, { sends: sendTwice ? 2 : 1 });
     lines.push(...exchanged.lines);
     ({ replyText } = exchanged);
     if (progress) {
@@ -350,7 +266,7 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   if (afterRevoke.length > 0) {
     lines.push(...(yield* revokeGrantLines(socket)));
     for (const message of afterRevoke) {
-      const exchanged = yield* exchange(socket, message, 1);
+      const exchanged = yield* exchange(socket, message, { sends: 1 });
       lines.push(...exchanged.lines);
       ({ replyText } = exchanged);
     }
@@ -363,14 +279,24 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   }
   lines.push(...(yield* transcriptLines(socket)));
   if (openPage) {
+    const card = yield* newestPageCard(socket);
     lines.push(
       ...(yield* openPageOfDeviceLines({
         workerUrl: new URL(chatTarget.workerUrl),
         device,
-        card: yield* newestPageCard(socket),
+        card,
         modelCallCount: chatTarget.modelCallCount,
         out: openPageOut,
         share,
+        wordsAboutPage: {
+          texts: sayAboutPage,
+          say: (text, index) =>
+            sayInApp(
+              socket,
+              text,
+              index === 0 ? pageReplyTargetOf(card.pageId) : undefined
+            ),
+        },
       }))
     );
   }

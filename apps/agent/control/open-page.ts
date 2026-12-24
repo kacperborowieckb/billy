@@ -21,6 +21,8 @@ import type { LastPageValues, PageSource } from "@repo/contracts/billy-page";
 import { Clock, Effect, Schedule } from "effect";
 import { FetchHttpClient } from "effect/http";
 
+import { askInTelegramLines, wordsAboutPageLines } from "./ask-about-page.ts";
+import type { SayAboutPage } from "./ask-about-page.ts";
 import type { FakeTelegramDocument } from "./fake-telegram-buttons.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import {
@@ -41,6 +43,10 @@ interface OpenPageOptions {
   readonly out: string | undefined;
   readonly share: boolean;
   readonly documentsInChat: () => readonly FakeTelegramDocument[];
+  readonly wordsAboutPage?: {
+    readonly texts: readonly string[] | undefined;
+    readonly say: SayAboutPage;
+  };
 }
 
 const cardWait = { schedule: Schedule.spaced("100 millis"), times: 100 };
@@ -188,6 +194,24 @@ const chromeLines = Effect.fnUntraced(function* chromeLines(
   return [yield* pageInChrome(address.href, callerFolderOf(out), "telegram")];
 });
 
+const askedAndSaidLines = Effect.fnUntraced(function* askedAndSaidLines(
+  ask: ReturnType<typeof askedWith>,
+  pageId: string,
+  { wordsAboutPage, sentMessages }: OpenPageOptions
+) {
+  if (
+    wordsAboutPage?.texts === undefined ||
+    wordsAboutPage.texts.length === 0
+  ) {
+    return [];
+  }
+  const { texts, say } = wordsAboutPage;
+  return [
+    ...(yield* askInTelegramLines(ask, pageId, sentMessages)),
+    ...(yield* wordsAboutPageLines(ask, pageId, { texts, say })),
+  ];
+});
+
 export const openPageLines = Effect.fnUntraced(function* openPageLines(
   options: OpenPageOptions
 ) {
@@ -233,6 +257,7 @@ export const openPageLines = Effect.fnUntraced(function* openPageLines(
     ...(yield* chromeLines(options, pageId, loginData)),
     `Model calls that the open made: ${modelCallCount() - modelCallsBefore}`,
     ...(yield* updateLines(ask, last)),
+    ...(yield* askedAndSaidLines(ask, pageId, options)),
   ];
 }, Effect.provide(FetchHttpClient.layer));
 

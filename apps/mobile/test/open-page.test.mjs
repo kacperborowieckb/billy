@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { clearPhoneCache } from "../src/chat/phone-cache.ts";
+import { replyTargetOfPage } from "../src/pages/ask-about-page.ts";
 import { openPage, openPageList, refreshPage } from "../src/pages/open-page.ts";
 import { startPageUpdate } from "../src/pages/page-update.ts";
 import { sharePage } from "../src/pages/share-page.ts";
@@ -354,6 +355,62 @@ test("the list opens offline with its last pages, and a page outside a new list 
     kind: "shown",
     pages: views.at(-1).pages,
     isLastKnown: true,
+  });
+});
+
+const pagesListed = (ids) => ({
+  list: () =>
+    done({
+      pages: ids.map((id) => ({
+        pageId: id,
+        name: "Reading",
+        lastUsedAt: "2026-12-24T08:00:00Z",
+      })),
+    }),
+});
+
+test("a slow read does not bring back a page that a new list dropped", async () => {
+  const { cache } = await phoneWithCache();
+  const finishSlow = startSlowOpen(cache, last);
+  await wait(20);
+  assert.notEqual(await cache.pages.readPage(pageId), null);
+
+  await listed({ cache, requests: pagesListed([otherPageId]) });
+  assert.equal(await cache.pages.readPage(pageId), null);
+  await finishSlow(current.pages);
+
+  assert.equal(await cache.pages.readPage(pageId), null);
+});
+
+test("a slow list does not drop a page that opened after it started, or replace a newer list", async () => {
+  const { cache } = await phoneWithCache();
+  const slow = Promise.withResolvers();
+  const slowList = listed({ cache, requests: { list: () => slow.promise } });
+  await wait(20);
+  await opened({ cache, requests: online(last, current) });
+  slow.resolve(await pagesListed([otherPageId]).list());
+  await slowList;
+  assert.deepEqual(await cache.pages.readPage(pageId), pageWith(current));
+
+  const older = Promise.withResolvers();
+  const olderList = listed({ cache, requests: { list: () => older.promise } });
+  await wait(20);
+  await listed({ cache, requests: pagesListed([pageId]) });
+  older.resolve(await pagesListed([]).list());
+  await olderList;
+
+  const kept = await cache.pages.readList();
+  assert.deepEqual(
+    kept.pages.map((page) => page.pageId),
+    [pageId]
+  );
+  assert.deepEqual(await cache.pages.readPage(pageId), pageWith(current));
+});
+
+test("Ask Billy about this page makes the page the context of the next message", () => {
+  assert.deepEqual(replyTargetOfPage(last), {
+    channelMessageId: `page:${pageId}`,
+    quote: { sender: "billy", text: "Reading" },
   });
 });
 

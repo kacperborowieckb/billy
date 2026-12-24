@@ -2,8 +2,8 @@ import { pageCopyForms } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
 import {
-  DeclaredLiveSourcesSchema,
-  DeclaredSourcesSchema,
+  ChangedLiveSourcesSchema,
+  ChangedSourcesSchema,
   ResearchDataSchema,
 } from "./page-source.ts";
 
@@ -12,7 +12,7 @@ const PageIdField = Schema.String.pipe(
 );
 
 const opsText =
-  "make: a new page; needs request, name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId.";
+  "make: a new page; needs request, name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
 
 const pageFields = {
   pageId: Schema.optionalKey(PageIdField),
@@ -21,7 +21,7 @@ const pageFields = {
       Schema.check(Schema.isMinLength(1)),
       Schema.annotate({
         description:
-          "What the Owner wants to see on the page, complete and close to their own words. The picture of the page is compared with it.",
+          "What the Owner wants to see on the page, complete and close to their own words. For op change: all that the page must show after the change. The picture of the page is compared with it.",
       })
     )
   ),
@@ -53,12 +53,12 @@ const pageFields = {
   ),
 };
 
-const sharedOps = ["make", "list", "read", "send"] as const;
+const sharedOps = ["make", "list", "read", "send", "change"] as const;
 
 export const ChatPagesInput = Schema.Struct({
-  op: Schema.Literals([...sharedOps, "copy"]).pipe(
+  op: Schema.Literals([...sharedOps, "copy", "delete"]).pipe(
     Schema.annotate({
-      description: `${opsText} copy: a file of one page with the values of now; needs pageId and form.`,
+      description: `${opsText} copy: a file of one page with the values of now; needs pageId and form. delete: take one page away, only when the Owner asks for it; needs pageId.`,
     })
   ),
   ...pageFields,
@@ -70,7 +70,7 @@ export const ChatPagesInput = Schema.Struct({
       })
     )
   ),
-  sources: Schema.optionalKey(DeclaredLiveSourcesSchema),
+  sources: Schema.optionalKey(ChangedLiveSourcesSchema),
 });
 
 export const JobPagesInput = Schema.Struct({
@@ -80,7 +80,7 @@ export const JobPagesInput = Schema.Struct({
     })
   ),
   ...pageFields,
-  sources: Schema.optionalKey(DeclaredSourcesSchema),
+  sources: Schema.optionalKey(ChangedSourcesSchema),
   data: Schema.optionalKey(
     ResearchDataSchema.pipe(
       Schema.annotate({

@@ -19,11 +19,12 @@ import type { NewPageFile } from "./page-files.ts";
 import { PageRefused, refused } from "./page-refused.ts";
 import { frozenResearchOf, researchValueOf } from "./page-research.ts";
 import type { PageResearch } from "./page-research.ts";
-import { isDeclaredResearch, isResearch } from "./page-source.ts";
+import { isDeclaredResearch } from "./page-source.ts";
 import type {
   DeclaredResearch,
   DeclaredSource,
   FrozenSource,
+  LiveSource,
 } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import type { PageValue } from "./page-value.ts";
@@ -31,8 +32,16 @@ import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
 
+export interface KeptSource extends Pick<FrozenSource, "label" | "name"> {
+  readonly kind: "kept";
+  readonly source: FrozenSource;
+  readonly value: PageValue | undefined;
+}
+
+type SourceOfVersion = DeclaredSource | KeptSource;
+
 export interface DeclaredPage extends Omit<PageContent, "sources"> {
-  readonly sources: readonly DeclaredSource[];
+  readonly sources: readonly SourceOfVersion[];
   readonly request: string;
 }
 
@@ -45,6 +54,7 @@ export interface MakePageServices extends LookServices {
 }
 
 export interface MakingTurn extends RunTaint {
+  readonly changes?: RunTaint;
   readonly eventId: string;
   readonly deadlineAtMillis: number | undefined;
   readonly research: PageResearch | undefined;
@@ -71,11 +81,14 @@ const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
   }
 });
 
+const hasScript = (source: SourceOfVersion) =>
+  "script" in (source.kind === "kept" ? source.source : source);
+
 const refuseManyScripts = (
   { sources }: Pick<DeclaredPage, "sources">,
   { maxScriptRunsPerTurn }: MakePageServices["behavior"]
 ) =>
-  sources.filter((source) => "script" in source).length > maxScriptRunsPerTurn
+  sources.filter(hasScript).length > maxScriptRunsPerTurn
     ? Effect.fail(
         refused(
           `A page has at most ${maxScriptRunsPerTurn} sources with a Script. Return more values from one Script.`
@@ -93,11 +106,11 @@ const failureLineOf = ({ name, read }: NamedFailure) =>
 
 const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
   services: MakePageServices,
-  { sources }: PageContent,
+  sources: readonly LiveSource[],
   { eventId }: MakingTurn
 ) {
   const reads = yield* Effect.forEach(
-    sources.filter((source) => !isResearch(source)),
+    sources,
     (source) =>
       Effect.map(
         readPageSource(services.sources, source, eventId),
@@ -161,29 +174,63 @@ export const pictureSourceIdOf = ({ eventId }: Pick<MakingTurn, "eventId">) =>
 
 export const researchNeedsJobReason = `Only a Background Job makes a page from what it finds. Call ${startBackgroundJobToolName} now: the job does the research and makes the page.`;
 
-interface SourceAtMaking {
-  readonly source: FrozenSource;
-  readonly values: readonly PageValue[];
-}
+type SourceAtMaking =
+  | { readonly source: LiveSource; readonly value?: undefined }
+  | { readonly source: FrozenSource; readonly value: PageValue };
+
+const isUnread = (
+  atMaking: SourceAtMaking
+): atMaking is Extract<SourceAtMaking, { readonly value?: undefined }> =>
+  atMaking.value === undefined;
 
 const madeFromResearch = Effect.fnUntraced(function* madeFromResearch(
   { behavior }: MakePageServices,
   declared: DeclaredResearch,
-  { research, ...taint }: MakingTurn
+  { research, trustLevel, readUntrustedFileText }: MakingTurn
 ) {
   if (research === undefined) {
     return yield* refused(researchNeedsJobReason);
   }
   return {
     source: frozenResearchOf(research, declared),
-    values: [
-      yield* researchValueOf(research, declared, {
-        maxBytes: behavior.scriptResultMaxBytes,
-        taint,
-      }),
-    ],
+    value: yield* researchValueOf(research, declared, {
+      maxBytes: behavior.scriptResultMaxBytes,
+      taint: { trustLevel, readUntrustedFileText },
+    }),
   } satisfies SourceAtMaking;
 });
+
+export const lostResultMessageOf = (name: string) =>
+  `The result of ${name} is not there any more. Leave this source out, or let a Background Job find a new result.`;
+
+const atMakingOfKept = ({
+  name,
+  source,
+  value,
+}: KeptSource): Effect.Effect<SourceAtMaking, PageRefused> => {
+  if (value !== undefined) {
+    return Effect.succeed({ source, value });
+  }
+  return source.kind === "research"
+    ? Effect.fail(refused(lostResultMessageOf(name)))
+    : Effect.succeed({ source });
+};
+
+const atMakingOf = (
+  services: MakePageServices,
+  source: SourceOfVersion,
+  turn: MakingTurn
+): Effect.Effect<SourceAtMaking, PageRefused | ToolFailed> => {
+  if (source.kind === "kept") {
+    return atMakingOfKept(source);
+  }
+  return isDeclaredResearch(source)
+    ? madeFromResearch(services, source, turn)
+    : Effect.map(
+        frozenLiveSourceOf(services, source, turn.eventId),
+        (live) => ({ source: live })
+      );
+};
 
 export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   services: MakePageServices,
@@ -193,23 +240,20 @@ export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   yield* refuseWhenLooksEnded(services, turn);
   yield* refuseTypedNumbers(declared);
   yield* refuseManyScripts(declared, services.behavior);
-  const frozen = yield* Effect.forEach(
-    declared.sources,
-    (source): Effect.Effect<SourceAtMaking, PageRefused | ToolFailed> =>
-      isDeclaredResearch(source)
-        ? madeFromResearch(services, source, turn)
-        : Effect.map(
-            frozenLiveSourceOf(services, source, turn.eventId),
-            (live) => ({ source: live, values: [] })
-          )
+  const frozen = yield* Effect.forEach(declared.sources, (source) =>
+    atMakingOf(services, source, turn)
   );
   const content: PageContent = {
     ...declared,
     sources: frozen.map(({ source }) => source),
   };
   const values = [
-    ...(yield* firstValuesOf(services, content, turn)),
-    ...frozen.flatMap(({ values: found }) => found),
+    ...(yield* firstValuesOf(
+      services,
+      frozen.filter(isUnread).map(({ source }) => source),
+      turn
+    )),
+    ...frozen.flatMap(({ value }) => (value === undefined ? [] : [value])),
   ];
   const drawn = yield* drawnOnPhone(
     services,
@@ -221,7 +265,16 @@ export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
     { name: content.name, request, values, drawn },
     turn
   );
-  return { content, values, picture, taint: taintOfParts([turn, ...values]) };
+  return {
+    content,
+    values,
+    picture,
+    taint: taintOfParts([
+      turn,
+      ...(turn.changes === undefined ? [] : [turn.changes]),
+      ...values,
+    ]),
+  };
 });
 
 const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(

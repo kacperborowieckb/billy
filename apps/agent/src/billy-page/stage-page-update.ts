@@ -8,6 +8,7 @@ import type { MakePageServices, MakingTurn } from "./make-page.ts";
 import { PageRefused, refused } from "./page-refused.ts";
 import { researchValueOf } from "./page-research.ts";
 import type { PageResearch } from "./page-research.ts";
+import { isResearch } from "./page-source.ts";
 import type { ResearchData } from "./page-source.ts";
 import { taintOfParts } from "./page-taint.ts";
 import type { PageUpdate } from "./page-update.ts";
@@ -31,17 +32,37 @@ const notUpdated = (reason: string) =>
 export const pageIsGoneMessage =
   "The page of this job is gone, so there is nothing to update. Finish the job, and say so in one short sentence.";
 
+export const resultLeftPageMessage =
+  "The Owner changed the page, and it does not show this result any more, so there is nothing to update. Finish the job, and say so in one short sentence.";
+
+export const resultCutMeanwhileMessage =
+  "The Owner changed the items of this result while this job ran, so the page keeps their change and gets no new result. Finish the job, and say in one short sentence that they can tap Update again.";
+
 const pageToUpdate = Effect.fnUntraced(function* pageToUpdate(
   { pages }: StagePageUpdateServices,
-  { updates }: PageResearch
+  { request, updates }: PageResearch
 ) {
   const page =
     updates === undefined
       ? Option.none<StoredPage>()
       : yield* pages.byId(updates.pageId);
-  return Option.isNone(page) || updates === undefined
-    ? yield* new ToolFailed({ message: pageIsGoneMessage })
-    : { page: page.value, source: updates.source };
+  if (Option.isNone(page) || updates === undefined) {
+    return yield* new ToolFailed({ message: pageIsGoneMessage });
+  }
+  const { source, cutInCall } = updates;
+  const shown = page.value.sources
+    .filter(isResearch)
+    .find(
+      (research) =>
+        research.name === source &&
+        research.request.askedInEventId === request.askedInEventId
+    );
+  if (shown === undefined) {
+    return yield* new ToolFailed({ message: resultLeftPageMessage });
+  }
+  return shown.cutInCall === cutInCall
+    ? { page: page.value, source }
+    : yield* new ToolFailed({ message: resultCutMeanwhileMessage });
 });
 
 const stageCheckedUpdate = Effect.fnUntraced(function* stageCheckedUpdate(

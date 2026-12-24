@@ -21,6 +21,7 @@ import {
 export interface UpdatedPage {
   readonly pageId: string;
   readonly source: string;
+  readonly cutInCall?: string;
 }
 
 export interface PageResearch {

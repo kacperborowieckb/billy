@@ -31,6 +31,7 @@ const {
   currentSourcePath = "",
   sharePath = "",
   updatePath = "",
+  askPath = "",
 } = document.documentElement.dataset;
 
 const pageId = new URL(window.location.href).searchParams.get("page") ?? "";
@@ -57,6 +58,13 @@ export const startUpdate = async () => {
     pageId,
   });
   return answer.update;
+};
+
+export const askAboutPage = async () => {
+  const { asked } = await ask<{ readonly asked: boolean }>(askPath, { pageId });
+  if (!asked) {
+    throw new Error("The question about the page was not sent");
+  }
 };
 
 export const readCurrentSource = async (version: number, source: string) => {

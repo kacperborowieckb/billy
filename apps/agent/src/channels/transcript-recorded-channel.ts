@@ -69,7 +69,7 @@ export const recordedInTranscript =
   (sinks: TranscriptSinks): Channel["Service"] => {
     const { transcript } = sinks;
     const recordText =
-      ({ text, inReplyTo, undoOffers }: OutgoingMessage) =>
+      ({ text, inReplyTo, undoOffers, asksAboutPageId }: OutgoingMessage) =>
       <Sent extends Delivery | ApprovalDelivery>(
         delivery: Sent
       ): Effect.Effect<Sent> => {
@@ -81,6 +81,7 @@ export const recordedInTranscript =
           .appendBillyText(adapter.name, shown.text, {
             channelMessageId: shown.channelMessageId,
             repliedToChannelMessageId: inReplyTo,
+            pageId: asksAboutPageId,
             ...(delivery._tag === "Confirmed" && undoOffers !== undefined
               ? { undoButtons: undoButtonsOf(undoOffers) }
               : {}),

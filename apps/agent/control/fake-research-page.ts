@@ -25,6 +25,7 @@ const flatsAt = (url: string, isUpdate: boolean) => ({
     isUpdate
       ? { name: "Flat by the river", price: 2600, url }
       : { name: "Flat by the park", price: 2800, url },
+    { name: "Flat by the lake", price: 3100, url },
   ],
 });
 

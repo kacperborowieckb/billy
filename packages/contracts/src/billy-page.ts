@@ -8,7 +8,10 @@ export const currentPageSourcePath = "/pages/source";
 
 export const sharePagePath = "/pages/share";
 
+export const askAboutPagePath = "/pages/ask";
+
 export const listPagesPath = "/pages/list";
+
 export const updatePagePath = "/pages/update";
 
 export const pageIdParameter = "page";
@@ -131,6 +134,33 @@ export const UpdatePageAnswerSchema = Schema.Struct({
 });
 
 export type UpdatePageAnswer = typeof UpdatePageAnswerSchema.Type;
+
+export const AskAboutPageRequestSchema = Schema.Struct({
+  pageId: BillyPageIdSchema,
+});
+
+export type AskAboutPageRequest = typeof AskAboutPageRequestSchema.Type;
+
+export const AskAboutPageAnswerSchema = Schema.Struct({
+  asked: Schema.Boolean,
+});
+
+export type AskAboutPageAnswer = typeof AskAboutPageAnswerSchema.Type;
+
+const pageReplyTargetPrefix = "page:";
+
+const isPageId = Schema.is(BillyPageIdSchema);
+
+export const pageReplyTargetOf = (pageId: string) =>
+  `${pageReplyTargetPrefix}${pageId}`;
+
+export const pageIdOfReplyTarget = (target: string): string | undefined => {
+  if (!target.startsWith(pageReplyTargetPrefix)) {
+    return undefined;
+  }
+  const pageId = target.slice(pageReplyTargetPrefix.length);
+  return isPageId(pageId) ? pageId : undefined;
+};
 
 export const pageRefusals = [
   "invalid_request",

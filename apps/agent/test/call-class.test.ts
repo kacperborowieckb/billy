@@ -142,6 +142,9 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   billy_pages: [
     row("Read", { op: "make" }),
     row("Read", { op: "send", pageId: "a" }),
+    row("Read", { op: "copy", pageId: "a", form: "pdf" }),
+    row("Undoable", { op: "change", pageId: "a", request: "b", name: "c" }),
+    row("Undoable", { op: "delete", pageId: "a" }),
   ],
   read_work_log: [row("Read", {})],
   log_work: [row("Read", { entries: [{ kind: "done", text: "a" }] })],
@@ -336,6 +339,11 @@ const askedBefore = (input: ReturnType<typeof serviceInput>) =>
 const rowsOfNarrowJobTools: Readonly<Record<string, readonly Row[]>> = {
   change_routine: [row("Undoable", { op: "log", values: {} })],
   triggers: [row("AlwaysAsk", { op: "set_up" })],
+  billy_pages: [
+    row("Read", { op: "make" }),
+    row("Read", { op: "update", data: {} }),
+    row("Undoable", { op: "change", pageId: "a", request: "b", name: "c" }),
+  ],
 };
 
 const jobToolSetNames: ReadonlySet<string> = new Set([

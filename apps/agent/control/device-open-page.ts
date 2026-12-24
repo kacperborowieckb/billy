@@ -17,6 +17,8 @@ import type { TranscriptItem } from "@repo/contracts/transcript";
 import { Effect, Schedule } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
+import { wordsAboutPageLines } from "./ask-about-page.ts";
+import type { SayAboutPage } from "./ask-about-page.ts";
 import { itemLine } from "./device-approval.ts";
 import { isPage } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
@@ -62,6 +64,10 @@ interface DevicePageOptions {
   readonly modelCallCount: () => number | null;
   readonly out: string | undefined;
   readonly share: boolean;
+  readonly wordsAboutPage: {
+    readonly texts: readonly string[];
+    readonly say: SayAboutPage;
+  };
 }
 
 const listedBy = Effect.fnUntraced(function* listedBy(
@@ -101,6 +107,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
     modelCallCount,
     out,
     share,
+    wordsAboutPage,
   }: DevicePageOptions) {
     const authorization = deviceAuthorizationOf(device);
     const ask = askedWith(workerUrl, authorization);
@@ -139,6 +146,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
         })
       : [];
     const updated = yield* updateLines(ask, last);
+    const said = yield* wordsAboutPageLines(ask, pageId, wordsAboutPage);
     const revoked = yield* ask(revokeDevicePath, {
       deviceId: device.deviceId,
     });
@@ -173,6 +181,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
       ...shared,
       ...drawn,
       ...updated,
+      ...said,
       `Revoked this Device: ${revoked.status}`,
       ...Object.entries(refusals).map(
         ([route, { status, body }]) =>

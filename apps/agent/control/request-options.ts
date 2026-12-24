@@ -16,6 +16,7 @@ export interface RequestOptions {
   readonly openPage?: boolean;
   readonly openPageOut?: string | undefined;
   readonly share?: boolean;
+  readonly sayAboutPage?: readonly string[];
   readonly expireApprovals?: boolean;
   readonly reminderCheck?: ReminderCheckMode | undefined;
   readonly remoteBrowser?: boolean;

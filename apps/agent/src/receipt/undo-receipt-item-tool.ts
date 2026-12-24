@@ -18,6 +18,8 @@ import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
 import { sequenceOfReceiptItemId } from "./change-undos.ts";
 import type { RecordedUndo, ChangeUndos } from "./change-undos.ts";
+import { isPageInverse, putPageBack } from "./page-inverse.ts";
+import type { PageInverse } from "./page-inverse.ts";
 import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
 import type { QuietHoursBriefServices } from "./quiet-hours-brief-undo.ts";
 import {
@@ -117,7 +119,10 @@ const restoreTimeZone = (
       )
     );
 
-type LocalInverse = Exclude<UndoInverse, { _tag: "ReverseServiceChange" }>;
+type LocalInverse = Exclude<
+  UndoInverse,
+  PageInverse | { _tag: "ReverseServiceChange" }
+>;
 
 const runLocalInverse = (
   services: InverseServices &
@@ -256,7 +261,10 @@ const runInverse = Effect.fnUntraced(function* runInverse(
   if (inverse._tag === "ReverseServiceChange") {
     return yield* reverseServiceChange(services.mcp, eventId, inverse);
   }
-  const done = yield* runLocalInverse(services, eventId, inverse).pipe(
+  const putBack: Effect.Effect<boolean, unknown> = isPageInverse(inverse)
+    ? putPageBack(services.billyPages, inverse)
+    : runLocalInverse(services, eventId, inverse);
+  const done = yield* putBack.pipe(
     Effect.mapError(() => new ToolFailed({ message: undoNotCompletedMessage }))
   );
   if (!done) {

@@ -152,9 +152,10 @@ export const openPageList = async ({
   if (known !== null) {
     show({ kind: "shown", pages: known.pages, isLastKnown: false });
   }
+  const ask = { revision, order: cache.nextOrder() };
   const answer = await requests.list();
   if (answer.kind === "done") {
-    cache.keepList(answer.value, revision);
+    cache.keepList(answer.value, ask);
     show({ kind: "shown", pages: answer.value.pages, isLastKnown: false });
     return;
   }

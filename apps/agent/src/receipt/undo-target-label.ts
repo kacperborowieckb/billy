@@ -12,6 +12,8 @@ import { actionOfColumns } from "../schedule/schedule-action.ts";
 import type { ScheduleFields } from "../schedule/schedule-edits.ts";
 import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
 import { namedTimeZone } from "../time/time-zone.ts";
+import { isPageInverse } from "./page-inverse.ts";
+import type { PageInverse } from "./page-inverse.ts";
 import {
   earlierPreferenceText,
   earlierTimeZoneText,
@@ -134,7 +136,7 @@ const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
 });
 
 const namesNoTarget = (
-  inverse: UndoInverse
+  inverse: Exclude<UndoInverse, PageInverse>
 ): inverse is Extract<
   UndoInverse,
   {
@@ -145,9 +147,21 @@ const namesNoTarget = (
   inverse._tag === "RestorePlannedJob" ||
   inverse._tag === "RestoreWorkLogEntries";
 
+const pageLabelOf = (
+  { billyPages }: UndoLabelServices,
+  { pageId }: PageInverse
+) =>
+  billyPages
+    .currentNameOf(pageId)
+    .pipe(
+      Effect.map((page) =>
+        Option.getOrUndefined(Option.map(page, ({ name }) => targetTitle(name)))
+      )
+    );
+
 const labelOfInverse = (
   services: UndoLabelServices,
-  inverse: UndoInverse
+  inverse: Exclude<UndoInverse, PageInverse>
 ): Effect.Effect<string | undefined, unknown> => {
   if (namesNoTarget(inverse)) {
     return Effect.succeed(undefined);
@@ -237,6 +251,7 @@ export const undoTargetLabelOf = (
   services: UndoLabelServices,
   inverse: UndoInverse
 ): Effect.Effect<string | undefined> =>
-  labelOfInverse(services, inverse).pipe(
-    Effect.orElseSucceed((): string | undefined => undefined)
-  );
+  (isPageInverse(inverse)
+    ? pageLabelOf(services, inverse)
+    : labelOfInverse(services, inverse)
+  ).pipe(Effect.orElseSucceed((): string | undefined => undefined));

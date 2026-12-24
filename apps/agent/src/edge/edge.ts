@@ -5,6 +5,7 @@ import { deleteRemovedOwners } from "../owner-removal/delete-removed-owners.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { runLogged } from "../tracing/worker-logs.ts";
 import {
+  handleAskAboutPage,
   handleCurrentPageSource,
   handleLastPageValues,
   handleListPages,
@@ -106,6 +107,7 @@ const handlers: Record<
   "GET /pages/list": handleListPages,
   "POST /pages/last-values": handleLastPageValues,
   "POST /pages/source": handleCurrentPageSource,
+  "POST /pages/ask": handleAskAboutPage,
   "POST /pages/share": handleSharePage,
   "POST /pages/update": handleUpdatePage,
 };

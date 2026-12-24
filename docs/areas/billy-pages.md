@@ -2,11 +2,11 @@
 
 The rules that are true now for Billy Pages: pages that Billy makes for the Owner, with current values. The full design is spec [#1160](https://github.com/kacperborowieckb/billy/issues/1160). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)); a page from the research of a job, with its date and Update ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)); Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)); dated copies as a PDF, a picture, or a CSV ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)). Not built: changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
+Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)); a page from the research of a job, with its date and Update ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)); Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)); dated copies as a PDF, a picture, or a CSV ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)). Also built: "Ask Billy about this page", changes in words, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
 
 ## Make a page
 
-The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, and `send`, in the chat also `copy`, and in a job also `update`. It is in each chat run and in each job of the Owner, in the ability group "Pages", with the call class `Read`: a page only shows records, changes none, and reaches nobody but the Owner. A page that is there has no undo and no delete until [#1171](https://github.com/kacperborowieckb/billy/issues/1171), which gives the ops that change a page their own call class.
+The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, `send`, and `change`, in the chat also `copy` and `delete`, and in a job also `update`. It is in each chat run and in each job of the Owner, in the ability group "Pages". Its call class is `Read`: a page only shows records, changes none, and reaches nobody but the Owner. The ops `change` and `delete` change a page that is there, so they are `Undoable` ([below](#change-a-page)).
 
 `checkedVersionOf` in `make-page.ts` does steps 1 to 4 in order. It is the one way to a new version, so a new op that writes a version calls it too. A refusal gives Billy the reason, stores nothing, and sends no card:
 
@@ -57,6 +57,28 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 - **Pictures.** The value names the File. Code puts the picture into the answer as data when the page opens or is drawn (`research-pictures.ts`), because a page has no network.
 - **What the version keeps** (`FrozenResearch`): the request of the job, the names and types of the fields, and the trust facts of the job.
 
+## Change a page
+
+A change makes the next version, and its undo brings the version before it back ([decision 0150](../decisions/0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md)). The Owner asks for both in words.
+
+- **The op `change`** (`change-page.ts`) takes the page id, `request`, and only what changes of the name, the locale, the layout, and the sources. Code keeps each other part. `sources` names every source of the next version. `{kind: "kept", name}` keeps one as it is.
+- **What code reads again.** A query and a Script are read again. A kept service source and a result of research keep their last value and its time, so a change makes no service call and starts no job.
+- **`leaveOut`** takes items out of a result of research by their place, for example `flats.1`. Other sources refuse it, because their next read would bring the item back.
+- **The check.** The new version goes through `checkedVersionOf`, so Billy looks at it before it is stored. A refusal leaves the page as it is.
+- **The version number** is always new (`billy_pages.last_version`). A number is never used again after an undo, because the phone treats an equal number as equal content.
+- **A change during a change.** When the page changed, was deleted, got the new result of an Update, or lost a value to a Forget while the new version was made, nothing is stored, and Billy reads the page again.
+- **After the change**, code sends a new card. Each earlier card opens the newest version, because a card names only the page.
+- **The op `delete`** marks the page (`deleted_at`). It leaves the list, and its cards open nothing. Its versions stay for the undo, and a Forget still reaches them. Its copies stay, because each is a dated File of the Owner.
+- **The gate.** Both run with no tap, also when the page has text of a stranger. After untrusted File text in the run they wait for the Owner, as each change does ([untrusted File text](approvals-and-trust.md#untrusted-file-text)). After the tap, a change of a Background Job sends its card with the result of the job. When the job already ended, no new card comes, and each earlier card opens the new version.
+- **The undo** is `undo_receipt_item` ([what can be undone](receipts-and-undo.md#what-can-be-undone)). The undone version stays with the mark `undone_at`: nothing shows it, and it goes when no other version is left after a Forget.
+
+### Ask Billy about this page
+
+- **In the app**, the button below the page opens the chat. The page is the reply target of the next message, with its name in the bar above the Composer. The `SendText` frame has `page:<page id>` as `repliedToChannelMessageId` (`pageReplyTargetOf`), and the message shows the name of the page as its quote.
+- **In Telegram**, the button below the page sends `POST /pages/ask`. Billy sends a message that names the page and opens the reply field (`force_reply`), and the page closes.
+- **The context** (`page-asked-about.ts`). The Turn Context Block names the page when the message replies to the page, to its card, or to the question about it. With no reply, it names the page of the last message of Billy in that Channel, so "remove the second one" right after a card also works. An untrusted name is left out, and the id is there.
+- The Owner can also name a page in the chat. Billy then finds it with `list`.
+
 ## Update
 
 - A page with research has the state `update` in its last values (`pageUpdateStateOf`): `running`, or `ready` with a problem in plain words when the last Update brought no new result.
@@ -64,6 +86,8 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 - The job is a normal [Background Job](background-jobs.md#a-job-that-updates-a-page). Its message ends with the card of the page.
 - `billy_pages` with the op `update` gives the new result. It stays in the job (`stage-page-update.ts`) until the job is done. `applyPageUpdate` then writes the value, its date, and the new card picture to the page. The version number does not change.
 - A job that fails, is stopped, or finds nothing leaves the old result and its date.
+- **A change while the job runs.** The change does not wait, and the job does not stop. The new result goes to each version with the same research, also to the version that an undo brings back. When the Owner took items out, or undid that, while the job ran, the change of the Owner wins: the result is refused, and the page says to tap Update again. A job whose page was deleted is told that the page is gone. A result that the job gave before the delete shows only after an undo of the delete.
+- The words of the Owner in each later change in the chat go to the next Update (`later-words.ts`), so the job knows, for example, which kind of item the Owner does not want. The newest `jobEarlierOwnerMessages` (10) stay.
 - The control is outside the sandboxed page: a bar below the page in Telegram (`src/telegram/update-bar.ts` of the renderer) and a native button in the app.
 
 ## The card
@@ -86,6 +110,7 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 | `POST /pages/source` | The current value of one source, or its last value with the reason |
 | `POST /pages/share` | A copy of what the page shows: sent to the Telegram chat, or its bytes for the app ([Copies](#copies)) |
 | `POST /pages/update` | The state of the Update after the tap. A page with no research gets 404. |
+| `POST /pages/ask` | Sends the question about the page to the Telegram chat, and says if it was sent. Only for Telegram, with its own limit for each network address. |
 | `GET /pages/list` | The id, the name, and the last use of each page, the last used first. Only for the app. |
 
 - `pageOwnerOf` finds the Owner from the `Authorization` header. In Telegram this is the signed login data of the Mini App. An old, changed, or missing proof, an account with no Owner, and a suspended Owner get 401. A page that this Owner does not have gets 404. In the app it is the Device authorization. A wrong secret, a revoked Device, and a suspended Owner get 401.
@@ -102,7 +127,7 @@ The code is in `apps/mobile/src/pages`. One screen (`app/pages/[page].tsx`) show
 - **Pages** in the ... menu opens the list. Its first entry is Progress, which keeps its native screen ([Routines](routines.md#the-progress-screen)). Then come the pages, the last used first. A card in the chat opens the same screen.
 - `openPage` shows the values that the phone keeps, then the last values of the server, then each current value when it arrives. Pull to refresh and the Refresh button read them again.
 - When Billy does not answer, the page keeps its values and their times, and the foot says so. A page that is gone leaves the phone. A refused Device sees no values.
-- The phone cache keeps the values of each opened page and the list ([Mobile Channel](mobile-channel.md#the-app-chat)). A Forget, a revoke, and an unpair remove them. An answer that the app asked for before a Forget is not kept, because each write names the transcript revision that the app had when it asked. When two reads of one page overlap, the phone keeps the value of each source with the newest read time, and the version of the read that started last.
+- The phone cache keeps the values of each opened page and the list ([Mobile Channel](mobile-channel.md#the-app-chat)). A Forget, a revoke, and an unpair remove them. An answer that the app asked for before a Forget is not kept, because each write names the transcript revision that the app had when it asked. A page that a new list does not have leaves the phone, and a page read or a list that started before that list does not bring it back. When two reads of one page overlap, the phone keeps the value of each source with the newest read time, and the version of the read that started last.
 - A page from research has the Update button and the words of its state below the web view. The foot of the page shows the date. A new result has a later read time than the old one, so it replaces the old one on the phone. The phone does not keep the state of the Update, so offline there is no button and no old "looking again".
 - `PageWebView` shows the live page in a web view (`react-native-webview`, in Expo Go). The web view permits only `about:blank` and `about:srcdoc`, keeps no data, and shows no link preview. The app opens a link in the browser only when the page asks for it and the link is in the values that the app has.
 
@@ -128,7 +153,7 @@ A copy is a File with the values and the times of one moment, and it never chang
 ## Versions and files
 
 - `billy_pages` holds the page and the number of its current version. `billy_page_versions` holds the name, the locale, the layout, and the sources of each version. `billy_page_values` holds the last value of each source of each version.
-- A change writes a new version and sets the current number. An undo sets the number back. No code edits a version.
+- A change writes a new version and sets the current number. An undo sets the number back and marks the undone version (`undone_at`). `last_version` is the highest number that was ever used.
 - `billy_page_files` links a File to a version with a purpose and the ids of the records in it. The purposes are `card`, `not_shown`, `copy`, and `unfinished`. Only a File with the purpose `copy` shows in `find_files`. An Update changes only which card is the current one, and no copy.
 - `keepFile` (`page-files.ts`) writes the row and its link with the purpose `unfinished`, then the bytes, then the real purpose. When the write fails, it deletes the object, the link, and the row. A Forget during the write finds the link, and then the copy is not sent.
 
@@ -137,9 +162,10 @@ A copy is a File with the values and the times of one moment, and it never chang
 - A version goes when the Turn that made it is in the plan, or when its name, layout, or sources name a forgotten id. The Turns that name such a page join the plan, except the Turns that made its earlier versions, because those cannot hold what a later version said.
 - A version also goes when the job that made it is forgotten, or when its request holds a forgotten message, also one that steered the job.
 - A last value and a file go when their version goes, or when their `record_ids` hold a forgotten id. For a result of research, these include the messages of the request and the messages that steered its job. The next open reads the value again from what is left. A result of research does not come back, and Update can bring a new one.
-- A page with no version left goes, and its card opens nothing. Else the newest version that is left is the current one.
+- A page with no version left goes, and its card opens nothing. Else the newest version that is left and not undone is the current one.
 - A Turn or a job that read the text of a copy is found through `file_text_reads`, so its reply and its result go with the copy. A value of another page that read the copy goes too, with the copies of that value.
 - Each Forget raises the transcript revision, so each phone drops its copies of pages and of the list at its next connect.
+- The question of "Ask Billy about this page" has the page id in the Display transcript, so it goes when a version of its page goes.
 - The preview names the pages that go and the pages that only lose saved values ([Storage and Forget](storage-and-forget.md)).
 
 ## The renderer
@@ -159,7 +185,7 @@ A copy is a File with the values and the times of one moment, and it never chang
 
 ## Proof
 
-The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, `pnpm control device chat --open-page` opens it as the app does, `--share` with either command shares it in each form, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)).
+The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, `pnpm control device chat --open-page` opens it as the app does, `--share` with either command shares it in each form, `--say-about-page` changes, undoes, or deletes it in words, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)).
 
 ## Why
 
@@ -170,3 +196,4 @@ The bench draws a page to a picture and lists its requests with no deploy ([rend
 - [0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md): frozen service reads with relative dates, and Reminders.
 - [0147](../decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md): a result that a job wrote, with a date of code, and Update as a job with the same goal.
 - [0148](../decisions/0148-a-file-is-a-dated-copy-of-a-billy-page.md): a file is a dated copy of a page and never changes.
+- [0150](../decisions/0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md): a change makes the next version, and its undo brings the old one back.

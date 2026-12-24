@@ -12,6 +12,8 @@ const waitingText = "I am making the copy…";
 
 const failedText = "The copy did not work. Try again.";
 
+const notAskedText = "I could not write to you in the chat. Try again.";
+
 const textOfAnswer = (answer: ShareAnswer) =>
   answer._tag === "NotCopied" ? answer.reason : "The copy is in your chat.";
 
@@ -22,13 +24,20 @@ const buttonOf = (label: string) => {
   return button;
 };
 
-export const showShareBar = (
-  share: (form: SharedForm) => Promise<ShareAnswer>
-) => {
+interface PageActions {
+  readonly share: (form: SharedForm) => Promise<ShareAnswer>;
+  readonly ask: () => Promise<void>;
+}
+
+export const showPageActions = ({ share, ask }: PageActions) => {
   const bar = document.createElement("footer");
   bar.className = "share";
   const open = buttonOf("Share");
   open.ariaExpanded = "false";
+  const askBilly = buttonOf("Ask Billy about this page");
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  actions.append(askBilly, open);
   const forms = document.createElement("div");
   forms.className = "forms";
   forms.hidden = true;
@@ -37,7 +46,7 @@ export const showShareBar = (
 
   const showForms = (shown: boolean) => {
     forms.hidden = !shown;
-    open.hidden = shown;
+    actions.hidden = shown;
     open.ariaExpanded = String(shown);
   };
 
@@ -54,6 +63,17 @@ export const showShareBar = (
     open.focus();
   };
 
+  const askInChat = async () => {
+    askBilly.disabled = true;
+    status.textContent = "";
+    try {
+      await ask();
+    } catch {
+      status.textContent = notAskedText;
+    }
+    askBilly.disabled = false;
+  };
+
   const buttons = formsInOrder.map((form) => {
     const button = buttonOf(formNames[form]);
     button.addEventListener("click", () => {
@@ -67,6 +87,9 @@ export const showShareBar = (
     showForms(true);
     buttons[0]?.focus();
   });
-  bar.append(status, open, forms);
+  askBilly.addEventListener("click", () => {
+    void askInChat();
+  });
+  bar.append(status, actions, forms);
   document.body.append(bar);
 };

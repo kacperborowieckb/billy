@@ -3,6 +3,8 @@ import {
   telegramPolicy,
 } from "@repo/billy-page/telegram-page";
 import {
+  askAboutPagePath,
+  AskAboutPageRequestSchema,
   CurrentPageSourceRequestSchema,
   currentPageSourcePath,
   LastPageValuesRequestSchema,
@@ -33,6 +35,8 @@ const pageLimitKeyPrefix = "pages-";
 
 const pageShareLimitKeyPrefix = "page-share-";
 
+const pageAskLimitKeyPrefix = "page-ask-";
+
 const pageListLimitKeyPrefix = "page-list-";
 
 const telegramWebOrigin = "https://web.telegram.org";
@@ -52,6 +56,7 @@ const shell = telegramPageDocument({
   currentSourcePath: currentPageSourcePath,
   sharePath: sharePagePath,
   updatePath: updatePagePath,
+  askPath: askAboutPagePath,
 });
 
 export const handleOpenPage = () =>
@@ -110,9 +115,14 @@ const channelOfProof = (request: Request): ChannelName =>
     ? telegramChannelName
     : appChannelName;
 
-const pageOwnerOf = (request: Request, env: Env) =>
+const ownerInTelegram = (request: Request, env: Env) =>
   channelOfProof(request) === telegramChannelName
     ? ownerOfMiniApp(proofOf(request).slice(miniAppScheme.length), env)
+    : Effect.succeedNone;
+
+const pageOwnerOf = (request: Request, env: Env) =>
+  channelOfProof(request) === telegramChannelName
+    ? ownerInTelegram(request, env)
     : ownerOfDevice(request);
 
 const refuseProof = (startedAt: number) =>
@@ -138,14 +148,15 @@ const answeredForOwner = <Body>(
     pages: Effect.Success<ReturnType<typeof pagesOfOwner>>,
     body: Body,
     shownIn: ChannelName
-  ) => Promise<object | undefined>
+  ) => Promise<object | undefined>,
+  ownerOf: typeof pageOwnerOf = pageOwnerOf
 ) =>
   Effect.fnUntraced(function* answeredForOwnerEffect(
     request: Request,
     env: Env
   ) {
     const startedAt = yield* Clock.currentTimeMillis;
-    const ownerId = yield* pageOwnerOf(request, env);
+    const ownerId = yield* ownerOf(request, env);
     if (Option.isNone(ownerId)) {
       return yield* refuseProof(startedAt);
     }
@@ -221,5 +232,14 @@ export const handleSharePage = withinLimit(
   answeredForOwner(
     SharePageRequestSchema,
     async (pages, request, shownIn) => await pages.share(request, shownIn)
+  )
+);
+
+export const handleAskAboutPage = withinLimit(
+  pageAskLimitKeyPrefix,
+  answeredForOwner(
+    AskAboutPageRequestSchema,
+    async (pages, { pageId }) => await pages.ask(pageId),
+    ownerInTelegram
   )
 );

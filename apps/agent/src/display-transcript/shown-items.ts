@@ -11,6 +11,7 @@ export interface BillyTextPlace {
   readonly channelMessageId?: string;
   readonly repliedToChannelMessageId?: string | undefined;
   readonly undoButtons?: readonly ShownUndoButton[] | undefined;
+  readonly pageId?: string | undefined;
 }
 
 export interface ShownPageCard {

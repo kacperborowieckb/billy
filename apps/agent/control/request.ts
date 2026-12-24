@@ -5,7 +5,11 @@ import {
   secondTestMcpCatalogId,
   testMcpCatalogId,
 } from "../src/mcp/mcp-test-catalog.ts";
-import { sampleTelegramUserId, sendAfterPress } from "./after-press.ts";
+import {
+  sampleTelegramUserId,
+  sayAfterPress,
+  sendAfterPress,
+} from "./after-press.ts";
 import {
   renderAnswerWithoutText,
   renderChatActions,
@@ -25,7 +29,7 @@ import type { FakeModelCall } from "./fake-model-call.ts";
 import type { FakeTelegramEdit } from "./fake-telegram-buttons.ts";
 import { groupToSend, arrivedTelegramMessages } from "./group-to-send.ts";
 import { historyLines } from "./history-lines.ts";
-import { waitForLaterReply } from "./later-reply.ts";
+import { laterReplyWhen } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { startInspectableWorker, temporarySecrets } from "./local-worker.ts";
@@ -64,14 +68,6 @@ const laterMcpCallLines = (
         `Fake MCP server tool calls after the later messages: ${fakeMcp.calls().join(", ")}`,
       ]
     : [];
-
-const laterReplyWhen = (
-  waited: boolean,
-  reply: Parameters<typeof waitForLaterReply>[0]
-) =>
-  waited
-    ? waitForLaterReply(reply)
-    : Effect.succeed({ replyParts: reply.replyParts, lines: [] });
 
 const linesWithoutText = Effect.fnUntraced(function* linesWithoutText({
   delivery,
@@ -129,6 +125,7 @@ export const requestReply = ({
   openPage = false,
   openPageOut,
   share = false,
+  sayAboutPage,
   expireApprovals,
   reminderCheck,
   remoteBrowser = false,
@@ -334,15 +331,18 @@ export const requestReply = ({
       documents: fakes.documents,
       chatActions: fakes.chatActions,
     });
+    const toWorker = {
+      workerUrl: url,
+      secrets,
+      ownerId: owner.ownerId,
+      fakes,
+      fakeMcp,
+    };
     const closingLines = Effect.gen(function* closingLinesEffect() {
       return [
         ...(yield* sendAfterPress({
           messages: afterPress,
-          workerUrl: url,
-          secrets,
-          ownerId: owner.ownerId,
-          fakes,
-          fakeMcp,
+          ...toWorker,
         })),
         ...(yield* pairPhoneLinesWhen(pairPhone, {
           workerUrl: url,
@@ -360,6 +360,10 @@ export const requestReply = ({
           out: openPageOut,
           share,
           documentsInChat: fakes.documents,
+          wordsAboutPage: {
+            texts: sayAboutPage,
+            say: sayAfterPress(afterPress.length, toWorker),
+          },
         })),
         ...(yield* ownerReportLines({
           failures: false,

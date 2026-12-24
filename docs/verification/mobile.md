@@ -40,7 +40,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
   - An opened page opens offline after a restart with its last values and their times. The list does the same.
   - A source that is not read keeps its last value and says so.
   - Two overlapping reads of one page keep the value with the newest read time, and a slow read brings back no other version and no page that is gone.
-  - A page that is gone or is not in a new list leaves the phone. A refused Device sees no values.
+  - A page that is gone or is not in a new list leaves the phone, and a slow page read or a slow older list does not bring it back. A refused Device sees no values.
   - A new transcript revision (a Forget), an unpair, and another Device remove the pages and the list. An answer from before the Forget is not kept.
   - A new result of the same page version replaces the old one with its date. The phone does not say offline that Billy still looks again. A tap on Update shows the state that Billy answers, or that the Update did not start.
   - Share asks for a copy of the version, the read times, and the problems that the page shows, and says why there is no copy. The share sheet has no automatic check.
@@ -105,6 +105,7 @@ Then check Billy Pages ([Billy Pages](../areas/billy-pages.md#the-app)) with the
 - The card in the chat shows the picture, the name, and "Open". The local Worker needs Google Chrome for the picture. A tap opens the page.
 - Log a new entry in the chat and open the page again: it shows the old value for a moment, then the new one. Pull down, and tap Refresh: the time at the foot changes.
 - Pages in the ... menu shows Progress first, then the pages, the last used first.
+- Tap "Ask Billy about this page": the chat opens, and the bar above the Composer shows the name of the page. Send "remove the second one" about a page from `job: page`: the message shows the name as its quote, and a new card comes. The earlier card opens the new version. Send "undo that": the page shows both items.
 - Turn on airplane mode, close the app, and open the page from Pages: it shows its last values with their time, and the foot says that Billy did not answer.
 - Send `hostile page` and tap everything on that page: only the link of its data opens, in Safari.
 - Forget the Routine: the app shows no copy of the page after its next connect, also offline.

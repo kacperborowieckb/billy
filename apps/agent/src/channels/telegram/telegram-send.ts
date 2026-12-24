@@ -62,6 +62,15 @@ export interface TelegramPart extends OutgoingMessage {
   readonly withoutLinkPreview?: true;
 }
 
+const replyMarkupOf = ({ keyboard, asksAboutPageId }: TelegramPart) => {
+  if (keyboard !== undefined) {
+    return { reply_markup: { inline_keyboard: keyboard } };
+  }
+  return asksAboutPageId === undefined
+    ? {}
+    : { reply_markup: { force_reply: true } };
+};
+
 const sendMessageRequest = (config: TelegramConfig, message: TelegramPart) =>
   new Request(`${config.apiUrl}/bot${config.botToken}/sendMessage`, {
     method: "POST",
@@ -77,9 +86,7 @@ const sendMessageRequest = (config: TelegramConfig, message: TelegramPart) =>
               allow_sending_without_reply: true,
             },
           }),
-      ...(message.keyboard === undefined
-        ? {}
-        : { reply_markup: { inline_keyboard: message.keyboard } }),
+      ...replyMarkupOf(message),
       ...(message.withoutLinkPreview === true ? noLinkPreview : {}),
     }),
   });

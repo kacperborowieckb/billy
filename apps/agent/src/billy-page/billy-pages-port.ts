@@ -1,4 +1,5 @@
 import type {
+  AskAboutPageAnswer,
   CurrentPageSource,
   CurrentPageSourceRequest,
   LastPageValues,
@@ -14,6 +15,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { ChannelName } from "../channels/channel-name.ts";
 import { thenRearm } from "../schedule/schedules.ts";
 import { currentPageSource, lastPageValues } from "./open-page.ts";
+import { askAboutPage } from "./page-asked-about.ts";
 import { pageList } from "./page-list.ts";
 import { sharePage } from "./share-page.ts";
 import { updatePage } from "./update-page.ts";
@@ -25,6 +27,7 @@ const updateThenRearm = (pageId: string, behavior: BehaviorConfig) =>
   );
 
 type OpenEffect =
+  | ReturnType<typeof askAboutPage>
   | ReturnType<typeof currentPageSource>
   | ReturnType<typeof lastPageValues>
   | ReturnType<typeof pageList>
@@ -76,6 +79,13 @@ export class BillyPagesPort extends RpcTarget {
         )
       : undefined;
   }
+
+  async ask(pageId: string): Promise<AskAboutPageAnswer | undefined> {
+    return this.host.mayOpen()
+      ? Option.getOrUndefined(await this.host.run(askAboutPage(pageId)))
+      : undefined;
+  }
+
   async share(
     request: SharePageRequest,
     shownIn: ChannelName
