@@ -174,8 +174,11 @@ export const shownDeclarationOf = (source: FrozenSource) => {
 
 export const connectionsReadBy = (sources: readonly FrozenSource[]) => [
   ...new Set(
-    sources.flatMap((source) =>
-      source.kind === "service" ? [source.read.connection] : []
-    )
+    sources.flatMap((source) => {
+      if (source.kind === "research") {
+        return source.madeWith.ownAccountsRead;
+      }
+      return source.kind === "service" ? [source.read.connection] : [];
+    })
   ),
 ];

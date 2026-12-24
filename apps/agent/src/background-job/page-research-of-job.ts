@@ -10,6 +10,7 @@ import type { SteeredJob } from "./job-turn-context.ts";
 
 interface ResearchOfStep {
   readonly job: SteeredJob;
+  readonly steeringEventIds: readonly string[];
   readonly eventId: string;
   readonly trust: TurnTrust;
   readonly urlsOfJob: readonly string[];
@@ -21,21 +22,17 @@ interface ResearchStores {
   readonly workLog: Pick<WorkLog["Service"], "recordIdsReadIn">;
 }
 
-const requestOf = ({
-  startContext,
-  steering,
-  askedInEventId,
-  startEventId,
-}: SteeredJob): PageResearch["request"] => {
+const requestOf = (
+  { startContext, steering, askedInEventId, startEventId }: SteeredJob,
+  steeringEventIds: readonly string[]
+): PageResearch["request"] => {
   const start = Option.getOrUndefined(startContext);
   return {
     goal: [start?.goal ?? "", ...steering].join("\n"),
     ...(start?.earlierOwnerMessages === undefined
       ? {}
       : { earlierOwnerMessages: start.earlierOwnerMessages }),
-    ...(start?.messageEventIds === undefined
-      ? {}
-      : { messageEventIds: start.messageEventIds }),
+    messageEventIds: [...(start?.messageEventIds ?? []), ...steeringEventIds],
     forwards: start?.forwards ?? [],
     fileIds: start?.fileIds ?? [],
     askedInEventId: askedInEventId ?? startEventId,
@@ -44,10 +41,17 @@ const requestOf = ({
 
 export const pageResearchOfJob = (
   { jobs, workLog }: ResearchStores,
-  { job, eventId, trust, urlsOfJob, logEntryIds }: ResearchOfStep
+  {
+    job,
+    steeringEventIds,
+    eventId,
+    trust,
+    urlsOfJob,
+    logEntryIds,
+  }: ResearchOfStep
 ): PageResearch => ({
   jobId: job.jobId,
-  request: requestOf(job),
+  request: requestOf(job, steeringEventIds),
   updates: Option.getOrUndefined(job.startContext)?.pageUpdate,
   isFoundUrl: (url) => trust.isFoundUrl(url) || isFoundAmong(url, urlsOfJob),
   trust: () => jobTrustOf(trust),

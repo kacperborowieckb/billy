@@ -1102,6 +1102,7 @@
         "docs/areas/browser.md",
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
+        "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
       ]
     },
@@ -1512,7 +1513,7 @@
         "The approval contract defines the PressApproval and ShowApprovalDetails frames of the app, the PressStored and PressAnswered frames of the server, the answers of a press, and the button labels (approvalButtonLabels) that Telegram and the app show; the transcript contract defines the shown fields of an Approval in the BillyApprovals and ApprovalsEdited items, with optional answerLabels that replace Approve and Reject for that Approval (a Routine card shows Start and No).",
         "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line.",
         "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer.",
-        "The page contract (billy-page.ts) holds the routes that open and list Billy Pages, their requests, and their answers."
+        "The page contract (billy-page.ts) holds the routes that open, update, and list Billy Pages, their requests, and their answers."
       ],
       "roots": ["packages/contracts"],
       "docs": [

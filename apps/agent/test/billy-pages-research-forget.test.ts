@@ -1,7 +1,9 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { noValueKeptProblem } from "../src/billy-page/page-drawing-of.ts";
+import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { cardsShown, lastValuesOf } from "./billy-page-flow.ts";
 import {
@@ -12,13 +14,19 @@ import {
   pageOfJob,
   picturePageSteps,
   searches,
+  startsJob,
   tapUpdate,
 } from "./billy-page-research-flow.ts";
-import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
+import {
+  jobTurnCalls,
+  resetJobModel,
+  scriptJobModel,
+} from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
-import { resetFakes } from "./fakes.ts";
+import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { everyStoreText, keepNote, noteIdOf } from "./forget-test-agent.ts";
-import { finishJob } from "./job-start-flow.ts";
+import { finishJob, keepWorking, waitFor } from "./job-start-flow.ts";
+import { say } from "./mcp-approval-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
@@ -55,6 +63,11 @@ const rowsHolding = async (ownerId: string, text: string) => {
   return stored.filter((row) => row.includes(text));
 };
 
+const versionsHolding = async (ownerId: string, text: string) => {
+  const rows = await rowsHolding(ownerId, text);
+  return rows.filter((row) => row.startsWith("billy_page_versions"));
+};
+
 const objectCountOf = async (ownerId: string) => {
   const { objects } = await env.FILES.list({
     prefix: `owners/${ownerId}/files/`,
@@ -86,6 +99,43 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
     expect(await lastValuesOf(userId, pageId)).toEqual({
       refusal: "no_such_page",
     });
+  });
+
+  it("deletes the page whose request holds a steering message of a forgotten Note", async () => {
+    const userId = 1_169_204;
+    const ownerId = await ownerInWarsaw(userId);
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    await startsJob(userId, [
+      { waitsFor: promise },
+      keepWorking("The Owner has one more wish."),
+      searches,
+      makesResearchPage(),
+      finishJob(madePage),
+    ]);
+    await waitFor(() => expect(jobTurnCalls()).toHaveLength(1));
+    scriptModel([
+      {
+        callTool: captureNoteToolName,
+        input: { text: wish },
+      },
+      { callTool: messageBackgroundJobToolName, input: {} },
+      { say: "The job knows it." },
+    ]);
+    await say(
+      userId,
+      "Only flats with a balcony, keep that",
+      fakeTelegram.sent.length
+    );
+    resolve(undefined);
+    await cardsShown(1);
+    expect(await versionsHolding(ownerId, "balcony")).toHaveLength(1);
+
+    await forgets(userId, ownerId, {
+      noteIds: [await noteIdOf(ownerId, wish)],
+    });
+
+    expect(await rowsHolding(ownerId, "balcony")).toEqual([]);
+    expect(await countOf(ownerId, "billy_pages")).toBe(0);
   });
 
   it("deletes only the result when the job of the last Update read the forgotten Note, and the page can be updated again", async () => {

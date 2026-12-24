@@ -304,8 +304,7 @@ export const edgeRoutes = [
   {
     method: "POST",
     path: "/pages/update",
-    access:
-      "The same login data and the same rate limit as for /pages/last-values",
+    access: "The same proof and the same rate limit as for /pages/last-values",
     purpose:
       "Starts one Background Job that does the research of one Billy Page of that Owner again (JSON body pageId), and answers with the state of the Update. While that job runs, a second request starts no job. A page with no research answers 404.",
   },

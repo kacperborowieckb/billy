@@ -193,9 +193,10 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
     { ...job, trust: parts.trust },
     behavior
   );
+  const steering = yield* jobs.steering.ofJob(jobId);
   const steeredJob = {
     ...job,
-    steering: yield* jobs.steering.ofJob(jobId),
+    steering: steering.map(({ text }) => text),
   };
   const agentServices = { ...(yield* agentToolServices), behavior };
   const goal = yield* goalTurnOf(agentServices, job);
@@ -251,6 +252,7 @@ export const openJobTurn = Effect.fnUntraced(function* openJobTurn({
       { jobs, workLog },
       {
         job: steeredJob,
+        steeringEventIds: steering.map((message) => message.eventId),
         eventId,
         trust,
         urlsOfJob,
