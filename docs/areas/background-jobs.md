@@ -50,7 +50,7 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 ## A job that updates a page
 
 - The tap on Update of a [Billy Page](billy-pages.md#update) starts a job with no chat run. Its origin is `owner_message` and its `subject_id` is the page id. One such job runs for each page.
-- The goal, the earlier Owner messages, the forwards, and the Files come from the job that made the page. The start context also has `pageUpdate`: the page, its source, and the names and types of the fields. The job does not get the old result ([decision 0146](../decisions/0146-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)).
+- The goal, the earlier Owner messages, the forwards, and the Files come from the job that made the page. The start context also has `pageUpdate`: the page, its source, and the names and types of the fields. The job does not get the old result ([decision 0147](../decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)).
 - The job starts with the trust facts of the job that made the page.
 - The job can make no other page. When it finishes with no new result, code refuses the finish one time. After that, the job can end with words that say why.
 - `page_update` of the row holds the new result until the end. `recordFinished` writes it to the page in the same transaction. Each other end drops it.

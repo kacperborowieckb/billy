@@ -26,7 +26,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 | `query` | One Routine through the query language of `routines` |
 | `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call`. The Snapshots include the Reminders to come ([code mode](code-mode.md#snapshot-sources)) |
 | `service` | One frozen read of a connected service, and a Script that takes the values from `api.readResult` ([decision 0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md)) |
-| `research` | Nothing at an open. It shows the result that a job wrote ([decision 0146](../decisions/0146-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)) |
+| `research` | Nothing at an open. It shows the result that a job wrote ([decision 0147](../decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)) |
 
 `readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, the File text fact, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them. The schema has two forms: what Billy declares (`DeclaredLiveSourcesSchema` in the chat, `DeclaredSourcesSchema` in a job) and what a version keeps (the frozen form, with the Call Fingerprint). `read` gives Billy the declared form.
 
@@ -135,4 +135,4 @@ The bench draws a page to a picture and lists its requests with no deploy ([rend
 - [0142](../decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md): values only from sources, and a strict number check.
 - [0143](../decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md): single live pages on the web, and the proof of the Owner at each request.
 - [0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md): frozen service reads with relative dates, and Reminders.
-- [0146](../decisions/0146-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md): a result that a job wrote, with a date of code, and Update as a job with the same goal.
+- [0147](../decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md): a result that a job wrote, with a date of code, and Update as a job with the same goal.

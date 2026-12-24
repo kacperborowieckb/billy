@@ -2103,7 +2103,7 @@
         "docs/decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md",
         "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md",
         "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
-        "docs/decisions/0146-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md"
+        "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md"
       ]
     }
   ]
