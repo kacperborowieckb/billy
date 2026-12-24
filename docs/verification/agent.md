@@ -1490,6 +1490,14 @@ What the tests prove now:
   - The Delivery tests check that a Journal schema without reactions reads a stored reaction plan as an empty text plan, whose Delivery state is `Unconfirmed` (recovery fails the Event) after `SendStarted` and `Sent` (done) after `ReplySent`.
   - The Telegram Channel tests check the `setMessageReaction` request, a refused Telegram (failed), an unreachable Telegram or an unreadable answer (unconfirmed), and the allowed list: every close match maps an emoji that is not allowed to one that is.
   - `react` is in the tools and the system prompt of every Owner message Turn, also for an untrusted Event, and not in a Scheduled Task Turn or a proactive Turn.
+- Outcome tool written as text (`test/outcome-written-as-text.test.ts`, `test/unit/outcome-written-as-text.test.ts`):
+  - a scripted reply `react`, also with formatting marks or a full stop, gives the default reaction 👍, and `react 🔥` gives 🔥, with no `sendMessage` and one model call. The Conversation holds the `react` call and its result, not the text.
+  - `stay_silent` as text ends the Turn in silence. After a `capture_note` call it is refused with the refusal as the tool result, and the model answers with text.
+  - "React" and a sentence with the word "react" are sent as text.
+  - The unit test reads `react` with each emoji of `reactionChoices`, the formatting marks, and the texts that stay text.
+  - `react` as text beside a finished call and a call that waits for Approval is refused, and the next request has one assistant message with the three calls before their results.
+  - In the app (`test/app-replies-reactions-documents.test.ts`), `react` as text shows a reaction on the Owner message and no text.
+  - Control CLI proof: `pnpm control device chat --message "answer only: react"` prints the Display transcript with a `BillyReaction`. The command takes a text or a reaction as the answer of Billy.
 - Acknowledge typing signal (`test/acknowledge-timing.test.ts`, `test/acknowledge.test.ts`): `test/acknowledge-timing.test.ts` checks the timing on the Effect `TestClock`, so the signal times do not depend on real time.
   - For `whileAcknowledging`: the first `typing` signal goes at once, before the work starts.
   - It repeats each interval on a fixed cadence, so a slow answer makes the next signal follow sooner.
@@ -2853,6 +2861,7 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 - A message that starts with `forget routine: <name>` makes the fake model call `forget_preview` with the id of that Routine from the Owner Context Block. Example: `pnpm control request --message "zone: America/Los_Angeles" --message "routine: Read 20 minutes" --message "forget routine: Read 20 minutes" --contains "Preview ready" --approve` prints the preview and `I deleted 0 Notes, 0 Profile entries, and 1 Routine, with the check-ins and logged days.`
 - When the message starts with `react: <emoji>`, the fake model calls `react` with the emoji, the fake Telegram API records `setMessageReaction`, and the command prints `Telegram setMessageReaction on message <id> in chat <id>: "<emoji>"` with the emoji that the agent used.
 - Example: `pnpm control request --message "react: ✍️" --message "react: 🦖"` prints ✍ and the default 👍.
+- When the message starts with `answer only: <reply>`, the fake model answers with only that text (trimmed) and calls no tool. Example: `pnpm control request --message "answer only: react"` prints the default reaction 👍, because code makes the call from the text.
 - The fake model answers `You said: <message>`.
 - For a message that starts with `model unavailable: `, the fake model answers HTTP 429.
 - With `--cost-limit <USD|unlimited>`, the command sets the daily Owner Cost Limit of the Owner through the Operator route before the messages and prints both windows. `0` is reached at once, so the reply is the fixed text and the fake model gets no call. The fake model costs 0.0000045 USD for each Turn, so `--cost-limit 0.000005` with three messages shows two replies, the warning after the first, and the fixed text for the third.

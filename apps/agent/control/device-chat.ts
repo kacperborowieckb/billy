@@ -60,16 +60,17 @@ const pairDevice = Effect.fnUntraced(function* pairDevice(
   );
 });
 
-const isAppText = (item: TranscriptItem) =>
-  item._tag === "BillyText" && item.channel === "app";
+const isAppAnswer = (item: TranscriptItem) =>
+  (item._tag === "BillyText" || item._tag === "BillyReaction") &&
+  item.channel === "app";
 
-const billyTextAfter = Effect.fnUntraced(
-  function* billyTextAfter(socket: DeviceSocket, ownerText: TranscriptItem) {
+const billyAnswerAfter = Effect.fnUntraced(
+  function* billyAnswerAfter(socket: DeviceSocket, ownerText: TranscriptItem) {
     let readFrom = ownerText;
     for (;;) {
       const changes = socket.frames.length;
       const page = yield* readAfter(socket, readFrom);
-      const reply = page.items.find(isAppText);
+      const reply = page.items.find(isAppAnswer);
       if (reply !== undefined) {
         return reply;
       }
@@ -86,7 +87,9 @@ const billyTextAfter = Effect.fnUntraced(
   Effect.timeoutOrElse({
     duration: replyTimeout,
     orElse: () =>
-      Effect.fail(new FrameMissing({ wanted: "app BillyText item" })),
+      Effect.fail(
+        new FrameMissing({ wanted: "app BillyText or BillyReaction item" })
+      ),
   })
 );
 
@@ -218,7 +221,7 @@ const sendAttachment = Effect.fnUntraced(function* sendAttachment(
 ) {
   const clientMessageId = yield* newClientMessageId;
   const line = yield* uploadAttachment({ ...upload, clientMessageId });
-  const reply = yield* billyTextAfter(
+  const reply = yield* billyAnswerAfter(
     socket,
     yield* ownerTextOf(socket, clientMessageId)
   );
@@ -241,7 +244,7 @@ const exchange = Effect.fnUntraced(function* exchange(
       `App SendText ${clientMessageId} (send ${send} of ${sends}): "${message}" -> TextStored`
     );
   }
-  const reply = yield* billyTextAfter(
+  const reply = yield* billyAnswerAfter(
     socket,
     yield* ownerTextOf(socket, clientMessageId)
   );

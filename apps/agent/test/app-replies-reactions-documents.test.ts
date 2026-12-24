@@ -134,6 +134,27 @@ describe("reactions in the app", { timeout: 40_000 }, () => {
     ]);
     app.socket.close();
   });
+
+  it("shows a reaction, not a text, when the model writes react as its reply", async () => {
+    const ownerId = await ownerInWarsaw(588_041);
+    const app = await deviceClient(ownerId);
+    const clientMessageId = newClientMessageId();
+    scriptModel([{ say: reactToolName }]);
+
+    await app.sendText(clientMessageId, "good");
+    await waitForInboxDone(ownerId);
+    const page = await app.read({ _tag: "ReadNewest" });
+
+    expect(page.items.filter(({ _tag }) => _tag === "BillyReaction")).toEqual([
+      expect.objectContaining({
+        channel: "app",
+        reactsToChannelMessageId: clientMessageId,
+        emoji: "👍",
+      }),
+    ]);
+    expect(page.items.filter(({ _tag }) => _tag === "BillyText")).toEqual([]);
+    app.socket.close();
+  });
 });
 
 describe("reply quotes in the app", { timeout: 40_000 }, () => {

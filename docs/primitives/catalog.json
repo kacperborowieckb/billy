@@ -148,6 +148,7 @@
         "The reaction section of the system prompt lists the Channel reactionChoices (decision 0053).",
         "Code decides it after the loop (outcome-tools): it refuses silence when the Journal of the Turn Event has an Entry that changed Owner data (a Note, an Open Loop, a Schedule, the Profile, or an Owner Preference) or when a call of a tool that may change Owner data failed, and gives the refusal to the model as the tool result, so the model answers with text within the same step limit.",
         "Accepted silence makes no Channel call and writes a StayedSilent Journal Entry, whose Delivery state Silent is final, so recovery after a reset never sends, and the other Events of its Burst are done.",
+        "A reply that is only the name react or stay_silent, with or without formatting marks and emojis, becomes the call of that tool when the Turn offers it (outcome-written-as-text), so the Owner never gets the name as a message.",
         "Code refuses react only when a changing tool call failed.",
         "An accepted reaction is checked with the Channel allowedReaction (an emoji that the Channel does not allow becomes a close match or the Behavior Config defaultReaction) and delivered on the newest Owner message of the Burst as one Delivery: a ReplyPlanned Entry that carries the reaction and its target message, SendStarted, and ReplySent or ReplyFailed.",
         "A version without reactions reads that Entry as an empty text plan, so a rollback never blocks recovery.",
