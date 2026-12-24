@@ -37,7 +37,7 @@ import { copyCurrentPage } from "./copy-current-page.ts";
 import type { CurrentCopyRequest } from "./copy-current-page.ts";
 import type { LaterWords } from "./later-words.ts";
 import { makePage } from "./make-page.ts";
-import type { DeclaredPage, MakePageServices } from "./make-page.ts";
+import type { MakePageServices, NewPage } from "./make-page.ts";
 import { serviceReadOfTurn } from "./making-service-reads.ts";
 import type { PageResearch } from "./page-research.ts";
 import { connectionsReadBy } from "./page-source.ts";
@@ -98,6 +98,7 @@ const contentOf = Effect.fnUntraced(function* contentOf({
   locale,
   layout,
   sources,
+  servicesLeftOut = [],
 }: BillyPagesCall) {
   if (
     request === undefined ||
@@ -109,7 +110,14 @@ const contentOf = Effect.fnUntraced(function* contentOf({
     return yield* new ToolFailed({ message: incompletePageMessage });
   }
   return sources.every(isDeclared)
-    ? ({ request, name, locale, layout, sources } satisfies DeclaredPage)
+    ? ({
+        request,
+        name,
+        locale,
+        layout,
+        sources,
+        servicesLeftOut,
+      } satisfies NewPage)
     : yield* new ToolFailed({ message: keptSourceInMakeMessage });
 });
 
@@ -154,6 +162,7 @@ const runCall = (
     eventId,
     deadlineAtMillis: nestedCalls?.deadlineAtMillis,
     research,
+    ownerWords: laterWords?.text ?? research?.request.goal,
     trustLevel:
       turnTrust?.current() ??
       ownerApproval?.questionTurn.trustLevel ??

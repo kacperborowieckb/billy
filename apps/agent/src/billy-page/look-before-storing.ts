@@ -30,6 +30,7 @@ export interface LookingRun extends RunTaint {
   readonly eventId: string;
   readonly deadlineAtMillis: number | undefined;
   readonly research: { readonly jobId: string } | undefined;
+  readonly ownerWords: string | undefined;
 }
 
 const noPage = (reason: string) =>
@@ -125,6 +126,7 @@ const problemsSeen = Effect.fnUntraced(function* problemsSeen(
       {
         name,
         request,
+        ownerWords: run.ownerWords,
         taint: run,
         pictures,
         leavesOutTheMiddle: drawn.height > pictures.length * phoneScreen.height,

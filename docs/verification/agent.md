@@ -2742,14 +2742,15 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
   - While the look runs, no page is stored and no card is sent. A problem goes to Billy, and only the repaired page is stored and sent.
   - At the repair limit, code draws no more, nothing is stored, and the reply is in words. In a job, the limit is for the whole job.
   - At a reached Owner Cost Limit, before the look or before a repair, and with no picture or no report, no page is sent.
-  - A long page gives one picture for each screen. An Update of a page from research makes no look.
+  - The look gets the words of the Owner. A long page gives one picture for each screen. An Update of a page from research makes no look.
 - The Trust Level tests in `test/billy-pages.test.ts` prove that the refusal of a layout that quotes an untrusted value is marked, that a Forget of the record reaches that Turn, and that a value from File text keeps the File text mark in the store, in a later read, and in a refusal.
 - `test/default-brief.test.ts` proves that a Brief that offers a page has no `billy_pages`, stores no page, and has no button, and that the page comes after the yes of the Owner in the chat. `test/rule-places.test.ts` proves that only a run with `billy_pages` gets the rule for the form.
 - `control/eval/page-cases.test.ts` runs the `page-*` Eval Cases with the fake model, except `page-offered-unasked`. For the two flat cases it does not check the values of the page, because the fake job writes its own flats. A reference page passes the code checks. A race day typed into a Script, a week that is too long, notes of another trip, and an unasked page fail them.
 - `test/billy-pages-forget.test.ts` forgets a Routine with its logs, a Note that a value held, and a Note that a version names. No page, version, value, file, or R2 object holds them.
 - The same file forgets one log that a File gave: no page, version, or last value holds it, a page of the same Turn goes, and the sum of the other page has only the other logs.
-- `test/billy-pages-week.test.ts` proves with a fixed clock in Europe/Warsaw that a page about "my week" shows the week of each open, over the change of the clock on 2027-03-28, and shows the Reminders of the week next to the calendar. `test/unit/relative-dates.test.ts` has the cases of the relative dates.
+- `test/billy-pages-week.test.ts` proves with a fixed clock in Europe/Warsaw that a page about "my week" shows the week of each open, over the change of the clock on 2027-03-28, and shows the Reminders of the week next to the calendar. A query about this week moves with the open, and a typed day with no reason and an unknown relative date are refused. `test/unit/relative-dates.test.ts` has the cases of the relative dates.
 - `test/billy-pages-service.test.ts` proves the service source with the fake MCP server.
+  - A page that reads no connected service is refused, with no picture, until Billy says why each one is left out.
   - When the service gives an error, cannot be reached, needs a sign-in, has a changed tool, or is slow, the last value stays with its time and the reason, the other source is current, and no message goes to the Owner.
   - At the reached daily and monthly Owner Cost Limit, an open shows the last values with the reason and calls no service.
   - A write tool, an unknown relative date, a needed sign-in, and a read that the gate holds make no page.
@@ -2792,7 +2793,22 @@ pnpm control request --message "zone: Europe/Warsaw" --message "job: page" --ope
 
 The first command prints 8 as the last value and 13 as the current value, with 0 model calls. The report of the second has an empty `reached` list. The local Worker draws with Google Chrome in place of Browser Run. The default layout has no table, so its CSV is refused with the reason; a layout with a `billy-table` gives one. Not proven here: the look inside Telegram on a phone, and the share sheet of an iPhone.
 
-The real look costs money. `pnpm control eval --k 1 --case page-with-text-over-text --case page-of-sleep` gives the real model a layout that is broken on purpose and a normal request. Keep the pictures with `LOCAL_BROWSER_PICTURES`.
+The real look costs money. `pnpm control eval --k 1 --case page-with-text-over-text --case page-of-sleep` gives the real model a layout that is broken on purpose and a normal request. Keep the pictures with `LOCAL_BROWSER_PICTURES`. `page-week-after-another-page` asks for the week after a page of the Owner's own records, and `page-plan-in-one-note` asks for a PDF of a plan that is one long Note.
+
+**Proof on the real Instance** ([#1173](https://github.com/kacperborowieckb/billy/issues/1173), 2026-12-24, commit 61faa951 from `running-version`). A paired Device sent the requests in the real chat with test records, and opened the pages as the app does. No private data is in this record.
+
+| Point | Result |
+| --- | --- |
+| A new log | The next open has the new sum, count, longest run, and week. The Usage of the open has one `script_run` and no model call |
+| The progress page | Numbers equal to a sum by hand. The form was a stack of totals, with the target at the end |
+| The page of the week | Reminders right. The connected calendar was missing, and the reply did not say so |
+| The plan as a PDF | All facts are there, as one block of text |
+| A page longer than one screen | Browser Run drew two pictures, Billy looked at them, and the page is stored |
+| Login | With no login, a false Telegram login, and a wrong Device secret, `/pages/last-values`, `/pages/source`, and `/pages/share` answer 401. `/pages/open` holds no data |
+
+The rules for the left out services, the words of the Owner in the look, and the days of a query come from these faults and from the Eval. Not proven here: a real iPhone, the card in Telegram, and the open with no network.
+
+To read the records of a deployed Instance, send `SELECT` statements with the Cloudflare API: `POST /accounts/<account>/workers/durable_objects/namespaces/<namespace>/query/v2` with `{"durable_object_name": "<name>", "jurisdiction": "none", "queries": [{"sql": "..."}]}`. The login of wrangler is sufficient.
 
 `pnpm control mcp-flow --part week-page` makes the page "My week" with the fake Google Calendar and a Reminder, and opens it two times. The calendar gets this Monday and the next Monday in the time of Warsaw. After the calendar changes the tool, the open prints the last events with the reason, and the current Reminders.
 

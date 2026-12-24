@@ -13,6 +13,8 @@ import type {
   ReadPageVersion,
 } from "./billy-pages.ts";
 import { drawnOnPhone } from "./draw-page.ts";
+import { refuseForgottenServices } from "./left-out-services.ts";
+import type { ServiceLeftOut } from "./left-out-services.ts";
 import { lookOrRefuse, refuseWhenLooksEnded } from "./look-before-storing.ts";
 import type { LookServices } from "./look-before-storing.ts";
 import { frozenLiveSourceOf } from "./making-service-reads.ts";
@@ -63,6 +65,7 @@ export interface MakingTurn extends RunTaint {
   readonly eventId: string;
   readonly deadlineAtMillis: number | undefined;
   readonly research: PageResearch | undefined;
+  readonly ownerWords: string | undefined;
 }
 
 const notStored = (reason: string) =>
@@ -355,12 +358,22 @@ const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
   return { pageId, version };
 });
 
+export interface NewPage extends DeclaredPage {
+  readonly sources: readonly DeclaredSource[];
+  readonly servicesLeftOut: readonly ServiceLeftOut[];
+}
+
 export const makePage = (
   services: MakePageServices,
-  declared: DeclaredPage,
+  { servicesLeftOut, ...declared }: NewPage,
   turn: MakingTurn
 ) =>
-  makeCheckedPage(services, declared, turn).pipe(
+  refuseForgottenServices(services.mcp, {
+    sources: declared.sources,
+    servicesLeftOut,
+    readByJob: turn.research?.trust().ownAccountsRead ?? [],
+  }).pipe(
+    Effect.andThen(makeCheckedPage(services, declared, turn)),
     Effect.mapError((failure) =>
       failure instanceof PageRefused ? notStored(failure.reason) : failure
     )

@@ -6,7 +6,7 @@ import { JobTrustSchema } from "../background-job/job-trust.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { ScriptSourcesSchema } from "../code-mode/script-sources.ts";
 import { FrozenReadSchema } from "../mcp/frozen-read.ts";
-import { MetricSchema } from "../routine/metric.ts";
+import { PageQuerySchema, TypedDaysReasonSchema } from "./page-query.ts";
 
 const NameAndLabel = {
   name: PageSourceNameSchema,
@@ -21,7 +21,8 @@ const QuerySourceSchema = Schema.Struct({
   kind: Schema.Literal("query"),
   ...NameAndLabel,
   routineId: Schema.String,
-  query: MetricSchema,
+  query: PageQuerySchema,
+  typedDaysBecause: Schema.optionalKey(TypedDaysReasonSchema),
 });
 
 const ScriptSourceSchema = Schema.Struct({

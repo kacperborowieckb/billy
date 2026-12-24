@@ -107,6 +107,7 @@ describe(
       const [look] = pageLooks();
       expect(look?.pictures).toBe(1);
       expect(look?.text).toContain(pageRequest);
+      expect(look?.text).toContain("show my runs on a page");
       expect(await looksInUsage(ownerId)).toEqual([
         { cost_usd: expect.any(Number), model_id: "fake-page-look-model" },
       ]);

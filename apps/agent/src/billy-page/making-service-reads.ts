@@ -12,6 +12,8 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import { routineTodayOf } from "../routine/routine-today.ts";
+import { refuseStuckDays } from "./page-query.ts";
+import type { PageRefused } from "./page-refused.ts";
 import type {
   DeclaredResearch,
   DeclaredServiceSource,
@@ -80,6 +82,7 @@ const queryThatStaysCurrent = Effect.fnUntraced(function* queryThatStaysCurrent(
   { sources: { ownerTimeZone } }: FreezingServices,
   source: FrozenQuery
 ) {
+  yield* refuseStuckDays(source);
   const { to, ...openEndedQuery } = source.query;
   const { from, compareTo } = openEndedQuery;
   const runsUntilNow =
@@ -93,7 +96,7 @@ export const frozenLiveSourceOf = (
   services: FreezingServices,
   source: Exclude<DeclaredSource, DeclaredResearch>,
   eventId: string
-): Effect.Effect<LiveSource, ToolFailed> => {
+): Effect.Effect<LiveSource, PageRefused | ToolFailed> => {
   switch (source.kind) {
     case "service": {
       return frozenServiceSourceOf(services, source, eventId);
