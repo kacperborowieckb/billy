@@ -48,11 +48,12 @@ export const spokenSchedule = (
 ) => {
   const time = shortLocalTimeOf(dueAt, timeZone);
   const kind = spokenScheduleKindOf(action);
+  const clockNames = clockNamesOf(time);
   return action._tag === "SendText"
     ? spokenChange(
         verb,
         `the ${kind} ${targetTitle(action.text)} for ${time}`,
-        [spokenNameOf(action.text)]
+        [spokenNameOf(action.text), ...clockNames]
       )
-    : spokenChange(verb, `the ${kind} for ${time}`, clockNamesOf(time));
+    : spokenChange(verb, `the ${kind} for ${time}`, clockNames);
 };
