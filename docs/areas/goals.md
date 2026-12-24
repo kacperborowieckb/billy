@@ -268,7 +268,7 @@ The goal step, the Quiet Looks, the Goal Job, and the labels of its help are wor
 - A goal that a look picks for a job gets the job only. The other news of that look stays for the next look.
 - Code compares a suggested watch with the others by page and by name only. It does not see that another watch covers the same fact.
 - A tap on Details alone is no answer, so a Brief with no other tap or reply can count as ignored.
-- One recorded run with the real model on a deployed Instance proves the path of the tool, the topic call, a Goal Job, and the planning step ([the proof](../verification/agent.md#persistent-jobs-real-instance-proof)). It does not measure how well the model chooses. No recorded run shows the goal step, a suggested watch, or the labels of the help with a real model.
+- One recorded run with the real model on a deployed Instance proves the path of the tool, a Goal Job, and the planning step ([the proof](../verification/agent.md#persistent-jobs-real-instance-proof)). It does not measure how well the model chooses. No recorded run shows the goal step, a suggested watch, or the labels of the help with a real model.
 - A Goal Job after a Wait can name only the sources whose URLs it kept in its notepad. When the model leaves them out, code refuses the answer, and the job can end with nothing useful.
 
 ## Why
