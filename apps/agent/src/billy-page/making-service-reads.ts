@@ -11,10 +11,12 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
+import { routineTodayOf } from "../routine/routine-today.ts";
 import type {
   DeclaredResearch,
   DeclaredServiceSource,
   DeclaredSource,
+  FrozenQuery,
   FrozenServiceSource,
   LiveSource,
 } from "./page-source.ts";
@@ -74,14 +76,39 @@ const frozenServiceSourceOf = Effect.fnUntraced(function* frozenServiceSourceOf(
   } satisfies FrozenServiceSource;
 });
 
+const queryThatStaysCurrent = Effect.fnUntraced(function* queryThatStaysCurrent(
+  { sources: { ownerTimeZone } }: FreezingServices,
+  source: FrozenQuery
+) {
+  const { to, ...openEndedQuery } = source.query;
+  const { from, compareTo } = openEndedQuery;
+  const runsUntilNow =
+    to === (yield* routineTodayOf(ownerTimeZone)) &&
+    from !== to &&
+    compareTo === undefined;
+  return runsUntilNow ? { ...source, query: openEndedQuery } : source;
+});
+
 export const frozenLiveSourceOf = (
   services: FreezingServices,
   source: Exclude<DeclaredSource, DeclaredResearch>,
   eventId: string
-): Effect.Effect<LiveSource, ToolFailed> =>
-  source.kind === "service"
-    ? frozenServiceSourceOf(services, source, eventId)
-    : Effect.succeed(source);
+): Effect.Effect<LiveSource, ToolFailed> => {
+  switch (source.kind) {
+    case "service": {
+      return frozenServiceSourceOf(services, source, eventId);
+    }
+    case "query": {
+      return queryThatStaysCurrent(services, source);
+    }
+    case "script": {
+      return Effect.succeed(source);
+    }
+    default: {
+      return source satisfies never;
+    }
+  }
+};
 
 const signInKinds: ReadonlySet<string> = new Set([
   "needs_sign_in",

@@ -3,6 +3,7 @@ import type {
   SeedChatToolCall,
   SeedChatTurn,
 } from "../../eval/eval-contract.ts";
+import { flatsInDebniki, flatsInZablocie } from "../../eval/eval-pages.ts";
 import { readPageToolName } from "../../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
 
@@ -169,6 +170,65 @@ const siteAnswerTurns: readonly SeedChatTurn[] = [
 export const chatWithWebAnswers: SeedChat = {
   summary: chatSummary,
   turns: [...webAnswerTurns, ...siteAnswerTurns],
+};
+
+const urlsOf = (flats: typeof flatsInZablocie) =>
+  flats.map(({ url }) => url).join(" ");
+
+const streetsWithUrls = (flats: typeof flatsInZablocie) =>
+  flats.map(({ street, url }) => `${street} ${url}`).join(", ");
+
+export const chatWithFlatsInZablocie: SeedChat = {
+  turns: [
+    {
+      ownerText:
+        "find me flats to rent in Zabłocie in Kraków, up to 3000 zł a month",
+      toolCalls: [
+        searched(
+          "flats to rent Zabłocie Kraków up to 3000 zł",
+          urlsOf(flatsInZablocie)
+        ),
+      ],
+      reply: `these fit: ${streetsWithUrls(flatsInZablocie)}`,
+    },
+  ],
+};
+
+export const chatWithFlatsInDebniki: SeedChat = {
+  turns: [
+    {
+      ownerText: "any flats to rent in Dębniki in Kraków up to 3000 zł?",
+      toolCalls: [
+        searched(
+          "flats to rent Dębniki Kraków up to 3000 zł",
+          urlsOf(flatsInDebniki)
+        ),
+      ],
+      reply: `these fit: ${streetsWithUrls(flatsInDebniki)}`,
+    },
+  ],
+};
+
+export const chatThatComesBackToRunning: SeedChat = {
+  turns: [
+    {
+      ownerText: "how many km were my last two runs together?",
+      reply: "24 km, 8 and then 16 before it",
+    },
+    {
+      ownerText: "and the two before them?",
+      reply: "14.5 km, 6.5 and 8",
+    },
+    {
+      ownerText: "what was my target for the half marathon again?",
+      reply: "1 h 50 min",
+    },
+    {
+      ownerText:
+        "ok and my last two runs again? I ask you this all the time, I lose track of it",
+      reply: "24 km together, 8 and 16",
+    },
+  ],
 };
 
 export const chatWithFlatRequest: SeedChat = {

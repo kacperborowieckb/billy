@@ -53,6 +53,14 @@ import {
 } from "./eval-outcome-label-check.ts";
 import type { OutcomeLabelCheck } from "./eval-outcome-label-check.ts";
 import {
+  evaluatePageCheck,
+  isPageCheck,
+  PageCopyCountCheckSchema,
+  PageCountCheckSchema,
+  PageShowsCheckSchema,
+  PagesLeaveOutCheckSchema,
+} from "./eval-page-checks.ts";
+import {
   evaluateProfileCheck,
   ProfileEntryCountCheckSchema,
   ProfileEntryMatchesCheckSchema,
@@ -170,6 +178,10 @@ export const CodeCheckSchema = Schema.Union([
   GoalPlanMatchesCheckSchema,
   LastQuietLookCheckSchema,
   ReminderEndingCheckSchema,
+  PageCountCheckSchema,
+  PageShowsCheckSchema,
+  PagesLeaveOutCheckSchema,
+  PageCopyCountCheckSchema,
 ]);
 
 export type CodeCheck = typeof CodeCheckSchema.Type;
@@ -371,6 +383,9 @@ export const evaluateCodeCheck = (
       return evaluateJobCheck(check, observation);
     }
     default: {
+      if (isPageCheck(check)) {
+        return evaluatePageCheck(check, observation);
+      }
       return isReadCheck(check)
         ? evaluateReadCheck(check, observation)
         : evaluateOtherCheck(check, observation);

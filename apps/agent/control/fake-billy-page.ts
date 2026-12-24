@@ -16,10 +16,13 @@ const recordPagePrefixes = [
   fakeHopelessPagePrefix,
 ];
 
+const fakePageCallPrefix = "page call: ";
+
 const fakeHostilePageRequest = "hostile page";
 
 export const isFakeBillyPage = (request: string) =>
   request === fakeHostilePageRequest ||
+  request.startsWith(fakePageCallPrefix) ||
   recordPagePrefixes.some((prefix) => request.startsWith(prefix));
 
 const say = (content: string) => ({ role: "assistant", content });
@@ -91,6 +94,58 @@ const hostilePageCall = () => {
   });
 };
 
+interface WrittenPage {
+  readonly copyAs?: string;
+  readonly page: Record<string, unknown>;
+}
+
+export const fakePageCall = (written: WrittenPage) =>
+  `${fakePageCallPrefix}${JSON.stringify(written)}`;
+
+const writtenPageOf = (request: string): WrittenPage =>
+  JSON.parse(request.slice(fakePageCallPrefix.length));
+
+const withRoutineIds = (
+  { page }: WrittenPage,
+  systemText: string
+): Record<string, unknown> =>
+  JSON.parse(
+    JSON.stringify(page).replaceAll(
+      /\$Routine:(?<name>[A-Za-z]+)/gu,
+      (_, name: string) => routineIdOf(systemText, name) ?? name
+    )
+  );
+
+const storedPageIdPattern = /"pageId":"(?<pageId>[^"]+)"/u;
+
+const fakePageCallMessage = (
+  request: string,
+  toolResult: string | undefined,
+  systemText: string
+) => {
+  const written = writtenPageOf(request);
+  if (toolResult === undefined) {
+    return toolCall(
+      billyPagesToolName,
+      { op: "make", ...withRoutineIds(written, systemText) },
+      "call-page-make"
+    );
+  }
+  const pageId = storedPageIdPattern.exec(toolResult)?.groups?.["pageId"];
+  if (
+    written.copyAs !== undefined &&
+    pageId !== undefined &&
+    toolResult.includes('"stored"')
+  ) {
+    return toolCall(
+      billyPagesToolName,
+      { op: "copy", pageId, form: written.copyAs },
+      "call-page-copy"
+    );
+  }
+  return say(`The page is finished: ${toolResult}`);
+};
+
 const callWithPrefix = (
   request: string,
   systemText: string,
@@ -113,6 +168,9 @@ export const fakeBillyPageMessage = (
   toolResult: string | undefined,
   systemText: string
 ) => {
+  if (request.startsWith(fakePageCallPrefix)) {
+    return fakePageCallMessage(request, toolResult, systemText);
+  }
   const isRepair = toolResult?.includes("shows problems") === true;
   if (toolResult === undefined || isRepair) {
     return callWithPrefix(request, systemText, isRepair);

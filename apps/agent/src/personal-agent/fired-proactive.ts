@@ -31,7 +31,7 @@ import {
   briefSkippedRemindersSection,
   planSkippedRemindersForBrief,
 } from "../reminder-check/brief-skipped-reminders.ts";
-import { briefPrompt } from "../schedule/brief-prompt.ts";
+import { briefRunPrompt } from "../schedule/brief-prompt.ts";
 import { briefScheduleIdOf } from "../schedule/brief.ts";
 import { lateProactiveMessageText } from "../schedule/lateness.ts";
 import { trustLevelOfPrompts } from "../schedule/prompt-origin.ts";
@@ -310,7 +310,7 @@ export const runProactiveMessage = Effect.fnUntraced(
     const skippedReminderCount = isBrief
       ? yield* planSkippedRemindersForBrief(event.eventId)
       : 0;
-    const leadPrompt = isBrief ? briefPrompt : action.prompt;
+    const leadPrompt = isBrief ? briefRunPrompt : action.prompt;
     const budget = yield* selfStartedBudgetToday(behavior);
 
     const result = yield* runModelTurn({

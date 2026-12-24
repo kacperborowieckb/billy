@@ -85,7 +85,7 @@ export const finishJobTool = (
 ) =>
   outcomeTool({
     description:
-      "End the job with its result. Code sends the result to the Owner, with the card of the calls of this step that wait for the Owner's tap, and keeps the result as a File. When the job took pictures, choose the form that gives the Owner the most: a text alone, a picture that is the whole answer, pictures with comments between texts, or an album. A picture that you do not place is left out.",
+      "End the job with its result. Code sends the result to the Owner, with the card of the calls of this step that wait for the Owner's tap, and keeps the result as a File. Code sends each page that this job made with the result. When the job took pictures, choose the form that gives the Owner the most: a text alone, a picture that is the whole answer, pictures with comments between texts, or an album. A picture that you do not place is left out.",
     inputSchema: effectInputSchema(FinishJobInput),
     refusalOf,
   });

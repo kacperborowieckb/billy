@@ -1,3 +1,4 @@
+import { PageSourceSchema } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
 import { fakeGmailThreadNames } from "../control/mcp-flow/fake-gmail-inbox.ts";
@@ -143,6 +144,16 @@ export const SeedNotionPageSchema = Schema.Struct({
 
 export type SeedNotionPage = typeof SeedNotionPageSchema.Type;
 
+export const SeedCalendarEventSchema = Schema.Struct({
+  title: NonEmptyString,
+  daysAfterMonday: Schema.Int,
+  from: LocalClockTimeSchema,
+  to: LocalClockTimeSchema,
+  place: Schema.optionalKey(NonEmptyString),
+});
+
+export type SeedCalendarEvent = typeof SeedCalendarEventSchema.Type;
+
 export const SeedGmailThreadsSchema = Schema.Array(
   Schema.Literals(fakeGmailThreadNames)
 ).pipe(Schema.check(Schema.isMinLength(1)));
@@ -235,6 +246,7 @@ export const SeedRequestSchema = Schema.Struct({
   timeZone: Schema.optionalKey(NonEmptyString),
   identityPreset: Schema.optionalKey(IdentityPresetSchema),
   quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
+  onboardingDone: Schema.optionalKey(Schema.Boolean),
   notes: Schema.Array(SeedNoteSchema),
   profile: Schema.Array(SeedProfileEntrySchema),
   schedules: Schema.Array(SeedScheduleSchema),
@@ -242,6 +254,7 @@ export const SeedRequestSchema = Schema.Struct({
   files: Schema.Array(SeedFileSchema),
   notionPages: Schema.optionalKey(Schema.Array(SeedNotionPageSchema)),
   gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
+  calendarEvents: Schema.optionalKey(Schema.Array(SeedCalendarEventSchema)),
   proactiveMessages: Schema.optionalKey(
     Schema.Array(SeedProactiveMessageSchema)
   ),
@@ -517,6 +530,22 @@ export const ObservedReminderSchema = Schema.Struct({
 
 export type ObservedReminder = typeof ObservedReminderSchema.Type;
 
+export const ObservedPageSchema = Schema.Struct({
+  version: Schema.Int,
+  trustLevel: Schema.Literals(trustLevels),
+  layout: Schema.String,
+  drawing: Schema.Struct({
+    name: Schema.String,
+    locale: Schema.String,
+    timeZone: Schema.String,
+    sources: Schema.Record(Schema.String, PageSourceSchema),
+  }),
+  declaredSources: Schema.String,
+  copyMediaTypes: Schema.Array(Schema.String),
+});
+
+export type ObservedPage = typeof ObservedPageSchema.Type;
+
 export const AgentStateSchema = Schema.Struct({
   pendingEventCount: Schema.Int,
   notes: Schema.Array(ObservedNoteSchema),
@@ -540,6 +569,7 @@ export const AgentStateSchema = Schema.Struct({
   goalPlans: Schema.Array(ObservedGoalPlanSchema),
   quietLooks: Schema.Array(ObservedQuietLookSchema),
   reminders: Schema.Array(ObservedReminderSchema),
+  pages: Schema.Array(ObservedPageSchema),
 });
 
 export type AgentState = typeof AgentStateSchema.Type;

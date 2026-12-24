@@ -32,6 +32,9 @@ export const evalSeedOf = (
     ...(caseSeed?.quietHoursAwayFromNow === undefined
       ? {}
       : { quietHoursAwayFromNow: caseSeed.quietHoursAwayFromNow }),
+    ...(caseSeed?.onboardingDone === undefined
+      ? {}
+      : { onboardingDone: caseSeed.onboardingDone }),
     ...recordsOf(caseSeed),
     ...(caseSeed?.chat === undefined ? {} : { chat: caseSeed.chat }),
     ...(caseSeed?.notionPages === undefined
@@ -40,5 +43,8 @@ export const evalSeedOf = (
     ...(caseSeed?.gmailThreads === undefined
       ? {}
       : { gmailThreads: caseSeed.gmailThreads }),
+    ...(caseSeed?.calendarEvents === undefined
+      ? {}
+      : { calendarEvents: caseSeed.calendarEvents }),
   };
 };

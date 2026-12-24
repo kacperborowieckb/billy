@@ -14,6 +14,7 @@ import { ProfileQuestions } from "../src/night-review/profile-questions.ts";
 import type { NoteSource } from "../src/notes/note.ts";
 import type { ListedNote } from "../src/notes/notes.ts";
 import { Notes } from "../src/notes/notes.ts";
+import { onboardingTopics } from "../src/onboarding/onboarding-topics.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
 import { Inbox } from "../src/personal-agent/inbox.ts";
 import {
@@ -58,6 +59,7 @@ import {
   localDueTimeAfterDays,
   ownerZone,
 } from "./owner-clock.ts";
+import { observePages } from "./page-state.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
 import { seedChat } from "./seed-chat.ts";
 import {
@@ -182,6 +184,21 @@ const seedProfileEntry = Effect.fnUntraced(function* seedProfileEntry(
     .where(and(eq(profileEntries.kind, kind), eq(profileEntries.text, text)));
 });
 
+const endOnboarding = Effect.gen(function* endOnboardingEffect() {
+  const journal = yield* Journal;
+  yield* Effect.forEach(
+    onboardingTopics,
+    (topic) =>
+      journal.append({
+        _tag: "OnboardingTopicEnded",
+        eventId: seedEventId,
+        topic,
+        outcome: "answered",
+      }),
+    { discard: true }
+  );
+});
+
 export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   request: SeedRequest
 ) {
@@ -195,6 +212,9 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
   }
   if (request.quietHoursAwayFromNow === true) {
     yield* moveQuietHoursAwayFromNow(seedEventId);
+  }
+  if (request.onboardingDone === true) {
+    yield* endOnboarding;
   }
   const now = yield* DateTime.now;
   const timeZone = yield* ownerZone;
@@ -492,5 +512,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     ),
     nightReviewSteps: observedNightReviewSteps(storedTraces),
     ...(yield* observeGoals),
+    pages: yield* observePages,
   } satisfies AgentState;
 });

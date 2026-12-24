@@ -8,6 +8,7 @@ import {
   PromptRunSchema,
   QuietLookRunSchema,
   ReminderRunSchema,
+  SeedCalendarEventSchema,
   SeedChatSchema,
   SeedGmailThreadsSchema,
   SeedGoalSchema,
@@ -89,6 +90,7 @@ export const EvalCaseSchema = Schema.Struct({
       timeZone: Schema.optionalKey(NonEmptyString),
       identityPreset: Schema.optionalKey(IdentityPresetSchema),
       quietHoursAwayFromNow: Schema.optionalKey(Schema.Boolean),
+      onboardingDone: Schema.optionalKey(Schema.Boolean),
       notes: Schema.optionalKey(Schema.Array(SeedNoteSchema)),
       profile: Schema.optionalKey(Schema.Array(SeedProfileEntrySchema)),
       schedules: Schema.optionalKey(Schema.Array(SeedScheduleSchema)),
@@ -104,6 +106,11 @@ export const EvalCaseSchema = Schema.Struct({
       goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
       chat: Schema.optionalKey(SeedChatSchema),
       gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
+      calendarEvents: Schema.optionalKey(
+        Schema.Array(SeedCalendarEventSchema).pipe(
+          Schema.check(Schema.isMinLength(1))
+        )
+      ),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
           Schema.check(Schema.isMinLength(1))

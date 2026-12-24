@@ -30,7 +30,9 @@ Issue [#1165](https://github.com/kacperborowieckb/billy/issues/1165), part 2 of 
 ## Known limits
 
 - The page name is not checked: it is a title that the Owner sees in the chat, and Billy changes it with the page.
-- A constant inside a Script, a number in words, a CSS counter, a CSS custom property that `content` shows, and the geometry of an SVG drawing are not found.
+- A number in words, a CSS counter, a CSS custom property that `content` shows, and the geometry of an SVG drawing are not found.
+
+- A constant that a Script returns exactly as it is typed, and a typed day after today, are refused since [#1172](https://github.com/kacperborowieckb/billy/issues/1172), because the real model typed a target and a race day from a Note. Another constant that the Script changes first, or only computes with, is not found.
 
 ## Revisit if
 

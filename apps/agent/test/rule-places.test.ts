@@ -2,8 +2,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { browserLookUpRule } from "../src/background-job/browser-look-up-rule.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { scriptUseRule } from "../src/code-mode/script-use-rule.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
+import {
+  answerFormRule,
+  chatPageOfferRule,
+  proactivePageOfferRule,
+} from "../src/personal-agent/answer-form-rule.ts";
 import { mainConversationInstructions } from "../src/personal-agent/main-conversation-instructions.ts";
 import { proactiveInstructions } from "../src/personal-agent/proactive-section.ts";
 import { scheduledTaskInstructions } from "../src/personal-agent/scheduled-task-section.ts";
@@ -291,6 +297,23 @@ describe("The rule for when to look something up with a browser", () => {
     expect(systemTextWith(ownerMessage)).not.toContain(pageLimit);
     expect(systemTextWith(proactive)).not.toContain(browserLookUpRule);
     expect(systemTextWith(proactive)).toContain(pageLimit);
+  });
+});
+
+describe("The rules for the form of an answer and for the offer of a page", () => {
+  it("let only a run that can make a page choose one", async () => {
+    const { ownerMessage = {}, proactive = {} } = await everyToolSet();
+
+    expect(systemTextWith(ownerMessage)).toContain(answerFormRule);
+    expect(systemTextWith(proactive)).not.toContain(answerFormRule);
+  });
+
+  it("let a Proactive Turn offer a page in words and never make it", async () => {
+    const { proactive = {} } = await everyToolSet();
+
+    expect(systemText).toContain(chatPageOfferRule);
+    expect(proactiveInstructions).toContain(proactivePageOfferRule);
+    expect(proactive).not.toHaveProperty(billyPagesToolName);
   });
 });
 

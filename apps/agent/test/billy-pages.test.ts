@@ -182,6 +182,36 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
     expect(pageCards()).toEqual([]);
   });
 
+  it.each([
+    {
+      fact: "2027-03-07",
+      userId: 1_172_001,
+      script:
+        'async function run(api) { return { values: { shown: (Date.parse("2027-03-07") - Date.parse(api.today)) / 86400000 } }; }',
+    },
+    {
+      fact: "1 h 50 min",
+      userId: 1_172_002,
+      script:
+        'async function run() { return { values: { shown: "1 h 50 min" } }; }',
+    },
+  ])(
+    "refuses a page with the fact $fact typed into a Script",
+    async ({ fact, userId, script }) => {
+      const { ownerId } = await ownerWithRuns(userId);
+
+      await callPages(
+        userId,
+        pageInput([notesSource(script)], "<h1>{{notes.shown}}</h1>")
+      );
+
+      expect(failedText()).toContain("facts that you typed into it");
+      expect(failedText()).toContain(fact);
+      expect(await countOf(ownerId, "billy_pages")).toBe(0);
+      expect(fakePagePictures.documents).toEqual([]);
+    }
+  );
+
   it("refuses a page whose source does not answer or whose layout names no value", async () => {
     const { userId, ownerId, runId } = await ownerWithRuns(1_165_004);
 

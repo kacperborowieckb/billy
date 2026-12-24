@@ -352,7 +352,7 @@ const billyPagesToolWith = <Call extends BillyPagesCall & JSONValue>(
       name: billyPagesToolName,
       ability: {
         group: "Pages",
-        hint: "Make, find, send, copy, change, or delete a page with live values.",
+        hint: "Make, find, send, change, or delete a page with live values, or give it as a PDF, a picture, or a CSV.",
       },
       description,
       inputSchema,

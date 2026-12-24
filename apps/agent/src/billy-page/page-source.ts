@@ -108,7 +108,7 @@ const KeptSourceSchema = Schema.Struct({
     Schema.Array(Schema.String).pipe(
       Schema.annotate({
         description:
-          "For a source of research: the items to take out of its result, by their place, such as flats.1 for the second flat.",
+          "For a source of research: the items to take out of its result, by their place, such as books.1 for the second book.",
       })
     )
   ),

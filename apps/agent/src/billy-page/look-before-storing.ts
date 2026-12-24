@@ -161,6 +161,6 @@ export const lookOrRefuse = Effect.fnUntraced(function* lookOrRefuse(
     taintOfParts([run, ...page.values])
   );
   return yield* refused(
-    `The picture of the page shows problems:\n${seen}\nRepair the layout and keep what is good.`
+    `The picture of the page shows problems:\n${seen}\nRepair the layout and keep what is good. Give the same request again: what you take out of it, the Owner does not get.`
   );
 });
