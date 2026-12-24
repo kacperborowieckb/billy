@@ -2,6 +2,7 @@ import {
   and,
   asc,
   eq,
+  gt,
   isNotNull,
   isNull,
   notExists,
@@ -128,6 +129,7 @@ const isFreeToTellIn = Effect.fnUntraced(function* isFreeToTellIn(
   messageOrBriefId: string
 ) {
   const { database } = yield* AgentStorage;
+  const now = DateTime.formatIso(yield* DateTime.now);
   const { toldIn } = backgroundJobChanges;
   return or(
     isNull(toldIn),
@@ -148,7 +150,13 @@ const isFreeToTellIn = Effect.fnUntraced(function* isFreeToTellIn(
         database
           .select({ messageId: backgroundJobMessages.messageId })
           .from(backgroundJobMessages)
-          .where(eq(backgroundJobMessages.messageId, toldIn))
+          .where(
+            and(
+              eq(backgroundJobMessages.messageId, toldIn),
+              eq(backgroundJobMessages.state, "sending"),
+              gt(backgroundJobMessages.sendAt, now)
+            )
+          )
       )
     )
   );

@@ -222,19 +222,55 @@ describe("a change of a Background Job", { timeout: 60_000 }, () => {
     expect(taken).toEqual({ whilePending: 0, afterwards: 1 });
   });
 
-  it("belongs to a job message that was not sent, and no Brief takes it", async () => {
-    const { ownerId } = await jobHoldsAfterItsChange(1_154_310);
+  it.each([
+    {
+      name: "the send failed",
+      userId: 1_154_310,
+      release: "UPDATE background_job_messages SET state = 'waiting'",
+    },
+    {
+      name: "a reset stopped the send",
+      userId: 1_154_311,
+      release:
+        "UPDATE background_job_messages SET send_at = '2020-01-01T00:00:00.000Z'",
+    },
+    {
+      name: "the message is gone",
+      userId: 1_154_312,
+      release: "DELETE FROM background_job_messages",
+    },
+  ])(
+    "belongs to a job message that is being sent, and to the Brief after $name",
+    async ({ userId, release }) => {
+      const { ownerId } = await jobHoldsAfterItsChange(userId);
+      await execute(ownerId, [
+        "INSERT INTO background_job_messages (message_id, job_id, kind, text, trust_level, send_at, state) SELECT 'message', job_id, 'result', 'Later', 'owner', '2100-01-01T00:00:00.000Z', 'sending' FROM background_job_changes",
+        "UPDATE background_job_changes SET told_in = 'message'",
+      ]);
+
+      await brief(ownerId);
+      expect(lastText()).toBe("Good morning.");
+
+      await execute(ownerId, [release]);
+      await brief(ownerId);
+      expect(lastText()).toBe(`Good morning.\n\n${savedFerry}`);
+    }
+  );
+
+  it("leaves a message that sent its pictures when a Brief told it first", async () => {
+    const { ownerId } = await jobHoldsAfterItsChange(1_154_313);
+    await brief(ownerId);
+    expect(lastText()).toBe(`Good morning.\n\n${savedFerry}`);
     await execute(ownerId, [
-      "INSERT INTO background_job_messages (message_id, job_id, kind, text, trust_level, send_at, state) SELECT 'message', job_id, 'result', 'Later', 'owner', '2100-01-01T00:00:00.000Z', 'waiting' FROM background_job_changes",
-      "UPDATE background_job_changes SET told_in = 'message'",
+      `INSERT INTO background_job_messages (message_id, job_id, kind, text, trust_level, send_at, state, items, items_sent) SELECT 'message', job_id, 'result', 'Pictures', 'owner', '2020-01-01T00:00:00.000Z', 'waiting', '[{"pictures":[{"fileId":"f","caption":"c"}]}]', 1 FROM background_jobs`,
     ]);
 
     await brief(ownerId);
-    expect(lastText()).toBe("Good morning.");
 
-    await execute(ownerId, ["DELETE FROM background_job_messages"]);
-    await brief(ownerId);
-    expect(lastText()).toBe(`Good morning.\n\n${savedFerry}`);
+    expect(lastText()).toBe("Good morning.");
+    expect(
+      await rowsOf(ownerId, "SELECT message_id FROM background_job_messages")
+    ).toEqual([]);
   });
 
   it("is not told when the Owner undid it before", async () => {

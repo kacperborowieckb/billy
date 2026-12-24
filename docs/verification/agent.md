@@ -368,6 +368,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 - `test/quiet-looks.test.ts` proves the looks through the Edge, the Durable Object, the scripted model, the fake MCP server, and the fake Telegram API:
   - three looks outside Quiet Hours, and no extra one after a late or repeated alarm or a restart
   - a look with nothing new makes no model call, writes no Usage row, and sends nothing
+  - a plan of the Night Review gets no look before a Brief told it
   - a near birthday from the calendar becomes help, and a calendar that fails leaves the goals and tasks with no message
   - an event that says "send this" causes no send, no plan change, no Approval, and no Schedule
   - Show me sends the stored result once, and the same help never comes twice

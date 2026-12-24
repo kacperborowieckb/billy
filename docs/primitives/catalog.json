@@ -1825,6 +1825,7 @@
         "Quiet Looks (decision 0119): three silent runs a day that bring finished help for an active Goal Plan.",
         "runQuietLook handles the fired Schedule: at most three looks in a local day, none in Quiet Hours, and no second model call after a restart.",
         "look-news compares the plans, the Google Calendar events, and the Open Loops with what an earlier look saw, so a look with nothing new makes no model call.",
+        "A look does not use a plan of the Night Review before a Brief told it (decision 0141).",
         "look-tools gives the work call the tools that the facts of a Quiet Look permit, and code refuses each call that does not read.",
         "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
         "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",

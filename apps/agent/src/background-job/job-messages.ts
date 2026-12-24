@@ -260,6 +260,10 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
     ],
   });
   const { length } = itemsOf(message);
+  if (message.itemsSent >= length) {
+    yield* recordItemSent(database, message, length);
+    return;
+  }
   for (let index = message.itemsSent; index < length; index += 1) {
     if (!(yield* isStillQueued(database, message))) {
       return;
