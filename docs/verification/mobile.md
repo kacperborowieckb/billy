@@ -101,7 +101,7 @@ Then check Approvals in the app ([Mobile Channel](../areas/mobile-channel.md#app
 
 Then check Billy Pages ([Billy Pages](../areas/billy-pages.md#the-app)) with the same local Worker and the messages of [the agent guide](agent.md#billy-pages):
 
-- The card in the chat shows the name and "Open" (the local Worker makes no picture). A tap opens the page.
+- The card in the chat shows the picture, the name, and "Open". The local Worker needs Google Chrome for the picture. A tap opens the page.
 - Log a new entry in the chat and open the page again: it shows the old value for a moment, then the new one. Pull down, and tap Refresh: the time at the foot changes.
 - Pages in the ... menu shows Progress first, then the pages, the last used first.
 - Turn on airplane mode, close the app, and open the page from Pages: it shows its last values with their time, and the foot says that Billy did not answer.

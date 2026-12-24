@@ -2,18 +2,29 @@
 
 The rules that are true now for Billy Pages: pages that Billy makes for the Owner, with current values. The full design is spec [#1160](https://github.com/kacperborowieckb/billy/issues/1160). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)); a page from the research of a job, with its date and Update ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)). Not built: Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)), copies ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)), and changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
+Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)); a page from the research of a job, with its date and Update ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)); Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)). Not built: copies ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)), and changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
 
 ## Make a page
 
 The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, and `send`. It is in each chat run and in each job of the Owner, in the ability group "Pages", with the call class `Read`: a page only shows records, changes none, and reaches nobody but the Owner. A page that is there has no undo and no delete until [#1171](https://github.com/kacperborowieckb/billy/issues/1171), which gives the ops that change a page their own call class.
 
-`make-page.ts` does these steps in order. A refusal gives Billy the reason, stores nothing, and sends no card:
+`checkedVersionOf` in `make-page.ts` does steps 1 to 4 in order. It is the one way to a new version, so a new op that writes a version calls it too. A refusal gives Billy the reason, stores nothing, and sends no card:
 
 1. **The number check** (`typed-numbers.ts`). A digit that a person can see in the layout or in a label is refused ([decision 0142](../decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md)). Digits directly after a letter are part of a name.
 2. **The freeze and the read of each source.** Code freezes each service read, then reads each source. Each one must answer. A page has at most as many sources with a Script as a Turn has Script runs (`maxScriptRunsPerTurn`).
-3. **The picture.** Browser Run draws the page body at phone size. The problems that the renderer reports refuse the page. The refusal can quote a value, so it has the Trust Level of the values, and the Turn is linked to their records. When no picture comes, the page is stored with an unchecked layout, and its card has no picture. The browser time is a Usage row with the task `page_picture`.
-4. **The store.** The page, its first version, and its first values are written in one transaction. Then the picture is kept.
+3. **The picture.** Browser Run draws the page body at phone size. The problems that the renderer reports refuse the page. The refusal can quote a value, so it has the Trust Level of the values, and the Turn is linked to their records. The browser time is a Usage row with the task `page_picture`.
+4. **The look** ([below](#the-look)).
+5. **The store.** The page, its first version, and its first values are written in one transaction. Then the picture is kept.
+
+### The look
+
+Billy sees each new version before it is stored ([decision 0149](../decisions/0149-billy-looks-at-each-page-before-he-stores-it.md)).
+
+- **The pictures** (`look-before-storing.ts`). The first picture is the first phone screen, which is also the picture of the card. The renderer tells the height of the page, and code draws each other screen, at most `maxPagePhoneScreens` (8). A longer page gives its first screens and its last one, and the look is told so.
+- **The call** (`look-at-page.ts`, `page-look-prompt.ts`). One model step with the Model Task `page_look` gets the pictures, the name, and `request`, the field of `make` with what the Owner wants to see. It answers with `report_look` and a list of problems: broken, unreadable, wrong for the request, or generic.
+- **A repair.** A problem refuses the page. Billy gets the text of the problems, with the Trust Level of the values, and makes the page again. `maxPageRepairsPerRun` (2) limits the repairs of one chat Turn or of one whole job. `refused-looks.ts` counts them from Usage and the stored versions.
+- **The end.** At the repair limit, at a reached Owner Cost Limit, with no picture, and with no report, nothing is stored. Billy gets the reason and the instruction to answer in another form and to say that the page did not work. Code checks the Owner Cost Limit before the first source and again before the look.
+- **An Update has no look**, because it changes values and not the layout.
 
 The Trust Level of a version is the lowest of its Turn and of the values that made it. `list` marks an untrusted name, and `read` marks the layout, the sources, and the values, so a later Turn that reads them becomes `untrusted`. A version and each value also keep the fact that untrusted File text is in them. Their text then has the File text mark, so the stricter rules for such text hold in the later Turn ([approvals and trust](approvals-and-trust.md)).
 
@@ -58,7 +69,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 ## The card
 
 - `sendPageCards` sends the Page cards after the reply of the Turn is confirmed. `card_event_id` of a page names the Event whose reply it follows. When the reply does not arrive, there is no card.
-- Telegram shows the picture, the name, and the button "Open" (`web_app`). With no picture, the card is a text message with the button.
+- Telegram shows the picture, the name, and the button "Open" (`web_app`). When the picture of the card is not kept, the card is a text message with the button.
 - The app shows the picture, the name, and the button "Open". The item of the card in the Display transcript has the `pageId`, also for a card in Telegram. An app from before the page screen ignores it and shows the picture as a file.
 - A job sends the card as the last item of its result message (`pageItemsOf`). When the job fails after it made a page, the card follows the failure message.
 - When the Channel refuses the card, Billy says so in one line, and `send` sends the card again.

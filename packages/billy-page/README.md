@@ -20,7 +20,7 @@ Around a live page, two things connect it with its surroundings (`@repo/billy-pa
 - The window event `billy-page` tells `PageDrawn` (with the problems of the layout) or `OpenLink` (with one link that is in the data).
 - `window.billyPage.showSources(sources)` replaces the named sources and keeps the others. The chosen tab, the sort, the search text, and the focus stay.
 
-A copy is ready when its `html` element has `data-problems`.
+A copy is ready when its `html` element has `data-problems`. `data-drawn-height` is then the full height of the page.
 
 ## Sources
 
@@ -80,6 +80,8 @@ A page folder holds `layout.html` and `drawing.json`. Code calls the same bench 
 `--surface telegram` draws the page in the document that a Telegram Mini App opens. An address of a running local Worker in place of the folder opens that page, with its launch fields after `#`.
 
 `@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
+
+`@repo/billy-page/bench/local-browser-run` answers the Browser Run actions with Google Chrome on this machine, for the local Worker of `apps/agent`.
 
 The bench needs Google Chrome on the machine. It sends each request to a recorder on this machine, so nothing reaches the internet.
 
