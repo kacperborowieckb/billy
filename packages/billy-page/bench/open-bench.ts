@@ -57,6 +57,8 @@ const timeForLateRequestsMillis = 750;
 
 const tapTimeoutMillis = 250;
 
+const drawingTimeoutMillis = 10_000;
+
 const isInsideThePage = (address: string) =>
   address.startsWith("about:") || address.startsWith("chrome-error:");
 
@@ -117,13 +119,27 @@ const tapEach = async (body: Frame) => {
 };
 
 const problemsAtFullWidth = async (body: Frame) => {
-  await body.waitForFunction((width) => {
-    const { clientWidth, dataset } = document.documentElement;
-    return (
-      window.innerWidth >= width &&
-      dataset["drawnWidth"] === String(clientWidth)
+  try {
+    await body.waitForFunction(
+      (width) => {
+        const { clientWidth, dataset } = document.documentElement;
+        return (
+          window.innerWidth >= width &&
+          dataset["drawnWidth"] === String(clientWidth)
+        );
+      },
+      phone.width,
+      { timeout: drawingTimeoutMillis }
     );
-  }, phone.width);
+  } catch (error) {
+    const found = await body.evaluate(
+      () =>
+        `${window.innerWidth} wide, drawn at ${document.documentElement.dataset["drawnWidth"]}`
+    );
+    throw new Error(`The page is not drawn at full width: ${found}`, {
+      cause: error,
+    });
+  }
   return body.evaluate(() => document.documentElement.dataset["problems"]);
 };
 
@@ -135,11 +151,10 @@ const drawOn = async (
   const outside = await openOutside();
   const context = await browser.newContext({
     bypassCSP: withoutNetworkBlock,
-    deviceScaleFactor: 2,
     hasTouch: true,
-    isMobile: true,
     proxy: { bypass: "<-loopback>", server: outside.proxyAddress },
     viewport: phone,
+    ...(surface === "copy" ? { deviceScaleFactor: 2, isMobile: true } : {}),
   });
   const close = async () => {
     await context.close();
