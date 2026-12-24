@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 
 import { Outbox } from "../approval/outbox.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BillyPages } from "../billy-page/billy-pages.ts";
 import { queuedSendOfferIdOf } from "../channels/undo-offer.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -73,6 +74,7 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
     goalPlans: yield* GoalPlans,
     plannedJobs: yield* PlannedJobs,
     workLog: yield* WorkLog,
+    billyPages: yield* BillyPages,
   };
   const validOf = (recorded: readonly RecordedUndo[]) =>
     Effect.all(

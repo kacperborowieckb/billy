@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { billyPagesTool } from "../billy-page/billy-pages-tool.ts";
 import type { BillyPagesToolServices } from "../billy-page/billy-pages-tool.ts";
+import { laterWordsOf } from "../billy-page/later-words.ts";
 import { pageSourceServicesOf } from "../billy-page/page-source-services.ts";
 import { mcpServicesOf, ownerTimeZoneOf, recordingOf } from "./run-services.ts";
 import { pageResearchOf } from "./tool-declaration.ts";
@@ -14,6 +15,7 @@ const billyPagesServicesOf = (run: ToolRun): BillyPagesToolServices => {
   return {
     ...recordingOf({ services }),
     pages: billyPages,
+    undos: services.undos,
     files,
     stagePageUpdate: (jobId, update) =>
       backgroundJobs.stagePageUpdate(jobId, update).pipe(Effect.orDie),
@@ -51,6 +53,7 @@ export const pageTools: readonly ToolDeclaration[] = [
       billyPagesTool(billyPagesServicesOf(run), {
         eventId: run.eventId,
         research: undefined,
+        laterWords: laterWordsOf(run.burst),
       }),
   },
   {
@@ -64,6 +67,7 @@ export const pageTools: readonly ToolDeclaration[] = [
       billyPagesTool(billyPagesServicesOf(run), {
         eventId: run.eventId,
         research: pageResearchOf(run),
+        laterWords: undefined,
       }),
   },
 ];

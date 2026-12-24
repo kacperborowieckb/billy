@@ -15,6 +15,7 @@ import { BillyWroteBanner } from "./billy-wrote-banner";
 import { openPhoneCache } from "./phone-cache";
 import type { PhoneCache } from "./phone-cache";
 import { openPhoneCacheDatabase } from "./phone-cache-database";
+import { ReplyTargetProvider } from "./reply-target";
 import type { BillyTextItem } from "./transcript-state";
 import { useTranscriptChat } from "./use-transcript-chat";
 import type { TranscriptChat } from "./use-transcript-chat";
@@ -103,7 +104,9 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   return (
     <ChatContext.Provider value={chat.isReady ? chat : undefined}>
       <View style={{ flex: 1 }}>
-        {children}
+        <ReplyTargetProvider deviceId={pairing?.deviceId}>
+          {children}
+        </ReplyTargetProvider>
         {banner.banner === undefined ? null : (
           <BillyWroteBanner
             message={banner.banner}

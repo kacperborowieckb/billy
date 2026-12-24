@@ -66,6 +66,7 @@ export interface SentTelegramMessage {
     readonly reply_parameters?: { readonly message_id: number };
     readonly reply_markup?: {
       readonly inline_keyboard: readonly (readonly SentTelegramButton[])[];
+      readonly force_reply?: boolean;
     };
   };
 }

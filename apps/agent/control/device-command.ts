@@ -248,6 +248,12 @@ const deviceChat = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    sayAboutPage: Flag.String("say-about-page").pipe(
+      Flag.withDescription(
+        "With --open-page, then send this text, for example 'remove the second one', 'undo that', or 'delete that page'. Repeat the flag to send several texts in order. After each text it prints what the page of the first card shows. Use it with the message 'job: page'."
+      ),
+      Flag.atLeast(0)
+    ),
   },
   ({
     message,
@@ -265,6 +271,7 @@ const deviceChat = Command.make(
     openPage,
     openPageOut,
     share,
+    sayAboutPage,
     url,
     owner,
   }) =>
@@ -291,6 +298,7 @@ const deviceChat = Command.make(
         openPage,
         openPageOut: Option.getOrUndefined(openPageOut),
         share,
+        sayAboutPage,
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,

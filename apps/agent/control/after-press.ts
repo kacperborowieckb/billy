@@ -35,6 +35,7 @@ export class PressNotShown extends Data.TaggedError("PressNotShown")<{
 
 export interface AfterPress {
   readonly messages: readonly string[];
+  readonly firstIndex?: number;
   readonly workerUrl: URL;
   readonly secrets: {
     readonly TELEGRAM_WEBHOOK_SECRET: string;
@@ -164,11 +165,20 @@ const waitForMessage = Effect.fnUntraced(function* waitForMessage(
 export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   afterPress: AfterPress
 ) {
-  const { messages, workerUrl, secrets, ownerId, fakes, fakeMcp } = afterPress;
+  const {
+    messages,
+    firstIndex = 0,
+    workerUrl,
+    secrets,
+    ownerId,
+    fakes,
+    fakeMcp,
+  } = afterPress;
   const lines: string[] = [];
   let shown = fakes.sentTelegramMessages().length;
   let stepStart = shown;
-  for (const [index, text] of messages.entries()) {
+  for (const [position, text] of messages.entries()) {
+    const index = firstIndex + position;
     if (text === nightStep) {
       lines.push(
         yield* letNightCome({
@@ -283,3 +293,12 @@ export const sendAfterPress = Effect.fnUntraced(function* sendAfterPress(
   }
   return lines;
 });
+
+export const sayAfterPress =
+  (firstIndex: number, toWorker: Omit<AfterPress, "messages" | "firstIndex">) =>
+  (text: string, index: number) =>
+    sendAfterPress({
+      ...toWorker,
+      messages: [text],
+      firstIndex: firstIndex + index,
+    });

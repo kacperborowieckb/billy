@@ -1,8 +1,16 @@
+import {
+  pageIdOfReplyTarget,
+  pageReplyTargetOf,
+} from "@repo/contracts/billy-page";
 import { quoteExcerptMaxLength } from "@repo/contracts/transcript";
 import type { QuotedMessage, ShownFile } from "@repo/contracts/transcript";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
+import {
+  billyPages,
+  billyPageVersions,
+} from "../billy-page/billy-page-schema.ts";
 import { files } from "../file/file-schema.ts";
 import { isReceivedFileKind } from "../file/file.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -21,12 +29,42 @@ const distinct = (values: readonly (string | null)[]) => [
   ...new Set(values.flatMap((value) => (value === null ? [] : [value]))),
 ];
 
-const quotesOf = (database: Database, rows: readonly ItemRow[]) => {
-  const repliedToIds = distinct(
-    rows.map(({ repliedToChannelMessageId }) => repliedToChannelMessageId)
-  );
-  return repliedToIds.length === 0
-    ? Effect.succeed(new Map<string, QuotedMessage>())
+const pageQuotesOf = (database: Database, repliedToIds: readonly string[]) => {
+  const pageIds = repliedToIds.flatMap((id) => pageIdOfReplyTarget(id) ?? []);
+  return pageIds.length === 0
+    ? Effect.succeed([])
+    : database
+        .select({
+          pageId: billyPages.pageId,
+          excerpt: sql<string>`substr(${billyPageVersions.name}, 1, ${quoteExcerptMaxLength})`,
+        })
+        .from(billyPages)
+        .innerJoin(
+          billyPageVersions,
+          and(
+            eq(billyPageVersions.pageId, billyPages.pageId),
+            eq(billyPageVersions.version, billyPages.version)
+          )
+        )
+        .where(
+          and(inArray(billyPages.pageId, pageIds), isNull(billyPages.deletedAt))
+        )
+        .pipe(
+          Effect.map((named) =>
+            named.map(
+              ({ pageId, excerpt }) =>
+                [
+                  quoteKeyOf("app", pageReplyTargetOf(pageId)),
+                  { from: "Billy", excerpt } satisfies QuotedMessage,
+                ] as const
+            )
+          )
+        );
+};
+
+const messageQuotesOf = (database: Database, repliedToIds: readonly string[]) =>
+  repliedToIds.length === 0
+    ? Effect.succeed([])
     : database
         .select({
           kind: items.kind,
@@ -44,16 +82,30 @@ const quotesOf = (database: Database, rows: readonly ItemRow[]) => {
           )
         )
         .pipe(
-          Effect.map(
-            (quoted) =>
-              new Map(
-                quoted.map((row) => [
+          Effect.map((quoted) =>
+            quoted.map(
+              (row) =>
+                [
                   quoteKeyOf(row.channel, row.channelMessageId),
                   quotedOf(row),
-                ])
-              )
+                ] as const
+            )
           )
         );
+
+const quotesOf = (database: Database, rows: readonly ItemRow[]) => {
+  const repliedToIds = distinct(
+    rows.map(({ repliedToChannelMessageId }) => repliedToChannelMessageId)
+  );
+  return Effect.all([
+    messageQuotesOf(database, repliedToIds),
+    pageQuotesOf(database, repliedToIds),
+  ]).pipe(
+    Effect.map(
+      ([messages, pages]) =>
+        new Map<string, QuotedMessage>([...messages, ...pages])
+    )
+  );
 };
 
 const shownFilesOf = (database: Database, rows: readonly ItemRow[]) => {

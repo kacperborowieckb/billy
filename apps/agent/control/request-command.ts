@@ -116,6 +116,12 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    sayAboutPage: Flag.String("say-about-page").pipe(
+      Flag.withDescription(
+        "With --open-page, tap Ask Billy about this page in the Mini App, then send this text, for example 'remove the second one', 'undo that', or 'delete that page'. Repeat the flag to send several texts in order. After each text it prints what the page of the first card shows. Use it with the message 'job: page'."
+      ),
+      Flag.atLeast(0)
+    ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
         "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the message edit and for the sends to stop, and print the edit, the sends or none, and the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
@@ -219,6 +225,7 @@ export const request = Command.make(
     openPage,
     openPageOut,
     share,
+    sayAboutPage,
     expireApprovals,
     reminderCheck,
     remoteBrowser,
@@ -254,6 +261,7 @@ export const request = Command.make(
       openPage,
       openPageOut: Option.getOrUndefined(openPageOut),
       share,
+      sayAboutPage,
       expireApprovals,
       reminderCheck: Option.getOrUndefined(reminderCheck),
       remoteBrowser,

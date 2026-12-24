@@ -2098,11 +2098,13 @@
         "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open.",
         "A research source holds the result that a Background Job wrote, with a date of code. researchValueOf checks its links, pictures, and size, and updatePage starts the job of an Update.",
         "checkedVersionOf is the one way to a new version: it refuses typed numbers, sources that do not answer, layout problems, and each problem that Billy sees in the pictures of the page (lookOrRefuse, with a limit of repairs). makePage stores its result with the picture.",
+        "changePage makes the next version of a page, and undoChangeIfUnchanged, deletePage, and putBackIfDeleted (page-changes.ts) are its undo, the delete, and the undo of the delete. A version number is never used again.",
+        "askedPageSection names the page that the Owner writes about in the Turn Context Block, and askAboutPage sends the question about a page to Telegram.",
         "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
         "copyPage draws a dated copy (a PDF, a picture, or a CSV) and keeps it as a File; sharePage serves Share, copyCurrentPage serves the op copy, and sendPageCopies sends it after the reply with Channel.sendFile.",
         "keepFile of BillyPages is the one way to keep a file of a page: the row and its link before the bytes, and nothing left after a failed write.",
-        "The Edge routes /pages/open, /pages/last-values, /pages/source, /pages/share, /pages/update, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
-        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does. --share also shares it in each form."
+        "The Edge routes /pages/open, /pages/last-values, /pages/source, /pages/share, /pages/update, /pages/ask (only for Telegram), and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
+        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does. --share also shares it in each form, and --say-about-page sends words about it."
       ],
       "roots": [
         "apps/agent/src/billy-page",
@@ -2117,7 +2119,8 @@
         "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
         "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
         "docs/decisions/0148-a-file-is-a-dated-copy-of-a-billy-page.md",
-        "docs/decisions/0149-billy-looks-at-each-page-before-he-stores-it.md"
+        "docs/decisions/0149-billy-looks-at-each-page-before-he-stores-it.md",
+        "docs/decisions/0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md"
       ]
     }
   ]

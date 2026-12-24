@@ -167,6 +167,46 @@ describe("the page inside Telegram", () => {
     ]);
   });
 
+  it("asks about the page in the chat, and then closes itself", async () => {
+    const asked: unknown[] = [];
+    const drawn = await bench.draw(drawing, {
+      surface: "telegram",
+      askAnswer: (request) => {
+        asked.push(request);
+        return { asked: true };
+      },
+    });
+    await recordAsksOfTelegram(drawn);
+    await drawn.page
+      .getByRole("button", { name: "Ask Billy about this page" })
+      .click();
+    await drawn.page.waitForFunction(() =>
+      (window as unknown as { told: string[] }).told.includes(
+        "web_app_close {}"
+      )
+    );
+    await drawn.close();
+    assert.deepEqual(asked, [{ pageId: "" }]);
+  });
+
+  it("stays open and says so when the chat did not get the question", async () => {
+    const drawn = await bench.draw(drawing, {
+      surface: "telegram",
+      askAnswer: () => ({ asked: false }),
+    });
+    await recordAsksOfTelegram(drawn);
+    const ask = drawn.page.getByRole("button", {
+      name: "Ask Billy about this page",
+    });
+    await ask.click();
+    await drawn.page
+      .getByText("I could not write to you in the chat.")
+      .waitFor();
+    assert.ok(await ask.isEnabled());
+    assert.deepEqual(await asksOfTelegram(drawn), []);
+    await drawn.close();
+  });
+
   it("says why there is no copy, and can try again", async () => {
     const drawn = await bench.draw(drawing, {
       surface: "telegram",

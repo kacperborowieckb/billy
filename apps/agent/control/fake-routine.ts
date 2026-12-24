@@ -43,12 +43,16 @@ const listedRoutineOf = (systemText: string, name: string) => {
 export const routineIdOf = (systemText: string, name: string) =>
   listedRoutineOf(systemText, name)?.["id"];
 
-export const toolCall = (name: string, input: Record<string, unknown>) => ({
+export const toolCall = (
+  name: string,
+  input: Record<string, unknown>,
+  id = `call-${name}`
+) => ({
   role: "assistant",
   content: null,
   tool_calls: [
     {
-      id: `call-${name}`,
+      id,
       type: "function",
       function: { name, arguments: JSON.stringify(input) },
     },

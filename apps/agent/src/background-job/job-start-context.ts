@@ -22,6 +22,8 @@ const PageUpdateGoalSchema = Schema.Struct({
   pageId: Schema.String,
   source: Schema.String,
   fields: Schema.String,
+  laterWords: Schema.optionalKey(Schema.Array(Schema.String)),
+  cutInCall: Schema.optionalKey(Schema.String),
 });
 
 export const JobStartContextSchema = Schema.Struct({

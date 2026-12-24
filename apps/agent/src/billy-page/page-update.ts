@@ -4,10 +4,15 @@ import { Effect } from "effect";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
   billyPageFiles,
-  billyPages,
   billyPageValues,
+  billyPageVersions,
 } from "./billy-page-schema.ts";
 import type { PageFilePurpose } from "./billy-page-values.ts";
+import {
+  decodeFrozenSources,
+  isResearch,
+  isSameResearch,
+} from "./page-source.ts";
 import { valueColumnsOf } from "./page-value.ts";
 import type { PageValue } from "./page-value.ts";
 
@@ -64,22 +69,49 @@ const showCardOf = Effect.fnUntraced(function* showCardOf(
   }
 });
 
+const versionsWithSameResearch = Effect.fnUntraced(
+  function* versionsWithSameResearch(
+    database: Database,
+    { pageId, version }: PageVersion
+  ) {
+    const rows = yield* database
+      .select({
+        version: billyPageVersions.version,
+        sources: billyPageVersions.sources,
+      })
+      .from(billyPageVersions)
+      .where(eq(billyPageVersions.pageId, pageId));
+    const researches = rows.flatMap((row) =>
+      decodeFrozenSources(row.sources)
+        .filter(isResearch)
+        .map((research) => ({ version: row.version, research }))
+    );
+    const updated = researches.find((row) => row.version === version);
+    return updated === undefined
+      ? []
+      : researches
+          .filter(({ research }) => isSameResearch(research, updated.research))
+          .map((row): PageVersion => ({ pageId, version: row.version }));
+  }
+);
+
 export const applyPageUpdate = Effect.fnUntraced(function* applyPageUpdate(
   database: Database,
   update: PageUpdate,
   recordIds: readonly string[]
 ) {
-  const { pageId, version, value } = update;
-  const [page] = yield* database
-    .select({ version: billyPages.version })
-    .from(billyPages)
-    .where(eq(billyPages.pageId, pageId));
-  if (page?.version !== version) {
+  const versions = yield* versionsWithSameResearch(database, update);
+  if (versions.length === 0) {
     return;
   }
-  yield* writePageValue(database, update, {
-    ...value,
-    recordIds: [...new Set([...value.recordIds, ...recordIds])],
-  });
+  const value = {
+    ...update.value,
+    recordIds: [...new Set([...update.value.recordIds, ...recordIds])],
+  };
+  yield* Effect.forEach(
+    versions,
+    (version) => writePageValue(database, version, value),
+    { discard: true }
+  );
   yield* showCardOf(database, update);
 });

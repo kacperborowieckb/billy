@@ -10,6 +10,7 @@ import {
 import { valueIn } from "../check-values.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
+import { firstPageVersion } from "./billy-page-values.ts";
 import type { PageFilePurpose } from "./billy-page-values.ts";
 
 export const billyPages = sqliteTable(
@@ -22,6 +23,8 @@ export const billyPages = sqliteTable(
     lastOpenedAt: text("last_opened_at"),
     cardEventId: text("card_event_id"),
     forgetCount: integer("forget_count").notNull().default(0),
+    lastVersion: integer("last_version").notNull().default(firstPageVersion),
+    deletedAt: text("deleted_at"),
   },
   (table) => [index("billy_pages_card").on(table.cardEventId)]
 );
@@ -41,6 +44,7 @@ export const billyPageVersions = sqliteTable(
     }).notNull(),
     sourceEventId: text("source_event_id").notNull(),
     createdAt: text("created_at").notNull(),
+    undoneAt: text("undone_at"),
   },
   (table) => [
     primaryKey({ columns: [table.pageId, table.version] }),

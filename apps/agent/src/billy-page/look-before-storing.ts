@@ -34,7 +34,7 @@ export interface LookingRun extends RunTaint {
 
 const noPage = (reason: string) =>
   new ToolFailed({
-    message: `The page is not stored, and the Owner gets no card. ${reason} Do not make the page again now. Give the answer in another form, such as text, and say in one short sentence that the page did not work and why.`,
+    message: `Nothing is stored, and the Owner gets no card. ${reason} Do not make the page again now. Give the answer in another form, such as text, and say in one short sentence that the page did not work and why.`,
   });
 
 const repairsEnded = noPage(

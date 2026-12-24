@@ -10,7 +10,8 @@ import {
 import type { LookUpEvidence } from "../browser-trial/look-ups/look-up-contract.ts";
 import type { LookUp } from "../browser-trial/look-ups/look-ups.ts";
 import type { AgentObservation } from "../eval/eval-contract.ts";
-import { pairedSocket, sendText } from "./device-chat.ts";
+import { pairedSocket } from "./device-chat.ts";
+import { sendText } from "./device-exchange.ts";
 import { isPage, newClientMessageId } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
 import { evalWorkerClient } from "./eval/eval-worker-client.ts";
@@ -129,7 +130,10 @@ export const runLookUp = Effect.fnUntraced(function* runLookUp(
   });
   const { socket } = yield* pairedSocket({ ...instance, ownerId });
   const startedAt = yield* Clock.currentTimeMillis;
-  yield* sendText(socket, yield* newClientMessageId, request);
+  yield* sendText(socket, {
+    clientMessageId: yield* newClientMessageId,
+    text: request,
+  });
   const observation = yield* client.observe(ownerId).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(observationInterval),

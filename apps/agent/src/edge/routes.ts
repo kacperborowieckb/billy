@@ -310,6 +310,14 @@ export const edgeRoutes = [
   },
   {
     method: "POST",
+    path: "/pages/ask",
+    access:
+      "The login data of the Telegram Mini App as for /pages/last-values, with its own rate limit",
+    purpose:
+      "Sends a message about one Billy Page of that Owner (JSON body pageId) into the Telegram chat, so that the next message there has the page as its context. The app asks in its own chat, so the secret of a Device gets no answer here. It calls no model.",
+  },
+  {
+    method: "POST",
     path: "/pages/update",
     access: "The same proof and the same rate limit as for /pages/last-values",
     purpose:

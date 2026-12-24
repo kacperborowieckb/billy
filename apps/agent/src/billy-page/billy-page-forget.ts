@@ -36,27 +36,38 @@ export const noPageReached: PageReach = {
 const setOf = (ids: readonly string[]) =>
   sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 
-const namesOne = (columns: readonly string[], ids: readonly string[]) =>
+const namesOne = (
+  version: SQL,
+  columns: readonly string[],
+  ids: readonly string[]
+) =>
   sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(ids)}) AS id WHERE ${sql.join(
-    columns.map((column) => sql`instr(v.${sql.raw(column)}, id.value) > 0`),
+    columns.map(
+      (column) => sql`instr(${version}.${sql.raw(column)}, id.value) > 0`
+    ),
     sql` OR `
   )})`;
 
-const madeByOne = (jobIds: readonly string[]) =>
-  sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(jobIds)}) AS job WHERE substr(v.source_event_id, 1, length(job.value) + 1) = job.value || ':')`;
+const madeByOne = (version: SQL, jobIds: readonly string[]) =>
+  sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(jobIds)}) AS job WHERE substr(${version}.source_event_id, 1, length(job.value) + 1) = job.value || ':')`;
 
-const asksInOne = (eventIds: readonly string[]) =>
-  sql`EXISTS (SELECT 1 FROM json_each(v.sources) AS source, json_each(source.value, '$.request.messageEventIds') AS asked WHERE asked.value IN ${setOf(eventIds)})`;
+const asksInOne = (version: SQL, eventIds: readonly string[]) =>
+  sql`EXISTS (SELECT 1 FROM json_each(${version}.sources) AS source, json_each(source.value, '$.request.messageEventIds') AS asked WHERE asked.value IN ${setOf(eventIds)})`;
 
-const goneVersions = ({
-  recordIds,
-  jobIds,
-  requestEventIds,
-  turnEventIds,
-}: ForgottenByPages) =>
+const holdsForgotten = (
+  version: SQL,
+  { recordIds, jobIds, requestEventIds, turnEventIds }: ForgottenByPages
+) =>
+  sql`(${version}.source_event_id IN ${setOf(turnEventIds)}
+    OR ${namesOne(version, ["name", "layout", "sources"], recordIds)}
+    OR ${madeByOne(version, jobIds)} OR ${asksInOne(version, requestEventIds)})`;
+
+const goneVersions = (forgotten: ForgottenByPages) =>
   sql`SELECT v.rowid AS row_id, v.page_id, v.version FROM billy_page_versions v
-    WHERE v.source_event_id IN ${setOf(turnEventIds)} OR ${namesOne(["name", "layout", "sources"], recordIds)}
-      OR ${madeByOne(jobIds)} OR ${asksInOne(requestEventIds)}`;
+    WHERE ${holdsForgotten(sql`v`, forgotten)}
+      OR (v.undone_at IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM billy_page_versions kept WHERE kept.page_id = v.page_id AND kept.undone_at IS NULL
+          AND NOT ${holdsForgotten(sql`kept`, forgotten)}))`;
 
 const ofGoneVersionOrRecord = (forgotten: ForgottenByPages) =>
   sql`(held.page_id, held.version) IN (SELECT page_id, version FROM (${goneVersions(forgotten)}))
@@ -146,7 +157,7 @@ export const settleBillyPagesAfterForget = Effect.fnUntraced(
       sql`DELETE FROM billy_pages WHERE page_id NOT IN (SELECT page_id FROM billy_page_versions)`
     );
     yield* database.run(
-      sql`UPDATE billy_pages SET forget_count = forget_count + 1, version = (SELECT max(v.version) FROM billy_page_versions v WHERE v.page_id = billy_pages.page_id)`
+      sql`UPDATE billy_pages SET forget_count = forget_count + 1, version = (SELECT max(v.version) FROM billy_page_versions v WHERE v.page_id = billy_pages.page_id AND v.undone_at IS NULL)`
     );
   }
 );

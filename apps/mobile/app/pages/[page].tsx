@@ -1,6 +1,9 @@
 import { wordsOfUpdate } from "@repo/billy-page/app-page";
-import type { PageUpdateState } from "@repo/contracts/billy-page";
-import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import type {
+  LastPageValues,
+  PageUpdateState,
+} from "@repo/contracts/billy-page";
+import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import {
   ActivityIndicator,
@@ -13,7 +16,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeButton } from "../../src/blocks/native-button";
 import { PressableScale } from "../../src/chat/pressable-scale";
+import { useReplyTarget } from "../../src/chat/reply-target";
 import { bodyStyle } from "../../src/lab/lab-card";
+import { replyTargetOfPage } from "../../src/pages/ask-about-page";
 import type { PageView } from "../../src/pages/open-page";
 import { PageShareMenu } from "../../src/pages/page-share-menu";
 import { PageWebView } from "../../src/pages/page-web-view";
@@ -101,6 +106,25 @@ const PageUpdateBar = ({
   );
 };
 
+const AskAboutPageBar = ({ page }: { page: LastPageValues }) => {
+  const router = useRouter();
+  const [, setReplyTarget] = useReplyTarget();
+  const askAboutPage = () => {
+    setReplyTarget(replyTargetOfPage(page));
+    router.dismissTo("/");
+  };
+  return (
+    <View
+      style={{
+        paddingHorizontal: space["space-4"],
+        paddingVertical: space["space-3"],
+      }}
+    >
+      <NativeButton label="Ask Billy about this page" onPress={askAboutPage} />
+    </View>
+  );
+};
+
 const RefreshButton = ({ onPress }: { onPress: () => void }) => {
   const colors = useColors();
   return (
@@ -156,6 +180,7 @@ export default function PageScreen() {
         {update === undefined ? null : (
           <PageUpdateBar update={update} onUpdate={startUpdate} />
         )}
+        {view.kind === "shown" ? <AskAboutPageBar page={view.page} /> : null}
       </ScrollView>
     </>
   );

@@ -50,3 +50,11 @@ export const waitForLaterReply = Effect.fnUntraced(function* waitForLaterReply({
   }
   return { replyParts: parts, lines };
 });
+
+export const laterReplyWhen = (
+  waited: boolean,
+  reply: Parameters<typeof waitForLaterReply>[0]
+) =>
+  waited
+    ? waitForLaterReply(reply)
+    : Effect.succeed({ replyParts: reply.replyParts, lines: [] });

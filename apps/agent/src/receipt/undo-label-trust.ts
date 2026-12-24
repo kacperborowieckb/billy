@@ -7,7 +7,7 @@ import { changedMutesOf } from "./undo-target-label.ts";
 
 type LabelTrustServices = Pick<
   InverseServices,
-  "notes" | "routines" | "goalPlans"
+  "notes" | "routines" | "goalPlans" | "billyPages"
 >;
 
 const hasUntrustedNote = (
@@ -115,6 +115,16 @@ export const isUndoLabelUntrusted = (
     }
     case "RestoreGoalPlan": {
       return Effect.succeed(inverse.earlier.notesTrustLevel === "untrusted");
+    }
+    case "RestorePage":
+    case "RestorePageVersion": {
+      return services.billyPages
+        .currentNameOf(inverse.pageId)
+        .pipe(
+          Effect.map(
+            Option.exists(({ trustLevel }) => trustLevel === "untrusted")
+          )
+        );
     }
     case "CancelSchedule":
     case "RestoreRoutine":

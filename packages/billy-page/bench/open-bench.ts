@@ -41,6 +41,7 @@ export interface BenchOptions extends PageAppearance {
   readonly update?: PageUpdateState;
   readonly startUpdate?: () => PageUpdateState | undefined;
   readonly shareAnswer?: (request: unknown) => object;
+  readonly askAnswer?: (request: unknown) => object;
 }
 
 export interface StoppedAttempt {
@@ -104,6 +105,8 @@ const updatePath = "/update";
 
 const sharePath = "/share";
 
+const askPath = "/ask";
+
 const sourceAskedIn = (request: string): string => JSON.parse(request).source;
 
 const serveDrawing = (
@@ -114,6 +117,7 @@ const serveDrawing = (
     copyForm = "picture",
     currentSources,
     shareAnswer,
+    askAnswer,
     update,
     startUpdate,
     ...appearance
@@ -125,6 +129,7 @@ const serveDrawing = (
         lastValuesPath,
         currentSourcePath,
         sharePath,
+        askPath,
         updatePath,
       }),
       {
@@ -144,6 +149,7 @@ const serveDrawing = (
           return source === undefined ? undefined : { source };
         },
         [sharePath]: (request) => shareAnswer?.(JSON.parse(request)),
+        [askPath]: (request) => askAnswer?.(JSON.parse(request)),
       }
     );
     return;

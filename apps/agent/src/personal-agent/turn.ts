@@ -2,6 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 
 import { jobStatesSection } from "../background-job/job-states-section.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { askedPageSection } from "../billy-page/page-asked-about.ts";
 import { Channel } from "../channels/channel.ts";
 import { fileNoticesOf, withFileNotices } from "../file/file-notices.ts";
 import { noTools } from "../model-gateway/agent-tool.ts";
@@ -156,6 +157,7 @@ const answer = (
     const preparation = yield* connectedProactivePreparation(behavior, burst);
     const openApprovals = yield* openApprovalsSection;
     const undoItems = yield* undoItemsSection(behavior, repliedToIdsOf(burst));
+    const askedPage = yield* askedPageSection(burst);
     const jobStates = yield* jobStatesSection(behavior, burst);
     const ownWork = yield* ownWorkSection(behavior);
     const fileNotices = fileNoticesOf(burst);
@@ -204,6 +206,7 @@ const answer = (
             ...openApprovals.situation,
             ...ownWork,
             ...undoItems,
+            ...askedPage,
             ...jobStates,
             ...matchedWatches,
             ...preparation.situation,

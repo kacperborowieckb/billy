@@ -9,6 +9,7 @@ import type { FakeTelegramButton } from "./fake-telegram-buttons.ts";
 export interface FakeTelegramMessage {
   readonly messageId?: number;
   readonly buttons?: readonly FakeTelegramButton[];
+  readonly opensReply?: boolean;
   readonly chatId: number;
   readonly text: string;
   readonly replyToMessageId: number | undefined;
@@ -21,7 +22,12 @@ const SendMessageBodySchema = Schema.Struct({
   reply_parameters: Schema.optionalKey(
     Schema.Struct({ message_id: Schema.Number })
   ),
-  reply_markup: Schema.optionalKey(ReplyMarkupSchema),
+  reply_markup: Schema.optionalKey(
+    Schema.Union([
+      ReplyMarkupSchema,
+      Schema.Struct({ force_reply: Schema.Literal(true) }),
+    ])
+  ),
 });
 
 const sendPhotoPath = /^\/telegram\/bot[^/]+\/sendPhoto$/u;
@@ -101,9 +107,12 @@ export const fakeTelegramMessages = Effect.fnUntraced(
 
     const answerMessage = (body: unknown, response: ServerResponse) => {
       const message = Schema.decodeUnknownSync(SendMessageBodySchema)(body);
+      const markup = message.reply_markup ?? { inline_keyboard: [] };
       answerWith(
         {
-          buttons: message.reply_markup?.inline_keyboard.flat() ?? [],
+          ...("force_reply" in markup
+            ? { opensReply: true }
+            : { buttons: markup.inline_keyboard.flat() }),
           chatId: message.chat_id,
           text: message.text,
           replyToMessageId: message.reply_parameters?.message_id,

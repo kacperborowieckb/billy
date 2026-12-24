@@ -41,7 +41,7 @@ export interface PageCache {
   readonly readPage: (pageId: string) => Promise<LastPageValues | null>;
   readonly readList: () => Promise<PageList | null>;
   readonly keepPage: (page: LastPageValues, ask: PageAsk) => void;
-  readonly keepList: (list: PageList, revision: RevisionAtRead) => void;
+  readonly keepList: (list: PageList, ask: PageAsk) => void;
   readonly dropPage: (pageId: string, order: number) => void;
 }
 
@@ -58,17 +58,16 @@ export interface PageCacheAccess {
   ) => void;
 }
 
-const dropPagesOutsideList = async (
+const dropPages = async (
   transaction: CacheDatabase,
-  { pages }: PageList
+  isDropped: (pageId: string) => boolean
 ) => {
-  const listed = new Set<string>(pages.map(({ pageId }) => pageId));
   const kept = await transaction.getAllAsync<{ readonly page_id: string }>(
     "SELECT page_id FROM billy_pages"
   );
   await Promise.all(
     kept
-      .filter(({ page_id }) => !listed.has(page_id))
+      .filter(({ page_id }) => isDropped(page_id))
       .map(({ page_id }) =>
         transaction.runAsync(
           "DELETE FROM billy_pages WHERE page_id = ?",
@@ -109,17 +108,32 @@ const withNewestValues = (
 
 const askOrder = () => {
   let last = 0;
+  let newestList = { order: 0, listed: new Set<string>() };
   const newestOfPage = new Map<string, number>();
+  const orderOfPage = (pageId: string) =>
+    Math.max(
+      newestOfPage.get(pageId) ?? 0,
+      newestList.listed.has(pageId) ? 0 : newestList.order
+    );
   return {
     next: () => {
       last += 1;
       return last;
     },
-    isLate: (pageId: string, order: number) =>
-      order < (newestOfPage.get(pageId) ?? 0),
+    isLate: (pageId: string, order: number) => order < orderOfPage(pageId),
+    isLateList: (order: number) => order < newestList.order,
     settle: (pageId: string, order: number) => {
       newestOfPage.set(pageId, Math.max(order, newestOfPage.get(pageId) ?? 0));
     },
+    settleList: ({ pages }: PageList, order: number) => {
+      newestList = {
+        order,
+        listed: new Set(pages.map(({ pageId }) => pageId)),
+      };
+    },
+    isOutsideList: (pageId: string) =>
+      !newestList.listed.has(pageId) &&
+      (newestOfPage.get(pageId) ?? 0) <= newestList.order,
   };
 };
 
@@ -159,14 +173,18 @@ export const pageCacheOf = (access: PageCacheAccess): PageCache => {
           )
         );
       }),
-    keepList: (list, revision) =>
+    keepList: (list, { revision, order }) =>
       writeAtRevision(revision, async (transaction) => {
+        if (asks.isLateList(order)) {
+          return;
+        }
+        asks.settleList(list, order);
         await transaction.runAsync(
           "INSERT INTO billy_page_list (slot, list) VALUES (?, ?) ON CONFLICT (slot) DO UPDATE SET list = excluded.list",
           listSlot,
           Schema.encodeSync(PageListJsonSchema)(list)
         );
-        await dropPagesOutsideList(transaction, list);
+        await dropPages(transaction, asks.isOutsideList);
       }),
     dropPage: (pageId, order) =>
       write(async (transaction) => {

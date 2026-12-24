@@ -1,7 +1,5 @@
 import { Effect } from "effect";
 
-import type { DeclaredSource } from "./page-source.ts";
-
 const valueReference = /\{\{[^{}]*\}\}/gu;
 
 const valuePlace = "￼";
@@ -145,7 +143,7 @@ const layoutPartsOf = async (layout: string): Promise<LayoutParts> => {
 
 export const typedNumbersOf = (
   layout: string,
-  sources: readonly Pick<DeclaredSource, "label">[]
+  sources: readonly { readonly label: string }[]
 ) =>
   Effect.promise(() => layoutPartsOf(layout)).pipe(
     Effect.map(({ texts, attributes, style }) => {
