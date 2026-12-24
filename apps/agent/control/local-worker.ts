@@ -149,9 +149,11 @@ export const startInspectableWorker = (options: LocalWorkerOptions) =>
     ({ harness }) => Effect.promise(() => harness.close())
   );
 
-export type InspectableWorker = Effect.Success<
-  ReturnType<typeof startInspectableWorker>
->["worker"];
+type StartedWorker = Effect.Success<ReturnType<typeof startInspectableWorker>>;
+
+export type InspectableWorker = StartedWorker["worker"];
+
+export type InspectableHarness = StartedWorker["harness"];
 
 export const localBindingsOf = async (worker: InspectableWorker) =>
   (await worker.getEnv()) as unknown as LocalBindings;

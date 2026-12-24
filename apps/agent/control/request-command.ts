@@ -152,6 +152,12 @@ export const request = Command.make(
       ),
       Flag.withDefault(false)
     ),
+    workerLogs: Flag.Boolean("worker-logs").pipe(
+      Flag.withDescription(
+        "At the end, print the captured logs of the local Worker, also when the command fails, reaches a time limit, or is stopped with Ctrl-C. Use it to see why a step does not finish."
+      ),
+      Flag.withDefault(false)
+    ),
     costLimit: Flag.String("cost-limit").pipe(
       Flag.withDescription(
         "Set the daily Owner Cost Limit of the Owner before the messages: a USD number of 0 or more, or unlimited. A limit of 0 is reached at once, so the first reply Turn gets the fixed text and the fake model gets no call."
@@ -202,6 +208,7 @@ export const request = Command.make(
     summaryTokens,
     modelRequest,
     metrics,
+    workerLogs,
     traces,
     review,
     logValues,
@@ -214,6 +221,7 @@ export const request = Command.make(
       summaryTokens: Option.getOrUndefined(summaryTokens),
       modelRequest,
       metrics,
+      workerLogs,
       traces,
       reviewAnswers: review.map(scriptedReviewOf),
       logValues,
