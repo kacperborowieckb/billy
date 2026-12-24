@@ -1,4 +1,4 @@
-# 0140: Messages show no Receipt lines and no control buttons
+# 0141: Messages show no Receipt lines and no control buttons
 
 Status: accepted
 

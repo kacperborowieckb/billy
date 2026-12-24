@@ -138,7 +138,7 @@ A record line names its target: the record that the call changes, not only the k
 
 ## What the Owner is told
 
-Billy says a change once, in its own sentence. Code adds a told sentence only in these cases ([0140](../decisions/0140-messages-show-no-receipt-lines-and-no-control-buttons.md)):
+Billy says a change once, in its own sentence. Code adds a told sentence only in these cases ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)):
 
 | Item | Told sentence | When code adds it |
 | --- | --- | --- |
@@ -358,7 +358,7 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Unle
 
 ## The buttons of earlier messages
 
-No new message has an Undo button, except a queued send that nobody can take back. The rules here hold for it and for the messages that were sent before [0140](../decisions/0140-messages-show-no-receipt-lines-and-no-control-buttons.md).
+No new message has an Undo button, except a queued send that nobody can take back. The rules here hold for it and for the messages that were sent before [0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md).
 
 The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended. The buttons `Stop`, `Done`, and `Keep going` of a [Goal Plan](goals.md#in-the-brief) in the Brief (item ids `s<plan id>`, `d<question id>`, and `c<question id>`) use them too, and so do `Show me`, `Add to calendar`, `Yes`, `Start`, `Details`, `Not now`, and `No` of a [Goal Help](goals.md#goal-help) (item ids `h<help id>`, `a<help id>`, `y<help id>`, `w<help id>`, `i<help id>`, `q<help id>`, and `z<help id>`).
 
