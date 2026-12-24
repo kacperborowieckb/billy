@@ -12,7 +12,7 @@ describe("the typed days of a Script", () => {
     expect(
       futureDaysTypedIn(
         scriptOf(
-          'const since = "2026-11-01"; const start = Date.UTC(2027, 2, 7); const end = new Date("2027-04-09T00:00:00Z"); const old = new Date(2025, 0, 1);'
+          'const since = "2026-11-01"; const start = Date.UTC(2027, 2, 7); const end = new Date("2027-04-09T00:00:00Z"); const old = new Date(2025, 0, 1); const last = "9999-12-31";'
         ),
         "2026-12-24"
       )
@@ -61,11 +61,15 @@ describe("the typed values of a Script", () => {
     ).toEqual([]);
   });
 
-  it("permits a zero that stands for no records", () => {
+  it("permits the start of a counter", () => {
     expect(
-      typedValuesOfScript(scriptOf("return { values: { runs: 0 } };"), {
-        runs: 0,
-      })
+      typedValuesOfScript(
+        scriptOf("return { values: { runs: 0, days: 1 } };"),
+        {
+          runs: 0,
+          days: 1,
+        }
+      )
     ).toEqual([]);
   });
 });

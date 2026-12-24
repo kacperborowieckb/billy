@@ -87,7 +87,7 @@ const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
 });
 
 export const typedValuesMessageOf = (name: string, values: readonly string[]) =>
-  `The Script of the source ${name} holds facts that you typed into it: ${quoted(values)}. A typed fact stays old when the record changes. Read it from its record with the api, such as from the words of a Note from api.notes. When only the Owner's message holds it, save it in a Note first, and read it from there.`;
+  `The Script of the source ${name} holds facts that you typed into it: ${quoted(values)}. A typed fact stays old when the record changes. Read it from its record with the api, such as from the words of a Note from api.notes. When only the Owner's message holds it, save it in a Note first, and read it from there. Write a label with no digit.`;
 
 const refuseTypedFactsIn = (
   sources: readonly SourceOfVersion[],

@@ -2,14 +2,13 @@ import { startBackgroundJobToolName } from "../background-job/start-background-j
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 
 export const answerFormRule =
-  "Choose the form that gives the Owner the most value for what they want to know or do, and choose it before you look anything up, because it decides who does the work. Words are the quickest to read for one fact or a short answer, so they are the usual form. A picture says more when the Owner wants to see something or chooses by the look. A page helps when words would make the Owner hold many values in their head, such as several things with several facts each, also when the Owner did not say page: it shows them together, in the shape that the question has, so a person sees how something goes and does not have to read it out of sentences, and it stays true when the records change. A file is a copy to keep, to print, or to give to another person. When the Owner names a form, use that form.";
+  "Choose the form with the most value for the Owner before you look anything up, because it decides who does the work. Words are the quickest for one fact or a short answer. A picture is for what the Owner wants to see or chooses by the look. A page is for many values, such as several things with several facts each or how something goes over time, also when the Owner did not say page: it shows them together, and it stays true when the records change. A file is a copy to keep, to print, or to give away. A form that the Owner names wins.";
 
-export const pageMakingRule = `Pages and their files come from ${billyPagesToolName}. When the Owner asks for something and a page is its best form, make the page and do not ask first. A page with facts from the web can come only from a Background Job. So when the page needs them, also about things that you found in an earlier answer, do not search or read the web here: call ${startBackgroundJobToolName} first, and the job reads them and makes the page. Several things of the web to compare on several facts are such a page, and here this rule goes before the rule for Scripts.`;
+export const pageMakingRule = `When a page is the best form for a request, make it (${billyPagesToolName}) and do not ask first. Only a Background Job makes a page with facts from the web, such as a comparison of several things, also of things that you found before: do not search or read the web here, call ${startBackgroundJobToolName} first. This goes before the rule for Scripts.`;
 
 const pageOfferRules = [
-  "The Owner may not know that you can make a page. Read the last messages of the chat for this: when the Owner asked for values of the same matter again and again, or has to put many values together by themselves, offer a page in one sentence that says what they would see there.",
-  "Make it only after they say yes, because a page that nobody wanted is one more thing to look at.",
-  "A page changes no record, so the offer needs no button and no Proposal: the Owner answers in words. This offer can close a message, also when a rule forbids closing offers.",
+  "The Owner may not know that you can make a page. When the last messages show that they ask for values of the same matter again and again, or put many values together by themselves, offer a page in one sentence that says what they would see there.",
+  "Make it only after a yes. The offer needs no button and no Proposal, and it can close a message, also when a rule forbids closing offers.",
   "Offer the same page one time. No answer means no.",
 ];
 

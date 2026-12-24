@@ -26,6 +26,8 @@ const typedTextsIn = (script: string) =>
       .filter((text) => digitOutsideName.test(text) && !recordId.test(text))
   );
 
+const counterStarts: ReadonlySet<number> = new Set([0, 1]);
+
 const numberKeyOf = (key: string, number: number) => `${key}=${number}`;
 
 const typedNumbersIn = (script: string) =>
@@ -35,12 +37,14 @@ const typedNumbersIn = (script: string) =>
         key: groups?.["field"] ?? groups?.["constant"] ?? "",
         number: Number(groups?.["number"]),
       }))
-      .filter(({ number }) => number !== 0)
+      .filter(({ number }) => !counterStarts.has(number))
       .map(({ key, number }) => numberKeyOf(key, number))
   );
 
 const typedDay =
   /(?<iso>\d{4}-\d{2}-\d{2})|(?:Date\.UTC|new\s+Date)\(\s*(?<year>\d{4})\s*,\s*(?<monthIndex>\d{1,2})\s*,\s*(?<day>\d{1,2})/gu;
+
+const sentinelYear = "9999";
 
 const twoDigits = (number: number) => String(number).padStart(2, "0");
 
@@ -55,7 +59,7 @@ export const futureDaysTypedIn = (
           groups?.["iso"] ??
           `${groups?.["year"]}-${twoDigits(Number(groups?.["monthIndex"]) + 1)}-${twoDigits(Number(groups?.["day"]))}`
       )
-      .filter((day) => day > today)
+      .filter((day) => day > today && !day.startsWith(sentinelYear))
   ),
 ];
 
