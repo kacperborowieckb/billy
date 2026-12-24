@@ -13,6 +13,7 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
 - `test/kit.test.ts` draws the page with each kit part.
   - A live page and a copy show the same words.
   - Each part has a role and a name.
+  - The page tells its full height, from which the agent draws each screen of it.
   - The text grows with the text size of the person, and the page has no sideways scroll at twice the size.
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
   - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.

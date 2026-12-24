@@ -33,7 +33,7 @@ export const unknownPageMessage =
   "No page has this id. Call billy_pages with op list and use an id that it returns.";
 
 export const incompletePageMessage =
-  "The page is not stored. op make needs name, locale, layout, and sources.";
+  "The page is not stored. op make needs request, name, locale, layout, and sources.";
 
 export const cardComesNext =
   "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.";
@@ -48,13 +48,20 @@ export interface BillyPagesToolServices
   readonly sources: RecordSourceServices;
 }
 
-const contentOf = ({ name, locale, layout, sources }: BillyPagesCall) =>
+const contentOf = ({
+  request,
+  name,
+  locale,
+  layout,
+  sources,
+}: BillyPagesCall) =>
+  request === undefined ||
   name === undefined ||
   locale === undefined ||
   layout === undefined ||
   sources === undefined
     ? Option.none<DeclaredPage>()
-    : Option.some<DeclaredPage>({ name, locale, layout, sources });
+    : Option.some<DeclaredPage>({ request, name, locale, layout, sources });
 
 const listedPageOf = (page: StoredPage) => ({
   pageId: page.pageId,
@@ -124,9 +131,10 @@ const runCall = (
   services: BillyPagesToolServices,
   { eventId, research }: PagesRun
 ) => {
-  const turnOf = ({ toolCallId, turnTrust }: WorkCall) => ({
+  const turnOf = ({ nestedCalls, toolCallId, turnTrust }: WorkCall) => ({
     eventId,
     toolCallId,
+    deadlineAtMillis: nestedCalls?.deadlineAtMillis,
     research,
     trustLevel: turnTrust?.current() ?? ("untrusted" as const),
     readUntrustedFileText: turnTrust?.gotUntrustedFileText() ?? true,

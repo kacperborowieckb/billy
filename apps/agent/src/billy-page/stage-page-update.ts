@@ -2,7 +2,8 @@ import { Effect, Option } from "effect";
 
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { StoredPage } from "./billy-pages.ts";
-import { drawnPicture, keptPictureOf, pictureSourceIdOf } from "./make-page.ts";
+import { drawnOnPhone } from "./draw-page.ts";
+import { keptPictureOf, pictureSourceIdOf } from "./make-page.ts";
 import type { MakePageServices, MakingTurn } from "./make-page.ts";
 import { PageRefused, refused } from "./page-refused.ts";
 import { researchValueOf } from "./page-research.ts";
@@ -58,22 +59,21 @@ const stageCheckedUpdate = Effect.fnUntraced(function* stageCheckedUpdate(
     (last) => last.source !== source
   );
   const values = [...others, value];
-  const picture = yield* drawnPicture(
+  const drawn = yield* drawnOnPhone(
     services,
     { content: page, values },
     turn.eventId
   );
-  const card =
-    picture === undefined
-      ? Option.none<string>()
-      : yield* keptPictureOf(services, page, {
-          purpose: "not_shown",
-          name: page.name,
-          bytes: picture,
-          sourceEventId: pictureSourceIdOf(turn),
-          trustLevel: taintOfParts([page, ...values]).trustLevel,
-          values,
-        });
+  const card = Option.isNone(drawn)
+    ? Option.none<string>()
+    : yield* keptPictureOf(services, page, {
+        purpose: "not_shown",
+        name: page.name,
+        bytes: drawn.value.picture,
+        sourceEventId: pictureSourceIdOf(turn),
+        trustLevel: taintOfParts([page, ...values]).trustLevel,
+        values,
+      });
   const isStaged = yield* services.stagePageUpdate(research.jobId, {
     pageId: page.pageId,
     version: page.version,

@@ -4,7 +4,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { browserMillisHeader } from "../page-read/binding-page-reader.ts";
 import { PageNotDrawn } from "./page-not-drawn.ts";
 import type { PageNotDrawnReason } from "./page-not-drawn.ts";
-import { PagePictures } from "./page-pictures.ts";
+import { PagePictures, phoneScreen } from "./page-pictures.ts";
 import type { DrawnPage, PagePictureRequest } from "./page-pictures.ts";
 
 export interface PagePictureBinding {
@@ -15,8 +15,7 @@ export interface PagePictureBinding {
 }
 
 const phone = {
-  width: 390,
-  height: 844,
+  ...phoneScreen,
   deviceScaleFactor: 2,
   isMobile: true,
   hasTouch: true,
@@ -24,7 +23,7 @@ const phone = {
 
 const drawnPage = "html[data-problems]";
 
-const problemsAttribute = /<html\b[^>]*?\sdata-problems="(?<problems>[^"]*)"/iu;
+const rootTag = /<html\b(?:[^>"]|"[^"]*")*>/iu;
 
 const SnapshotAnswer = Schema.Struct({
   success: Schema.Literal(true),
@@ -52,6 +51,10 @@ const decodeAnswer = Schema.decodeUnknownEffect(SnapshotAnswer);
 
 const decodeProblems = Schema.decodeUnknownEffect(ProblemsJson);
 
+const decodeHeight = Schema.decodeUnknownEffect(
+  Schema.FiniteFromString.check(Schema.isGreaterThan(0))
+);
+
 const decodeMillis = Schema.decodeUnknownOption(
   Schema.FiniteFromString.check(Schema.isGreaterThanOrEqualTo(0))
 );
@@ -64,32 +67,42 @@ const withPlainCharacters = (attribute: string) =>
     .replaceAll("&nbsp;", " ")
     .replaceAll("&amp;", "&");
 
-const problemsOf = (content: string) =>
-  decodeProblems(
-    withPlainCharacters(
-      problemsAttribute.exec(content)?.groups?.["problems"] ?? ""
-    )
-  );
+const rootAttribute = (content: string, name: string) => {
+  const [root = ""] = rootTag.exec(content) ?? [];
+  const value = new RegExp(`\\s${name}="(?<value>[^"]*)"`, "iu").exec(root);
+  return withPlainCharacters(value?.groups?.["value"] ?? "");
+};
 
 const notDrawn = (reason: PageNotDrawnReason, browserMillis = 0) =>
   new PageNotDrawn({ reason, browserMillis });
 
+const pictureOptionsOf = (top: number | undefined) => ({
+  type: "jpeg" as const,
+  ...(top === undefined
+    ? {}
+    : { captureBeyondViewport: true, clip: { x: 0, y: top, ...phoneScreen } }),
+});
+
+const canDraw = (
+  binding: PagePictureBinding | undefined
+): binding is Required<PagePictureBinding> =>
+  typeof binding?.quickAction === "function";
+
 const responseOf = (
   binding: PagePictureBinding | undefined,
-  { document, timeoutMillis }: PagePictureRequest
+  { document, top, timeoutMillis }: PagePictureRequest
 ) => {
-  if (typeof binding?.quickAction !== "function") {
+  if (!canDraw(binding)) {
     return Effect.fail(notDrawn("binding_unavailable"));
   }
-  const { quickAction } = binding;
   return Effect.tryPromise({
     try: async () =>
-      await quickAction.call(binding, "snapshot", {
+      await binding.quickAction("snapshot", {
         html: document,
         viewport: phone,
         waitForSelector: { selector: drawnPage, timeout: timeoutMillis },
         formats: ["content", "screenshot"],
-        screenshotOptions: { type: "jpeg" },
+        screenshotOptions: pictureOptionsOf(top),
         cacheTTL: 0,
       }),
     catch: () => notDrawn("request_failed"),
@@ -98,7 +111,7 @@ const responseOf = (
 
 const drawnPageOf = Effect.fnUntraced(function* drawnPageOf(
   response: Response
-) {
+): Effect.fn.Return<DrawnPage, PageNotDrawn> {
   const browserMillis = Option.getOrElse(
     decodeMillis(response.headers.get(browserMillisHeader)),
     () => 0
@@ -109,11 +122,16 @@ const drawnPageOf = Effect.fnUntraced(function* drawnPageOf(
   return yield* Effect.tryPromise(() => response.json()).pipe(
     Effect.flatMap(decodeAnswer),
     Effect.flatMap(({ result }) =>
-      Effect.map(problemsOf(result.content), (problems): DrawnPage => ({
-        picture: result.screenshot,
-        problems,
-        browserMillis,
-      }))
+      Effect.all({
+        picture: Effect.succeed(result.screenshot),
+        problems: decodeProblems(
+          rootAttribute(result.content, "data-problems")
+        ),
+        height: decodeHeight(
+          rootAttribute(result.content, "data-drawn-height")
+        ),
+        browserMillis: Effect.succeed(browserMillis),
+      })
     ),
     Effect.mapError(() => notDrawn("invalid_response", browserMillis))
   );

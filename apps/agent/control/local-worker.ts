@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { createTestHarness, experimental_readRawConfig } from "wrangler";
 
 import type { ModelRouteTable } from "../src/model-gateway/model-routes.ts";
+import { startLocalBrowser } from "./local-browser-server.ts";
 import { agentRoot, wranglerConfigPath } from "./workspace.ts";
 
 export interface LocalWorkerSecrets {
@@ -54,26 +55,73 @@ export interface LocalBindings {
 const fakeAiWorkerName = "fake-ai";
 const fakeMetricsWorkerName = "fake-metrics";
 
-const remoteBrowserConfigOf = (
-  remoteBrowser: boolean,
-  browser: { readonly binding: string } | undefined
-) =>
-  remoteBrowser && browser !== undefined
-    ? { browser: { ...browser, remote: true } }
-    : {};
+const localBrowserWorkerName = "local-browser";
 
-const workerInputsOf = ({
-  main,
-  operatorMetricSinkUrl,
-  transcriptionUrl,
-  remoteBrowser = false,
-  vars,
-  secrets,
-}: LocalWorkerOptions) => {
+const browserInputsOf = (
+  browser: { readonly binding: string } | undefined,
+  localBrowserUrl: string | undefined,
+  compatibilityDate: { readonly compatibility_date?: string }
+) => {
+  if (browser === undefined) {
+    return { config: {}, services: [], workers: [] };
+  }
+  if (localBrowserUrl === undefined) {
+    return {
+      config: { browser: { ...browser, remote: true } },
+      services: [],
+      workers: [],
+    };
+  }
+  return {
+    config: {},
+    services: [
+      {
+        binding: browser.binding,
+        service: localBrowserWorkerName,
+        entrypoint: "LocalBrowser",
+      },
+    ],
+    workers: [
+      {
+        config: {
+          name: localBrowserWorkerName,
+          main: "control/local-browser-worker.ts",
+          ...compatibilityDate,
+        },
+        vars: { LOCAL_BROWSER_URL: localBrowserUrl },
+      },
+    ],
+  };
+};
+
+const workerInputsOf = (
+  {
+    main,
+    operatorMetricSinkUrl,
+    transcriptionUrl,
+    vars,
+    secrets,
+  }: LocalWorkerOptions,
+  localBrowserUrl: string | undefined
+) => {
   const { rawConfig } = experimental_readRawConfig({
     config: wranglerConfigPath,
   });
-  const { ai, analytics_engine_datasets: datasets, ...localConfig } = rawConfig;
+  const {
+    ai,
+    analytics_engine_datasets: datasets,
+    browser,
+    ...localConfig
+  } = rawConfig;
+  const compatibilityDate =
+    rawConfig.compatibility_date === undefined
+      ? {}
+      : { compatibility_date: rawConfig.compatibility_date };
+  const browserInputs = browserInputsOf(
+    browser,
+    localBrowserUrl,
+    compatibilityDate
+  );
   const fakeMetricsServices =
     operatorMetricSinkUrl === undefined
       ? []
@@ -90,9 +138,7 @@ const workerInputsOf = ({
             config: {
               name: fakeMetricsWorkerName,
               main: "control/fake-metrics-worker.ts",
-              ...(rawConfig.compatibility_date === undefined
-                ? {}
-                : { compatibility_date: rawConfig.compatibility_date }),
+              ...compatibilityDate,
             },
             vars: { METRICS_SINK_URL: operatorMetricSinkUrl },
           },
@@ -111,8 +157,12 @@ const workerInputsOf = ({
     {
       config: {
         ...localConfig,
-        ...remoteBrowserConfigOf(remoteBrowser, localConfig.browser),
-        services: [...fakeAiServices, ...fakeMetricsServices],
+        ...browserInputs.config,
+        services: [
+          ...fakeAiServices,
+          ...fakeMetricsServices,
+          ...browserInputs.services,
+        ],
         ...(main === undefined ? {} : { main }),
       },
       vars: { ...rawConfig.vars, ...vars },
@@ -122,32 +172,36 @@ const workerInputsOf = ({
       config: {
         name: fakeAiWorkerName,
         main: "control/fake-ai-worker.ts",
-        ...(rawConfig.compatibility_date === undefined
-          ? {}
-          : { compatibility_date: rawConfig.compatibility_date }),
+        ...compatibilityDate,
       },
       ...(transcriptionUrl === undefined
         ? {}
         : { vars: { TRANSCRIPTION_URL: transcriptionUrl } }),
     },
     ...fakeMetricsWorkers,
+    ...browserInputs.workers,
   ];
 };
 
-export const startInspectableWorker = (options: LocalWorkerOptions) =>
-  Effect.acquireRelease(
-    Effect.promise(async () => {
-      const harness = createTestHarness({
-        root: agentRoot,
-        workers: workerInputsOf(options),
-      });
-      const { url } = await harness.listen();
-      const worker = harness.getWorker();
-      await worker.applyD1Migrations("DIRECTORY");
-      return { harness, worker, url };
-    }),
-    ({ harness }) => Effect.promise(() => harness.close())
-  );
+export const startInspectableWorker = Effect.fnUntraced(
+  function* startInspectableWorker(options: LocalWorkerOptions) {
+    const localBrowserUrl =
+      options.remoteBrowser === true ? undefined : yield* startLocalBrowser();
+    return yield* Effect.acquireRelease(
+      Effect.promise(async () => {
+        const harness = createTestHarness({
+          root: agentRoot,
+          workers: workerInputsOf(options, localBrowserUrl),
+        });
+        const { url } = await harness.listen();
+        const worker = harness.getWorker();
+        await worker.applyD1Migrations("DIRECTORY");
+        return { harness, worker, url };
+      }),
+      ({ harness }) => Effect.promise(() => harness.close())
+    );
+  }
+);
 
 type StartedWorker = Effect.Success<ReturnType<typeof startInspectableWorker>>;
 

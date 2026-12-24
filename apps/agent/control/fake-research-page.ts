@@ -48,6 +48,7 @@ export const fakeResearchPageJobMessage = (
         ? { op: "update", data }
         : {
             op: "make",
+            request: "Compare the flats near the park",
             name: "Flats",
             locale: "en-GB",
             layout: flatsLayout,

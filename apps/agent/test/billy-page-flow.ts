@@ -64,10 +64,19 @@ export const notesSource = (script: string) => ({
 export const noteTexts =
   "async function run(api) { return { values: { texts: (await api.notes()).map((note) => note.text) } }; }";
 
+export const pageRequest = "Show my runs on a page";
+
 export const pageInput = (
   sources: readonly object[],
   layout = '<h1>Marathon</h1><billy-number of="runs.result.value" label="Distance" unit="km"></billy-number>'
-) => ({ op: "make", name: pageName, locale: "en-GB", layout, sources });
+) => ({
+  op: "make",
+  request: pageRequest,
+  name: pageName,
+  locale: "en-GB",
+  layout,
+  sources,
+});
 
 export const callPages = async (
   userId: number,

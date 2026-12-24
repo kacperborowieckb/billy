@@ -19,6 +19,8 @@ const billyPagesServicesOf = (run: ToolRun): BillyPagesToolServices => {
       backgroundJobs.stagePageUpdate(jobId, update).pipe(Effect.orDie),
     mcp: mcpServicesOf(run),
     pictures: services.pagePictures,
+    lookAtPage: services.lookAtPage,
+    refusedLooks: services.refusedLooks,
     sources: pageSourceServicesOf({
       stores: services,
       ownerTimeZone: ownerTimeZoneOf(services),

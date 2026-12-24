@@ -204,23 +204,6 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
     expect(await countOf(ownerId, "billy_pages")).toBe(0);
   });
 
-  it("sends the card as text with the button when no picture was drawn", async () => {
-    const { userId, runId } = await ownerWithRuns(1_165_005);
-    fakePagePictures.fail();
-    const sent = fakeTelegram.sent.length;
-
-    await callPages(userId, pageInput([distanceSource(runId)]));
-
-    await expect
-      .poll(() => fakeTelegram.sent.slice(sent).at(-1)?.body)
-      .toMatchObject({
-        text: pageName,
-        reply_markup: {
-          inline_keyboard: [[{ text: "Open", web_app: {} }]],
-        },
-      });
-  });
-
   it("says when Telegram refuses the card, and sends it again on request", async () => {
     const { userId, ownerId, runId } = await ownerWithRuns(1_165_006);
     fakeTelegram.refusePhotos();

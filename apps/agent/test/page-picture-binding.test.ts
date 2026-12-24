@@ -7,11 +7,18 @@ import { PagePictures } from "../src/billy-page/page-pictures.ts";
 
 const picture = Uint8Array.of(0xff, 0xd8, 0xff);
 
-const drawThrough = (binding: PagePictureBinding | undefined) =>
+const drawThrough = (
+  binding: PagePictureBinding | undefined,
+  request: { readonly top?: number } = {}
+) =>
   Effect.runPromise(
     PagePictures.pipe(
       Effect.flatMap(({ draw }) =>
-        draw({ document: "<!doctype html>", timeoutMillis: 200 })
+        draw({
+          document: "<!doctype html>",
+          timeoutMillis: 200,
+          ...request,
+        })
       ),
       Effect.catchTag("PageNotDrawn", ({ reason, browserMillis }) =>
         Effect.succeed({ reason, browserMillis })
@@ -24,12 +31,12 @@ const answering = (response: () => Response): PagePictureBinding => ({
   quickAction: () => Promise.resolve(response()),
 });
 
-const snapshot = (problems: string) =>
+const snapshot = (problems: string, height = "1200") =>
   Response.json(
     {
       success: true,
       result: {
-        content: `<!DOCTYPE html><html lang="en" data-problems="${problems}"><body></body></html>`,
+        content: `<!DOCTYPE html><html lang="en" data-drawn-height="${height}" data-problems="${problems}"><body></body></html>`,
         screenshot: btoa(String.fromCodePoint(...picture)),
       },
     },
@@ -47,7 +54,12 @@ describe("the page picture binding", () => {
       },
     });
 
-    expect(drawn).toEqual({ picture, problems: [], browserMillis: 1200 });
+    expect(drawn).toEqual({
+      picture,
+      problems: [],
+      height: 1200,
+      browserMillis: 1200,
+    });
     expect(requests).toMatchObject([
       {
         action: "snapshot",
@@ -59,6 +71,29 @@ describe("the page picture binding", () => {
       },
     ]);
     expect(requests[0]).not.toHaveProperty("options.url");
+  });
+
+  it("draws one screen of the page from its top", async () => {
+    const requests: unknown[] = [];
+
+    await drawThrough(
+      {
+        quickAction: (_action, options) => {
+          requests.push(options);
+          return Promise.resolve(snapshot("[]"));
+        },
+      },
+      { top: 844 }
+    );
+
+    expect(requests).toMatchObject([
+      {
+        screenshotOptions: {
+          captureBeyondViewport: true,
+          clip: { x: 0, y: 844, width: 390, height: 844 },
+        },
+      },
+    ]);
   });
 
   it("gives the problems that the page found in its layout", async () => {
@@ -95,6 +130,11 @@ describe("the page picture binding", () => {
     {
       name: "a page that did not end its drawing",
       binding: answering(() => snapshot("")),
+      failure: { reason: "invalid_response", browserMillis: 1200 },
+    },
+    {
+      name: "a page with no height",
+      binding: answering(() => snapshot("[]", "")),
       failure: { reason: "invalid_response", browserMillis: 1200 },
     },
     {

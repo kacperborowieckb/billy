@@ -677,7 +677,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching (not for a request with messagesReadOnce, which no later request repeats), a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step, its goal help step, and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), background_job (each call of a Job Turn, also of a goal), and reminder_check (the check before a Reminder, decision 0120).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step, its goal help step, and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), background_job (each call of a Job Turn, also of a goal), reminder_check (the check before a Reminder, decision 0120), and page_look (the look at a Billy Page before it is stored, decision 0149).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -2069,6 +2069,7 @@
         "The bench (openBench, or pnpm --filter @repo/billy-page bench) draws a page at phone size to a picture and lists each request, stopped attempt, navigation, and opened link.",
         "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.",
         "telegramPageDocument is the document of a Telegram Mini App around a live page, and telegramPolicy is its content security policy.",
+        "localBrowserRun answers the Browser Run actions with Google Chrome on this machine. The local Worker of the control commands draws Billy Pages with it, except with request --remote-browser.",
         "The bench can also open a page of a running local Worker by its address, and it can run on WebKit.",
         "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address.",
         "The Update bar of the Telegram document and the words of an Update (page-update.ts) are outside the sandboxed page."
@@ -2088,7 +2089,7 @@
         "readPageSource reads one frozen live Page Source (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
         "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open.",
         "A research source holds the result that a Background Job wrote, with a date of code. researchValueOf checks its links, pictures, and size, and updatePage starts the job of an Update.",
-        "makePage refuses typed numbers, sources that do not answer, and layout problems, and then stores the page with its picture.",
+        "checkedVersionOf is the one way to a new version: it refuses typed numbers, sources that do not answer, layout problems, and each problem that Billy sees in the pictures of the page (lookOrRefuse, with a limit of repairs). makePage stores its result with the picture.",
         "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
         "The Edge routes /pages/open, /pages/last-values, /pages/source, /pages/update, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
         "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does."
@@ -2104,7 +2105,8 @@
         "docs/decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md",
         "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md",
         "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
-        "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md"
+        "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
+        "docs/decisions/0149-billy-looks-at-each-page-before-he-stores-it.md"
       ]
     }
   ]

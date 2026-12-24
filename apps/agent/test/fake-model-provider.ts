@@ -4,6 +4,7 @@ import { ModelProvider } from "../src/model-gateway/model-provider.ts";
 import type { ModelTask } from "../src/model-gateway/model-provider.ts";
 import { fakeJobModel } from "./fake-job-model.ts";
 import { fakeLookModel } from "./fake-look-model.ts";
+import { fakePageLookModel } from "./fake-page-look-model.ts";
 import {
   fakeExtractorModel,
   fakeGoalReviewModel,
@@ -32,6 +33,9 @@ const fakeModelFor = (task: ModelTask) => {
   }
   if (task === "quiet_look") {
     return fakeLookModel;
+  }
+  if (task === "page_look") {
+    return fakePageLookModel;
   }
   if (task === "goal_planning") {
     return fakeGoalReviewModel;

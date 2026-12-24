@@ -1,19 +1,15 @@
-import { pageBodyDocument } from "@repo/billy-page";
-import type { PageProblem } from "@repo/billy-page/drawing";
 import { Array as Arr, Effect, Option, Result } from "effect";
 
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
-import type { Files } from "../file/files.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
-import { browserRunCostUsdOf } from "../page-read/page-read-outcome.ts";
 import type { BillyPages, PageContent } from "./billy-pages.ts";
+import { drawnOnPhone } from "./draw-page.ts";
+import { lookOrRefuse, refuseWhenLooksEnded } from "./look-before-storing.ts";
+import type { LookServices } from "./look-before-storing.ts";
 import { frozenLiveSourceOf } from "./making-service-reads.ts";
-import { pageDrawingOf } from "./page-drawing-of.ts";
-import type { DrawnPage, PagePictures } from "./page-pictures.ts";
 import { PageRefused, refused } from "./page-refused.ts";
 import { frozenResearchOf, researchValueOf } from "./page-research.ts";
 import type { PageResearch } from "./page-research.ts";
@@ -28,36 +24,25 @@ import type { PageVersion } from "./page-update.ts";
 import type { PageValue } from "./page-value.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
-import { withPicturesOfResearch } from "./research-pictures.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
 
 export interface DeclaredPage extends Omit<PageContent, "sources"> {
   readonly sources: readonly DeclaredSource[];
+  readonly request: string;
 }
 
-export interface MakePageServices {
+export interface MakePageServices extends LookServices {
   readonly mcp: McpToolServices;
   readonly pages: BillyPages["Service"];
-  readonly files: Pick<Files["Service"], "byId" | "bytesOf">;
-  readonly pictures: PagePictures["Service"];
   readonly sources: PageSourceServices;
-  readonly recordToolCost: RecordToolCost;
-  readonly recordReads: (
-    recordIds: readonly string[],
-    eventId: string
-  ) => Effect.Effect<void>;
-  readonly behavior: Pick<
-    BehaviorConfig,
-    | "browserRunHourCostUsd"
-    | "maxScriptRunsPerTurn"
-    | "pageReadTimeoutMillis"
-    | "scriptResultMaxBytes"
-  >;
+  readonly behavior: LookServices["behavior"] &
+    Pick<BehaviorConfig, "maxScriptRunsPerTurn" | "scriptResultMaxBytes">;
 }
 
 export interface MakingTurn extends RunTaint {
   readonly eventId: string;
   readonly toolCallId: string;
+  readonly deadlineAtMillis: number | undefined;
   readonly research: PageResearch | undefined;
 }
 
@@ -75,7 +60,7 @@ export const typedNumbersMessageOf = (numbers: readonly string[]) =>
 const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
   layout,
   sources,
-}: DeclaredPage) {
+}: Pick<DeclaredPage, "layout" | "sources">) {
   const numbers = yield* typedNumbersOf(layout, sources);
   if (numbers.length > 0) {
     return yield* refused(typedNumbersMessageOf(numbers));
@@ -83,7 +68,7 @@ const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
 });
 
 const refuseManyScripts = (
-  { sources }: DeclaredPage,
+  { sources }: Pick<DeclaredPage, "sources">,
   { maxScriptRunsPerTurn }: MakePageServices["behavior"]
 ) =>
   sources.filter((source) => "script" in source).length > maxScriptRunsPerTurn
@@ -136,77 +121,6 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
     return yield* refused(failures.map(failureLineOf).join("\n"));
   }
   return values;
-});
-
-const problemWords: Readonly<Record<PageProblem["kind"], string>> = {
-  unknown_value: "no source gives the value",
-  wrong_type: "the value has the wrong type for its place",
-  unknown_part: "the kit has no such part",
-  missing_name: "the part needs a label or an alt",
-};
-
-export interface ReadPage {
-  readonly content: PageContent;
-  readonly values: readonly PageValue[];
-}
-
-const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
-  services: MakePageServices,
-  { problems, values }: Pick<ReadPage, "values"> & Pick<DrawnPage, "problems">,
-  eventId: string
-) {
-  if (problems.length === 0) {
-    return;
-  }
-  yield* services.recordReads(recordIdsOfParts(values), eventId);
-  const found = problems
-    .map(({ kind, at }) => `${problemWords[kind]} (${JSON.stringify(at)})`)
-    .join("; ");
-  return yield* refused(
-    `The layout has problems: ${textForModel(found, taintOfParts(values))}.`
-  );
-});
-
-export const drawnPicture = Effect.fnUntraced(function* drawnPicture(
-  services: MakePageServices,
-  { content, values }: ReadPage,
-  eventId: string
-) {
-  const document = pageBodyDocument(
-    pageDrawingOf(
-      content,
-      yield* withPicturesOfResearch(services.files, content.sources, values),
-      yield* services.sources.ownerTimeZone
-    )
-  );
-  const drawn = yield* services.pictures
-    .draw({
-      document,
-      timeoutMillis: services.behavior.pageReadTimeoutMillis,
-    })
-    .pipe(Effect.result);
-  const { browserMillis } = Result.isSuccess(drawn)
-    ? drawn.success
-    : drawn.failure;
-  if (browserMillis > 0) {
-    yield* services.recordToolCost({
-      task: "page_picture",
-      eventId,
-      costUsd: browserRunCostUsdOf(browserMillis, services.behavior),
-    });
-  }
-  if (Result.isFailure(drawn)) {
-    yield* Effect.logWarning("The picture of a page was not drawn", {
-      reason: drawn.failure.reason,
-    });
-    return;
-  }
-  yield* refuseLayoutProblems(
-    services,
-    { problems: drawn.success.problems, values },
-    eventId
-  );
-  return drawn.success.picture;
 });
 
 interface KeptPicture extends Pick<
@@ -267,11 +181,12 @@ const madeFromResearch = Effect.fnUntraced(function* madeFromResearch(
   } satisfies SourceAtMaking;
 });
 
-const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
+export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   services: MakePageServices,
-  declared: DeclaredPage,
+  { request, ...declared }: DeclaredPage,
   turn: MakingTurn
 ) {
+  yield* refuseWhenLooksEnded(services, turn);
   yield* refuseTypedNumbers(declared);
   yield* refuseManyScripts(declared, services.behavior);
   const frozen = yield* Effect.forEach(
@@ -292,12 +207,29 @@ const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
     ...(yield* firstValuesOf(services, content, turn)),
     ...frozen.flatMap(({ values: found }) => found),
   ];
-  const picture = yield* drawnPicture(
+  const drawn = yield* drawnOnPhone(
     services,
     { content, values },
     turn.eventId
   );
-  const taint = taintOfParts([turn, ...values]);
+  const picture = yield* lookOrRefuse(
+    services,
+    { name: content.name, request, values, drawn },
+    turn
+  );
+  return { content, values, picture, taint: taintOfParts([turn, ...values]) };
+});
+
+const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
+  services: MakePageServices,
+  declared: DeclaredPage,
+  turn: MakingTurn
+) {
+  const { content, values, picture, taint } = yield* checkedVersionOf(
+    services,
+    declared,
+    turn
+  );
   const page = yield* services.pages.store({
     ...content,
     ...taint,
@@ -305,16 +237,14 @@ const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
     cardEventId: turn.research?.jobId ?? turn.eventId,
     values,
   });
-  if (picture !== undefined) {
-    yield* keptPictureOf(services, page, {
-      purpose: "card",
-      name: content.name,
-      bytes: picture,
-      sourceEventId: pictureSourceIdOf(turn),
-      trustLevel: taint.trustLevel,
-      values,
-    });
-  }
+  yield* keptPictureOf(services, page, {
+    purpose: "card",
+    name: content.name,
+    bytes: picture,
+    sourceEventId: pictureSourceIdOf(turn),
+    trustLevel: taint.trustLevel,
+    values,
+  });
   return page;
 });
 

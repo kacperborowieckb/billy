@@ -64,6 +64,17 @@ describe("the page with each kit part", () => {
     assert.match(drawings[0]?.text ?? "", /Longest run so far\s*14\.5\s*km/u);
   });
 
+  it("tells how tall it is, so that each of its screens can be drawn", async () => {
+    const { body, close } = await bench.draw(everyPart, { surface: "copy" });
+    const height = await body.evaluate(() => ({
+      told: Number(document.documentElement.dataset["drawnHeight"]),
+      real: document.documentElement.scrollHeight,
+    }));
+    await close();
+    assert.equal(height.told, height.real);
+    assert.ok(height.told > 844);
+  });
+
   it("gives each part a name and a role for a screen reader", async () => {
     const { body, close } = await bench.draw(everyPart);
     const named = [
