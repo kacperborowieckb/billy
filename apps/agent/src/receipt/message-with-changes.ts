@@ -1,11 +1,7 @@
 import { Option } from "effect";
 
-import { countOf } from "../approval/approval-summary.ts";
 import type { Receipt, ReceiptItem } from "./receipt.ts";
 import { namesChange } from "./spoken-change.ts";
-
-const otherChangesSentence = (count: number) =>
-  `There ${count === 1 ? "is" : "are"} ${countOf(count, "more change", "more changes")}. Ask me what I changed to see all.`;
 
 const mayHaveFailed = ({ case: itemCase }: ReceiptItem) =>
   itemCase === "not_done" || itemCase === "unconfirmed";
@@ -25,28 +21,19 @@ const untoldSentencesOf = (text: string, items: readonly ReceiptItem[]) =>
       : [told.sentence]
   );
 
-const countedSentencesOf = (
-  untold: readonly string[],
-  maxTold = untold.length
-) => {
-  const shown = [...new Set(untold)].slice(0, maxTold);
-  const others = untold.filter((sentence) => !shown.includes(sentence)).length;
-  return [
-    ...shown.map((sentence) => withTimes(sentence, timesOf(sentence, untold))),
-    ...(others > 0 ? [otherChangesSentence(others)] : []),
-  ];
-};
+const countedSentencesOf = (sentences: readonly string[]) =>
+  [...new Set(sentences)].map((sentence) =>
+    withTimes(sentence, timesOf(sentence, sentences))
+  );
 
-const toldSentencesOf = (text: string, { items, maxTold }: Receipt) => [
-  ...countedSentencesOf(
-    untoldSentencesOf(
+const toldSentencesOf = (text: string, { items }: Receipt) =>
+  countedSentencesOf([
+    ...untoldSentencesOf(
       text,
       items.filter((item) => !mayHaveFailed(item))
     ),
-    maxTold
-  ),
-  ...countedSentencesOf(untoldSentencesOf(text, items.filter(mayHaveFailed))),
-];
+    ...untoldSentencesOf(text, items.filter(mayHaveFailed)),
+  ]);
 
 export const isShownWithButton = ({ isStoppableSend }: ReceiptItem) =>
   isStoppableSend === true;

@@ -121,7 +121,6 @@ export type ReceiptItem = typeof ReceiptItemSchema.Type;
 
 export const ReceiptSchema = Schema.Struct({
   items: Schema.NonEmptyArray(ReceiptItemSchema),
-  maxTold: Schema.optionalKey(Schema.Int),
 });
 
 export type Receipt = typeof ReceiptSchema.Type;
@@ -357,18 +356,17 @@ interface RecordedRun {
   readonly tools: AgentTools;
   readonly steps: readonly ModelMessage[];
   readonly scope: ReceiptScope;
-  readonly maxItems: number;
   readonly labels?: TargetLabels;
 }
 
-const receiptOfItems = (
-  [first, ...rest]: readonly ReceiptItem[],
-  maxItems: number
-): Option.Option<Receipt> => {
+const receiptOfItems = ([
+  first,
+  ...rest
+]: readonly ReceiptItem[]): Option.Option<Receipt> => {
   if (first === undefined) {
     return Option.none();
   }
-  return Option.some({ items: [first, ...rest], maxTold: maxItems });
+  return Option.some({ items: [first, ...rest] });
 };
 
 const callIdsIn = (receipt: Option.Option<Receipt>) =>
@@ -380,16 +378,14 @@ const callIdsIn = (receipt: Option.Option<Receipt>) =>
 
 export const receiptAfter = (
   told: Option.Option<Receipt>,
-  receipt: Option.Option<Receipt>,
-  maxItems: number
+  receipt: Option.Option<Receipt>
 ) => {
   const toldCallIds = callIdsIn(told);
   return Option.flatMap(receipt, ({ items }) =>
     receiptOfItems(
       items.filter(
         ({ callId }) => callId === undefined || !toldCallIds.has(callId)
-      ),
-      maxItems
+      )
     )
   );
 };
@@ -398,10 +394,9 @@ export const receiptOf = ({
   tools,
   steps,
   scope,
-  maxItems,
   labels,
 }: RecordedRun): Option.Option<Receipt> =>
-  receiptOfItems(labelledItemsOf({ tools, steps, scope, labels }), maxItems);
+  receiptOfItems(labelledItemsOf({ tools, steps, scope, labels }));
 
 const calledAs = ({ toolName, connection }: ReceiptItem) =>
   connection === "" ? toolName : `${toolName} (${connection})`;

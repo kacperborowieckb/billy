@@ -125,7 +125,6 @@ const finishJobTurn = Effect.fnUntraced(function* finishJobTurn(
     tools: turn.tools,
     steps: messages,
     trustLevel: turn.trust.current(),
-    behavior: turn.behavior,
   });
   if (receiptWaits) {
     turn.onMessageWaits();

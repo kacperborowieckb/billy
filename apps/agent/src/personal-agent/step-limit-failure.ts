@@ -54,7 +54,6 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
           kind.trustLevel === "untrusted" ||
           holdsUntrustedContent([kind.inputs, earlier]),
       }),
-      maxItems: behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(kind.tools, eventId, earlier),
     }),
     listedCallsOfSteps(kind.tools, earlier)

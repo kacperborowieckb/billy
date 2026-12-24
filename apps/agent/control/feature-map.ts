@@ -124,7 +124,7 @@ export const renderFeatureMap = () =>
     "",
     "## A job that waits",
     "",
-    'A Background Job can rest until a date or until a watch finds a match, and then go on by itself with its notepad. It uses no compute and no place of a running job. The Owner can stop it or send words to it during the Wait. In the local fakes, `job: wait|<notepad>` starts a job that waits until 2099. `stop that job` stops the one running job in words with no tap (`stop_background_job`). The `--after-press` step `end job wait` ends the Wait now and prints how the job went on, and `end job wait without instance` deletes its Workflow instance first. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "job: wait|one flat so far" --after-press "end job wait without instance" --after-press "wait-message: My wait is over"`.',
+    'A Background Job can rest until a date or until a watch finds a match, and then go on by itself with its notepad. It uses no compute and no place of a running job. The Owner can stop it or send words to it during the Wait. In the local fakes, `job: wait|<notepad>` starts a job that waits until 2099. `stop that job` stops the one running job in words with no tap (`stop_background_job`). The `--after-press` step `end job wait` ends the Wait now and prints how the job went on, and `end job wait without instance` deletes its Workflow instance first. `running jobs` lists the jobs with their local times. Example: `pnpm control request --message "zone: Europe/Warsaw" --message "job: wait|one flat so far" --after-press "end job wait without instance" --after-press "wait-message: My wait is over"`.',
     "",
     "## A job that searches the web through a Part",
     "",

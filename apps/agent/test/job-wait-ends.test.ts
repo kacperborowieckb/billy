@@ -1,4 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
+import { DateTime } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { waitEndedByOwnerText } from "../src/background-job/job-wait-context.ts";
@@ -6,6 +7,7 @@ import { listBackgroundJobsToolName } from "../src/background-job/list-backgroun
 import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
+import { localTimeOf } from "../src/time/local-time.ts";
 import { passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,
@@ -40,6 +42,7 @@ import {
   jobWaits,
   startsChatJob,
   tellsOwner,
+  waitOf,
   waitsFor,
   watchIdOf,
 } from "./job-wait-flow.ts";
@@ -179,7 +182,7 @@ describe("During the Wait", slow, () => {
     expect(await jobStepsOf(ownerId)).toEqual([1, 2]);
   });
 
-  it("the list shows until when the job waits", async () => {
+  it("the list shows until when the job waits, in the local time of the Owner", async () => {
     const userId = 1_114_206;
     const ownerId = await awakeOwner(userId);
     await startsChatJob(userId, "Look for a flat", [waitsFor(2)]);
@@ -190,8 +193,13 @@ describe("During the Wait", slow, () => {
       { say: "One job waits." },
     ]);
 
+    const wait = waitOf(await jobRowAt(ownerId));
+    const localUntil = localTimeOf(
+      DateTime.makeUnsafe(wait?.until ?? 0),
+      DateTime.zoneMakeNamedUnsafe("Europe/Warsaw")
+    );
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
-      "waitsUntil"
+      `"waitsUntil":"${localUntil}"`
     );
   });
 

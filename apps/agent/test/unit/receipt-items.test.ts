@@ -330,7 +330,6 @@ describe("the items of a Receipt for every change", () => {
         changeAll({ changed: true }),
       ]),
       scope: everyChange,
-      maxItems: 2,
     }).pipe(Option.getOrThrow);
 
     expect(messageWithChanges("I am done.", Option.some(receipt))).toBe(
@@ -351,22 +350,23 @@ const itemOf = (itemCase: "done" | "not_done", sentence: string) => ({
   told: { sentence, names: [] },
 });
 
-it("limits only the sentences about changes that ran", () => {
+it("names each change, also when there are many", () => {
   expect(
     messageWithChanges(
       "I am done.",
       Option.some({
         items: [
           itemOf("done", "I moved A."),
-          itemOf("done", "I moved B."),
-          itemOf("not_done", "I could not move C."),
-          itemOf("not_done", "I could not move D."),
+          ...["B", "C", "D", "E", "F"].map((name) =>
+            itemOf("done", `I moved ${name}.`)
+          ),
+          itemOf("not_done", "I could not move G."),
+          itemOf("not_done", "I could not move H."),
         ],
-        maxTold: 1,
       })
     )
   ).toBe(
-    "I am done.\n\nI moved A. There is 1 more change. Ask me what I changed to see all. I could not move C. I could not move D."
+    "I am done.\n\nI moved A. I moved B. I moved C. I moved D. I moved E. I moved F. I could not move G. I could not move H."
   );
 });
 

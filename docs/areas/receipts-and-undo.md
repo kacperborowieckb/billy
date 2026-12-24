@@ -149,10 +149,10 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 - **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `close_open_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text. A follow-up has no name of its own, so the text must hold its time: "I set Thu 09:00 as the time to look again at "Buy a gift"."
 - **The name check** compares whole words, with no regard to capital letters. A time counts in its 24-hour and its 12-hour form, and "9:00 pm" does not name 09:00.
-- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). At most `maxReceiptItems` different sentences come about changes that ran, and then one more: "There are 2 more changes. Ask me what I changed to see all." Each different sentence about a failed or unconfirmed change always comes. A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
+- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). Each different sentence comes, with no limit: first the changes that ran, then the failed and unconfirmed ones. A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
 - **A sentence quotes** only text of a stored record, as a [label](#targets) does. For a failed or unconfirmed change in a service, it quotes the name of the record, or the sender of a mail, that code read before the call ("I could not change "Dentist" in Google Calendar."). When code read none, it names only the service, because the arguments of a call that did not run are text of the model.
 - **No reaction and no silence.** A run with an item to tell delivers a text message. Code refuses `react` and `stay_silent` in it, and tells the model to name the change. A run with only silent items can end with a reaction. A run without Owner words can then also stay silent.
-- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it. The limit of the sentences is the same as in each other message.
+- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it.
 - **A queued change that fails later, or that a pause of the own work withdraws,** has no message to edit. Code then sends one plain message with the `not_done` or `unconfirmed` sentence to the Primary Channel.
 - **The one line with a button** is that of a queued send that nobody can take back.
 
@@ -171,7 +171,7 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 ## The refusal limit
 
-A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the [told sentences](#what-the-owner-is-told). They name at most `maxReceiptItems` (5) changes that ran and give a count for the others, and they name each change that failed or that code cannot confirm. So the fixed line hides no change.
+A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the [told sentences](#what-the-owner-is-told). They name each change that ran, that failed, or that code cannot confirm. So the fixed line hides no change.
 
 - A change that ran gets a `done` item. This includes a change that the Owner asked for and a change of an earlier step that ran with no review.
 - A change that code cannot confirm gets an `unconfirmed` item. It can have run, so code tells it, and the sentence claims nothing that code cannot prove.
@@ -379,12 +379,12 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A tap waits for a Turn that runs, so its notice can come too late for Telegram to show it. The edit of the message still shows the result.
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
 
-- The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` item of the first. The repository owner chose this target.
+- The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event with the same title drops the `not_done` item of the first, also when the times differ: a second try often has a corrected time. The repository owner chose this target.
 - Code checks that a text names a change, not that it says the right thing about it. Only a scripted model checks these rules in the tests.
 - A text that says itself that a change failed is followed by the sentence of code about the same change.
 - The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the sentences of a normal run: Turn progress keeps the changes from outside text, so code still tells them.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
-- A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
+- The sentence about a changed label of a mail names the sender, because the read before it gives no subject. A text that names only the subject gets that sentence too. The undo of a coaching change names no value.
 - The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner is not told.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
 - The undo of the time zone computes the next occurrence of a moved Schedule that fired after the move, as `settings` with op `time_zone` does. So a Schedule can fire a second time on the same local day.

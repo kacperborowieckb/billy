@@ -219,7 +219,6 @@ export const runModelTurn = <Failure, Requirements>({
               outsideCalls: outsideChanges,
               readOutsideText: trust.readOwnOutsideText(),
             }),
-        maxItems: behavior.maxReceiptItems,
       });
     const { outcome } = decided;
     yield* recordModelSteps({

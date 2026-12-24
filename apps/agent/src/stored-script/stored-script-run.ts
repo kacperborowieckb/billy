@@ -263,7 +263,6 @@ const runChanges = Effect.fnUntraced(function* runChanges(
       tools,
       steps,
       scope: everyChange,
-      maxItems: run.behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(tools, eventId, steps),
     }),
     listedCallsOfSteps(tools, steps)

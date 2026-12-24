@@ -269,9 +269,9 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
   it("says equal failures once with their count, and a later Turn reads its row", async () => {
     const userId = 8402;
     const ownerId = await ownerWithDistantNightReview(userId);
-    const limit = defaultBehaviorConfig.maxReceiptItems;
+    const failures = 7;
     scriptModel([
-      { callTools: Array.from({ length: limit + 2 }, () => closeUnknown) },
+      { callTools: Array.from({ length: failures }, () => closeUnknown) },
       { say: "None of these closed." },
     ]);
 
@@ -280,10 +280,10 @@ describe("the Receipt of a run", { timeout: 40_000 }, () => {
     expect(sentTexts()).toEqual([
       withTold(
         "None of these closed.",
-        `I could not mark a note as done, ${limit + 2} times.`
+        `I could not mark a note as done, ${failures} times.`
       ),
     ]);
-    expect(receiptPoints()).toHaveLength(limit + 2);
+    expect(receiptPoints()).toHaveLength(failures);
     expect(await changeEntriesOf(ownerId)).toEqual([]);
 
     scriptModel([{ say: "Nothing was closed." }]);

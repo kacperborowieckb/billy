@@ -8,10 +8,10 @@ import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
-import type { BackgroundJobs } from "./background-jobs.ts";
 import type { JobStop } from "./job-stop.ts";
 import { listBackgroundJobsToolName } from "./list-background-jobs-tool-name.ts";
-import { listedJobOf } from "./list-background-jobs-tool.ts";
+import { listedRunningJobs } from "./list-background-jobs-tool.ts";
+import type { RunningJobsServices } from "./list-background-jobs-tool.ts";
 import type { RunningJob } from "./running-jobs.ts";
 import { stopBackgroundJobToolName } from "./stop-background-job-tool-name.ts";
 
@@ -39,15 +39,14 @@ type StopInput = typeof StopBackgroundJobInput.Type;
 type JobToStop =
   | { readonly _tag: "Found"; readonly job: RunningJob }
   | { readonly _tag: "None" }
-  | { readonly _tag: "Several"; readonly jobs: readonly RunningJob[] };
+  | { readonly _tag: "Several" };
 
 export type StopJob = (
   jobId: string,
   eventId: string
 ) => Effect.Effect<JobStop, unknown>;
 
-interface StopJobServices extends RecordedToolServices {
-  readonly backgroundJobs: Pick<BackgroundJobs["Service"], "running">;
+interface StopJobServices extends RecordedToolServices, RunningJobsServices {
   readonly stopJob: StopJob;
 }
 
@@ -62,9 +61,7 @@ const jobToStopOf = (
   if (job === undefined) {
     return { _tag: "None" };
   }
-  return others.length === 0
-    ? { _tag: "Found", job }
-    : { _tag: "Several", jobs: running };
+  return others.length === 0 ? { _tag: "Found", job } : { _tag: "Several" };
 };
 
 const nothingStopped = {
@@ -75,6 +72,7 @@ const nothingStopped = {
 
 export const stopBackgroundJobTool = ({
   backgroundJobs,
+  ownerTimeZone,
   stopJob,
   eventId,
   progress,
@@ -131,7 +129,7 @@ export const stopBackgroundJobTool = ({
             stopped: false,
             changed: false,
             note: severalJobsToStopNote,
-            jobs: target.jobs.map(listedJobOf),
+            jobs: yield* listedRunningJobs({ backgroundJobs, ownerTimeZone }),
           };
         }
         const { jobId, goal } = target.job;

@@ -13,7 +13,7 @@ The mark **(chosen in this record)** shows a rule that the spec does not say.
 ## Decision
 
 1. **Say a change once.** The reply of Billy says it, in its own sentence. A message has no code line about a change, such as "Done: ..." or "New habit: ...".
-2. **Code adds a sentence only when the Owner would else not know.** This holds for a change with an `Outside` value that the text does not name, and for a change that failed or that code cannot confirm. The sentence is plain, for example "I could not move the dentist reminder.", and has no button.
+2. **Code adds a sentence only when the Owner would else not know.** This holds for a change with an `Outside` value that the text does not name, and for a change that failed or that code cannot confirm. The sentence is plain, for example "I could not move the dentist reminder.", and has no button. Each such change has its sentence: the limit of 5 lines ([0071](archive/0071-receipts.md)) goes away.
 3. **The name decides.** Code looks for the name of the changed record in the text, or for its time when it has no name. A run that made such a change cannot end with a reaction or with silence.
 4. **Housekeeping is silent.** A style rule, a follow-up, and an Open Loop that Billy closes by itself give no sentence, except when the change ran and the run read outside text.
 5. **A failed change always gets the sentence** (chosen in this record). Code does not read if the text of the model already says it, because it cannot tell "I could not move it" from "I moved it".

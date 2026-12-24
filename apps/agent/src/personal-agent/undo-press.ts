@@ -151,7 +151,6 @@ const runUndo = Effect.fnUntraced(function* runUndo(
         tools: turnTools,
         steps: undoStepsOf(receiptItemId, output),
         scope: everyChange,
-        maxItems: behavior.maxReceiptItems,
       }),
     })),
     Effect.catchTag("ToolFailed", ({ message }) =>
