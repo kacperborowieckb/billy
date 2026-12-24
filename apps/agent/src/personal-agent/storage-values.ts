@@ -168,7 +168,6 @@ export const modelTasks = [
   "goal_planning",
   "reminder_check",
   "quiet_look",
-  "goal_job",
   "background_job",
   "trigger",
 ] as const;
@@ -180,7 +179,6 @@ export const selfStartedTasks = [
   "goal_planning",
   "reminder_check",
   "quiet_look",
-  "goal_job",
 ] as const satisfies readonly (typeof modelTasks)[number][];
 
 export const toolCostTasks = [

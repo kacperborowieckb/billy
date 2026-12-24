@@ -15,7 +15,6 @@ import {
   goalPlanEndReasons,
   goalPlanStates,
   goalQuestionAnswers,
-  goalResearchNotes,
   goalWebSearchRules,
 } from "./goal-plan-values.ts";
 
@@ -45,8 +44,6 @@ export const goalPlans = sqliteTable(
     briefEventId: text("brief_event_id"),
     shownAt: text("shown_at"),
     webSearch: text("web_search", { enum: goalWebSearchRules }),
-    researchNote: text("research_note", { enum: goalResearchNotes }),
-    researchNotedAt: text("research_noted_at"),
     helpRules: text("help_rules", { mode: "json" })
       .$type<readonly HelpRule[]>()
       .notNull()

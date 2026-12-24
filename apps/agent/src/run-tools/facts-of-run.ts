@@ -1,4 +1,7 @@
+import { Option } from "effect";
+
 import type { ApprovalOrigin } from "../approval/approval-origin.ts";
+import type { BackgroundJob } from "../background-job/background-job-row.ts";
 import type { JobOrigin } from "../background-job/background-job-values.ts";
 import type { TurnModelTask } from "../personal-agent/storage-values.ts";
 import type { ScheduleActionTag } from "../schedule/schedule-action.ts";
@@ -37,6 +40,15 @@ export const factsOfJob = {
   trigger: runFacts.ownJob,
   goal_plan: runFacts.goalResearch,
 } as const satisfies Record<JobOrigin, RunFacts>;
+
+export const factsOfRunningJob = ({
+  origin,
+  startContext,
+}: Pick<BackgroundJob, "origin" | "startContext">): RunFacts =>
+  origin === "goal_plan" &&
+  Option.exists(startContext, ({ goalWork }) => goalWork?.kind === "draft")
+    ? runFacts.goalDraft
+    : factsOfJob[origin];
 
 export const factsOfPart = (origin: JobOrigin): RunFacts => ({
   ...runFacts.part,

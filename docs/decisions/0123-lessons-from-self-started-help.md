@@ -8,6 +8,8 @@ Issue [#1020](https://github.com/kacperborowieckb/billy/issues/1020), spec [#100
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.
 
+Partly superseded: [0136](0136-a-goal-uses-the-normal-job.md): a `draft` job has the normal tools without the web tools.
+
 The current rules are in [Goals](../areas/goals.md#what-billy-learns).
 
 ## Decision

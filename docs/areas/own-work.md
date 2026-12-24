@@ -20,7 +20,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 | The Brief, follow-ups, coaching, Check-ins | Replies and the work of an Approval tap |
 | Scheduled Tasks and Stored Scripts | Reminders |
 | Watches: checks, fires, and their lines | Background Jobs that the Owner asked for in the chat |
-| The Night Review, Quiet Looks, Goal Jobs, and the jobs of Scheduled Tasks and watches with their [Parts](background-jobs.md#parts) | The expiry of a card and its one reminder |
+| The Night Review, Quiet Looks, and the jobs of goals, Scheduled Tasks, and watches with their [Parts](background-jobs.md#parts) | The expiry of a card and its one reminder |
 | The Reminder check | Compaction |
 
 - **A Reminder** comes as the plain text of the Owner. No [Reminder check](schedules-and-proactivity.md#reminder-check) runs, and no Reminder is skipped, because its line would need the Brief.
@@ -29,8 +29,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 
 - **A due time is skipped.** The Schedule fires, and code completes it with no run: a repeating Schedule goes to its next time, and a one-time Schedule is done.
 - **A running Turn** stops before its next model call. Code refuses each tool call that the model asks for after the pause. The finished tool calls stay in the Turn progress, and the Event waits in the Inbox.
-- **A running Goal Job** stops before its next Job Turn. When its model call ends in the pause, code drops the answer and makes no read. Its Workflow waits for the resume and looks again each hour.
-- **A job of a Scheduled Task or a watch** starts not at all in the pause. One in the queue gets its place and waits. In a running one, code refuses each tool call, saves no checkpoint of the cut Job Turn, and sends no message. After the resume, the cut Job Turn goes on from its finished tool calls. A job in a [Wait](background-jobs.md#the-wait) keeps it until the resume, also when its time comes. An answer that was complete before the pause is saved, and its message waits.
+- **A job of a goal, a Scheduled Task, or a watch** starts not at all in the pause. One in the queue gets its place and waits. In a running one, code refuses each tool call, saves no checkpoint of the cut Job Turn, and sends no message. After the resume, the cut Job Turn goes on from its finished tool calls. A job in a [Wait](background-jobs.md#the-wait) or a [Budget Wait](background-jobs.md#the-budget-wait) keeps it until the resume, also when its time comes. An answer that was complete before the pause is saved, and its message waits.
 - **The Night Review and a Quiet Look** end after the model call that runs, with the result `stopped`. They change nothing and leave their input for the next run. Help of a look that was ready waits for the Brief.
 - **A Stored Script** that runs ends before its changes, with no message. It is not run again.
 - **The Outbox.** Code withdraws each waiting call of a held run, edits its Receipt line, and writes one row in the Conversation. A call of a reply or of a chat job stays.
@@ -40,7 +39,7 @@ The declared facts of each run say who started it, the Owner or Billy (`run-tool
 
 - **No missed run is repeated.** A run whose due time is before the resume, and that did not start, is skipped. This holds also when no alarm ran in the pause.
 - **A started run goes on** from its finished steps and sends its one message.
-- **A Goal Job and a job of a Scheduled Task or a watch go on** at the Job Turn where they stopped, and a message that waited is sent.
+- **A job of a goal, a Scheduled Task, or a watch goes on** at the Job Turn where they stopped, and a message that waited is sent.
 - **A watch takes a new first look.** Code checks each active watch at once, stores the matches, and fires for nothing. A failed first look is tried again. The next check fires only for what is new then. A fire that waited for the end of the Quiet Hours is dropped.
 - A watch that the Owner paused by itself stays paused. After its own resume it also takes a first look, when the Pause of own work ended after its last check.
 
@@ -60,7 +59,7 @@ Each wake that could start work writes one row in `wake_reasons` for each subjec
 - **The list is closed.** `wakeReasons` in `wake-reason-values.ts` is the list, and each reason has one sentence for the Owner in `wake-reason-text.ts`. The handler of a fired Schedule or Trigger returns a `WakeReason`, and a Quiet Look maps its closed results to reasons (`look-reasons.ts`), so the type checker asks for a reason for each new end of a run.
 - **From the start of the run.** `recordWake` writes `unfinished` before the run and replaces it at the end. A run that throws ends as `failed`. A run that dies keeps `unfinished` until the next run of the same Event.
 - **A started job wins.** After `job_started`, the end of the wake changes nothing. A refusal of a job stays when the short run then ends as usual.
-- **A job that could not start.** When a look brings no help and the Budget or the limit of one Goal Job a day kept a job from a goal that could have one, the reason is `budget` or `daily_limit`, and not `nothing_new` or `nothing_useful`. For outside text in the plan it is `not_trusted`.
+- **A job that could not start.** When a look brings no help and a goal that could have a job got none, the reason is `already_running` while an earlier job of the goal still runs or waits, and `not_trusted` for outside text in the plan, and not `nothing_new` or `nothing_useful`. A refusal of `startJob` gives its own reason, for example `budget`.
 - **Early ends** have a reason too: `paused`, `budget`, `cost_limit`, `message_limit`, `daily_limit`, `quiet_hours`, `not_trusted`, `no_consent`, `too_late`, `failed`, and others.
 - **No row.** A Reminder, a check of a Trigger that does not fire, and a Quiet Look with no active goal write none.
 - **The Operator** reads the reasons of one Owner and one local day with `GET /operator/wake-reasons` or `pnpm control wake-reasons`. With no time zone, the day is the UTC day.
@@ -75,8 +74,8 @@ Each wake that could start work writes one row in `wake_reasons` for each subjec
 - In the chat, the Owner gets the reasons of goals only. The reasons of Schedules and watches are for the Operator.
 - A one-time Scheduled Task or follow-up that was due in the pause never runs. The text of the pause says so.
 - A first look also takes what happened between the last check and the start of the pause.
-- A model call that the pause cut in a Goal Job is made again after the resume, so it costs twice.
-- When a restart comes between the resume and its follow-up, a Goal Job goes on up to an hour later, and a watch over records takes its first look at its next write.
+- A model call that the pause cut in a job is made again after the resume, so it costs twice.
+- When a restart comes between the resume and its follow-up, a job goes on up to an hour later, and a watch over records takes its first look at its next write.
 
 ## Why
 

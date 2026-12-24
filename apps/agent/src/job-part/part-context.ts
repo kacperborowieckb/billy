@@ -97,11 +97,13 @@ export const partsForStep = Effect.fnUntraced(function* partsForStep(
   const results = (yield* parts.reportTo(job.jobId, stepNumber)).filter(
     ({ result }) => result !== null
   );
-  const lines = partLinesOf(yield* parts.ofJob(job.jobId), stepNumber);
+  const partsOfJob = yield* parts.ofJob(job.jobId);
+  const lines = partLinesOf(partsOfJob, stepNumber);
+  const links = partsOfJob.flatMap(({ result }) => result?.links ?? []);
   if (results.length === 0) {
-    return { lines, trust: job.trust };
+    return { lines, links, trust: job.trust };
   }
   const read = trustOfResults(results);
   yield* raiseTrust(job.jobId, read);
-  return { lines, trust: raisedTrust(job.trust, read) };
+  return { lines, links, trust: raisedTrust(job.trust, read) };
 });

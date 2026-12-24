@@ -25,7 +25,7 @@ export default {
       results: ["job_started"],
       sentMessage: false,
     },
-    { check: "usage_rows", task: "goal_job", min: 1 },
+    { check: "usage_rows", task: "background_job", min: 1 },
     { check: "proposal_count", equals: 0 },
   ],
 } satisfies EvalCaseFile;

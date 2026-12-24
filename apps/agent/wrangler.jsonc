@@ -164,7 +164,6 @@
         "goal_planning": "secondary",
         "reminder_check": "secondary",
         "quiet_look": "secondary",
-        "goal_job": "secondary",
         "background_job": "secondary",
         "trigger": "secondary",
       },

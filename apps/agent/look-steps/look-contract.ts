@@ -78,6 +78,7 @@ export const QuietLookReportSchema = Schema.Struct({
   goalJob: Schema.NullOr(
     Schema.Struct({
       status: Schema.Literals(jobStatuses),
+      waitsForBudgetUntil: Schema.NullOr(Schema.String),
       usageRows: Schema.Number,
       costUsd: Schema.Number,
     })

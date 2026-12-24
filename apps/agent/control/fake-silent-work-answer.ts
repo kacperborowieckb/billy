@@ -1,8 +1,5 @@
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
-import {
-  fakeGoalJobMessage,
-  fakeResearchPickMessage,
-} from "./fake-goal-job.ts";
+import { fakeGoalChoiceMessage, fakeGoalJobMessage } from "./fake-goal-job.ts";
 import { fakeGoalReviewMessage } from "./fake-goal-review.ts";
 import { fakeHabitReviewMessage } from "./fake-habit-review.ts";
 import { fakeMemoryReviewMessage } from "./fake-memory-review.ts";
@@ -30,7 +27,7 @@ const silentWorkAnswers: Partial<
   "habit-review": fakeHabitReviewMessage,
   "goal-review": fakeGoalReviewMessage,
   "quiet-look": fakeQuietLookMessage,
-  "research-pick": fakeResearchPickMessage,
+  "goal-choice": fakeGoalChoiceMessage,
   "goal-job": fakeGoalJobMessage,
   "reminder-check": fakeReminderCheckMessage,
 };

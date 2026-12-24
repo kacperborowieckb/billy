@@ -1,8 +1,8 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { Schema } from "effect";
 
-import { researchPickMarker } from "../src/goal-job/goal-job-instructions.ts";
-import { ResearchPickRequestSchema } from "../src/goal-job/goal-job-request.ts";
+import { goalChoiceMarker } from "../src/goal-work/goal-choice-instructions.ts";
+import { GoalChoiceRequestSchema } from "../src/goal-work/goal-choice-request.ts";
 import {
   topicMarker,
   weighMarker,
@@ -21,17 +21,17 @@ export type ScriptedLookStep =
 
 const lookScript: ScriptedLookStep[] = [];
 
-const researchPickScript: ScriptedLookStep[] = [];
+const goalChoiceScript: ScriptedLookStep[] = [];
 
 export const scriptLook = (steps: readonly ScriptedLookStep[]) => {
   lookScript.splice(0, lookScript.length, ...steps);
 };
 
-export const scriptResearchPick = (steps: readonly ScriptedLookStep[]) => {
-  researchPickScript.splice(0, researchPickScript.length, ...steps);
+export const scriptGoalChoice = (steps: readonly ScriptedLookStep[]) => {
+  goalChoiceScript.splice(0, goalChoiceScript.length, ...steps);
 };
 
-const pickNoResearch = { answer: { goal: null, privateWords: [] } };
+const chooseNoGoal = { answer: { jobs: [] } };
 
 export const pickNoGoal = { answer: { goal: null, news: [] } };
 
@@ -42,12 +42,12 @@ const systemTextOf = (prompt: LookPrompt) =>
     role === "system" ? [content] : []
   )[0] ?? "";
 
-const isResearchPick = (prompt: LookPrompt) =>
-  systemTextOf(prompt).startsWith(researchPickMarker);
+const isGoalChoice = (prompt: LookPrompt) =>
+  systemTextOf(prompt).startsWith(goalChoiceMarker);
 
 const nextStepFor = (prompt: LookPrompt) =>
-  isResearchPick(prompt)
-    ? (researchPickScript.shift() ?? pickNoResearch)
+  isGoalChoice(prompt)
+    ? (goalChoiceScript.shift() ?? chooseNoGoal)
     : (lookScript.shift() ?? pickNoGoal);
 
 const usage = {
@@ -94,7 +94,7 @@ export const fakeLookModel = new MockLanguageModelV4({
 
 export const resetLookModel = () => {
   lookScript.length = 0;
-  researchPickScript.length = 0;
+  goalChoiceScript.length = 0;
   fakeLookModel.doGenerateCalls.length = 0;
 };
 
@@ -120,15 +120,15 @@ const decodeWorkRequest = Schema.decodeUnknownSync(
   Schema.fromJsonString(WorkRequestSchema)
 );
 
-const decodeResearchPickRequest = Schema.decodeUnknownSync(
-  Schema.fromJsonString(ResearchPickRequestSchema)
+const decodeGoalChoiceRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(GoalChoiceRequestSchema)
 );
 
-export const researchPickRequestsOf = () =>
-  requestsOf(researchPickMarker).map((text) => decodeResearchPickRequest(text));
+export const goalChoiceRequestsOf = () =>
+  requestsOf(goalChoiceMarker).map((text) => decodeGoalChoiceRequest(text));
 
-export const lookCallsWithoutResearchPick = () =>
-  fakeLookModel.doGenerateCalls.filter(({ prompt }) => !isResearchPick(prompt))
+export const lookCallsWithoutGoalChoice = () =>
+  fakeLookModel.doGenerateCalls.filter(({ prompt }) => !isGoalChoice(prompt))
     .length;
 
 export const weighRequestsOf = () =>

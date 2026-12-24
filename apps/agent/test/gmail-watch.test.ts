@@ -121,6 +121,9 @@ const limitedPollTellsNothing = async (ownerId: string) => {
   expect(row).toMatchObject({ state: "active", last_failure: "failed" });
 };
 
+const cancelEverySchedule = (ownerId: string) =>
+  sqlIn(ownerId, "UPDATE schedules SET state = 'cancelled'");
+
 const startMailWatch = async (
   userId: number,
   request: string,
@@ -132,6 +135,7 @@ const startMailWatch = async (
     localClockMinutesAgo(60),
     localClockMinutesAgo(30)
   );
+  await cancelEverySchedule(ownerId);
   await env.MCP_HUB.getByName(ownerId).addConnection(
     gmailCatalogId,
     defaultBehaviorConfig.mcpConnectTimeoutMillis
@@ -326,11 +330,7 @@ describe("a watch on all new mail", multiTurnTimeout, () => {
     mailArrives("reply-1", ben, threadId);
     await pollTells(ownerId, "Ben Ode wrote: Mail reply-1.");
 
-    scriptModel([{ say: "The Brief." }]);
     await pollAfter(ownerId, 5 * dayMillis);
-    await advanceUntil(() =>
-      expect(sentTexts().at(-1)).toContain("The Brief.")
-    );
     mailArrives("reply-2", ben, threadId);
     await pollTells(ownerId, "Ben Ode wrote: Mail reply-2.");
 

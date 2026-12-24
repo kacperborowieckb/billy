@@ -6,9 +6,17 @@ const hasOpenWait = sql`(${backgroundJobs.wait} IS NOT NULL AND json_extract(${b
 
 const isRunning = eq(backgroundJobs.status, "running");
 
-export const isWaitingJob = and(isRunning, hasOpenWait);
+const waitsForBudget = isNotNull(backgroundJobs.budgetWaitUntil);
 
-export const isRunningOutsideWait = and(isRunning, not(hasOpenWait));
+const rests = sql`(${hasOpenWait} OR ${waitsForBudget})`;
+
+export const isInOpenWait = and(isRunning, hasOpenWait);
+
+export const isWaitingForBudget = and(isRunning, waitsForBudget);
+
+export const isWaitingJob = and(isRunning, rests);
+
+export const isRunningOutsideWait = and(isRunning, not(rests));
 
 export const hasDueRunner = and(
   isRunning,

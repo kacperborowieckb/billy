@@ -4,14 +4,10 @@ import { Clock, Effect, Option } from "effect";
 import { holdsOperatorSecret } from "../approval/draft-approval.ts";
 import { turnTrustGiven } from "../approval/turn-trust.ts";
 import { recordIdsReadByScripts } from "../code-mode/script-run-reads.ts";
-import {
-  chooseGoalJob,
-  goalJobBarToday,
-  mayStartGoalJob,
-} from "../goal-job/choose-goal-job.ts";
 import { isStoppedByOwner } from "../goal-lesson/help-rule.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
+import { chooseGoalJob } from "../goal-work/choose-goal-job.ts";
 import { closingObjectOf } from "../model-gateway/closing-object.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { TrustLevel } from "../notes/note.ts";
@@ -337,9 +333,9 @@ const startGoalJob = Effect.fnUntraced(function* startGoalJob(
   if (Option.isNone(choice)) {
     return Option.none<LookOutcome>();
   }
-  const { kind, plan, job, news: seen } = choice.value;
+  const { plan, work, news: seen } = choice.value;
   const rule = yield* webSearchRuleOf(run, services, plan);
-  if (rule === "ask_first" && kind === "research") {
+  if (rule === "ask_first" && work.kind === "research") {
     return Option.some<LookOutcome>({
       result: "help",
       seen,
@@ -347,31 +343,25 @@ const startGoalJob = Effect.fnUntraced(function* startGoalJob(
       help: webSearchHelpOf(run, plan, [plan.goalPlanId]),
     });
   }
-  return (yield* mayStartGoalJob(run, rule))
+  return mayUseWebSearch(rule)
     ? Option.some<LookOutcome>({
         result: "job_started",
         seen,
         lookedAt: plan,
-        job,
+        job: { plan: { ...plan, webSearch: rule }, work },
       })
     : Option.none<LookOutcome>();
 });
 
-interface NewsOfLook extends Omit<PickedGoal, "plan"> {
-  readonly mayStartJob: boolean;
-}
-
 const outcomeOfNews = Effect.fnUntraced(function* outcomeOfNews(
   run: QuietLookRun,
   services: OwnerMessageToolServices,
-  { sources, news, mayStartJob }: NewsOfLook
+  { sources, news }: Omit<PickedGoal, "plan">
 ) {
   if (news.length === 0) {
     return { result: "nothing_new", seen: [] } satisfies LookOutcome;
   }
-  const started = mayStartJob
-    ? yield* startGoalJob(run, services, { sources, news })
-    : Option.none<LookOutcome>();
+  const started = yield* startGoalJob(run, services, { sources, news });
   if (Option.isSome(started)) {
     return started.value;
   }
@@ -390,16 +380,10 @@ export const lookForHelp = Effect.fnUntraced(function* lookForHelp(
     run.event.eventId,
     run.timeZone
   );
-  const jobBar = yield* goalJobBarToday(run, sources);
-  const mayStartJob = Option.isNone(jobBar);
-  const news = lookNewsOf(sources, { mayStartJob });
+  const news = lookNewsOf(sources);
   return {
-    outcome: yield* outcomeOfNews(run, services, {
-      sources,
-      news,
-      mayStartJob,
-    }),
-    goals: lookedGoalsOf(sources, news, jobBar),
+    outcome: yield* outcomeOfNews(run, services, { sources, news }),
+    goals: lookedGoalsOf(sources, news),
   } satisfies FinishedLook;
 });
 

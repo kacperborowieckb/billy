@@ -675,7 +675,7 @@
         "It selects the route of a Model Task from one typed Model Route table (MODEL_ROUTES, decision 0034): a primary, a secondary, and a reviewer route, each a format, a model, a reasoning effort, and prices in USD per million tokens, and for each Model Task which of them it uses.",
         "The Gateway computes the cost of each model step from its tokens and the prices of the route (decision 0084).",
         "The format of a route is openai (the OpenAI chat format, for Workers AI models) or anthropic (the Anthropic Messages format, for Claude models, with automatic prompt caching (not for a request with messagesReadOnce, which no later request repeats), a cache breakpoint at the end of the system text, and the effort of the route, decision 0082). In the anthropic format, each tool call id of the prompt goes to Anthropic with each character other than a letter, a digit, _, or - replaced by _, because Anthropic refuses other ids (an approved call of a Batch has the id <Pending Approval id>.<index>).",
-        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step, its goal help step, and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), goal_job (each call of a Goal Job, decision 0121), and reminder_check (the check before a Reminder, decision 0120).",
+        "The Model Tasks are reply, scheduled_task, proactive, trigger (the Trigger Turn), eval_judge (for the Eval judge), compaction (the Summary of the Conversation), auto_review (the reviewer of Auto-review), style_writer (the writer of style rules, decision 0076), memory_review (the memory step of the Night Review, decision 0114), outcome_review (its Outcome Label step, its goal help step, and its Follow-up Habit step), goal_planning (its goal step, decision 0118), quiet_look (each call of a Quiet Look, decision 0119), background_job (each call of a Job Turn, also of a goal), and reminder_check (the check before a Reminder, decision 0120).",
         "Every Model Task has a row: a missing row is a type error against the generated Worker types and a configuration failure at Turn start, never a default route.",
         "The Gateway also resolves the Model Credentials (token and billing mode).",
         "It calls the model with the AI SDK through Cloudflare AI Gateway, with the Owner Id as metadata and no stored bodies.",
@@ -1580,14 +1580,14 @@
       "purpose": [
         "A Background Job runs Job Turns in the Cloudflare Workflow BackgroundJob (binding BACKGROUND_JOBS) until a Job Turn returns a result, so long work does not block the Personal Agent (decision 0108).",
         "start_background_job is a Read tool and a Core tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, the File ids, and the newest jobEarlierOwnerMessages messages of the Owner before the Burst (no forwards), and refuses a Burst with no words that the Owner wrote.",
-        "startJob is the one start of a job for owner_message, schedule, and trigger: it gets the subject, the data, and the trust facts, takes the goal only from text that the Owner wrote or approved, and checks the consent, the Pause of own work, the Scheduled Task Budget, a running job of the same subject, and the places (decision 0133).",
+        "startJob is the one start of a job for owner_message, schedule, trigger, and goal_plan: it gets the subject, the data, and the trust facts, takes the goal only from text that the Owner wrote or approved, and checks the consent, the Pause of own work, the daily Budget of the Job start, a running job of the same subject, and the places (decision 0133).",
         "handOverToJobTool is start_background_job as an outcome tool of a Scheduled Task Turn and a Trigger Turn: the run ends with no message and the job sends the one message; code refuses it after untrusted text in a tool result, a change, or a failed or waiting call.",
-        "jobPlacesOf gives the places: maxRunningBackgroundJobs (3) for chat jobs, which refuse more, and maxRunningOwnBackgroundJobs (3) for jobs of Scheduled Tasks and watches, which queue (waits_for_place) until giveFreePlaces wakes the oldest one.",
+        "jobPlacesOf gives the places: maxRunningBackgroundJobs (3) for chat jobs, which refuse more, and maxRunningOwnBackgroundJobs (3) for jobs of Scheduled Tasks, watches, and goals, which queue (waits_for_place) until giveFreePlaces wakes the oldest one.",
         "forgetJobsOfSubjects forgets the jobs of forgotten Goal Plans, Schedules, and watches in the Forget transaction, and outsideHeldJobsIn keeps back the messages of own jobs in the pause.",
         "jobStatesSection puts the running jobs of the Owner and the last ended job of the recent chat into the Turn Context Block of each Owner message Turn, with no text of a job.",
         "message_background_job is a Read tool of the Owner message Turn: code passes the Owner's own words of the Burst to one running job (the given job id, or the only running job that the Owner asked for) as a row of background_job_steering, and the next Job Turn reads every steering message of that job in its fixed context with the Trust Level owner; a job that has ended or was stopped gets a plain refusal and nothing changes.",
         "BackgroundJobs keeps one job row for each job (job id, Owner Id, origin, status, Workflow instance id, start context, Trust Level and its facts, notepad, steps done) and starts the Workflow instance through JobWorkflows, the port of the Workflow binding.",
-        "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. A job with the origin goal_plan has its own Job Turn and the Model Task goal_job (the goal-job primitive, decision 0121).",
+        "The Personal Agent serves BackgroundJobsPort as an RpcTarget: openJobTurn checks the Owner Cost Limit, the daily Budget, and then the job limits, then gives the fixed context, a Tool Host, and a JobTurnTarget that records Usage under the Model Task background_job, adds the time of the Job Turn to the job, and finishes the Job Turn. At the daily Budget (job-budget-wait.ts), a job of a Scheduled Task or a goal waits for the next local day with no place and no question, and the alarm wakes it (decision 0136).",
         "The engine does not know the tools of a Job Turn: the facts of a job give the Job Turn tool set (the run-tools primitive): Recall and queries (Notes, find_files, read_file, run_script), search_web, find_mcp_tools, call_mcp_tool with the call class of each call, read_file_pages (a PDF by page range, also over the 30-page File limit), save_job_file (a text File of the job), run_browser_task (the browser-task primitive), start_part (the job-part primitive), the change tools set_schedule, capture_note, close_open_loop, change_routine (only a draft log), and triggers (only an offer and the list), and the outcome tools keep_working (the new notepad), wait_until (a Wait), and finish_job (the result).",
         "A Wait lets a job rest until a date or a match of an active watch, with a latest date: recordContinued stores it with the checkpoint, the Workflow instance ends, and the job keeps the status running but no place. waits.end is the one end of a Wait, with a reason (date, fire, latest_date, steering); endDueWaits calls it from the alarm, and startDueRunners starts a new Workflow instance at the next step. A new event of code that must wake a waiting job calls waits.end with a new reason (decision 0135).",
         "workflow_instance_id of the job row names the one instance that may work; each other instance gets Ended. A Job Turn that runs again goes on from its finished tool calls (TurnProgress).",
@@ -1601,7 +1601,7 @@
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, sendPicturesOfJob sends the screenshots of the job after a result or a failure message, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
-        "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a chat job when maxRunningBackgroundJobs (3) chat jobs run, parked jobs included. A Goal Job and a job of a Scheduled Task or a watch do not count.",
+        "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a chat job when maxRunningBackgroundJobs (3) chat jobs run, parked jobs included. A job of a Scheduled Task, a watch, or a goal does not count.",
         "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
         "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."
       ],
@@ -1615,7 +1615,7 @@
         "docs/areas/triggers.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
         "docs/decisions/0117-removal-and-forget-me-for-the-account.md",
-        "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0136-a-goal-uses-the-normal-job.md",
         "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
         "docs/decisions/0135-the-work-log-and-the-wait.md"
@@ -1742,7 +1742,7 @@
         "docs/decisions/0119-quiet-looks-and-the-back-off-of-a-goal.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
         "docs/decisions/0122-suggested-watch.md",
-        "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0136-a-goal-uses-the-normal-job.md",
         "docs/areas/goals.md",
         "docs/areas/schedules-and-proactivity.md"
       ]
@@ -1769,7 +1769,7 @@
     {
       "id": "goals-report",
       "purpose": [
-        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, the used share of self-started help by kind, the Proactive Messages a day before and after, and the cost a day of the work that Billy starts, with the Goal Jobs next to the cap.",
+        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, the used share of self-started help by kind, the Proactive Messages a day before and after, and the cost a day of the work that Billy starts, with the Goal Jobs next to the Budget.",
         "owner-requests.ts has the one rule of an Owner-started request: one Burst that is not an answer to a message that Billy started.",
         "selfStartedUsageIn gives the Usage rows that count toward the Self-started Budget, with the same condition as the Budget check.",
         "OperatorReportsPort is the RPC object of the Personal Agent for the Operator reports: traces, failed Turns, query misses, and the goals report. A new report is a method there.",
@@ -1800,7 +1800,7 @@
         "look-tools gives the work call the tools that the facts of a Quiet Look permit, and code refuses each call that does not read.",
         "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
         "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
-        "Before its usual work a look can start one Goal Job a day (the goal-job primitive).",
+        "Before its usual work a look can start one Goal Job, for the goal whose last job is the oldest (the goal-job primitive).",
         "The webSearch field of a Goal Plan holds the one answer of the Owner before a Web Search about a health, money, or relationship goal.",
         "The steps look, look after days, night after days, and calendar event of pnpm control request run looks with fakes."
       ],
@@ -1827,24 +1827,21 @@
     {
       "id": "goal-job",
       "purpose": [
-        "The Goal Job (decision 0121): at most one small research job a day that Billy starts for an active Goal Plan, with its answer in the next Brief, or in its own message after a useful one.",
-        "chooseGoalJob is the choice inside a Quiet Look: one small call that sees only trusted records, after code checked the day and the Budget.",
-        "openGoalJobTurn opens each Job Turn of a job with the origin goal_plan on the Workflow of the background-job primitive; job-by-origin.ts picks between it and openJobTurn.",
-        "goal-job-money.ts keeps the job within goalJobCostCapUsd: it gives the output limit of the next call and the size of the next read, and always leaves the money for the answer.",
-        "goal-job-tools.ts gives a research job search_web, read_page, and finish_goal_job, and a draft job only finish_goal_job, and code refuses each other call with no card.",
-        "private-query-words.ts refuses a query with an email address, a phone number, or private words of the goal or of its earlier help.",
-        "The end of a job is a Goal Help for the Brief or for the message of its look (own-message-of-job.ts), a research note in the plan, or a quiet failure with one more try on another day.",
-        "stopGoalJobsOf stops the jobs of a plan in the transaction of the change, and forgetJobsOfSubjects (the background-job primitive) forgets them."
+        "The Goal Job (decision 0136): the part of a Background Job that only the Job start goal_plan has. The engine is the background-job primitive.",
+        "chooseGoalJob is the choice inside a Quiet Look: one small call that sees only trusted records and names each goal with work; code takes the goal whose last job is the oldest.",
+        "goalTurnOf gives a Job Turn the goal lines, the private words, and the finish_job with an answer for the goal; a draft job has no web tools.",
+        "private-query-words.ts refuses a query or a browser goal with an email address, a phone number, or private words of the goal or of its earlier help; a Part Brief with one waits for a tap.",
+        "keepGoalAnswer turns the end of a job into a Goal Help for the Brief or for the message of its look (own-message-of-job.ts) and into the end entry of the Work Log of the goal.",
+        "stopJobsWithoutGoal in the alarm stops the job of a plan that no longer wants it, and forgetJobsOfSubjects (the background-job primitive) forgets them."
       ],
       "roots": [
-        "apps/agent/src/goal-job",
-        "apps/agent/src/background-job/job-by-origin.ts",
+        "apps/agent/src/goal-work",
         "apps/agent/src/personal-agent/help-event-card.ts",
         "apps/agent/control/fake-goal-job.ts"
       ],
       "docs": [
         "docs/decisions/0123-lessons-from-self-started-help.md",
-        "docs/decisions/0121-goal-job.md",
+        "docs/decisions/0136-a-goal-uses-the-normal-job.md",
         "docs/decisions/0122-suggested-watch.md",
         "docs/areas/goals.md",
         "docs/areas/background-jobs.md"
@@ -1882,7 +1879,7 @@
       ],
       "roots": [
         "apps/agent/src/goal-lesson",
-        "apps/agent/src/goal-job/own-message-of-job.ts",
+        "apps/agent/src/goal-work/own-message-of-job.ts",
         "apps/agent/src/quiet-look/goal-help-labels.ts",
         "apps/agent/src/night-review/goal-help-review.ts"
       ],
@@ -1941,7 +1938,7 @@
     {
       "id": "work-log",
       "purpose": [
-        "The record of repeated work over all its runs (decision 0135): one Work Log for each Schedule and each watch, with typed entries that keep the trust facts of the run that wrote them.",
+        "The record of repeated work over all its runs (decision 0135): one Work Log for each Schedule, each watch, and each Goal Plan, with typed entries that keep the trust facts of the run that wrote them.",
         "WorkLog is the store and the only writer: openRun and endRun write the one end entry of a run, add writes an entry of the model and says if a Finding is new or seen, and pageForRun gives a run the newest entries with their trust. A run of an ended subject gets nothing.",
         "withWorkLog adds the entries to a short run, workLogOfJobTurn to a Job Turn. A new kind of repeated run declares hasWorkLog in its Run facts and gives a WorkLogRun.",
         "log_work and read_work_log are the tools of a run with a Work Log; work_log lets the Owner list, correct, and delete entries in the chat, with an Undo.",

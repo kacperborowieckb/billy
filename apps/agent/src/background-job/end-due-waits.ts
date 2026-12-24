@@ -8,12 +8,12 @@ import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import { isJobHeld } from "./job-own-work-wait.ts";
 import { stopBackgroundJob } from "./job-stop.ts";
-import { hasLiveSubject } from "./job-subject-state.ts";
-import type { WaitingJob } from "./job-waits.ts";
+import { hasLiveSubject, jobsWithoutLiveGoalIn } from "./job-subject-state.ts";
+import type { JobWaitingForBudget, WaitingJob } from "./job-waits.ts";
 
 export const stopsWithoutSubject = Effect.fnUntraced(
   function* stopsWithoutSubject(
-    job: Pick<BackgroundJob, "jobId" | "origin" | "subjectId">
+    job: Pick<BackgroundJob, "jobId" | "origin" | "startContext" | "subjectId">
   ) {
     const { database } = yield* AgentStorage;
     if (yield* hasLiveSubject(database, job)) {
@@ -71,9 +71,37 @@ const endWaitWhenDue = Effect.fnUntraced(function* endWaitWhenDue(
   }
 });
 
+const endBudgetWaitWhenDue = Effect.fnUntraced(function* endBudgetWaitWhenDue(
+  job: JobWaitingForBudget
+) {
+  if ((yield* stopsWithoutSubject(job)) || (yield* isJobHeld(job.jobId))) {
+    return;
+  }
+  const now = yield* DateTime.now;
+  if (
+    DateTime.isLessThanOrEqualTo(DateTime.makeUnsafe(job.budgetWaitUntil), now)
+  ) {
+    yield* (yield* BackgroundJobs).waits.endBudgetWait(job.jobId);
+  }
+});
+
+export const stopJobsWithoutGoal = Effect.gen(
+  function* stopJobsWithoutGoalEffect() {
+    const { database } = yield* AgentStorage;
+    yield* Effect.forEach(
+      yield* jobsWithoutLiveGoalIn(database),
+      ({ jobId }) => stopBackgroundJob(jobId, crypto.randomUUID()),
+      { discard: true }
+    );
+  }
+);
+
 export const endDueWaits = Effect.gen(function* endDueWaitsEffect() {
   const { waits } = yield* BackgroundJobs;
   yield* Effect.forEach(yield* waits.waiting, endWaitWhenDue, {
+    discard: true,
+  });
+  yield* Effect.forEach(yield* waits.waitingForBudget, endBudgetWaitWhenDue, {
     discard: true,
   });
 });

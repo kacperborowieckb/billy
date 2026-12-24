@@ -5,32 +5,26 @@ import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import type { JobUse } from "./job-allowances.ts";
+import { hasDailyBudget } from "./job-budget.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import { jobTurnEventIdPrefixOf } from "./job-turn-event-id.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
-import { isScheduledTaskBudgetSpent } from "./start-job.ts";
 
 export const keepGoingQuestionText =
   "This is taking longer than I planned. Keep going?";
 
 export const keepGoingQuestionOf = (
-  job: Pick<BackgroundJob, "origin" | "startContext">,
-  isAtBudget: boolean
-) => {
-  if (job.origin === "owner_message") {
-    return keepGoingQuestionText;
-  }
-  const work = `My work on "${quotedGoalOf(job)}"`;
-  return [
-    ...alertPartsOf(job),
-    isAtBudget
-      ? `${work} stopped at the daily limit for Scheduled Tasks.`
-      : `${work} is taking longer than I planned.`,
-    "Keep going?",
-  ].join(" ");
-};
+  job: Pick<BackgroundJob, "origin" | "startContext">
+) =>
+  job.origin === "owner_message"
+    ? keepGoingQuestionText
+    : [
+        ...alertPartsOf(job),
+        `My work on "${quotedGoalOf(job)}" is taking longer than I planned.`,
+        "Keep going?",
+      ].join(" ");
 
-export type JobLimit = "cost" | "job_turns" | "time" | "scheduled_task_budget";
+export type JobLimit = "cost" | "job_turns" | "time";
 
 export type KeepGoing = "KeptGoing" | "NotAsked" | "NotRunning";
 
@@ -81,25 +75,22 @@ const useOf = Effect.fnUntraced(function* useOf(
   } satisfies JobUse;
 });
 
-const isStoppedByBudget = (
-  { origin, allowance }: BackgroundJob,
+const limitsOf = (
+  { origin }: Pick<BackgroundJob, "origin">,
   behavior: BehaviorConfig
-) =>
-  origin === "schedule" && !allowance.keptGoing
-    ? isScheduledTaskBudgetSpent(behavior)
-    : Effect.succeed(false);
+): AllowanceBehavior =>
+  hasDailyBudget(origin)
+    ? { ...behavior, jobCostCapUsd: Number.POSITIVE_INFINITY }
+    : behavior;
 
 export const reachedJobLimit = Effect.fnUntraced(function* reachedJobLimit(
   job: BackgroundJob,
   behavior: BehaviorConfig
 ) {
-  if (yield* isStoppedByBudget(job, behavior)) {
-    return Option.some<JobLimit>("scheduled_task_budget");
-  }
   return reachedLimitOf(
     job.allowance.from,
     yield* useOf(job, behavior),
-    behavior
+    limitsOf(job, behavior)
   );
 });
 
@@ -158,10 +149,7 @@ export const pausedAtJobLimit = Effect.fnUntraced(function* pausedAtJobLimit(
     jobId: job.jobId,
     limit: reached.value,
   });
-  const question = keepGoingQuestionOf(
-    job,
-    reached.value === "scheduled_task_budget"
-  );
+  const question = keepGoingQuestionOf(job);
   if (yield* (yield* BackgroundJobs).askToKeepGoing(job.jobId, question)) {
     onMessageWaits();
   }

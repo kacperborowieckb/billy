@@ -53,7 +53,6 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   keep_working: [row("Read")],
   wait_until: [row("Read")],
   finish_job: [row("Read")],
-  finish_goal_job: [row("Read")],
   routines: [row("Read")],
   run_script: [row("Read", { sources: { trackerIds: ["a"] }, script: "b" })],
   triggers: [row("Read", { op: "list" }), row("AlwaysAsk", { op: "set_up" })],
@@ -317,7 +316,12 @@ const rowsOfNarrowJobTools: Readonly<Record<string, readonly Row[]>> = {
   triggers: [row("AlwaysAsk", { op: "set_up" })],
 };
 
-const jobToolSetNames: ReadonlySet<string> = new Set(["job", "ownJob"]);
+const jobToolSetNames: ReadonlySet<string> = new Set([
+  "job",
+  "ownJob",
+  "goalResearch",
+  "goalDraft",
+]);
 
 const localRowsOf = (toolName: string, toolSetName: string) =>
   (jobToolSetNames.has(toolSetName)

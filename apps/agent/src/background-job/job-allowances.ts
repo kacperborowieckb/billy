@@ -17,7 +17,6 @@ export interface JobAllowance {
   readonly workMillis: number;
   readonly from: JobUse;
   readonly asksToKeepGoing: boolean;
-  readonly keptGoing: boolean;
 }
 
 export const jobAllowanceOf = (
@@ -30,7 +29,6 @@ export const jobAllowanceOf = (
     workMillis: row.allowanceFromWorkMillis,
   },
   asksToKeepGoing: row.asksToKeepGoing,
-  keptGoing: row.keptGoing,
 });
 
 export const jobAllowanceQueriesOf = <InsertFailure>(
@@ -82,7 +80,6 @@ export const jobAllowanceQueriesOf = <InsertFailure>(
       .update(backgroundJobs)
       .set({
         asksToKeepGoing: false,
-        keptGoing: true,
         allowanceFromCostUsd: costUsd,
         allowanceFromJobTurns: sql`${backgroundJobs.stepsDone}`,
         allowanceFromWorkMillis: sql`${backgroundJobs.workMillis}`,

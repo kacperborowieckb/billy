@@ -112,6 +112,8 @@ describe("The tools of each run", () => {
       "quietLookWithoutWeb",
       "job",
       "ownJob",
+      "goalResearch",
+      "goalDraft",
       "forwardedMessage",
     ]);
     expect(await runsWith({ reads: [], changes: ["new Notes"] })).toEqual([
@@ -119,11 +121,13 @@ describe("The tools of each run", () => {
       "afterTap",
       "job",
       "ownJob",
+      "goalResearch",
+      "goalDraft",
       "forwardedMessage",
     ]);
     expect(
       await runsWith({ reads: [], changes: [], takesMinutes: true })
-    ).toEqual(["job", "ownJob", "part"]);
+    ).toEqual(["job", "ownJob", "part", "goalResearch", "goalDraft"]);
   });
 
   it("have the Script in each run that reads record queries, and the browser only in a job", async () => {
@@ -143,12 +147,15 @@ describe("The tools of each run", () => {
       "quietLookWithoutWeb",
       "job",
       "ownJob",
+      "goalResearch",
+      "goalDraft",
       "forwardedMessage",
     ]);
     expect(runsThatHave(runBrowserTaskToolName)).toEqual([
       "job",
       "ownJob",
       "part",
+      "goalResearch",
     ]);
   });
 

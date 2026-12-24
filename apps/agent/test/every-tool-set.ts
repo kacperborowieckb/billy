@@ -83,6 +83,15 @@ export const runOf = (
           },
         }
       : {}),
+    ...(facts.forGoal === true
+      ? {
+          goalFinish: {
+            kind: "research" as const,
+            offersWatch: true,
+            refusalOf: () => Effect.succeed(Option.none()),
+          },
+        }
+      : {}),
     facts,
     eventId: "event-1",
     services,

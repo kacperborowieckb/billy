@@ -49,7 +49,6 @@ export const runFakeEval = (cases: readonly EvalCase[]) =>
               goal_planning: "primary",
               reminder_check: "primary",
               quiet_look: "primary",
-              goal_job: "primary",
               background_job: "primary",
               trigger: "primary",
               file_extract: "primary",

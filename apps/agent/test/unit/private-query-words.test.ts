@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   holdsPrivateText,
   privateWordsIn,
-} from "../../src/goal-job/private-query-words.ts";
+} from "../../src/goal-work/private-query-words.ts";
 
 const known = {
   privateWords: ["Anna Kowalska", "Lipowa 12"],

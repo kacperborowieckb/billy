@@ -22,12 +22,11 @@ export interface JobTurnStart {
 }
 
 export interface JobTurnRequest {
-  readonly task: Extract<ModelTask, "background_job" | "goal_job">;
+  readonly task: Extract<ModelTask, "background_job">;
   readonly system: string;
   readonly messages: readonly ModelMessage[];
   readonly stepLimit: number;
   readonly deadlineAtMillis: number;
-  readonly maxOutputTokens?: number;
   readonly textThatAsksForEnding?: string;
 }
 

@@ -11,7 +11,7 @@ export type FakeModelPurpose =
   | "goal-review"
   | "reminder-check"
   | "quiet-look"
-  | "research-pick"
+  | "goal-choice"
   | "goal-job"
   | "judge";
 

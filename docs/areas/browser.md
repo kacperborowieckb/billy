@@ -6,7 +6,7 @@ This doc holds only the rules that are true in code. They come from the Browser 
 
 ## The Browser Task
 
-- **One tool of a Job Turn.** `run_browser_task` is in the tool set of a Background Job ([Background Jobs](background-jobs.md#job-turn)). A [Part](background-jobs.md#parts) of a job has it too, with its Part Brief as the words of the Owner. A Goal Job and the chat do not have it. So the Owner can write other messages while the task runs.
+- **One tool of a Job Turn.** `run_browser_task` is in the tool set of a Background Job ([Background Jobs](background-jobs.md#job-turn)). A [Part](background-jobs.md#parts) of a job has it too, with its Part Brief as the words of the Owner. A Goal Job of the kind `research` has it as each other job, and the chat does not. So the Owner can write other messages while the task runs.
 - **Closed input.** The model gives the goal (at most 1,024 characters, and only things that one page of a site can show), an optional start URL, and a locale such as `pl-PL`. Code adds the time zone of the Owner and the current time. The model calls of the task get only this, the steps so far, and the last look. They get no Note, Profile, File, Connection text, or notepad. Code refuses a goal that holds an email address or a phone number.
 - **The loop.** Look, one move, look again. Each move is one model call of the Model Task `background_job` and writes its Usage row. The input of a move is written once and is in no prompt cache.
 - **What the model sees of a page.** One text in reading order, in which each element has its number at its place: `[12] text` for a link or a button, and `[19 field "Price"; value "x"]` for the others. So the model sees which price belongs to which button. A crossed-out or disabled link or button whose name is in the text has no number. At most `pageReadMaxCharacters` characters go to the model: of a longer page, the first 75% and the last 25%, because a cookie dialog often stands at the end. After a step on the same page, a line names the elements that are new, such as the suggestions under a search field. When more than 10 are new, there is no such line.
@@ -52,7 +52,7 @@ The five look-ups of [#1086](https://github.com/kacperborowieckb/billy/issues/10
 | Money of one job | `jobCostCapUsd`, 0.5 USD | A look-up cost 0.06 to 0.18 USD with its chat reply and its job, and 0.044 to 0.167 USD for the task alone. The machine was at most 0.003 USD of it. The most expensive task with 20 moves cost 0.39 USD. |
 
 - **The task has no limit of its own.** Each limit is the limit of the job, because no good look-up came near it.
-- **A Goal Job cannot have a Browser Task.** Its full limit is `goalJobCostCapUsd`, 0.15 USD, and it must also pay for its searches and its result. Four of the 15 look-ups cost more than 0.15 USD, and one bad task can cost 0.39 USD. To change this, the limit must go up or a cheaper model must choose the moves.
+- **The cost in a Goal Job.** Four of the 15 look-ups cost more than 0.15 USD, and one bad task can cost 0.39 USD, so one or two Browser Tasks can use the [Self-started Budget](schedules-and-proactivity.md#budgets) of a day. The job then [waits for the next local day](background-jobs.md#the-budget-wait).
 - **The cost comes from the page.** A move reads the full page view: 5,000 tokens on a small page and 14,000 on a page with many filters.
 
 ## The Browser Engine

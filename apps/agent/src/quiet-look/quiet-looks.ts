@@ -31,19 +31,6 @@ const makeQuietLooks = Effect.gen(function* makeQuietLooksEffect() {
       .where(gte(quietLooks.startedAt, DateTime.formatIso(since)))
       .pipe(Effect.map(([row]) => row?.count ?? 0));
 
-  const startedJobSince = (since: DateTime.Utc) =>
-    database
-      .select({ eventId: quietLooks.eventId })
-      .from(quietLooks)
-      .where(
-        and(
-          eq(quietLooks.result, "job_started"),
-          gte(quietLooks.startedAt, DateTime.formatIso(since))
-        )
-      )
-      .limit(1)
-      .pipe(Effect.map((rows) => rows.length > 0));
-
   const start = Effect.fnUntraced(function* start(eventId: string) {
     yield* database
       .insert(quietLooks)
@@ -90,7 +77,6 @@ const makeQuietLooks = Effect.gen(function* makeQuietLooksEffect() {
   return {
     byEvent,
     countSince,
-    startedJobSince,
     start,
     finish,
     seen,

@@ -22,14 +22,15 @@ export interface BackgroundJob {
   readonly subjectId: string | null;
   readonly askedInEventId: string | null;
   readonly waitsForPlace: boolean;
-  readonly goalPlanId: string | null;
   readonly startContext: Option.Option<JobStartContext>;
   readonly trust: JobTrust;
   readonly recordIds: readonly string[];
   readonly notepad: string | null;
   readonly stepsDone: number;
   readonly allowance: JobAllowance;
+  readonly foundUrls: readonly string[];
   readonly wait: JobWait | null;
+  readonly budgetWaitUntil: string | null;
 }
 
 type JobRow = typeof backgroundJobs.$inferSelect;
@@ -43,7 +44,6 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
   subjectId: row.subjectId,
   askedInEventId: row.askedInEventId,
   waitsForPlace: row.waitsForPlace,
-  goalPlanId: row.goalPlanId,
   startContext: Option.fromNullishOr(row.startContext).pipe(
     Option.map(decodeStartContext)
   ),
@@ -59,5 +59,7 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
   notepad: row.notepad,
   stepsDone: row.stepsDone,
   allowance: jobAllowanceOf(row),
+  foundUrls: row.foundUrls,
   wait: row.wait,
+  budgetWaitUntil: row.budgetWaitUntil,
 });

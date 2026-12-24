@@ -724,7 +724,6 @@ const readTools = [
   "keep_working",
   "wait_until",
   "finish_job",
-  "finish_goal_job",
   "routines",
   "run_script",
   "find_mcp_tools",

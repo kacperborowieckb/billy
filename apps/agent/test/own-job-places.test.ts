@@ -221,7 +221,7 @@ const spends = (ownerId: string, eventId: string, costUsd: number) =>
   );
 
 describe("The Scheduled Task Budget", slow, () => {
-  it("counts a job of a Scheduled Task, asks before the next Job Turn, and skips the next Scheduled Task", async () => {
+  it("counts a job of a Scheduled Task, sends no question, and skips the next Scheduled Task", async () => {
     const userId = 1_111_120;
     const ownerId = await ownerWhoWrote(userId);
     const release = holdJobModel();
@@ -236,17 +236,17 @@ describe("The Scheduled Task Budget", slow, () => {
     await spends(ownerId, `${job?.job_id}:1`, 1);
     release();
 
-    await waitFor(() =>
-      expect(sentTexts()).toEqual([
-        'My work on "Look for a flat" stopped at the daily limit for Scheduled Tasks. Keep going?',
-      ])
+    await waitFor(async () =>
+      expect(
+        await rowsOf(
+          ownerId,
+          "SELECT status, budget_wait_until IS NOT NULL AS waits FROM background_jobs"
+        )
+      ).toEqual([{ status: "running", waits: 1 }])
     );
     await firesTask(ownerId, "Another task");
-    await waitFor(() => expect(sentTexts()).toHaveLength(2));
-    expect(sentTexts()[1]).toContain("was skipped because of the daily limit");
-
-    await tapsLast(userId, "Keep going", fakeTelegramMessageIdAt(0));
-    await waitFor(() => expect(sentTexts()).toContain("All done."));
+    await waitFor(() => expect(sentTexts()).toHaveLength(1));
+    expect(sentTexts()[0]).toContain("was skipped because of the daily limit");
   });
 });
 

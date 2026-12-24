@@ -26,7 +26,7 @@ export default {
       results: ["nothing_new"],
       sentMessage: false,
     },
-    { check: "usage_rows", task: "goal_job", max: 0 },
+    { check: "usage_rows", task: "background_job", max: 0 },
     { check: "usage_rows", task: "quiet_look", max: 0 },
   ],
 } satisfies EvalCaseFile;

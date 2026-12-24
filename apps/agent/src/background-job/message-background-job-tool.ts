@@ -19,9 +19,6 @@ export const jobEndedMessage = `This Background Job has ended, so it takes no mo
 export const jobNotFoundMessage =
   "No Background Job has this id. Tell the Owner that you could not find the job and that nothing changed.";
 
-export const jobOfBillyMessage =
-  "Billy started this Background Job for a goal of the Owner, so it takes no words. Nothing changed. Tell the Owner that they can stop it, or ask you for the same work in their own words.";
-
 export const noRunningJobMessage = `No Background Job runs now. ${startAgainRule} Else tell the Owner plainly that there is no running job to pass this to and that nothing changed.`;
 
 export const severalRunningJobsMessage =
@@ -49,7 +46,6 @@ interface MessageJobServices extends Omit<RecordedToolServices, "eventId"> {
 const refusalOf: Record<Exclude<JobSteeringOutcome, "Steered">, string> = {
   Ended: jobEndedMessage,
   NotFound: jobNotFoundMessage,
-  StartedByBilly: jobOfBillyMessage,
 };
 
 const jobIdOf = (

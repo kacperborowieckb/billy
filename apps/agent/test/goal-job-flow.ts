@@ -1,13 +1,13 @@
 import { expect } from "vitest";
 
-import { finishGoalJobToolName } from "../src/goal-job/goal-job-values.ts";
+import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import type { GoalJobKind } from "../src/goal-lesson/goal-lesson-values.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil } from "./fake-clock.ts";
 import { scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
-import { scriptResearchPick } from "./fake-look-model.ts";
+import { scriptGoalChoice } from "./fake-look-model.ts";
 import { rowsOf } from "./forget-test-agent.ts";
 import { look, otherTopic } from "./goal-looks.ts";
 
@@ -29,7 +29,7 @@ export const finishes = (
   extra: Record<string, unknown> = {},
   text = answerText
 ): ScriptedJobStep => ({
-  callTool: finishGoalJobToolName,
+  callTool: finishJobToolName,
   input: {
     outcome: "result",
     text,
@@ -42,7 +42,7 @@ export const finishes = (
 export const drafts = (text = answerText) => finishes({ sources: [] }, text);
 
 export const findsNothing: ScriptedJobStep = {
-  callTool: finishGoalJobToolName,
+  callTool: finishJobToolName,
   input: { outcome: "nothing_useful" },
 };
 
@@ -51,7 +51,7 @@ export const researches = (
   goal = "g1",
   help: GoalJobKind = "research"
 ) => ({
-  answer: { goal, help, privateWords },
+  answer: { jobs: [{ goal, help, privateWords }] },
 });
 
 interface JobRow extends Record<string, SqlStorageValue> {
@@ -91,7 +91,7 @@ export const startsJob = async (
     help?: GoalJobKind;
   } = {}
 ) => {
-  scriptResearchPick([researches(privateWords, "g1", help)]);
+  scriptGoalChoice([researches(privateWords, "g1", help)]);
   scriptJobModel(jobSteps);
   await look(ownerId, slot, firstOfGoal ? [otherTopic] : []);
 };

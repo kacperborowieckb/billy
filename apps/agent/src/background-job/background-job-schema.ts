@@ -36,7 +36,6 @@ export const backgroundJobs = sqliteTable(
     waitsForPlace: integer("waits_for_place", { mode: "boolean" })
       .notNull()
       .default(false),
-    goalPlanId: text("goal_plan_id"),
     startContext: text("start_context"),
     trustLevel: text("trust_level", { enum: trustLevels }).notNull(),
     sourceConnections: text("source_connections").notNull(),
@@ -67,10 +66,12 @@ export const backgroundJobs = sqliteTable(
     asksToKeepGoing: integer("asks_to_keep_going", { mode: "boolean" })
       .notNull()
       .default(false),
-    keptGoing: integer("kept_going", { mode: "boolean" })
+    foundUrls: text("found_urls", { mode: "json" })
+      .$type<readonly string[]>()
       .notNull()
-      .default(false),
+      .default([]),
     wait: text("wait", { mode: "json" }).$type<JobWait>(),
+    budgetWaitUntil: text("budget_wait_until"),
     runnerNumber: integer("runner_number").notNull().default(0),
     runnerDueAt: text("runner_due_at"),
     lastPartNumber: integer("last_part_number").notNull().default(0),
@@ -81,7 +82,6 @@ export const backgroundJobs = sqliteTable(
   },
   (table) => [
     index("background_jobs_status").on(table.status),
-    index("background_jobs_goal_plan").on(table.goalPlanId),
     index("background_jobs_subject").on(table.subjectId),
     check("background_jobs_origin_check", valueIn(table.origin, jobOrigins)),
     check("background_jobs_status_check", valueIn(table.status, jobStatuses)),

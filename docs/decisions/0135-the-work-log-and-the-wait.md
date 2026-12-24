@@ -8,7 +8,7 @@ Issues [#1113](https://github.com/kacperborowieckb/billy/issues/1113) for the Wo
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.
 
-Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). The Work Log of a Goal Plan is a later ticket of the spec. Section 3, the Wait, is built for each job that is not a Goal Job (#1114). [Work Log](../areas/work-log.md) and [Background Jobs](../areas/background-jobs.md#the-wait) say what is built.
+Section 1 and section 2 are built for a Scheduled Task and a watch (#1113). Section 3, the Wait, is built for each job (#1114). [0136](0136-a-goal-uses-the-normal-job.md) adds the Work Log of a Goal Plan and the Wait at a Budget. [Work Log](../areas/work-log.md) and [Background Jobs](../areas/background-jobs.md#the-wait) say what is built.
 
 ## Decision
 
