@@ -7,6 +7,7 @@ import { captureNoteToolName } from "../notes/capture-note-tool.ts";
 import { isSameOpenLoop } from "../notes/open-loop.ts";
 import { updateNoteToolName } from "../notes/update-note-tool.ts";
 import { OwnWorkModeSchema } from "../own-work/own-work-state.ts";
+import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
@@ -216,6 +217,33 @@ const goalPlanWordsOf = (
       : "put the Goal Plan back as it was before the change",
 });
 
+const plannedJobWordsOf = ({
+  openedId,
+  closedId,
+}: Extract<
+  UndoInverse,
+  { readonly _tag: "RestorePlannedJob" }
+>): ReversedChangeWords => {
+  if (openedId === undefined) {
+    return {
+      tool: plannedJobsToolName,
+      change: "A Planned Job was stopped",
+      undo: "put the Planned Job back",
+    };
+  }
+  return closedId === undefined
+    ? {
+        tool: plannedJobsToolName,
+        change: "A Planned Job was made",
+        undo: "remove the Planned Job",
+      }
+    : {
+        tool: plannedJobsToolName,
+        change: "A Planned Job was changed or replaced",
+        undo: "put the earlier Planned Job back",
+      };
+};
+
 const workLogWordsOf = ({
   correctedAt,
 }: Extract<
@@ -319,6 +347,9 @@ export const reversedChangeWordsOf = (
     }
     case "RestoreGoalPlan": {
       return goalPlanWordsOf(inverse);
+    }
+    case "RestorePlannedJob": {
+      return plannedJobWordsOf(inverse);
     }
     case "RestoreWorkLogEntries": {
       return workLogWordsOf(inverse);

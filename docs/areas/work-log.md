@@ -42,6 +42,10 @@ The record of repeated work over all its runs: what each run did, found, could n
   - `knows_private_text` is for the [check of a Part Brief](background-jobs.md#the-check-of-a-part-brief). It is true when the run saw more than public text: the recent chat, a forward, a File, a match that is not from a public page, an entry with this fact, or a result of any tool other than the web tools and the tools that only write job state. So an entry with text of a short run always has it, and an entry of a job that used only the web tools does not. The words of the Owner in the goal, a steering message, or a correction do not count. It does not count the Profile, because each job has the Profile of the Owner in its own input.
 - **An entry is never consent.** It gives no Owner words to the gate, and it cannot start a job with another goal.
 
+## Findings of a goal in the planning
+
+The step that [plans the next job](goals.md#the-planning-step) of a goal sees a Finding from outside text only as facts: its id, its time, its mark, its hosts, dates, and numbers. The job that names the id gets the whole entry as data.
+
 ## In the chat
 
 - **`work_log`** is a tool of the Owner message Turn, in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries.

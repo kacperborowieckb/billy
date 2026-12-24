@@ -8,6 +8,7 @@ import { GoalPlans } from "../goal-plan/goal-plans.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { planJobInLook } from "../planned-job/plan-next-job.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { decideCheckIn, quietHoursEnd } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
@@ -51,7 +52,7 @@ import { TurnProgress } from "./turn-progress.ts";
 import { sideSession } from "./turn-session.ts";
 import { writeBackMarkerOf } from "./write-back.ts";
 
-interface FiredQuietLook {
+export interface FiredQuietLook {
   readonly ownerId: OwnerId;
   readonly behavior: BehaviorConfig;
   readonly event: ScheduleFiredEvent;
@@ -225,9 +226,12 @@ const keepOutcome = Effect.fnUntraced(function* keepOutcome(
   look: FinishedLook
 ) {
   const { job } = look.outcome;
-  yield* job === undefined
-    ? keepOutcomeWithoutJob(run, look)
-    : keepOutcomeWithJob(run, look, job);
+  if (job !== undefined) {
+    yield* keepOutcomeWithJob(run, look, job);
+    return;
+  }
+  yield* keepOutcomeWithoutJob(run, look);
+  yield* planJobInLook(run);
 });
 
 const lookOnce = Effect.fnUntraced(function* lookOnce(run: QuietLookRun) {
@@ -319,7 +323,7 @@ const deliverOwnMessage = Effect.fnUntraced(function* deliverOwnMessage(
   yield* rememberOwnMessage(fired, schedule, help);
 });
 
-const settleLook = Effect.fnUntraced(function* settleLook(
+export const settleLook = Effect.fnUntraced(function* settleLook(
   event: ScheduleFiredEvent
 ) {
   const { database } = yield* AgentStorage;

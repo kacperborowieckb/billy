@@ -131,9 +131,12 @@ const namesNoTarget = (
   inverse: UndoInverse
 ): inverse is Extract<
   UndoInverse,
-  { _tag: "RestoreCoaching" | "RestoreWorkLogEntries" }
+  {
+    _tag: "RestoreCoaching" | "RestorePlannedJob" | "RestoreWorkLogEntries";
+  }
 > =>
   inverse._tag === "RestoreCoaching" ||
+  inverse._tag === "RestorePlannedJob" ||
   inverse._tag === "RestoreWorkLogEntries";
 
 const labelOfInverse = (

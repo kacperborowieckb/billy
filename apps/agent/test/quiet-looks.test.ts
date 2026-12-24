@@ -137,7 +137,7 @@ describe("the three Quiet Looks of a day", { timeout: 60_000 }, () => {
     expect(await resultsOf(ownerId)).toEqual(["silent", "nothing_new"]);
     expect(calls()).toBe(1);
     expect(fakeTelegram.sent).toHaveLength(sent);
-    expect(await lookCosts(ownerId)).toHaveLength(2);
+    expect(await lookCosts(ownerId)).toHaveLength(3);
   });
 
   it("stay three when an alarm comes late or again", async () => {

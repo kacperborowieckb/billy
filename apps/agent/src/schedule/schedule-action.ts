@@ -32,6 +32,11 @@ export const QuietLookSchema = Schema.Struct({
   slot: Schema.Literals(quietLookSlots),
 });
 
+export const PlannedJobSchema = Schema.Struct({
+  _tag: Schema.Literal("PlannedJob"),
+  plannedJobId: Schema.String,
+});
+
 export const RunStoredScriptSchema = Schema.Struct({
   _tag: Schema.Literal("RunStoredScript"),
   storedScriptId: Schema.String,
@@ -45,6 +50,7 @@ export const ScheduleActionSchema = Schema.Union([
   NightReviewSchema,
   RunStoredScriptSchema,
   QuietLookSchema,
+  PlannedJobSchema,
 ]);
 
 export type SendText = typeof SendTextSchema.Type;
@@ -171,6 +177,25 @@ const QuietLookColumnsSchema = Schema.Struct({
   )
 );
 
+const PlannedJobColumnsSchema = Schema.Struct({
+  action: Schema.Literal("planned_job"),
+  text: Schema.String,
+}).pipe(
+  Schema.decodeTo(
+    PlannedJobSchema,
+    SchemaTransformation.transform({
+      decode: ({ text }) => ({
+        _tag: "PlannedJob" as const,
+        plannedJobId: text,
+      }),
+      encode: ({ plannedJobId }) => ({
+        action: "planned_job" as const,
+        text: plannedJobId,
+      }),
+    })
+  )
+);
+
 const ScheduleActionColumnsSchema = Schema.Union([
   SendTextColumnsSchema,
   RunPromptColumnsSchema,
@@ -179,6 +204,7 @@ const ScheduleActionColumnsSchema = Schema.Union([
   NightReviewColumnsSchema,
   RunStoredScriptColumnsSchema,
   QuietLookColumnsSchema,
+  PlannedJobColumnsSchema,
 ]);
 
 export const actionOfColumns = Schema.decodeUnknownSync(
@@ -195,6 +221,7 @@ const actionColumns = {
   NightReview: "night_review",
   RunStoredScript: "run_stored_script",
   QuietLook: "quiet_look",
+  PlannedJob: "planned_job",
 } as const satisfies Record<ScheduleActionTag, string>;
 
 export const actionColumnOfTag = (tag: ScheduleActionTag) => actionColumns[tag];
@@ -219,6 +246,9 @@ export const textOfAction = (action: ScheduleAction) => {
     }
     case "QuietLook": {
       return action.slot;
+    }
+    case "PlannedJob": {
+      return action.plannedJobId;
     }
     default: {
       return action satisfies never;

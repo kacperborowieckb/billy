@@ -3,6 +3,8 @@ import { Schema } from "effect";
 
 import { goalChoiceMarker } from "../src/goal-work/goal-choice-instructions.ts";
 import { GoalChoiceRequestSchema } from "../src/goal-work/goal-choice-request.ts";
+import { planningMarker } from "../src/planned-job/planning-instructions.ts";
+import { PlanningRequestSchema } from "../src/planned-job/planning-request-schema.ts";
 import {
   topicMarker,
   weighMarker,
@@ -31,6 +33,24 @@ export const scriptGoalChoice = (steps: readonly ScriptedLookStep[]) => {
   goalChoiceScript.splice(0, goalChoiceScript.length, ...steps);
 };
 
+type PlanningRequest = typeof PlanningRequestSchema.Type;
+
+export type ScriptedPlanning = (
+  request: PlanningRequest
+) => Exclude<ScriptedLookStep, { readonly callTool: string }>;
+
+const planningScript: ScriptedPlanning[] = [];
+
+export const scriptPlanning = (steps: readonly ScriptedPlanning[]) => {
+  planningScript.splice(0, planningScript.length, ...steps);
+};
+
+const decodePlanningRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(PlanningRequestSchema)
+);
+
+const planNoJob: ScriptedPlanning = () => ({ answer: { job: null } });
+
 const chooseNoGoal = { answer: { jobs: [] } };
 
 export const pickNoGoal = { answer: { goal: null, news: [] } };
@@ -45,10 +65,27 @@ const systemTextOf = (prompt: LookPrompt) =>
 const isGoalChoice = (prompt: LookPrompt) =>
   systemTextOf(prompt).startsWith(goalChoiceMarker);
 
-const nextStepFor = (prompt: LookPrompt) =>
-  isGoalChoice(prompt)
+const isPlanning = (prompt: LookPrompt) =>
+  systemTextOf(prompt).startsWith(planningMarker);
+
+const lastUserTextOf = (prompt: LookPrompt) =>
+  prompt
+    .flatMap(({ role, content }) =>
+      role === "user"
+        ? content.flatMap((part) => (part.type === "text" ? [part.text] : []))
+        : []
+    )
+    .at(-1) ?? "";
+
+const nextStepFor = (prompt: LookPrompt) => {
+  if (isPlanning(prompt)) {
+    const plan = planningScript.shift() ?? planNoJob;
+    return plan(decodePlanningRequest(lastUserTextOf(prompt)));
+  }
+  return isGoalChoice(prompt)
     ? (goalChoiceScript.shift() ?? chooseNoGoal)
     : (lookScript.shift() ?? pickNoGoal);
+};
 
 const usage = {
   inputTokens: { total: 120, noCache: 120, cacheRead: 0, cacheWrite: 0 },
@@ -95,17 +132,9 @@ export const fakeLookModel = new MockLanguageModelV4({
 export const resetLookModel = () => {
   lookScript.length = 0;
   goalChoiceScript.length = 0;
+  planningScript.length = 0;
   fakeLookModel.doGenerateCalls.length = 0;
 };
-
-const lastUserTextOf = (prompt: LookPrompt) =>
-  prompt
-    .flatMap(({ role, content }) =>
-      role === "user"
-        ? content.flatMap((part) => (part.type === "text" ? [part.text] : []))
-        : []
-    )
-    .at(-1) ?? "";
 
 const requestsOf = (marker: string) =>
   fakeLookModel.doGenerateCalls
@@ -127,9 +156,23 @@ const decodeGoalChoiceRequest = Schema.decodeUnknownSync(
 export const goalChoiceRequestsOf = () =>
   requestsOf(goalChoiceMarker).map((text) => decodeGoalChoiceRequest(text));
 
+export const lookCallsWithoutPlanning = () =>
+  fakeLookModel.doGenerateCalls.filter(({ prompt }) => !isPlanning(prompt));
+
+export const planningPromptsOf = () =>
+  fakeLookModel.doGenerateCalls
+    .filter(({ prompt }) => isPlanning(prompt))
+    .map(({ prompt }) => prompt);
+
+export const planningRequestsOf = () =>
+  planningPromptsOf().map((prompt) =>
+    decodePlanningRequest(lastUserTextOf(prompt))
+  );
+
 export const lookCallsWithoutGoalChoice = () =>
-  fakeLookModel.doGenerateCalls.filter(({ prompt }) => !isGoalChoice(prompt))
-    .length;
+  fakeLookModel.doGenerateCalls.filter(
+    ({ prompt }) => !(isGoalChoice(prompt) || isPlanning(prompt))
+  ).length;
 
 export const weighRequestsOf = () =>
   requestsOf(weighMarker).map((text) => decodeWeighRequest(text));
@@ -140,7 +183,7 @@ export const workRequestsOf = () =>
   requestsOf(workMarker).map((text) => decodeWorkRequest(text));
 
 export const toolsOfLastLookCall = () =>
-  (fakeLookModel.doGenerateCalls.at(-1)?.tools ?? []).map(({ name }) => name);
+  (lookCallsWithoutPlanning().at(-1)?.tools ?? []).map(({ name }) => name);
 
 export const lastLookPrompt = () =>
-  JSON.stringify(fakeLookModel.doGenerateCalls.at(-1)?.prompt ?? []);
+  JSON.stringify(lookCallsWithoutPlanning().at(-1)?.prompt ?? []);

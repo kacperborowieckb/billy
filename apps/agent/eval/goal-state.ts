@@ -80,6 +80,7 @@ export const seedGoals = Effect.fnUntraced(function* seedGoals(
         routineIds: [],
         profileEntryIds: [],
         sourceEventId: eventId,
+        startedBy: "owner",
         eventId,
       });
       yield* Effect.forEach(

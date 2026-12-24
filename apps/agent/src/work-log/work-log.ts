@@ -10,6 +10,7 @@ import { triggers, triggerVersions } from "../trigger/trigger-schema.ts";
 import { recordIdsReadIn } from "./records-read.ts";
 import { workLogEntriesOf } from "./work-log-entries.ts";
 import type { EntriesBefore, WorkLogRun } from "./work-log-entries.ts";
+import type { WorkLogEntry } from "./work-log-entry.ts";
 import { pageOfNewest } from "./work-log-text.ts";
 import type { WorkLogSubject } from "./work-log-values.ts";
 
@@ -22,6 +23,20 @@ const entryIdCharacters = "00000000-0000-0000-0000-000000000000".length;
 
 const mostEntriesIn = (maxCharacters: number) =>
   Math.ceil(maxCharacters / entryIdCharacters);
+
+const charactersOf = ({ entryId, text, findingKey }: WorkLogEntry) =>
+  entryId.length + (text ?? "").length + (findingKey ?? "").length;
+
+const entriesWithin = (
+  maxCharacters: number,
+  newest: readonly WorkLogEntry[]
+) => {
+  let characters = 0;
+  return newest.filter((entry) => {
+    characters += charactersOf(entry);
+    return characters <= maxCharacters;
+  });
+};
 
 const makeWorkLog = Effect.gen(function* makeWorkLogEffect() {
   const { database } = yield* AgentStorage;
@@ -111,8 +126,14 @@ const makeWorkLog = Effect.gen(function* makeWorkLogEffect() {
         });
   });
 
+  const newestWithin = (subjectId: string, maxCharacters: number) =>
+    newestFirst({ subjectId, limit: mostEntriesIn(maxCharacters) }).pipe(
+      Effect.map((newest) => entriesWithin(maxCharacters, newest))
+    );
+
   return {
     ...entries,
+    newestWithin,
     pageForOwner: pageOf,
     pageForRun,
     recordIdsReadIn: (turnEventId: string) =>

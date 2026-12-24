@@ -406,6 +406,22 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 - The Eval Cases `goal-job-starts-unasked` and `goal-job-not-for-paused-goal` ran with the fake model only.
 - No real model run shows how well the job picks a goal, keeps private words out of a query, or finds an answer. It needs an approved paid run.
 
+## Planned Jobs
+
+[Decision 0137](../decisions/0137-planned-jobs.md) is the design. The rules are in the [area doc](../areas/goals.md#planned-jobs).
+
+- `test/planned-jobs.test.ts` proves them through the Edge, the Durable Object, real Workflow instances, the scripted models, and a clock that the test moves:
+  - a job plans the next one, it runs at its time with no tap, it is in the Work Log, and it leads to the next one; a Quiet Look that starts no job plans too
+  - the exact planning input, with hostile text in a page, a mail, and a Finding: none of that text is in it, and the job gets the Finding as marked data
+  - a plan of the Night Review waits for its Brief; `untrusted` notes plan nothing; the Pause of own work holds both steps, and a missed job is not repeated
+  - at the Self-started Budget the job moves to the next local day
+  - a detail that only the task holds puts a Part Brief on a card
+  - the Owner lists, plans, changes, stops, and undoes one; the end, a pause, and a change of the goal remove it
+  - a Forget of the goal or of a Note that it holds removes the row, its Schedule, and its text
+- `test/planned-jobs-migration.test.ts` proves on seeded rows that the migration keeps the Schedules with their Open Loop links, and marks the plans that the Night Review started.
+- `test/owner-removal.test.ts` covers the Owner, and `test/storage-manifest.test.ts` the entry of the table.
+- Control CLI proof: a goal `with a next job` that has the word `find`. After the step `look`, the job plans the next one. `planned jobs` lists them, `planned job: change|<goal>|<json>` and `planned job: stop|<goal>` change and stop one, and the step `run planned job` makes its time due and waits for the job. The full command is in the [feature map](agent-feature-map.md#planned-jobs).
+
 ## Suggested watches
 
 [Decision 0122](../decisions/0122-suggested-watch.md) is the design. The rules are in the [area doc](../areas/goals.md#the-suggested-watch).

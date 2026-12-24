@@ -23,7 +23,6 @@ import { isShownAsEarlierHelp } from "./goal-help.ts";
 import type { GoalHelp, NewGoalHelp } from "./goal-help.ts";
 import {
   decodeRepeatAnswer,
-  decodeTopicAnswer,
   decodeWeighAnswer,
   decodeWorkAnswer,
 } from "./look-answer.ts";
@@ -31,7 +30,6 @@ import type { WorkAnswer } from "./look-answer.ts";
 import { lookedGoalsOf } from "./look-goals.ts";
 import {
   repeatInstructions,
-  topicInstructions,
   weighInstructions,
   workInstructions,
 } from "./look-instructions.ts";
@@ -56,6 +54,7 @@ import { helpsOfGoal, lookSourcesOf } from "./look-sources.ts";
 import { lookToolHost, lookToolsOf } from "./look-tools.ts";
 import type { LookSubject } from "./quiet-looks.ts";
 import { toldBefore } from "./told-before.ts";
+import { webSearchRuleOf } from "./web-search-rule.ts";
 
 interface PickedGoal {
   readonly sources: LookSources;
@@ -103,25 +102,6 @@ const pickGoal = Effect.fnUntraced(function* pickGoal(
             (goalPlanId === undefined && answer.news.includes(newsIdOf(index)))
         ),
       });
-});
-
-const webSearchRuleOf = Effect.fnUntraced(function* webSearchRuleOf(
-  run: QuietLookRun,
-  { goalPlans }: OwnerMessageToolServices,
-  plan: GoalPlan
-) {
-  if (plan.webSearch !== undefined) {
-    return plan.webSearch;
-  }
-  const answer = yield* askWithoutTools(run, topicInstructions, plan.goal).pipe(
-    Effect.flatMap((text) => Effect.option(decodeTopicAnswer(text)))
-  );
-  if (Option.isNone(answer)) {
-    return;
-  }
-  const rule = answer.value.topic === "other" ? "open" : "ask_first";
-  yield* goalPlans.recordWebSearchRule(plan, rule);
-  return rule;
 });
 
 const startsWithOutsideText = ({ plan, news }: PickedGoal) =>

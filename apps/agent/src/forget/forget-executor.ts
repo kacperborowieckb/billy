@@ -19,6 +19,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { forgetPlans, forgetRuns } from "../personal-agent/forget-schema.ts";
 import { breakMainConversationPrefix } from "../personal-agent/prefix-cache.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
+import { settlePlannedJobsAfterForget } from "../planned-job/planned-job-forget.ts";
 import { deleteUnusedReminderChecksOnForget } from "../reminder-check/reminder-check-forget.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { settleStoredScriptsAfterForget } from "../stored-script/stored-script-forget.ts";
@@ -295,6 +296,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();
       yield* unlinkRoutinesFromGoalPlans(scope.routineIds);
+      yield* settlePlannedJobsAfterForget();
       yield* settleNightReviewAfterForget();
       yield* deleteUndoneSavesOnForget();
       yield* deleteUnusedReminderChecksOnForget();

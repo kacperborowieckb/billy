@@ -3,6 +3,7 @@ import type { WakeReason } from "./wake-reason-values.ts";
 export const wakeReasonText = {
   unfinished: "The work has not ended yet, or it stopped before its end.",
   job_started: "A job started.",
+  planned: "Billy planned its next job for the goal.",
   work_done: "The work ran to its end.",
   help_ready: "Something is ready for the Owner: a help or a question.",
   nothing_useful: "Billy looked and found nothing useful to do.",

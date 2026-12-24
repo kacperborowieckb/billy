@@ -67,7 +67,7 @@ export const storedKeyOf = (findingKey: string) => findingKey.trim();
 
 export const onOneLine = (text: string) => text.trim().replaceAll(/\s+/gu, " ");
 
-const trustColumnsOf = (trust: JobTrust) => ({
+export const trustColumnsOf = (trust: JobTrust) => ({
   trustLevel: trust.trustLevel,
   sourceConnections: trust.sourceConnections,
   ownAccountsRead: trust.ownAccountsRead,

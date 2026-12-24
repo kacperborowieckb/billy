@@ -3,6 +3,7 @@ import { Effect, DateTime } from "effect";
 import type { GoalPlans } from "../goal-plan/goal-plans.ts";
 import type { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import type { Notes } from "../notes/notes.ts";
+import type { PlannedJobs } from "../planned-job/planned-jobs.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile } from "../profile/profile.ts";
 import type { Routines } from "../routine/routines.ts";
@@ -18,6 +19,7 @@ export interface InverseServices {
   readonly routines: Routines["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
+  readonly plannedJobs: PlannedJobs["Service"];
   readonly workLog: WorkLog["Service"];
 }
 
@@ -55,6 +57,46 @@ export interface ServiceToolPins {
   ) => Effect.Effect<boolean, unknown>;
 }
 
+type NoteInverse = Extract<
+  UndoInverse,
+  {
+    _tag:
+      | "RemoveNote"
+      | "ReopenOpenLoop"
+      | "RestoreNote"
+      | "RestoreReplacedNote";
+  }
+>;
+
+const isNoteInverse = (inverse: UndoInverse): inverse is NoteInverse =>
+  inverse._tag === "RemoveNote" ||
+  inverse._tag === "ReopenOpenLoop" ||
+  inverse._tag === "RestoreNote" ||
+  inverse._tag === "RestoreReplacedNote";
+
+const isNoteUnchangedSince = (
+  notes: InverseServices["notes"],
+  inverse: NoteInverse
+): Effect.Effect<boolean, unknown> => {
+  switch (inverse._tag) {
+    case "ReopenOpenLoop": {
+      return notes.isUnchangedSinceClose(closedOpenLoopOf(inverse));
+    }
+    case "RestoreNote": {
+      return notes.isUnchangedSinceEdit(inverse);
+    }
+    case "RemoveNote": {
+      return notes.isUnchangedSinceCapture(inverse);
+    }
+    case "RestoreReplacedNote": {
+      return notes.isUnchangedSinceReplace(inverse);
+    }
+    default: {
+      return inverse satisfies never;
+    }
+  }
+};
+
 export const isInverseStillValid = (
   {
     schedules,
@@ -64,11 +106,15 @@ export const isInverseStillValid = (
     routines,
     followUpHabits,
     goalPlans,
+    plannedJobs,
     workLog,
     isPinnedServiceTool,
   }: InverseServices & ServiceToolPins,
   inverse: UndoInverse
 ): Effect.Effect<boolean, unknown> => {
+  if (isNoteInverse(inverse)) {
+    return isNoteUnchangedSince(notes, inverse);
+  }
   switch (inverse._tag) {
     case "CancelSchedule": {
       return schedules.isUnchangedSinceSet(inverse);
@@ -87,18 +133,6 @@ export const isInverseStillValid = (
     }
     case "RestoreProfileEntry": {
       return profile.isFactUnchanged(inverse);
-    }
-    case "ReopenOpenLoop": {
-      return notes.isUnchangedSinceClose(closedOpenLoopOf(inverse));
-    }
-    case "RestoreNote": {
-      return notes.isUnchangedSinceEdit(inverse);
-    }
-    case "RemoveNote": {
-      return notes.isUnchangedSinceCapture(inverse);
-    }
-    case "RestoreReplacedNote": {
-      return notes.isUnchangedSinceReplace(inverse);
     }
     case "RemoveFollowUpHabit": {
       return followUpHabits.isActive(inverse.habitId);
@@ -122,6 +156,9 @@ export const isInverseStillValid = (
     }
     case "RestoreGoalPlan": {
       return goalPlans.isUnchangedSince(inverse);
+    }
+    case "RestorePlannedJob": {
+      return plannedJobs.isUnchangedSince(inverse);
     }
     case "RestoreWorkLogEntries": {
       return workLog.isUnchangedSince(inverse);

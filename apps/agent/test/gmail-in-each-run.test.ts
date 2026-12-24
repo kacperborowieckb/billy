@@ -36,7 +36,7 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import {
-  fakeLookModel,
+  lookCallsWithoutPlanning,
   resetLookModel,
   toolsOfLastLookCall,
 } from "./fake-look-model.ts";
@@ -278,7 +278,7 @@ describe("the runs that can read mail", { timeout: 60_000 }, () => {
       brings("marek waits for your answer"),
     ]);
 
-    const prompt = JSON.stringify(fakeLookModel.doGenerateCalls.at(-1)?.prompt);
+    const prompt = JSON.stringify(lookCallsWithoutPlanning().at(-1)?.prompt);
     expect(prompt.includes(eventTitle)).toBe(withEvent);
     expect(toolsOfLastLookCall()).toEqual(expect.arrayContaining(mcpTools));
     expect(callsThatRan().slice(withEvent ? 1 : 0)).toEqual([

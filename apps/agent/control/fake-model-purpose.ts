@@ -14,6 +14,7 @@ import {
   isFakeGoalHelpReviewRequest,
   isFakeOutcomeReviewRequest,
 } from "./fake-outcome-review.ts";
+import { isFakePlanningRequest } from "./fake-planned-job.ts";
 import { isFakeQuietLookRequest } from "./fake-quiet-look.ts";
 import { isFakeReminderCheckRequest } from "./fake-reminder-check.ts";
 import { isFakeReviewRequest } from "./fake-reviewer.ts";
@@ -54,6 +55,9 @@ export const purposeOf = ({
   }
   if (isFakeQuietLookRequest(messages)) {
     return "quiet-look";
+  }
+  if (isFakePlanningRequest(messages)) {
+    return "job-planning";
   }
   if (isFakeGoalChoiceRequest(messages)) {
     return "goal-choice";

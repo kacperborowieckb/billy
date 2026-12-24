@@ -17,6 +17,7 @@ import type { NightReviewStore } from "../night-review/night-review-store.ts";
 import type { NoteToolServices } from "../notes/note-tool-services.ts";
 import type { PageReader } from "../page-read/page-reader.ts";
 import type { OwnerProofButtonServices } from "../pairing/pairing-buttons.ts";
+import type { PlannedJobs } from "../planned-job/planned-jobs.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { Profile } from "../profile/profile.ts";
@@ -39,6 +40,7 @@ export interface OwnerMessageToolServices
   readonly nightReview: NightReviewStore["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
+  readonly plannedJobs: PlannedJobs["Service"];
   readonly goalHelps: GoalHelps["Service"];
   readonly wakeReasons: WakeReasons["Service"];
   readonly grants: Grants["Service"];

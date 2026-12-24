@@ -17,6 +17,7 @@ import { daysLaterStatements } from "./days-later.ts";
 import type {
   JobWaitReport,
   NightReport,
+  PlannedJobReport,
   QuietLookReport,
   WatchHourReport,
 } from "./look-contract.ts";
@@ -78,6 +79,31 @@ export class LookPersonalAgent extends PersonalAgent {
           "SELECT p.goal, h.self_started_kind AS kind, h.label FROM goal_helps h JOIN goal_plans p ON p.goal_plan_id = h.goal_plan_id WHERE h.self_started_kind IS NOT NULL ORDER BY h.rowid"
         )
         .toArray(),
+    };
+  }
+
+  async runPlannedJob(): Promise<PlannedJobReport> {
+    const [open] = this.ctx.storage.sql
+      .exec<{ plannedJobId: string; scheduleId: string }>(
+        "SELECT planned_job_id AS plannedJobId, schedule_id AS scheduleId FROM planned_jobs WHERE state = 'open' ORDER BY due_at LIMIT 1"
+      )
+      .toArray();
+    if (open === undefined) {
+      return { planned: null };
+    }
+    this.ctx.storage.sql.exec(
+      `UPDATE schedules SET next_due_at = strftime('${isoTime}', 'now') WHERE schedule_id = ?`,
+      open.scheduleId
+    );
+    await this.fireDueSchedules();
+    await this.hasRun(open.scheduleId);
+    return {
+      planned: this.ctx.storage.sql
+        .exec<NonNullable<PlannedJobReport["planned"]>>(
+          "SELECT p.task, p.state, (SELECT j.status FROM background_jobs j WHERE j.start_event_id = p.start_event_id) AS job FROM planned_jobs p WHERE p.planned_job_id = ?",
+          open.plannedJobId
+        )
+        .one(),
     };
   }
 

@@ -102,6 +102,7 @@ const startPlan = Effect.fnUntraced(function* startPlan(
     routineIds: linkedRoutine === undefined ? [] : [linkedRoutine.routineId],
     profileEntryIds: source.value.profileEntryIds,
     sourceEventId: source.value.eventId,
+    startedBy: "night_review",
     eventId: event.eventId,
   });
   return "started";

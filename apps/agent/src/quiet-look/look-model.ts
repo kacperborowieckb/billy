@@ -12,7 +12,7 @@ import type {
 
 export interface QuietLookRun {
   readonly behavior: BehaviorConfig;
-  readonly event: ScheduleFiredEvent;
+  readonly event: Pick<ScheduleFiredEvent, "eventId">;
   readonly timeZone: DateTime.TimeZone.Named;
   readonly budgetCheck?: SelfStartedBudgetCheck;
 }

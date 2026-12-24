@@ -24,6 +24,7 @@ export const factsOfScheduleAction = {
   NightReview: runFacts.nightReview,
   RunStoredScript: runFacts.storedScript,
   QuietLook: runFacts.quietLook,
+  PlannedJob: runFacts.goalResearch,
 } as const satisfies Record<ScheduleActionTag, RunFacts>;
 
 export const factsOfSchedule = ({

@@ -57,8 +57,8 @@ const publicResultsOf = ({
 const jobWordsOf = ({
   startContext,
   steering,
-}: SteeredJob): readonly JobWordsText[] =>
-  [
+}: SteeredJob): readonly JobWordsText[] => [
+  ...[
     ...Option.match(startContext, {
       onNone: () => [],
       onSome: ({ earlierOwnerMessages = [], goal }) => [
@@ -67,7 +67,18 @@ const jobWordsOf = ({
       ],
     }),
     ...steering,
-  ].map((text) => ({ text, author: "owner" }));
+  ].map((text) => ({ text, author: "owner" as const })),
+  ...Option.toArray(startContext).flatMap(({ plannedTask }) =>
+    plannedTask === undefined
+      ? []
+      : [
+          {
+            text: unmarkUntrustedContent(plannedTask.text),
+            author: "model" as const,
+          },
+        ]
+  ),
+];
 
 type OwnerRecordServices = Pick<
   OwnerMessageToolServices,

@@ -44,6 +44,7 @@ describe("a repeating event of the calendar", () => {
     billyCan: "",
     state: "active",
     version: 1,
+    waitsForFirstBrief: false,
     notesTrustLevel: "owner",
     profileEntryIds: [],
     routineIds: [],

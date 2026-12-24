@@ -6,6 +6,7 @@ const datedColumns = {
   quiet_look_subjects: ["seen_at"],
   goal_plans: ["changed_at"],
   work_log_entries: ["recorded_at"],
+  planned_jobs: ["planned_at", "changed_at"],
   background_jobs: ["started_at", "budget_wait_until"],
   goal_helps: ["created_at", "told_at", "settled_at", "labelled_at"],
   proactive_messages: ["sent_at", "window_ends_at"],

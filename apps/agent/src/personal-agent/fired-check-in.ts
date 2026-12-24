@@ -12,6 +12,7 @@ import type { ProposalOffer, ProposedAction } from "../approval/proposal.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { trustLevelOfContent, unmarkUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
+import { decideCheckIn } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import {
   answerCheckInToolName,
@@ -39,6 +40,8 @@ import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { sendWithApprovals } from "./delivery-send.ts";
 import { fail } from "./delivery.ts";
+import { foldProactiveMessage } from "./fired-fold.ts";
+import { holdProactiveMessage } from "./fired-hold.ts";
 import { completeMergedSchedules, mergeOnce } from "./fired-merge.ts";
 import type { MergedSchedule } from "./fired-merge.ts";
 import { recordProactiveMessageSent } from "./fired-proactive.ts";
@@ -373,7 +376,7 @@ const isNewPeriod = (
       period === checkIn.period
   ) === index;
 
-export const deliverCheckIn = Effect.fnUntraced(function* deliverCheckIn(
+const deliverCheckIn = Effect.fnUntraced(function* deliverCheckIn(
   delivery: CheckInDelivery
 ) {
   const { behavior, event, schedule } = delivery;
@@ -391,4 +394,18 @@ export const deliverCheckIn = Effect.fnUntraced(function* deliverCheckIn(
     return yield* endWithoutSend(event);
   }
   return yield* sendCheckIns(delivery, [first, ...others]);
+});
+
+export const runCheckIn = Effect.fnUntraced(function* runCheckIn(
+  delivery: CheckInDelivery
+) {
+  const { ownerId, behavior, event } = delivery;
+  const decision = yield* decideCheckIn(behavior);
+  if (decision._tag === "FoldIntoBrief") {
+    return yield* foldProactiveMessage({ ownerId, event, ...decision });
+  }
+  if (decision._tag === "Hold") {
+    return yield* holdProactiveMessage({ event, ...decision });
+  }
+  return yield* deliverCheckIn(delivery);
 });

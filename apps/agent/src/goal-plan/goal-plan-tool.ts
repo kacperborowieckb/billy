@@ -160,6 +160,7 @@ const workOf = (
       routineIds,
       profileEntryIds: [],
       sourceEventId: call.ownerApproval?.questionTurn.turnEventId ?? eventId,
+      startedBy: "owner",
       eventId,
     });
     if (alreadyPlanned) {

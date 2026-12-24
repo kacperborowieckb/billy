@@ -37,6 +37,7 @@ import { Notes } from "../notes/notes.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
 import { PairingButtons } from "../pairing/pairing-buttons.ts";
+import { PlannedJobs } from "../planned-job/planned-jobs.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
@@ -189,6 +190,7 @@ export const personalAgentLayer = (
     FollowUpHabits.layer,
     ReminderChecks.layer,
     GoalPlans.layer(ownerId).pipe(Layer.provide(journal)),
+    PlannedJobs.layer.pipe(Layer.provide(schedules)),
     GoalHelps.layer,
     QuietLooks.layer,
     WakeReasons.layer,

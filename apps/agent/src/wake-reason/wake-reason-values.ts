@@ -1,6 +1,7 @@
 export const wakeReasons = [
   "unfinished",
   "job_started",
+  "planned",
   "work_done",
   "help_ready",
   "nothing_useful",
@@ -78,6 +79,7 @@ export const reasonAfterRun = (
   }
   const keepsCurrent =
     current === "job_started" ||
+    (current === "help_ready" && ending === "planned") ||
     endingsWithoutRun.has(ending) ||
     (jobRefusals.has(current) && plainEndings.has(ending));
   return keepsCurrent ? current : ending;

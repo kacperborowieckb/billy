@@ -8,6 +8,7 @@ import {
   fakeGoalHelpReviewMessage,
   fakeOutcomeReviewMessage,
 } from "./fake-outcome-review.ts";
+import { fakePlanningMessage } from "./fake-planned-job.ts";
 import { fakeQuietLookMessage } from "./fake-quiet-look.ts";
 import { fakeReminderCheckMessage } from "./fake-reminder-check.ts";
 
@@ -27,6 +28,7 @@ const silentWorkAnswers: Partial<
   "habit-review": fakeHabitReviewMessage,
   "goal-review": fakeGoalReviewMessage,
   "quiet-look": fakeQuietLookMessage,
+  "job-planning": fakePlanningMessage,
   "goal-choice": fakeGoalChoiceMessage,
   "goal-job": fakeGoalJobMessage,
   "reminder-check": fakeReminderCheckMessage,

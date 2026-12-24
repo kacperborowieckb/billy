@@ -6,6 +6,8 @@ import {
   jobWaitRoute,
   NightReportSchema,
   nightRoute,
+  PlannedJobReportSchema,
+  plannedJobRoute,
   quietLookRoute,
   QuietLookReportSchema,
   WatchHourReportSchema,
@@ -20,6 +22,7 @@ const nightLaterPrefix = "night after days: ";
 const watchHourPrefix = "watch hour with places: ";
 const calendarEventPrefix = "calendar event: ";
 const wakeReasonsStep = "wake reasons";
+const plannedJobStep = "run planned job";
 const endJobWaitStep = "end job wait";
 const endJobWaitWithoutInstanceStep = "end job wait without instance";
 
@@ -28,6 +31,7 @@ export const workerMainWithLooks = "look-steps/worker.ts";
 export const isLookStep = (text: string) =>
   text === lookStep ||
   text === wakeReasonsStep ||
+  text === plannedJobStep ||
   text === endJobWaitStep ||
   text === endJobWaitWithoutInstanceStep ||
   text.startsWith(lookLaterPrefix) ||
@@ -45,6 +49,8 @@ interface LookOfOwner {
 const decodeNight = Schema.decodeUnknownSync(NightReportSchema);
 
 const decodeJobWait = Schema.decodeUnknownSync(JobWaitReportSchema);
+
+const decodePlannedJob = Schema.decodeUnknownSync(PlannedJobReportSchema);
 
 const decodeWatchHour = Schema.decodeUnknownSync(WatchHourReportSchema);
 
@@ -144,6 +150,17 @@ const endJobWait = Effect.fnUntraced(function* endJobWait(
   ];
 });
 
+const runPlannedJob = Effect.fnUntraced(function* runPlannedJob(
+  look: LookOfOwner
+) {
+  const { planned } = decodePlannedJob(yield* post(look, plannedJobRoute, {}));
+  return planned === null
+    ? ["No job is planned"]
+    : [
+        `The time of the Planned Job "${planned.task}" came: ${planned.state}, job: ${planned.job ?? "none"}`,
+      ];
+});
+
 const dayIn = (timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
@@ -167,6 +184,9 @@ export const runLookStep = Effect.fnUntraced(function* runLookStep(
 ) {
   if (text === wakeReasonsStep) {
     return yield* showWakeReasonsOfToday(look);
+  }
+  if (text === plannedJobStep) {
+    return yield* runPlannedJob(look);
   }
   if (text === endJobWaitStep || text === endJobWaitWithoutInstanceStep) {
     return yield* endJobWait(look, text === endJobWaitWithoutInstanceStep);

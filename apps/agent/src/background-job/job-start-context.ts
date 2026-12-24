@@ -11,6 +11,13 @@ const JobWakeDataSchema = Schema.Struct({
 
 export type JobWakeData = typeof JobWakeDataSchema.Type;
 
+const PlannedTaskSchema = Schema.Struct({
+  trustLevel: Schema.Literals(trustLevels),
+  text: Schema.String,
+});
+
+export type PlannedTask = typeof PlannedTaskSchema.Type;
+
 export const JobStartContextSchema = Schema.Struct({
   goal: Schema.String,
   earlierOwnerMessages: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -19,6 +26,7 @@ export const JobStartContextSchema = Schema.Struct({
   fileIds: Schema.Array(Schema.String),
   wakeData: Schema.optionalKey(Schema.Array(JobWakeDataSchema)),
   alertText: Schema.optionalKey(Schema.String),
+  plannedTask: Schema.optionalKey(PlannedTaskSchema),
   goalWork: Schema.optionalKey(GoalWorkSchema),
 });
 

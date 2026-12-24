@@ -17,6 +17,19 @@ export const goalPlanTables: readonly StorageEntry[] = [
     forget: deleteRows("goal_plan_id", "profile_entry_ids"),
     export: exportRows,
   }),
+  tableEntry("personal-agent", "planned_jobs", {
+    scope: perOwnerObject,
+    content: ownerContent("task", "reason", "private_words"),
+    forget: deleteRows(
+      "planned_job_id",
+      "goal_plan_id",
+      "planned_in_event_id",
+      "start_event_id",
+      "finding_ids",
+      "record_ids"
+    ),
+    export: exportRows,
+  }),
   tableEntry("personal-agent", "goal_plan_questions", {
     scope: perOwnerObject,
     content: noOwnerContent(

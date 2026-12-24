@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { jobStatuses } from "../src/background-job/background-job-values.ts";
 import { selfStartedKinds } from "../src/goal-lesson/goal-lesson-values.ts";
 import { outcomeLabels } from "../src/personal-agent/storage-values.ts";
+import { plannedJobStates } from "../src/planned-job/planned-job-values.ts";
 import { quietLookResults } from "../src/quiet-look/quiet-look-values.ts";
 import { triggerStates } from "../src/trigger/trigger-values.ts";
 
@@ -15,6 +16,8 @@ export const nightRoute = "/look-steps/night";
 export const watchHourRoute = "/look-steps/watch-hour";
 
 export const jobWaitRoute = "/look-steps/job-wait";
+
+export const plannedJobRoute = "/look-steps/planned-job";
 
 export const CalendarEventRequestSchema = Schema.Struct({
   ownerId: Schema.String,
@@ -55,6 +58,22 @@ export const WatchHourReportSchema = Schema.Struct({
 });
 
 export type WatchHourReport = typeof WatchHourReportSchema.Type;
+
+export const PlannedJobRequestSchema = Schema.Struct({
+  ownerId: Schema.String,
+});
+
+export const PlannedJobReportSchema = Schema.Struct({
+  planned: Schema.NullOr(
+    Schema.Struct({
+      task: Schema.String,
+      state: Schema.Literals(plannedJobStates),
+      job: Schema.NullOr(Schema.Literals(jobStatuses)),
+    })
+  ),
+});
+
+export type PlannedJobReport = typeof PlannedJobReportSchema.Type;
 
 export const JobWaitRequestSchema = Schema.Struct({
   ownerId: Schema.String,

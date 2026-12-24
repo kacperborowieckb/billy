@@ -2003,6 +2003,28 @@
         "docs/decisions/0132-the-pause-of-own-work-and-the-reasons.md",
         "docs/areas/own-work.md"
       ]
+    },
+    {
+      "id": "planned-job",
+      "purpose": [
+        "Planned Jobs (decision 0137): the one next job of an active Goal Plan, with a task, a due time, a reason, and the Findings that it needs.",
+        "PlannedJobs is the store: one open row for each goal, its one-time Schedule, and the undo with a check that nothing changed since.",
+        "planningBarOf is the one gate of the plan, before the planning and again at the due time.",
+        "planJobInLook and planJobAfterJob are the two planning steps that Billy starts. planningRequestText is their whole input: findingFactsOf turns a Finding from outside text into ids, hosts, dates, and numbers, never its text.",
+        "planned_jobs is the Deferred tool of the main Conversation: list, plan, change, and stop.",
+        "runPlannedJob starts the job at its time with startJob, or moves, misses, or closes it.",
+        "closePlannedJobsOf runs in the transaction of each change of a Goal Plan, and settlePlannedJobsAfterForget in the one of a Forget."
+      ],
+      "roots": [
+        "apps/agent/src/planned-job",
+        "apps/agent/src/personal-agent/fired-planned-job.ts",
+        "apps/agent/control/fake-planned-job.ts"
+      ],
+      "docs": [
+        "docs/decisions/0137-planned-jobs.md",
+        "docs/areas/goals.md",
+        "docs/areas/own-work.md"
+      ]
     }
   ]
 }

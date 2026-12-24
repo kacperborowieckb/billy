@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, isNull } from "drizzle-orm";
 import { DateTime, Effect } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { plannedJobs } from "../planned-job/planned-job-schema.ts";
 import type { GoalHelp } from "../quiet-look/goal-help.ts";
 import { goalHelps, quietLooks } from "../quiet-look/quiet-look-schema.ts";
 import { deleteTriggerRows } from "../trigger/trigger-drafts.ts";
@@ -16,10 +17,15 @@ const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
 export const markWatchSuggested = Effect.fnUntraced(
   function* markWatchSuggested(database: Database, lookEventId: string) {
+    const watchSuggestedAt = yield* nowIso;
     yield* database
       .update(quietLooks)
-      .set({ watchSuggestedAt: yield* nowIso })
+      .set({ watchSuggestedAt })
       .where(eq(quietLooks.eventId, lookEventId));
+    yield* database
+      .update(plannedJobs)
+      .set({ watchSuggestedAt })
+      .where(eq(plannedJobs.startEventId, lookEventId));
   }
 );
 
@@ -28,6 +34,12 @@ export const watchSuggestedSince = (database: Database, since: DateTime.Utc) =>
     .select({ eventId: quietLooks.eventId })
     .from(quietLooks)
     .where(gte(quietLooks.watchSuggestedAt, DateTime.formatIso(since)))
+    .union(
+      database
+        .select({ eventId: plannedJobs.plannedInEventId })
+        .from(plannedJobs)
+        .where(gte(plannedJobs.watchSuggestedAt, DateTime.formatIso(since)))
+    )
     .limit(1)
     .pipe(Effect.map((rows) => rows.length > 0));
 

@@ -32,6 +32,7 @@ import { Notes } from "../notes/notes.ts";
 import { PageReader } from "../page-read/page-reader.ts";
 import { DevicesButtons } from "../pairing/devices-buttons.ts";
 import { PairingButtons } from "../pairing/pairing-buttons.ts";
+import { PlannedJobs } from "../planned-job/planned-jobs.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
@@ -202,6 +203,7 @@ export const agentToolServices = Effect.gen(
       nightReview: yield* NightReviewStore,
       followUpHabits: yield* FollowUpHabits,
       goalPlans: yield* GoalPlans,
+      plannedJobs: yield* PlannedJobs,
       goalHelps: yield* GoalHelps,
       progress: yield* TurnProgress,
       redactor: yield* Redactor,

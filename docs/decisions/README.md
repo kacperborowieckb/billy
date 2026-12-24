@@ -75,3 +75,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0134: A job with private data searches the web through a Part, and code checks its one text](0134-parts-and-the-part-brief.md)
 - [0135: The Work Log and the Wait](0135-the-work-log-and-the-wait.md)
 - [0136: A goal uses the normal job, and a job at its Budget waits for the next day](0136-a-goal-uses-the-normal-job.md)
+- [0137: Planned Jobs: Billy plans the next job of an active goal](0137-planned-jobs.md)
