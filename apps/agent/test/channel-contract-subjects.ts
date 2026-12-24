@@ -1,3 +1,4 @@
+import { openPagePath, pageIdParameter } from "@repo/contracts/billy-page";
 import type { ServerFrame } from "@repo/contracts/device-socket";
 import type {
   ShownApproval,
@@ -73,16 +74,11 @@ export interface OwnerView {
   ) => Promise<readonly string[]>;
   readonly documents: () => Promise<readonly ShownDocument[]>;
   readonly pictureCaptions: () => Promise<readonly string[]>;
-  readonly openPageButtons: () => readonly ShownOpenButton[];
+  readonly pagesToOpen: () => Promise<readonly string[]>;
   readonly ownerProofLinks: () => Promise<readonly ShownOwnerProofLink[]>;
   readonly pressAnswers: () => readonly ShownPressAnswer[];
   readonly reactions: () => Promise<readonly ShownReaction[]>;
   readonly typingSignals: () => number;
-}
-
-interface ShownOpenButton {
-  readonly label: string;
-  readonly url: string;
 }
 
 export interface ChannelUnderContract {
@@ -246,7 +242,14 @@ const appSubject: ChannelSubject = {
               : []
           );
         },
-        openPageButtons: () => [],
+        pagesToOpen: async () => {
+          const items = await transcriptItems();
+          return items.flatMap((item) =>
+            item._tag === "BillyDocument" && item.pageId !== undefined
+              ? [item.pageId]
+              : []
+          );
+        },
         ownerProofLinks: async () => {
           const items = await transcriptItems();
           return items.flatMap((item) =>
@@ -287,6 +290,8 @@ const appSubject: ChannelSubject = {
     };
   },
 };
+
+const openPageAddress = `${env.EDGE_PUBLIC_URL}${openPagePath}?${pageIdParameter}=`;
 
 const telegramConversationId = "590001";
 
@@ -421,10 +426,14 @@ const telegramSubject: ChannelSubject = {
           Promise.resolve(
             fakeTelegram.photos.map(({ caption }) => caption ?? "")
           ),
-        openPageButtons: () =>
-          fakeTelegram.photos.flatMap(({ buttons = [] }) =>
-            buttons.flatMap(({ text, web_app }) =>
-              web_app === undefined ? [] : [{ label: text, url: web_app.url }]
+        pagesToOpen: () =>
+          Promise.resolve(
+            fakeTelegram.photos.flatMap(({ buttons = [] }) =>
+              buttons.flatMap(({ web_app }) =>
+                web_app?.url.startsWith(openPageAddress) === true
+                  ? [web_app.url.slice(openPageAddress.length)]
+                  : []
+              )
             )
           ),
         ownerProofLinks: () =>

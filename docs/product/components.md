@@ -57,6 +57,7 @@ A Reminder, a Note, or a confirmation inside one of Billy's bubbles.
 
 - Variants: `reminder-row` is a list row with an open circle (`control-line` edge), the title in `ink`, and the time in `ink-muted` with tabular figures. `confirmation` has a `forest-soft` ground with `forest-ink` text, a `forest` icon, and a `plain` Button such as Undo. `suggestion` (first launch) has a `bubble-billy` fill, a title, and a line in `ink-muted`, and the whole card is one control.
 - Tokens: `radius-md` for `confirmation`, `radius-lg` for `suggestion`, `space-3` padding, `text-body-strong` for the confirmation line.
+- `page` opens a Billy Page from the chat: a `bubble-billy` bubble with the picture of the page (cut at the bottom, `radius-md`), its name, and an Open button below. A tap on the bubble also opens the page. With no picture, it shows the name and the button.
 - Accessibility: a card is one element for VoiceOver with its action as a custom action (Undo). On the web, the card holds a real `<button>` for each action.
 
 ## Composer

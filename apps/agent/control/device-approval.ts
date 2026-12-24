@@ -30,6 +30,9 @@ const buttonsText = (buttons: readonly ShownUndoButton[] | undefined) =>
     ? ""
     : ` [buttons: ${buttons.map(({ label }) => label).join(", ")}]`;
 
+const pageText = (pageId: string | undefined) =>
+  pageId === undefined ? "" : `, opens page ${pageId}`;
+
 export const itemLine = (item: TranscriptItem) => {
   const head = `  ${item.cursor} ${item._tag} (${item.channel})`;
   switch (item._tag) {
@@ -40,7 +43,7 @@ export const itemLine = (item: TranscriptItem) => {
       return `${head}: button "${item.label}" to ${item.edgePath}`;
     }
     case "BillyDocument": {
-      return `${head}: file ${item.filename}${item.caption === undefined ? "" : `, "${item.caption}"`}`;
+      return `${head}: file ${item.filename}${item.caption === undefined ? "" : `, "${item.caption}"`}${pageText(item.pageId)}`;
     }
     case "BillyApprovals": {
       return `${head}: ${approvalsText(item.approvals)}`;
@@ -54,7 +57,7 @@ export const itemLine = (item: TranscriptItem) => {
     default: {
       const text =
         item._tag === "BillyText"
-          ? `"${item.text}"${buttonsText(item.undoButtons)}`
+          ? `"${item.text}"${buttonsText(item.undoButtons)}${pageText(item.pageId)}`
           : `"${item.text}"`;
       return item.repliedTo === undefined
         ? `${head}: ${text}`

@@ -6,6 +6,7 @@
     ".": "./src/render-page.ts",
     "./drawing": "./src/page-drawing.ts",
     "./live-page": "./src/live-page.ts",
+    "./app-page": "./src/app-page.ts",
     "./telegram-page": "./src/telegram-page.ts",
     "./bench": "./bench/open-bench.ts",
     "./bench/hostile-page": "./bench/hostile-page.ts",

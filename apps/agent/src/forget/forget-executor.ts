@@ -4,7 +4,7 @@ import { Context, DateTime, Effect, Layer } from "effect";
 
 import { forgetJobs } from "../background-job/forget-jobs.ts";
 import { settleBillyPagesAfterForget } from "../billy-page/billy-page-forget.ts";
-import { raiseRevisionWhenItemsDeleted } from "../display-transcript/display-transcript.ts";
+import { raiseTranscriptRevision } from "../display-transcript/transcript-revision.ts";
 import {
   transcriptChanged,
   transcriptSinks,
@@ -294,7 +294,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
         jobRows,
         extraInboxRowIds: extraInbox,
       });
-      yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);
+      yield* raiseTranscriptRevision(database, request.forgetId);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();
       yield* settleBillyPagesAfterForget();

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { BillyPageIdSchema } from "./billy-page.ts";
 import { OwnerProofEdgePathSchema } from "./owner-proof.ts";
 
 export const transcriptPageSize = 30;
@@ -130,6 +131,7 @@ export const BillyTextItemSchema = Schema.TaggedStruct("BillyText", {
   text: Schema.String,
   repliedTo: Schema.optionalKey(RepliedToSchema),
   undoButtons: Schema.optionalKey(ShownUndoButtonsSchema),
+  pageId: Schema.optionalKey(BillyPageIdSchema),
 });
 
 export const BillyTextEditedItemSchema = Schema.TaggedStruct(
@@ -147,6 +149,7 @@ export const BillyDocumentItemSchema = Schema.TaggedStruct("BillyDocument", {
   channelMessageId: Schema.String,
   filename: Schema.String,
   caption: Schema.optionalKey(Schema.String),
+  pageId: Schema.optionalKey(BillyPageIdSchema),
 });
 
 export const BillyReactionItemSchema = Schema.TaggedStruct("BillyReaction", {
