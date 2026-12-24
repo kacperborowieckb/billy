@@ -88,6 +88,7 @@ export const dayNamesOf = (
     DateTime.format(local, { locale: "en-US", month })
   );
   return [
+    isoDayOf(instant, timeZone),
     weekday,
     weekday.slice(0, 3),
     ...new Set(

@@ -142,7 +142,7 @@ Billy says a change once, in its own sentence. Code adds a told sentence only in
 
 | Item | Told sentence | When code adds it |
 | --- | --- | --- |
-| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and, for a Schedule, not its time either |
+| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and no sentence with the day and the time of a Reminder. For a Scheduled Task or a follow-up, the time of day is enough |
 | `not_done` | "I could not move the reminder "Pay Ana"." | Always, also when the model says that the change is done |
 | `unconfirmed` | "I am not sure that I moved the reminder "Pay Ana"." | Always |
 | `undone` | None | Never. The reply of Billy says it |

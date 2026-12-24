@@ -112,10 +112,11 @@ const comparable = (text: string) => in24Hours(text.replaceAll(/\s+/gu, " "));
 const holdsAnyOf = (words: string, names: readonly string[]) =>
   names.some((name) => textFoundInWords(comparable(name), words));
 
+const sentenceEndPattern =
+  /\n|(?<=[.!?])(?<!\b[apAP]\.[mM]\.)\s+|(?<=\b[apAP]\.[mM]\.)\s+(?=\p{Lu})/u;
+
 const sentencesOf = (text: string) =>
-  in24Hours(text)
-    .split(/\n|(?<=[.!?])\s+/u)
-    .map(comparable);
+  text.split(sentenceEndPattern).map(comparable);
 
 const namesMoment = (text: string, { days, clocks }: SpokenMoment) =>
   sentencesOf(text).some(
