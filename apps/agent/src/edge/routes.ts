@@ -186,6 +186,13 @@ export const edgeRoutes = [
   },
   {
     method: "GET",
+    path: "/operator/running-version",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Answers with the Git commit that the running Worker was deployed from (commit), from the var DEPLOYED_COMMIT that the deploy command sets. A deploy without the var answers with a null commit. It reads no data of an Owner.",
+  },
+  {
+    method: "GET",
     path: "/operator/deliveries",
     access: "Operator token as Authorization: Bearer",
     purpose:

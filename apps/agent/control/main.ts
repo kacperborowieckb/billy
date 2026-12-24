@@ -52,6 +52,7 @@ import {
 } from "./operator.ts";
 import { queryMisses } from "./query-misses-command.ts";
 import { request } from "./request-command.ts";
+import { runningVersion } from "./running-version-command.ts";
 import { checkTraceSelection } from "./trace-selection.ts";
 import {
   readNewestTraces,
@@ -391,6 +392,7 @@ const control = Command.make("control").pipe(
     goalsReport,
     goalsReportSeed,
     wakeReasons,
+    runningVersion,
     costLimit,
     trace,
     request,

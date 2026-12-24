@@ -327,6 +327,12 @@ export const PairingCodeResponseSchema = Schema.Struct({
 
 export type PairingCodeResponse = typeof PairingCodeResponseSchema.Type;
 
+export const RunningVersionSchema = Schema.Struct({
+  commit: Schema.NullOr(Schema.String),
+});
+
+export type RunningVersion = typeof RunningVersionSchema.Type;
+
 export const ListDevicesRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
 });

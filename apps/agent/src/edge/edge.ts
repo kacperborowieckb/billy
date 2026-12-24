@@ -41,6 +41,7 @@ import {
   handleReadTrace,
   handleRefreshMcpConnection,
 } from "./operator-routes.ts";
+import { handleReadRunningVersion } from "./operator-running-version-route.ts";
 import { handleReadWakeReasons } from "./operator-wake-reasons-route.ts";
 import { handleOwnerProofToken } from "./owner-proof-token-route.ts";
 import { handlePhonePairing } from "./phone-pairing.ts";
@@ -81,6 +82,7 @@ const handlers: Record<
   "GET /operator/owners": handleListOwners,
   "GET /operator/goals-report": handleReadGoalsReport,
   "GET /operator/wake-reasons": handleReadWakeReasons,
+  "GET /operator/running-version": handleReadRunningVersion,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
   "GET /operator/cost-limits": handleReadCostLimits,
