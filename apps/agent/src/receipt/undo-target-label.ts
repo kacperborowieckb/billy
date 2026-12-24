@@ -104,25 +104,31 @@ const inOnlyOne = (
   ...second.filter((value) => !first.includes(value)),
 ];
 
-const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
-  { notes, goalPlans }: UndoLabelServices,
-  { earlier, after }: Extract<UndoInverse, { _tag: "RestorePreference" }>
-) {
+type PreferenceInverse = Extract<UndoInverse, { _tag: "RestorePreference" }>;
+
+export const changedMutesOf = ({ earlier, after }: PreferenceInverse) => {
   const before = mutesOf(earlier?.value);
   const changed = mutesOf(after.value);
-  const loops = yield* notes.byIds(
-    inOnlyOne(before.openLoopIds, changed.openLoopIds)
-  );
-  const goalPlanIds = inOnlyOne(before.goalPlanIds, changed.goalPlanIds);
+  return {
+    openLoopIds: inOnlyOne(before.openLoopIds, changed.openLoopIds),
+    goalPlanIds: inOnlyOne(before.goalPlanIds, changed.goalPlanIds),
+    kinds: inOnlyOne(before.kinds, changed.kinds),
+  };
+};
+
+const muteLabelOf = Effect.fnUntraced(function* muteLabelOf(
+  { notes, goalPlans }: UndoLabelServices,
+  inverse: PreferenceInverse
+) {
+  const { openLoopIds, goalPlanIds, kinds } = changedMutesOf(inverse);
+  const loops = yield* notes.byIds(openLoopIds);
   const goals = (yield* goalPlans.list).filter(({ goalPlanId }) =>
     goalPlanIds.includes(goalPlanId)
   );
   const named = [
     ...goals.map(({ goal }) => `messages about the goal ${targetTitle(goal)}`),
     ...loops.map(({ text }) => targetTitle(text)),
-    ...inOnlyOne(before.kinds, changed.kinds).map(
-      (kind) => `all Open Loops of kind ${targetTitle(kind)}`
-    ),
+    ...kinds.map((kind) => `all Open Loops of kind ${targetTitle(kind)}`),
   ];
   return named.length === 0 ? undefined : named.join(", ");
 });

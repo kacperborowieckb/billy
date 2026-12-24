@@ -335,7 +335,6 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
   fakeUntappedTools.add("change_routine");
 });
 

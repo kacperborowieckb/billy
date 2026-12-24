@@ -222,6 +222,7 @@ describe("The gate", () => {
       | "tool"
       | "input"
       | "readOutsideText"
+      | "readOwnOutsideText"
       | "sourceConnections"
       | "ownAccountsRead"
       | "mayHoldPrivateText"
@@ -275,6 +276,44 @@ describe("The gate", () => {
 });
 
 const approvalModes = ["AskOwner", "Propose", "Unavailable"] as const;
+
+describe("a call that waits for a tap unless it is in the Owner words", () => {
+  const ownWordsAlone = {
+    tool: classedTool("Lasting", "UnlessInOwnerWords"),
+    input: {},
+    readOutsideText: false,
+    readOwnOutsideText: false,
+    sourceConnections: [],
+    ownAccountsRead: [],
+    isFoundUrl: () => false,
+    approvalMode: "AskOwner",
+    ownerWords: "undo that",
+  } as const satisfies GatedCall;
+
+  it("runs with no tap in the Owner words, also after carried text from outside", () => {
+    for (const readOutsideText of [false, true]) {
+      expect(gateDecisionOf({ ...ownWordsAlone, readOutsideText })).toEqual({
+        _tag: "RunInOwnerWords",
+      });
+    }
+  });
+
+  it.each<[string, Partial<GatedCall>]>([
+    ["text from outside in the Turn", { readOwnOutsideText: true }],
+    ["no Owner words", { ownerWords: undefined }],
+    ["a run that proposes", { approvalMode: "Propose" }],
+    ["a run that cannot ask", { approvalMode: "Unavailable" }],
+  ])("waits for the tap with %s", (_name, difference) => {
+    expect(gateDecisionOf({ ...ownWordsAlone, ...difference })).toEqual({
+      _tag: "AskOwner",
+    });
+  });
+
+  it("waits for the tap when the run does not say if it read text from outside", () => {
+    const { readOwnOutsideText: _, ...unsaid } = ownWordsAlone;
+    expect(gateDecisionOf(unsaid)).toEqual({ _tag: "AskOwner" });
+  });
+});
 
 type WriteKind =
   | "local_with_inverse"
@@ -703,6 +742,7 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
   undo_receipt_item: [
     { input: { itemId: "u1" }, reversal: "cannot be undone" },
   ],
+  stop_background_job: [{ input: {}, reversal: "cannot be undone" }],
   triggers: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
   stored_scripts: [{ input: { op: "set_up" }, reversal: "cannot be undone" }],
   work_log: [
@@ -731,7 +771,7 @@ const readTools = [
   "list_open_loops",
   "list_schedules",
   "list_grants",
-  "list_memory_changes",
+  "list_changes",
   "start_background_job",
   "list_background_jobs",
   "show_current_screen",

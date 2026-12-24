@@ -20,7 +20,6 @@ import {
   fakeReminderCheckModel,
   fakeTelegram,
   fakeTelegramMessageIdAt,
-  fakeUntappedTools,
   holdMemoryReview,
   holdModel,
   instructionsAndContextOf,
@@ -203,7 +202,6 @@ describe("the buttons and the words", slow, () => {
   it("puts the state back with an undo in words", async () => {
     const userId = 1_109_006;
     const ownerId = await ownerWithGoal(userId);
-    fakeUntappedTools.add("undo_receipt_item");
     await says(userId, "pause your own work", [
       {
         callTool: settingsToolName,

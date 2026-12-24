@@ -1,9 +1,20 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
+import { isTappedCallId } from "../approval/proposal.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { journalEntries } from "../personal-agent/storage-schema.ts";
-import { receiptUndos } from "./receipt-undo-schema.ts";
+import { turnProgress } from "../personal-agent/turn-progress-schema.ts";
+import { changesWithoutUndo, receiptUndos } from "./receipt-undo-schema.ts";
 import { UndoInverseJsonSchema } from "./undo-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
@@ -49,12 +60,70 @@ export interface UndoRecordRequest {
 export interface ListedCall {
   readonly callId: string;
   readonly ownerLine: string;
+  readonly change: string;
 }
 
 const encodeInverse = Schema.encodeSync(UndoInverseJsonSchema);
 const decodeInverse = Schema.decodeUnknownSync(UndoInverseJsonSchema);
 
 type Database = AgentStorage["Service"]["database"];
+
+const timeOfCall = Effect.fnUntraced(function* timeOfCall(
+  database: Database,
+  eventId: string,
+  callId: string
+) {
+  const [step] = yield* database
+    .select({ recordedAt: turnProgress.recordedAt })
+    .from(turnProgress)
+    .where(
+      and(
+        eq(turnProgress.eventId, eventId),
+        sql`instr(${turnProgress.message}, ${JSON.stringify(callId)}) > 0`
+      )
+    )
+    .orderBy(desc(turnProgress.sequence))
+    .limit(1);
+  return step?.recordedAt ?? DateTime.formatIso(yield* DateTime.now);
+});
+
+const isSameCall = (
+  table: typeof receiptUndos | typeof changesWithoutUndo,
+  eventId: string,
+  callId: string
+) =>
+  isTappedCallId(callId)
+    ? eq(table.toolCallId, callId)
+    : and(eq(table.eventId, eventId), eq(table.toolCallId, callId));
+
+const listCall = Effect.fnUntraced(function* listCall(
+  database: Database,
+  eventId: string,
+  { callId, ownerLine, change }: ListedCall
+) {
+  const withUndo = yield* database
+    .update(receiptUndos)
+    .set({ listed: true, ownerLine })
+    .where(isSameCall(receiptUndos, eventId, callId))
+    .returning({ sequence: receiptUndos.sequence });
+  if (withUndo.length > 0) {
+    return;
+  }
+  const listedBefore = yield* database
+    .update(changesWithoutUndo)
+    .set({ change })
+    .where(isSameCall(changesWithoutUndo, eventId, callId))
+    .returning({ sequence: changesWithoutUndo.sequence });
+  if (listedBefore.length > 0) {
+    return;
+  }
+  yield* database.insert(changesWithoutUndo).values({
+    eventId,
+    toolCallId: callId,
+    change,
+    recordedAt: yield* timeOfCall(database, eventId, callId),
+  });
+});
 
 export const listReceiptCalls = Effect.fnUntraced(function* listReceiptCalls(
   database: Database,
@@ -65,20 +134,18 @@ export const listReceiptCalls = Effect.fnUntraced(function* listReceiptCalls(
     .update(receiptUndos)
     .set({ listed: false, ownerLine: null })
     .where(eq(receiptUndos.eventId, eventId));
-  yield* Effect.forEach(
-    calls,
-    ({ callId, ownerLine }) =>
-      database
-        .update(receiptUndos)
-        .set({ listed: true, ownerLine })
-        .where(
-          and(
-            eq(receiptUndos.eventId, eventId),
-            eq(receiptUndos.toolCallId, callId)
-          )
-        ),
-    { discard: true }
+  yield* database.delete(changesWithoutUndo).where(
+    and(
+      eq(changesWithoutUndo.eventId, eventId),
+      notInArray(
+        changesWithoutUndo.toolCallId,
+        calls.map(({ callId }) => callId)
+      )
+    )
   );
+  yield* Effect.forEach(calls, (call) => listCall(database, eventId, call), {
+    discard: true,
+  });
 });
 
 const toItem = ({
@@ -135,7 +202,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .offset(offset)
       .pipe(Effect.map((rows) => rows.map(toRecorded)));
 
-  const undoableOfReplyTo = Effect.fnUntraced(function* undoableOfReplyTo(
+  const changesOfReplyTo = Effect.fnUntraced(function* changesOfReplyTo(
     channelMessageId: string
   ) {
     const sent = yield* database
@@ -155,7 +222,7 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .from(receiptUndos)
       .where(
         and(
-          stillUndoable,
+          eq(receiptUndos.listed, true),
           inArray(
             receiptUndos.eventId,
             sent.map(({ eventId }) => eventId)
@@ -229,23 +296,15 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .where(eq(receiptUndos.sequence, sequence));
   });
 
-  const list = (eventId: string, { callId, ownerLine }: ListedCall) =>
-    database
-      .update(receiptUndos)
-      .set({ listed: true, ownerLine })
-      .where(
-        and(
-          eq(receiptUndos.eventId, eventId),
-          eq(receiptUndos.toolCallId, callId)
-        )
-      );
+  const list = (eventId: string, call: ListedCall) =>
+    listCall(database, eventId, call);
 
   return {
     list,
     record,
     undoablePage,
     everyUndone,
-    undoableOfReplyTo,
+    changesOfReplyTo,
     openItemsOfCalls,
     find,
     ofCall,

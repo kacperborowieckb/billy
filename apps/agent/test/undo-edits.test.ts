@@ -10,12 +10,7 @@ import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts"
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
-import {
-  fakeUntappedTools,
-  fakeModel,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, resetFakes, scriptModel } from "./fakes.ts";
 import type { ScriptedToolCall } from "./fakes.ts";
 import {
   ownerInWarsaw,
@@ -137,7 +132,6 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("the undo of a Schedule edit", { timeout: 60_000 }, () => {

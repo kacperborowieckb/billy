@@ -83,3 +83,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0142: The values of a Billy Page come only from its sources](0142-the-values-of-a-billy-page-come-only-from-its-sources.md)
 - [0143: A Billy Page opens as a single live page on the web](0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md)
 - [0144: A Billy Page reads a connected service with a frozen read that moves with the day](0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md)
+- [0145: An undo in the Owner's own words needs no tap](0145-an-undo-in-the-owners-own-words-needs-no-tap.md)

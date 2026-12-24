@@ -15,7 +15,6 @@ import {
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
-  fakeUntappedTools,
   fakeBurstWait,
   fakeModel,
   fakeTelegram,
@@ -150,7 +149,6 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("undo of a Note edit", { timeout: 60_000 }, () => {

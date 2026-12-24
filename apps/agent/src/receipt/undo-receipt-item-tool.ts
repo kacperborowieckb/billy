@@ -4,12 +4,12 @@ import { targetArguments } from "../approval/deciding-values.ts";
 import { reverseServiceChange } from "../mcp/mcp-service-undo.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { listMemoryChangesToolName } from "../night-review/list-memory-changes-tool-name.ts";
 import type { Notes } from "../notes/notes.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { TurnProgress } from "../personal-agent/turn-progress.ts";
 import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { Profile, ProfileLimits } from "../profile/profile.ts";
+import { listChangesToolName } from "../receipt/list-changes-tool-name.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { Redactor } from "../tracing/redactor.ts";
@@ -32,7 +32,7 @@ import type { UndoLabelServices } from "./undo-target-label.ts";
 
 export const undoReceiptItemToolName = "undo_receipt_item";
 
-export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context, or an undoItemId of ${listMemoryChangesToolName}. Never guess an id.`;
+export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context, or an undoItemId of ${listChangesToolName}. Never guess an id.`;
 
 export const alreadyUndoneMessage =
   "This Receipt item was already undone, so nothing was put back. Tell the Owner that it is already undone.";
@@ -47,7 +47,7 @@ const UndoInput = Schema.Struct({
   itemId: Schema.String.pipe(
     Schema.check(Schema.isPattern(/\S/u)),
     Schema.annotate({
-      description: `The id of the change to undo, from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${listMemoryChangesToolName} gave.`,
+      description: `The id of the change to undo, from the list of changes that can be undone in the Turn context, or the undoItemId of a change that ${listChangesToolName} gave.`,
     })
   ),
 });
@@ -320,7 +320,7 @@ export const undoReceiptItemTool = (
       decidingValues: ({ itemId }) =>
         Effect.succeed(targetArguments("itemId", [itemId], [])),
       callClass: "Lasting",
-      ownerTap: "BeforeEveryRun",
+      ownerTap: "UnlessInOwnerWords",
       change: changing("undo of a change"),
       namesOnlyDeniedCalls: true,
       changeResultOf: () => "changed_nothing",

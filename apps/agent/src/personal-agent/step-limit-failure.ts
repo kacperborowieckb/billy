@@ -4,11 +4,8 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import type { OwnerId } from "../owner-id.ts";
-import {
-  savedOutsideAndNotDone,
-  receiptOf,
-  undoableCallsOf,
-} from "../receipt/receipt.ts";
+import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
+import { savedOutsideAndNotDone, receiptOf } from "../receipt/receipt.ts";
 import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
 import { endRunOfTurn } from "../work-log/work-log-run.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
@@ -53,7 +50,7 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
       maxItems: behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(kind.tools, eventId, earlier),
     }),
-    undoableCallsOf(kind.tools, earlier)
+    listedCallsOfSteps(kind.tools, earlier)
   );
   yield* keepStoredInputs(kind.tools, eventId, earlier);
   yield* session.commit({

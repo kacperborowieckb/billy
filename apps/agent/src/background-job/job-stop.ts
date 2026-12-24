@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -8,9 +9,16 @@ import {
   showWithdrawnCards,
   withdrawOpenCardsOf,
 } from "./job-cards-withdraw.ts";
+import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
 export type JobStop = "Stopped" | "NotRunning";
+
+export type StopJobForOwner = (
+  behavior: BehaviorConfig,
+  jobId: string,
+  eventId: string
+) => Effect.Effect<JobStop, unknown>;
 
 const stopInStore = (jobId: string, eventId: string) =>
   Effect.gen(function* stopInStoreEffect() {
@@ -46,6 +54,19 @@ const wakeToEnd = (runnerId: string) =>
     )
   );
 
+const afterStop = <Services>(
+  jobId: string,
+  step: Effect.Effect<unknown, unknown, Services>
+) =>
+  step.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("A step after the stop of a job failed", {
+        jobId,
+        cause,
+      })
+    )
+  );
+
 export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   jobId: string,
   eventId: string
@@ -55,12 +76,24 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
     return "NotRunning" satisfies JobStop;
   }
   const { runnerId, withdrawn } = stopped.value;
-  yield* showWithdrawnCards(withdrawn);
+  yield* afterStop(jobId, showWithdrawnCards(withdrawn));
   if (runnerId !== undefined) {
     yield* wakeToEnd(runnerId);
   }
   yield* (yield* Schedules).rearmWithoutFailing;
   return "Stopped" satisfies JobStop;
+});
+
+export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(
+  behavior: BehaviorConfig,
+  jobId: string,
+  eventId: string
+) {
+  const stop = yield* stopBackgroundJob(jobId, eventId);
+  if (stop === "Stopped") {
+    yield* afterStop(jobId, giveFreePlaces(behavior));
+  }
+  return stop;
 });
 
 export const stopEveryBackgroundJob = Effect.fnUntraced(

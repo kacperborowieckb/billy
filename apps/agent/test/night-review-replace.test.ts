@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { listMemoryChangesToolName } from "../src/night-review/list-memory-changes-tool-name.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { maxSearchLimit } from "../src/notes/search-notes-tool.ts";
+import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import {
   fakeMemoryReviewModel,
@@ -103,12 +103,12 @@ const toolOutputOf = (toolName: string) => {
 };
 
 const listedChanges = async (userId: number) => {
-  await says(userId, "what did you change in your memory?", [
-    { callTool: listMemoryChangesToolName, input: {} },
+  await says(userId, "what did you change?", [
+    { callTool: listChangesToolName, input: {} },
     { say: "This." },
   ]);
   return (
-    toolOutputOf(listMemoryChangesToolName) as unknown as {
+    toolOutputOf(listChangesToolName) as unknown as {
       readonly changes: readonly { readonly undoItemId: string }[];
     }
   ).changes;
@@ -203,9 +203,8 @@ describe("a replace of the Night Review", { timeout: 60_000 }, () => {
         callTool: undoReceiptItemToolName,
         input: { itemId: change?.undoItemId },
       },
-      { say: "Tap to undo." },
+      { say: "It is back." },
     ]);
-    await approves(userId, ownerId);
     expect(await recalledTexts(ownerId, "door code")).toEqual([
       oldCode,
       newCode,

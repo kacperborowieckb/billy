@@ -23,6 +23,7 @@ import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
 import { workLogToolName } from "../work-log/work-log-values.ts";
+import { serviceChangeText, spokenName } from "./service-change-text.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 type PreferenceInverse = Extract<UndoInverse, { _tag: "RestorePreference" }>;
@@ -77,8 +78,6 @@ const coachingKeyWords = {
   coaching_level: "the Coaching Level",
   muted_coaching_signals: "the muted coaching kinds",
 } as const;
-
-const spokenName = (name: string) => name.replaceAll(/[._-]/gu, " ");
 
 const countedText = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -365,7 +364,7 @@ export const reversedChangeWordsOf = (
       const changedBy = spokenName(inverse.changedBy);
       return {
         tool: callMcpToolToolName,
-        change: `A change was made in ${spokenName(inverse.catalogId)} with ${changedBy}`,
+        change: serviceChangeText(inverse.catalogId, inverse.changedBy),
         undo: `${spokenName(inverse.catalogId)}: ${spokenName(inverse.tool)}, to reverse ${changedBy}`,
       };
     }

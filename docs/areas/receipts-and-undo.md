@@ -2,7 +2,7 @@
 
 The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
-The design of the [Night Review](schedules-and-proactivity.md#night-review) is [decision 0114](../decisions/0114-night-review.md). The rules of its parts are in the docs that the table of that section names. The undo of a change of the Night Review ([Changes of the Night Review](#changes-of-the-night-review)) and the line about its closes ([The line in the Brief](#the-line-in-the-brief)) are built.
+The design of the [Night Review](schedules-and-proactivity.md#night-review) is [decision 0114](../decisions/0114-night-review.md). The rules of its parts are in the docs that the table of that section names. The undo of a change of the Night Review ([The list of changes](#the-list-of-changes)) and the line about its closes ([The line in the Brief](#the-line-in-the-brief)) are built.
 
 ## Terms
 
@@ -243,19 +243,21 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - Code reads the listed inverses that are not undone from the newest, 50 at a time, and checks the state of each with the same test as the undo, until the list is full or the inverses end. So an item with a changed state does not take a place. The list does not check the limits of the [Refusals](#refusals), so an item that a limit refuses can be in the list.
 - When the Owner message is a reply to a message of Billy, code finds the Turn that sent that message from the `ReplySent` entries of the Journal, with no limit on the age of the message.
   - The items of that Turn that can still be undone come first in the list, and a line says that an undo of "that" means these items.
-  - When that Turn held items that can no longer be undone, a line tells the model not to undo another item and to say that it cannot be undone.
+  - When that Turn held only items that were already undone or that can no longer be undone, a line tells the model not to undo another item and to say that it cannot be undone.
 - The section tells the model to ask which change the Owner means when more than one line fits.
 
-### Changes of the Night Review
+### The list of changes
 
-The Owner gets a line only about a closed Open Loop, in the next [Brief](#the-line-in-the-brief). For each change, the Owner can ask for the list and undo one, also days later.
+The Owner can ask what Billy changed, for example "what did you change?", and undo a change of the list, also days later.
 
-- **The list.** The `Read` tool `list_memory_changes` (`night-review/list-memory-changes-tool.ts`) lists the changes, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
-- **Each entry** has the local date and time, what changed, the label of the item ([Targets](#targets)), the reason, the Note ids, the undo item id, and the undo state: `can_be_undone`, `undone`, or `changed_since`. Code checks the state with the same test as the undo. An undone change stays in the list.
+- **The tool.** The `Read` tool `list_changes` (`receipt/list-changes-tool.ts`) lists the changes that Billy made in the chat, in jobs, and at night, the newest first, 10 at a time, with the total count and the offset of the next page. It is in the tool set of the main Conversation only. A Side Session does not get it, and a Proposal cannot hold it.
+- **Each entry** has the local date and time, where the change was made (`madeIn`: `chat_or_job` or `night`), what changed, and the undo state: `can_be_undone`, `undone`, `changed_since`, or `cannot_be_undone`. Code checks the state with the same test as the undo. An undone change stays in the list.
+- **A change with an inverse** also has the label of the item ([Targets](#targets)) and the undo item id. The label comes from the inverse. It is the current text of the item, so it is inside the Untrusted Content marker when the item is `untrusted`. The text of a Reminder or a Scheduled Task and the earlier name of a changed Routine always have the marker, because no record says where that text came from. A change in a service names only the service and the tool. A marked text in the list is outside text of the Turn for the [tap rule](#when-an-undo-in-words-waits-for-the-owner).
+- **A change with no inverse**, for example a sent mail, has the words of its Receipt line, in the Untrusted Content marker when they hold text of a service, and the time of the step that made it. Code keeps them in the table `changes_without_undo` when it lists the changes of a Turn, in the same transaction. A call that a tap ran is in the list one time, also when the Turn of the card and the Turn of the answer both hold it.
+- **A change of the night** also has the reason and the Note ids. A Goal Plan that the night started is in the list too, and its undo ends the plan. A replace gives `replacedBy`, the text of the replacing Note at the time of the replace. A new kind of night change needs only its words in `night-review/night-change-words.ts`.
 - **Follow-up Habits.** The result also has `followUpHabits`: each active [habit](schedules-and-proactivity.md#follow-up-habits), the share of useful follow-ups and the number of clear labels of its time and of all other times, and the undo item id. Code counts the numbers at the call. A habit that the run removed itself stays in the list of changes as `changed_since`.
-- **General.** The list reads `night_review_changes` with the stored inverse of each change. A new kind of change needs only its words in `night-review/memory-change-words.ts`. The label comes from the inverse. A replace also gives `replacedBy`, the text of the replacing Note at the time of the replace. The label of a close is the current text of the Note, so it is inside the Untrusted Content marker when the Note became `untrusted`.
-- **The undo** is `undo_receipt_item` with the id from the list, with its usual one tap and its usual [refusals](#refusals).
-- The short list of the Turn Context Block leaves these changes out, so "undo that" still means the last change in the chat.
+- **The undo** is `undo_receipt_item` with the id from the list, with its usual [tap rule](#when-an-undo-in-words-waits-for-the-owner) and its usual [refusals](#refusals).
+- The short list of the Turn Context Block leaves the changes of the night out, so "undo that" still means the last change in the chat.
 - **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step) and [Follow-up Habits](schedules-and-proactivity.md#follow-up-habits).
 - After a Forget, the list holds no id and no text of the forgotten item ([storage-and-forget.md](storage-and-forget.md)).
 
@@ -314,13 +316,17 @@ A refusal of the undo tool itself gives no Receipt line. A denial of the gate gi
 - The undo of the time zone also moves back each Schedule that the change moved, when it is still active, with the same repeat rule, in the new zone. It gets its earlier due time when it did not change since the move and that time did not pass, and else its next occurrence in the earlier zone. A held due time stays. The Brief that the first time zone created stays.
 - The undo of Quiet Hours also moves the Brief back, but only when the change moved it (`briefMoved`). Only a Brief that is still at the changed end moves, to the earlier end (the default end when no value was stored). A Brief that the Owner moved since then stays.
 
-### An undo in words waits for the Owner
+### When an undo in words waits for the Owner
 
-An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `BeforeEveryRun`, so an undo in words waits for a tap in every Turn and gets no review ([0102](../decisions/0102-gate-decides-by-value-source.md), [0105](../decisions/0105-auto-review-has-two-jobs.md)). The Undo button of a Receipt line is the tap, so a press runs the undo at once.
+An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `UnlessInOwnerWords` ([Approvals and trust](approvals-and-trust.md#owner-tap), [0145](../decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md)).
 
-- An undo in words makes a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
+- **It runs at once** when the Turn has words that the Owner wrote and no outside text of its own. Outside text of earlier Turns does not count.
+- **It waits for a tap** when the Turn has outside text of its own: a forwarded message, a quoted message, `untrusted` File text, or a tool result that is `untrusted`, for example a mail. It also waits when the Turn has no words of the Owner.
+- An undo that waits is a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
+- An undo gets no review. After the [refusal limit](#the-refusal-limit) of Auto-review, the gate denies it as each other change of the run.
 - A denial of the gate gives no run and the line "Not done: 1 undo of a change".
 - An undo does not add to the count of unasked changes.
+- The Undo button of a Receipt line is the tap, so a press runs the undo at once.
 
 ### The words of the reversed change
 
@@ -345,6 +351,7 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 
 - The undo of an unlink fails, and changes nothing, when the undo of its capture removed the other Note first.
 - The undo of a new Note is refused after a later write to the Note, also when an undo of that write put the Note back, because the `lastCheckedAt` time differs.
+- The list of changes does not hold a change that code could not confirm. It also does not hold a change with no inverse, or a Goal Plan of the night, from before [0145](../decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md).
 - An undo in words does not edit the message of the line. A later tap on its button says "This is already undone" and edits the message then.
 - A tap waits for a Turn that runs, so its notice can come too late for Telegram to show it. The edit of the message still shows the result.
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
@@ -370,5 +377,5 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A change whose values are not from the Owner words gets a "Done" line, so the Owner sees what outside text could have changed ([#667](https://github.com/kacperborowieckb/billy/issues/667), [0075](../decisions/archive/0075-write-classes.md)).
 - A failed try that the model fixed in the same run gets no line, so the Owner does not read "Not done" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
 - Code, not the model, runs the inverse, and only while the state is as the change left it. So an undo puts back exactly one change and never overwrites a later one ([0071](../decisions/archive/0071-receipts.md)).
-- An undo changes the Owner's data and cannot be undone, so it waits for a tap like each `Lasting` change, and forwarded text cannot undo the recent changes ([0102](../decisions/0102-gate-decides-by-value-source.md)).
-- The Owner reads in the Approval a description of the reversed change that code writes with no outside text ([0081](../decisions/archive/0081-live-test-fixes-507.md)). The tap decides an undo, so it has no review of its own ([#670](https://github.com/kacperborowieckb/billy/issues/670)).
+- The Owner's own words are the consent for an undo, so it needs no tap. With outside text in the Turn, that text could have asked for the undo, so a tap decides ([0145](../decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md)).
+- The Owner reads in the Approval a description of the reversed change that code writes with no outside text ([0081](../decisions/archive/0081-live-test-fixes-507.md)). The tap or the words of the Owner decide an undo, so it has no review of its own ([#670](https://github.com/kacperborowieckb/billy/issues/670)).

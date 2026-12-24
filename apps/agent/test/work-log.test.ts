@@ -36,19 +36,9 @@ import {
   setsDueTask,
   waitFor,
 } from "./job-start-flow.ts";
-import {
-  agentOf,
-  pressApprove,
-  say,
-  toolOutputOf,
-} from "./mcp-approval-flow.ts";
+import { agentOf, say, toolOutputOf } from "./mcp-approval-flow.ts";
 import { addOwner } from "./telegram-requests.ts";
-import {
-  capture,
-  pendingCardOf,
-  ringAlarm,
-  startWatch,
-} from "./trigger-flow.ts";
+import { capture, ringAlarm, startWatch } from "./trigger-flow.ts";
 import {
   entriesOf,
   firesAgain,
@@ -504,7 +494,6 @@ describe("The Owner in the chat", slow, () => {
       { say: "It is back." },
     ]);
     await say(userId, "undo the delete", sentTexts().length);
-    await pressApprove(userId, await pendingCardOf(ownerId));
     await waitFor(async () => expect(await entriesOf(ownerId)).toHaveLength(2));
     const restored = await entriesOf(ownerId);
     expect(restored.map(({ text }) => text)).toEqual([

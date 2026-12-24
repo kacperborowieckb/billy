@@ -1,6 +1,7 @@
 import { Option } from "effect";
 
-import type { FollowUpCall, GateDecision } from "../approval/tool-gate.ts";
+import type { FollowUpCall } from "../approval/follow-up-focus.ts";
+import type { GateDecision } from "../approval/tool-gate.ts";
 
 export interface InputFollowUp<Input> {
   readonly isInput: (value: unknown) => value is Input;

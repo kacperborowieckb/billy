@@ -20,7 +20,8 @@ import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
 import { deliverTurnOutcome } from "../personal-agent/turn-delivery.ts";
 import { sendFailureOf } from "../personal-agent/turn-failure.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
-import { everyChange, receiptOf, undoableCallsOf } from "../receipt/receipt.ts";
+import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
+import { everyChange, receiptOf } from "../receipt/receipt.ts";
 import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import {
@@ -265,7 +266,7 @@ const runChanges = Effect.fnUntraced(function* runChanges(
       maxItems: run.behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(tools, eventId, steps),
     }),
-    undoableCallsOf(tools, steps)
+    listedCallsOfSteps(tools, steps)
   );
   const failure = failureOfIntents(ran.map(({ result }) => result));
   yield* endWith(run, {

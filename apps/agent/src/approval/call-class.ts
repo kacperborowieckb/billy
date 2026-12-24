@@ -15,7 +15,7 @@ export const higherCallClass = (
   ofInput: CallClass
 ): CallClass => (rankOf(ofInput) > rankOf(declared) ? ofInput : declared);
 
-export type OwnerTap = "BeforeEveryRun" | "InTheRun";
+export type OwnerTap = "BeforeEveryRun" | "InTheRun" | "UnlessInOwnerWords";
 
 export interface CallClassified {
   readonly callClass: CallClass;

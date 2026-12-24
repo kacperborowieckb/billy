@@ -5,10 +5,10 @@ import { z } from "zod";
 import type { CallClass, OwnerTap } from "../../src/approval/call-class.ts";
 import type { DecidingArguments } from "../../src/approval/deciding-values.ts";
 import { noDecidingValues } from "../../src/approval/deciding-values.ts";
+import type { FollowUpCall } from "../../src/approval/follow-up-focus.ts";
 import { gateDecisionOf } from "../../src/approval/tool-gate.ts";
 import type {
   ApprovalMode,
-  FollowUpCall,
   GateDecision,
   GrantTextVerdict,
   PrivateAdditionVerdict,
@@ -114,6 +114,7 @@ const trustOf = ({ trust = "owner", ...turn }: TurnShape): TurnTrust => {
   const words = "ownerWords" in turn ? turn.ownerWords : ownerWords;
   return {
     current: () => trust,
+    readOwnOutsideText: () => trust === "untrusted",
     change: () => Option.none(),
     sourceConnections: () => [],
     ownAccountsRead: () => turn.ownAccountsRead ?? [],

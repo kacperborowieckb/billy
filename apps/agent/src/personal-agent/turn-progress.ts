@@ -119,6 +119,13 @@ export const forgetSettledIn =
         )
       );
 
+const toolCallIdsOf = ({ content }: ModelMessage) =>
+  typeof content === "string"
+    ? []
+    : content.flatMap((part) =>
+        "toolCallId" in part ? [part.toolCallId] : []
+      );
+
 const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const { database } = yield* AgentStorage;
 
@@ -149,15 +156,43 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       .where(eq(turnModelSteps.eventId, eventId))
       .pipe(Effect.map(([row]) => row?.steps ?? 0));
 
-  const insertMessages = (eventId: string, messages: readonly ModelMessage[]) =>
+  const timesOfCalls = Effect.fnUntraced(function* timesOfCalls(
+    eventId: string
+  ) {
+    const rows = yield* database
+      .select({
+        message: turnProgress.message,
+        recordedAt: turnProgress.recordedAt,
+      })
+      .from(turnProgress)
+      .where(eq(turnProgress.eventId, eventId))
+      .orderBy(asc(turnProgress.sequence));
+    const times = new Map<string, string>();
+    for (const { message, recordedAt } of rows) {
+      const stored = yield* decodeStoredMessage(message).pipe(Effect.orDie);
+      for (const callId of toolCallIdsOf(stored)) {
+        times.set(callId, recordedAt);
+      }
+    }
+    return times;
+  });
+
+  const insertMessages = (
+    eventId: string,
+    messages: readonly ModelMessage[],
+    timesOfEarlierCalls: ReadonlyMap<string, string> = new Map()
+  ) =>
     Effect.gen(function* insertMessagesEffect() {
-      const recordedAt = DateTime.formatIso(yield* DateTime.now);
+      const now = DateTime.formatIso(yield* DateTime.now);
       for (const message of messages) {
         const checked = yield* checkMessage(message).pipe(Effect.orDie);
         yield* database.insert(turnProgress).values({
           eventId,
           message: encodeMessage(checked),
-          recordedAt,
+          recordedAt:
+            toolCallIdsOf(message)
+              .map((callId) => timesOfEarlierCalls.get(callId))
+              .find((time) => time !== undefined) ?? now,
         });
       }
     });
@@ -171,10 +206,13 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
   const replaceSteps = (eventId: string, messages: readonly ModelMessage[]) =>
     database
       .transaction(() =>
-        database
-          .delete(turnProgress)
-          .where(eq(turnProgress.eventId, eventId))
-          .pipe(Effect.andThen(insertMessages(eventId, messages)))
+        Effect.gen(function* replaceStepsEffect() {
+          const times = yield* timesOfCalls(eventId);
+          yield* database
+            .delete(turnProgress)
+            .where(eq(turnProgress.eventId, eventId));
+          yield* insertMessages(eventId, messages, times);
+        })
       )
       .pipe(Effect.andThen(completedFor(eventId)));
 
@@ -227,7 +265,7 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
           )
         );
 
-  const keepReceipt = Effect.fnUntraced(function* keepReceipt(
+  const writeReceipt = Effect.fnUntraced(function* writeReceipt(
     eventId: string,
     receipt: Option.Option<Receipt>,
     undoableCalls: readonly ListedCall[]
@@ -248,6 +286,9 @@ const makeTurnProgress = Effect.gen(function* makeTurnProgressEffect() {
       .values({ eventId, ...row })
       .onConflictDoUpdate({ target: turnReceipts.eventId, set: row });
   });
+
+  const keepReceipt = (...request: Parameters<typeof writeReceipt>) =>
+    database.transaction(() => writeReceipt(...request));
 
   const receiptFor = Effect.fnUntraced(function* receiptFor(eventId: string) {
     const [row] = yield* database

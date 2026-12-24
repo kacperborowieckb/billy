@@ -23,13 +23,7 @@ import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.t
 import { Routines } from "../src/routine/routines.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
-import {
-  fakeModel,
-  fakeTelegram,
-  fakeUntappedTools,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   conversationRow,
   everyStoreText,
@@ -696,7 +690,6 @@ describe("the undo tool", () => {
 
   it("brings a Replaced Note back, and a Turn runs while an earlier edit of the Replaced Note is in the undo list", async () => {
     const userId = 954_030;
-    fakeUntappedTools.add(undoReceiptItemToolName);
     const ownerId = await ownerInWarsaw(userId);
     const older = await keep(ownerId, oldText);
     const newer = await keep(ownerId, newText);
@@ -731,7 +724,11 @@ describe("the undo tool", () => {
           inverse: { _tag: "RestoreReplacedNote", ...replacement },
         });
         yield* listReceiptCalls(database, "night", [
-          { callId: "replace-1", ownerLine: "Note replaced" },
+          {
+            callId: "replace-1",
+            ownerLine: "Note replaced",
+            change: "Note replaced",
+          },
         ]);
       })
     );

@@ -1,12 +1,13 @@
 import { Option } from "effect";
 import type { Effect } from "effect";
 
-import { textFoundInWords } from "../routine/owner-words.ts";
 import type { DenyCode } from "../tracing/friction-values.ts";
 import { browseRefusals } from "./browse-request.ts";
 import type { BrowseRequest } from "./browse-request.ts";
 import type { CallClass, CallClassified } from "./call-class.ts";
 import type { DecidingArguments } from "./deciding-values.ts";
+import { focusOutcomeOf } from "./follow-up-focus.ts";
+import type { FocusOutcome, FollowUpCall } from "./follow-up-focus.ts";
 import {
   reachesOnlyOwnAccountsAfterAnotherSource,
   sendsOutsideTextElsewhere,
@@ -41,22 +42,13 @@ export interface RunOfOwnerValues {
   readonly readOutsideText: boolean;
 }
 
-export interface FollowUpCall {
-  readonly focus: string | undefined;
-  readonly openLoopCount: number;
-}
-
-export type FocusOutcome =
-  | { readonly _tag: "NoFocus" }
-  | { readonly _tag: "FocusKept" }
-  | { readonly _tag: "FocusDropped"; readonly reason: string };
-
 export type ApprovalMode = "AskOwner" | "Propose" | "Unavailable";
 
 export interface GatedCall {
   readonly tool: GatedTool;
   readonly input: unknown;
   readonly readOutsideText: boolean;
+  readonly readOwnOutsideText?: boolean;
   readonly sourceConnections: readonly string[];
   readonly ownAccountsRead: readonly string[];
   readonly mayHoldPrivateText?: boolean;
@@ -154,26 +146,6 @@ export const runFollowUp = (focus: FocusOutcome): SettledGateDecision => ({
   focus,
 });
 
-export const focusNotStoredBecause = (reason: string): FocusOutcome => ({
-  _tag: "FocusDropped",
-  reason,
-});
-
-export const focusOutsideOwnerWordsReason =
-  "The Focus was not stored, because the words that the Owner typed in the message of this run do not hold it. The follow-up is set with its fixed text alone. Do not set it again, and do not tell the Owner that it holds the Focus.";
-
-const followUpDecision = (
-  { focus }: FollowUpCall,
-  ownerWords: string | undefined
-): GateDecision => {
-  if (focus === undefined) {
-    return runFollowUp({ _tag: "NoFocus" });
-  }
-  return ownerWords !== undefined && textFoundInWords(focus, ownerWords)
-    ? runFollowUp({ _tag: "FocusKept" })
-    : runFollowUp(focusNotStoredBecause(focusOutsideOwnerWordsReason));
-};
-
 const askOwner = { _tag: "AskOwner" } as const;
 
 const blocked: SettledGateDecision = {
@@ -244,7 +216,7 @@ const changeDecision = (call: GatedCall): GateDecision => {
   const { tool, input, ownerWords, readOutsideText } = call;
   const followUp = tool.followUpOf(input);
   if (Option.isSome(followUp)) {
-    return followUpDecision(followUp.value, ownerWords);
+    return runFollowUp(focusOutcomeOf(followUp.value, ownerWords));
   }
   if (tool.ownerValuesNeededOf(input, { readOutsideText }) !== undefined) {
     return ownerWordsNeededDecision(call);
@@ -262,12 +234,34 @@ const changeDecision = (call: GatedCall): GateDecision => {
     : lastingChangeDecision(call);
 };
 
+const isInOwnerWordsAlone = ({
+  approvalMode,
+  ownerWords,
+  readOwnOutsideText,
+}: GatedCall) =>
+  approvalMode === "AskOwner" &&
+  ownerWords !== undefined &&
+  readOwnOutsideText === false;
+
 const writeCallDecision = (call: GatedCall): GateDecision => {
   const tap = call.tool.ownerTapOf(call.input);
-  if (tap === "InTheRun") {
-    return run;
+  switch (tap) {
+    case "InTheRun": {
+      return run;
+    }
+    case "BeforeEveryRun": {
+      return askOwner;
+    }
+    case "UnlessInOwnerWords": {
+      return isInOwnerWordsAlone(call) ? runInOwnerWords : askOwner;
+    }
+    case undefined: {
+      return changeDecision(call);
+    }
+    default: {
+      return tap satisfies never;
+    }
   }
-  return tap === "BeforeEveryRun" ? askOwner : changeDecision(call);
 };
 
 const decisionOfClass: Readonly<

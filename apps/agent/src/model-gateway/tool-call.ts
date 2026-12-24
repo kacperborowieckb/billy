@@ -1,4 +1,4 @@
-import type { FocusOutcome } from "../approval/tool-gate.ts";
+import type { FocusOutcome } from "../approval/follow-up-focus.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type {
   ServerAnswer,

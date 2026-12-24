@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
 import { Journal } from "../src/journal/journal.ts";
-import { listMemoryChangesToolName } from "../src/night-review/list-memory-changes-tool-name.ts";
 import type { MemoryReviewRequest } from "../src/night-review/memory-review-request.ts";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { storeDueScheduleEvents } from "../src/personal-agent/due-schedule-events.ts";
 import { changedSincePressNotice } from "../src/personal-agent/undo-press.ts";
+import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeModel,
@@ -403,7 +403,7 @@ describe("the stored data of a close", { timeout: 60_000 }, () => {
     await execute(ownerId, ["UPDATE notes SET trust_level = 'untrusted'"]);
 
     await says(userId, "what did you change?", [
-      { callTool: listMemoryChangesToolName, input: {} },
+      { callTool: listChangesToolName, input: {} },
       { say: "This." },
     ]);
 

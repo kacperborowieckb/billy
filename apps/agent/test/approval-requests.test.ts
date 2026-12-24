@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { askForGrantToolName } from "../src/approval/ask-for-grant-tool-name.ts";
 import { PendingApprovals } from "../src/approval/pending-approvals.ts";
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
+import { stopBackgroundJobToolName } from "../src/background-job/stop-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { approvalNotSentStatus } from "../src/channels/telegram/telegram-text.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
@@ -367,6 +368,7 @@ describe("Approval for a forwarded message", () => {
         ...undoableToolNames,
         captureNoteToolName,
         undoReceiptItemToolName,
+        stopBackgroundJobToolName,
         workLogToolName,
       ])
     ).toEqual(new Set([...changeTools, "keep_note"]));

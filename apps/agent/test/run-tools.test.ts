@@ -69,7 +69,7 @@ const toolFactoryPattern =
 const codeThatUsesOneToolItself: ReadonlySet<string> = new Set([
   "../src/deferred-tools/deferred-tools.ts",
   "../src/personal-agent/help-event-card.ts",
-  "../src/personal-agent/memory-changes-tool-of.ts",
+  "../src/personal-agent/list-changes-tool-of.ts",
   "../src/personal-agent/run-script-tool-of.ts",
 ]);
 

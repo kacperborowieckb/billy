@@ -8,6 +8,8 @@ Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): the G
 
 Partly superseded: [0127](0127-private-additions-need-no-tap.md): Auto-review has a third job, which checks that the Owner asked for a private addition.
 
+Partly superseded: [0145](0145-an-undo-in-the-owners-own-words-needs-no-tap.md): an undo in words has the Owner tap `UnlessInOwnerWords`, not `BeforeEveryRun`. It still gets no review.
+
 Date: 2026-12-08
 
 Issue [#695](https://github.com/kacperborowieckb/billy/issues/695), spec [#670](https://github.com/kacperborowieckb/billy/issues/670). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md#auto-review). Terms follow [CONTEXT.md](../../CONTEXT.md).

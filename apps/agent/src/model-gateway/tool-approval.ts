@@ -128,6 +128,7 @@ const runGateOf = (
         tool,
         input,
         readOutsideText: hasReadOutsideText(turnGate),
+        readOwnOutsideText: turnGate.trust.readOwnOutsideText(),
         sourceConnections: turnGate.trust.sourceConnections(),
         ownAccountsRead: turnGate.trust.ownAccountsRead(),
         mayHoldPrivateText: turnGate.trust.mayHoldPrivateText(),
@@ -182,6 +183,7 @@ const runsAChange = (tool: AgentTool, input: unknown, decision: GateDecision) =>
   decision._tag !== "AskOwner" &&
   decision._tag !== "AskReviewer" &&
   decision._tag !== "RunFollowUp" &&
+  decision._tag !== "RunInOwnerWords" &&
   decision._tag !== "RunPrivateAddition" &&
   decision._tag !== "CheckOwnerAsked" &&
   changesWithoutTap(tool, input);

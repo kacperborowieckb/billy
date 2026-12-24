@@ -8,8 +8,7 @@ import {
 } from "../background-job/current-screen.ts";
 import { keepBackgroundJobGoing } from "../background-job/job-limits.ts";
 import type { KeepGoing } from "../background-job/job-limits.ts";
-import { giveFreePlaces } from "../background-job/job-place-wait.ts";
-import { stopBackgroundJob } from "../background-job/job-stop.ts";
+import { stopJobForOwner } from "../background-job/job-stop.ts";
 import { jobWithoutScreenText } from "../background-job/job-without-screen.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
@@ -42,11 +41,10 @@ export const pressStopJob = Effect.fnUntraced(function* pressStopJob(
   eventId: string,
   jobId: string
 ) {
-  const stop = yield* stopBackgroundJob(jobId, eventId);
+  const stop = yield* stopJobForOwner(behavior, jobId, eventId);
   if (stop === "NotRunning") {
     return endedJobPressNotice;
   }
-  yield* giveFreePlaces(behavior);
   yield* (yield* Conversation).append({
     eventId,
     recordedAs: `${eventId}:stop`,

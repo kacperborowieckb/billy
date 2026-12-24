@@ -241,6 +241,12 @@ const applicationTables: readonly StorageEntry[] = [
     forget: deleteRows("inverse", "owner_line", "event_id"),
     export: exportNone("Instructions that undo one change"),
   }),
+  personalAgentTable("changes_without_undo", {
+    scope: perOwnerObject,
+    content: ownerContent("change"),
+    forget: deleteRows("change", "event_id"),
+    export: exportNone("The words of one change that has no undo"),
+  }),
   personalAgentTable("undo_messages", {
     scope: perOwnerObject,
     content: ownerContent("text", "offers"),

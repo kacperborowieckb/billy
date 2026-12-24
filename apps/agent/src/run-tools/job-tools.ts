@@ -22,6 +22,8 @@ import { showCurrentScreenToolName } from "../background-job/show-current-screen
 import { showCurrentScreenTool } from "../background-job/show-current-screen-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
+import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
+import { stopBackgroundJobTool } from "../background-job/stop-background-job-tool.ts";
 import {
   waitUntilTool,
   waitUntilToolName,
@@ -87,6 +89,22 @@ export const jobControlTools: readonly ToolDeclaration[] = [
         ...services,
         ownerTimeZone: ownerTimeZoneOf(services),
         eventId,
+      }),
+  },
+  {
+    name: stopBackgroundJobToolName,
+    facts: {
+      reads: ["Background Jobs"],
+      changes: ["Background Jobs"],
+      needsOwner: "in the chat",
+    },
+    make: ({ services, eventId }) =>
+      stopBackgroundJobTool({
+        ...services,
+        ownerTimeZone: ownerTimeZoneOf(services),
+        eventId,
+        stopJob: (jobId, stoppedBy) =>
+          services.stopJob(services.behavior, jobId, stoppedBy),
       }),
   },
   {

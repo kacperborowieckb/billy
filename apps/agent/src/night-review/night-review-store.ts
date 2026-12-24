@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 import type { Schema } from "effect";
@@ -9,7 +9,7 @@ import {
   nightReviewUndoCallId,
   toRecorded,
 } from "../receipt/change-undos.ts";
-import type { PageRequest, RecordedUndo } from "../receipt/change-undos.ts";
+import type { RecordedUndo } from "../receipt/change-undos.ts";
 import { receiptUndos } from "../receipt/receipt-undo-schema.ts";
 import type { UndoInverse } from "../receipt/undo-inverse.ts";
 import {
@@ -167,24 +167,6 @@ const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
     });
   });
 
-  const changesPage = Effect.fnUntraced(function* changesPage({
-    limit,
-    offset,
-  }: PageRequest) {
-    const rows = yield* database
-      .select()
-      .from(nightReviewChanges)
-      .innerJoin(receiptUndos, changeWithUndo)
-      .orderBy(desc(receiptUndos.sequence))
-      .limit(limit)
-      .offset(offset);
-    const [counted] = yield* database
-      .select({ total: count() })
-      .from(nightReviewChanges)
-      .innerJoin(receiptUndos, changeWithUndo);
-    return { changes: rows.map(toStoredChange), total: counted?.total ?? 0 };
-  });
-
   const changesOfKind = (kind: NightReviewChangeKind, undoState: SQL) =>
     database
       .select()
@@ -200,7 +182,6 @@ const makeNightReviewStore = Effect.gen(function* makeNightReviewStoreEffect() {
     changesOfKind(kind, isNull(receiptUndos.undoneAt));
 
   return {
-    changesPage,
     undoneChanges,
     standingChanges,
     stateOf,

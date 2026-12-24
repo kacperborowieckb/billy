@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0145](0145-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of memory changes is now `list_changes`, one list of the changes of the chat, of jobs, and of the night.
+
 Date: 2026-12-13
 
 Issue [#953](https://github.com/kacperborowieckb/billy/issues/953), spec [#952](https://github.com/kacperborowieckb/billy/issues/952), which covers [#948](https://github.com/kacperborowieckb/billy/issues/948) (memory cleanup) and [#949](https://github.com/kacperborowieckb/billy/issues/949) (learning from Outcomes), umbrella [#565](https://github.com/kacperborowieckb/billy/issues/565). The repository owner discussed the design on 2026-12-13. Terms follow [CONTEXT.md](../../CONTEXT.md).

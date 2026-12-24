@@ -11,7 +11,6 @@ import {
   fakeMcpServer,
   fakeTelegram,
   fakeTelegramMessageIdAt,
-  fakeUntappedTools,
   resetFakes,
   scriptModel,
   scriptReviewer,
@@ -134,7 +133,6 @@ const callsTo = (...tools: string[]) =>
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
   fakeMcpServer.useTools(reviewedNotionTools);
   fakeMcpServer.answerWith(answerAsNotion);
 });

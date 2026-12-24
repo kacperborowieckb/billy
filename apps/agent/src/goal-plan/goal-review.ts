@@ -6,7 +6,9 @@ import type {
   NightReviewRun,
   ReviewRange,
 } from "../night-review/review-step.ts";
+import { ChangeUndos, nightReviewUndoCallId } from "../receipt/change-undos.ts";
 import { Redactor } from "../tracing/redactor.ts";
+import { stoppedContentOf } from "./goal-plan.ts";
 import { GoalPlans } from "./goal-plans.ts";
 import {
   decodeGoalReviewAnswer,
@@ -73,8 +75,13 @@ const startPlan = Effect.fnUntraced(function* startPlan(
   { event }: NightReviewRun,
   goals: GoalsInReview,
   { source: sourceId, goal: quoted, routine, ...notes }: ProposedPlan
-): Effect.fn.Return<ProposedPlanResult, unknown, GoalPlans | Redactor> {
+): Effect.fn.Return<
+  ProposedPlanResult,
+  unknown,
+  GoalPlans | Redactor | ChangeUndos
+> {
   const plans = yield* GoalPlans;
+  const undos = yield* ChangeUndos;
   const redactor = yield* Redactor;
   const goal = quoted.trim();
   const source = sourceOf(goals, sourceId);
@@ -95,7 +102,7 @@ const startPlan = Effect.fnUntraced(function* startPlan(
   }
   const linkedRoutine =
     routine === undefined ? routine : goals.routines.get(routine);
-  yield* plans.start({
+  const { plan, alreadyPlanned } = yield* plans.start({
     goal,
     notes,
     notesTrustLevel: "owner",
@@ -104,6 +111,19 @@ const startPlan = Effect.fnUntraced(function* startPlan(
     sourceEventId: source.value.eventId,
     startedBy: "night_review",
     eventId: event.eventId,
+  });
+  if (alreadyPlanned) {
+    return "already_planned";
+  }
+  yield* undos.record({
+    eventId: plan.goalPlanId,
+    toolCallId: nightReviewUndoCallId,
+    inverse: {
+      _tag: "RestoreGoalPlan",
+      goalPlanId: plan.goalPlanId,
+      version: plan.version,
+      earlier: stoppedContentOf(plan),
+    },
   });
   return "started";
 });

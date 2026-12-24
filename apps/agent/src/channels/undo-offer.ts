@@ -2,6 +2,7 @@ import type { ShownUndoButton } from "@repo/contracts/transcript";
 import { Option } from "effect";
 
 import type { OwnWorkMode } from "../own-work/own-work-state.ts";
+import { withoutDonePrefix } from "../receipt/done-prefix.ts";
 import { restOfLine, settledSendLineOf } from "../receipt/queued-send-line.ts";
 import type { SettledSendState } from "../receipt/queued-send-line.ts";
 
@@ -24,8 +25,6 @@ export interface ShownUndoOffer extends UndoOffer {
   readonly sendSettledAs?: SettledSendState;
   readonly undoAfterSend?: true;
 }
-
-const donePrefix = "Done: ";
 
 const buttonTargetLength = 40;
 
@@ -328,10 +327,8 @@ const revokesGrant = ({ receiptItemId }: UndoOffer) =>
 const stopsJob = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(jobIdOfOfferId(receiptItemId));
 
-const targetOf = (line: string) =>
-  line.startsWith(donePrefix) ? line.slice(donePrefix.length) : line;
-
-export const undoneLineOf = (line: string) => `Undone: ${targetOf(line)}`;
+export const undoneLineOf = (line: string) =>
+  `Undone: ${withoutDonePrefix(line)}`;
 
 export const revokedLineOf = (line: string) => `Revoked: ${line}`;
 
@@ -419,7 +416,7 @@ const labelOf = (offer: UndoOffer, offers: readonly UndoOffer[]) => {
   const alike = offers.filter((other) => verbOf(other) === verb);
   return alike.length === 1
     ? verb
-    : `${verb}: ${shortened(offer.buttonTarget ?? targetOf(offer.lines[0] ?? ""))}`;
+    : `${verb}: ${shortened(offer.buttonTarget ?? withoutDonePrefix(offer.lines[0] ?? ""))}`;
 };
 
 export const undoButtonsOf = (

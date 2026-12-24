@@ -2,17 +2,17 @@ import { Effect } from "effect";
 
 import { mcpEntryOf } from "../mcp/mcp-catalog.ts";
 import { pinnedMcpCopyOf } from "../mcp/mcp-tool-services.ts";
-import { listMemoryChangesTool } from "../night-review/list-memory-changes-tool.ts";
+import { listChangesTool } from "../receipt/list-changes-tool.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 import { scheduleToolServicesOf } from "./schedule-tool-services-of.ts";
 
-export const memoryChangesToolOf = (
+export const listChangesToolOf = (
   eventId: string,
   services: OwnerMessageToolServices
 ) => {
   const mcp = mcpToolServicesOf(services);
-  return listMemoryChangesTool({
+  return listChangesTool({
     ...services,
     mcp,
     eventId,

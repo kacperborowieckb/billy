@@ -26,7 +26,7 @@ import type {
 } from "../model-gateway/agent-tool.ts";
 import { runTappedCall } from "../model-gateway/call-runner.ts";
 import { genericFailureReasonForOwner } from "../model-gateway/tool-failed.ts";
-import { undoableCallsOfApproved } from "../receipt/receipt.ts";
+import { listedCallsOfApproved } from "../receipt/listed-calls.ts";
 import { factsOfApprovedCall } from "../run-tools/facts-of-run.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
 import type { ToolRun } from "../run-tools/tool-declaration.ts";
@@ -161,7 +161,7 @@ const listForUndo = Effect.fnUntraced(function* listForUndo(
     input: frozenInput,
   };
   yield* Effect.forEach(
-    undoableCallsOfApproved(tools, call, output),
+    listedCallsOfApproved(tools, call, output),
     (listed) => undos.list(turnEventId, listed),
     { discard: true }
   ).pipe(

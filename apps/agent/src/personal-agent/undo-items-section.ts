@@ -85,10 +85,10 @@ export const undoItemsSection = Effect.fnUntraced(function* undoItemsSection(
   });
   const repliedItems = (yield* Effect.all(
     repliedToChannelMessageIds.map((channelMessageId) =>
-      undos.undoableOfReplyTo(channelMessageId).pipe(Effect.orDie)
+      undos.changesOfReplyTo(channelMessageId).pipe(Effect.orDie)
     )
   )).flat();
-  const named = yield* validOf(repliedItems);
+  const named = yield* validOf(repliedItems.filter(({ undone }) => !undone));
   const items = [
     ...named,
     ...(yield* newestValid()).filter(

@@ -2,7 +2,10 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
+import { messageBackgroundJobToolName } from "../src/background-job/message-background-job-tool-name.ts";
 import { showCurrentScreenToolName } from "../src/background-job/show-current-screen-tool-name.ts";
+import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { withDeferredTools } from "../src/deferred-tools/deferred-tools.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
@@ -45,7 +48,14 @@ import {
 
 const alwaysLoadedTokenLimit = 10_000;
 
-const systemTextCharacterLimit = 34_620;
+const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
+  startBackgroundJobToolName,
+  listBackgroundJobsToolName,
+  messageBackgroundJobToolName,
+  showCurrentScreenToolName,
+]);
+
+const systemTextCharacterLimit = 34_950;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -513,7 +523,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     }
   );
 
-  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no Background Job tools and no Work Log", async () => {
+  it("keeps the load and defers the same tools in the Turn after the tap on a card, which has no tool that needs a message of the Owner and no Work Log", async () => {
     const ownerId = await ownerInWarsaw(98_230);
     await ownerSays(98_230, {
       text: "keep the word car",
@@ -549,9 +559,7 @@ describe("A Turn that loads a Deferred tool", { timeout: 30_000 }, () => {
     expect(lastCall().tools).toStrictEqual(
       beforeTap.tools?.filter(
         ({ name }) =>
-          !name.includes("background_job") &&
-          name !== showCurrentScreenToolName &&
-          name !== workLogToolName
+          !toolsThatNeedAMessage.has(name) && name !== workLogToolName
       )
     );
     expect(toolResultsOf(lastCall(), loadToolsToolName)).toStrictEqual([

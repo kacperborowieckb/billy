@@ -13,6 +13,8 @@ import { selfStartedBudgetToday } from "../src/personal-agent/self-started-budge
 import type { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { profileLimitsOf } from "../src/profile/profile-limits.ts";
 import { Profile } from "../src/profile/profile.ts";
+import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
@@ -72,6 +74,9 @@ const startCall = (goal: string, extra: Record<string, unknown> = {}) => ({
   callTool: goalPlanToolName,
   input: { op: "start", goal, ...notes, ...extra },
 });
+
+const lastPromptText = () =>
+  JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
 
 const inAgent = async <A>(
   ownerId: string,
@@ -665,6 +670,30 @@ describe("a goal in the Profile from before", { timeout: 60_000 }, () => {
     await onlyPlanOf(ownerId);
     await brief(ownerId);
     expect(lastSent().text).toBe("Good morning.");
+  });
+
+  it("is in the list of changes with its night, and its undo ends the plan", async () => {
+    const userId = 961_019;
+    const { ownerId } = await plannedMarathon(userId);
+
+    await says(userId, "What did you change?", [
+      { callTool: listChangesToolName, input: {} },
+      { say: "I planned your marathon." },
+    ]);
+
+    expect(lastPromptText()).toContain('"change":"A Goal Plan was started"');
+    expect(lastPromptText()).toContain('"madeIn":"night"');
+    expect(lastPromptText()).toContain('"undo":"can_be_undone"');
+    const [itemId = ""] =
+      /(?<="undoItemId":")u\d+/u.exec(lastPromptText()) ?? [];
+    await says(userId, "Undo that plan", [
+      { callTool: undoReceiptItemToolName, input: { itemId } },
+      { say: "The plan is gone." },
+    ]);
+    expect(await onlyPlanOf(ownerId)).toMatchObject({
+      state: "ended",
+      endReason: "stopped",
+    });
   });
 
   it("is planned over some nights when the Profile has many facts", async () => {

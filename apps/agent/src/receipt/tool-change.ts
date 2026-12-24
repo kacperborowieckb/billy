@@ -32,7 +32,8 @@ export type ChangeWords =
   | "check-in answer"
   | "undo of a change"
   | "change in a connected service"
-  | "disconnect of a service";
+  | "disconnect of a service"
+  | "stop of a Background Job";
 
 export type ChangeResult =
   | "ran"
