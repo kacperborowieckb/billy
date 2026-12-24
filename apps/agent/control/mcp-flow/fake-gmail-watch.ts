@@ -34,7 +34,7 @@ async function run(api) {
   return {
     values: messages
       .filter(({ sender, date }) => sender.toLowerCase() === ${JSON.stringify(address)} && date >= "${firstMatchedDay()}")
-      .map(({ id, subject }) => ({ key: id, values: { subject } })),
+      .map(({ id, sender, subject }) => ({ key: id, values: { sender, subject: subject || "no subject" } })),
   };
 }`,
 });
@@ -68,7 +68,7 @@ async function run(api) {
         key: id,
         values: {
           sender: addressDisplayNames.find(({ emailAddress }) => emailAddress === sender)?.displayName ?? sender,
-          subject,
+          subject: subject || "no subject",
         },
       })),
   };
