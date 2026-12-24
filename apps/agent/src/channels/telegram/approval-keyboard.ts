@@ -26,6 +26,10 @@ export type InlineKeyboardButton =
   | {
       readonly text: string;
       readonly login_url: { readonly url: string };
+    }
+  | {
+      readonly text: string;
+      readonly web_app: { readonly url: string };
     };
 
 export type InlineKeyboard = readonly (readonly InlineKeyboardButton[])[];

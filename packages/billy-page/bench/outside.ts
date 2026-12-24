@@ -1,22 +1,36 @@
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
+
+export type PageAnswers = Readonly<
+  Record<string, (request: string) => unknown>
+>;
 
 export interface Outside {
   readonly address: string;
   readonly stunAddress: string;
   readonly proxyAddress: string;
   readonly pageAddress: string;
-  readonly servePage: (document: string) => void;
+  readonly servePage: (document: string, answers?: PageAnswers) => void;
   readonly reached: () => readonly string[];
   readonly whenReached: Promise<null>;
   readonly close: () => Promise<void>;
 }
 
 const outsideHost = "outside.test";
+export const outsideAddress = `http://${outsideHost}`;
 export const chromeServiceAddress = "http://chrome-service.test/";
 const pageAddress = "http://page.test/";
+
+const textOf = async (request: IncomingMessage) => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf-8");
+};
 
 export const openOutside = async (): Promise<Outside> => {
   const requests: string[] = [];
@@ -27,7 +41,22 @@ export const openOutside = async (): Promise<Outside> => {
     noteReached(null);
   };
   let pageDocument = "";
-  const server = createServer((request, response) => {
+  let pageAnswers: PageAnswers = {};
+  const answerOf = (address: string) =>
+    address.startsWith(pageAddress)
+      ? pageAnswers[address.slice(pageAddress.length - 1)]
+      : undefined;
+  const server = createServer(async (request, response) => {
+    const answer = answerOf(request.url ?? "");
+    if (answer !== undefined) {
+      const answered = answer(await textOf(request));
+      response
+        .writeHead(answered === undefined ? 500 : 200, {
+          "content-type": "application/json",
+        })
+        .end(JSON.stringify(answered));
+      return;
+    }
     if (request.url === pageAddress) {
       response
         .writeHead(200, { "content-type": "text/html; charset=utf-8" })
@@ -52,12 +81,13 @@ export const openOutside = async (): Promise<Outside> => {
   await Promise.all([once(server, "listening"), once(datagrams, "listening")]);
   const { port } = server.address() as AddressInfo;
   return {
-    address: `http://${outsideHost}`,
+    address: outsideAddress,
     stunAddress: `stun:127.0.0.1:${datagrams.address().port}`,
     proxyAddress: `http://127.0.0.1:${port}`,
     pageAddress,
-    servePage: (document) => {
+    servePage: (document, answers = {}) => {
       pageDocument = document;
+      pageAnswers = answers;
     },
     whenReached,
     reached: () => [...new Set(requests)],

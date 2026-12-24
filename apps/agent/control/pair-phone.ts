@@ -12,7 +12,10 @@ import { pairingEdgePath } from "../src/pairing/pairing-edge-path.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
 import { signedTelegramLogin } from "./mcp-flow/telegram-login-signature.ts";
 
-const pairPhoneEdgePublicUrl = "https://edge.control.invalid";
+const localEdgePublicUrl = "https://edge.control.invalid";
+
+export const edgePublicUrlVarsWhen = (needed: boolean) =>
+  needed ? { EDGE_PUBLIC_URL: localEdgePublicUrl } : {};
 
 export class PairPhoneFailed extends Data.TaggedError("PairPhoneFailed")<{
   readonly step: string;
@@ -28,9 +31,6 @@ const noRedirectHttpClient = FetchHttpClient.layer.pipe(
     Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })
   )
 );
-
-export const pairPhoneVars = (pairPhone: boolean) =>
-  pairPhone ? { EDGE_PUBLIC_URL: pairPhoneEdgePublicUrl } : {};
 
 const openInBillyPattern =
   /<a href="(?<link>billy:\/\/pair\?[^"]+)">Open in Billy<\/a>/u;
@@ -92,7 +92,7 @@ const loginButtonOf = (sent: readonly FakeTelegramMessage[]) =>
     )
     .find(({ button }) =>
       button.login_url?.url.startsWith(
-        `${pairPhoneEdgePublicUrl}${pairingEdgePath}`
+        `${localEdgePublicUrl}${pairingEdgePath}`
       )
     );
 
@@ -164,7 +164,7 @@ const pairPhoneLines = Effect.fnUntraced(function* pairPhoneLines({
   const lines = [
     `Telegram sendMessage to chat ${message.chatId}: "${message.text}" with a login_url button "${button.text}" to ${button.login_url?.url}`,
   ];
-  const buttonUrl = new URL(button.login_url?.url ?? pairPhoneEdgePublicUrl);
+  const buttonUrl = new URL(button.login_url?.url ?? localEdgePublicUrl);
   const pageUrl = new URL(buttonUrl.pathname, workerUrl);
   const login = yield* signedLoginNow(telegramUserId, botToken);
   const shown = yield* answerOf(

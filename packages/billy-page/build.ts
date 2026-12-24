@@ -42,11 +42,6 @@ const constants = (values: Record<string, string>) =>
     )
     .join("\n");
 
-const [bodyScript, liveScript] = await Promise.all([
-  scriptOf("src/body/main.ts"),
-  scriptOf("src/live/main.ts"),
-]);
-
 const tokensStyle = textFollowsThePerson(
   readFileSync(
     fileURLToPath(import.meta.resolve("@repo/tokens/tokens.css")),
@@ -54,19 +49,35 @@ const tokensStyle = textFollowsThePerson(
   )
 );
 
-const outputs = {
-  "src/generated/body.ts": constants({
+const bodyConstants = async () => {
+  const bodyScript = await scriptOf("src/body/main.ts");
+  return constants({
     bodyScript,
     bodyScriptHash: hashOf(bodyScript),
     bodyStyle: `${tokensStyle}\n${readFileSync(pathOf("src/body/kit.css"), "utf-8")}`,
-  }),
-  "src/generated/live.ts": constants({
-    liveScript,
-    liveScriptHash: hashOf(liveScript),
-  }),
+  });
 };
 
-const isCurrent = ([file, content]: readonly [string, string]) => {
+const liveConstants = async () => {
+  const liveScript = await scriptOf("src/live/main.ts");
+  return constants({ liveScript, liveScriptHash: hashOf(liveScript) });
+};
+
+const telegramConstants = async () => {
+  const telegramScript = await scriptOf("src/telegram/main.ts");
+  return constants({
+    telegramScript,
+    telegramScriptHash: hashOf(telegramScript),
+  });
+};
+
+const outputsInOrderOfUse = [
+  ["src/generated/body.ts", bodyConstants],
+  ["src/generated/live.ts", liveConstants],
+  ["src/generated/telegram.ts", telegramConstants],
+] as const;
+
+const isCurrent = (file: string, content: string) => {
   try {
     return readFileSync(pathOf(file), "utf-8") === content;
   } catch {
@@ -74,18 +85,22 @@ const isCurrent = ([file, content]: readonly [string, string]) => {
   }
 };
 
-if (process.argv.includes("--check")) {
-  const stale = Object.entries(outputs)
-    .filter((output) => !isCurrent(output))
-    .map(([file]) => file);
-  if (stale.length > 0) {
-    console.error(
-      `${stale.join(" and ")} out of date. Run pnpm --filter @repo/billy-page build.`
-    );
-    process.exitCode = 1;
-  }
-} else {
-  for (const [file, content] of Object.entries(outputs)) {
+const isCheck = process.argv.includes("--check");
+const stale: string[] = [];
+
+for (const [file, contentOf] of outputsInOrderOfUse) {
+  // oxlint-disable-next-line no-await-in-loop
+  const content = await contentOf();
+  if (!isCheck) {
     writeFileSync(pathOf(file), content);
+  } else if (!isCurrent(file, content)) {
+    stale.push(file);
   }
+}
+
+if (stale.length > 0) {
+  console.error(
+    `${stale.join(" and ")} out of date. Run pnpm --filter @repo/billy-page build.`
+  );
+  process.exitCode = 1;
 }

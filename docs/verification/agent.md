@@ -2724,6 +2724,28 @@ The same test file proves the list and the Revoke: the list has each live Grant 
 
 `test/grants.test.ts` also proves the app list over the device socket: `ReadGrants` gives the live Grant, `RevokeGrant` sent twice writes one `GrantRevoked` Journal Entry, and the next send to that target gets a card. Control CLI proof: `pnpm control device chat --mcp --message "mcp-send: anna@example.com|hi" --always --grants --after-revoke "mcp-send: anna@example.com|hi"`.
 
+## Billy Pages
+
+The rules are in [Billy Pages](../areas/billy-pages.md).
+
+- `test/billy-pages.test.ts` makes a page through Turns with the fake model and opens it through the Edge with signed login data.
+  - The card comes after the reply, a new log shows at the next open, and the open makes no model call and no model Usage.
+  - A typed number, a source that does not answer, and a layout problem are refused with the reason, and nothing is stored.
+  - One failing source keeps its last value with its time and the reason, and so does each source at a reached Owner Cost Limit.
+  - An untrusted record makes the page `untrusted`, and a later read of it makes that Turn `untrusted`.
+  - No login, old, changed, and foreign login data, another Owner with the forwarded card, and a suspended Owner get no data on either route.
+- The Trust Level tests in it prove that the refusal of a layout that quotes an untrusted value is marked, that a Forget of the record reaches that Turn, and that a value from File text keeps the File text mark in the store, in a later read, and in a refusal.
+- `test/billy-pages-forget.test.ts` forgets a Routine with its logs, a Note that a value held, and a Note that a version names. No page, version, value, file, or R2 object holds them.
+- `test/typed-numbers.test.ts` has the cases of the number check. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
+- Control CLI proof: a message `page: <Routine>|<field>` makes the fake model make a page of that Routine, `page: <Routine>|<field>|<layout>` uses your layout, and `hostile page` makes the hostile page of the bench. `--open-page` opens the newest card as Telegram does and prints the last and current values, the refusals, and the count of model calls. `--open-page-out <folder>` also opens the page in Google Chrome and writes `picture.png` and `report.json`.
+
+```sh
+pnpm control request --message "zone: Europe/Warsaw" --message 'routine: Run|{"fields":[{"key":"distance","type":"number","unit":"km"}],"checkInTime":"23:50"}' --message 'routine op: log|Run|{"distance":"8 km"}' --message "page: Run|distance" --message 'routine op: log|Run|{"distance":"5 km"}' --open-page --open-page-out .scratch/page
+pnpm control request --message "zone: Europe/Warsaw" --message "hostile page" --open-page --open-page-out .scratch/hostile
+```
+
+The first command prints 8 as the last value and 13 as the current value, with 0 model calls. The report of the second has an empty `reached` list. The local Worker has no Browser Run, so its card has no picture. Not proven here: the picture of the real Browser Run, and the look inside Telegram on a phone.
+
 ## Outbox
 
 `test/outbox.test.ts` proves, through the Durable Object, the scripted model, the fake Telegram API, and the fake MCP server: a send under a Grant waits 20 s with the alarm armed at `sendAt` and an Undo button, then the alarm sends it once and the line becomes "Sent"; Undo before the send cancels it and the service gets no call; Undo after the send answers "Already sent"; a restart during the 20 s still sends once; a reset during the service call gives `unconfirmed` and no second call; a second alarm during the call does not send again; a result with no id at the path of the Outcome declaration gives `unconfirmed`, and a result with its failure shape gives `failed`. `test/undo-service-change.test.ts` proves that an `Undoable` change with no tap whose result has no id never shows `Done` and has no Undo button. Control CLI proof, with the real alarm of the local Worker: `pnpm control request --mcp --message "mcp-send: anna@example.com|hello" --choice "Always for address anna@example.com" --after-press "mcp-send: anna@example.com|see you at eight" --after-press "wait-edit: 40" --after-press "mcp-send: anna@example.com|running late" --after-press "press: Undo"`. It prints the line `Sends in 20 s: …` with [Undo], then within 40 s the edit `Sent: …` and one more fake MCP `send_message` call, then for the second send the edit `Not sent: …` after the press. An `--after-press` text `wait-edit: <seconds>` waits for the next message edit and fails when none comes in time. The text `attach: <path>` sends a file. The text `wait-message: <text>` waits for a message with that text that came after the start of the last sent step, prints each message that no earlier step printed, and fails when none comes in time.

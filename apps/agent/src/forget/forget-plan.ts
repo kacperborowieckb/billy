@@ -21,6 +21,13 @@ export const ForgetScopeSchema = Schema.Struct({
   trackerEntryIds: IdsSchema.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([]))
   ),
+  pageIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  changedPageIds: IdsSchema.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
+  pageFileIds: IdsSchema.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
   jobIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   scheduleIds: IdsSchema,
   cancelledScheduleIds: IdsSchema,
@@ -41,6 +48,8 @@ export const recordIdsOf = (scope: ForgetScope) => [
   ...scope.trackerEntryIds,
   ...scope.triggerIds,
   ...scope.goalPlanIds,
+  ...scope.pageIds,
+  ...scope.pageFileIds,
 ];
 
 const ForgetPickedSchema = Schema.Struct({

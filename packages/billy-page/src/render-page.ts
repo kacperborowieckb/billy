@@ -1,15 +1,9 @@
 import { bodyScript, bodyStyle } from "./generated/body.ts";
 import { liveScript } from "./generated/live.ts";
+import { escapeMarkup } from "./markup.ts";
 import { bodyPolicy, bodySandbox, livePolicy } from "./network-block.ts";
 import type { PageAppearance, PageDrawing } from "./page-drawing.ts";
 import { linksBySource } from "./page-links.ts";
-
-const escapeMarkup = (text: string) =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 
 const dataBlock = (id: string, data: unknown) =>
   `<script type="application/json" id="${id}">${JSON.stringify(data).replaceAll("<", String.raw`\u003c`)}</script>`;

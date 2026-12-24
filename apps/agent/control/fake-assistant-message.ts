@@ -1,5 +1,6 @@
 import { proactiveMarker } from "../src/personal-agent/proactive-marker.ts";
 import { scheduledTaskMarker } from "../src/personal-agent/scheduled-task-section.ts";
+import { fakeBillyPageMessage, isFakeBillyPage } from "./fake-billy-page.ts";
 import {
   fakeBriefMessage,
   fakeBriefMoveMessage,
@@ -7,6 +8,7 @@ import {
 } from "./fake-brief.ts";
 import { withoutBurstLabel } from "./fake-completion.ts";
 import { fakeConnectMessage, isFakeConnectMessage } from "./fake-connect.ts";
+import { fakeEchoMessage } from "./fake-echo.ts";
 import {
   fakeFileQuestionMessage,
   isFakeFileQuestion,
@@ -107,7 +109,6 @@ import {
   fakeWebSearchPrefix,
 } from "./fake-web-search.ts";
 import { fakeWorkLogMessage, isFakeWorkLogMessage } from "./fake-work-log.ts";
-import { isLongChatMessage, longChatReply } from "./long-chat.ts";
 import {
   fakeCalendarMessage,
   isFakeCalendarMessage,
@@ -122,8 +123,6 @@ import {
   isFakeNotionAnswer,
   isFakeNotionMessage,
 } from "./mcp-flow/fake-notion-model.ts";
-
-export const fakeReplyPrefix = "You said: ";
 
 const isFakeOutsideRead = (request: string) =>
   request.startsWith(fakeWebSearchPrefix) ||
@@ -175,13 +174,6 @@ const fakeProactiveTurnMessage = (
   prompt.includes(fakeFollowUpClosePrefix)
     ? fakeFollowUpRun(prompt, toolResult)
     : fakeBriefMessage(systemText, toolResult);
-
-const fakeEchoMessage = (ownerText: string) => ({
-  role: "assistant",
-  content: isLongChatMessage(ownerText)
-    ? longChatReply
-    : `${fakeReplyPrefix}${ownerText}`,
-});
 
 const fakeStyleRuleOrEchoMessage = (
   ownerText: string,
@@ -286,6 +278,7 @@ const fakeRecallForgetOrFileMessage = (
 
 const isFakeRoutineRecallOrForget = (request: string) =>
   isFakeWatchRequest(request) ||
+  isFakeBillyPage(request) ||
   isFakeRoutineMessage(request) ||
   isFakeWorkLogMessage(request) ||
   isFakeGoalMessage(request) ||
@@ -297,6 +290,9 @@ const fakeRoutineRecallOrForgetMessage = (
   toolResult: string | undefined,
   systemText: string
 ) => {
+  if (isFakeBillyPage(request)) {
+    return fakeBillyPageMessage(request, toolResult, systemText);
+  }
   if (isFakeWatchRequest(request)) {
     return fakeWatchMessage(request, toolResult, systemText);
   }

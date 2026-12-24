@@ -80,3 +80,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0139: Billy picks the form of a job result, and the Owner can see the current screen](0139-billy-picks-the-form-of-a-job-result.md)
 - [0140: A Billy Page has a free layout with a kit, drawn as web content in each place](0140-billy-pages-have-a-free-layout-with-a-kit.md)
 - [0141: A Billy Page has no network, opens only links from its data, and runs no script of its layout](0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md)
+- [0142: The values of a Billy Page come only from its sources](0142-the-values-of-a-billy-page-come-only-from-its-sources.md)
+- [0143: A Billy Page opens as a single live page on the web](0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md)

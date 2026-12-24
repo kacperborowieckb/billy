@@ -64,6 +64,10 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 - A run whose rows are more than `scriptSnapshotMaxRows` does not load and gets the reason. An unknown Tracker id is a tool error.
 - **Snapshot hash.** SHA-256 of the JSON of the rows, so a replay shows when the data changed after the run. The row ids in the Trace are those of Trackers, entries, Notes, Files, and Journal Entries (sequences).
 
+## A Script of a page
+
+A `script` source of a [Billy Page](billy-pages.md#page-sources) runs through the same runner and Snapshots at each open of the page, with no Intents and no `api.call`, and with `declaredOutcomeOf` as its outcome check.
+
 ## The `run_script` tool
 
 - **Turn kind.** The main Conversation (the Owner message Turn and the reply after an answer) and the Job Turn of a Background Job have it ([Background Jobs](background-jobs.md#job-turn)). Proactive Turns, Scheduled Task Turns, Side Sessions, and `make_proposal` do not.

@@ -12,7 +12,8 @@ export const fileObjectsStep = (
   objects: FileObjects["Service"]
 ): ForgetStep => ({
   name: fileObjectsStepName,
-  isNeededFor: ({ fileIds }) => fileIds.length > 0,
+  isNeededFor: ({ fileIds, pageFileIds }) =>
+    fileIds.length + pageFileIds.length > 0,
   run: Effect.fnUntraced(function* deleteForgottenFiles(forgetId: string) {
     const forgotten = yield* database.all<{ fileId: string }>(
       sql`SELECT file.value AS fileId FROM journal_entries AS j, json_each(j.record, '$.fileIds') AS file

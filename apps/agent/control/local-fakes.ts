@@ -59,7 +59,7 @@ import type { ModelRequest } from "./model-request.ts";
 
 export type { FakeModelCall } from "./fake-model-call.ts";
 
-export { fakeReplyPrefix } from "./fake-assistant-message.ts";
+export { fakeReplyPrefix } from "./fake-echo.ts";
 export type { FakeTelegramMessage } from "./fake-telegram-messages.ts";
 
 export interface FakeFileReads {

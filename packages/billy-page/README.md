@@ -55,6 +55,10 @@ The colors, type, and spaces are the custom properties of [@repo/tokens](../toke
 
 `label` and `alt` are the names for a screen reader, so a part with no name is a problem. The renderer also reports an unknown value, a wrong type, and an unknown part. It draws "–" for a value that is not there.
 
+## The Telegram document
+
+`telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the two paths that it gets, shows the last values, and then replaces each source with its current value. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
+
 ## The bench
 
 ```sh
@@ -66,6 +70,8 @@ This writes `picture.png` at phone width and `report.json`. The report lists the
 The command draws the page two times: one time for the picture and one time for the taps. After a picture, Chrome sends no tap to the sandboxed frame of a live page.
 
 A page folder holds `layout.html` and `drawing.json`. Code calls the same bench with `openBench()` from `@repo/billy-page/bench`.
+
+`--surface telegram` draws the page in the document that a Telegram Mini App opens. An address of a running local Worker in place of the folder opens that page, with its launch fields after `#`.
 
 `@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
 

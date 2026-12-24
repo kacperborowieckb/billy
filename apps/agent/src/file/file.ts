@@ -16,10 +16,14 @@ export const fileKindNames: Readonly<Record<FileKind, string>> = {
   text: "text",
 };
 
+const madeFileOrigins = ["background_job", "billy_page"] as const;
+
+export type MadeFileOrigin = (typeof madeFileOrigins)[number];
+
 export const fileOrigins = [
   "owner_sent",
   "forwarded",
-  "background_job",
+  ...madeFileOrigins,
 ] as const;
 
 export type FileOrigin = (typeof fileOrigins)[number];

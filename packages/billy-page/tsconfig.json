@@ -15,5 +15,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/*.ts", "src/generated", "bench", "test", "build.ts"]
+  "include": [
+    "src/*.ts",
+    "src/telegram",
+    "src/generated",
+    "bench",
+    "test",
+    "build.ts"
+  ]
 }

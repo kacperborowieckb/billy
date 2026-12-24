@@ -1,7 +1,7 @@
 import { bodyScriptHash } from "./generated/body.ts";
 import { liveScriptHash } from "./generated/live.ts";
 
-const policyFor = (scriptHashes: readonly string[]) =>
+export const policyFor = (scriptHashes: readonly string[]) =>
   [
     "default-src 'none'",
     `script-src ${scriptHashes.map((hash) => `'${hash}'`).join(" ")}`,

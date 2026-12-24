@@ -264,6 +264,7 @@ const testChannel = Layer.succeed(Channel, {
   sendDocument: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendPicture: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
   sendAlbum: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
+  sendPageCard: () => Effect.succeed({ _tag: "Failed", reason: "unused" }),
 });
 
 const testChannels = Layer.effect(

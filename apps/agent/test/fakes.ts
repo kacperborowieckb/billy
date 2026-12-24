@@ -41,12 +41,20 @@ import type {
 } from "../src/web-search/web-search.ts";
 import { fakeApp } from "./fake-app-channel.ts";
 import { fakeOwnerBrowser } from "./fake-owner-browser.ts";
+import { fakePagePictures } from "./fake-page-pictures.ts";
 
 export const fakeTelegramApiUrl = "https://telegram.fake";
 
 export const testTypingRepeatMillis = 100;
 
 export const fakeTelegramMessageIdAt = (sentIndex: number) => 9001 + sentIndex;
+
+export interface SentTelegramButton {
+  readonly text: string;
+  readonly callback_data: string;
+  readonly login_url?: { readonly url: string };
+  readonly web_app?: { readonly url: string };
+}
 
 export interface SentTelegramMessage {
   readonly url: string;
@@ -56,11 +64,7 @@ export interface SentTelegramMessage {
     readonly parse_mode?: string;
     readonly reply_parameters?: { readonly message_id: number };
     readonly reply_markup?: {
-      readonly inline_keyboard: readonly (readonly {
-        readonly text: string;
-        readonly callback_data: string;
-        readonly login_url?: { readonly url: string };
-      }[])[];
+      readonly inline_keyboard: readonly (readonly SentTelegramButton[])[];
     };
   };
 }
@@ -102,6 +106,7 @@ export interface TelegramPhoto {
   readonly caption: string | undefined;
   readonly mediaType: string;
   readonly byteSize: number;
+  readonly buttons?: readonly SentTelegramButton[];
 }
 
 const fakeTelegramState = {
@@ -163,15 +168,24 @@ const answerDocument = async (request: Request) => {
   });
 };
 
+const buttonsOf = (markup: string) =>
+  (
+    JSON.parse(markup) as {
+      readonly inline_keyboard: readonly (readonly SentTelegramButton[])[];
+    }
+  ).inline_keyboard.flat();
+
 const answerPhoto = async (request: Request) => {
   const form = await request.formData();
   const file = form.get("photo");
   const caption = form.get("caption");
+  const markup = form.get("reply_markup");
   fakeTelegramState.photos.push({
     chatId: Number(form.get("chat_id")),
     caption: typeof caption === "string" ? caption : undefined,
     mediaType: file instanceof File ? file.type : "",
     byteSize: file instanceof File ? file.size : 0,
+    ...(typeof markup === "string" ? { buttons: buttonsOf(markup) } : {}),
   });
   return fakeTelegramState.photosRefused
     ? Response.json(
@@ -1302,6 +1316,7 @@ export const resetFakes = () => {
   fakeApp.reset();
   fakeWebSearch.reset();
   fakeBrowser.reset();
+  fakePagePictures.reset();
   fakeOwnerBrowser.reset();
   fakeMcpServer.reset();
   fakeOperatorClients.secret = undefined;

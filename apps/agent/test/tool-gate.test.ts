@@ -762,6 +762,7 @@ const readTools = [
   "forget_preview",
   "log_work",
   "read_work_log",
+  "billy_pages",
 ];
 
 const toolsWithNoLocalChange = new Set(

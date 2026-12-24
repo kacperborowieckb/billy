@@ -10,6 +10,7 @@ import {
 } from "./chat-tools.ts";
 import { jobControlTools, longWorkTools, stepTools } from "./job-tools.ts";
 import { serviceTools, webTools } from "./outside-tools.ts";
+import { pageTools } from "./page-tools.ts";
 import {
   fileTools,
   noteTools,
@@ -35,6 +36,7 @@ export const everyTool: readonly ToolDeclaration[] = [
   ...proposalTools,
   ...conversationTools,
   ...scriptTools,
+  ...pageTools,
   ...watchTools,
   ...historyTools,
   ...workLogTools,

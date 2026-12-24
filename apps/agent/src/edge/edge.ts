@@ -4,6 +4,11 @@ import { Directory } from "../directory/directory.ts";
 import { deleteRemovedOwners } from "../owner-removal/delete-removed-owners.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
 import { runLogged } from "../tracing/worker-logs.ts";
+import {
+  handleCurrentPageSource,
+  handleLastPageValues,
+  handleOpenPage,
+} from "./billy-page-routes.ts";
 import { handleListDevices, handleRevokeDevice } from "./device-management.ts";
 import {
   handleAddPairingCode,
@@ -94,6 +99,9 @@ const handlers: Record<
   "POST /mcp/connect": handleMcpConnect,
   "GET /oauth/callback": handleOAuthCallback,
   "GET /oauth/client-metadata.json": handleClientMetadata,
+  "GET /pages/open": handleOpenPage,
+  "POST /pages/last-values": handleLastPageValues,
+  "POST /pages/source": handleCurrentPageSource,
 };
 
 const isRouteKey = (key: string): key is EdgeRouteKey =>
