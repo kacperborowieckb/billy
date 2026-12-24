@@ -8,6 +8,7 @@ export default defineConfig({
     ...core.ignorePatterns,
     ".agents/skills/**",
     "apps/agent/worker-configuration.d.ts",
+    "packages/billy-page/src/generated/**",
     // shadcn/ui source, kept as the CLI writes it so `shadcn add --diff` stays clean.
     "apps/site/src/components/ui/**",
   ],

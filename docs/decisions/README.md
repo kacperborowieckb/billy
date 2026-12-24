@@ -78,3 +78,5 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0137: Planned Jobs: Billy plans the next job of an active goal](0137-planned-jobs.md)
 - [0138: CI runs the full verification, and the push hook runs the fast checks](0138-ci-runs-the-full-verification.md)
 - [0139: Billy picks the form of a job result, and the Owner can see the current screen](0139-billy-picks-the-form-of-a-job-result.md)
+- [0140: A Billy Page has a free layout with a kit, drawn as web content in each place](0140-billy-pages-have-a-free-layout-with-a-kit.md)
+- [0141: A Billy Page has no network, opens only links from its data, and runs no script of its layout](0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md)

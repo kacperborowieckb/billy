@@ -1,0 +1,100 @@
+import type { LivePageEvent, ShowSources } from "../live-page.ts";
+import type { PageDrawing, PageProblem, SourceData } from "../page-drawing.ts";
+import { linksBySource } from "../page-links.ts";
+import { fillNodes } from "./fill-layout.ts";
+import { drawPageFoot } from "./page-foot.ts";
+import { answerTaps, knowLinks } from "./page-links-on-tap.ts";
+import { makePageMemory } from "./page-memory.ts";
+
+const elementsThatNoPolicyStops = "script, link, meta, base";
+
+const drawing: PageDrawing = JSON.parse(
+  document.querySelector("#page-drawing")?.textContent ?? "null"
+);
+
+const layoutOf = (markup: string) => {
+  const parsed = new DOMParser().parseFromString(markup, "text/html");
+  for (const refused of parsed.querySelectorAll(elementsThatNoPolicyStops)) {
+    refused.remove();
+  }
+  const layout = parsed.createDocumentFragment();
+  layout.append(
+    ...parsed.head.querySelectorAll("style"),
+    ...parsed.body.childNodes
+  );
+  return layout;
+};
+
+const layout = layoutOf(drawing.layout);
+const memory = makePageMemory();
+const main = document.querySelector("main") ?? document.body;
+let { sources } = drawing;
+
+const controlWithFocus = () => {
+  const focused = document.querySelector<HTMLElement>(":focus");
+  const control = focused?.dataset["control"] ?? focused?.id;
+  const caret =
+    focused instanceof HTMLInputElement ? focused.selectionStart : null;
+  return () => {
+    const next = [
+      ...document.querySelectorAll<HTMLElement>("[data-control], [id]"),
+    ].find(
+      (candidate) =>
+        Boolean(control) &&
+        (candidate.dataset["control"] ?? candidate.id) === control
+    );
+    next?.focus({ preventScroll: true });
+    if (next instanceof HTMLInputElement) {
+      next.setSelectionRange(caret, caret);
+    }
+  };
+};
+
+const picturesAreReady = () =>
+  Promise.allSettled([...document.images].map((image) => image.decode()));
+
+const drawPage = async () => {
+  const problems: PageProblem[] = [];
+  const owner = { locale: drawing.locale, timeZone: drawing.timeZone };
+  const scope: Record<string, SourceData> = Object.fromEntries(
+    Object.entries(sources).map(([name, { data }]) => [name, data])
+  );
+  knowLinks(Object.values(linksBySource(sources)).flat());
+  memory.startDrawing();
+  const filled = layout.cloneNode(true) as DocumentFragment;
+  fillNodes(
+    { scope, owner, memory, report: (problem) => problems.push(problem) },
+    filled
+  );
+  const returnFocus = controlWithFocus();
+  main.replaceChildren(filled);
+  returnFocus();
+  drawPageFoot(sources, owner);
+  await picturesAreReady();
+  document.documentElement.dataset["problems"] = JSON.stringify(problems);
+  window.parent.postMessage(
+    { _tag: "PageDrawn", problems } satisfies LivePageEvent,
+    "*"
+  );
+};
+
+window.addEventListener("message", ({ source, data }) => {
+  const message: ShowSources | undefined = data;
+  if (source === window.parent && message?._tag === "ShowSources") {
+    sources = { ...sources, ...message.sources };
+    void drawPage();
+  }
+});
+
+let drawnWidth = 0;
+
+const drawAtNewWidth = () => {
+  const { clientWidth } = document.documentElement;
+  if (clientWidth > 0 && clientWidth !== drawnWidth) {
+    drawnWidth = clientWidth;
+    void drawPage();
+  }
+};
+
+answerTaps();
+new ResizeObserver(drawAtNewWidth).observe(document.documentElement);

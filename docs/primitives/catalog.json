@@ -2045,6 +2045,22 @@
         "docs/areas/goals.md",
         "docs/areas/own-work.md"
       ]
+    },
+    {
+      "id": "billy-page-renderer",
+      "purpose": [
+        "Draws a Billy Page from its layout and its named values, as one page body for the live page and for each copy (packages/billy-page/README.md).",
+        "The page body has no network, runs no script of the layout, and asks the code around it to open a link of its data.",
+        "The kit has the brand tokens in light and dark and the parts for numbers, charts, tables, progress, timelines, pictures, and tabs.",
+        "Code draws the time and the problem of each source at the foot of the page.",
+        "The bench (openBench, or pnpm --filter @repo/billy-page bench) draws a page at phone size to a picture and lists each request, stopped attempt, navigation, and opened link.",
+        "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account."
+      ],
+      "roots": ["packages/billy-page"],
+      "docs": [
+        "docs/decisions/0140-billy-pages-have-a-free-layout-with-a-kit.md",
+        "docs/decisions/0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md"
+      ]
     }
   ]
 }
