@@ -1,6 +1,6 @@
 # Agent task map
 
-- Setup, verification, PRs, and issue triage: [CONTRIBUTING.md](CONTRIBUTING.md). Run `pnpm verify` before handoff; CI and local Git hooks use the same command.
+- Setup, verification, PRs, and issue triage: [CONTRIBUTING.md](CONTRIBUTING.md). CI runs the full verification. Before handoff, run the tests of what you changed; the push hook runs the fast checks (`pnpm verify:push`).
 - Toolchain changes: [repository foundation decision](docs/decisions/0001-repository-foundation.md) and `.agents/skills/turborepo/SKILL.md`.
 - External actions and approval questions: [decision 0037](docs/decisions/0037-agent-merge-and-automations.md).
 - Repository config for army skills (merge policy, sweeps): [docs/agents](docs/agents/merge-policy.md). Rate every PR's tier and merge by the merge policy.

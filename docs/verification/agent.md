@@ -1000,16 +1000,16 @@ The Cloudflare GraphQL Analytics API (`durableObjectsInvocationsAdaptiveGroups`,
 
 ## Verify a change
 
-Run `pnpm verify` at the repository root. Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). To run only this workspace, run `pnpm --filter @repo/agent verify`.
+Run the test files of the change, for example `pnpm exec vitest run test/goals.test.ts` in `apps/agent`. CI runs the full verification ([decision 0138](../decisions/0138-ci-runs-the-full-verification.md)). `pnpm verify` at the repository root runs all the checks on one machine: Turborepo runs the `verify` script of each workspace that the branch changed (`turbo run verify --affected`). To run only this workspace, run `pnpm --filter @repo/agent verify`.
 
-The workspace `verify` script runs `pnpm verify:static`, `pnpm verify:mcp-flow`, and then `pnpm test`. In GitHub CI the same checks run as parallel jobs, and the `Verify` job needs all of them: `Workspace` (lint, foundation, and the other workspaces), `Agent static` (`pnpm verify:static`), `Agent MCP flow` (`pnpm verify:mcp-flow`), and `Agent tests 1/4` to `Agent tests 4/4` (`pnpm test --shard=<i>/4`, which together run every test file once). A change outside `apps/agent` runs no agent job (`--affected`). The workspace `verify` script runs these checks in this order:
+The workspace `verify` script runs `pnpm verify:static`, `pnpm verify:mcp-flow`, and then `pnpm test`. In GitHub CI the same checks run as parallel jobs, and the `Verify` job needs all of them: `Workspace` (lint, foundation, and the other workspaces), `Agent static` (`pnpm verify:static`), `Agent MCP flow` (`pnpm verify:mcp-flow`), and `Agent tests 1/7` to `Agent tests 7/7` (`pnpm test --shard=<i>/7`, which together run every test file once). A change outside `apps/agent` runs no agent job (`--affected`). The workspace `verify` script runs these checks in this order:
 
 | Command | What it proves |
 | --- | --- |
 | `pnpm typecheck` | `worker-configuration.d.ts` matches `wrangler.jsonc` (`wrangler types --check`). The Worker code, the tests, and the control CLI type-check. When the control CLI project fails, the output adds the import chain from the control file to each failing module. |
 | `pnpm control map --check` | The [Feature Map](agent-feature-map.md) matches the Edge route table in `src/edge/routes.ts`. |
 | `pnpm control bundle` | The Worker builds with a dry run and is below the Workers size limit. It removes its work directory in the temp directory, also when a wrangler step fails. |
-| `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). It waits for real Schedule minutes and Outbox delays, so it takes about 4 minutes and has its own CI job. |
+| `pnpm control mcp-flow` | The MCP Connection path works on the local Worker with no network (see [Control CLI](#control-cli)). It waits for real Schedule minutes, so it takes about 3 minutes and has its own CI job. The flow Worker has no Quiet Gap and a short Outbox delay (`control/mcp-flow/flow-behavior.ts`). |
 | `pnpm test` | The behavior tests pass (see below). |
 
 After a change to a table schema, run `pnpm --filter @repo/agent migrations:generate` and commit the new migration files.
@@ -1061,7 +1061,7 @@ Which project a test belongs to:
 - So a behavior gets a new `describe` in the file of its area.
 - A new `worker` file is for a new area only.
 - Two files that cover one area and share their helpers are one file.
-- Keep a file below about 1500 lines, so that the four CI shards stay balanced.
+- Keep a file below about 1500 lines, so that the seven CI shards stay balanced.
 - A test creates its own Owner and asserts only on the data of that Owner, never on global counts of rows. The `worker` project runs with `isolate: false`, which saves about 2.4 seconds of CPU for each file after the first in a Vitest worker (measured in #523: 8 files in one worker, 37.8 s of CPU and 41.5 s wall with isolation, 18.4 s and 23.8 s without).
 - Each Telegram user id is used by one test of a file. A second `addOwner` with the same id in the same file throws an error that names the id. Two files can use the same id, because the storage is deleted between files. Give a new test a new id, and take ids for tests that run in a table (`it.each`) from the table row. Use `newTelegramUserId()` of `test/mcp-oauth-flow.ts` when the number does not matter: it gives each test file its own block.
 - At the start and at the end of each `worker` test, a hook in `test/fresh-storage-per-file.ts` silences each Personal Agent that exists: its alarm does nothing from then on. Without this, the due work of an earlier test's Owner fires a real alarm in a later test and sends into its fakes, for example the Briefs and the held Proactive Messages of every earlier Owner at 08:00 Europe/Warsaw (#884, `test/earlier-owners.test.ts`). A later test of the same file must not depend on an alarm of that Owner.
@@ -2956,11 +2956,11 @@ A command that sends the Operator token (`owner add`, `invite add`, `invite list
 
 | Part | Steps | Setup before the steps | Time |
 | --- | --- | --- | --- |
-| `notion` | 1 to 12, and the Notion entries of the Journal (16) | None | About 50 seconds |
-| `sign-in` | 13 and 14, and their entries of the Journal (16) | The Connect button | About 25 seconds |
-| `calendar` | 15 to 15i, and their entries of the Journal (16) | Steps 1 to 3, because step 15 proves a calendar read in a Conversation with Notion text | About 3.5 minutes (real Schedule minutes and Outbox delays) |
-| `gmail` | 17 to 21 | The time zone of the Owner | About 1 minute |
-| `gmail-only` | 22 to 27, the Owner who has only Gmail | None | About 35 seconds |
+| `notion` | 1 to 12, and the Notion entries of the Journal (16) | None | About 10 seconds |
+| `sign-in` | 13 and 14, and their entries of the Journal (16) | The Connect button | About 5 seconds |
+| `calendar` | 15 to 15i, and their entries of the Journal (16) | Steps 1 to 3, because step 15 proves a calendar read in a Conversation with Notion text | About 1.5 to 2.5 minutes (real Schedule minutes) |
+| `gmail` | 17 to 21 | The time zone of the Owner | About 15 seconds to 1 minute (a real Schedule minute) |
+| `gmail-only` | 22 to 27, the Owner who has only Gmail | None | About 5 seconds |
 
 `doctor` checks local secrets the same way as `wrangler dev`: from `.dev.vars`, or else from `.env` files and the shell environment. It does not count the throwaway values that `dev` makes. It does not check the secrets of a deployed Instance.
 

@@ -20,7 +20,7 @@ For applications with routes, generate a Feature Map from the framework's route 
 
 ## Each change
 
-The implementing agent updates affected catalog entries, decision links, verification guides, and generated maps with the code. It runs `pnpm verify` plus the relevant control CLI proof, and reports commands, results, and checks omitted in the PR. A generic successful health check does not prove a changed feature.
+The implementing agent updates affected catalog entries, decision links, verification guides, and generated maps with the code. It runs the tests of the change plus the relevant control CLI proof, CI runs the full verification, and reports commands, results, and checks omitted in the PR. A generic successful health check does not prove a changed feature.
 
 The repository owner decides product behavior, authorizes protected actions, and reviews the evidence. Routine catalog and guide updates belong to the agent that changes the code. The docs sweep ([sweeps](../agents/sweeps.md)) finds the ones that drift.
 
@@ -28,4 +28,4 @@ The structural check proves that required records exist and link to current file
 
 ## Required check
 
-`main` requires a pull request and a passing `Verify` check. Run local verification and include its evidence in the PR. If GitHub Actions minutes run out, merges block until the repository owner restores them. Do not bypass or remove the rule to merge. The ruleset does not require an up-to-date branch, so `tools/merge-pr.mjs` refuses a PR that is behind `main` ([merge policy](../agents/merge-policy.md)).
+`main` requires a pull request and a passing `Verify` check. Include the evidence of the focused tests and the control CLI in the PR. If GitHub Actions cannot run, merges block until the repository owner restores it. Do not bypass or remove the rule to merge. The ruleset does not require an up-to-date branch, so `tools/merge-pr.mjs` refuses a PR that is behind `main` ([merge policy](../agents/merge-policy.md)).

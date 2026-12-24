@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
+import { flowBehavior } from "../control/mcp-flow/flow-behavior.ts";
 import { flowTestServerUrl } from "../control/mcp-flow/flow-sign-in-secrets.ts";
 import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
@@ -19,8 +20,6 @@ import {
   personalAgentFor,
 } from "../src/personal-agent/personal-agent.ts";
 
-const neverQuiet = { start: "00:00", end: "00:00" };
-
 const flowCatalog: McpCatalog = [
   pinnedToFakeNotion(notionCatalogEntry.tools.map(({ name }) => name)),
   pinnedToFakeCalendar(calendarCatalogEntry.tools.map(({ name }) => name)),
@@ -33,7 +32,7 @@ export class FlowPersonalAgent extends PersonalAgent {
   protected override readonly mcpCatalog = flowCatalog;
   protected override readonly behavior = {
     ...defaultBehaviorConfig,
-    quietHours: neverQuiet,
+    ...flowBehavior,
   };
 
   journal(): Promise<string> {

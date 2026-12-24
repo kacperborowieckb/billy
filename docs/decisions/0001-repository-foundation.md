@@ -8,7 +8,7 @@ Date: 2026-11-13
 
 ### Tooling
 
-Use pnpm workspaces and Turborepo. Use Ultracite v8 with Oxlint core and Oxfmt. Keep type-aware checks and JavaScript plugins opt-in. Add framework presets only to the workspaces that use those frameworks. Use Lefthook for local checks, and run the same `pnpm verify` command in GitHub CI.
+Use pnpm workspaces and Turborepo. Use Ultracite v8 with Oxlint core and Oxfmt. Keep type-aware checks and JavaScript plugins opt-in. Add framework presets only to the workspaces that use those frameworks. Use Lefthook for local checks. GitHub CI runs the full verification, and the push hook runs the fast checks ([0138](0138-ci-runs-the-full-verification.md)).
 
 Keep only skills that support current tooling or agreed upcoming work. Remove setup or migration skills after their work is complete or when their source framework is absent. The Turborepo and Ultracite skills support this plan. The shadcn skill does not, because there is no web app for Owners (see [0004](0004-owners-and-channels.md)). Remove it, and add it back only when the marketing site starts and uses it.
 
@@ -56,7 +56,7 @@ Define Turborepo tasks when real package scripts exist. In the change that adds 
 
 ### Catalog and verification records
 
-Maintain a [primitives catalog](../primitives/README.md) and a [workspace verification registry](../verification/README.md). When a workspace is added, require catalog coverage, current decision links, a verification guide, and a local `verify` script. Run structural checks and workspace scripts from the root verification command and the Git hooks.
+Maintain a [primitives catalog](../primitives/README.md) and a [workspace verification registry](../verification/README.md). When a workspace is added, require catalog coverage, current decision links, a verification guide, and a local `verify` script. Run structural checks and workspace scripts from the root verification command.
 
 The implementing agent updates these records in the same change as the code. Add real control commands with the first runnable application and a generated Feature Map when routes exist. Until then, empty registries are correct. No background maintenance agent is configured.
 
