@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -59,6 +59,18 @@ const makePlannedJobs = Effect.gen(function* makePlannedJobsEffect() {
     newestOf(goalPlanId, ["open"], 1).pipe(
       Effect.map(([open]) => Option.fromUndefinedOr(open))
     );
+
+  const openOrWithTask = (goalPlanId: string, task: string) =>
+    database
+      .select()
+      .from(plannedJobs)
+      .where(
+        and(
+          eq(plannedJobs.goalPlanId, goalPlanId),
+          or(eq(plannedJobs.state, "open"), eq(plannedJobs.task, task))
+        )
+      )
+      .pipe(Effect.map((rows) => rows.map(plannedJobOf)));
 
   const setSchedule = (plannedJobId: string, dueAt: string, eventId: string) =>
     schedules
@@ -235,6 +247,7 @@ const makePlannedJobs = Effect.gen(function* makePlannedJobsEffect() {
     byId,
     openOf,
     newestOf,
+    openOrWithTask,
     plan,
     stop,
     move,

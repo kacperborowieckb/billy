@@ -33,6 +33,7 @@ import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { localTimeOf } from "../time/local-time.ts";
+import { mergedRecordIds } from "../work-log/records-read.ts";
 import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
 import { workLogToolName } from "../work-log/work-log-values.ts";
 import { plannedJobsToolName } from "./planned-job-values.ts";
@@ -78,12 +79,22 @@ const stateWords = {
 } as const satisfies Record<PlannedJobState, string>;
 
 const listedJobOf = (
-  { task, reason, kind, dueAt, state, trust, findingIds }: PlannedJob,
+  {
+    plannedJobId,
+    task,
+    reason,
+    kind,
+    dueAt,
+    state,
+    trust,
+    findingIds,
+  }: PlannedJob,
   timeZone: DateTime.TimeZone
 ) => {
   const shown = (text: string) =>
     trust.trustLevel === "untrusted" ? markUntrustedContent(text) : text;
   return {
+    plannedJobId,
     task: shown(task),
     reason: shown(reason),
     help: kind,
@@ -135,8 +146,16 @@ interface PlanningCall extends PlanningTurn {
   readonly call: WorkCall;
 }
 
+const mergedTrust = (first: JobTrust, others: readonly JobTrust[]) => {
+  let trust = first;
+  for (const other of others) {
+    trust = raisedTrust(trust, other);
+  }
+  return trust;
+};
+
 const trustedWorkOf = Effect.fnUntraced(function* trustedWorkOf(
-  { workLog }: PlannedJobsTargetServices,
+  { plannedJobs, workLog }: PlannedJobsTargetServices,
   { work, plan, earlier, op }: PlanningTarget,
   { eventId, ownerWords, call }: PlanningCall
 ) {
@@ -151,34 +170,37 @@ const trustedWorkOf = Effect.fnUntraced(function* trustedWorkOf(
       work.task,
     ].join("\n")
   );
-  const trust = trustOfTask(work.task, call, ownerWords);
-  const recordIds = yield* workLog.recordIdsReadIn(
-    call.ownerApproval?.questionTurn.turnEventId ?? eventId
-  );
-  if (op === "plan" || earlier === undefined) {
-    return {
-      ...work,
-      privateWords,
-      reason: keepsReason(call) ? work.reason : reasonOfOwnerTask,
-      trust,
-      recordIds,
-    } satisfies PlannedWork;
-  }
-  const keepsTask = earlier.task === work.task;
-  const { trustLevel, gotUntrustedFileText } = keepsTask
-    ? earlier.trust
-    : trust;
-  const earlierReason = keepsTask ? earlier.reason : reasonOfOwnerTask;
+  const sources = yield* plannedJobs.openOrWithTask(plan.goalPlanId, work.task);
+  const trustOfTurn = trustOfTask(work.task, call, ownerWords);
+  const [sameTask, ...othersWithTask] = sources
+    .filter(({ task }) => task === work.task)
+    .map(({ trust }) => trust);
+  const { trustLevel, gotUntrustedFileText } =
+    sameTask === undefined
+      ? trustOfTurn
+      : mergedTrust(sameTask, othersWithTask);
+  const earlierReason =
+    op === "change" && earlier?.task === work.task
+      ? earlier.reason
+      : reasonOfOwnerTask;
   return {
     ...work,
     privateWords,
     reason: keepsReason(call) ? work.reason : earlierReason,
     trust: {
-      ...raisedTrust(earlier.trust, trust),
+      ...mergedTrust(
+        trustOfTurn,
+        sources.map(({ trust }) => trust)
+      ),
       trustLevel,
       gotUntrustedFileText,
     },
-    recordIds: [...new Set([...earlier.recordIds, ...recordIds])],
+    recordIds: mergedRecordIds(
+      yield* workLog.recordIdsReadIn(
+        call.ownerApproval?.questionTurn.turnEventId ?? eventId
+      ),
+      ...sources.map(({ recordIds }) => recordIds)
+    ),
   } satisfies PlannedWork;
 });
 

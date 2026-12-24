@@ -593,6 +593,57 @@ describe("the Owner", { timeout: 60_000 }, () => {
     expect(await plannedSchedules(ownerId)).toEqual([]);
   });
 
+  it.each([
+    {
+      name: "replaces the open one with the same task",
+      userId: 1_118_046,
+      stopsFirst: false,
+      task: plannedTask,
+    },
+    {
+      name: "replaces the open one with other words",
+      userId: 1_118_047,
+      stopsFirst: false,
+      task: "look at the Falcon race",
+    },
+    {
+      name: "repeats a stopped one with other words after a list",
+      userId: 1_118_048,
+      stopsFirst: true,
+      task: "look at the Falcon race",
+    },
+  ])(
+    "plans one that $name, and a Forget of a record of the earlier one removes it",
+    async ({ userId, stopsFirst, task }) => {
+      const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
+      await keepNote(ownerId, "Falcon lease", "turn-note");
+      const noteId = await noteIdOf(ownerId, "Falcon lease");
+      await execute(ownerId, [
+        `UPDATE planned_jobs SET record_ids = '["${noteId}"]'`,
+      ]);
+      if (stopsFirst) {
+        await says(userId, "Stop the planned job", [
+          asksForPlannedJob("stop", { goalPlanId }),
+          { say: "Stopped." },
+        ]);
+      }
+      await says(userId, "Do it in two days", [
+        ...(stopsFirst ? [asksForPlannedJob("list")] : []),
+        asksForPlannedJob("plan", { goalPlanId, ...ownerJob(), task }),
+        { say: "Planned." },
+      ]);
+      expect(await activePlannedSchedules(ownerId)).toBe(1);
+
+      await approveForget(
+        userId,
+        await askToForget(userId, ownerId, { noteIds: [noteId] })
+      );
+
+      expect(await plannedRowsOf(ownerId)).toEqual([]);
+      expect(await plannedSchedules(ownerId)).toEqual([]);
+    }
+  );
+
   it("stops one, and the undo puts it back", async () => {
     const userId = 1_118_042;
     const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);

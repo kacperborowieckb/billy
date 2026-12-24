@@ -189,6 +189,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 
 - **`planned_jobs`** has the ops `list`, `plan`, `change`, and `stop`. `list` gives the open job of each goal with its time and its reason, and the last one with what came of it.
 - **A change needs the Owner:** a message that they wrote, or a tap. After outside text, a task that is not in their words waits for a card, and code writes the reason.
+- **What it keeps.** A new or changed job keeps the ids of the records and the private-text facts of the job that it replaces, of each earlier job with the same task, and of each job that `list` showed in this Turn. So a Forget of a record still removes it.
 - **Undo.** Each change has a Receipt line. The undo puts the earlier job back only while nothing changed since and its time is not over ([Receipts and undo](receipts-and-undo.md)).
 
 ## The suggested watch
@@ -196,7 +197,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 A Goal Job can end with one suggestion to watch a web page that will show a useful fact only later. It is the field `watch` of `finish_job`: a name, the "when" line, the URL, and a check of at most 1,200 characters. `watchSuggestionOf` (`goal-watch/watch-suggestion.ts`) and `startSuggestedWatch` (`personal-agent/watch-suggestion-press.ts`) are its two interfaces.
 
 - **Nothing is watched before Start.** The suggestion is a `proposed` [Trigger](triggers.md) with the id of the plan, and code never checks it. The goal of the watch is the goal of the plan.
-- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `quiet_looks.watch_suggested_at`. The job gets the field only when the 7 days are over and fewer than 10 page watches are active, and when the Owner or a lesson did not [stop the suggestions](#what-billy-learns) for the goal. Otherwise code ignores it.
+- **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `watch_suggested_at` of the Quiet Look or of the Planned Job that started the job. The job gets the field only when the 7 days are over and fewer than 10 page watches are active, and when the Owner or a lesson did not [stop the suggestions](#what-billy-learns) for the goal. Otherwise code ignores it.
 - **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, an Operator secret in any field, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
 - **In the Brief**, or in a message of its own as for a result. Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at that message.
 - **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.

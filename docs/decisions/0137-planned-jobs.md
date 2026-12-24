@@ -80,4 +80,5 @@ The current rules are in [Goals](../areas/goals.md#planned-jobs).
 - The words of a task that the planning call did not mark as private are not hidden from a web query of the job. A Part Brief shows a detail that only the task holds on a card.
 - A goal that the Night Review started before this record is known as such only while its Journal Entry and its Schedule row exist. Its Brief most often came before.
 - When the Durable Object stops in a Pause of own work at the exact due time, a Planned Job can stay open with no Schedule. The Owner then stops or changes it, or a change of the goal closes it.
+- A Forget during the few seconds of a planning call after a job does not stop that call, so its plan can still hold the forgotten detail. The same is true when the Owner first deletes the entry of the Work Log and later forgets the Note that it came from.
 - No real model planned a job in the proof. Only the scripted model proves the rules.
