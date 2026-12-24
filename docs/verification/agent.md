@@ -2751,9 +2751,9 @@ pnpm control request --message "zone: Europe/Warsaw" --message 'routine: Run|{"f
 pnpm control request --message "zone: Europe/Warsaw" --message "hostile page" --open-page --open-page-out .scratch/hostile
 ```
 
-`pnpm control mcp-flow --part week-page` makes the page "My week" with the fake Google Calendar and a Reminder, and opens it two times. The calendar gets this Monday and the next Monday in the time of Warsaw. After the calendar changes the tool, the open prints the last events with the reason, and the current Reminders.
-
 The first command prints 8 as the last value and 13 as the current value, with 0 model calls. The report of the second has an empty `reached` list. The local Worker has no Browser Run, so its card has no picture. Not proven here: the picture of the real Browser Run, and the look inside Telegram on a phone.
+
+`pnpm control mcp-flow --part week-page` makes the page "My week" with the fake Google Calendar and a Reminder, and opens it two times. The calendar gets this Monday and the next Monday in the time of Warsaw. After the calendar changes the tool, the open prints the last events with the reason, and the current Reminders.
 
 ## Outbox
 

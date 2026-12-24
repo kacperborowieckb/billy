@@ -1558,7 +1558,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0112-composed-reads.md",
         "docs/decisions/0113-standing-permission-over-typed-effects.md",
-        "docs/decisions/0114-night-review.md"
+        "docs/decisions/0114-night-review.md",
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
       ]
     },
     {
@@ -1659,7 +1660,8 @@
         "docs/areas/triggers.md",
         "docs/decisions/0107-code-mode-and-read-only-compute.md",
         "docs/areas/code-mode.md",
-        "docs/decisions/0113-standing-permission-over-typed-effects.md"
+        "docs/decisions/0113-standing-permission-over-typed-effects.md",
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
       ]
     },
     {
@@ -2070,7 +2072,8 @@
       "purpose": [
         "Makes, stores, sends, and opens the pages of the Owner (apps/agent/src/billy-page).",
         "BillyPages is the store: a page, its versions, the last value of each source, and its files.",
-        "readPageSource reads one declared Page Source of any kind, with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
+        "readPageSource reads one frozen Page Source of any kind (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
+        "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open.",
         "makePage refuses typed numbers, sources that do not answer, and layout problems, and then stores the page with its picture.",
         "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
         "The Edge routes /pages/open, /pages/last-values, and /pages/source show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
@@ -2085,7 +2088,8 @@
       "docs": [
         "docs/areas/billy-pages.md",
         "docs/decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md",
-        "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md"
+        "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md",
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
       ]
     }
   ]

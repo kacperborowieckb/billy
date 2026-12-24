@@ -63,7 +63,7 @@ Values of the Behavior Config ([0107](../decisions/0107-code-mode-and-read-only-
 - **Taint follows data.** A row whose entry, Routine, Note, or File is `untrusted` is `untrusted`. The run is `untrusted` when its snapshot holds any `untrusted` row, also a row that the Script did not return, because the Script could read each row of its snapshot; nothing lowers the Trust Level. Then code puts the values (or the failure) for the model inside the Untrusted Content marker, so the Turn becomes `untrusted` and its gate decides with `readOutsideText` by the rule of [Approvals and trust](approvals-and-trust.md). A run over only `owner` rows does not change the Turn trust.
 - **File text.** When the snapshot holds an `untrusted` File extract, the marker also holds the File text marker, so the run is one that got `untrusted` File text and the rules of [0106](../decisions/0106-file-intake.md) section 4 apply: each later change of the Turn waits for the Owner. Before the run, code records a File text read (`Files.recordTextRead`) for each File of the snapshot, so the writes of the Turn join the File copies and a Forget of the File finds the Turn.
 - A run whose rows are more than `scriptSnapshotMaxRows` does not load and gets the reason. An unknown Tracker id is a tool error.
-- **Snapshot hash.** SHA-256 of the JSON of the rows, so a replay shows when the data changed after the run. The row ids in the Trace are those of Trackers, entries, Notes, Files, and Journal Entries (sequences).
+- **Snapshot hash.** SHA-256 of the JSON of the rows, so a replay shows when the data changed after the run. The row ids in the Trace are those of Trackers, entries, Notes, Files, Reminders, and Journal Entries (sequences).
 
 ## A Script of a page
 

@@ -35,6 +35,8 @@ Issue [#1168](https://github.com/kacperborowieckb/billy/issues/1168), part 5 of 
 - The Call Fingerprint includes the description of the tool. A service that changes only the words also stops the source until Billy makes the page again.
 - A value of a service has no record ids, so a Forget of a record does not find it. The value is the data of the service. The next open reads it again, and the value goes with its version.
 - A Reminder that was sent is not in the Snapshot.
+- A relative date is always text. A tool that wants a number for a time cannot get a relative one.
+- Only the service sources of a page name its own accounts. When Billy reads a service itself and writes its words into the layout, the version is `untrusted`, but a later read of the page names no account.
 
 ## Revisit if
 
