@@ -11,6 +11,7 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { itemLine, pressNewestApproval } from "./device-approval.ts";
 import { grantLines, revokeGrantLines } from "./device-grants.ts";
 import { DeviceNotPaired } from "./device-not-paired.ts";
+import { newestPageCard, openPageOfDeviceLines } from "./device-open-page.ts";
 import { instanceUrlOf, makePairingCode } from "./device-pairing.ts";
 import { pressLines, waitForPictures } from "./device-press.ts";
 import { progressLines } from "./device-progress.ts";
@@ -130,6 +131,7 @@ interface ChatTarget {
   readonly token: string;
   readonly ownerId: string;
   readonly openingLines: readonly string[];
+  readonly modelCallCount: () => number | null;
   readonly closingLines: () => readonly string[];
 }
 
@@ -179,6 +181,7 @@ const localTarget = Effect.fnUntraced(function* localTarget(
       renderAddedOwner(owner),
       ...connectionLines,
     ],
+    modelCallCount: () => fakes.modelCalls().length,
     closingLines: () => [
       `Model calls in total: ${fakes.modelCalls().length}`,
       `Telegram sendMessage calls in total: ${fakes.sentTelegramMessages().length}`,
@@ -199,6 +202,7 @@ export const instanceTarget = Effect.fnUntraced(function* instanceTarget(
     token,
     ownerId,
     openingLines: [`Instance: ${workerUrl}, Owner ${ownerId}`],
+    modelCallCount: () => null,
     closingLines: () => [],
   } satisfies ChatTarget;
 });
@@ -281,6 +285,8 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   afterRevoke,
   press,
   waitPictures,
+  openPage,
+  openPageOut,
   target,
 }: {
   readonly messages: readonly string[];
@@ -295,6 +301,8 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   readonly afterRevoke: readonly string[];
   readonly press: string | undefined;
   readonly waitPictures: number;
+  readonly openPage: boolean;
+  readonly openPageOut: string | undefined;
   readonly target: Option.Option<{
     readonly workerUrl: string;
     readonly ownerId: string;
@@ -351,7 +359,19 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   if (waitPictures > 0) {
     yield* waitForPictures(socket, waitPictures);
   }
-  lines.push(...(yield* transcriptLines(socket)), ...chatTarget.closingLines());
+  lines.push(...(yield* transcriptLines(socket)));
+  if (openPage) {
+    lines.push(
+      ...(yield* openPageOfDeviceLines({
+        workerUrl: new URL(chatTarget.workerUrl),
+        device,
+        card: yield* newestPageCard(socket),
+        modelCallCount: chatTarget.modelCallCount,
+        out: openPageOut,
+      }))
+    );
+  }
+  lines.push(...chatTarget.closingLines());
   if (contains !== undefined) {
     if (!replyPartsContain([replyText], contains)) {
       return yield* new ReplyMissing({ contains, reply: replyText });

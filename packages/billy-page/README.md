@@ -59,6 +59,10 @@ The colors, type, and spaces are the custom properties of [@repo/tokens](../toke
 
 `telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the two paths that it gets, shows the last values, and then replaces each source with its current value. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
 
+## The page in the app
+
+`@repo/billy-page/app-page` holds what the app puts around the live page in its web view. `appPageListener` sends each event of the page to the app, and `showSourcesScript(sources)` gives the page new values. `appPageEventOf` reads a message, `isLinkOfSources` checks a link again, and `staysInThePage` tells which addresses the web view may load. The bench uses the same functions.
+
 ## The bench
 
 ```sh
@@ -70,6 +74,8 @@ This writes `picture.png` at phone width and `report.json`. The report lists the
 The command draws the page two times: one time for the picture and one time for the taps. After a picture, Chrome sends no tap to the sandboxed frame of a live page.
 
 A page folder holds `layout.html` and `drawing.json`. Code calls the same bench with `openBench()` from `@repo/billy-page/bench`.
+
+`--surface app` draws the page with the code of the app around it. `--engine webkit` uses WebKit in place of Chrome ([verification guide](../../docs/verification/billy-page.md#look-at-it)).
 
 `--surface telegram` draws the page in the document that a Telegram Mini App opens. An address of a running local Worker in place of the folder opens that page, with its launch fields after `#`.
 

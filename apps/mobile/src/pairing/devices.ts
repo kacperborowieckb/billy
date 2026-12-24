@@ -1,4 +1,3 @@
-import { deviceAuthorizationOf } from "@repo/contracts/device-socket";
 import type { Pairing } from "@repo/contracts/device-socket";
 import {
   DeviceListAnswerSchema,
@@ -9,6 +8,8 @@ import {
 import type { DeviceRefusal, DeviceSummary } from "@repo/contracts/devices";
 import type { DeviceId } from "@repo/contracts/pairing";
 import { Option, Schema } from "effect";
+
+import { deviceRequest, postJson } from "./device-request";
 
 export type DevicesResult<Value> =
   | { readonly kind: "done"; readonly value: Value }
@@ -25,20 +26,6 @@ const unreachable = {
   kind: "refused",
   message: "Billy did not answer. Check the network and try again.",
 } as const;
-
-const deviceRequest = async (
-  pairing: Pairing,
-  path: string,
-  init: RequestInit
-) =>
-  await fetch(`${pairing.instanceUrl}${path}`, {
-    ...init,
-    redirect: "error",
-    headers: {
-      ...init.headers,
-      Authorization: deviceAuthorizationOf(pairing),
-    },
-  }).catch(() => null);
 
 type Reply =
   | { readonly kind: "notPaired" }
@@ -87,11 +74,7 @@ export const revokeDevice = async (
   deviceId: DeviceId
 ): Promise<DevicesResult<DeviceId>> => {
   const reply = await replyOf(
-    await deviceRequest(pairing, revokeDevicePath, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId }),
-    })
+    await deviceRequest(pairing, revokeDevicePath, postJson({ deviceId }))
   );
   if (reply.kind !== "body") {
     return reply;

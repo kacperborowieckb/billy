@@ -13,6 +13,12 @@ export interface BillyTextPlace {
   readonly undoButtons?: readonly ShownUndoButton[] | undefined;
 }
 
+export interface ShownPageCard {
+  readonly pageId: string;
+  readonly text: string;
+  readonly picture: ShownPicture | undefined;
+}
+
 export interface ShownText {
   readonly text: string;
   readonly undoButtons?: readonly ShownUndoButton[] | undefined;

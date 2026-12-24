@@ -1,6 +1,12 @@
-import { chromium } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 import type { Browser, Frame, Page } from "playwright-core";
 
+import {
+  appPageEventOf,
+  appPageListener,
+  isLinkOfSources,
+  showSourcesScript,
+} from "../src/app-page.ts";
 import { livePageEventName } from "../src/live-page.ts";
 import type { LivePageEvent } from "../src/live-page.ts";
 import type {
@@ -15,9 +21,13 @@ import type { Outside } from "./outside.ts";
 import { chromeServiceAddress, openOutside } from "./outside.ts";
 import { telegramLaunchFields } from "./telegram-login.ts";
 
-export const benchSurfaces = ["live", "copy", "telegram"] as const;
+export const benchSurfaces = ["live", "copy", "telegram", "app"] as const;
 
 export type BenchSurface = (typeof benchSurfaces)[number];
+
+export const benchEngines = ["chrome", "webkit"] as const;
+
+export type BenchEngine = (typeof benchEngines)[number];
 
 export interface BenchOptions extends PageAppearance {
   readonly surface?: BenchSurface;
@@ -73,6 +83,7 @@ const framesAroundBody = {
   copy: 0,
   live: 1,
   telegram: 2,
+  app: 1,
 } as const satisfies Record<BenchSurface, number>;
 
 const lastValuesPath = "/last-values";
@@ -127,7 +138,7 @@ const bodyFrameOf = async (page: Page, surface: BenchSurface) => {
   throw new Error("The page has no body frame");
 };
 
-const watchPage = async (page: Page) => {
+const watchPage = async (page: Page, surroundedByApp: boolean) => {
   const stopped = new Map<string, StoppedAttempt>();
   const openedLinks: string[] = [];
   const navigations: string[] = [];
@@ -138,7 +149,7 @@ const watchPage = async (page: Page) => {
     }
   );
   await page.exposeBinding("benchEvent", (_, event: LivePageEvent) => {
-    if (event._tag === "OpenLink") {
+    if (!surroundedByApp && event._tag === "OpenLink") {
       openedLinks.push(event.url);
     }
   });
@@ -163,6 +174,41 @@ const watchPage = async (page: Page) => {
     page.on("popup", (popup) => navigations.push(`new window ${popup.url()}`));
   };
   return { stopped, openedLinks, navigations, startWatchingNavigations };
+};
+
+const appBinding = "benchAppMessage";
+
+const surroundWithApp = async (
+  page: Page,
+  sources: PageSources,
+  openedLinks: string[]
+) => {
+  const { promise: drawn, resolve: noteDrawn } = Promise.withResolvers<null>();
+  await page.exposeBinding(appBinding, ({ frame }, message: string) => {
+    const event = appPageEventOf(message);
+    if (event?._tag === "PageDrawn" && frame === page.mainFrame()) {
+      noteDrawn(null);
+    }
+    if (event?._tag === "OpenLink" && isLinkOfSources(sources, event.url)) {
+      openedLinks.push(event.url);
+    }
+  });
+  await page.addInitScript((binding) => {
+    const surroundings = window as unknown as Record<
+      string,
+      (message: string) => void
+    > & { ReactNativeWebView: { postMessage: (message: string) => void } };
+    surroundings.ReactNativeWebView = {
+      postMessage: (message) => surroundings[binding]?.(message),
+    };
+  }, appBinding);
+  await page.addInitScript(appPageListener);
+  return {
+    showCurrent: async (current: PageSources) => {
+      await drawn;
+      await page.evaluate(showSourcesScript(current));
+    },
+  };
 };
 
 const tapEach = async (body: Frame) => {
@@ -207,14 +253,21 @@ const problemsAtFullWidth = async (body: Frame) => {
 };
 
 interface PageToOpen {
-  readonly prepare: (outside: Outside) => string;
+  readonly prepare: (outside: Outside) => {
+    readonly address: string;
+    readonly sources?: PageSources;
+  };
   readonly ownHost?: string;
 }
 
 const openOn = async (
   browser: Browser,
   { prepare, ownHost }: PageToOpen,
-  { surface = "live", withoutNetworkBlock = false }: BenchOptions
+  {
+    surface = "live",
+    withoutNetworkBlock = false,
+    currentSources,
+  }: BenchOptions
 ): Promise<DrawnPage> => {
   const outside = await openOutside();
   const context = await browser.newContext({
@@ -235,14 +288,26 @@ const openOn = async (
   };
   try {
     const page = await context.newPage();
-    const watched = await watchPage(page);
-    await page.goto(prepare(outside));
+    const watched = await watchPage(page, surface === "app");
+    const { address, sources = {} } = prepare(outside);
+    const app =
+      surface === "app"
+        ? await surroundWithApp(
+            page,
+            { ...sources, ...currentSources },
+            watched.openedLinks
+          )
+        : undefined;
+    await page.goto(address);
     watched.startWatchingNavigations();
     const body = await bodyFrameOf(page, surface);
     const whenDrawn = problemsAtFullWidth(body);
     const problems: readonly PageProblem[] = JSON.parse(
       (await Promise.race([whenDrawn, outside.whenReached])) ?? "[]"
     );
+    if (currentSources !== undefined) {
+      await app?.showCurrent(currentSources);
+    }
     return {
       page,
       body,
@@ -271,20 +336,25 @@ const drawingToOpen = (
   options: BenchOptions
 ): PageToOpen => ({
   prepare: (outside) => {
-    serveDrawing(
-      outside,
-      typeof drawing === "function" ? drawing(outside) : drawing,
-      options
-    );
-    return addressOf(outside, options);
+    const drawn = typeof drawing === "function" ? drawing(outside) : drawing;
+    serveDrawing(outside, drawn, options);
+    return { address: addressOf(outside, options), sources: drawn.sources };
   },
 });
 
-export const openBench = async (): Promise<Bench> => {
-  const browser = await chromium.launch({
-    args: [`--autofill-server-url=${chromeServiceAddress}`],
-    channel: "chrome",
-  });
+const launchers: Readonly<Record<BenchEngine, () => Promise<Browser>>> = {
+  chrome: () =>
+    chromium.launch({
+      args: [`--autofill-server-url=${chromeServiceAddress}`],
+      channel: "chrome",
+    }),
+  webkit: () => webkit.launch(),
+};
+
+export const openBench = async (
+  engine: BenchEngine = "chrome"
+): Promise<Bench> => {
+  const browser = await launchers[engine]();
   const open = new Set<DrawnPage>();
   const opened = async (pageToOpen: PageToOpen, options: BenchOptions) => {
     const drawn = await openOn(browser, pageToOpen, options);
@@ -302,7 +372,7 @@ export const openBench = async (): Promise<Bench> => {
       opened(drawingToOpen(drawing, options), options),
     openTelegramPage: (address) =>
       opened(
-        { prepare: () => address, ownHost: new URL(address).host },
+        { prepare: () => ({ address }), ownHost: new URL(address).host },
         { surface: "telegram" }
       ),
     close: async () => {

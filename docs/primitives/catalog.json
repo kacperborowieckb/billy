@@ -1238,7 +1238,7 @@
       "id": "display-transcript",
       "purpose": [
         "The Display transcript (decision 0092): the store in the Personal Agent of what the Owner saw in all Channels, separate from the Conversation.",
-        "Each item has a cursor, an item id, a kind (OwnerText, BillyText, BillyReaction, BillyOwnerProofLink, BillyDocument, BillyApprovals, or ApprovalsEdited), its Channel, a channel message id, its text, the channel message id that it replies to, the file name of a document, the Event id of its Turn when it has one, and the time it was stored.",
+        "Each item has a cursor, an item id, a kind (OwnerText, BillyText, BillyReaction, BillyOwnerProofLink, BillyDocument, BillyApprovals, or ApprovalsEdited), its Channel, a channel message id, its text, the channel message id that it replies to, the file name of a document, the Event id of its Turn when it has one, and the time it was stored. The item of a Page card also has the id of its Billy Page.",
         "page reads the newest page, the page before a cursor, or the page after a cursor, at most 30 items in cursor order with hasMore; a document item has no text in a page (a picture has its caption), and an item with a reply id has the quoted text, Owner proof link label, or document file name of the same Channel (at most 200 characters) when the transcript has it.",
         "document reads the file name and the text, or the File id of a picture, of one document item by its item id (transcript-documents).",
         "DeviceSockets sends a frame to every open device socket of the Owner; a send that fails is logged.",
@@ -1474,7 +1474,8 @@
         "The chat shows an Owner proof link item as a button: a tap asks the Edge for an Owner proof token with the device secret and opens the Edge page with the token in an auth session (expo-web-browser).",
         "The Devices screen lists the Devices of the Owner, revokes another Device, and unpairs this iPhone. The app ends its pairing on the DeviceRevoked frame, a close with code 4403, or a 401 from the device list after a failed connect: it deletes the Keychain pairing, every row of the phone cache, and the opened document.",
         "The Allowed without asking screen (app/grants.tsx) opens from the ... menu: it reads the live Grants over the device socket on focus, shows each with its use count and last use, and revokes one with RevokeGrant.",
-        "The Progress screen (app/progress.tsx, src/progress) opens from the ... menu: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache.",
+        "The Progress screen (app/progress.tsx, src/progress) is the first entry of the Pages screen: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache.",
+        "The Pages screen (app/pages, src/pages) opens from the ... menu and lists Progress and each Billy Page, the last used first. One page screen shows any page in a web view: the values that the phone keeps, then the current ones, also offline. A Page card in the chat opens it, and a new transcript revision removes the kept pages.",
         "The paperclip menu and the voice memo button send a File: the app keeps a copy and an outbox row, uploads it with a client message id to POST /app/files while the socket is connected, tries again until it is stored, and shows a stored File by its name and kind."
       ],
       "roots": ["apps/mobile"],
@@ -1510,7 +1511,8 @@
         "The owner-proof module holds the Owner proof token route, its request and answer, the edge path of an Owner proof link, and the page URL that carries the token.",
         "The approval contract defines the PressApproval and ShowApprovalDetails frames of the app, the PressStored and PressAnswered frames of the server, the answers of a press, and the button labels (approvalButtonLabels) that Telegram and the app show; the transcript contract defines the shown fields of an Approval in the BillyApprovals and ApprovalsEdited items, with optional answerLabels that replace Approve and Reject for that Approval (a Routine card shows Start and No).",
         "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line.",
-        "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer."
+        "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer.",
+        "The page contract (billy-page.ts) holds the routes that open and list Billy Pages, their requests, and their answers."
       ],
       "roots": ["packages/contracts"],
       "docs": [
@@ -2071,7 +2073,8 @@
         "The bench (openBench, or pnpm --filter @repo/billy-page bench) draws a page at phone size to a picture and lists each request, stopped attempt, navigation, and opened link.",
         "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.",
         "telegramPageDocument is the document of a Telegram Mini App around a live page, and telegramPolicy is its content security policy.",
-        "The bench can also open a page of a running local Worker by its address."
+        "The bench can also open a page of a running local Worker by its address, and it can run on WebKit.",
+        "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address."
       ],
       "roots": ["packages/billy-page"],
       "docs": [
@@ -2089,8 +2092,8 @@
         "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open.",
         "makePage refuses typed numbers, sources that do not answer, and layout problems, and then stores the page with its picture.",
         "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
-        "The Edge routes /pages/open, /pages/last-values, and /pages/source show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
-        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does."
+        "The Edge routes /pages/open, /pages/last-values, /pages/source, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
+        "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does."
       ],
       "roots": [
         "apps/agent/src/billy-page",

@@ -1,15 +1,17 @@
+import type { ShownPageCard } from "../display-transcript/shown-items.ts";
 import type { OutgoingPageCard, OutgoingPicture } from "./channel.ts";
 
-interface ShownPageCard {
-  readonly text: string;
+interface PageCardParts extends ShownPageCard {
   readonly picture: OutgoingPicture | undefined;
 }
 
 export const shownPageCardOf = ({
   conversationId,
+  pageId,
   name,
   picture,
-}: OutgoingPageCard): ShownPageCard => ({
+}: OutgoingPageCard): PageCardParts => ({
+  pageId,
   text: name,
   picture:
     picture === undefined

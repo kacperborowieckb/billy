@@ -230,6 +230,18 @@ const deviceChat = Command.make(
       ),
       Flag.withDefault(0)
     ),
+    openPage: Flag.Boolean("open-page").pipe(
+      Flag.withDescription(
+        "At the end, open the page of the newest page card as the app does: the page list, the last values, and the current value of each source. Then revoke this Device and print the refusals."
+      ),
+      Flag.withDefault(false)
+    ),
+    openPageOut: Flag.String("open-page-out").pipe(
+      Flag.withDescription(
+        "With --open-page, also draw the page in the web view of the app in Google Chrome with the page bench, and write picture.png and report.json to this folder."
+      ),
+      Flag.optional
+    ),
   },
   ({
     message,
@@ -244,6 +256,8 @@ const deviceChat = Command.make(
     afterRevoke,
     press,
     waitPictures,
+    openPage,
+    openPageOut,
     url,
     owner,
   }) =>
@@ -267,6 +281,8 @@ const deviceChat = Command.make(
         afterRevoke,
         press: Option.getOrUndefined(press),
         waitPictures,
+        openPage,
+        openPageOut: Option.getOrUndefined(openPageOut),
         target: Option.zipWith(url, owner, (workerUrl, ownerId) => ({
           workerUrl,
           ownerId,
