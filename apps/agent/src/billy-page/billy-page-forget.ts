@@ -57,7 +57,7 @@ const goneVersions = ({
 
 const ofGoneVersionOrRecord = (forgotten: ForgottenByPages) =>
   sql`(held.page_id, held.version) IN (SELECT page_id, version FROM (${goneVersions(forgotten)}))
-    OR EXISTS (SELECT 1 FROM json_each(held.record_ids) AS record WHERE record.value IN ${setOf([...forgotten.recordIds, ...forgotten.jobIds])})`;
+    OR EXISTS (SELECT 1 FROM json_each(held.record_ids) AS record WHERE record.value IN ${setOf([...forgotten.recordIds, ...forgotten.jobIds, ...forgotten.requestEventIds])})`;
 
 interface PageRow {
   readonly rowId: number;

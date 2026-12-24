@@ -105,6 +105,7 @@ export const researchValueOf = Effect.fnUntraced(function* researchValueOf(
       ...new Set([
         research.jobId,
         ...(yield* research.recordIdsRead),
+        ...(research.request.messageEventIds ?? []),
         ...taken
           .filter(({ pictureNumber }) => shownNumbers.includes(pictureNumber))
           .map(({ fileId }) => fileId),

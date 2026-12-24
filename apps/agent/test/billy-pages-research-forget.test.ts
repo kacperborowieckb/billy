@@ -17,15 +17,11 @@ import {
   startsJob,
   tapUpdate,
 } from "./billy-page-research-flow.ts";
-import {
-  jobTurnCalls,
-  resetJobModel,
-  scriptJobModel,
-} from "./fake-job-model.ts";
+import { resetJobModel, scriptJobModel } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { everyStoreText, keepNote, noteIdOf } from "./forget-test-agent.ts";
-import { finishJob, keepWorking, waitFor } from "./job-start-flow.ts";
+import { finishJob, jobsOf, keepWorking, waitFor } from "./job-start-flow.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { countOf, ownerInWarsaw, sqlIn } from "./routine-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
@@ -49,6 +45,23 @@ const ownerWithWish = async (userId: number) => {
   return { userId, ownerId, noteId: await noteIdOf(ownerId, wish) };
 };
 
+const steersWithWish = async (userId: number, ownerId: string) => {
+  await waitFor(async () => {
+    const jobs = await jobsOf(ownerId);
+    expect(jobs.at(-1)?.status).toBe("running");
+  });
+  scriptModel([
+    { callTool: captureNoteToolName, input: { text: wish } },
+    { callTool: messageBackgroundJobToolName, input: {} },
+    { say: "The job knows it." },
+  ]);
+  await say(
+    userId,
+    "Only flats with a balcony, keep that",
+    fakeTelegram.sent.length
+  );
+};
+
 const forgets = async (
   userId: number,
   ownerId: string,
@@ -63,9 +76,9 @@ const rowsHolding = async (ownerId: string, text: string) => {
   return stored.filter((row) => row.includes(text));
 };
 
-const versionsHolding = async (ownerId: string, text: string) => {
+const pageRowsHolding = async (ownerId: string, text: string) => {
   const rows = await rowsHolding(ownerId, text);
-  return rows.filter((row) => row.startsWith("billy_page_versions"));
+  return rows.filter((row) => row.startsWith("billy_page"));
 };
 
 const objectCountOf = async (ownerId: string) => {
@@ -112,23 +125,10 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
       makesResearchPage(),
       finishJob(madePage),
     ]);
-    await waitFor(() => expect(jobTurnCalls()).toHaveLength(1));
-    scriptModel([
-      {
-        callTool: captureNoteToolName,
-        input: { text: wish },
-      },
-      { callTool: messageBackgroundJobToolName, input: {} },
-      { say: "The job knows it." },
-    ]);
-    await say(
-      userId,
-      "Only flats with a balcony, keep that",
-      fakeTelegram.sent.length
-    );
+    await steersWithWish(userId, ownerId);
     resolve(undefined);
     await cardsShown(1);
-    expect(await versionsHolding(ownerId, "balcony")).toHaveLength(1);
+    expect(await pageRowsHolding(ownerId, "balcony")).toHaveLength(1);
 
     await forgets(userId, ownerId, {
       noteIds: [await noteIdOf(ownerId, wish)],
@@ -167,6 +167,35 @@ describe("Forget and a page from research", multiTurnTimeout, () => {
     await cardsShown(3);
     const updated = await lastValuesOf(userId, pageId);
     expect(updated.drawing.sources["found"]?.data).toEqual(newFlats);
+  });
+
+  it("deletes the result of an Update that a message of a forgotten Note steered", async () => {
+    const userId = 1_169_205;
+    const ownerId = await ownerInWarsaw(userId);
+    const pageId = await pageOfJob(userId);
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    scriptJobModel([
+      { waitsFor: promise },
+      keepWorking("The Owner has one more wish."),
+      givesNewResult(flatsForAna),
+      finishJob("There is one."),
+    ]);
+    await tapUpdate(userId, pageId);
+    await steersWithWish(userId, ownerId);
+    resolve(undefined);
+    await cardsShown(2);
+    expect(await pageRowsHolding(ownerId, "balcony for Ana")).not.toEqual([]);
+
+    await forgets(userId, ownerId, {
+      noteIds: [await noteIdOf(ownerId, wish)],
+    });
+
+    expect(await pageRowsHolding(ownerId, "balcony")).toEqual([]);
+    const { drawing } = await lastValuesOf(userId, pageId);
+    expect(drawing.sources["found"]).toMatchObject({
+      data: null,
+      problem: noValueKeptProblem,
+    });
   });
 
   it("leaves a forgotten picture of the job on no page", async () => {

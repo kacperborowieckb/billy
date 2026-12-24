@@ -104,7 +104,7 @@ The code is in `apps/mobile/src/pages`. One screen (`app/pages/[page].tsx`) show
 
 - A version goes when the Turn that made it is in the plan, or when its name, layout, or sources name a forgotten id. The Turns that name such a page join the plan, except the Turns that made its earlier versions, because those cannot hold what a later version said.
 - A version also goes when the job that made it is forgotten, or when its request holds a forgotten message, also one that steered the job.
-- A last value and a file go when their version goes, or when their `record_ids` hold a forgotten id. The next open reads the value again from what is left. A result of research does not come back, and Update can bring a new one.
+- A last value and a file go when their version goes, or when their `record_ids` hold a forgotten id. For a result of research, these include the messages of the request and the messages that steered its job. The next open reads the value again from what is left. A result of research does not come back, and Update can bring a new one.
 - A page with no version left goes, and its card opens nothing. Else the newest version that is left is the current one.
 - Each Forget raises the transcript revision, so each phone drops its copies of pages and of the list at its next connect.
 - The preview names the pages that go and the pages that only lose saved values ([Storage and Forget](storage-and-forget.md)).
