@@ -58,8 +58,10 @@ This doc holds only the rules that are true in code. They come from a watch over
 ## A watch on mail
 
 - A Gmail watch follows the rules of each service watch. Code has no rule for mail.
-- **The search and the Script.** The model note of `search_threads` gives the form. The search has the sender, 50 threads, and a fixed start day, two days before the setup. The Script takes each message of that sender from the day before the setup on, and the Fire key is the message id. So a mail stays a match when the Owner reads or archives it, and it is told once.
-- **Why the Script checks the sender and the date.** Gmail gives whole threads, so a new mail brings the older mails and the mails of other people in its thread.
+- **The search and the Script.** The model note of `search_threads` gives a form for one person and a form for all new mail. Both search 50 threads. The Fire key is the message id, and the values are the name of the sender and the subject. So a mail stays a match when the Owner reads or archives it, and it is told once.
+- **One person.** The search has the sender and a fixed start day, two days before the setup. The Script takes each message of that sender from the day before the setup on.
+- **All new mail** ([#1079](https://github.com/kacperborowieckb/billy/issues/1079)). The search is `-from:me newer_than:4d`, so its window moves with each check. The Script takes each message from two days before today on, and no message with the label `SENT` or `DRAFT`.
+- **Why the Script checks each message.** Gmail gives whole threads, so a new mail brings the older mails, the mails of other people, and the mails and drafts of the Owner in its thread. A Script that keys each message sends one alert for each of them. A thread also leaves the 50 newest and comes back with a new reply, so the form for all mail has a moving start day: an older mail in it is never a match again.
 - **A reached request limit.** The one-day line of [Failure](#failure) comes only when the limit stays reached for 24 hours. Google starts it again each day, so a shorter stop is silent. Google documents an HTTP 429 for its limits for each minute, and no answer for the daily limit. An HTTP error fails the check as `failed`, and a tool error as `service_error`. Both try again at the next poll. A mail that came in that time fires at the first good poll.
 
 ## Failure
@@ -129,6 +131,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 - A read gives one result. A service that pages its result shows only the first page, so an item that moves off the page and back fires again.
 - A Gmail search shows at most 20 threads, or 50 when the call asks for them, and at most 5 mails of each thread. A watched mail outside them is not seen. Google does not document which 5 mails it shows. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) checks it on a real mailbox.
 - A mail that goes to the Trash and comes back fires again.
+- A watch on all new mail does not tell a mail that is more than two days old at the first good check, for example after a long pause. When more than 50 threads get a mail in that window, a mail that leaves the result and comes back fires again.
 - The request limit of Gmail is for all Owners of the Instance. When it is reached, all mail work stops until midnight Pacific Time.
 - A service that answers an error as a normal result looks like no match. The stored keys then leave, and the next good answer can fire again. The tool description asks the Script to throw on an unexpected shape.
 - A Reconnect to the same account also pauses the watch until a tap.

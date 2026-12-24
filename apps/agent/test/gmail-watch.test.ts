@@ -12,6 +12,9 @@ import type {
   FakeMailAddress,
 } from "../control/mcp-flow/fake-gmail-inbox.ts";
 import {
+  fakeGmailEachMailOfThreadWatch,
+  fakeGmailNewMailWatch,
+  fakeGmailNewMailWatchRequest,
   fakeGmailWatchOf,
   fakeGmailWatchRequest,
 } from "../control/mcp-flow/fake-gmail-watch.ts";
@@ -21,10 +24,13 @@ import {
 } from "../control/mcp-flow/fake-gmail.ts";
 import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
+import { runBlockLabel } from "../src/personal-agent/context-labels.ts";
 import { triggerToolName } from "../src/trigger/trigger-values.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
+  contextBlockOf,
   fakeMcpServer,
+  fakeModel,
   fakeTelegram,
   resetFakes,
   scriptModel,
@@ -52,21 +58,29 @@ const ben: FakeMailAddress = { name: "Ben Ode", address: "ben@example.com" };
 
 let mails: readonly FakeMail[] = [];
 
-const mailArrives = (id: string, from: FakeMailAddress, threadId: string) => {
+const addMail = (
+  mail: Pick<FakeMail, "id" | "threadId" | "from" | "labelIds">
+) => {
   mails = [
     ...mails,
     {
-      id,
-      threadId,
-      from,
+      ...mail,
       to: [fakeGmailOwner],
       date: new Date().toISOString(),
-      subject: `Mail ${id}`,
+      subject: `Mail ${mail.id}`,
       body: "The train is booked.",
-      labelIds: ["INBOX", "UNREAD"],
     },
   ];
 };
+
+const mailArrives = (id: string, from: FakeMailAddress, threadId: string) =>
+  addMail({ id, from, threadId, labelIds: ["INBOX", "UNREAD"] });
+
+const ownerWrites = (
+  id: string,
+  threadId: string,
+  label: "SENT" | "DRAFT" = "SENT"
+) => addMail({ id, from: fakeGmailOwner, threadId, labelIds: [label] });
 
 const searches = () =>
   fakeMcpServer.calls.filter(({ tool }) => tool === "search_threads");
@@ -106,7 +120,11 @@ const limitedPollTellsNothing = async (ownerId: string) => {
   expect(row).toMatchObject({ state: "active", last_failure: "failed" });
 };
 
-const watchingAna = async (userId: number) => {
+const startMailWatch = async (
+  userId: number,
+  request: string,
+  input: ReturnType<typeof fakeGmailWatchOf>
+) => {
   const ownerId = await ownerInWarsaw(userId);
   await setQuietHours(
     ownerId,
@@ -117,13 +135,12 @@ const watchingAna = async (userId: number) => {
     gmailCatalogId,
     defaultBehaviorConfig.mcpConnectTimeoutMillis
   );
-  const input = fakeGmailWatchOf(ana);
   scriptModel([
     gmailCall("search_threads", { query: "from:ana" }),
     { callTool: triggerToolName, input },
     { say: "Tap Start to watch." },
   ]);
-  await say(userId, fakeGmailWatchRequest, fakeTelegram.sent.length);
+  await say(userId, request, fakeTelegram.sent.length);
   const card = await pendingCardOf(ownerId);
   await pressApprove(userId, card);
   await advanceUntil(async () => {
@@ -131,24 +148,47 @@ const watchingAna = async (userId: number) => {
     expect(row?.last_checked_at).not.toBeNull();
   });
   await advanceUntil(() =>
-    expect(sentTexts().at(-1)).toContain('I watch "Mail from Ana" now')
+    expect(sentTexts().at(-1)).toContain(`I watch "${input.label}" now`)
   );
-  return { ownerId, card, input };
+  return { ownerId, card };
+};
+
+const watchingAna = async (userId: number) => {
+  const input = fakeGmailWatchOf(ana);
+  return {
+    ...(await startMailWatch(userId, fakeGmailWatchRequest, input)),
+    input,
+  };
+};
+
+const fireKeysOf = async (ownerId: string) => {
+  const rows = await sqlIn<{ fire_key: string }>(
+    ownerId,
+    "SELECT fire_key FROM trigger_fires ORDER BY rowid"
+  );
+  return rows.map(({ fire_key: key }) => key);
+};
+
+const lastMatchShownToModel = () => {
+  const { prompt } = fakeModel.doGenerateCalls.at(-1) ?? { prompt: [] };
+  return contextBlockOf(prompt, runBlockLabel);
+};
+
+const connectToMailbox = () => {
+  resetFakes();
+  mails = fakeGmailInbox.map((mail) => ({
+    ...mail,
+    date: new Date(Date.parse(mail.date) - 30 * dayMillis).toISOString(),
+  }));
+  fakeMcpServer.speakModernEra(true);
+  fakeMcpServer.useTools(fakeGmailTools);
+  fakeMcpServer.answerWith((tool, args, params) =>
+    createFakeGmailMailbox({ mails }).answerTool(tool, args, params)
+  );
 };
 
 describe("a watch on the mail of one person", multiTurnTimeout, () => {
-  beforeEach(() => {
-    resetFakes();
-    mails = fakeGmailInbox.map((mail) => ({
-      ...mail,
-      date: new Date(Date.parse(mail.date) - 30 * dayMillis).toISOString(),
-    }));
-    fakeMcpServer.speakModernEra(true);
-    fakeMcpServer.useTools(fakeGmailTools);
-    fakeMcpServer.answerWith((tool, args, params) =>
-      createFakeGmailMailbox({ mails }).answerTool(tool, args, params)
-    );
-  });
+  beforeEach(connectToMailbox);
   useFakeClock();
 
   it("starts with one tap and tells each new mail once", async () => {
@@ -174,9 +214,7 @@ describe("a watch on the mail of one person", multiTurnTimeout, () => {
     mails = mails.map((mail) => ({ ...mail, labelIds: [] }));
     await pollTellsNothing(ownerId);
 
-    expect(
-      await sqlIn(ownerId, "SELECT fire_key FROM trigger_fires ORDER BY rowid")
-    ).toEqual([{ fire_key: "answer-1" }, { fire_key: "answer-2" }]);
+    expect(await fireKeysOf(ownerId)).toEqual(["answer-1", "answer-2"]);
     expect(searches().at(-1)?.arguments).toEqual(input.read.arguments);
   });
 
@@ -221,5 +259,78 @@ describe("a watch on the mail of one person", multiTurnTimeout, () => {
     await pollTells(ownerId, "Ana answered.");
     await pollTellsNothing(ownerId);
     expect(await countOf(ownerId, "trigger_fires")).toBe(1);
+  });
+});
+
+describe("a watch on all new mail", multiTurnTimeout, () => {
+  beforeEach(connectToMailbox);
+  useFakeClock();
+
+  const threadId = "thread-with-ben";
+
+  const ownerWroteTwice = () => {
+    ownerWrites("question-1", threadId);
+    ownerWrites("question-2", threadId);
+  };
+
+  it("fires for each mail of the thread when the Script takes them all", async () => {
+    ownerWroteTwice();
+    const { ownerId } = await startMailWatch(
+      1_079_001,
+      fakeGmailNewMailWatchRequest,
+      fakeGmailEachMailOfThreadWatch
+    );
+
+    mailArrives("reply-1", ben, threadId);
+    scriptModel([{ say: "One." }, { say: "Two." }, { say: "Three." }]);
+    await pollAfter(ownerId);
+
+    await advanceUntil(() => expect(sentTexts()).toContain("Three."));
+    expect(await fireKeysOf(ownerId)).toEqual([
+      "question-1",
+      "question-2",
+      "reply-1",
+    ]);
+  });
+
+  it("fires once for a reply to mails of the Owner and gives the sender and the subject", async () => {
+    ownerWroteTwice();
+    const { ownerId } = await startMailWatch(
+      1_079_002,
+      fakeGmailNewMailWatchRequest,
+      fakeGmailNewMailWatch
+    );
+    await pollTellsNothing(ownerId);
+
+    mailArrives("reply-1", ben, threadId);
+    await pollTells(ownerId, "Ben Ode wrote: Mail reply-1.");
+    expect(lastMatchShownToModel()).toContain(
+      "sender Ben Ode, subject Mail reply-1"
+    );
+
+    ownerWrites("question-3", threadId);
+    ownerWrites("answer-draft", threadId, "DRAFT");
+    await pollTellsNothing(ownerId);
+    expect(await fireKeysOf(ownerId)).toEqual(["reply-1"]);
+  });
+
+  it("does not tell an old mail again when a new reply brings its thread back", async () => {
+    const { ownerId } = await startMailWatch(
+      1_079_003,
+      fakeGmailNewMailWatchRequest,
+      fakeGmailNewMailWatch
+    );
+    mailArrives("reply-1", ben, threadId);
+    await pollTells(ownerId, "Ben Ode wrote: Mail reply-1.");
+
+    scriptModel([{ say: "The Brief." }]);
+    await pollAfter(ownerId, 5 * dayMillis);
+    await advanceUntil(() =>
+      expect(sentTexts().at(-1)).toContain("The Brief.")
+    );
+    mailArrives("reply-2", ben, threadId);
+    await pollTells(ownerId, "Ben Ode wrote: Mail reply-2.");
+
+    expect(await fireKeysOf(ownerId)).toEqual(["reply-1", "reply-2"]);
   });
 });
