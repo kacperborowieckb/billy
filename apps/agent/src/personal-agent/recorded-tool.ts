@@ -125,6 +125,10 @@ const fixTargetReportOf = <Input>({
         fixesEveryTry: fixTarget.coversEveryTry === true,
         fixTargetOf: (input: unknown) =>
           Schema.is(inputSchema)(input) ? fixTarget.keyOf(input) : undefined,
+        recordNamesOf: (input: unknown) =>
+          Schema.is(inputSchema)(input)
+            ? (fixTarget.recordNamesOf?.(input) ?? [])
+            : [],
       }),
 });
 

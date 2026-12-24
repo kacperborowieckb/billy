@@ -29,6 +29,11 @@ interface FailedTry {
   readonly output: ToolOutput | undefined;
 }
 
+const areDisjoint = (some: readonly string[], others: readonly string[]) =>
+  some.length > 0 &&
+  others.length > 0 &&
+  !some.some((value) => others.includes(value));
+
 const areOtherRecords = (
   tool: AgentTool,
   failed: ToolCallPart,
@@ -36,11 +41,12 @@ const areOtherRecords = (
 ) => {
   const records = tool.recordsOf(failed.input);
   const laterRecords = tool.recordsOf(later.input);
-  return (
-    records.length > 0 &&
-    laterRecords.length > 0 &&
-    !records.some((record) => laterRecords.includes(record))
-  );
+  return records.length > 0 && laterRecords.length > 0
+    ? areDisjoint(records, laterRecords)
+    : areDisjoint(
+        tool.recordNamesOf(failed.input),
+        tool.recordNamesOf(later.input)
+      );
 };
 
 const isSameChange = (

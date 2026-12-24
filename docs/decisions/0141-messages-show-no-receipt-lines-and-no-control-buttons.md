@@ -6,7 +6,7 @@ Date: 2026-12-24
 
 Issue [#1154](https://github.com/kacperborowieckb/billy/issues/1154). The repository owner approved the scope of the spec. The current rules are in [Receipts and undo](../areas/receipts-and-undo.md#what-the-owner-is-told). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-It supersedes [0098](0098-undo-button-on-receipt-lines.md): a message no longer has an Undo button for each Receipt line. The buttons of messages that were sent before still work.
+It supersedes [0098](archive/0098-undo-button-on-receipt-lines.md): a message no longer has an Undo button for each Receipt line. The buttons of messages that were sent before still work.
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.
 

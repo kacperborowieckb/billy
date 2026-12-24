@@ -69,6 +69,10 @@ const tools = {
       const { data } = recordOf.safeParse(input);
       return data === undefined ? [] : [data.record];
     },
+    recordNamesOf: (input) => {
+      const { data } = z.object({ name: z.string() }).safeParse(input);
+      return data === undefined ? [] : [data.name];
+    },
     execute: () => Effect.succeed(null),
   }),
   read_word: agentTool({
@@ -412,6 +416,12 @@ const call = (
 
 const ran = serviceOutput({ status: "done" });
 
+const newRecordNamed = (name: string) => ({
+  connection: "calendar",
+  tool: "create_event",
+  name,
+});
+
 const callForRecord = (
   record: string,
   output: ToolResultPart["output"]
@@ -484,6 +494,24 @@ describe("the items of a Receipt for tries of a service call that a later call f
         notDoneLinesOf([
           callForRecord("a", { type: "execution-denied" }),
           callForRecord(record, ran),
+        ])
+      ).toHaveLength(lines);
+    }
+  );
+
+  it.each([
+    { name: "keeps the line", later: "Yoga", lines: 1 },
+    { name: "has no line", later: "Dentist", lines: 0 },
+  ])(
+    "$name when a failed new record with the name Dentist is followed by a new record with the name $later",
+    ({ later, lines }) => {
+      expect(
+        notDoneLinesOf([
+          {
+            ...call("create_event", { type: "execution-denied" }),
+            input: newRecordNamed("Dentist"),
+          },
+          { ...call("create_event", ran), input: newRecordNamed(later) },
         ])
       ).toHaveLength(lines);
     }

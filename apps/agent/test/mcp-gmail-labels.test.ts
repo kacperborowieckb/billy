@@ -104,6 +104,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     {
       name: "archives a conversation and gives the inbox back only to the mails that had it",
       userId: 106_301,
+      sender: "ana@example.com",
       earlier: {},
       call: gmailCall("unlabel_thread", {
         threadId: trip,
@@ -118,6 +119,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     {
       name: "labels a conversation and keeps the label of the mail that already had it",
       userId: 106_302,
+      sender: "ana@example.com",
       earlier: { [firstTripMail]: ["INBOX", travel] },
       call: gmailCall("label_thread", { threadId: trip, labelIds: [travel] }),
       after: {
@@ -129,6 +131,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     {
       name: "marks one mail as read",
       userId: 106_303,
+      sender: "ana@example.com",
       earlier: {},
       call: gmailCall("unlabel_message", {
         messageId: lastTripMail,
@@ -139,6 +142,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     {
       name: "marks a mail with no label as unread",
       userId: 106_304,
+      sender: "ana@example.com",
       earlier: { [lastTripMail]: [] },
       call: gmailCall("label_message", {
         messageId: lastTripMail,
@@ -149,6 +153,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     {
       name: "moves a mail to another tab and back to its earlier tab",
       userId: 106_305,
+      sender: "letter@garden.example.com",
       earlier: {},
       call: gmailCall("update_message_labels", {
         messageId: newsletterMail,
@@ -157,7 +162,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
       }),
       after: { [newsletterMail]: ["CATEGORY_UPDATES", "INBOX"] },
     },
-  ])("$name", async ({ userId, earlier, call, after }) => {
+  ])("$name", async ({ userId, sender, earlier, call, after }) => {
     const { labels } = mailboxWith(earlier);
     const before = labels();
 
@@ -166,7 +171,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
     expect(await approvalsOf(ownerId)).toEqual([]);
     expect(labels()).toEqual({ ...before, ...after });
     expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-      withTold("Changed.", "I changed something in Gmail.")
+      withTold("Changed.", `I changed something from "${sender}" in Gmail.`)
     );
     expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
 

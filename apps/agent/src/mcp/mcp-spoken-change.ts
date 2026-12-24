@@ -12,9 +12,9 @@ import type { McpCallInput, McpToolServices } from "./mcp-tool-services.ts";
 
 const nameKeyPattern = /^(?:summary|title|name|subject)$/iu;
 
-const namesIn = (value: unknown): readonly string[] => {
+export const mcpNamesIn = (value: unknown): readonly string[] => {
   if (Array.isArray(value)) {
-    return value.flatMap(namesIn);
+    return value.flatMap(mcpNamesIn);
   }
   if (!Predicate.isObject(value)) {
     return [];
@@ -22,7 +22,7 @@ const namesIn = (value: unknown): readonly string[] => {
   return Object.entries(value).flatMap(([key, member]) =>
     nameKeyPattern.test(key) && Predicate.isString(member)
       ? [member].filter((name) => name.trim() !== "")
-      : namesIn(member)
+      : mcpNamesIn(member)
   );
 };
 
@@ -40,26 +40,35 @@ const verbOfTool = (tool: string): SpokenChange["verb"] => {
 interface NamedServiceCall {
   readonly displayName: string;
   readonly names: readonly string[];
+  readonly sender?: string | undefined;
 }
 
-const titlesOf = (names: readonly string[]) =>
-  names.length === 0 ? "something" : names.map(targetTitle).join(", ");
+const recordTextOf = ({ names, sender }: NamedServiceCall) => {
+  if (names.length > 0) {
+    return names.map(targetTitle).join(", ");
+  }
+  return sender === undefined
+    ? "something"
+    : `something from ${targetTitle(sender)}`;
+};
 
-const spokenAddition = ({ displayName, names }: NamedServiceCall) =>
-  spokenChange(
-    "add",
-    `${titlesOf(names)} to ${displayName}`,
-    names.map(spokenNameOf)
+const namesToFind = ({ names, sender }: NamedServiceCall) =>
+  (names.length === 0 && sender !== undefined ? [sender] : names).map(
+    spokenNameOf
   );
 
-const spokenEdit = (
-  verb: SpokenChange["verb"],
-  { displayName, names }: NamedServiceCall
-) =>
+const spokenAddition = (call: NamedServiceCall) =>
+  spokenChange(
+    "add",
+    `${recordTextOf(call)} to ${call.displayName}`,
+    namesToFind(call)
+  );
+
+const spokenEdit = (verb: SpokenChange["verb"], call: NamedServiceCall) =>
   spokenChange(
     verb,
-    `${titlesOf(names)} in ${displayName}`,
-    names.map(spokenNameOf)
+    `${recordTextOf(call)} in ${call.displayName}`,
+    namesToFind(call)
   );
 
 export const mcpSpokenChangeOf = (
@@ -72,8 +81,12 @@ export const mcpSpokenChangeOf = (
   const named = {
     displayName: entry?.displayName ?? call.connection,
     names: [
-      ...new Set([...namesIn(earlier?.values), ...namesIn(call.arguments)]),
+      ...new Set([
+        ...mcpNamesIn(earlier?.values),
+        ...mcpNamesIn(call.arguments),
+      ]),
     ],
+    sender: earlier?.sender,
   };
   const effect = mcpQueuedEffectOf(services.catalog, {
     catalogId: call.connection,
@@ -90,12 +103,12 @@ const mcpNotRunChangeOf = (
   call: McpCallInput,
   displayName: string
 ): SpokenChange => {
-  const names = [
-    ...new Set(namesIn(mcpEarlierStateOfCall(services, call)?.values)),
-  ];
-  return names.length === 0
+  const earlier = mcpEarlierStateOfCall(services, call);
+  const names = [...new Set(mcpNamesIn(earlier?.values))];
+  const sender = earlier?.sender;
+  return names.length === 0 && sender === undefined
     ? spokenChange("make", `the change in ${displayName}`)
-    : spokenEdit(verbOfTool(call.tool), { displayName, names });
+    : spokenEdit(verbOfTool(call.tool), { displayName, names, sender });
 };
 
 export const mcpCallLabelOf = (

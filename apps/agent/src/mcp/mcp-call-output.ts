@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { mcpCallStatuses } from "../personal-agent/storage-values.ts";
 import { SpokenChangeSchema } from "../receipt/spoken-change.ts";
 import type { ChangeResult, SavedItem } from "../receipt/tool-change.ts";
+import { mcpNamesIn } from "./mcp-spoken-change.ts";
 
 export const McpCallOutputSchema = Schema.Struct({
   connection: Schema.String,
@@ -97,5 +98,7 @@ export const mcpReceiptReport = {
     }) => JSON.stringify([connection, tool]),
     isMiss: () => false,
     coversEveryTry: true,
+    recordNamesOf: ({ arguments: args }: { readonly arguments?: unknown }) =>
+      mcpNamesIn(args),
   },
 } as const;

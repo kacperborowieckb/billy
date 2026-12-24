@@ -100,6 +100,7 @@ export interface FixTarget<Input> {
   readonly keyOf: (input: Input) => string;
   readonly isMiss: (failureMessage: string) => boolean;
   readonly coversEveryTry?: true;
+  readonly recordNamesOf?: (input: Input) => readonly string[];
 }
 
 export interface ChangeReport {
@@ -107,6 +108,7 @@ export interface ChangeReport {
   readonly fixesEveryTry: boolean;
   readonly fixTargetOf: (input: unknown) => string | undefined;
   readonly recordsOf: (input: unknown) => readonly string[];
+  readonly recordNamesOf: (input: unknown) => readonly string[];
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
   readonly isHousekeeping: (input: unknown) => boolean;
@@ -126,6 +128,7 @@ export const changeReportOf = ({
   doneItemOf = namingNoItem,
   fixTargetOf = () => "",
   recordsOf = () => [],
+  recordNamesOf = () => [],
   isMissingTarget = () => false,
   undoneItemsOf = () => [],
 }: Partial<ChangeReport>): ChangeReport => ({
@@ -138,6 +141,7 @@ export const changeReportOf = ({
   doneItemOf,
   fixTargetOf,
   recordsOf,
+  recordNamesOf,
   isMissingTarget,
   undoneItemsOf,
 });
