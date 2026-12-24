@@ -279,17 +279,25 @@ export const edgeRoutes = [
       "Serves the shell of a live Billy Page for the Telegram Mini App, the same for each page and each person. The shell takes the login data that Telegram gives it and asks the two routes below for the page. Its policy lets it reach only this Instance, and only Telegram can put it in a frame.",
   },
   {
+    method: "GET",
+    path: "/pages/list",
+    access:
+      "The secret of a paired Device of an active Owner as Authorization: Bearer <deviceId>.<secret>, with a rate limit for each IP address",
+    purpose:
+      "Lists the Billy Pages of that Owner for the app, the last used first: the page id, the name, and the time of the last use. The web has no list, so the login data of Telegram gets no answer here.",
+  },
+  {
     method: "POST",
     path: "/pages/last-values",
     access:
-      "The login data of the Telegram Mini App as Authorization: tma <data> (signed with the bot token, fresh, and from the Channel Identity of an active Owner), with a rate limit for each IP address",
+      "The login data of the Telegram Mini App as Authorization: tma <data> (signed with the bot token, fresh, and from the Channel Identity of an active Owner), or the secret of a paired Device of an active Owner as Authorization: Bearer <deviceId>.<secret>, with a rate limit for each IP address",
     purpose:
       "Opens one Billy Page of that Owner (JSON body pageId): the name, the layout, and the last value of each source with its time. It reads no source and calls no model. A page of another Owner answers 404.",
   },
   {
     method: "POST",
     path: "/pages/source",
-    access: "The same login data as for /pages/last-values",
+    access: "The same proof as for /pages/last-values",
     purpose:
       "Reads one source of an open Billy Page now (JSON body pageId, version, and source), keeps the value, and answers with it. A source that cannot be read answers with its last value and the reason in plain words. It calls no model.",
   },

@@ -2,6 +2,7 @@ import type {
   CurrentPageSource,
   CurrentPageSourceRequest,
   LastPageValues,
+  PageList,
 } from "@repo/contracts/billy-page";
 import { RpcTarget } from "cloudflare:workers";
 import { Option } from "effect";
@@ -9,10 +10,12 @@ import type { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { currentPageSource, lastPageValues } from "./open-page.ts";
+import { pageList } from "./page-list.ts";
 
 type OpenEffect =
   | ReturnType<typeof currentPageSource>
-  | ReturnType<typeof lastPageValues>;
+  | ReturnType<typeof lastPageValues>
+  | ReturnType<typeof pageList>;
 
 interface PagesHost {
   readonly run: <Value, Failure>(
@@ -28,6 +31,10 @@ export class BillyPagesPort extends RpcTarget {
   constructor(host: PagesHost) {
     super();
     this.host = host;
+  }
+
+  async list(): Promise<PageList | undefined> {
+    return this.host.mayOpen() ? await this.host.run(pageList()) : undefined;
   }
 
   async lastValues(pageId: string): Promise<LastPageValues | undefined> {

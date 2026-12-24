@@ -7,6 +7,7 @@ import { runLogged } from "../tracing/worker-logs.ts";
 import {
   handleCurrentPageSource,
   handleLastPageValues,
+  handleListPages,
   handleOpenPage,
 } from "./billy-page-routes.ts";
 import { handleListDevices, handleRevokeDevice } from "./device-management.ts";
@@ -100,6 +101,7 @@ const handlers: Record<
   "GET /oauth/callback": handleOAuthCallback,
   "GET /oauth/client-metadata.json": handleClientMetadata,
   "GET /pages/open": handleOpenPage,
+  "GET /pages/list": handleListPages,
   "POST /pages/last-values": handleLastPageValues,
   "POST /pages/source": handleCurrentPageSource,
 };
