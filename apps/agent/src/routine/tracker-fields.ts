@@ -23,9 +23,18 @@ export const fieldTypes = [
 
 export type FieldType = (typeof fieldTypes)[number];
 
+export const textFieldTypes: ReadonlySet<FieldType> = new Set([
+  "text",
+  "choice",
+]);
+
 export const doneFieldKey = "done";
 
 export const maxFieldLabelCharacters = 30;
+
+export const FieldKeySchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,29}$/u))
+);
 
 export const maxTextValueCharacters = 200;
 

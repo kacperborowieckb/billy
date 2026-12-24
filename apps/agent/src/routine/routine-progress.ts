@@ -9,11 +9,12 @@ import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
-import type { GroupValue } from "./metric-answer.ts";
+import type { AggregateValue, GroupValue } from "./metric-answer.ts";
 import { periodGroupOf } from "./metric-groups.ts";
-import type { PeriodGroup } from "./metric.ts";
+import type { Aggregate, PeriodGroup } from "./metric.ts";
+import { metricIdOf } from "./pinned-metric.ts";
+import type { PinnedMetric } from "./pinned-metric.ts";
 import { pinnedMetricsOf } from "./pinned-metrics.ts";
-import type { PinnedMetric } from "./pinned-metrics.ts";
 import {
   addDays,
   localPeriodOf,
@@ -68,16 +69,49 @@ export const deltaText = (values: readonly number[], previousName: string) => {
   return `${difference > 0 ? "+" : ""}${difference} vs ${previousName}`;
 };
 
-const seriesOf = (
+const doneDaysUnit = "days";
+
+const zeroWithNoEntries: ReadonlySet<Aggregate> = new Set([
+  "sum",
+  "count",
+  "distinct_count",
+]);
+
+const numberOf = (
+  aggregate: Aggregate,
+  value: AggregateValue | undefined
+): number | null => {
+  if (aggregate === "done_rate") {
+    return value?.doneDays ?? null;
+  }
+  if (value === undefined) {
+    return zeroWithNoEntries.has(aggregate) ? 0 : null;
+  }
+  return typeof value.value === "number" ? value.value : null;
+};
+
+const numbersOf = (
   groups: readonly GroupValue[],
   shownGroups: readonly string[],
-  pinned: PinnedMetric
+  aggregate: Aggregate
 ) => {
   const byGroup = new Map(groups.map((value) => [value.group, value]));
-  const values = shownGroups.map((group) =>
-    pinned.numberOf(byGroup.get(group))
-  );
-  return values.every((value) => value !== null) ? values : [];
+  return shownGroups.map((group) => numberOf(aggregate, byGroup.get(group)));
+};
+
+export const trendOf = (
+  numbers: readonly (number | null)[],
+  { group, previousName }: Pick<Window, "group" | "previousName">
+) => {
+  const values = numbers.filter((value) => value !== null);
+  const endsWithAGap = numbers.slice(-minimumTrendPoints).includes(null);
+  return {
+    values,
+    delta: deltaText(
+      values,
+      endsWithAGap ? `the earlier ${group} with entries` : previousName
+    ),
+  };
 };
 
 const today = Effect.fnUntraced(function* today(
@@ -96,6 +130,11 @@ interface PinnedMetricOfRoutine {
   readonly to: string;
 }
 
+interface AnsweredWindow {
+  readonly window: MetricWindow;
+  readonly unit: string;
+}
+
 const windowOf = Effect.fnUntraced(function* windowOf(
   { routineId, pinned, to }: PinnedMetricOfRoutine,
   window: Window
@@ -104,26 +143,29 @@ const windowOf = Effect.fnUntraced(function* windowOf(
   const from = window.fromOf(to);
   const result = yield* routines.answerMetric({
     routineId,
-    metric: { ...pinned.metric, from, to, groupBy: { period: window.group } },
+    metric: { ...pinned.query, from, to, groupBy: { period: window.group } },
     today: to,
   });
   if (result._tag !== "Ran" || result.outcome._tag !== "Answered") {
-    return Option.none<MetricWindow>();
+    return Option.none<AnsweredWindow>();
   }
-  const answered = result.outcome.answer.result;
+  const { answer } = result.outcome;
   const shownGroups = [
     ...new Set(
       periodsFrom(from, to).map((day) => periodGroupOf(window.group, day))
     ),
   ];
-  const values =
-    "groups" in answered ? seriesOf(answered.groups, shownGroups, pinned) : [];
+  const { aggregate } = pinned.query;
+  const numbers =
+    "groups" in answer.result
+      ? numbersOf(answer.result.groups, shownGroups, aggregate)
+      : [];
+  const { values, delta } = trendOf(numbers, window);
   return values.length < minimumTrendPoints
-    ? Option.none<MetricWindow>()
-    : Option.some<MetricWindow>({
-        label: window.label,
-        values,
-        delta: deltaText(values, window.previousName),
+    ? Option.none<AnsweredWindow>()
+    : Option.some<AnsweredWindow>({
+        window: { label: window.label, values, delta },
+        unit: aggregate === "done_rate" ? doneDaysUnit : (answer.unit ?? ""),
       });
 });
 
@@ -136,14 +178,15 @@ const metricViewOf = Effect.fnUntraced(function* metricViewOf(
     windowOf({ routineId, pinned, to }, window)
   );
   const shown = windows.flatMap(Option.toArray);
-  return shown.length === 0
-    ? Option.none<PinnedMetricView>()
-    : Option.some<PinnedMetricView>({
-        metricId: pinned.metricId,
-        name: pinned.name,
-        unit: pinned.unit,
-        windows: shown,
-      });
+  return Option.map(
+    Option.fromNullishOr(shown[0]),
+    ({ unit }): PinnedMetricView => ({
+      metricId: metricIdOf(pinned.name),
+      name: pinned.name,
+      unit,
+      windows: shown.map(({ window }) => window),
+    })
+  );
 });
 
 const routineProgressOf = Effect.fnUntraced(function* routineProgressOf(
@@ -151,7 +194,7 @@ const routineProgressOf = Effect.fnUntraced(function* routineProgressOf(
   to: string
 ) {
   const metrics = yield* Effect.forEach(
-    pinnedMetricsOf(fieldsOfRoutine(routine)),
+    pinnedMetricsOf(routine.pinnedMetrics, fieldsOfRoutine(routine)),
     (pinned) => metricViewOf(routine.routineId, pinned, to)
   );
   return {

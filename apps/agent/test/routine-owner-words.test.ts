@@ -22,6 +22,7 @@ import {
   countOf,
   fireCheckIn,
   lastSentText,
+  lastToolResult,
   localClockMinutesAgo,
   longWait,
   ownerInWarsaw,
@@ -77,6 +78,15 @@ const entryStatesOf = (ownerId: string) =>
   );
 
 const gym = { name: "Gym", checkInTime: "21:00" };
+
+const pinned = (name: string, exercise: string) => ({
+  name,
+  query: {
+    aggregate: "best",
+    field: "weight",
+    where: [{ field: "exercise", op: "=", value: exercise }],
+  },
+});
 
 const run = {
   name: "Run",
@@ -532,6 +542,45 @@ describe(
       expect(
         await sqlIn(ownerId, "SELECT name, trust_level FROM routines")
       ).toEqual([{ name: "Books", trust_level: "owner" }]);
+    });
+
+    it("marks a Routine untrusted when a pin holds a name or a filter text that is not in the Owner's words", async () => {
+      const userId = 6499;
+      const ownerId = await withUntrustedHistory(userId);
+      await callRoutineTool(userId, "track gym", {
+        op: "set_up",
+        values: { ...gym, preset: "workout_set" },
+      });
+      const gymId = await routineIdNamed(ownerId, "Gym");
+
+      await callRoutineTool(userId, "pin my best bench", {
+        op: "change",
+        values: {
+          routineId: gymId,
+          version: 1,
+          pin: [pinned("Best bench", "bench")],
+        },
+      });
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "owner" },
+      ]);
+
+      await callRoutineTool(userId, "pin my best squat", {
+        op: "change",
+        values: {
+          routineId: gymId,
+          version: 2,
+          pin: [pinned("Best squat", "Ana's plan")],
+        },
+      });
+      expect(await sqlIn(ownerId, "SELECT trust_level FROM routines")).toEqual([
+        { trust_level: "untrusted" },
+      ]);
+      expect(JSON.stringify(lastToolResult())).toContain(
+        JSON.stringify(
+          `${untrustedContentOpening}\nDone days: done_rate, Volume: sum of volume, Best bench: best of weight where exercise = bench, Best squat: best of weight where exercise = Ana's plan`
+        ).slice(1, -1)
+      );
     });
 
     it("checks the labels of a setup and a change: an exact field key counts, and a new field that is not in the words makes the Routine untrusted", async () => {

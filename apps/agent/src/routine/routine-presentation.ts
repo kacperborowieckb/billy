@@ -2,7 +2,10 @@ import { runScriptToolName } from "../code-mode/script-api.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { checkInRhythmText } from "./check-in-rhythm.ts";
 import { dayMeaningOf } from "./day-meaning.ts";
+import { pinnedMetricText } from "./pinned-metric.ts";
+import { pinnedMetricsOf } from "./pinned-metrics.ts";
 import { checkInConditionsText, weeklyTargetText } from "./routine-change.ts";
+import { fieldsOfRoutine } from "./routine-tracker.ts";
 import type { StoredRoutine, StoredTracker } from "./routines.ts";
 import type { StoredEntry } from "./tracker-entries.ts";
 import { fieldDescriptionOf, fieldUnitOf } from "./tracker-fields.ts";
@@ -49,6 +52,16 @@ const weeklyTargetForModelOf = ({
     ? markUntrustedContent(weeklyTargetText(target))
     : weeklyTargetText(target);
 
+const pinnedMetricsForModelOf = (routine: StoredRoutine) => {
+  const texts = pinnedMetricsOf(
+    routine.pinnedMetrics,
+    fieldsOfRoutine(routine)
+  ).map(pinnedMetricText);
+  return routine.pinnedMetrics === undefined
+    ? texts
+    : fieldsForModelOf(routine, texts);
+};
+
 export const listedRoutineOf = (routine: StoredRoutine) => ({
   routineId: routine.routineId,
   name: routineLabelOf(routine),
@@ -59,6 +72,7 @@ export const listedRoutineOf = (routine: StoredRoutine) => ({
   checkIn: checkInRhythmText(routine.checkIn.rhythm, routine.checkIn.time),
   checkInConditions: checkInConditionsText(routine.checkIn),
   weeklyTarget: weeklyTargetForModelOf(routine),
+  pinnedMetrics: pinnedMetricsForModelOf(routine),
   trackers: routine.trackers.map((tracker) => ({
     trackerId: tracker.trackerId,
     fields: fieldsForModelOf(routine, tracker.fields.map(fieldDescriptionOf)),

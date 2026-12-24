@@ -1,8 +1,9 @@
 import type { DecidingValue } from "../approval/value-source.ts";
-import type { NewField, RoutineChange } from "./routine-change.ts";
+import type { NewField, Pin, RoutineChange } from "./routine-change.ts";
 import type { RoutineTarget } from "./routine-target.ts";
 import { fieldsOfRoutine } from "./routine-tracker.ts";
-import { doneFieldKey } from "./tracker-fields.ts";
+import { doneFieldKey, textFieldTypes } from "./tracker-fields.ts";
+import type { TrackerField } from "./tracker-fields.ts";
 import { knownUnits } from "./units.ts";
 
 const keyAsWords = (key: string) => key.replaceAll("_", " ");
@@ -29,21 +30,35 @@ const labelsOfField = ({ key, unit, options }: NewField) => [
   ...customUnitsOf(unit).map(labelOf),
 ];
 
+const holdsText = (fields: readonly TrackerField[], key: string) =>
+  fields.some((field) => field.key === key && textFieldTypes.has(field.type));
+
 const dayMeaningLabelsOf = (dayMeaning: string | null | undefined) =>
   typeof dayMeaning === "string" ? [labelOf(dayMeaning)] : [];
 
-const labelsOfChange = ({
-  name,
-  addFields,
-  renameFields,
-  units,
-  dayMeaning,
-}: RoutineChange) => [
+const labelsOfPin = (
+  { name, query: { where = [], derived = [] } }: Pin,
+  fields: readonly TrackerField[]
+) => [
+  labelOf(name),
+  ...where.flatMap(({ field, value }) =>
+    typeof value === "string" && holdsText(fields, field)
+      ? [labelOf(value)]
+      : []
+  ),
+  ...derived.map(({ key }) => keyLabelOf(key)),
+];
+
+const labelsOfChange = (
+  { name, addFields, renameFields, units, dayMeaning, pin }: RoutineChange,
+  fields: readonly TrackerField[]
+) => [
   ...(name === undefined ? [] : [labelOf(name)]),
   ...dayMeaningLabelsOf(dayMeaning),
   ...(addFields ?? []).flatMap(labelsOfField),
   ...(renameFields ?? []).map(({ label }) => labelOf(label)),
   ...(units ?? []).flatMap(({ unit }) => customUnitsOf(unit).map(labelOf)),
+  ...(pin ?? []).flatMap((pinned) => labelsOfPin(pinned, fields)),
 ];
 
 const writtenLabelsOf = (target: RoutineTarget): readonly WrittenLabel[] => {
@@ -56,7 +71,7 @@ const writtenLabelsOf = (target: RoutineTarget): readonly WrittenLabel[] => {
       ];
     }
     case "change": {
-      return labelsOfChange(target.change);
+      return labelsOfChange(target.change, target.fields);
     }
     default: {
       return [];
@@ -73,6 +88,7 @@ export const replacesEveryWrittenLabel = (
     ({ key, label }) => key === doneFieldKey && label === undefined
   ) &&
   target.change.dayMeaning === undefined &&
+  target.pinnedMetrics === undefined &&
   target.routine.trackers.every(({ dayMeaning }) => dayMeaning === undefined);
 
 export const writtenLabelValuesOf = (

@@ -2,6 +2,7 @@ import type { DateTime } from "effect";
 
 import type { CoachingLevel } from "../coaching/coaching-level.ts";
 import type { CoachingSignalKind } from "../coaching/coaching-signal.ts";
+import type { PinnedMetric } from "./pinned-metric.ts";
 import type { NewField, RoutineChange } from "./routine-change.ts";
 import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import type { StoredRoutine } from "./routines.ts";
@@ -36,6 +37,7 @@ export type RoutineTarget =
       readonly change: RoutineChange;
       readonly checkIn: CheckInSettings;
       readonly fields: readonly TrackerField[];
+      readonly pinnedMetrics: readonly PinnedMetric[] | undefined;
       readonly timeZone: DateTime.TimeZone.Named;
     }
   | { readonly op: "pause" | "resume"; readonly routine: StoredRoutine }

@@ -157,6 +157,8 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
         addFields = [],
         renameFields = [],
         units = [],
+        pin = [],
+        unpin = [],
       } = target.change;
       return [
         ...routineArguments([target.routine.routineId], records),
@@ -166,6 +168,10 @@ const argumentsOfTarget = Effect.fnUntraced(function* argumentsOfTarget(
         ...unitArguments("values.addFields.unit", addFields),
         ...labelArguments("values.renameFields.label", renameFields),
         ...unitArguments("values.units.unit", units),
+        ...pin.flatMap((pinned) =>
+          textArgument("values.pin.name", pinned.name)
+        ),
+        ...unpin.flatMap((unpinned) => textArgument("values.unpin", unpinned)),
       ];
     }
     case "pause":

@@ -8,6 +8,8 @@ import {
   rhythmOfInput,
   RhythmInputSchema,
 } from "./check-in-rhythm.ts";
+import { pinnedMetricText, PinnedQuerySchema } from "./pinned-metric.ts";
+import type { PinnedMetric } from "./pinned-metric.ts";
 import {
   maxRoutineNameCharacters,
   nudgeAfterMisses,
@@ -15,6 +17,7 @@ import {
 import type { CheckInSettings, NewCheckIn } from "./routine-manifest.ts";
 import {
   fieldDescriptionOf,
+  FieldKeySchema,
   fieldLabelOf,
   fieldTypes,
   fieldUnitOf,
@@ -29,10 +32,6 @@ export const RoutineNameSchema = Schema.Trim.pipe(
     Schema.isMinLength(1),
     Schema.isMaxLength(maxRoutineNameCharacters)
   )
-);
-
-export const FieldKeySchema = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,29}$/u))
 );
 
 const FieldLabelSchema = Schema.Trim.pipe(
@@ -67,6 +66,13 @@ const UnitChangeSchema = Schema.Struct({
   unit: Schema.String,
 });
 
+const PinSchema = Schema.Struct({
+  name: FieldLabelSchema,
+  query: PinnedQuerySchema,
+});
+
+export type Pin = typeof PinSchema.Type;
+
 export const maxDayMeaningCharacters = 80;
 
 export const DayMeaningSchema = Schema.Trim.pipe(
@@ -95,6 +101,8 @@ export const RoutineChangeSchema = Schema.Struct({
   target: Schema.optionalKey(Schema.NullOr(TargetChangeSchema)),
   coachingLevel: Schema.optionalKey(Schema.NullOr(CoachingLevelSchema)),
   dayMeaning: Schema.optionalKey(Schema.NullOr(DayMeaningSchema)),
+  pin: Schema.optionalKey(Schema.Array(PinSchema)),
+  unpin: Schema.optionalKey(Schema.Array(FieldLabelSchema)),
 });
 
 export type RoutineChange = typeof RoutineChangeSchema.Type;
@@ -111,11 +119,15 @@ export const changesCheckIn = (change: RoutineChange) =>
   change.onlyIfNotLogged !== undefined ||
   change.nudge !== undefined;
 
+const changesPinnedMetrics = ({ pin = [], unpin = [] }: RoutineChange) =>
+  pin.length + unpin.length > 0;
+
 export const changesAnything = (change: RoutineChange) =>
   change.name !== undefined ||
   changesCheckIn(change) ||
   change.target !== undefined ||
   change.coachingLevel !== undefined ||
+  changesPinnedMetrics(change) ||
   changesTrackerFields(change);
 
 export const changedCheckInOf = (
@@ -273,6 +285,7 @@ interface ChangedRoutine {
   readonly fields: readonly TrackerField[];
   readonly target?: ShownTarget | undefined;
   readonly coachingLevel?: CoachingLevel | undefined;
+  readonly pinnedMetrics: readonly PinnedMetric[];
 }
 
 const onOff = (value: boolean) => (value ? "on" : "off");
@@ -346,6 +359,22 @@ const fieldChangeLinesOf = (
     ];
   });
 
+const pinChangeLinesOf = (
+  before: readonly PinnedMetric[],
+  after: readonly PinnedMetric[]
+) => {
+  const textsBefore = before.map(pinnedMetricText);
+  const textsAfter = after.map(pinnedMetricText);
+  return [
+    ...textsBefore
+      .filter((text) => !textsAfter.includes(text))
+      .map((text) => `- pinned Metric ${text}`),
+    ...textsAfter
+      .filter((text) => !textsBefore.includes(text))
+      .map((text) => `+ pinned Metric ${text}`),
+  ];
+};
+
 export const changeLinesOf = (
   before: ChangedRoutine,
   after: ChangedRoutine
@@ -365,4 +394,5 @@ export const changeLinesOf = (
     : [
         `~ coaching: ${before.coachingLevel ?? "as the Owner setting"} to ${after.coachingLevel ?? "as the Owner setting"}`,
       ]),
+  ...pinChangeLinesOf(before.pinnedMetrics, after.pinnedMetrics),
 ];
