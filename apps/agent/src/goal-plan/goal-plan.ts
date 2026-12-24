@@ -8,7 +8,6 @@ import {
   goalWebSearchRules,
   maxPlanTextCharacters,
 } from "./goal-plan-values.ts";
-import type { GoalResearchNote } from "./goal-plan-values.ts";
 
 export const PlanTextSchema = Schema.String.pipe(
   Schema.check(
@@ -48,10 +47,6 @@ export interface GoalPlan extends GoalPlanContent {
   readonly version: number;
   readonly createdAt: string;
   readonly changedAt: string;
-  readonly research?: {
-    readonly note: GoalResearchNote;
-    readonly notedAt: string;
-  };
 }
 
 export const contentOfPlan = ({

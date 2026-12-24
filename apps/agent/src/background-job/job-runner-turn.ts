@@ -1,7 +1,5 @@
 import { Effect, Option } from "effect";
 
-import { failGoalJob } from "../goal-job/goal-job-end.ts";
-import { openGoalJobTurn } from "../goal-job/goal-job-turn.ts";
 import { partRunOf } from "../job-part/part-ids.ts";
 import { failPart, openPartTurn } from "../job-part/part-turn.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
@@ -12,22 +10,14 @@ import { isReplacedRunner } from "./job-runner.ts";
 import type { JobRunner } from "./job-runner.ts";
 import type { JobTurnOpening, JobTurnStart } from "./job-turn-target.ts";
 import { openJobTurn } from "./job-turn.ts";
-import { isOpenWait } from "./job-wait.ts";
+import { isResting } from "./job-wait.ts";
 
-const isInWait = (jobId: string) =>
+const rests = (jobId: string) =>
   BackgroundJobs.pipe(
     Effect.flatMap((jobs) => jobs.byId(jobId)),
     Effect.map(
-      Option.exists(
-        ({ status, wait }) => status === "running" && isOpenWait(wait)
-      )
+      Option.exists((job) => job.status === "running" && isResting(job))
     )
-  );
-
-const goalJobOf = (jobId: string) =>
-  BackgroundJobs.pipe(
-    Effect.flatMap((jobs) => jobs.byId(jobId)),
-    Effect.map(Option.filter(({ origin }) => origin === "goal_plan"))
   );
 
 export const openTurnOfJob = Effect.fnUntraced(function* openTurnOfJob(
@@ -41,7 +31,7 @@ export const openTurnOfJob = Effect.fnUntraced(function* openTurnOfJob(
   if (yield* isReplacedRunner({ jobId: start.jobId, runnerId })) {
     return { _tag: "Ended" } satisfies JobTurnOpening;
   }
-  if (yield* isInWait(start.jobId)) {
+  if (yield* rests(start.jobId)) {
     return { _tag: "JobWaits" } satisfies JobTurnOpening;
   }
   if (yield* isJobHeld(start.jobId)) {
@@ -50,15 +40,7 @@ export const openTurnOfJob = Effect.fnUntraced(function* openTurnOfJob(
   if (yield* waitsForPlace(start.jobId)) {
     return { _tag: "WaitsForPlace" } satisfies JobTurnOpening;
   }
-  const goalJob = yield* goalJobOf(start.jobId);
-  if (Option.isNone(goalJob)) {
-    return yield* openJobTurn(start);
-  }
-  if (goalJob.value.status !== "running") {
-    start.onMessageWaits();
-    return { _tag: "Ended" } satisfies JobTurnOpening;
-  }
-  return yield* openGoalJobTurn({ ...start, job: goalJob.value });
+  return yield* openJobTurn(start);
 });
 
 export const failJob = Effect.fnUntraced(function* failJob(runner: JobRunner) {
@@ -68,10 +50,8 @@ export const failJob = Effect.fnUntraced(function* failJob(runner: JobRunner) {
     yield* failPart(partRun);
     return false;
   }
-  if ((yield* isReplacedRunner(runner)) || (yield* isInWait(jobId))) {
+  if ((yield* isReplacedRunner(runner)) || (yield* rests(jobId))) {
     return false;
   }
-  return Option.isNone(yield* goalJobOf(jobId))
-    ? yield* failBackgroundJob(jobId)
-    : yield* failGoalJob(jobId);
+  return yield* failBackgroundJob(jobId);
 });

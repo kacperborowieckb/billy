@@ -197,7 +197,7 @@ export const renderGoalsReport = (
       .filter(({ work }) => work === "goal_jobs")
       .map(
         ({ averageUsdPerDay, highestUsdPerDay }) =>
-          `  goal jobs next to the cap: ${usd(averageUsdPerDay)} a day, highest ${usd(highestUsdPerDay)}, of ${usd(cost.budgetUsd)} a day for all work that Billy starts`
+          `  goal jobs next to the Budget: ${usd(averageUsdPerDay)} a day, highest ${usd(highestUsdPerDay)}, of ${usd(cost.budgetUsd)} a day for all work that Billy starts`
       ),
     `  days at the Budget of ${usd(cost.budgetUsd)}: ${cost.daysAtBudget}`,
   ].join("\n");

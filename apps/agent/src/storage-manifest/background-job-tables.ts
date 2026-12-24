@@ -15,7 +15,7 @@ const workingState =
 export const backgroundJobTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "background_jobs", {
     scope: perOwnerObject,
-    content: ownerContent("start_context", "notepad"),
+    content: ownerContent("start_context", "notepad", "found_urls"),
     forget: cancelThen("delete", "job_id"),
     export: exportNone(workingState),
   }),

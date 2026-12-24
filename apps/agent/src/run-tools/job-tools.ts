@@ -27,8 +27,7 @@ import {
   readFilePagesTool,
   readFilePagesToolName,
 } from "../file/read-file-pages-tool.ts";
-import { finishGoalJobTool } from "../goal-job/goal-job-tools.ts";
-import { finishGoalJobToolName } from "../goal-job/goal-job-values.ts";
+import { finishGoalJobTool } from "../goal-work/finish-goal-job-tool.ts";
 import { finishPartTool } from "../job-part/finish-part-tool.ts";
 import {
   finishPartToolName,
@@ -37,6 +36,7 @@ import {
 import { startPartTool } from "../job-part/start-part-tool.ts";
 import { ownerTimeZoneOf } from "./run-services.ts";
 import {
+  goalFinishOf,
   jobStepOf,
   jobWorkOf,
   justWrittenBurstOf,
@@ -176,12 +176,17 @@ export const stepTools: readonly ToolDeclaration[] = [
   },
   {
     name: finishJobToolName,
-    facts: { reads: [], changes: [], steps: "Background Job" },
-    make: () => finishJobTool,
+    facts: {
+      reads: [],
+      changes: [],
+      steps: "Background Job",
+      needsGoal: true,
+    },
+    make: (run) => finishGoalJobTool(goalFinishOf(run)),
   },
   {
-    name: finishGoalJobToolName,
-    facts: { reads: [], changes: [], steps: "Goal Job" },
-    make: ({ offersWatch }) => finishGoalJobTool(offersWatch === true),
+    name: finishJobToolName,
+    facts: { reads: [], changes: [], steps: "Background Job" },
+    make: () => finishJobTool,
   },
 ];

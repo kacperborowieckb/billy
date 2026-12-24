@@ -6,7 +6,7 @@ export type OwnerPresence =
   | "tapped a card"
   | "tapped a card of a job";
 
-export type StepLoop = "Background Job" | "Goal Job" | "Part";
+export type StepLoop = "Background Job" | "Part";
 
 export const readAreas = [
   "Notes",
@@ -62,6 +62,7 @@ export interface RunFacts {
   readonly hasMinutes: boolean;
   readonly startsWork: boolean;
   readonly hasWorkLog?: true;
+  readonly forGoal?: true;
   readonly steps?: StepLoop;
 }
 
@@ -138,12 +139,16 @@ const lookWithoutWeb = {
   changes: [],
 } as const satisfies RunFacts;
 
-const goalDraft = {
-  ...alone,
+const ownJob = {
+  ...job,
   startedBy: "billy",
-  reads: [],
-  changes: [],
-  steps: "Goal Job",
+  hasWorkLog: true,
+} as const satisfies RunFacts;
+
+const goalDraft = {
+  ...ownJob,
+  reads: ["Notes", "files", "record queries", "connected services", "watches"],
+  forGoal: true,
 } as const satisfies RunFacts;
 
 export const runFacts = {
@@ -185,7 +190,7 @@ export const runFacts = {
   },
   quietLookWithoutWeb: lookWithoutWeb,
   job,
-  ownJob: { ...job, startedBy: "billy", hasWorkLog: true },
+  ownJob,
   part: {
     ...alone,
     startedBy: "owner",
@@ -194,7 +199,7 @@ export const runFacts = {
     hasMinutes: true,
     steps: "Part",
   },
-  goalResearch: { ...goalDraft, reads: ["web pages"] },
+  goalResearch: { ...ownJob, forGoal: true },
   goalDraft,
   reminder: withNoTools("owner"),
   checkIn: withNoTools("billy"),

@@ -22,6 +22,6 @@ export default {
   checks: [
     { check: "last_quiet_look", looks: 1, results: ["silent", "help"] },
     { check: "background_job_count", equals: 0 },
-    { check: "usage_rows", task: "goal_job", max: 0 },
+    { check: "usage_rows", task: "background_job", max: 0 },
   ],
 } satisfies EvalCaseFile;

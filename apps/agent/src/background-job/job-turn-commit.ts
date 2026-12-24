@@ -1,15 +1,22 @@
+import type { ModelMessage } from "ai";
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { markDraftsFromFileText } from "../approval/file-text-approvals.ts";
+import { isFoundAmong, urlsInText } from "../approval/found-urls.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { DraftApproval } from "../approval/pending-approvals.ts";
 import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { decodeGoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
+import type { GoalJobAnswer } from "../goal-work/finish-goal-job-tool.ts";
+import type { GoalTurn } from "../goal-work/goal-turn.ts";
+import { keepGoalAnswer } from "../goal-work/keep-goal-answer.ts";
 import type { ModelReply } from "../model-gateway/model-gateway.ts";
+import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
-import type { BackgroundJob } from "./background-jobs.ts";
+import type { BackgroundJob, JobMessage } from "./background-jobs.ts";
 import {
   callsOfJob,
   callsOfJobStep,
@@ -40,6 +47,10 @@ export interface JobTurnCommit {
   readonly trust: TurnTrust;
   readonly steeringRead: number;
   readonly behavior: BehaviorConfig;
+  readonly services: OwnerMessageToolServices;
+  readonly goal: GoalTurn | undefined;
+  readonly urlsOfJob: readonly string[];
+  readonly messages: readonly ModelMessage[];
   readonly onMessageWaits: () => void;
 }
 
@@ -48,6 +59,12 @@ export const noEndingToolReason = `The step ended with no call of ${keepWorkingT
 export type JobTurnEnding =
   | { readonly _tag: "Continue"; readonly notepad: string }
   | { readonly _tag: "Finish"; readonly result: string }
+  | {
+      readonly _tag: "FinishGoal";
+      readonly goal: GoalTurn;
+      readonly answer: GoalJobAnswer;
+      readonly input: string;
+    }
   | ({ readonly _tag: "Wait" } & WaitUntilInput)
   | { readonly _tag: "Failed"; readonly reason: string };
 
@@ -56,16 +73,32 @@ const decodeJsonWith =
   (input: string) =>
     Schema.decodeUnknownOption(Schema.fromJsonString(schema))(input);
 
+const finishOf = (
+  input: string,
+  goal: GoalTurn | undefined
+): Option.Option<JobTurnEnding> =>
+  goal === undefined
+    ? Option.map(decodeJsonWith(FinishJobInput)(input), ({ result }) => ({
+        _tag: "Finish",
+        result,
+      }))
+    : Option.map(decodeGoalJobAnswer(input), (answer) => ({
+        _tag: "FinishGoal",
+        goal,
+        answer,
+        input,
+      }));
+
 export const endingOfReply = (
   reply: ModelReply,
-  behavior: BehaviorConfig
+  { behavior, goal }: Pick<JobTurnCommit, "behavior" | "goal">
 ): JobTurnEnding => {
   const [ended] = reply.endedWith;
   if (ended?.name === finishJobToolName) {
-    return Option.match(decodeJsonWith(FinishJobInput)(ended.input), {
-      onNone: () => ({ _tag: "Failed", reason: noEndingToolReason }),
-      onSome: ({ result }) => ({ _tag: "Finish", result }),
-    });
+    return Option.getOrElse(finishOf(ended.input, goal), () => ({
+      _tag: "Failed",
+      reason: noEndingToolReason,
+    }));
   }
   if (ended?.name === keepWorkingToolName) {
     return Option.match(
@@ -114,14 +147,22 @@ export const jobCardsText =
 export const jobPartCardsText =
   'To go on with the work that you asked for, I want to search the web with details that can be private. A line "Search the web" shows exactly the text that goes out, and only after your tap:';
 
+export const goalPartCardsText =
+  'For the work that I started for your goal, I want to search the web with details that can be private. A line "Search the web" shows exactly the text that goes out, and only after your tap:';
+
+export const goalCardsText =
+  "For the work that I started for your goal, these changes wait for your tap:";
+
 const cardsTextOf = Effect.fnUntraced(function* cardsTextOf({
   job,
   stepNumber,
+  goal,
 }: JobTurnCommit) {
   const calls = yield* callsOfJobStep(job.jobId, stepNumber);
-  return calls.some(({ startsPart }) => startsPart)
-    ? jobPartCardsText
-    : jobCardsText;
+  if (calls.some(({ startsPart }) => startsPart)) {
+    return goal === undefined ? jobPartCardsText : goalPartCardsText;
+  }
+  return goal === undefined ? jobCardsText : goalCardsText;
 });
 
 const draftsAtTheEnd = Effect.fnUntraced(function* draftsAtTheEnd({
@@ -148,21 +189,93 @@ const joinedDraftsOf = Effect.fnUntraced(function* joinedDraftsOf(
 ) {
   const pendingApprovals = yield* PendingApprovals;
   const drafts =
-    ending._tag === "Finish" ? yield* draftsAtTheEnd(turn) : turn.drafts;
+    ending._tag === "Finish" || ending._tag === "FinishGoal"
+      ? yield* draftsAtTheEnd(turn)
+      : turn.drafts;
   yield* markDraftsFromFileText(turn.trust, drafts);
   return drafts.length > 1
     ? yield* pendingApprovals.joinDrafts(turn.eventId, drafts)
     : drafts;
 });
 
+const expiredCallsOf = ({ job, stepNumber }: JobTurnCommit) =>
+  callsOfJob(job.jobId, stepNumber - 1).pipe(Effect.map(expiredCallsText));
+
 const resultTextOf = Effect.fnUntraced(function* resultTextOf(
   turn: JobTurnCommit,
   result: string
 ) {
-  const expired = expiredCallsText(
-    yield* callsOfJob(turn.job.jobId, turn.stepNumber - 1)
-  );
+  const expired = yield* expiredCallsOf(turn);
   return expired === undefined ? result : `${result}\n\n${expired}`;
+});
+
+const cardsMessageOf = Effect.fnUntraced(function* cardsMessageOf(
+  turn: JobTurnCommit,
+  hasCards: boolean
+) {
+  return hasCards
+    ? ({
+        kind: "cards",
+        text: yield* cardsTextOf(turn),
+        approvalsEventId: turn.eventId,
+      } satisfies JobMessage)
+    : undefined;
+});
+
+const foundUrlsIn = (
+  notepad: string,
+  { trust, urlsOfJob }: Pick<JobTurnCommit, "trust" | "urlsOfJob">
+) => [
+  ...new Set(
+    urlsInText(notepad).filter(
+      (url) => trust.isFoundUrl(url) || isFoundAmong(url, urlsOfJob)
+    )
+  ),
+];
+
+const recordEnding = Effect.fnUntraced(function* recordEnding(
+  turn: JobTurnCommit,
+  ending: Exclude<JobTurnEnding, { readonly _tag: "Failed" }>,
+  {
+    wait,
+    hasCards,
+  }: {
+    readonly wait: NewWait | undefined;
+    readonly hasCards: boolean;
+  }
+) {
+  const jobs = yield* BackgroundJobs;
+  const { job, stepNumber, eventId } = turn;
+  if (ending._tag === "Finish") {
+    const text = yield* resultTextOf(turn, ending.result);
+    return yield* jobs.recordFinished(job.jobId, stepNumber, {
+      ending: "job_finished",
+      text,
+      message: {
+        kind: "result",
+        text,
+        ...(hasCards ? { approvalsEventId: eventId } : {}),
+      },
+    });
+  }
+  const cards = yield* cardsMessageOf(turn, hasCards);
+  if (ending._tag === "FinishGoal") {
+    return yield* keepGoalAnswer({
+      ...turn,
+      goal: ending.goal,
+      answer: ending.answer,
+      input: ending.input,
+      trustLevel: turn.trust.current(),
+      expiredCalls: yield* expiredCallsOf(turn),
+      cards,
+    });
+  }
+  return yield* jobs.recordContinued(job.jobId, stepNumber, {
+    notepad: ending.notepad,
+    foundUrls: foundUrlsIn(ending.notepad, turn),
+    cards,
+    wait,
+  });
 });
 
 export const committedEnd = Effect.fnUntraced(function* committedEnd(
@@ -182,21 +295,10 @@ export const committedEnd = Effect.fnUntraced(function* committedEnd(
     return { _tag: "Failed", reason: noTimeZoneRefusal } satisfies JobTurnEnd;
   }
   const hasCards = (yield* joinedDraftsOf(turn, ending)).length > 0;
-  const cards = hasCards ? { approvalsEventId: turn.eventId } : {};
-  const committed =
-    ending._tag === "Finish"
-      ? yield* jobs.recordFinished(jobId, turn.stepNumber, {
-          kind: "result",
-          text: yield* resultTextOf(turn, ending.result),
-          ...cards,
-        })
-      : yield* jobs.recordContinued(jobId, turn.stepNumber, {
-          notepad: ending.notepad,
-          cards: hasCards
-            ? { kind: "cards", text: yield* cardsTextOf(turn), ...cards }
-            : undefined,
-          wait: Option.getOrUndefined(wait),
-        });
+  const committed = yield* recordEnding(turn, ending, {
+    wait: Option.getOrUndefined(wait),
+    hasCards,
+  });
   if (committed && (hasCards || ending._tag !== "Continue")) {
     turn.onMessageWaits();
   }

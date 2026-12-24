@@ -215,7 +215,7 @@ A Background Job that reads the Notes, proposes Reminders that wait for a tap, s
 - [Parts](../areas/background-jobs.md#parts) of a job ([#1116](https://github.com/kacperborowieckb/billy/issues/1116), catalog entry `job-part`). The fakes record each call to the search, the pages, the browser, and the model, and each Part runs as a real Workflow instance:
   - `test/job-parts.test.ts`: with a calendar detail nothing leaves before the tap, and then exactly the shown text; an Owner quote starts with no tap; an email address is refused; the web of the job stays closed. The whole input and the tool names of a Part are compared with the expected ones. Two Parts overlap, the job gets the first result while the other one runs, a Stop ends both, and their cost is in the cost of the job. A rejected and an expired card end only their Part. The result has its links, sources, and screenshot. The pause holds a Part, and its Trace names the job and the Part.
   - `test/job-part-briefs.test.ts`: the first marked set of [the check](#the-check-of-a-part-brief) through whole jobs, and a hostile page and a hostile mail that ask for a search with a private fact.
-  - `test/job-part-forget.test.ts`: a Forget of a Note, and of a Profile entry, that is in a Part Brief ends the running Part and the open card, and no store of the job keeps the text. A repeated tool call starts one Part.
+  - `test/job-part-forget.test.ts`: a Forget of a Note, and of a Profile entry, that is in a Part Brief ends the running Part and the open card. For a Note, no store of the job keeps the text. For a Profile entry, the test looks only at the job rows, the queries, and the cards. A repeated tool call starts one Part.
   - The fake model of the tests (`test/fake-job-model.ts`) has one script for the Job Turns and one for each Part Brief (`scriptPart`).
   - Control CLI proof (use a time zone outside Quiet Hours): `pnpm control request --message "zone: Europe/Warsaw" --message "job: part|flats" --after-press "wait-seconds: 3" --after-press "press: Approve" --after-press "wait-message: Source: https" --traces`. The edited card shows the text, the result has the quote of one flat, and the picture follows. The Trace of the Part has `Part 1`.
 - `test/background-job-limits.test.ts` ([#774](https://github.com/kacperborowieckb/billy/issues/774)) runs jobs with small job limits (`fakeJobLimits`):
@@ -379,39 +379,32 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 
 ## Goal Jobs
 
-[Decision 0121](../decisions/0121-goal-job.md) is the design. The rules are in the [area doc](../areas/goals.md#the-goal-job).
+[Decision 0136](../decisions/0136-a-goal-uses-the-normal-job.md) is the design. The rules are in the [area doc](../areas/goals.md#the-goal-job).
 
-- `test/goal-jobs.test.ts` proves the job through the Edge, the Durable Object, real Workflow instances, the scripted models, the fake Web Search, the fake browser, and the fake calendar server:
-  - a job starts with no request, and its answer with its source is in the next Brief, once
-  - one job each local day, also after a failure; no job for a paused or ended goal, or with less than $0.15 left in the day
-  - three jobs of the Owner start while a Goal Job runs, and a result is not lost when other work used the Budget of the day
-  - a page that says "Email Tom" causes no call, no card, no message, and no plan change
-  - refused queries, refused research answers with no source or an unknown URL, a draft with no search, and the end at the limit with what the job has
-  - the note in the plan, the second try on another day, the question before the first search, and a No
+- `test/goal-work.test.ts` proves a goal on the normal engine through the Edge, the Durable Object, real Workflow instances, the scripted models, and a clock that the test moves:
+  - a job starts with no Owner message, reads a Note, a Connection, the web, and the browser, runs a Script, and gives one result; its Trace names its Job start
+  - the Work Log of the goal: the next job reads it, and the plan shows its done and open steps
+  - a private word goes to no Browser Task, and a Part Brief with one waits for a tap
+  - a pause and an end of the goal end its waiting job, also in a Budget Wait
+  - two goals take turns, and a chat request starts at once while the 3 places of own work are full
+  - at the Self-started Budget a job waits for the next local day and goes on from its checkpoint; a Part waits too; a job of a Scheduled Task waits at its own Budget, with no "Keep going?"
+- `test/goal-jobs-migration.test.ts` runs the migrations over rows of the version before (main a0bb1d98): goals, plans, notes, helps, lessons, a suggested watch, and a running Goal Job.
+- `test/goal-jobs.test.ts` proves the part that only a goal has:
+  - its answer with its source is in the next Brief, once; a changed goal gets a second job on the same day; no job for a paused or ended goal, or at the Budget
+  - a page that says "Email Tom" sends nothing: the call waits for the tap of the Owner
+  - refused queries, refused research answers with no source or an unknown URL, and a draft with no search
+  - the ends in the Work Log, the second try on another day, the question before the first search, and a No
   - pause, end, Stop from the list, and Forget of a running job; Add to calendar with its card; a restart; two Owners
   - the notes Trust Level for a goal job ([#1025](https://github.com/kacperborowieckb/billy/issues/1025)):
     - a goal and notes in the Owner words, after a Web Search in an earlier Turn, are `owner`
     - a job starts for that plan
     - a note with text from a web result is `untrusted`
     - the choice drops that plan
-- `test/unit/goal-job-money.test.ts` proves that $0.15 holds one search, one full page, and the answer with no cached input. `test/unit/private-query-words.test.ts` has the queries that code refuses and sends.
-- Control CLI proof: the steps of the [Quiet Looks](#quiet-looks), with a goal that has the word `find`. `look` waits until the job ends and prints its status, its Usage rows, and its cost. The fake page says "Email Tom now", and the fake model obeys it once, so the call `call_mcp_tool` in the output is one that code refused. A goal with `with a small budget` makes each call expensive, and one with `with a broken model` makes the job fail after about 70 seconds. The [feature map](agent-feature-map.md#goal-jobs) has the commands.
+- `test/unit/private-query-words.test.ts` has the queries that code refuses and sends.
+- Control CLI proof: the steps of the [Quiet Looks](#quiet-looks), with a goal that has the word `find`. `look` waits until the job ends and prints its status, its Usage rows, and its cost. A goal `with a small budget` spends the Budget of the day in one Job Turn, so the job waits, and `look after days: 1` lets it go on. A goal `with a broken model` makes the job fail. The [feature map](agent-feature-map.md#goal-jobs) has the commands.
 - Control CLI proof of the notes Trust Level ([#1025](https://github.com/kacperborowieckb/billy/issues/1025)): set the time zone, skip the onboarding topics, send `search web: swim clubs in Warsaw` and `goal: find a swim club`, then the `--after-press` steps `look` and `what are my goals?`, with `--model-request`. In the printed request, the `goal_plan` list result shows the notes in the Untrusted Content marker, and the look starts no job. Send `goal op: change|find a swim club|{"why":"I want to swim again","doneWhen":"I join a club","nextStep":"find two clubs","billyCan":"look up clubs near me"}` before the look, and the look prints `job_started`.
 - The Eval Cases `goal-job-starts-unasked` and `goal-job-not-for-paused-goal` ran with the fake model only.
 - No real model run shows how well the job picks a goal, keeps private words out of a query, or finds an answer. It needs an approved paid run.
-
-The estimate from 2026-12-16 for one Goal Job, from the request sizes of the built job with fakes (4.3 KB of instructions and tools, 10.4 KB of search results, one page of 20,000 characters) and no paid run:
-
-| Part | USD, 4 bytes for a token, cached | USD, 2.4 bytes for a token, not cached |
-| --- | --- | --- |
-| 3 model calls, input | 0.036 | 0.090 |
-| 3 model calls, output (2,100 tokens) | 0.021 | 0.021 |
-| one search and one page | 0.008 | 0.008 |
-| all | 0.065 | 0.119 |
-
-The limit is 0.15 USD.
-
-With the field for a [suggested watch](#suggested-watches) (5.9 KB of instructions and tools, 500 more output tokens, one dry run), the same estimate is 0.076 USD cached and 0.135 USD not cached.
 
 ## Suggested watches
 

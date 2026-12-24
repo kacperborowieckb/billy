@@ -2,7 +2,10 @@ import { and, eq } from "drizzle-orm";
 
 import { backgroundJobs } from "./background-job-schema.ts";
 
-export const endedContent = { startContext: null, notepad: null } as const;
+export const endedContent: Pick<
+  typeof backgroundJobs.$inferInsert,
+  "foundUrls" | "notepad" | "startContext"
+> = { startContext: null, notepad: null, foundUrls: [] };
 
 export const atStep = (jobId: string, stepNumber: number) =>
   and(

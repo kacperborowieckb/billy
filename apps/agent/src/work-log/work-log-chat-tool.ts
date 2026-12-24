@@ -40,7 +40,7 @@ const listFields = {
     Schema.String.pipe(
       Schema.annotate({
         description:
-          "For list: the id of the Schedule or the watch. Leave it out for the newest entries of all repeated work.",
+          "For list: the id of the Schedule, the watch, or the Goal Plan. Leave it out for the newest entries of all repeated work.",
       })
     )
   ),

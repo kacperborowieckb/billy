@@ -67,7 +67,11 @@ export const laterJobSuggests = async (
   placesOnPage(0);
   await runsJob(
     ownerId,
-    [reads(), suggests(change, `another answer after ${days} days`)],
+    [
+      searches(),
+      reads(),
+      suggests(change, `another answer after ${days} days`),
+    ],
     { firstOfGoal: false, slot: "second" }
   );
 };
@@ -131,7 +135,7 @@ export const seedPageWatches = (
 
 export const finishFieldsOfLastCall = () => {
   const tools = fakeJobModel.doGenerateCalls.at(-1)?.tools ?? [];
-  const finish = tools.find(({ name }) => name === "finish_goal_job");
+  const finish = tools.find(({ name }) => name === "finish_job");
   return finish?.type === "function"
     ? Object.keys(finish.inputSchema.properties ?? {})
     : [];

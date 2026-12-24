@@ -17,6 +17,7 @@ import { daysLaterStatements } from "./days-later.ts";
 import type {
   JobWaitReport,
   NightReport,
+  QuietLookReport,
   WatchHourReport,
 } from "./look-contract.ts";
 import { lookCatalogFor } from "./look-mcp-hub.ts";
@@ -194,14 +195,17 @@ export class LookPersonalAgent extends PersonalAgent {
 
   private goalJobs() {
     return this.ctx.storage.sql
-      .exec<{ status: JobStatus; usageRows: number; costUsd: number }>(
-        "SELECT status, (SELECT count(*) FROM model_usage WHERE instr(event_id, job_id) = 1) AS usageRows, (SELECT coalesce(sum(cost_usd), 0) FROM model_usage WHERE instr(event_id, job_id) = 1) AS costUsd FROM background_jobs WHERE origin = 'goal_plan' ORDER BY started_at"
+      .exec<NonNullable<QuietLookReport["goalJob"]>>(
+        "SELECT status, budget_wait_until AS waitsForBudgetUntil, (SELECT count(*) FROM model_usage WHERE instr(event_id, job_id) = 1) AS usageRows, (SELECT coalesce(sum(cost_usd), 0) FROM model_usage WHERE instr(event_id, job_id) = 1) AS costUsd FROM background_jobs WHERE origin = 'goal_plan' ORDER BY started_at"
       )
       .toArray();
   }
 
   private goalJobRuns() {
-    return this.goalJobs().some(({ status }) => status === "running");
+    return this.goalJobs().some(
+      ({ status, waitsForBudgetUntil }) =>
+        status === "running" && waitsForBudgetUntil === null
+    );
   }
 
   private looks() {

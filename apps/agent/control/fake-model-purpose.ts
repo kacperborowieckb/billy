@@ -2,8 +2,8 @@ import { isFakeCompactionRequest } from "./fake-compaction.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 import { isFakeExtractionRequest } from "./fake-extraction.ts";
 import {
+  isFakeGoalChoiceRequest,
   isFakeGoalJobRequest,
-  isFakeResearchPickRequest,
 } from "./fake-goal-job.ts";
 import { isFakeGoalReviewRequest } from "./fake-goal-review.ts";
 import { isFakeHabitReviewRequest } from "./fake-habit-review.ts";
@@ -55,8 +55,8 @@ export const purposeOf = ({
   if (isFakeQuietLookRequest(messages)) {
     return "quiet-look";
   }
-  if (isFakeResearchPickRequest(messages)) {
-    return "research-pick";
+  if (isFakeGoalChoiceRequest(messages)) {
+    return "goal-choice";
   }
   if (isFakeGoalJobRequest(messages)) {
     return "goal-job";

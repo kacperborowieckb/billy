@@ -38,3 +38,6 @@ export const holdsPrivateText = (
 export const privateWordsIn = (words: readonly string[], knownText: string) => [
   ...new Set(words.filter((word) => textNamesGoal(knownText, word))),
 ];
+
+export const privateQueryRefusal =
+  "Code did not send this query, because it holds an email address, a phone number, or private words of the goal. Search again with general words only.";

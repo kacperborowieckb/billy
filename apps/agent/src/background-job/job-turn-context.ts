@@ -80,7 +80,8 @@ const goalLabels: Readonly<Record<JobOrigin, string>> = {
     "Goal, the stored prompt of a Scheduled Task that the Owner set and that was due now:",
   trigger:
     "Goal, the Owner's words for a watch. Code found a new match for it, and the result must tell the Owner what it found:",
-  goal_plan: "Goal of the Owner:",
+  goal_plan:
+    "Goal, the words of a goal that the Owner made. You started this work for it by yourself:",
 };
 
 const wakeDataLinesOf = ({ wakeData = [] }: JobStartContext) =>
@@ -132,6 +133,7 @@ interface JobContextParts {
   readonly workLog?: string | undefined;
   readonly waitLines?: readonly string[];
   readonly partLines?: readonly string[];
+  readonly goalLines?: readonly string[];
 }
 
 export const jobContextText = ({
@@ -145,11 +147,13 @@ export const jobContextText = ({
   workLog,
   waitLines = [],
   partLines = [],
+  goalLines = [],
 }: JobContextParts) =>
   [
     `[Background Job, step ${stepNumber}]`,
     currentTime,
     ...startLinesOf(origin, start),
+    ...goalLines,
     ...steeringLinesOf(steering),
     ...(workLog === undefined ? [] : [workLog]),
     "Job notepad:",
@@ -165,11 +169,12 @@ interface JobTurnInput {
   readonly workLog: string | undefined;
   readonly waitLines: readonly string[];
   readonly partLines: readonly string[];
+  readonly goalLines: readonly string[];
 }
 
 export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
   behavior: BehaviorConfig,
-  { job, stepNumber, workLog, waitLines, partLines }: JobTurnInput
+  { job, stepNumber, workLog, waitLines, partLines, goalLines }: JobTurnInput
 ) {
   const start = Option.getOrElse(job.startContext, (): JobStartContext => ({
     goal: "",
@@ -194,6 +199,7 @@ export const jobTurnMessages = Effect.fnUntraced(function* jobTurnMessages(
       workLog,
       waitLines,
       partLines,
+      goalLines,
     }),
   };
   return { ownerContext, jobContext };

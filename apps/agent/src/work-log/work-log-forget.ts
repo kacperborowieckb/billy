@@ -50,7 +50,6 @@ const jobIdsReaching = Effect.fnUntraced(function* jobIdsReaching(
     sql`SELECT j.job_id AS id FROM background_jobs j
       WHERE j.status <> 'forgotten' AND (
         j.subject_id IN ${setOf(recordIds)}
-        OR j.goal_plan_id IN ${setOf(recordIds)}
         OR ${listHolds(sql`j.record_ids`, recordIds)}
         OR (j.status = 'running' AND (
           ${listHolds(sql`j.record_ids`, entryIds)}

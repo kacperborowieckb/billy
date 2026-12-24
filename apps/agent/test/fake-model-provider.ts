@@ -24,7 +24,7 @@ const fakeModelFor = (task: ModelTask) => {
   if (task === "file_extract") {
     return fakeExtractorModel;
   }
-  if (task === "background_job" || task === "goal_job") {
+  if (task === "background_job") {
     return fakeJobModel;
   }
   if (task === "memory_review") {

@@ -7,6 +7,7 @@ import {
   proactiveRows,
   scheduleRow,
   usageRow,
+  goalJobRow,
 } from "./seed-rows.ts";
 import type { SeededUsage, SeedRow } from "./seed-rows.ts";
 
@@ -41,6 +42,7 @@ export const goalsReportSeedOf = ({
     )
   );
   return [
+    goalJobRow(ownerId, "goal-job-1", at(5)),
     scheduleRow(ownerId, {
       scheduleId: briefScheduleId,
       action: "run_prompt",
@@ -299,12 +301,17 @@ export const goalsReportSeedOf = ({
       } as const,
       {
         at: at(5),
-        task: "goal_job",
-        eventId: "goal-job-1",
+        task: "background_job",
+        eventId: "goal-job-1:1",
         costUsd: 0.05,
         tokens: [5000, 2000, 400],
       } as const,
-      { at: at(5), task: "web_search", eventId: "goal-job-1", costUsd: 0.007 },
+      {
+        at: at(5),
+        task: "web_search",
+        eventId: "goal-job-1:1",
+        costUsd: 0.007,
+      },
       {
         at: at(5),
         task: "reply",

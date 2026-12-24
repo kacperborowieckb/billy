@@ -8,7 +8,7 @@ Issues [#1110](https://github.com/kacperborowieckb/billy/issues/1110) for the to
 
 The mark **(chosen in this record)** shows a rule that the spec does not say.
 
-Section 1 is built. Section 2 is built for `owner_message`, `schedule`, and `trigger` (#1111). `goal_plan` keeps its own path until a later ticket of the spec. [Background Jobs](../areas/background-jobs.md) says what is built.
+Section 1 is built. Section 2 is built for `owner_message`, `schedule`, and `trigger` (#1111). [0136](0136-a-goal-uses-the-normal-job.md) builds it for `goal_plan`, and the engine Goal Job is gone. [Background Jobs](../areas/background-jobs.md) says what is built.
 
 [0108](0108-background-job.md) section 4 leaves the consent of a Schedule and of a Trigger open. This record closes it.
 

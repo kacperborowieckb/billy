@@ -171,9 +171,6 @@ const runModel = Effect.fnUntraced(function* runModel(
         toolHost: host,
         stepLimit: request.stepLimit - earlier.length,
         deadlineAtMillis: request.deadlineAtMillis,
-        ...(request.maxOutputTokens === undefined
-          ? {}
-          : { maxOutputTokens: request.maxOutputTokens }),
       })
       .pipe(
         Effect.map((reply) => ({ _tag: "Replied", reply }) as const),

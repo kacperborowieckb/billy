@@ -202,3 +202,26 @@ export const insertOf = ({ table, values }: SeedRow) => ({
     .join(", ")})`,
   bindings: Object.values(values),
 });
+
+export const goalJobRow = (
+  ownerId: string,
+  jobId: string,
+  at: string
+): SeedRow => ({
+  table: "background_jobs",
+  values: {
+    job_id: jobId,
+    owner_id: ownerId,
+    origin: "goal_plan",
+    status: "done",
+    workflow_instance_id: jobId,
+    start_event_id: `look-of-${jobId}`,
+    subject_id: `plan-of-${jobId}`,
+    trust_level: "owner",
+    source_connections: "[]",
+    got_untrusted_file_text: 0,
+    steps_done: 1,
+    started_at: at,
+    ended_at: at,
+  },
+});

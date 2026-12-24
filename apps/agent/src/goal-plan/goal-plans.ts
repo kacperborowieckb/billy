@@ -1,7 +1,6 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
-import { stopGoalJobsOf } from "../goal-job/goal-job-rows.ts";
 import { kindsStoppedBy } from "../goal-lesson/help-rule.ts";
 import type { HelpRule } from "../goal-lesson/help-rule.ts";
 import { stopHelpByOwner } from "../goal-lesson/stop-help.ts";
@@ -94,9 +93,6 @@ const changesWhatDoneMeans = (
   after: GoalPlanContent
 ) => before.goal !== after.goal || before.doneWhen !== after.doneWhen;
 
-const changesResearch = (before: GoalPlanContent, after: GoalPlanContent) =>
-  before.goal !== after.goal || before.nextStep !== after.nextStep;
-
 const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
   ownerId: OwnerId
 ) {
@@ -150,8 +146,6 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
       briefEventId: null,
       shownAt: null,
       webSearch: null,
-      researchNote: null,
-      researchNotedAt: null,
       helpRules: [],
     };
     yield* database.insert(goalPlans).values(row);
@@ -198,9 +192,6 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
             endReason: after.endReason ?? null,
             webSearch: after.webSearch ?? null,
             ...(helpRules === undefined ? {} : { helpRules }),
-            ...(changesResearch(before.value, after)
-              ? { researchNote: null, researchNotedAt: null }
-              : {}),
             version: before.value.version + 1,
             changedAt: DateTime.formatIso(yield* DateTime.now),
           })
@@ -222,7 +213,6 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
           !mayUseWebSearch(after.webSearch) ||
           changesWhatDoneMeans(before.value, after)
         ) {
-          yield* stopGoalJobsOf(database, goalPlanId);
           yield* dropWatchSuggestionsOf(database, goalPlanId);
         }
         yield* stopHelpByOwner(

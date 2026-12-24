@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0123](0123-lessons-from-self-started-help.md): section 4: after one useful suggestion for a goal, an urgent one can be a message of its own. Three that did not help stop the suggestions for that goal for 30 days.
+Partly superseded: [0123](0123-lessons-from-self-started-help.md): section 4: after one useful suggestion for a goal, an urgent one can be a message of its own. Three that did not help stop the suggestions for that goal for 30 days. [0136](0136-a-goal-uses-the-normal-job.md): the field is in `finish_job` of a Goal Job.
 
 Date: 2026-12-16
 

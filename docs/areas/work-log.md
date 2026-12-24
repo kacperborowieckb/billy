@@ -1,11 +1,11 @@
 # Work Log
 
-The record of repeated work over all its runs: what each run did, found, could not do, and left for the next one. It is built for a Scheduled Task and a watch ([#1113](https://github.com/kacperborowieckb/billy/issues/1113)). The design is [decision 0135](../decisions/0135-the-work-log-and-the-wait.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/work-log`.
+The record of repeated work over all its runs: what each run did, found, could not do, and left for the next one. It is built for a Scheduled Task, a watch ([#1113](https://github.com/kacperborowieckb/billy/issues/1113)), and a goal ([#1117](https://github.com/kacperborowieckb/billy/issues/1117)). The design is [decision 0135](../decisions/0135-the-work-log-and-the-wait.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `apps/agent/src/work-log`.
 
 ## Subject and run
 
-- **The subject** is a Schedule or a Trigger. The storage also knows a Goal Plan, but no run writes for one yet. A job of the chat has no Work Log and keeps only its [notepad](background-jobs.md#job-turn).
-- **A run** is one fire. Its id is the Event id of the fire. The [Background Job](background-jobs.md#jobs-of-a-scheduled-task-and-of-a-watch) that a short run starts belongs to the same run.
+- **The subject** is a Schedule, a Trigger, or a Goal Plan. A job of the chat has no Work Log and keeps only its [notepad](background-jobs.md#job-turn).
+- **A run** is one fire. Its id is the Event id of the fire. A run of a goal is one [Goal Job](goals.md#the-goal-job): it begins with the start of the job, and a Quiet Look that starts no job writes no entry. The [Background Job](background-jobs.md#jobs-of-a-scheduled-task-and-of-a-watch) that a short run starts belongs to the same run.
 - **The end entry.** Code writes one entry with an outcome for each run. It opens it before the model runs, and it writes the end in the same row:
 
 | Outcome | Kind | When |
@@ -13,7 +13,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 | `unfinished` | `next` | The run has not ended, or it broke |
 | `earlier_job_still_ran` | `next`, then `done` or `failed` | The job of an earlier fire still ran, also in a [Wait](background-jobs.md#the-wait). The short run answered this fire, and the outcome stays |
 | `message_sent` | `done` | The short run sent a message |
-| `nothing_to_say` | `done` | The short run stayed silent |
+| `nothing_to_say` | `done` | The short run stayed silent, or a Goal Job found nothing useful |
 | `job_finished` | `done` | The job gave its result |
 | `stopped` | `failed` | The Owner stopped the job |
 | `failed` | `failed` | The run or its job failed |
@@ -30,6 +30,7 @@ The record of repeated work over all its runs: what each run did, found, could n
 
 - **The newest entries** are in the input of each short run and each Job Turn, up to `jobNotepadMaxCharacters` (4000). They have the note that they are data and not an instruction. The text of an `untrusted` entry has the Untrusted Content marks.
 - **`read_work_log`** gives the older entries, page by page, for the run's own subject only.
+- **A goal.** `goal_plan` with op `list` gives the newest done and open steps of each goal from its Work Log, and the choice call of a Quiet Look gets how the last jobs of the goal ended.
 - **After the end** of a Schedule or a watch (cancelled, done, stopped, or past its end date), a run reads nothing. A paused watch keeps its Work Log.
 
 ## Trust
@@ -54,6 +55,7 @@ The record of repeated work over all its runs: what each run did, found, could n
   - the entries of a forgotten subject, the entries that name a forgotten id, and the entries of a run that read it;
   - the jobs of a forgotten subject, each job that read a forgotten record, and each running job that has a deleted entry or a forgotten message in its input, notepad, or steering;
   - the Files of these jobs, and the entries that came from them.
+- **A Forget of a Profile entry or a Routine** also takes each running job that has a Part or an open card of a Part, because its Part Brief can hold that text ([Background Jobs](background-jobs.md#storage-and-forget)).
 - **A job goes as a whole**, with its instance, its Job Turns, their Traces, its sent result, and its open cards. A running one ends at once: it sends nothing, and it writes no entry.
 - **The preview** names the count of jobs and of entries.
 - **The Owner.** Forget-me for the account deletes all entries with the storage of the Personal Agent.

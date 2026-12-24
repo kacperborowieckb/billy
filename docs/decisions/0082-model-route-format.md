@@ -6,7 +6,7 @@ Date: 2026-12-02
 
 This record adds rules to [0005](0005-model-transport-and-billing.md) and [0034](archive/0034-architecture-review-changes.md). All their rules stay in force: all model calls go through AI Gateway, `MODEL_ROUTES` is the one model configuration, and the billing mode is part of the Model Credentials.
 
-[0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value. [0118](0118-goal-plans-and-one-self-started-budget.md) adds `goal_planning` to the same route. [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md) adds `quiet_look` to it. [0120](0120-reminder-check.md) adds `reminder_check` to it. [0121](0121-goal-job.md) adds `goal_job` to it.
+[0114](0114-night-review.md) adds the Model Tasks `memory_review` and `outcome_review` to the `secondary` route of the repository value. [0118](0118-goal-plans-and-one-self-started-budget.md) adds `goal_planning` to the same route. [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md) adds `quiet_look` to it. [0120](0120-reminder-check.md) adds `reminder_check` to it. [0121](0121-goal-job.md) adds `goal_job` to it, and [0136](0136-a-goal-uses-the-normal-job.md) removes it: a Goal Job uses `background_job`.
 
 [0115](0115-core-and-deferred-tools.md) adds a second cache breakpoint to the `anthropic` format, at the end of the system text ([#979](https://github.com/kacperborowieckb/billy/issues/979)). It also adds the optional field `toolReferences` to an `anthropic` route ([#982](https://github.com/kacperborowieckb/billy/issues/982)): `false` says that the route has no support for tool references, so Billy sends it each tool definition in full. With no such field, the route has the support. An `openai` route never has it.
 

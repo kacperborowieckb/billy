@@ -6,7 +6,7 @@ import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
-import { endDueWaits } from "./end-due-waits.ts";
+import { endDueWaits, stopJobsWithoutGoal } from "./end-due-waits.ts";
 import { callsOfJob } from "./job-call-outcomes.ts";
 import type { JobCall } from "./job-call-outcomes.ts";
 import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
@@ -72,10 +72,14 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
   yield* withdrawPartCardsOf(failedEventId, job.value);
   const calls = yield* callsOfJob(jobId, stepsDone);
   const untappedChanges = (yield* progress.outsideChangesFor(jobId)).length;
-  const failed = yield* jobs.recordFailed(jobId, (running) => ({
-    kind: "failure",
-    text: failedJobText(running, calls, untappedChanges),
-  }));
+  const failed = yield* jobs.recordFailed(jobId, (running) =>
+    running.origin === "goal_plan"
+      ? undefined
+      : {
+          kind: "failure",
+          text: failedJobText(running, calls, untappedChanges),
+        }
+  );
   if (failed) {
     yield* progress.forgetSettled([failedEventId]);
   }
@@ -85,6 +89,7 @@ export const failBackgroundJob = Effect.fnUntraced(function* failBackgroundJob(
 export const tendBackgroundJobs = Effect.fnUntraced(
   function* tendBackgroundJobs(behavior: BehaviorConfig) {
     const jobs = yield* BackgroundJobs;
+    yield* stopJobsWithoutGoal;
     yield* endDueWaits;
     yield* giveFreePlaces(behavior);
     yield* jobs.startDueRunners;

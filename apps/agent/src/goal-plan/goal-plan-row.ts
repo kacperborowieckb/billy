@@ -18,7 +18,4 @@ export const toGoalPlan = (row: typeof goalPlans.$inferSelect): GoalPlan => ({
   version: row.version,
   createdAt: row.createdAt,
   changedAt: row.changedAt,
-  ...(row.researchNote === null || row.researchNotedAt === null
-    ? {}
-    : { research: { note: row.researchNote, notedAt: row.researchNotedAt } }),
 });

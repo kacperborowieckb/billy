@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
+import { backgroundJobs } from "../background-job/background-job-schema.ts";
+import { jobIdOfTurnEventId } from "../background-job/job-turn-event-id.ts";
 import { Journal } from "../journal/journal.ts";
 import { selfStartedUsageIn } from "../model-gateway/self-started-usage.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -25,7 +27,6 @@ interface DatedUsage extends UsageRow {
 
 const workOfTask = {
   quiet_look: "quiet_looks",
-  goal_job: "goal_jobs",
   reminder_check: "reminder_checks",
   goal_planning: "goal_plans",
   memory_review: "night_review",
@@ -46,6 +47,15 @@ const briefEventIds = Effect.fnUntraced(function* briefEventIds() {
     .from(inboxEvents)
     .where(eq(inboxEvents.scheduleId, briefId.value));
   return new Set<string | null>(rows.map(({ eventId }) => eventId));
+});
+
+const goalJobIds = Effect.fnUntraced(function* goalJobIds() {
+  const { database } = yield* AgentStorage;
+  const rows = yield* database
+    .select({ jobId: backgroundJobs.jobId })
+    .from(backgroundJobs)
+    .where(eq(backgroundJobs.origin, "goal_plan"));
+  return new Set(rows.map(({ jobId }) => jobId));
 });
 
 const workByEventOf = (
@@ -93,15 +103,22 @@ export const selfStartedCostIn = Effect.fnUntraced(function* selfStartedCostIn(
   );
   const workByEvent = workByEventOf(rows);
   const briefs = yield* briefEventIds();
+  const goalJobs = yield* goalJobIds();
+  const workOf = ({ task, eventId }: UsageRow): SelfStartedWork => {
+    if (eventId !== null && goalJobs.has(jobIdOfTurnEventId(eventId))) {
+      return "goal_jobs";
+    }
+    return isTaskOfOneWork(task)
+      ? workOfTask[task]
+      : (workByEvent.get(eventId) ??
+          (briefs.has(eventId) ? "briefs" : "follow_ups_and_coaching"));
+  };
   const dated = rows.map((row): DatedUsage => ({
     ...row,
     day: DateTime.formatIsoDate(
       DateTime.setZone(DateTime.makeUnsafe(row.recordedAt), timeZone)
     ),
-    work: isTaskOfOneWork(row.task)
-      ? workOfTask[row.task]
-      : (workByEvent.get(row.eventId) ??
-        (briefs.has(row.eventId) ? "briefs" : "follow_ups_and_coaching")),
+    work: workOf(row),
   }));
   const days = daysIn(period);
   const budgetUsd = behavior.selfStartedDailyCostBudgetUsd;

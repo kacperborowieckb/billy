@@ -35,6 +35,12 @@ const migrationsBefore = Object.fromEntries(
   )
 );
 
+const migrationsWithJobStarts = Object.fromEntries(
+  Object.entries(personalAgentMigrations.migrations).filter(
+    ([name]) => name <= jobStartsMigration
+  )
+);
+
 const inStorage = <Value, Failure>(
   storage: DurableObjectStorage,
   work: Effect.Effect<Value, Failure, AgentStorage>,
@@ -84,7 +90,9 @@ describe("The Job starts migration", { timeout: 60_000 }, () => {
       const before = oldRows();
       expect(before).toHaveLength(2);
 
-      await inStorage(state.storage, AgentStorage);
+      await inStorage(state.storage, AgentStorage, {
+        migrations: migrationsWithJobStarts,
+      });
 
       expect(oldRows()).toEqual(before);
       expect(

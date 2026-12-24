@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { GoalWorkSchema } from "../goal-job/goal-work.ts";
+import { GoalWorkSchema } from "../goal-work/goal-work.ts";
 import { trustLevels } from "../personal-agent/storage-values.ts";
 
 const JobWakeDataSchema = Schema.Struct({

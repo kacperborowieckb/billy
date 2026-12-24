@@ -3,10 +3,17 @@ import { DateTime } from "effect";
 import { goalJobKinds } from "../goal-lesson/goal-lesson-values.ts";
 import { openHelpKindsOf } from "../goal-lesson/goal-lesson.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
+import { hasRunningJob } from "../goal-work/choose-goal-job.ts";
+import type { JobsByGoal } from "../goal-work/goal-jobs.ts";
+import {
+  failedRunToTryAgain,
+  runsSinceChange,
+} from "../goal-work/goal-runs.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { Note } from "../notes/notes.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { startOfLocalDay } from "../time/start-of-local-day.ts";
+import type { WorkLogEntry } from "../work-log/work-log-entry.ts";
 import { calendarConnection } from "./calendar-events.ts";
 import type { CalendarEvent } from "./calendar-events.ts";
 import type { GoalHelp } from "./goal-help.ts";
@@ -29,6 +36,8 @@ export interface LookNews extends LookSubject {
 export interface LookSources {
   readonly plans: readonly GoalPlan[];
   readonly helps: readonly GoalHelp[];
+  readonly jobsByGoal: JobsByGoal;
+  readonly runs: readonly WorkLogEntry[];
   readonly openLoops: readonly Note[];
   readonly events: readonly CalendarEvent[];
   readonly seen: ReadonlyMap<string, SeenSubject>;
@@ -62,21 +71,23 @@ const retryNews = (
   plan: GoalPlan,
   sources: LookSources
 ): readonly LookNews[] => {
-  const { goalPlanId, research } = plan;
-  return research?.note === "retry" &&
+  const { goalPlanId } = plan;
+  const failed = failedRunToTryAgain(runsSinceChange(plan, sources.runs));
+  return failed !== undefined &&
+    !hasRunningJob(plan, sources) &&
     mayGetAJob(plan, sources) &&
     DateTime.isLessThan(
-      DateTime.makeUnsafe(research.notedAt),
+      DateTime.makeUnsafe(failed.recordedAt),
       startOfLocalDay(sources.now, sources.timeZone)
     )
     ? [
         {
           subject: `research:${goalPlanId}`,
-          state: research.notedAt,
+          state: failed.recordedAt,
           about: "goal",
           goalPlanId,
           sourceId: goalPlanId,
-          text: "The research of Billy for this goal failed on an earlier day. Billy can try it once more.",
+          text: "The work of Billy for this goal failed on an earlier day. Billy can try it once more.",
           trustLevel: "owner",
         },
       ]
@@ -170,17 +181,14 @@ const isNews = (news: LookNews, sources: LookSources) => {
   );
 };
 
-export const lookNewsOf = (
-  sources: LookSources,
-  { mayStartJob }: { readonly mayStartJob: boolean }
-): readonly LookNews[] => {
+export const lookNewsOf = (sources: LookSources): readonly LookNews[] => {
   const { plans, helps, openLoops, events } = sources;
   if (plans.length === 0) {
     return [];
   }
   const planIds = new Set(plans.map(({ goalPlanId }) => goalPlanId));
   return [
-    ...(mayStartJob ? plans.flatMap((plan) => retryNews(plan, sources)) : []),
+    ...plans.flatMap((plan) => retryNews(plan, sources)),
     ...plans.map(planNews),
     ...helps
       .filter(

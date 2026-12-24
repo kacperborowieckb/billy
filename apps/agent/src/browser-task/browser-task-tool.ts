@@ -19,6 +19,8 @@ import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { textFoundInWords } from "../routine/owner-words.ts";
 import { currentTimeText } from "../time/local-time.ts";
+import { refusedWhenPrivate } from "../web-search/private-query-refusal.ts";
+import type { PrivateQueryRefusalOf } from "../web-search/private-query-refusal.ts";
 import { maxWebSearchQueryCharacters } from "../web-search/web-search.ts";
 import { nextMoveFromModel } from "./browser-task-model.ts";
 import { runBrowserTaskToolName } from "./browser-task-names.ts";
@@ -96,6 +98,7 @@ export interface BrowserTaskToolServices extends Omit<
   readonly journal: Journal["Service"];
   readonly files: Files["Service"];
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
+  readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
   readonly behavior: Pick<
     BehaviorConfig,
     | "browserLatePageWaitMillis"
@@ -197,6 +200,7 @@ export const browserTaskTool = (
     journal,
     files,
     ownerTimeZone,
+    privateQueryRefusalOf,
     behavior,
     progress,
     redactor,
@@ -216,6 +220,7 @@ export const browserTaskTool = (
       hasExternalEffect: true as const,
       failureMessage: browserTaskFailedMessage,
       work: Effect.fnUntraced(function* work(input, { toolCallId }) {
+        yield* refusedWhenPrivate(input.goal, privateQueryRefusalOf);
         const task = yield* taskGoalOf(ownerTimeZone, input);
         const result = yield* runBrowserTask({
           task,

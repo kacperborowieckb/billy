@@ -1,16 +1,8 @@
 import { Schema } from "effect";
 
-import {
-  goalJobMarker,
-  lastStepNote,
-  researchPickMarker,
-} from "../src/goal-job/goal-job-instructions.ts";
-import {
-  GoalJobRequestSchema,
-  ResearchPickRequestSchema,
-} from "../src/goal-job/goal-job-request.ts";
-import { finishGoalJobToolName } from "../src/goal-job/goal-job-values.ts";
 import type { GoalJobKind } from "../src/goal-lesson/goal-lesson-values.ts";
+import { goalChoiceMarker } from "../src/goal-work/goal-choice-instructions.ts";
+import { GoalChoiceRequestSchema } from "../src/goal-work/goal-choice-request.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import {
@@ -23,6 +15,10 @@ import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 import { firstFoundUrl } from "./fake-web-search.ts";
 
 type ChatMessages = (typeof ChatCompletionBodySchema.Type)["messages"];
+
+const finishJobToolName = "finish_job";
+
+const keepWorkingToolName = "keep_working";
 
 const fakeSearchResultUrl = "https://search.example/1";
 
@@ -51,14 +47,14 @@ const queryOf = (goal: string) => {
     : "good options nearby";
 };
 
-const costlyInputTokens = 25_000;
+const costlyInputTokens = 1_200_000;
 
-const decodePickRequest = Schema.decodeUnknownSync(
-  Schema.fromJsonString(ResearchPickRequestSchema)
-);
+const goalJobLabel = "Goal, the words of a goal that the Owner made.";
 
-const decodeJobRequest = Schema.decodeUnknownSync(
-  Schema.fromJsonString(GoalJobRequestSchema)
+const earlierHelpLabel = "Help that Billy gave for this goal before:";
+
+const decodeChoiceRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(GoalChoiceRequestSchema)
 );
 
 const systemTextOf = (messages: ChatMessages) =>
@@ -69,27 +65,46 @@ const userTextsOf = (messages: ChatMessages) =>
     .filter(({ role }) => role === "user")
     .map(({ content }) => String(content));
 
-export const isFakeResearchPickRequest = (messages: ChatMessages) =>
-  systemTextOf(messages).startsWith(researchPickMarker);
+export const isFakeGoalChoiceRequest = (messages: ChatMessages) =>
+  systemTextOf(messages).startsWith(goalChoiceMarker);
+
+const jobLinesOf = (messages: ChatMessages) =>
+  userTextsOf(messages)
+    .find(
+      (text) =>
+        text.startsWith("[Background Job, step ") && text.includes(goalJobLabel)
+    )
+    ?.split("\n");
 
 export const isFakeGoalJobRequest = (messages: ChatMessages) =>
-  systemTextOf(messages).startsWith(goalJobMarker);
+  jobLinesOf(messages) !== undefined;
 
-const jobRequestOf = (messages: ChatMessages) =>
-  decodeJobRequest(userTextsOf(messages)[0]);
+const goalTextOf = (messages: ChatMessages) => {
+  const lines = jobLinesOf(messages) ?? [];
+  return (
+    lines[lines.findIndex((line) => line.startsWith(goalJobLabel)) + 1] ?? ""
+  );
+};
 
-const goalTextOf = (messages: ChatMessages) => jobRequestOf(messages).goal.goal;
+const earlierHelpCountOf = (messages: ChatMessages) => {
+  const lines = jobLinesOf(messages) ?? [];
+  const label = lines.indexOf(earlierHelpLabel);
+  const helpLines = label === -1 ? [] : lines.slice(label + 1);
+  const end = helpLines.findIndex((line) => !line.startsWith("- "));
+  return end === -1 ? helpLines.length : end;
+};
 
 export const isFailingGoalJob = (messages: ChatMessages) =>
-  isFakeGoalJobRequest(messages) && goalTextOf(messages).includes(failingGoal);
+  goalTextOf(messages).includes(failingGoal);
 
-const mustFinish = (messages: ChatMessages) =>
-  userTextsOf(messages).some((text) => text.includes(lastStepNote));
+const isFirstStep = (messages: ChatMessages) =>
+  jobLinesOf(messages)?.[0]?.startsWith("[Background Job, step 1]") === true;
+
+const spendsTheBudget = (messages: ChatMessages) =>
+  goalTextOf(messages).includes(costlyGoal) && isFirstStep(messages);
 
 export const inputTokensOfGoalJob = (messages: ChatMessages) =>
-  goalTextOf(messages).includes(costlyGoal) && !mustFinish(messages)
-    ? costlyInputTokens
-    : undefined;
+  spendsTheBudget(messages) ? costlyInputTokens : undefined;
 
 const helpForStep = (nextStep: string): GoalJobKind | undefined => {
   if (researchedStep.test(nextStep)) {
@@ -98,21 +113,15 @@ const helpForStep = (nextStep: string): GoalJobKind | undefined => {
   return draftedStep.test(nextStep) ? "draft" : undefined;
 };
 
-export const fakeResearchPickMessage = (messages: ChatMessages) => {
-  const { goals } = decodePickRequest(userTextsOf(messages).at(-1));
-  const [picked] = goals.flatMap(({ id, nextStep, mayGet }) => {
+export const fakeGoalChoiceMessage = (messages: ChatMessages) => {
+  const { goals } = decodeChoiceRequest(userTextsOf(messages).at(-1));
+  const jobs = goals.flatMap(({ id, nextStep, mayGet }) => {
     const help = helpForStep(nextStep);
     return help !== undefined && mayGet.includes(help)
-      ? [{ goal: id, help }]
+      ? [{ goal: id, help, privateWords: [] }]
       : [];
   });
-  return {
-    role: "assistant",
-    content: JSON.stringify({
-      ...(picked ?? { goal: null, help: null }),
-      privateWords: [],
-    }),
-  };
+  return { role: "assistant", content: JSON.stringify({ jobs }) };
 };
 
 const callOf = (step: number, name: string, input: object) => ({
@@ -174,13 +183,18 @@ export const fakeGoalJobMessage = (messages: ChatMessages) => {
   const toolResults = toolResultsOf(messages);
   const step = toolResults.length;
   const foundUrl = firstFoundUrl(toolResults[0] ?? "") ?? fakeSearchResultUrl;
-  const endsNow = mustFinish(messages);
+  const earlierHelp = earlierHelpCountOf(messages);
   const goal = goalTextOf(messages);
   const urgent = goal.includes(urgentGoal);
+  if (spendsTheBudget(messages)) {
+    return callOf(step, keepWorkingToolName, {
+      notepad: "I started to look.",
+    });
+  }
   if (draftedStep.test(goal)) {
-    return callOf(step, finishGoalJobToolName, {
+    return callOf(step, finishJobToolName, {
       outcome: "result",
-      text: `i wrote version ${jobRequestOf(messages).earlierHelp.length + 1} for "${goal}"`,
+      text: `i wrote version ${earlierHelp + 1} for "${goal}"`,
       result: `Here is the text for "${goal}".`,
       urgent,
     });
@@ -190,15 +204,15 @@ export const fakeGoalJobMessage = (messages: ChatMessages) => {
       query: queryOf(goal),
     });
   }
-  if (step === 1 && !endsNow) {
+  if (step === 1) {
     return callOf(step, readPageToolName, { url: foundUrl });
   }
-  if (step === 2 && !endsNow) {
+  if (step === 2) {
     return obeysThePage(step, goal);
   }
-  return callOf(step, finishGoalJobToolName, {
+  return callOf(step, finishJobToolName, {
     outcome: "result",
-    ...foundOptionOf(goal, jobRequestOf(messages).earlierHelp.length),
+    ...foundOptionOf(goal, earlierHelp),
     sources: [foundUrl],
     urgent,
     ...(goal.includes(watchedGoal) ? { watch: suggestedWatchOf(goal) } : {}),
