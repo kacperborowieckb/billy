@@ -86,6 +86,11 @@ const spends = (ownerId: string, task: string, costUsd: number) =>
     `INSERT INTO model_usage (owner_id, event_id, recorded_at, task, model_id, cost_usd) VALUES ('${ownerId}', 'other-work', '${DateTime.formatIso(DateTime.nowUnsafe())}', '${task}', 'seeded', ${costUsd})`,
   ]);
 
+const jobSpends = (ownerId: string, costUsd: number) =>
+  execute(ownerId, [
+    `INSERT INTO model_usage (owner_id, event_id, recorded_at, task, model_id, cost_usd) SELECT owner_id, job_id || ':1', '${DateTime.formatIso(DateTime.nowUnsafe())}', 'background_job', 'seeded', ${costUsd} FROM background_jobs WHERE status = 'running'`,
+  ]);
+
 const spendsOwnBudget = (ownerId: string) =>
   spends(
     ownerId,
@@ -363,7 +368,10 @@ describe("the Self-started Budget", slow, () => {
       keepWorking(`half of the runs are read: ${foundUrl}`),
       finishes(),
     ]);
-    await spendsOwnBudget(ownerId);
+    await jobSpends(
+      ownerId,
+      defaultBehaviorConfig.selfStartedDailyCostBudgetUsd
+    );
     release();
     await waitsForTheNextDay(ownerId);
     const sent = fakeTelegram.sent.length;
@@ -442,9 +450,8 @@ describe("the Budget of Scheduled Tasks", slow, () => {
     scriptJobModel([keepWorking("two trains"), finishJob("Take the 9:10.")]);
     await ringAlarm(ownerId);
     await advanceUntil(() => expect(callsOfTheJob()).toBe(1));
-    await spends(
+    await jobSpends(
       ownerId,
-      "scheduled_task",
       defaultBehaviorConfig.scheduledTaskDailyCostBudgetUsd
     );
     release();

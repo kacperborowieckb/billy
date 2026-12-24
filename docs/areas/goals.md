@@ -153,7 +153,7 @@ A Goal Job is a [Background Job](background-jobs.md) with the Job start `goal_pl
 
 ### The money
 
-- A Goal Job has the [job limits](background-jobs.md#job-limits) of each job, and its cost counts toward the [Self-started Budget](schedules-and-proactivity.md#budgets).
+- A Goal Job has the limits of [steps and time](background-jobs.md#job-limits) of each job. Its limit of cost is the daily Budget: its cost counts toward the [Self-started Budget](schedules-and-proactivity.md#budgets).
 - **At the Budget** the job waits for the next local day with a [Budget Wait](background-jobs.md#the-budget-wait), and then goes on from its notepad. The Owner gets no question and no message.
 
 ### The result

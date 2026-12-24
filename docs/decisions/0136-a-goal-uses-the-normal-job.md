@@ -24,12 +24,13 @@ The current rules are in [Goals](../areas/goals.md#the-goal-job) and [Background
 ### 2. The Work Log of a goal
 
 - Each Goal Plan has a [Work Log](0135-the-work-log-and-the-wait.md). A run is one Goal Job. The done and open steps of the goal come from it, and the research note moved into it.
-- The migration writes the old note as one end entry of the Work Log. It keeps no text of the model, because the note had none.
+- The migration writes the old note as end entries of the Work Log, two for a goal that had failed two times. It keeps no text of the model, because the note had none.
 
 ### 3. The Budget Wait
 
 - Before each Job Turn and before each Part, code checks the daily Budget: the Scheduled Task Budget for `schedule`, and the Self-started Budget for `goal_plan`.
 - At the Budget, the job waits for the next local day and then goes on from its checkpoint. It holds no place, and nobody gets a question.
+- **The daily Budget is the one limit of cost for such a job** (chosen in this record). `jobCostCapUsd` of $0.50 is as large as the Self-started Budget, so a goal job that used the Budget by itself would ask "Keep going?" on the next day. The limits of 30 Job Turns and 1 hour of job time stay, and at them the job asks as today. A job of the chat or of a watch keeps `jobCostCapUsd`.
 - A question "Keep going?" that a job sent at its Budget before this record still works. After the tap, the job waits for the Budget as each other job (chosen in this record).
 
 ### 4. More than one goal

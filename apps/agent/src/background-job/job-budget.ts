@@ -18,6 +18,9 @@ const isSelfStartedBudgetSpent = (behavior: BehaviorConfig) =>
     Effect.map(({ isReached }) => isReached)
   );
 
+export const hasDailyBudget = (origin: JobOrigin) =>
+  origin === "schedule" || origin === "goal_plan";
+
 export const isBudgetSpent = (origin: JobOrigin, behavior: BehaviorConfig) => {
   switch (origin) {
     case "schedule": {

@@ -5,6 +5,7 @@ import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import type { JobUse } from "./job-allowances.ts";
+import { hasDailyBudget } from "./job-budget.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import { jobTurnEventIdPrefixOf } from "./job-turn-event-id.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
@@ -74,6 +75,14 @@ const useOf = Effect.fnUntraced(function* useOf(
   } satisfies JobUse;
 });
 
+const limitsOf = (
+  { origin }: Pick<BackgroundJob, "origin">,
+  behavior: BehaviorConfig
+): AllowanceBehavior =>
+  hasDailyBudget(origin)
+    ? { ...behavior, jobCostCapUsd: Number.POSITIVE_INFINITY }
+    : behavior;
+
 export const reachedJobLimit = Effect.fnUntraced(function* reachedJobLimit(
   job: BackgroundJob,
   behavior: BehaviorConfig
@@ -81,7 +90,7 @@ export const reachedJobLimit = Effect.fnUntraced(function* reachedJobLimit(
   return reachedLimitOf(
     job.allowance.from,
     yield* useOf(job, behavior),
-    behavior
+    limitsOf(job, behavior)
   );
 });
 
