@@ -1,13 +1,13 @@
 import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { eveningsDoNotHelp } from "../control/eval/follow-up-seeds.ts";
 import type { SeedLabelledFollowUp } from "../eval/eval-contract.ts";
 import { seedLabelledFollowUps } from "../eval/seed-proactive-messages.ts";
 import { followUpHabitsHeading } from "../src/night-review/follow-up-habit-words.ts";
-import { listMemoryChangesToolName } from "../src/night-review/list-memory-changes-tool-name.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
+import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
 import {
   fakeMetrics,
@@ -17,11 +17,10 @@ import {
   habitReviewRequestsOf,
   ownerContextBlockOf,
   resetFakes,
-  scriptModel,
   scriptOutcomeReview,
 } from "./fakes.ts";
-import { agentOf, execute, rowsOf, tapApprove } from "./forget-test-agent.ts";
-import { longWait, night, says, turnsEnd } from "./nights.ts";
+import { agentOf, execute, rowsOf } from "./forget-test-agent.ts";
+import { night, says, turnsEnd } from "./nights.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 
 const eveningPattern = "t2";
@@ -100,10 +99,10 @@ const toolOutputOf = (toolName: string) => {
 
 const listed = async (userId: number) => {
   await says(userId, "why do you never write in the evening?", [
-    { callTool: listMemoryChangesToolName, input: {} },
+    { callTool: listChangesToolName, input: {} },
     { say: "This." },
   ]);
-  return toolOutputOf(listMemoryChangesToolName) as unknown as {
+  return toolOutputOf(listChangesToolName) as unknown as {
     readonly changes: readonly { undoItemId: string; undo: string }[];
     readonly followUpHabits: readonly { undoItemId: string }[];
   };
@@ -112,29 +111,9 @@ const listed = async (userId: number) => {
 const undoes = async (userId: number, ownerId: string, itemId: string) => {
   await says(userId, "write in the evening again", [
     { callTool: undoReceiptItemToolName, input: { itemId } },
-    { say: "Tap to undo." },
+    { say: "It is gone." },
   ]);
-  const approval = await vi.waitFor(async () => {
-    const [pending] = await rowsOf<{
-      pending_approval_id: string;
-      channel_message_id: string;
-    }>(
-      ownerId,
-      "SELECT pending_approval_id, channel_message_id FROM pending_approvals WHERE state = 'pending' AND channel_message_id IS NOT NULL"
-    );
-    expect(pending).toBeDefined();
-    return pending;
-  }, longWait);
-  scriptModel([{ say: "Ok." }]);
-  await tapApprove(userId, {
-    pendingApprovalId: approval?.pending_approval_id ?? "",
-    messageId: Number(approval?.channel_message_id),
-  });
-  await vi.waitFor(
-    async () => expect(await habitsOf(ownerId)).toEqual([]),
-    longWait
-  );
-  await turnsEnd(ownerId);
+  expect(await habitsOf(ownerId)).toEqual([]);
 };
 
 beforeEach(() => {

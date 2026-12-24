@@ -173,26 +173,12 @@ describe("list and revoke of Grants in chat", { timeout: 60_000 }, () => {
         callTool: undoReceiptItemToolName,
         input: { itemId: `g${grantId}` },
       },
-      { say: "It waits." },
+      { say: "I could not." },
     ]);
     await say(693_002, "stop allowing anna", fakeTelegram.sent.length);
-    await vi.waitFor(async () => expect(await pendingCount(ownerId)).toBe(1), {
-      timeout: 10_000,
-    });
-    const rows = await approvalsOf(ownerId);
-    const waiting = rows.find((row) => row.state === "pending");
-    scriptModel([{ say: "I could not." }]);
-    await press(
-      693_002,
-      `approve:${waiting?.pending_approval_id}`,
-      Number(waiting?.channel_message_id)
-    );
-    await vi.waitFor(
-      () =>
-        expect(fakeTelegram.sent.at(-1)?.body.text).toContain("I could not."),
-      { timeout: 10_000 }
-    );
 
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain("I could not.");
+    expect(await pendingCount(ownerId)).toBe(0);
     expect(await grantsOf(ownerId)).toHaveLength(1);
   });
 });

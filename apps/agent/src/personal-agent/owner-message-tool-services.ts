@@ -2,6 +2,7 @@ import type { Grants } from "../approval/grants.ts";
 import type { Outbox } from "../approval/outbox.ts";
 import type { PendingApprovals } from "../approval/pending-approvals.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import type { StartJob } from "../background-job/start-background-job-tool.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { CoachingSignals } from "../coaching/coaching-signals.ts";
@@ -22,6 +23,7 @@ import type { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import type { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import type { Profile } from "../profile/profile.ts";
 import type { GoalHelps } from "../quiet-look/goal-helps.ts";
+import type { ListedChangesPage } from "../receipt/listed-changes.ts";
 import type { Routines } from "../routine/routines.ts";
 import type { Schedules } from "../schedule/schedules.ts";
 import type { StoredScripts } from "../stored-script/stored-scripts.ts";
@@ -37,6 +39,7 @@ import type { ScriptRunServices } from "./run-script-tool-of.ts";
 export interface OwnerMessageToolServices
   extends Omit<NoteToolServices, "ownerTimeZone">, OwnerProofButtonServices {
   readonly journal: Journal["Service"];
+  readonly listedChangesPage: ListedChangesPage;
   readonly nightReview: NightReviewStore["Service"];
   readonly followUpHabits: FollowUpHabits["Service"];
   readonly goalPlans: GoalPlans["Service"];
@@ -64,6 +67,7 @@ export interface OwnerMessageToolServices
   readonly scriptRuns: ScriptRunServices;
   readonly backgroundJobs: BackgroundJobs["Service"];
   readonly startJob: StartJob;
+  readonly stopJob: StopJobForOwner;
   readonly inbox: Inbox["Service"];
   readonly triggers: Triggers["Service"];
   readonly storedScripts: StoredScripts["Service"];

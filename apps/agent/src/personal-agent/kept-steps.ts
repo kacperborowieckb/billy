@@ -2,8 +2,8 @@ import type { ModelMessage } from "ai";
 import { Effect, Option } from "effect";
 
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
+import { undoableCallsOf } from "../receipt/listed-calls.ts";
 import type { TargetLabels, Receipt } from "../receipt/receipt.ts";
-import { undoableCallsOf } from "../receipt/receipt.ts";
 import { Redactor } from "../tracing/redactor.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { withIntentCalls } from "./intent-steps.ts";

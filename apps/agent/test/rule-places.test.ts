@@ -84,17 +84,18 @@ const rulePlaces: readonly RulePlaces[] = [
     },
   },
   {
-    group: "Undo and memory changes",
+    group: "Undo and the list of changes",
     inSystemText: [
       "When the Owner asks in words to undo a change",
-      "An undo waits for the Owner's tap",
-      "When the Owner asks what you changed in your memory",
+      "An undo runs at once, and waits for a tap only after text from outside in the same Turn",
+      "When more than one fits, ask which one",
+      "When the Owner asks what you changed",
     ],
     inDescriptions: {
       undo_receipt_item: [
         "code puts back the state from before that change and nothing else",
       ],
-      list_memory_changes: ["An empty list means that you changed nothing"],
+      list_changes: ["An empty list means that you changed nothing"],
     },
   },
   {
@@ -188,10 +189,12 @@ const rulePlaces: readonly RulePlaces[] = [
       "Show no plan and no cost",
       "When the Owner asks what runs in the background",
       "When the Owner adds to or changes a running job in their own words",
+      "When the Owner says to stop a job",
     ],
     inDescriptions: {
       start_background_job: ["The chat stays free meanwhile"],
       message_background_job: ["The next step of the job reads them"],
+      stop_background_job: ["code stops none and gives you the list"],
     },
   },
   {

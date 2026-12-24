@@ -8,7 +8,6 @@ import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.t
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
-  fakeUntappedTools,
   fakeModel,
   fakeTelegram,
   fakeWebSearch,
@@ -119,7 +118,6 @@ const logIn = (
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe(

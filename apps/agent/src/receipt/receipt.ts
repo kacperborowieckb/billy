@@ -1,4 +1,4 @@
-import type { JSONValue, ModelMessage, ToolCallPart } from "ai";
+import type { ModelMessage, ToolCallPart } from "ai";
 import { Option, Schema } from "effect";
 
 import { countOf } from "../approval/approval-summary.ts";
@@ -13,7 +13,7 @@ import {
 } from "../personal-agent/tool-steps.ts";
 import type { ToolOutput } from "../personal-agent/tool-steps.ts";
 import { callNameOf } from "../settings/settings-names.ts";
-import type { ListedCall } from "./change-undos.ts";
+import { doneLabel } from "./done-prefix.ts";
 import { fixedTryCallIds } from "./fixed-tries.ts";
 import { queuedLinePrefix } from "./queued-send-line.ts";
 import type { TargetLabel } from "./target-label.ts";
@@ -61,7 +61,7 @@ const labelOfCase: Readonly<Record<ReceiptCase, string>> = {
   saved: "Saved",
   undone: "Undone",
   queued: "Waits to send",
-  done: "Done",
+  done: doneLabel,
   unconfirmed: "Not confirmed",
   not_done: "Not done",
 };
@@ -238,7 +238,7 @@ const outcomeItemsOfCall = ({
 
 export type TargetLabels = ReadonlyMap<string, TargetLabel>;
 
-const itemsOfCall = (
+export const itemsOfCall = (
   tools: AgentTools,
   call: ToolCallPart,
   { output, label }: Pick<RecordedCall, "label"> & { output?: ToolOutput }
@@ -293,44 +293,6 @@ export const receiptItemsOf = (
   steps: readonly ModelMessage[],
   scope: ReceiptScope
 ) => labelledItemsOf({ tools, steps, scope });
-
-const listedCallsOf = (
-  items: readonly ReceiptItem[]
-): readonly ListedCall[] => {
-  const linesOf = new Map<string, string[]>();
-  for (const item of items) {
-    if (
-      item.callId !== undefined &&
-      (item.case === "done" || item.case === "saved")
-    ) {
-      linesOf.set(item.callId, [
-        ...(linesOf.get(item.callId) ?? []),
-        item.listedAs ?? item.ownerLine,
-      ]);
-    }
-  }
-  return [...linesOf].map(([callId, ownerLines]) => ({
-    callId,
-    ownerLine: ownerLines.join("; "),
-  }));
-};
-
-export const undoableCallsOf = (
-  tools: AgentTools,
-  steps: readonly ModelMessage[]
-) => listedCallsOf(receiptItemsOf(tools, steps, everyChange));
-
-export const undoableCallsOfApproved = (
-  tools: AgentTools,
-  call: ToolCallPart,
-  output: JSONValue
-) =>
-  listedCallsOf(
-    itemsOfCall(tools, call, {
-      label: {},
-      output: { type: "json", value: output },
-    })
-  );
 
 const otherItemsLine = (count: number) =>
   `And ${countOf(count, "more change", "more changes")}, not listed here`;

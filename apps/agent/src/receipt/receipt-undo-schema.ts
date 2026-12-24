@@ -23,3 +23,18 @@ export const receiptUndos = sqliteTable(
     index("receipt_undos_listed").on(table.listed, table.undoneAt),
   ]
 );
+
+export const changesWithoutUndo = sqliteTable(
+  "changes_without_undo",
+  {
+    sequence: integer("sequence").primaryKey({ autoIncrement: true }),
+    eventId: text("event_id").notNull(),
+    toolCallId: text("tool_call_id").notNull(),
+    change: text("change").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+  },
+  (table) => [
+    unique().on(table.eventId, table.toolCallId),
+    index("changes_without_undo_recorded").on(table.recordedAt),
+  ]
+);

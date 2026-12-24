@@ -20,7 +20,8 @@ import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
 import { deliverTurnOutcome } from "../personal-agent/turn-delivery.ts";
 import { sendFailureOf } from "../personal-agent/turn-failure.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
-import { everyChange, receiptOf, undoableCallsOf } from "../receipt/receipt.ts";
+import { undoableCallsOf } from "../receipt/listed-calls.ts";
+import { everyChange, receiptOf } from "../receipt/receipt.ts";
 import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import {

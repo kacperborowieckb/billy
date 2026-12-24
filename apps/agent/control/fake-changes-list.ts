@@ -1,22 +1,23 @@
 import { Option, Schema } from "effect";
 
-import { listMemoryChangesToolName } from "../src/night-review/list-memory-changes-tool-name.ts";
+import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
 import { fakeUndoCall, fakeUndoMessage } from "./fake-undo.ts";
 
-export const fakeMemoryChangesRequest = "what did you change in your memory?";
+export const fakeChangesListRequest = "what did you change?";
 
 export const fakeMemoryUndoPrefix = "undo memory change: ";
 
-const MemoryChangesSchema = Schema.fromJsonString(
+const ChangesListSchema = Schema.fromJsonString(
   Schema.Struct({
     changes: Schema.Array(
       Schema.Struct({
-        undoItemId: Schema.String,
+        undoItemId: Schema.optionalKey(Schema.String),
         changedAt: Schema.String,
+        madeIn: Schema.Literals(["chat_or_job", "night"]),
         change: Schema.String,
-        about: Schema.NullOr(Schema.String),
+        about: Schema.optionalKey(Schema.NullOr(Schema.String)),
         replacedBy: Schema.optionalKey(Schema.String),
-        reason: Schema.String,
+        reason: Schema.optionalKey(Schema.String),
         undo: Schema.String,
       })
     ),
@@ -34,10 +35,10 @@ const MemoryChangesSchema = Schema.fromJsonString(
   })
 );
 
-const decodeMemoryChanges = Schema.decodeUnknownOption(MemoryChangesSchema);
+const decodeChangesList = Schema.decodeUnknownOption(ChangesListSchema);
 
-export const isFakeMemoryChangesRequest = (ownerText: string) =>
-  ownerText === fakeMemoryChangesRequest ||
+export const isFakeChangesListRequest = (ownerText: string) =>
+  ownerText === fakeChangesListRequest ||
   ownerText.startsWith(fakeMemoryUndoPrefix);
 
 const listCall = {
@@ -45,35 +46,41 @@ const listCall = {
   content: null,
   tool_calls: [
     {
-      id: "call-list-memory-changes",
+      id: "call-list-changes",
       type: "function",
-      function: { name: listMemoryChangesToolName, arguments: "{}" },
+      function: { name: listChangesToolName, arguments: "{}" },
     },
   ],
 };
 
-type MemoryChanges = typeof MemoryChangesSchema.Type;
+type ChangesList = typeof ChangesListSchema.Type;
 
-const habitText = ({
-  habit,
-  numbers,
-}: MemoryChanges["followUpHabits"][number]) =>
+const habitText = ({ habit, numbers }: ChangesList["followUpHabits"][number]) =>
   `${habit}: ${numbers.usefulPercent}% of ${numbers.clearLabels} useful, others ${numbers.usefulPercentOfOthers}% of ${numbers.clearLabelsOfOthers}.`;
 
-const changesText = ({ changes }: MemoryChanges) =>
+const changeText = ({
+  changedAt,
+  madeIn,
+  change,
+  about,
+  replacedBy,
+  reason,
+  undo,
+}: ChangesList["changes"][number]) => {
+  const names = [about, replacedBy].filter(Boolean).join(" -> ");
+  const what = [change, names].filter(Boolean).join(": ");
+  return `${[`${changedAt} (${madeIn}): ${what}`, reason].filter(Boolean).join(". ")} (${undo}).`;
+};
+
+const changesText = ({ changes }: ChangesList) =>
   changes.length === 0
     ? "I changed nothing."
-    : changes
-        .map(
-          ({ changedAt, change, about, replacedBy, reason, undo }) =>
-            `${changedAt}: ${change}: ${[about, replacedBy].filter(Boolean).join(" -> ")}. ${reason} (${undo}).`
-        )
-        .join("\n");
+    : changes.map(changeText).join("\n");
 
-const listedText = (listed: MemoryChanges) =>
+const listedText = (listed: ChangesList) =>
   [changesText(listed), ...listed.followUpHabits.map(habitText)].join("\n");
 
-export const fakeMemoryChangesMessage = (
+export const fakeChangesListMessage = (
   ownerText: string,
   toolResult: string | undefined,
   systemText: string
@@ -81,18 +88,18 @@ export const fakeMemoryChangesMessage = (
   if (toolResult === undefined) {
     return listCall;
   }
-  const listed = decodeMemoryChanges(toolResult);
+  const listed = decodeChangesList(toolResult);
   if (Option.isNone(listed)) {
     return fakeUndoMessage(toolResult, systemText);
   }
-  if (ownerText === fakeMemoryChangesRequest) {
+  if (ownerText === fakeChangesListRequest) {
     return { role: "assistant", content: listedText(listed.value) };
   }
   const wanted = ownerText.slice(fakeMemoryUndoPrefix.length);
   const found = listed.value.changes.find(({ about }) =>
     about?.includes(wanted)
   );
-  return found === undefined
+  return found?.undoItemId === undefined
     ? { role: "assistant", content: "Nothing to undo." }
     : fakeUndoCall(found.undoItemId);
 };

@@ -1,9 +1,18 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { journalEntries } from "../personal-agent/storage-schema.ts";
-import { receiptUndos } from "./receipt-undo-schema.ts";
+import { changesWithoutUndo, receiptUndos } from "./receipt-undo-schema.ts";
 import { UndoInverseJsonSchema } from "./undo-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
@@ -49,12 +58,45 @@ export interface UndoRecordRequest {
 export interface ListedCall {
   readonly callId: string;
   readonly ownerLine: string;
+  readonly change: string;
 }
 
 const encodeInverse = Schema.encodeSync(UndoInverseJsonSchema);
 const decodeInverse = Schema.decodeUnknownSync(UndoInverseJsonSchema);
 
 type Database = AgentStorage["Service"]["database"];
+
+const listCall = Effect.fnUntraced(function* listCall(
+  database: Database,
+  eventId: string,
+  { callId, ownerLine, change }: ListedCall
+) {
+  const withUndo = yield* database
+    .update(receiptUndos)
+    .set({ listed: true, ownerLine })
+    .where(
+      and(
+        eq(receiptUndos.eventId, eventId),
+        eq(receiptUndos.toolCallId, callId)
+      )
+    )
+    .returning({ sequence: receiptUndos.sequence });
+  if (withUndo.length > 0) {
+    return;
+  }
+  yield* database
+    .insert(changesWithoutUndo)
+    .values({
+      eventId,
+      toolCallId: callId,
+      change,
+      recordedAt: DateTime.formatIso(yield* DateTime.now),
+    })
+    .onConflictDoUpdate({
+      target: [changesWithoutUndo.eventId, changesWithoutUndo.toolCallId],
+      set: { change },
+    });
+});
 
 export const listReceiptCalls = Effect.fnUntraced(function* listReceiptCalls(
   database: Database,
@@ -65,20 +107,18 @@ export const listReceiptCalls = Effect.fnUntraced(function* listReceiptCalls(
     .update(receiptUndos)
     .set({ listed: false, ownerLine: null })
     .where(eq(receiptUndos.eventId, eventId));
-  yield* Effect.forEach(
-    calls,
-    ({ callId, ownerLine }) =>
-      database
-        .update(receiptUndos)
-        .set({ listed: true, ownerLine })
-        .where(
-          and(
-            eq(receiptUndos.eventId, eventId),
-            eq(receiptUndos.toolCallId, callId)
-          )
-        ),
-    { discard: true }
+  yield* database.delete(changesWithoutUndo).where(
+    and(
+      eq(changesWithoutUndo.eventId, eventId),
+      notInArray(
+        changesWithoutUndo.toolCallId,
+        calls.map(({ callId }) => callId)
+      )
+    )
   );
+  yield* Effect.forEach(calls, (call) => listCall(database, eventId, call), {
+    discard: true,
+  });
 });
 
 const toItem = ({
@@ -229,16 +269,8 @@ const makeChangeUndos = Effect.gen(function* makeChangeUndosEffect() {
       .where(eq(receiptUndos.sequence, sequence));
   });
 
-  const list = (eventId: string, { callId, ownerLine }: ListedCall) =>
-    database
-      .update(receiptUndos)
-      .set({ listed: true, ownerLine })
-      .where(
-        and(
-          eq(receiptUndos.eventId, eventId),
-          eq(receiptUndos.toolCallId, callId)
-        )
-      );
+  const list = (eventId: string, call: ListedCall) =>
+    listCall(database, eventId, call);
 
   return {
     list,

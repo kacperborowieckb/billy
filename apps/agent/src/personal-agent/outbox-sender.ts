@@ -108,9 +108,11 @@ const keepUndoOfSend = Effect.fnUntraced(function* keepUndoOfSend(
     ownerApproval: undefined,
     toolCallId: send.toolCallId,
   });
+  const doneLine = yield* doneLineOfSend({ services, send });
   yield* (yield* ChangeUndos).list(send.eventId, {
     callId: send.toolCallId,
-    ownerLine: yield* doneLineOfSend({ services, send }),
+    ownerLine: doneLine,
+    change: doneLine,
   });
 });
 

@@ -12,7 +12,6 @@ import {
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import {
-  fakeUntappedTools,
   fakeBurstWait,
   fakeTelegram,
   fakeModel,
@@ -137,7 +136,6 @@ useFakeClock();
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("a failed try that a later call fixes", { timeout: 60_000 }, () => {

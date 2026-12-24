@@ -10,12 +10,12 @@ import { McpConnections } from "../mcp/mcp-connections.ts";
 import { makeValueSourceLog } from "../model-gateway/value-source-log.ts";
 import { runHoldOf } from "../own-work/held-run.ts";
 import { sendPairingButtons } from "../pairing/pairing-button.ts";
+import { undoableCallsOf } from "../receipt/listed-calls.ts";
 import type { TargetLabels } from "../receipt/receipt.ts";
 import {
   everyChange,
   savedOutsideAndNotDone,
   receiptOf,
-  undoableCallsOf,
 } from "../receipt/receipt.ts";
 import { factsOfTurn } from "../run-tools/facts-of-run.ts";
 import type { TurnMetricResult } from "../tracing/operator-metrics.ts";
@@ -138,9 +138,12 @@ export const runModelTurn = <Failure, Requirements>({
       ...turn,
       mayHoldPrivateText: startMayHoldPrivateText(preparation, sessionRequest),
     };
-    const trust = turnTrustGiven(trustSource, earlier);
     const start = turnStartGiven(trustSource);
     const keptStart = yield* progress.keepTurnStart(eventId, start);
+    const trust = turnTrustGiven(
+      { ...trustSource, keptOwnTrustLevel: keptStart.ownTrustLevel },
+      earlier
+    );
     const commitTurn = turnCommitOf(session, turn, {
       trust,
       start: keptStart,

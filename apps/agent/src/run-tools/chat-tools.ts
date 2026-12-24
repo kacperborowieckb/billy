@@ -17,14 +17,13 @@ import {
 } from "../forget/forget-preview-tool.ts";
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { goalPlanTool } from "../goal-plan/goal-plan-tool.ts";
-import { listMemoryChangesToolName } from "../night-review/list-memory-changes-tool-name.ts";
 import {
   endOnboardingTopicTool,
   endOnboardingTopicToolName,
 } from "../onboarding/end-onboarding-topic-tool.ts";
 import { trustLevelOfBurst } from "../personal-agent/burst.ts";
 import type { Burst } from "../personal-agent/burst.ts";
-import { memoryChangesToolOf } from "../personal-agent/memory-changes-tool-of.ts";
+import { listChangesToolOf } from "../personal-agent/list-changes-tool-of.ts";
 import { reactTool, reactToolName } from "../personal-agent/react-tool.ts";
 import {
   staySilentTool,
@@ -39,6 +38,7 @@ import {
   updateProfileTool,
   updateProfileToolName,
 } from "../profile/update-profile-tool.ts";
+import { listChangesToolName } from "../receipt/list-changes-tool-name.ts";
 import {
   undoReceiptItemTool,
   undoReceiptItemToolName,
@@ -282,13 +282,13 @@ export const watchTools: readonly ToolDeclaration[] = [
 
 export const historyTools: readonly ToolDeclaration[] = [
   {
-    name: listMemoryChangesToolName,
+    name: listChangesToolName,
     facts: {
       reads: ["changes and Grants"],
       changes: [],
       needsOwner: "in the chat",
     },
-    make: ({ services, eventId }) => memoryChangesToolOf(eventId, services),
+    make: ({ services, eventId }) => listChangesToolOf(eventId, services),
   },
   {
     name: listGrantsToolName,

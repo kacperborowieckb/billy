@@ -17,6 +17,8 @@ import {
 } from "../background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
+import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
+import { stopBackgroundJobTool } from "../background-job/stop-background-job-tool.ts";
 import {
   waitUntilTool,
   waitUntilToolName,
@@ -79,6 +81,21 @@ export const jobControlTools: readonly ToolDeclaration[] = [
     },
     make: ({ services, eventId }) =>
       listBackgroundJobsTool({ ...services, eventId }),
+  },
+  {
+    name: stopBackgroundJobToolName,
+    facts: {
+      reads: ["Background Jobs"],
+      changes: ["Background Jobs"],
+      needsOwner: "in the chat",
+    },
+    make: ({ services, eventId }) =>
+      stopBackgroundJobTool({
+        ...services,
+        eventId,
+        stopJob: (jobId, stoppedBy) =>
+          services.stopJob(services.behavior, jobId, stoppedBy),
+      }),
   },
   {
     name: messageBackgroundJobToolName,

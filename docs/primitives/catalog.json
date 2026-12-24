@@ -737,7 +737,7 @@
         "A Grant (Standing Permission) lets one kind of typed effect (catalog id and tool) run with no tap inside its Grant bounds (exact values, number range, container, time window in the Owner's time zone) when the other values are in the Owner words, or, in a run without Owner words (Job, Trigger, or Scheduled Task Turn), when each other argument is a Bounded value that code checks (approval/covered-call.ts codeCheckedCoverOf; with a container bound, an id counts only when a read of that container in the same run gave it, mcp/mcp-container-reads.ts; the container of an object argument or of the earlier read counts too, mcp/mcp-call-grant.ts). The Reviewed Profile declares the bounds and an Outcome declaration (mcp-grant-bounds.ts); approval/grant-bound.ts checks the bounds and writes their words. Only a tap makes one: the button Always for <bounds> on a card, with the exact values of that call, or the card of ask_for_grant (approval/ask-for-grant-tool.ts), whose bounds code finds in the Owner words of the request (approval/grant-request.ts) and whose container names become ids by the lookup read of the profile (mcp/mcp-grant-request.ts). list_grants shows them, and only Grants.revoke, from a button of the Owner, ends one. Grants.listLive and Grants.revoke serve the chat list and the app screen.",
         "The Outbox holds a call that a Grant covers, Undoable or Lasting, for 20 s with an Undo button, then the alarm sends it exactly once (sending first, the call outside the transaction, then the result). It gives sent only from a result that matches the Outcome declaration of the tool. The line names the effect of the declaration (receipt/queued-send-line.ts: Adds in 20 s, then Added). Before the send, personal-agent/outbox-sender.ts reads the old values of an earlier read again; after a confirmed send of a call with a reviewed inverse it keeps the inverse, and the line keeps its Undo button, which runs it (undo-press.ts).",
         "The call class of a tool call (Read, Undoable, Lasting, AlwaysAsk, or Blocked), its Owner tap, and the gate (decision 0101).",
-        "Every agent tool declares a call class, and an optional function from its input can only raise it; it can also declare an Owner tap (BeforeEveryRun, the default of AlwaysAsk, or InTheRun).",
+        "Every agent tool declares a call class, and an optional function from its input can only raise it; it can also declare an Owner tap (BeforeEveryRun, the default of AlwaysAsk, InTheRun, or UnlessInOwnerWords, which runs in the words of the Owner while the Turn has no outside text of its own).",
         "callClassOf derives one call class for each call (Read, Undoable, Lasting, AlwaysAsk, or Blocked) from the declarations of its tool and, for a service write, from the Reviewed Profile; the Trace records it and the gate does not read it.",
         "The function runs only on an input that matches the input schema of the tool; any other input keeps the declared class, because the tool cannot run with it.",
         "valueSourceOf (value-source) says if one deciding value of a call (a target, a recipient, an argument, a text, or Tracker values) is OwnerWords or Outside (#667).",
@@ -874,7 +874,8 @@
         "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
         "docs/decisions/0126-a-mail-needs-one-tap.md",
         "docs/decisions/0127-private-additions-need-no-tap.md",
-        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
+        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
+        "docs/decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md"
       ]
     },
     {
@@ -930,6 +931,7 @@
         "docs/areas/receipts-and-undo.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/schedules-and-proactivity.md",
+        "docs/decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md",
         "docs/decisions/0105-auto-review-has-two-jobs.md",
         "docs/decisions/0106-file-intake.md",
         "docs/decisions/0108-background-job.md",
@@ -985,7 +987,7 @@
         "A write of a connected service with an inverse has ReverseServiceChange; undo_receipt_item runs it outside the database transaction (hasExternalEffectOf).",
         "Turn progress marks the inverses of the items of a kept Receipt as listed, so only a Receipt item can be undone.",
         "undo_receipt_item (call class Lasting, decision 0080) runs the inverse of one listed item once.",
-        "An undo in words is Lasting with the Owner tap BeforeEveryRun, so it waits for a tap of the Owner in every Turn and gets no review; a press of the Undo button runs it at once (decisions 0102 and 0105).",
+        "An undo in words is Lasting with the Owner tap UnlessInOwnerWords: it runs at once from the words of the Owner, waits for a tap when the Turn has outside text of its own, and gets no review; a press of the Undo button runs it at once (decision 0139).",
         "An undo cancels a new Schedule, puts back a changed Schedule, the time zone, or a Profile fact, opens a closed Open Loop again with its earlier fields, puts back the earlier stored value of Quiet Hours, the Budget, the Identity Preset, or the mutes (or removes it when none existed), or puts back the earlier style rules of a call of the style writer, and code refuses an unknown or undone item and a state that changed after the change.",
         "A successful undo gives one item of the case undone, and delivery writes one data point of the kind undo.",
         "reversedChangeWordsOf (reversed-change.ts, decision 0081) writes the code words of the reversed change from the stored inverse.",
@@ -1604,7 +1606,7 @@
         "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read, may hold private text): the job row keeps them and never lowers them.",
         "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, sendPicturesOfJob sends the screenshots of the job after a result or a failure message, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
-        "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
+        "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons and the tool stop_background_job (a stop in the words of the Owner, decision 0139) call the same function.",
         "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a chat job when maxRunningBackgroundJobs (3) chat jobs run, parked jobs included. A job of a Scheduled Task, a watch, or a goal does not count.",
         "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
         "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."
@@ -1682,7 +1684,7 @@
         "The habits step (Model Task outcome_review, one call of its own) learns a Follow-up Habit: followUpPatternsOf counts the clear labels of the last 56 days by part of the local day and by weekday or weekend, the model only says if the time is the cause and picks a supported value of a closed list, and code checks it again. FollowUpHabits holds the active habits; ownerContextOf writes them into the Owner Context Block, and a habit whose pattern is gone is removed with no model call.",
         "ProfileQuestions holds the one open question about a Profile fact: the memory step opens it, the next Brief with no onboarding question asks it once, and it goes away with its fact.",
         "brief-closes.ts owns the one line of the closes in the Brief: planClosesForBrief takes the due closes, Delivery adds briefClosesLineOf with its Undo offers, and recordClosesShown ends them when the send is confirmed.",
-        "list_memory_changes is the Read tool of the main Conversation that lists the changes of every kind, newest first and in pages, with the date, the change, the reason, the undo item id, and the undo state, and the active Follow-up Habits with their numbers; a new kind of change needs only its words in memory-change-words.ts. undo_receipt_item undoes a change by that id.",
+        "list_changes (receipt/list-changes-tool.ts) is the Read tool of the main Conversation that lists the changes of the chat, of jobs, and of the night, newest first and in pages, with the date, the change, the undo item id, and the undo state, the reason of a night change, and the active Follow-up Habits with their numbers; a new kind of night change needs only its words in night-change-words.ts. undo_receipt_item undoes a change by that id.",
         "NightReviewStore.undoneChanges gives the undone changes of a kind, so that the check of the kind does not make one again.",
         "Each kind of change is one file with its answer form, its instructions, and its check; a failed check drops only that change, and each change stores its inverse in the same transaction.",
         "Each run writes one Trace and one Operator metric data point of the kind night_review, with counts and no text.",
@@ -1691,7 +1693,7 @@
       "roots": [
         "apps/agent/src/night-review",
         "apps/agent/control/fake-memory-review.ts",
-        "apps/agent/control/fake-memory-changes.ts",
+        "apps/agent/control/fake-changes-list.ts",
         "apps/agent/control/night-step.ts",
         "apps/agent/control/fake-outcome-review.ts",
         "apps/agent/control/fake-habit-review.ts"

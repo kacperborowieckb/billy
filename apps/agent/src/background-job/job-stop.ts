@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect";
 
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { Schedules } from "../schedule/schedules.ts";
@@ -8,9 +9,16 @@ import {
   showWithdrawnCards,
   withdrawOpenCardsOf,
 } from "./job-cards-withdraw.ts";
+import { giveFreePlaces } from "./job-place-wait.ts";
 import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 
 export type JobStop = "Stopped" | "NotRunning";
+
+export type StopJobForOwner = (
+  behavior: BehaviorConfig,
+  jobId: string,
+  eventId: string
+) => Effect.Effect<JobStop, unknown>;
 
 const stopInStore = (jobId: string, eventId: string) =>
   Effect.gen(function* stopInStoreEffect() {
@@ -61,6 +69,18 @@ export const stopBackgroundJob = Effect.fnUntraced(function* stopBackgroundJob(
   }
   yield* (yield* Schedules).rearmWithoutFailing;
   return "Stopped" satisfies JobStop;
+});
+
+export const stopJobForOwner = Effect.fnUntraced(function* stopJobForOwner(
+  behavior: BehaviorConfig,
+  jobId: string,
+  eventId: string
+) {
+  const stop = yield* stopBackgroundJob(jobId, eventId);
+  if (stop === "Stopped") {
+    yield* giveFreePlaces(behavior);
+  }
+  return stop;
 });
 
 export const stopEveryBackgroundJob = Effect.fnUntraced(

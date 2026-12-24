@@ -5,6 +5,8 @@ import { Grants } from "../approval/grants.ts";
 import { Outbox } from "../approval/outbox.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { stopJobForOwner } from "../background-job/job-stop.ts";
+import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import { startJob } from "../background-job/start-job.ts";
 import type { JobRequest } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -38,6 +40,7 @@ import { ProactiveMessages } from "../proactive/proactive-messages.ts";
 import { Profile } from "../profile/profile.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
+import { listedChangesPageOf } from "../receipt/listed-changes.ts";
 import { Routines } from "../routine/routines.ts";
 import { Schedules } from "../schedule/schedules.ts";
 import { StoredScripts } from "../stored-script/stored-scripts.ts";
@@ -173,6 +176,15 @@ const jobStarter = Effect.gen(function* jobStarterEffect() {
     startJob(request, behavior).pipe(Effect.provideContext(startServices));
 });
 
+const jobStopper = Effect.map(
+  Effect.context<Effect.Services<ReturnType<typeof stopJobForOwner>>>(),
+  (stopServices): StopJobForOwner =>
+    (behavior, jobId, eventId) =>
+      stopJobForOwner(behavior, jobId, eventId).pipe(
+        Effect.provideContext(stopServices)
+      )
+);
+
 const toolCostRecorder = Effect.map(
   UsageLedger,
   (ledger): RecordToolCost =>
@@ -200,6 +212,7 @@ export const agentToolServices = Effect.gen(
       routines: yield* Routines,
       coachingSignals: yield* CoachingSignals,
       undos: yield* ChangeUndos,
+      listedChangesPage: listedChangesPageOf((yield* AgentStorage).database),
       nightReview: yield* NightReviewStore,
       followUpHabits: yield* FollowUpHabits,
       goalPlans: yield* GoalPlans,
@@ -215,6 +228,7 @@ export const agentToolServices = Effect.gen(
       devicesButtons: yield* DevicesButtons,
       backgroundJobs: yield* BackgroundJobs,
       startJob: yield* jobStarter,
+      stopJob: yield* jobStopper,
       inbox: yield* Inbox,
       triggers: yield* Triggers,
       storedScripts: yield* StoredScripts,

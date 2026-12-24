@@ -2,7 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { focusOutsideOwnerWordsReason } from "../src/approval/tool-gate.ts";
+import { focusOutsideOwnerWordsReason } from "../src/approval/follow-up-focus.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { Notes } from "../src/notes/notes.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";

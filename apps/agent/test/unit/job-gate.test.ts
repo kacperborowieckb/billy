@@ -84,6 +84,7 @@ const tools = {
 
 const trustedRunWithOwnerWords: TurnTrust = {
   current: () => "owner",
+  readOwnOutsideText: () => false,
   change: () => Option.none(),
   sourceConnections: () => [],
   ownAccountsRead: () => [],
@@ -98,6 +99,7 @@ const trustedRunWithOwnerWords: TurnTrust = {
 const jobTurnTrust: TurnTrust = {
   ...trustedRunWithOwnerWords,
   current: () => "untrusted",
+  readOwnOutsideText: () => true,
   ownerWords: () => Option.none(),
 };
 

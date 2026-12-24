@@ -2,8 +2,7 @@ import { Effect } from "effect";
 
 import { keepBackgroundJobGoing } from "../background-job/job-limits.ts";
 import type { KeepGoing } from "../background-job/job-limits.ts";
-import { giveFreePlaces } from "../background-job/job-place-wait.ts";
-import { stopBackgroundJob } from "../background-job/job-stop.ts";
+import { stopJobForOwner } from "../background-job/job-stop.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { Conversation } from "./conversation.ts";
 import type { ConversationRow } from "./conversation.ts";
@@ -32,11 +31,10 @@ export const pressStopJob = Effect.fnUntraced(function* pressStopJob(
   eventId: string,
   jobId: string
 ) {
-  const stop = yield* stopBackgroundJob(jobId, eventId);
+  const stop = yield* stopJobForOwner(behavior, jobId, eventId);
   if (stop === "NotRunning") {
     return endedJobPressNotice;
   }
-  yield* giveFreePlaces(behavior);
   yield* (yield* Conversation).append({
     eventId,
     recordedAs: `${eventId}:stop`,

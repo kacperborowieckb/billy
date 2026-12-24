@@ -151,7 +151,6 @@ const readRoutines = async (userId: number, input: Record<string, unknown>) => {
 
 beforeEach(() => {
   resetFakes();
-  fakeUntappedTools.add("undo_receipt_item");
 });
 
 describe("a log in words", multiTurnTimeout, () => {

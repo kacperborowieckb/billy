@@ -22,7 +22,7 @@ export const jobNeedsOwnerWordsMessage =
   "Code did not start a Background Job, because no message of this request has words that the Owner wrote. Tell the Owner that you start long work only when they ask for it in their own words. Nothing runs.";
 
 export const tooManyRunningJobsMessage = (maxRunningJobs: number) =>
-  `Code did not start a Background Job, because ${maxRunningJobs} jobs of the Owner run already, and that is the most. Tell the Owner plainly that you cannot start this work now, because ${maxRunningJobs} jobs run already, and that they can stop one with its Stop button or wait until one ends. Nothing runs.`;
+  `Code did not start a Background Job, because ${maxRunningJobs} jobs of the Owner run already, and that is the most. Tell the Owner plainly that you cannot start this work now, because ${maxRunningJobs} jobs run already, and that they can tell you to stop one or wait until one ends. Nothing runs.`;
 
 export const jobNotStartedMessage =
   "The Background Job could not be started. Tell the Owner that you could not start the work and that nothing runs.";

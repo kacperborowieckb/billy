@@ -50,6 +50,7 @@ export const changeAreas = [
   "chat signals",
   "job files",
   "Work Logs",
+  "Background Jobs",
 ] as const;
 
 export type ChangeArea = (typeof changeAreas)[number];

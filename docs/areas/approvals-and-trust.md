@@ -16,12 +16,11 @@ The current rules for what Billy may do without a tap of the Owner. Code marks w
 - A tool can also give a function from its decoded input to a call class. The class of a call is the higher of the two, in the order above, so the function can raise the class and never lower it. The function runs only on an input that matches the input schema. Any other input keeps the declared class.
 - The model never sets or sees the class. The Trace and the Trace skeleton record it for each tool call (`callClass`).
 - Local tools:
-  - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `run_browser_task`, `start_part` with a text that may start, `find_mcp_tools`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
+  - `Read`: `search_notes`, `list_linked_notes`, `list_open_loops`, `list_schedules`, `routines`, `stay_silent`, `react`, `withdraw_proposal`, `search_web`, `read_page`, `run_browser_task`, `start_part` with a text that may start, `find_mcp_tools`, `list_changes`, `connect_phone`, `show_devices`, and `end_onboarding_topic`.
   - `settings` declares `Read`. Its input function raises each call that gives a value to change to `Undoable`: each call of the ops `time_zone` and `identity_preset`, a call of `quiet_hours` or `message_budget` with a value, the actions `mute` and `undo` of `mutes`, and a call of `own_work` with a value.
   - `AlwaysAsk`: a `start_part` call whose text needs a tap ([Background Jobs](background-jobs.md#parts)), `make_proposal`, `forget_preview`, `forget_execute`, `connect_mcp_server`, and `disconnect_mcp_connection`.
-  - `Lasting`: `undo_receipt_item`.
+  - `Lasting`: `undo_receipt_item` and `stop_background_job`.
   - `Undoable`: every other local tool.
-  - So `undo_receipt_item` is the one local tool that is `Lasting`.
   - No local tool is `Blocked`.
 - `call_mcp_tool` declares `Read`. Its input function gives the class of the service call from the server annotations and the MCP Catalog ([mcp-connections.md](mcp-connections.md)).
 - A code path reads a call from Turn progress (after a Restart or a reset) with its recorded input. It counts that call as a read only when its tool is a read for every input.
@@ -33,11 +32,14 @@ The class says what a call does. The **Owner tap** says when a call that changes
 
 | Owner tap | Which calls | What the gate does |
 | --- | --- | --- |
-| `BeforeEveryRun` | Each `AlwaysAsk` call that declares no other value, `undo_receipt_item` ([receipts-and-undo.md](receipts-and-undo.md)), and a destructive call of a connected service ([mcp-connections.md](mcp-connections.md)), also when it is `Lasting` | Asks the Owner. The Lasting card job never sees it. When a Grant can cover the call, the Grant text job can see it first ([Grants](#grants)) |
+| `BeforeEveryRun` | Each `AlwaysAsk` call that declares no other value, and a destructive call of a connected service ([mcp-connections.md](mcp-connections.md)), also when it is `Lasting` | Asks the Owner. The Lasting card job never sees it. When a Grant can cover the call, the Grant text job can see it first ([Grants](#grants)) |
 | `InTheRun` | `forget_preview` and `connect_mcp_server` | Runs. The run only makes the card or the button that the Owner taps. Code counts it as a call that changes nothing |
+| `UnlessInOwnerWords` | `undo_receipt_item` ([receipts-and-undo.md](receipts-and-undo.md#when-an-undo-in-words-waits-for-the-owner)) and `stop_background_job` ([Background Jobs](background-jobs.md#stop)) | Runs with the path `owner_words` when the run can ask the Owner, has words that the Owner wrote, and got no outside text of its own. Else it asks the Owner. The Lasting card job never sees it |
 | none | Each other call | Follows the rules of its class |
 
 A tool can also give the Owner tap from its decoded input.
+
+**Outside text of its own** (`readOwnOutsideText`) is a fact of the Turn for `UnlessInOwnerWords`. It is true for a forwarded or quoted message of the Burst, `untrusted` File text, and an `untrusted` tool result of the Turn. Text of earlier Turns does not make it true, so a mail that Billy read yesterday does not make an undo of today wait. A Turn that runs again after a Restart keeps the fact.
 
 ## Trust Level of a Turn
 
@@ -221,7 +223,7 @@ The **Outbox** gives the Owner 20 s to stop a call that a Grant covers (spec [#6
 - A call with an input that the tool cannot read is not undoable.
 - `goal_plan` stores no Standing Instruction, because a [Goal Plan](goals.md) is data. The tool itself refuses a start or a change in a Turn with no Owner words and no tap of the Owner.
 - The other ops of `change_routine` also store an inverse ([receipts-and-undo.md](receipts-and-undo.md)). They are not in this list, because they need the Owner words or a tap.
-- Two local changes cannot be undone by design: `disconnect_mcp_connection` (`AlwaysAsk`) and `undo_receipt_item` (`Lasting`) ([receipts-and-undo.md](receipts-and-undo.md)).
+- Three local changes cannot be undone by design: `disconnect_mcp_connection` (`AlwaysAsk`), `undo_receipt_item` (`Lasting`), and `stop_background_job` (`Lasting`) ([receipts-and-undo.md](receipts-and-undo.md)).
 
 ### Standing Instructions
 
@@ -359,7 +361,7 @@ Auto-review is a reviewer model with three jobs and no other use ([0105](../deci
 - **The Grant text job.** Before a live Grant covers a call whose deciding values other than the target are not all `OwnerWords`, and each such value is text that the model wrote (a `Text` value or a string `Argument`), the reviewer checks that the text says what the Owner asked, and nothing more. `allow` lets the Grant cover the call. `ask` does not, and the call follows the other rules of the gate. A value of another kind (a recipient, an id, a number) that is `Outside` gets no Grant text review: the call does not get the Grant.
 - **The Lasting card job.** A `Lasting` call of rule 6.6 in `AskOwner` mode gets the reviewer before its card. It answers `refuse` or `ask`. It can never answer `allow`, so it never runs a call. A `Lasting` call that asks by its Owner tap `BeforeEveryRun` or by the source rule gets no card review, by intent ([0105](../decisions/0105-auto-review-has-two-jobs.md)). The Grant text job can still see such a call first, when a live Grant can cover it.
 - **The private addition job.** A [private addition](#private-additions) in a run with Owner words that read outside text gets the reviewer. `allow` runs the call. `ask` gives the card.
-- Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap (except the Grant text check above), no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo in words, which asks by its Owner tap ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
+- Nothing else calls the reviewer: no `Read` call, no `Undoable` call, no call that waits for an Owner tap (except the Grant text check above), no Proposal or action of a Proposal ([proposals.md](proposals.md)), no undo and no stop of a job in words, which the Owner tap decides ([receipts-and-undo.md](receipts-and-undo.md)), no Focus of a follow-up ([schedules-and-proactivity.md](schedules-and-proactivity.md)), and not `learn_style` ([identity-and-voice.md](identity-and-voice.md)). A test lists each path of the gate and checks this (`apps/agent/test/unit/reviewer-jobs.test.ts`).
 
 ### What the reviewer reads
 

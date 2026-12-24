@@ -49,10 +49,11 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 
 ## Stop
 
-- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. Each Stop button calls it, also the Stop button of the "Keep going?" message. It returns `Stopped`, or `NotRunning` for a job that already ended.
+- **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. Each Stop button calls it, also the Stop button of the "Keep going?" message, and so does a stop in words. It returns `Stopped`, or `NotRunning` for a job that already ended.
 - **What Stop does.** In one transaction, code marks the job `stopped` (it clears the start context and the notepad), drops its messages that wait, deletes the drafts of its steps, and withdraws each open card of its steps (`ApprovalWithdrawn` in the Journal). Then code edits each withdrawn card to show that it was withdrawn, wakes the Workflow, and arms the alarm.
 - **The next checkpoint.** A Job Turn that runs at the tap goes on until it ends, but its Tool Host refuses each call and drafts no card, its checkpoint is refused, and code drops its drafts. A job that waits for a tap wakes and sees that it ended. Stop sends no result and no failure message. Code deletes the instance as for any ended job.
 - **The Stop button.** The reply of the Turn that started a job carries a Stop button while the job runs. It uses the buttons of Receipt lines (offer id `j<job id>`, Telegram data `undo:j<job id>`). A tap answers "Stopped", adds a `receipt` row to the Conversation, and removes the button. A tap after the job ended answers "This work already ended".
+- **In words.** The Owner says "stop that", and the model calls `stop_background_job`, a tool of the Owner message Turn only. Its class is `Lasting` with the Owner tap `UnlessInOwnerWords` ([Approvals and trust](approvals-and-trust.md#owner-tap)): it runs at once from the Owner's own words, and it waits for a tap when the Turn has outside text of its own. It takes the id of a job, or none when the Owner names none. With no id, code stops the job only when it is the only one that runs. When several run, code stops none and gives the list, so Billy asks which one. A job that no longer runs changes nothing, and Billy says that the work is over.
 - **The list.** `list_background_jobs` is a `Read` tool of the Owner message Turn. It gives each `running` job of the Owner: the job id, the goal in the Owner's words, the start time, the steps done, and whether a card of the job waits for a tap. A job has `startedBy`: `owner`, `scheduled_task`, `watch`, or `billy`, and says if it waits for its place. Under a reply that listed a job with another starter than `owner`, code adds its Stop button. With more than one, each button names its goal.
 
 ## Steering
@@ -253,7 +254,6 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
-- The chat model has no tool to stop a job; the Owner stops it with the button.
 - A steering message does not wake a job that waits for a tap or for "Keep going". The job reads it after the tap.
 - The steering messages of a job have no count or size limit beyond the length of the Owner's messages. The job cost cap bounds what they cost in the Job Turns.
 - A Job Turn that crashes before it ends adds no job time; its retry does.

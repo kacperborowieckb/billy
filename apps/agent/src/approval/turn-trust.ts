@@ -31,6 +31,7 @@ export interface TrustLevelChange {
 
 export interface TurnTrust {
   readonly current: () => TrustLevel;
+  readonly readOwnOutsideText: () => boolean;
   readonly change: () => Option.Option<TrustLevelChange>;
   readonly sourceConnections: () => readonly string[];
   readonly ownAccountsRead: () => readonly string[];
@@ -57,6 +58,7 @@ const untrustedChangeOf = (
 
 interface TurnStart {
   readonly trustLevel: TrustLevel;
+  readonly readOwnOutsideText: boolean;
   readonly sourceConnections: readonly string[];
   readonly ownAccountsRead: readonly string[];
   readonly ownerWords: Option.Option<string>;
@@ -78,6 +80,7 @@ const turnTrust = (
 ): TurnTrust => {
   let change = Option.none<TrustLevelChange>();
   let {
+    readOwnOutsideText,
     sourceConnections,
     ownAccountsRead,
     gotUntrustedFileText,
@@ -106,8 +109,10 @@ const turnTrust = (
     mayHoldPrivateText ||= results.some(mayHoldPrivateTextOf);
     knowsPrivateText ||= results.some(knowsPrivateTextAfter);
     foundUrls = [...foundUrls, ...foundUrlsOfResults(results)];
+    const untrustedChange = untrustedChangeOf(results);
+    readOwnOutsideText ||= Option.isSome(untrustedChange);
     if (start.trustLevel === "owner" && Option.isNone(change)) {
-      change = untrustedChangeOf(results);
+      change = untrustedChange;
     }
   };
   const earlierResults = toolResultsOf(earlierMessagesOfTurn);
@@ -118,6 +123,7 @@ const turnTrust = (
   }
   return {
     current: () => (Option.isSome(change) ? "untrusted" : start.trustLevel),
+    readOwnOutsideText: () => readOwnOutsideText,
     change: () => change,
     sourceConnections: () => (gotUntrustedFileText ? [] : sourceConnections),
     ownAccountsRead: () => ownAccountsRead,
@@ -138,6 +144,7 @@ export const turnTrustFollowingToolResults = (
   turnTrust(
     {
       trustLevel,
+      readOwnOutsideText: trustLevel === "untrusted",
       sourceConnections,
       ownAccountsRead: [],
       ownerWords: Option.none(),
@@ -153,6 +160,7 @@ export const fixedTurnTrust = (trustLevel: TrustLevel): TurnTrust =>
   turnTrust(
     {
       trustLevel,
+      readOwnOutsideText: trustLevel === "untrusted",
       sourceConnections: [],
       ownAccountsRead: [],
       ownerWords: Option.none(),
@@ -169,6 +177,7 @@ export interface TurnTrustSource {
   readonly historyTrustLevel: TrustLevel;
   readonly carriedHistory?: readonly CarriedStartReason[] | undefined;
   readonly historyOwnTrustLevel?: TrustLevel | undefined;
+  readonly keptOwnTrustLevel?: TrustLevel | undefined;
   readonly requestSourceConnections: readonly string[];
   readonly ownAccountsRead?: readonly string[] | undefined;
   readonly situationSources?: readonly string[] | undefined;
@@ -265,6 +274,8 @@ export const turnTrustGiven = (
   turnTrust(
     {
       trustLevel: startTrustLevelOf(source),
+      readOwnOutsideText:
+        source.keptOwnTrustLevel === "untrusted" || hasOwnOutsideText(source),
       sourceConnections: source.requestSourceConnections,
       ownAccountsRead: [
         ...(source.ownAccountsRead ?? []),

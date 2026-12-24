@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0139](0139-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of changes also shows a Goal Plan that the Night Review started, with an undo.
+
 Date: 2026-12-16
 
 [0119](0119-quiet-looks-and-the-back-off-of-a-goal.md) adds the Model Task `quiet_look` to the Budget of section 3, and builds the question that section 4 leaves open. [0121](0121-goal-job.md) adds `goal_job`, and [0136](0136-a-goal-uses-the-normal-job.md) takes it away: the jobs of goals count by their Job start. [0123](0123-lessons-from-self-started-help.md) gives section 1 one exception: a change that only stops or starts a kind of help needs no goal in the message and no tap after outside text. [0137](0137-planned-jobs.md) changes "gives no permission" in section 1: an active plan permits Billy to plan the next job of the goal.

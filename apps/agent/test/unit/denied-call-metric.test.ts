@@ -62,6 +62,7 @@ describe("the denied call data point", () => {
     const turnGate: TurnGate = {
       trust: {
         current: () => "owner",
+        readOwnOutsideText: () => false,
         change: () => Option.none(),
         sourceConnections: () => [],
         ownAccountsRead: () => [],

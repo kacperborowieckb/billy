@@ -10,6 +10,8 @@ Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): a Gra
 
 Partly superseded: [0127](0127-private-additions-need-no-tap.md) supersedes in part decision 3: a private addition that the Owner asked for is `Lasting` and runs with no tap.
 
+Partly superseded: [0139](0139-an-undo-in-the-owners-own-words-needs-no-tap.md): an undo in words runs with no tap when the Turn has words that the Owner wrote and no outside text of its own.
+
 Date: 2026-12-08
 
 Issue [#690](https://github.com/kacperborowieckb/billy/issues/690), spec [#667](https://github.com/kacperborowieckb/billy/issues/667). The current rules are in [Approvals and trust](../areas/approvals-and-trust.md). Terms follow [CONTEXT.md](../../CONTEXT.md).

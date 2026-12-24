@@ -7,13 +7,13 @@ import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
+import { undoableCallsOf } from "../receipt/listed-calls.ts";
 import {
   everyChange,
   messageWithReceipt,
   receiptAfter,
   ReceiptSchema,
   receiptOf,
-  undoableCallsOf,
 } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { forgetPreviewToolName } from "../src/forget/forget-preview-tool.ts";
-import { listMemoryChangesToolName } from "../src/night-review/list-memory-changes-tool-name.ts";
-import { memoryChangesPerPage } from "../src/night-review/list-memory-changes-tool.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
+import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
+import { changesPerPage } from "../src/receipt/list-changes-tool.ts";
 import {
   changedSinceMessage,
   undoReceiptItemToolName,
@@ -142,14 +142,14 @@ const toolOutputOf = (toolName: string) => {
 };
 
 const listChanges = async (owner: Owner, offset?: number) => {
-  await says(owner, "what did you change in your memory?", [
+  await says(owner, "what did you change?", [
     {
-      callTool: listMemoryChangesToolName,
+      callTool: listChangesToolName,
       input: offset === undefined ? {} : { offset },
     },
     { say: "This." },
   ]);
-  return toolOutputOf(listMemoryChangesToolName) as unknown as ChangesPage;
+  return toolOutputOf(listChangesToolName) as unknown as ChangesPage;
 };
 
 const newestApproval = async (ownerId: string) => {
@@ -190,9 +190,8 @@ const approves = async ({ userId, ownerId }: Owner) => {
 const undoes = async (owner: Owner, itemId: string) => {
   await says(owner, "undo the one about that", [
     { callTool: undoReceiptItemToolName, input: { itemId } },
-    { say: "Tap to undo." },
+    { say: "Ok." },
   ]);
-  await approves(owner);
 };
 
 const noteTexts = async (ownerId: string) => {
@@ -211,7 +210,7 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
   it("is a tool of the main Conversation only", async () => {
     const toolSets = await everyToolSet();
     const withList = Object.entries(toolSets)
-      .filter(([, tools]) => listMemoryChangesToolName in tools)
+      .filter(([, tools]) => listChangesToolName in tools)
       .map(([name]) => name);
 
     expect(withList).toEqual(["ownerMessage", "afterTap", "forwardedMessage"]);
@@ -228,7 +227,7 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
       nextOffset: null,
     });
     const facts = Array.from(
-      { length: memoryChangesPerPage + 2 },
+      { length: changesPerPage + 2 },
       (_, index) => `Fact ${index}`
     );
     const nights = Array.from({ length: facts.length / 3 }, (_, index) =>
@@ -238,20 +237,21 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
     const newestFirst = facts.toReversed().map((fact) => `"${fact}"`);
 
     const first = await listChanges(owner);
-    const second = await listChanges(owner, memoryChangesPerPage);
+    const second = await listChanges(owner, changesPerPage);
 
     expect(first.changes.map(({ about }) => about)).toEqual(
-      newestFirst.slice(0, memoryChangesPerPage)
+      newestFirst.slice(0, changesPerPage)
     );
     expect(first).toMatchObject({
       changeCount: facts.length,
-      nextOffset: memoryChangesPerPage,
+      nextOffset: changesPerPage,
     });
     expect(first.changes[0]).toEqual({
       undoItemId: expect.stringMatching(/^u\d+$/u),
       changedAt: expect.stringMatching(
         /^\w+day \d{4}-\d{2}-\d{2}, \d{2}:\d{2}$/u
       ),
+      madeIn: "night",
       change: "A fact was saved as a new Note",
       about: newestFirst[0],
       reason: "The Owner said it in a message, and Billy had not kept it",
@@ -259,7 +259,7 @@ describe("the list of memory changes", { timeout: 60_000 }, () => {
       undo: "can_be_undone",
     });
     expect(second.changes.map(({ about }) => about)).toEqual(
-      newestFirst.slice(memoryChangesPerPage)
+      newestFirst.slice(changesPerPage)
     );
     expect(second.nextOffset).toBeNull();
   });
