@@ -13,20 +13,19 @@ interface WrittenOutcome {
   readonly input: Readonly<Record<string, string>>;
 }
 
-const textFormatting = /[\s`*"'()[\].]+/gu;
+const emojis =
+  /\p{RGI_Emoji}|\p{Extended_Pictographic}(?:‍\p{Extended_Pictographic})*/gv;
 
-const nameWithEmoji =
-  /^(?<name>[a-z_]+)(?: ?(?<emoji>\p{Extended_Pictographic}[^\p{L}\p{N}\s]*))?$/u;
+const formattingAround = /^[\s`*_~"'()[\].]+|[\s`*_~"'()[\].]+$/gu;
 
 const outcomeWrittenIn = (
   text: string,
   defaultReaction: string
 ): WrittenOutcome | undefined => {
-  const { name, emoji } =
-    nameWithEmoji.exec(text.replaceAll(textFormatting, " ").trim())?.groups ??
-    {};
+  const name = text.replaceAll(emojis, "").replaceAll(formattingAround, "");
+  const [emoji = defaultReaction] = text.match(emojis) ?? [];
   if (name === reactToolName) {
-    return { name, input: { emoji: emoji ?? defaultReaction } };
+    return { name, input: { emoji } };
   }
   return name === staySilentToolName ? { name, input: {} } : undefined;
 };
@@ -46,7 +45,7 @@ export const withWrittenOutcomeCalled = (
   tools: AgentTools,
   defaultReaction: string
 ): ModelReply => {
-  if (reply.endedWith.length > 0 || reply.awaitingApproval.length > 0) {
+  if (reply.endedWith.length > 0) {
     return reply;
   }
   const written = outcomeWrittenIn(reply.text, defaultReaction);

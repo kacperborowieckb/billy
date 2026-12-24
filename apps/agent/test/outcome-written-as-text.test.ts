@@ -1,22 +1,25 @@
-import { env, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import { OwnerIdSchema } from "../src/owner-id.ts";
 import { Conversation } from "../src/personal-agent/conversation.ts";
-import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { outcomeWhileApprovalWaitsMessage } from "../src/personal-agent/outcome-refusal.ts";
 import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import {
   silenceAfterChangeMessage,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
-import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { agentOf } from "./device-client.ts";
+import {
+  fakeModel,
+  fakeTelegram,
+  fakeTool,
+  resetFakes,
+  scriptModel,
+} from "./fakes.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
-
-const agentOf = (ownerId: string) =>
-  personalAgentFor(env.PERSONAL_AGENT, OwnerIdSchema.make(ownerId));
 
 const replyTraceOf = async (ownerId: string) => {
   const traces = await runInDurableObject(await agentOf(ownerId), (instance) =>
@@ -60,6 +63,11 @@ describe("An outcome tool that the model writes as text", () => {
     { said: "react", emoji: "👍", telegramUserId: 6301 },
     { said: "`react`", emoji: "👍", telegramUserId: 6302 },
     { said: "react 🔥", emoji: "🔥", telegramUserId: 6303 },
+    { said: "_react_", emoji: "👍", telegramUserId: 6308 },
+    { said: "~~react~~", emoji: "👍", telegramUserId: 6309 },
+    { said: "react.", emoji: "👍", telegramUserId: 6310 },
+    { said: "react ❤", emoji: "❤", telegramUserId: 6311 },
+    { said: "react 🔥🚀", emoji: "🔥", telegramUserId: 6312 },
   ])(
     "gives the reaction $emoji for the text $said, and sends no text",
     async ({ said, emoji, telegramUserId }) => {
@@ -118,6 +126,32 @@ describe("An outcome tool that the model writes as text", () => {
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
       silenceAfterChangeMessage
     );
+  });
+
+  it("is refused beside a call that waits for Approval, and is not stored as text", async () => {
+    scriptModel([
+      {
+        callTools: [{ tool: fakeTool.name, input: { word: "milk" } }],
+        say: reactToolName,
+      },
+      { say: "Tap Approve to keep it." },
+    ]);
+
+    const { ownerId, trace } = await ownerSays(6313, "hm");
+
+    await vi.waitFor(() => expect(fakeTelegram.sent).not.toEqual([]));
+    expect(fakeTelegram.reactions).toEqual([]);
+    expect(fakeTelegram.sent[0]?.body.text).toContain(
+      "Tap Approve to keep it."
+    );
+    expect(trace.refusedOutcomeTools).toEqual([reactToolName]);
+    const history = await vi.waitFor(async () => {
+      const messages = await historyOf(ownerId);
+      expect(messages.length).toBeGreaterThan(2);
+      return messages;
+    });
+    expect(JSON.stringify(history)).toContain(outcomeWhileApprovalWaitsMessage);
+    expect(JSON.stringify(history)).not.toContain('"text":"react"');
   });
 
   it.each([
