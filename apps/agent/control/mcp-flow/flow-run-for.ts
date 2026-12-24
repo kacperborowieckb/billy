@@ -33,6 +33,7 @@ export const flowRunFor = ({
       owner,
       workerUrl,
       botToken: secrets.TELEGRAM_BOT_TOKEN,
+      telegramUserId,
       device: { ...operator, workerUrl: origin },
       observe: readFlowObservation(operator),
       reviews: fakes.reviews,

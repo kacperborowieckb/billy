@@ -8,6 +8,8 @@ import { signedTelegramLogin } from "./telegram-login-signature.ts";
 
 export const continueLinkPattern = /<a href="(?<url>[^"]+)">Continue to /u;
 
+export const flowEdgePublicUrl = "https://edge.mcp-flow.invalid";
+
 const flowSupportedScope = fakeSupportedScopes.join(" ");
 
 export interface SignInOptions {

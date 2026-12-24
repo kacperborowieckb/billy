@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 
-import type { ReviewAnswer } from "../src/auto-review/reviewer.ts";
 import type { DeliveryOfOwnerMessage } from "../src/edge/operator-contract.ts";
 import {
   secondTestMcpCatalogId,
@@ -29,7 +28,7 @@ import { historyLines } from "./history-lines.ts";
 import { waitForLaterReply } from "./later-reply.ts";
 import { startLocalFakes } from "./local-fakes.ts";
 import type { FakeTelegramMessage } from "./local-fakes.ts";
-import { startLocalWorker, temporarySecrets } from "./local-worker.ts";
+import { startInspectableWorker, temporarySecrets } from "./local-worker.ts";
 import { isLongChatMessage, withLongChatAt } from "./long-chat.ts";
 import { messageGroups } from "./message-groups.ts";
 import { renderModelRequest } from "./model-request.ts";
@@ -42,9 +41,10 @@ import { addMcpConnection, addOwner, renderAddedOwner } from "./operator.ts";
 import { ownerReportLines } from "./owner-report-lines.ts";
 import { pairPhoneLinesWhen, pairPhoneVars } from "./pair-phone.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
+import type { RequestOptions } from "./request-options.ts";
 import { sendMessages } from "./send-messages.ts";
+import { printWorkerLogsAtEnd } from "./worker-logs.ts";
 import { workerMainOf } from "./worker-main.ts";
-import type { ReminderCheckMode } from "./worker-main.ts";
 
 const aiGatewayCallLine = (call: FakeModelCall) =>
   `AI Gateway call: gateway ${call.gatewayId ?? "missing"}, metadata ${call.metadata ?? "missing"}, collect log payload ${call.collectLogPayload ?? "missing"}, skip cache ${call.skipCache ?? "missing"}, session affinity ${call.sessionAffinity ?? "missing"}`;
@@ -142,36 +142,8 @@ export const requestReply = ({
   historyTokensAfter = 0,
   summaryTokens,
   metrics = false,
-}: {
-  readonly messages: readonly string[];
-  readonly contains: string | undefined;
-  readonly waitForLaterMessage: boolean;
-  readonly burst?: boolean;
-  readonly mcp?: boolean;
-  readonly mcpReworded?: boolean;
-  readonly approve?: boolean;
-  readonly choice?: string | undefined;
-  readonly afterPress?: readonly string[];
-  readonly pairPhone?: boolean;
-  readonly pairPhonePage?: string | undefined;
-  readonly expireApprovals?: boolean;
-  readonly reminderCheck?: ReminderCheckMode | undefined;
-  readonly remoteBrowser?: boolean;
-  readonly costLimit?: string | undefined;
-  readonly failures?: boolean;
-  readonly traces?: boolean;
-  readonly modelRequest?: boolean;
-  readonly forward?: string | undefined;
-  readonly forwardFirst?: boolean;
-  readonly replyToPreviousReply?: boolean;
-  readonly reviewAnswers?: readonly ReviewAnswer[];
-  readonly logValues?: readonly string[];
-  readonly inputTokens?: number | undefined;
-  readonly historyTokens?: number | undefined;
-  readonly historyTokensAfter?: number;
-  readonly summaryTokens?: number | undefined;
-  readonly metrics?: boolean;
-}) =>
+  workerLogs = false,
+}: RequestOptions) =>
   Effect.gen(function* requestReplyEffect() {
     const fakes = yield* startLocalFakes({
       reviewAnswers,
@@ -182,7 +154,7 @@ export const requestReply = ({
     const metricSink = metrics ? yield* startOperatorMetricSink() : undefined;
     const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
     const secrets = temporarySecrets();
-    const url = yield* startLocalWorker({
+    const { harness, url } = yield* startInspectableWorker({
       ...workerMainOf({ messages, afterPress, expireApprovals, reminderCheck }),
       ...(metricSink === undefined
         ? {}
@@ -197,6 +169,9 @@ export const requestReply = ({
       transcriptionUrl: fakes.transcriptionUrl,
       remoteBrowser,
     });
+    if (workerLogs) {
+      yield* printWorkerLogsAtEnd(harness);
+    }
     const lines: string[] = [
       `Local Worker: ${url.origin} (temporary storage, fake Telegram, fake model${remoteBrowser ? ", remote Browser Run" : ""})`,
     ];

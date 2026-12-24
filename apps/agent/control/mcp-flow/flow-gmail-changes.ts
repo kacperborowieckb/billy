@@ -11,7 +11,6 @@ import { expectText, flowCheck } from "./flow-checks.ts";
 import { askAboutTheTrip, connectGmail } from "./flow-gmail.ts";
 import { checkFlowJournal, gmailChangeJournalLines } from "./flow-journal.ts";
 import type { FlowRun } from "./flow-run.ts";
-import type { SignInMethodRun } from "./flow-sign-in-methods.ts";
 import { gmailCatalogEntry } from "./gmail-profile-entry.ts";
 
 type MailLabels = FlowObservation["gmailLabels"];
@@ -182,12 +181,11 @@ const blockedToolDoesNotRun = Effect.fnUntraced(
 );
 
 export const gmailChangesFlow = Effect.fnUntraced(function* gmailChangesFlow(
-  run: FlowRun,
-  signIn: SignInMethodRun
+  run: FlowRun
 ) {
   const { archiveTrip, labelFirstTripMail, labelTrip } = fakeGmailChanges;
   yield* Console.log("\n== 22. An Owner with only Gmail");
-  yield* connectGmail(run, signIn);
+  yield* connectGmail(run);
   yield* askAboutTheTrip(run);
 
   yield* Console.log("\n== 23. Archive a conversation and undo it");
