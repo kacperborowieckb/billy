@@ -1085,12 +1085,14 @@
         "open-rule permits, after the first page, only the known URLs and the pages that the task saw. found-answer refuses a found with a quote or a number that the last look does not have, with the checks of page-quotes. contact-values finds an email address or a phone number in a text.",
         "The input is closed: the goal, a start URL, the locale, the time zone, and the time. The task reads no Note, Profile, File, or Connection.",
         "page-problem finds a block page, a human check, or an error page in a look, and look-past-block waits for a page that shows its content after a block status. A dropped connection gives one new browser and a new look.",
-        "Code keeps the screenshot as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
+        "Each move can have show, a comment that keeps a picture of the page for the Owner; the job gives only the closed choice pictures (when_useful, asked, follow). browser-task-queue also holds the open browser of the running task (openBrowser), so the current screen is a new picture that does not touch the task.",
+        "Code keeps each picture as a job File (Files.keepJobPicture), writes one BrowserTaskRan Journal Entry, and keeps the goal, typed values, full URLs, and page text out of each record."
       ],
       "roots": ["apps/agent/src/browser-task"],
       "docs": [
         "docs/areas/browser.md",
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
+        "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
       ]
     },
@@ -1182,7 +1184,7 @@
         "Each adapter names its Channel (channel-name: telegram and app), and the Channels service gives the adapter of a Channel; it builds each adapter with the Display transcript and the device sockets, and live-channels gives the builders from the Worker configuration.",
         "The app adapter (mobile-channel) stores each text, reaction, and document of Billy as an item of the Display transcript, with the id that a text replies to (inReplyTo), confirms a text or a document with its item id and a reaction with the id of the message that it reacts to, sends TranscriptChanged to the open device sockets, and sends Typing for Acknowledge.",
         "The app adapter stores a send with Approval buttons as one BillyApprovals item (after a BillyText item for its text) and confirms each Pending Approval with that item id; an Approval edit writes the Approvals of the item again and adds an ApprovalsEdited item; answerPress sends PressAnswered with the notice to the open device sockets.",
-        "sendPicture sends a picture with a caption: Telegram gets a photo (telegram-picture), and the app gets a BillyDocument item with the File id.",
+        "sendPicture sends a picture with a caption: Telegram gets a photo (telegram-picture), and the app gets a BillyDocument item with the File id. sendAlbum sends 2 to 10 pictures (mostAlbumPictures): Telegram gets one media group, and the app gets one item for each picture.",
         "Both adapters take the allowed reactions, their close matches, and reactionChoices from one module (reactions), so the model sees one reaction list in every Channel.",
         "The Telegram adapter is wrapped by transcript-recorded-channel, which stores each confirmed text (with the id that it replies to), text with Approval buttons, Owner proof link, reaction, and document in the Display transcript, stores the confirmed part of a text whose later part failed, and only logs a failed store.",
         "The channels module holds every Telegram literal and text of the agent outside the Telegram Edge routes: the Telegram adapter with its Channel Identity (telegram-identity) and the text about the Telegram chat that Forget keeps (telegram-chat), the list of Channel names, and the wiring of the adapters.",
@@ -1602,9 +1604,11 @@
         "The next Job Turn reads the outcome of each earlier call in its fixed context, and a job card starts no reply Turn.",
         "Code saves the checkpoint of each step number once, writes a Trace keyed by the job id and the step number, and the Tool Host of a job refuses each call after the job ended.",
         "All Job Turns of a job share one Trust Level and its facts (untrusted File text, Source Connections, own accounts read, may hold private text): the job row keeps them and never lowers them.",
-        "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, sendPicturesOfJob sends the screenshots of the job after a result or a failure message, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
+        "A result, cards, or failure message waits in background_job_messages, with the Batches of its Job Turn when it has them; only Quiet Hours hold it, and a sent message opens its cards and gets a Write-back with the Trust Level of the job.",
         "When a job ends, code deletes its Workflow instance after endedJobInstanceDeleteDelayMillis, and the alarm tries again 5 minutes after a failed delete (instance-delete-retry keeps that time in memory); forgetEveryBackgroundJob marks every job forgotten, and its Forget step deletes the instances, job rows, steering messages, messages, and Files of each job. forgetEveryBackgroundJob also withdraws the open cards of the jobs.",
         "stopBackgroundJob is the one Stop of a job: it marks the job stopped, drops its waiting messages, withdraws its open cards, and wakes the Workflow, which ends at its next checkpoint with no result; the start reply carries it as a Stop button (offer id j<job id>), and later Stop buttons call the same function.",
+        "taken-pictures gives each picture of a job and its Parts a number (background_job_pictures). job-message-items turns the result of finish_job (texts, pictures with a comment, albums) into the items of one message, which job-messages sends one by one and resumes after the last sent item. send_pictures queues pictures while the job runs.",
+        "current-screen takes a new picture of the open browser of a job with one line about the step, for the button Show me (offer id b<job id>) and the chat tool show_current_screen.",
         "list_background_jobs is a Read tool of the Owner message Turn that lists the running jobs of the Owner, with whether each waits for a tap; BackgroundJobs.start refuses a chat job when maxRunningBackgroundJobs (3) chat jobs run, parked jobs included. A job of a Scheduled Task, a watch, or a goal does not count.",
         "Code bounds each job by the job limits of the Behavior Config (jobCostCapUsd, jobMaxJobTurns, jobTimeLimitMillis), counted from the use at the last Keep going; at a limit the job pauses and sends one keep_going message with the buttons Keep going (offer id k<job id>) and Stop, and keepBackgroundJobGoing gives one more allowance of the same size and wakes the Workflow. A wait for the Owner or for a cost reset uses no job time.",
         "stopEveryJob stops each job of a removed Owner, deleteEveryJob deletes each Workflow instance and fails when one stays, and no job sends a message while the access of the Owner is ended."

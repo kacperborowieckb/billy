@@ -15,6 +15,7 @@ import {
 import type {
   BrowserElement,
   BrowserLook,
+  PagePicture,
 } from "../../src/browser/browser-look.ts";
 import { textWithoutControlKeys } from "../../src/browser/browser-step.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
@@ -179,6 +180,11 @@ class FakeTab {
       })),
       ...(screenshot ? { screenshot: fakeScreenshot } : {}),
     };
+  }
+
+  picture(): PagePicture {
+    this.#failWhenDropped();
+    return { url: this.#url ?? "about:blank", screenshot: fakeScreenshot };
   }
 
   run(step: BrowserStep) {
@@ -430,6 +436,7 @@ const fakeSession = (excludedSites: ExcludedSites): BrowserSession => {
   const tab = new FakeTab(excludedSites);
   return {
     look: ({ screenshot }) => attempt(() => tab.look(screenshot)),
+    picture: attempt(() => tab.picture()),
     run: (step) => attempt(() => tab.run(step)),
   };
 };

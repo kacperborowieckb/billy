@@ -27,7 +27,7 @@ export type ListedStarter = (typeof starterNames)[JobOrigin];
 export const listedStarters: readonly ListedStarter[] =
   Object.values(starterNames);
 
-const listedJobOf = ({
+export const listedJobOf = ({
   jobId,
   origin,
   goal,

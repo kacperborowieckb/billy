@@ -10,18 +10,23 @@ type FoundAnswer = Pick<
 >;
 
 export const refusalOfFound = (
-  { goal, currentTime }: BrowserTaskGoal,
+  { goal, currentTime, pictures }: BrowserTaskGoal,
   look: BrowserLook,
-  { quotes, answer }: FoundAnswer
+  { quotes, answer = "", show }: FoundAnswer & { readonly show?: string }
 ) => {
   if (quotes.length === 0) {
-    return "found needs exact quotes from the page.";
+    if (pictures === "none") {
+      return "found needs exact quotes from the page.";
+    }
+    return show !== undefined && answer.trim() === ""
+      ? undefined
+      : "found needs exact quotes from the page. Only when a picture of the page is the whole answer, give show, no quotes, and no answer.";
   }
   const notUsable = quotesNotUsableIn(look, quotes);
   if (notUsable.length > 0) {
     return `these quotes are not in the page as it is now, or they are crossed out or disabled: ${JSON.stringify(notUsable)}`;
   }
-  const unknownNumbers = numbersNotIn(look, answer ?? "", [
+  const unknownNumbers = numbersNotIn(look, answer, [
     look.url,
     goal,
     currentTime,

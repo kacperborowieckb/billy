@@ -15,6 +15,7 @@ import type {
   Channel,
   Delivery,
   FailedDelivery,
+  OutgoingAlbum,
   OutgoingApprovalMessage,
   OutgoingMessage,
   ShownApproval,
@@ -170,6 +171,20 @@ const sentText = (sinks: TranscriptSinks, message: OutgoingMessage) =>
     )
   );
 
+const storedAlbum = (sinks: TranscriptSinks, album: OutgoingAlbum) =>
+  sinks.transcript.appendBillyAlbum(appChannelName, album).pipe(
+    Effect.tap(() => transcriptChanged(sinks)),
+    Effect.map((items): Delivery => {
+      const itemIds = items.map(({ itemId }) => itemId);
+      return {
+        _tag: "Confirmed",
+        channelMessageId: itemIds.at(-1) ?? "",
+        earlierChannelMessageIds: itemIds.slice(0, -1),
+      };
+    }),
+    Effect.catchCause(failedAsNotStored)
+  );
+
 export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
   const { transcript, sockets } = sinks;
   return {
@@ -192,6 +207,7 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
         transcript.appendBillyPicture(appChannelName, picture),
         ({ itemId }) => itemId
       ),
+    sendAlbum: (album) => storedAlbum(sinks, album),
     sendOwnerProofLink: (link) =>
       storedThenSynced(
         sinks,

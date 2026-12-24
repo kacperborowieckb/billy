@@ -418,6 +418,22 @@ const checks: Readonly<Record<string, Check>> = {
       );
     }
   ),
+  "A picture keeps the numbers of the last look": Effect.fnUntraced(
+    function* keepsNumbers({ open, click, session }) {
+      const home = yield* open("");
+      const { url, screenshot } = yield* session.picture;
+      yield* expect(url === home.url, "the address of the page", url);
+      yield* expect(
+        jpegStart.every((byte, index) => screenshot[index] === byte),
+        "a JPEG",
+        screenshot.slice(0, jpegStart.length)
+      );
+      yield* expectText(
+        yield* click(home, "Doctor calendar in a new window"),
+        "Times on Monday"
+      );
+    }
+  ),
   "An address with no site is a failure": ({ session }) =>
     expectFailure(
       session.run({ _tag: "Open", url: "https://no-site.invalid/" }),

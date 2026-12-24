@@ -5,6 +5,7 @@ import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
 import { raisedTrust } from "../background-job/job-trust.ts";
 import type { JobTrust } from "../background-job/job-trust.ts";
+import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
@@ -13,6 +14,7 @@ import {
   webSearchDestination,
 } from "../web-search/web-search-names.ts";
 import type { JobPart } from "./job-parts.ts";
+import { partEventIdOf } from "./part-ids.ts";
 import { finishPartToolName } from "./part-values.ts";
 
 export const partSystemText = [
@@ -48,10 +50,6 @@ const resultLinesOf = (part: JobPart): readonly string[] => {
         ...linesOfList("Sources:", result.sources),
       ].join("\n")
     ),
-    ...linesOfList(
-      "Code sends these with the result of the job:",
-      result.screenshots
-    ),
   ];
 };
 
@@ -77,6 +75,27 @@ const partLinesOf = (
         ),
       ];
 
+const pictureLineOf = ({ pictureNumber, caption, isSent }: TakenPicture) =>
+  `Picture ${pictureNumber}${isSent ? ", which the Owner has" : ""}: ${caption}`;
+
+const pictureLinesOf = (pictures: readonly TakenPicture[]) =>
+  pictures.length === 0
+    ? []
+    : [
+        "Pictures that this job took:",
+        markUntrustedContent(pictures.map(pictureLineOf).join("\n")),
+      ];
+
+const picturesOutsideRunningParts = (
+  pictures: readonly TakenPicture[],
+  parts: readonly JobPart[]
+) => {
+  const running = new Set(
+    parts.filter(({ status }) => status === "running").map(partEventIdOf)
+  );
+  return pictures.filter(({ takenInEventId }) => !running.has(takenInEventId));
+};
+
 const trustOfResults = (results: readonly JobPart[]): JobTrust => ({
   trustLevel: "untrusted",
   sourceConnections: mergedSourceConnections([
@@ -93,17 +112,22 @@ export const partsForStep = Effect.fnUntraced(function* partsForStep(
   job: BackgroundJob,
   stepNumber: number
 ) {
-  const { parts, raiseTrust } = yield* BackgroundJobs;
+  const { parts, pictures, raiseTrust } = yield* BackgroundJobs;
   const results = (yield* parts.reportTo(job.jobId, stepNumber)).filter(
     ({ result }) => result !== null
   );
   const partsOfJob = yield* parts.ofJob(job.jobId);
   const lines = partLinesOf(partsOfJob, stepNumber);
   const links = partsOfJob.flatMap(({ result }) => result?.links ?? []);
-  if (results.length === 0) {
-    return { lines, links, trust: job.trust };
+  const shown = picturesOutsideRunningParts(
+    yield* pictures.ofJob(job.jobId),
+    partsOfJob
+  );
+  const pictureLines = pictureLinesOf(shown);
+  if (results.length === 0 && shown.length === 0) {
+    return { lines, pictureLines, links, trust: job.trust };
   }
   const read = trustOfResults(results);
   yield* raiseTrust(job.jobId, read);
-  return { lines, links, trust: raisedTrust(job.trust, read) };
+  return { lines, pictureLines, links, trust: raisedTrust(job.trust, read) };
 });

@@ -7,14 +7,13 @@ import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { PendingToolCall } from "../model-gateway/model-step.ts";
 import { outcomeTool } from "../model-gateway/outcome-tool.ts";
 import { PageUrl } from "../page-read/page-url.ts";
+import { maxCommentCharacters } from "./comment-length.ts";
 
 const element = Schema.Int.pipe(
   Schema.annotate({
     description: "The number of the element in the page as it is now.",
   })
 );
-
-const maxNoteCharacters = 300;
 
 const note = Schema.optionalKey(
   Schema.String.pipe(
@@ -25,22 +24,31 @@ const note = Schema.optionalKey(
   )
 );
 
+const show = Schema.optionalKey(
+  Schema.String.pipe(
+    Schema.annotate({
+      description: `Give it to show the person a picture of the page as it is now, before this step runs. The text is a short comment under the picture that says what it shows, at most ${maxCommentCharacters} characters, in the language of the goal. Code adds the link of the page.`,
+    })
+  )
+);
+
 const FinishInput = Schema.Struct({
   result: Schema.Literals(["found", "not_found", "blocked"]),
   quotes: Schema.Array(Schema.String).pipe(
     Schema.annotate({
       description:
-        "For found: the parts of the page that hold the answer, copied exactly from the page as it is now, each one short. Give parts that stand apart on the page as separate quotes, such as a day and a time in a calendar. Otherwise an empty list.",
+        "For found: the parts of the page that hold the answer, copied exactly from the page as it is now, each one short. Leave the list empty only when a picture of the page is the whole answer. Give parts that stand apart on the page as separate quotes, such as a day and a time in a calendar. Otherwise an empty list.",
     })
   ),
   answer: Schema.optionalKey(
     Schema.String.pipe(
       Schema.annotate({
         description:
-          "For found: the answer in short sentences that say which quotes belong together, such as which time is on which day at which doctor. Take each number from the quotes, exactly as they show it.",
+          "For found: the answer in short sentences that say which quotes belong together, such as which time is on which day at which doctor. Take each number from the quotes, exactly as they show it. Leave it out when a picture of the page is the whole answer.",
       })
     )
   ),
+  show,
 });
 
 export type BrowserMove =
@@ -48,6 +56,7 @@ export type BrowserMove =
       readonly _tag: "Step";
       readonly step: BrowserStep;
       readonly note?: string;
+      readonly show?: string;
     }
   | ({ readonly _tag: "Finish" } & typeof FinishInput.Type);
 
@@ -71,37 +80,51 @@ const moveDefinition = <Input>(
     ),
 });
 
+const shortLineOf = (text = "") => {
+  const line = text.trim().slice(0, maxCommentCharacters);
+  return line === "" ? undefined : line;
+};
+
+const noteOf = (text: string | undefined) => {
+  const line = shortLineOf(text);
+  return line === undefined ? {} : { note: line };
+};
+
+const showOf = (text: string | undefined) => {
+  const line = shortLineOf(text);
+  return line === undefined ? {} : { show: line };
+};
+
 const stepOf = (
   step: BrowserStep,
-  { note: written = "" }: { readonly note?: string }
+  remarks: { readonly note?: string; readonly show?: string }
 ): BrowserMove => ({
   _tag: "Step",
   step,
-  ...(written.trim() === ""
-    ? {}
-    : { note: written.trim().slice(0, maxNoteCharacters) }),
+  ...noteOf(remarks.note),
+  ...showOf(remarks.show),
 });
 
 const moves: Readonly<Record<string, MoveDefinition>> = {
   open_page: moveDefinition(
     "Open a page by its address. After you saw a page, only the start page and pages that you already saw can be opened this way: use a link for each other page.",
-    Schema.Struct({ url: PageUrl, note }),
+    Schema.Struct({ url: PageUrl, note, show }),
     (input) => stepOf({ _tag: "Open", url: input.url }, input)
   ),
   click: moveDefinition(
     "Click a link, a button, a checkbox, or a radio button.",
-    Schema.Struct({ element, note }),
+    Schema.Struct({ element, note, show }),
     (input) => stepOf({ _tag: "Click", element: input.element }, input)
   ),
   type_text: moveDefinition(
     "Replace the text of a field. A date field takes the form 2026-12-31, and a time field the form 18:30.",
-    Schema.Struct({ element, text: Schema.String, note }),
+    Schema.Struct({ element, text: Schema.String, note, show }),
     (input) =>
       stepOf({ _tag: "Type", element: input.element, text: input.text }, input)
   ),
   choose_option: moveDefinition(
     "Choose one option of a select by its exact name.",
-    Schema.Struct({ element, option: Schema.String, note }),
+    Schema.Struct({ element, option: Schema.String, note, show }),
     (input) =>
       stepOf(
         { _tag: "Choose", element: input.element, option: input.option },
@@ -110,18 +133,22 @@ const moves: Readonly<Record<string, MoveDefinition>> = {
   ),
   scroll: moveDefinition(
     "Scroll the page, for a page that loads more content when a person scrolls.",
-    Schema.Struct({ direction: Schema.Literals(["down", "up"]), note }),
+    Schema.Struct({ direction: Schema.Literals(["down", "up"]), note, show }),
     (input) => stepOf({ _tag: "Scroll", direction: input.direction }, input)
   ),
   go_back: moveDefinition(
     "Go back to the page before this one.",
-    Schema.Struct({ note }),
+    Schema.Struct({ note, show }),
     (input) => stepOf({ _tag: "Back" }, input)
   ),
   finish: moveDefinition(
-    "End the task. Use found when the page as it is now holds the answer, not_found when the site does not have it, and blocked when the site refuses you or asks you to prove that you are a person.",
+    "End the task. Use found when the page as it is now holds the answer or shows what the person wants to see, not_found when the site does not have it, and blocked when the site refuses you or asks you to prove that you are a person.",
     FinishInput,
-    (input) => ({ _tag: "Finish", ...input })
+    ({ show: comment, ...input }) => ({
+      _tag: "Finish",
+      ...input,
+      ...showOf(comment),
+    })
   ),
 };
 

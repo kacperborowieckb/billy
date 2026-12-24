@@ -1,0 +1,52 @@
+import { DateTime, Effect } from "effect";
+
+import type { TrustLevel } from "../notes/note.ts";
+import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import { backgroundJobMessages } from "./background-job-schema.ts";
+import type { JobMessageKind } from "./background-job-values.ts";
+import type { JobMessageItem } from "./job-message-items.ts";
+
+export interface JobMessage {
+  readonly kind: JobMessageKind;
+  readonly text: string;
+  readonly approvalsEventId?: string;
+  readonly items?: readonly JobMessageItem[] | null;
+}
+
+export interface QueuedJobMessage extends JobMessage {
+  readonly trustLevel: TrustLevel;
+  readonly fileId?: string | null;
+}
+
+const jobMessageIdOf = (jobId: string) =>
+  `job-message:${jobId}:${crypto.randomUUID()}`;
+
+export const jobMessageQueueOf = (
+  database: AgentStorage["Service"]["database"]
+) =>
+  Effect.fnUntraced(function* insertMessage(
+    jobId: string,
+    {
+      kind,
+      text,
+      approvalsEventId,
+      trustLevel,
+      fileId = null,
+      items = null,
+    }: QueuedJobMessage
+  ) {
+    yield* database.insert(backgroundJobMessages).values({
+      messageId: jobMessageIdOf(jobId),
+      jobId,
+      kind,
+      text,
+      approvalsEventId: approvalsEventId ?? null,
+      trustLevel,
+      sendAt: DateTime.formatIso(yield* DateTime.now),
+      state: "waiting",
+      fileId,
+      items,
+    });
+  });
+
+export type InsertJobMessage = ReturnType<typeof jobMessageQueueOf>;

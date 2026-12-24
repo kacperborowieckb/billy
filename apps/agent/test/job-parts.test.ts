@@ -496,13 +496,13 @@ describe("The result of a Part", slow, () => {
       links: [flatsUrl],
     });
     expect(result?.sources).toContain("web-search");
-    expect(result?.screenshots).toHaveLength(1);
     expect(await jobRowAt(ownerId)).toMatchObject({ knows_private_text: 0 });
 
     next.opens();
     await isSent("The rent is 2800 zł.");
     expect(jobTurnPromptAt(-1)).toContain("Untrusted Content");
     expect(jobTurnPromptAt(-1)).not.toContain("made-up.example");
+    expect(jobTurnPromptAt(-1)).toContain("Picture 1");
     expect(await jobRowAt(ownerId)).toMatchObject({ trust_level: "untrusted" });
     expect(fakeTelegram.photos).toHaveLength(1);
   });

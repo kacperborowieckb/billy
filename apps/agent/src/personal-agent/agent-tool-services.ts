@@ -8,6 +8,7 @@ import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { startJob } from "../background-job/start-job.ts";
 import type { JobRequest } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
@@ -214,6 +215,7 @@ export const agentToolServices = Effect.gen(
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,
       backgroundJobs: yield* BackgroundJobs,
+      browserTaskQueue: yield* BrowserTaskQueue,
       startJob: yield* jobStarter,
       inbox: yield* Inbox,
       triggers: yield* Triggers,

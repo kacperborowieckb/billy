@@ -3,10 +3,12 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import type { BrowseRequest } from "../approval/browse-request.ts";
 import { isFoundAmong, urlsInText } from "../approval/found-urls.ts";
 import { resultSources } from "../approval/result-sources.ts";
+import type { BackgroundJobs } from "../background-job/background-jobs.ts";
+import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { machineCostUsdOf } from "../browser/browser-engine.ts";
 import type { BrowserEngine } from "../browser/browser-engine.ts";
-import type { Files, JobPicture } from "../file/files.ts";
+import type { PagePicture } from "../browser/browser-look.ts";
 import type { Journal } from "../journal/journal.ts";
 import type { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { attemptTimeoutMillis } from "../model-gateway/model-call-policy.ts";
@@ -30,6 +32,7 @@ import {
   ownerCaptionOf,
 } from "./browser-task-output.ts";
 import type { BrowserTaskOutput } from "./browser-task-output.ts";
+import { shownPictureChoices } from "./browser-task-prompt.ts";
 import type { BrowserTaskGoal } from "./browser-task-prompt.ts";
 import type { BrowserTaskQueue } from "./browser-task-queue.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
@@ -66,6 +69,14 @@ const BrowserTaskInput = Schema.Struct({
         "The language and country of the browser, such as pl-PL. Use the language and country of the site.",
     })
   ),
+  pictures: Schema.optionalKey(
+    Schema.Literals(shownPictureChoices).pipe(
+      Schema.annotate({
+        description:
+          "What the Owner wants to see. asked: the Owner asked for a picture or to see something. follow: the Owner wants to watch the work, so code sends each picture at once. Leave it out for when_useful: a page is shown only when a picture helps.",
+      })
+    )
+  ),
 });
 
 type TaskInput = typeof BrowserTaskInput.Type;
@@ -96,7 +107,10 @@ export interface BrowserTaskToolServices extends Omit<
   readonly recordToolCost: RecordToolCost;
   readonly modelGateway: ModelGateway["Service"];
   readonly journal: Journal["Service"];
-  readonly files: Files["Service"];
+  readonly backgroundJobs: Pick<
+    BackgroundJobs["Service"],
+    "pictures" | "queuePictures"
+  >;
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
   readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
   readonly behavior: Pick<
@@ -113,6 +127,8 @@ export interface BrowserTaskScope {
   readonly deadlineAtMillis: number;
   readonly ownerWords: string;
   readonly isJobRunning: Effect.Effect<boolean>;
+  readonly onMessageWaits: () => void;
+  readonly sendsPictures: boolean;
 }
 
 const knownUrlsOf = ({ goal, startUrl }: TaskInput) => [
@@ -134,7 +150,8 @@ const browseRequestIn =
 
 const taskGoalOf = Effect.fnUntraced(function* taskGoalOf(
   ownerTimeZone: BrowserTaskToolServices["ownerTimeZone"],
-  { goal, startUrl, locale }: TaskInput
+  { goal, startUrl, locale, pictures = "when_useful" }: TaskInput,
+  sendsPictures: boolean
 ) {
   const timeZone = yield* ownerTimeZone;
   return {
@@ -146,6 +163,7 @@ const taskGoalOf = Effect.fnUntraced(function* taskGoalOf(
       onSome: DateTime.zoneToString,
     }),
     currentTime: currentTimeText(yield* DateTime.now, timeZone),
+    pictures: sendsPictures ? pictures : "none",
   } satisfies BrowserTaskGoal;
 });
 
@@ -169,26 +187,67 @@ const journalTask = (
       )
     );
 
-const keepPicture = (
-  files: Files["Service"],
-  { jobId, sourceEventId }: Pick<JobPicture, "jobId" | "sourceEventId">,
-  result: BrowserTaskResult
-) =>
-  result.outcome === "failed" || result.page.screenshot === undefined
-    ? Effect.void
-    : files
-        .keepJobPicture({
-          jobId,
-          sourceEventId,
-          name: `Screenshot of ${lastHostOf(result)}`,
+interface PageToKeep extends PagePicture {
+  readonly caption: string;
+}
+
+const keptPicturesOf = (
+  { pictures, queuePictures }: BrowserTaskToolServices["backgroundJobs"],
+  { jobId, eventId, onMessageWaits }: BrowserTaskScope,
+  choice: BrowserTaskGoal["pictures"]
+) => {
+  const taken: TakenPicture[] = [];
+
+  const sendAtOnce = Effect.fnUntraced(function* sendAtOnce(picture: number) {
+    if (yield* queuePictures(jobId, [{ picture }])) {
+      onMessageWaits();
+    }
+  });
+
+  const keep = Effect.fnUntraced(
+    function* keep({ url, screenshot, caption }: PageToKeep) {
+      const kept = yield* pictures.keep({
+        jobId,
+        takenInEventId: eventId,
+        sourceEventId: `${eventId}:browser:${crypto.randomUUID()}`,
+        name: `Screenshot of ${pageHostOf(url)}`,
+        url,
+        caption,
+        bytes: screenshot,
+      });
+      if (Option.isNone(kept)) {
+        return;
+      }
+      taken.push(kept.value);
+      if (choice === "follow") {
+        yield* sendAtOnce(kept.value.pictureNumber);
+      }
+    },
+    Effect.catchCause((cause) =>
+      Effect.logError("The screenshot was not kept", cause)
+    )
+  );
+
+  const isWorthKeeping = ({ outcome, page }: BrowserTaskResult) =>
+    taken.length === 0 ||
+    page?.comment !== undefined ||
+    outcome === "blocked" ||
+    outcome === "needs_owner";
+
+  const keepEnd = (result: BrowserTaskResult) =>
+    choice === "none" ||
+    result.outcome === "failed" ||
+    result.page.screenshot === undefined ||
+    !isWorthKeeping(result)
+      ? Effect.void
+      : keep({
+          url: result.page.url,
+          screenshot: result.page.screenshot,
           caption: ownerCaptionOf(result),
-          bytes: result.page.screenshot,
-        })
-        .pipe(
-          Effect.catchCause((cause) =>
-            Effect.logError("The screenshot was not kept", cause)
-          )
-        );
+        });
+
+  return { taken, keep, keepEnd };
+};
 
 export const browserTaskTool = (
   {
@@ -198,7 +257,7 @@ export const browserTaskTool = (
     recordToolCost,
     modelGateway,
     journal,
-    files,
+    backgroundJobs,
     ownerTimeZone,
     privateQueryRefusalOf,
     behavior,
@@ -219,9 +278,14 @@ export const browserTaskTool = (
       browseRequestOf: browseRequestIn(scope.ownerWords),
       hasExternalEffect: true as const,
       failureMessage: browserTaskFailedMessage,
-      work: Effect.fnUntraced(function* work(input, { toolCallId }) {
+      work: Effect.fnUntraced(function* work(input) {
         yield* refusedWhenPrivate(input.goal, privateQueryRefusalOf);
-        const task = yield* taskGoalOf(ownerTimeZone, input);
+        const task = yield* taskGoalOf(
+          ownerTimeZone,
+          input,
+          scope.sendsPictures
+        );
+        const kept = keptPicturesOf(backgroundJobs, scope, task.pictures);
         const result = yield* runBrowserTask({
           task,
           knownUrls: knownUrlsOf(input),
@@ -236,6 +300,8 @@ export const browserTaskTool = (
             untilEnded: browserTaskQueue.untilEnded,
             reachedCostLimit,
             isJobRunning: scope.isJobRunning,
+            whileOpen: (browser) =>
+              browserTaskQueue.whileOpen({ ...browser, jobId: scope.jobId }),
             recordMachineTime: (machineMillis) =>
               recordToolCost({
                 task: "browser_task",
@@ -243,6 +309,8 @@ export const browserTaskTool = (
                 costUsd: machineCostUsdOf(browserEngine.facts, machineMillis),
               }),
           },
+          showPage: (page) =>
+            kept.keep({ ...page, caption: `${page.comment}\n${page.url}` }),
           nextMove: nextMoveFromModel({
             modelGateway,
             eventId: scope.eventId,
@@ -252,15 +320,8 @@ export const browserTaskTool = (
           }),
         });
         yield* journalTask(journal, scope.eventId, result);
-        yield* keepPicture(
-          files,
-          {
-            jobId: scope.jobId,
-            sourceEventId: `${scope.eventId}:browser:${toolCallId}`,
-          },
-          result
-        );
-        return browserTaskOutputOf(result);
+        yield* kept.keepEnd(result);
+        return browserTaskOutputOf(result, kept.taken);
       }),
     }
   );

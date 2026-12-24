@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { approvalRequestOf } from "../approval/approval-request.ts";
@@ -40,8 +40,10 @@ import { backgroundJobMessages } from "./background-job-schema.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
 import { jobRetryMinutes } from "./job-alarm.ts";
-import { sendPicturesOfJob } from "./job-pictures.ts";
+import { isTextItem } from "./job-message-items.ts";
+import type { JobMessageItem } from "./job-message-items.ts";
 import { decodeJobReceipt } from "./job-receipt.ts";
+import { sendJobPictures } from "./send-job-pictures.ts";
 
 const retryInterval = { minutes: jobRetryMinutes } as const;
 
@@ -248,10 +250,45 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
     : sent;
 });
 
-const kindsWithPictures: ReadonlySet<JobMessageRow["kind"]> = new Set([
-  "result",
-  "failure",
-]);
+const itemsOf = ({ items, text }: JobMessageRow): readonly JobMessageItem[] =>
+  items ?? [{ text }];
+
+const itemDeliveryOf = Effect.fnUntraced(function* itemDeliveryOf(
+  chat: OwnerChat,
+  message: JobMessageRow,
+  index: number
+) {
+  const items = itemsOf(message);
+  const item = items[index];
+  if (item !== undefined && isTextItem(item)) {
+    if (index === items.findLastIndex(isTextItem)) {
+      return yield* deliveryOf(chat, { ...message, text: item.text });
+    }
+    return yield* offersDeliveryOf(chat, {
+      messageId: message.messageId,
+      text: item.text,
+      offers: [],
+    });
+  }
+  const sent = yield* sendJobPictures(chat, item?.pictures ?? []);
+  return sent._tag === "Confirmed"
+    ? ({ _tag: "Confirmed", recordSent: Effect.void } as const)
+    : sent;
+});
+
+const recordItemSent = (
+  database: Database,
+  message: JobMessageRow,
+  itemsSent: number
+) =>
+  itemsSent === itemsOf(message).length
+    ? database
+        .delete(backgroundJobMessages)
+        .where(eq(backgroundJobMessages.messageId, message.messageId))
+    : database
+        .update(backgroundJobMessages)
+        .set({ itemsSent })
+        .where(eq(backgroundJobMessages.messageId, message.messageId));
 
 const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
   message: JobMessageRow,
@@ -270,46 +307,39 @@ const sendJobMessage = Effect.fnUntraced(function* sendJobMessage(
     yield* sendAgainLater(database, message, now);
     return;
   }
-  const delivery = yield* deliveryOf(chat, message).pipe(
-    inTranscriptTurn(message.messageId)
-  );
-  if (delivery._tag !== "Confirmed") {
-    yield* Effect.logWarning("A Background Job message was not sent", {
-      jobId: message.jobId,
-      reason: delivery.reason,
-    });
-    yield* sendAgainLater(database, message, now);
-    return;
-  }
   const conversation = yield* Conversation;
-  yield* database.transaction(() =>
-    conversation
-      .append({
-        eventId: message.messageId,
-        rows: [
-          {
-            kind: "write_back",
-            message: {
-              role: "assistant",
-              content: writeBackText(message, localTime),
-            },
-            trustLevel: message.trustLevel,
-            sourceConnections: [],
-          },
-        ],
-      })
-      .pipe(
-        Effect.andThen(delivery.recordSent),
-        Effect.andThen(
-          database
-            .delete(backgroundJobMessages)
-            .where(eq(backgroundJobMessages.messageId, message.messageId))
-        )
-      )
-  );
-  if (kindsWithPictures.has(message.kind)) {
-    yield* sendPicturesOfJob(chat, message.jobId).pipe(
+  const writeBack = conversation.append({
+    eventId: message.messageId,
+    rows: [
+      {
+        kind: "write_back",
+        message: {
+          role: "assistant",
+          content: writeBackText(message, localTime),
+        },
+        trustLevel: message.trustLevel,
+        sourceConnections: [],
+      },
+    ],
+  });
+  const { length } = itemsOf(message);
+  for (let index = message.itemsSent; index < length; index += 1) {
+    const delivery = yield* itemDeliveryOf(chat, message, index).pipe(
       inTranscriptTurn(message.messageId)
+    );
+    if (delivery._tag !== "Confirmed") {
+      yield* Effect.logWarning("A Background Job message was not sent", {
+        jobId: message.jobId,
+        reason: delivery.reason,
+      });
+      yield* sendAgainLater(database, message, now);
+      return;
+    }
+    yield* database.transaction(() =>
+      (index === 0 ? Effect.asVoid(writeBack) : Effect.void).pipe(
+        Effect.andThen(delivery.recordSent),
+        Effect.andThen(recordItemSent(database, message, index + 1))
+      )
     );
   }
 });
@@ -329,7 +359,10 @@ const dueMessagesAt = (now: DateTime.Utc) =>
       eq(backgroundJobMessages.state, "waiting"),
       and(
         eq(backgroundJobMessages.state, "sending"),
-        isNotNull(backgroundJobMessages.approvalsEventId)
+        or(
+          isNotNull(backgroundJobMessages.approvalsEventId),
+          gt(backgroundJobMessages.itemsSent, 0)
+        )
       )
     ),
     lte(backgroundJobMessages.sendAt, DateTime.formatIso(now))
@@ -344,7 +377,7 @@ export const sendDueJobMessages = Effect.fnUntraced(
       .select()
       .from(backgroundJobMessages)
       .where(dueNow)
-      .orderBy(asc(backgroundJobMessages.sendAt));
+      .orderBy(asc(backgroundJobMessages.sendAt), sql`rowid`);
     if (due.length === 0) {
       return;
     }
@@ -361,5 +394,9 @@ export const sendDueJobMessages = Effect.fnUntraced(
     for (const message of due) {
       yield* sendJobMessage(message, localTime, now).pipe(inPrimaryChannel);
     }
-  }
+  },
+  (send) =>
+    BackgroundJobs.pipe(
+      Effect.flatMap(({ inSendingTurn }) => inSendingTurn(send))
+    )
 );

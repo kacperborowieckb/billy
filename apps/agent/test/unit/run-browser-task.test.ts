@@ -25,6 +25,7 @@ const controlOfRunningJob: BrowserTaskControl = {
   untilEnded: Effect.never,
   reachedCostLimit: Effect.succeed(false),
   isJobRunning: Effect.succeed(true),
+  whileOpen: () => Effect.void,
   recordMachineTime: () => Effect.void,
 };
 
@@ -42,6 +43,7 @@ const requestWith = (
       locale: "en-GB",
       timeZone: "UTC",
       currentTime: "now",
+      pictures: "when_useful",
     },
     knownUrls: [startUrl],
     limits: {
@@ -50,6 +52,7 @@ const requestWith = (
       latePageWaitMillis: 0,
     },
     engine,
+    showPage: () => Effect.void,
     control: controlOfRunningJob,
     nextMove: () => Effect.sync(() => Option.fromNullishOr(waiting.shift())),
   };

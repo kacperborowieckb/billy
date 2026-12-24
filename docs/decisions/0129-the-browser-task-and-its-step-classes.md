@@ -17,7 +17,7 @@ Issue [#1081](https://github.com/kacperborowieckb/billy/issues/1081), part 1 of 
 5. **A look gives text and state.** It has the visible text and a numbered list of elements, each with its state: enabled, disabled, crossed out, or selected. In an early test, plain text alone read crossed-out times as free.
 6. **Code gives each step an effect class: `look` or `commit`.** The first version runs only `look`. A `commit` step ends the task as `needs_owner`, with the link to the page.
 7. **`commit` is at least:** a field for a password, payment, name, email, phone, or address; a value that is an email address or a phone number; a button of a form with such a field; a file upload; and a permission question of the browser. Downloads are off.
-8. **The result** is `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with the final URL and a screenshot. `found` must come from the last look. Each string of a result is Untrusted Content.
+8. **The result** is `found`, `not_found`, `blocked`, `needs_owner`, or `failed`, with the final URL and a screenshot. `found` must come from the last look. Each string of a result is Untrusted Content. [0139](0139-billy-picks-the-form-of-a-job-result.md) changes this: a result can have more than one picture, and a picture can be the whole answer with no quote.
 9. **After a dropped connection**, the task connects again and takes a new look, or ends as `failed`. A look from before the drop is never the current state.
 10. **Records** keep the host, the step kinds, and the outcome. They keep no typed value, no full URL, and no page text, as for a Page read.
 

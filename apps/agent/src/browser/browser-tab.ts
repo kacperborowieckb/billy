@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import type { BrowserVisitor, LookOptions } from "./browser-engine.ts";
 import { BrowserFailed } from "./browser-failed.ts";
 import { isEnabled } from "./browser-look.ts";
-import type { BrowserLook } from "./browser-look.ts";
+import type { BrowserLook, PagePicture } from "./browser-look.ts";
 import { textWithoutControlKeys } from "./browser-step.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
@@ -128,6 +128,10 @@ export class BrowserTab {
     return this.#guard.whileOnPermittedSites(() => this.#look(options));
   }
 
+  picture() {
+    return this.#guard.whileOnPermittedSites(() => this.#picture());
+  }
+
   run(step: BrowserStep) {
     return this.#guard.whileOnPermittedSites(() => this.#run(step));
   }
@@ -146,6 +150,12 @@ export class BrowserTab {
       elements: found.map(({ element }) => element),
       ...(screenshot ? { screenshot: await this.#screenshot() } : {}),
     };
+  }
+
+  async #picture(): Promise<PagePicture> {
+    const screenshot = await this.#screenshot();
+    const { url } = await this.#currentPage();
+    return { url, screenshot };
   }
 
   async #run(step: BrowserStep) {

@@ -1,5 +1,6 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { Effect, Option } from "effect";
+import { vi } from "vitest";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import type { AgentTools } from "../src/model-gateway/agent-tool.ts";
@@ -60,6 +61,7 @@ const longWork = {
       ownerWords: "hello",
       trustLevel: () => "owner" as const,
       isJobRunning: Effect.succeed(true),
+      onMessageWaits: vi.fn<() => void>(),
     },
   },
   jobStep: {} as never,

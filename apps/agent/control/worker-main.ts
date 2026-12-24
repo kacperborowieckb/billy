@@ -10,7 +10,11 @@ const reminderCheckWorkerMains: Record<ReminderCheckMode, string> = {
   "at-cap": "control/spent-reminder-check-worker.ts",
 };
 
-const browserJobPrefixes = ["job: browse|", "job: part|"] as const;
+const browserJobPrefixes = [
+  "job: browse|",
+  "job: show|",
+  "job: part|",
+] as const;
 
 export const workerMainOf = ({
   messages,

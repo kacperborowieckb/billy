@@ -54,6 +54,7 @@ export const browserTaskReasons = [
 export interface SeenPage {
   readonly url: string;
   readonly screenshot?: Uint8Array;
+  readonly comment?: string;
 }
 
 export type BrowserTaskEnd =

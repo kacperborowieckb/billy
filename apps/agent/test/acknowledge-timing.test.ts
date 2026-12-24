@@ -49,6 +49,7 @@ const withRecordedTyping = <A>(
       showLineSelection: unused,
       sendDocument: unused,
       sendPicture: unused,
+      sendAlbum: unused,
       sendOwnerProofLink: unused,
       showsOwnerProofLinks: true,
       answerPress: unused,

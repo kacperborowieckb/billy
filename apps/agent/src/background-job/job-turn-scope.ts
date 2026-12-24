@@ -24,4 +24,5 @@ export interface JobTurnScope {
   readonly ownerWords: string;
   readonly trustLevel: () => TrustLevel;
   readonly isJobRunning: Effect.Effect<boolean>;
+  readonly onMessageWaits: () => void;
 }

@@ -10,6 +10,7 @@ import {
   grantIdOfOfferId,
   jobIdOfKeepGoingOfferId,
   jobIdOfOfferId,
+  jobIdOfShowOfferId,
   ownWorkModeOfOfferId,
   sendIdOfOfferId,
   triggerIdOfAcknowledgeOfferId,
@@ -41,7 +42,7 @@ import { goalHelpPressOf } from "./goal-help-press.ts";
 import { goalPressOf } from "./goal-press.ts";
 import { Inbox } from "./inbox.ts";
 import type { UndoPressedEvent } from "./inbox.ts";
-import { pressKeepGoing, pressStopJob } from "./job-press.ts";
+import { pressKeepGoing, pressShowJob, pressStopJob } from "./job-press.ts";
 import { pressOwnWork } from "./own-work-control.ts";
 import { showWhenSettled } from "./settled-offers.ts";
 import { TurnProgress } from "./turn-progress.ts";
@@ -331,6 +332,7 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
   const sendId = sendIdOfOfferId(receiptItemId);
   const jobId = jobIdOfOfferId(receiptItemId);
   const keepGoingJobId = jobIdOfKeepGoingOfferId(receiptItemId);
+  const shownJobId = jobIdOfShowOfferId(receiptItemId);
   const stoppedTriggerId = triggerIdOfStopOfferId(receiptItemId);
   const keptTriggerId = triggerIdOfKeepWatchingOfferId(receiptItemId);
 
@@ -375,6 +377,8 @@ export const handleUndoPressed = Effect.fnUntraced(function* handleUndoPressed(
       pressId,
       yield* pressKeepGoing(settings.behavior, eventId, keepGoingJobId.value)
     );
+  } else if (Option.isSome(shownJobId)) {
+    yield* answerPress(pressId, yield* pressShowJob(event, shownJobId.value));
   } else if (Option.isSome(jobId)) {
     yield* answerPress(
       pressId,

@@ -1,3 +1,4 @@
+import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { pageHostOf } from "../page-read/page-url.ts";
 import {
@@ -7,10 +8,16 @@ import {
 } from "./browser-task-result.ts";
 import type { BrowserTaskResult } from "./browser-task-result.ts";
 
+const pictureAnswerNotice =
+  "A picture of the page is the whole answer. You did not see the picture, so say nothing about what the page shows beyond its comment.";
+
+const quotesNotice =
+  "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others.";
+
 const noticeOf = (result: BrowserTaskResult) => {
   switch (result.outcome) {
     case "found": {
-      return "The quotes are the exact text of the last page, and the answer says which of them belong together. Write the result only from them, and name the URL as the source. The site can have more results than the last page showed, so never say that there are no others. Code sends the screenshot of the page to the Owner with the result of the job.";
+      return result.quotes.length === 0 ? pictureAnswerNotice : quotesNotice;
     }
     case "not_found": {
       return "The site does not show the answer. Say so, name the URL that was looked at, and never make up an answer.";
@@ -30,7 +37,10 @@ const noticeOf = (result: BrowserTaskResult) => {
   }
 };
 
-export const browserTaskOutputOf = (result: BrowserTaskResult) => ({
+export const browserTaskOutputOf = (
+  result: BrowserTaskResult,
+  pictures: readonly TakenPicture[]
+) => ({
   outcome: result.outcome,
   ...("reason" in result ? { reason: result.reason } : {}),
   ...(result.page === undefined
@@ -44,6 +54,14 @@ export const browserTaskOutputOf = (result: BrowserTaskResult) => ({
         quotes: result.quotes.map(markUntrustedContent),
       }
     : {}),
+  ...(pictures.length === 0
+    ? {}
+    : {
+        pictures: pictures.map(({ pictureNumber, caption }) => ({
+          picture: pictureNumber,
+          caption: markUntrustedContent(caption),
+        })),
+      }),
   steps: result.steps,
   notice: noticeOf(result),
 });
@@ -56,13 +74,15 @@ export const lastHostOf = ({ page }: BrowserTaskResult) =>
 export const ownerCaptionOf = (
   result: Exclude<BrowserTaskResult, { readonly outcome: "failed" }>
 ) => {
-  const { url } = result.page;
+  const { url, comment } = result.page;
   switch (result.outcome) {
     case "found": {
-      return `Source: ${url}`;
+      return comment === undefined ? `Source: ${url}` : `${comment}\n${url}`;
     }
     case "not_found": {
-      return `I looked here: ${url}`;
+      return comment === undefined
+        ? `I looked here: ${url}`
+        : `${comment}\n${url}`;
     }
     case "blocked": {
       return `I could not look here. ${blockReasonTexts[result.reason]} Continue yourself: ${url}`;
