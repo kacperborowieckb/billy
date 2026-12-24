@@ -37,16 +37,17 @@ const run = async (
 ) => {
   const bench = await openBench();
   try {
-    const drawn = await bench.draw(
+    const drawing =
       name === "hostile"
         ? hostilePage
-        : readPageFolder(nodePath.resolve(callerFolder, name)),
-      options
-    );
-    const picture = await drawn.picture();
-    await drawn.tapEverything();
-    const report = JSON.stringify(await drawn.report(), null, 2);
-    await drawn.close();
+        : readPageFolder(nodePath.resolve(callerFolder, name));
+    const seen = await bench.draw(drawing, options);
+    const picture = await seen.picture();
+    await seen.close();
+    const tapped = await bench.draw(drawing, options);
+    await tapped.tapEverything();
+    const report = JSON.stringify(await tapped.report(), null, 2);
+    await tapped.close();
     const folder = nodePath.resolve(callerFolder, out);
     mkdirSync(folder, { recursive: true });
     writeFileSync(nodePath.join(folder, "picture.png"), picture);

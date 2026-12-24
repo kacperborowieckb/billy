@@ -63,6 +63,8 @@ pnpm --filter @repo/billy-page bench packages/billy-page/bench/pages/every-part 
 
 This writes `picture.png` at phone width and `report.json`. The report lists the requests that left the page (`reached`), the attempts that the browser stopped (`stopped`), the navigations, the links that the page asked to open, and the problems of the layout. `hostile` in place of the folder draws the hostile page. `--surface live` uses the live document, and `--text-scale 1.6` a larger text.
 
+The command draws the page two times: one time for the picture and one time for the taps. After a picture, Chrome sends no tap to the sandboxed frame of a live page.
+
 A page folder holds `layout.html` and `drawing.json`. Code calls the same bench with `openBench()` from `@repo/billy-page/bench`.
 
 `@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
