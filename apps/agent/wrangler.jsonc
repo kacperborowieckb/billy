@@ -171,6 +171,7 @@
     "MODEL_BILLING": "byok",
     "MCP_TEST_SERVER_URL": "",
     "EDGE_PUBLIC_URL": "",
+    "DEPLOYED_COMMIT": "",
   },
   "secrets": {
     "required": [
