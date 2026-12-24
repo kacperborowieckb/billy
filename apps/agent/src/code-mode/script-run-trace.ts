@@ -57,6 +57,7 @@ export const ScriptRunTraceSchema = Schema.Struct({
         to: Schema.NullOr(Schema.String),
       })
     ),
+    reminders: Schema.optionalKey(Schema.Boolean),
   }),
   rowIds: Schema.Struct({
     trackers: Schema.Array(Schema.String),
@@ -64,6 +65,7 @@ export const ScriptRunTraceSchema = Schema.Struct({
     notes: Schema.Array(Schema.String),
     files: Schema.Array(Schema.String),
     journal: Schema.Array(Schema.Number),
+    reminders: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   rowCount: Schema.Number,
   snapshotHash: Schema.String,

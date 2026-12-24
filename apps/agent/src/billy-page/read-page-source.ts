@@ -6,25 +6,50 @@ import { HandedOutRecords } from "../code-mode/handed-out-records.ts";
 import { scriptLimitsOf, sourceDaysOf } from "../code-mode/run-script-tool.ts";
 import type { ScriptLimitsConfig } from "../code-mode/run-script-tool.ts";
 import { failureMessageOf } from "../code-mode/script-failure.ts";
-import type { ScriptRunner } from "../code-mode/script-runner.ts";
-import { freezeSources } from "../code-mode/script-sources.ts";
+import type {
+  ScriptRunner,
+  ServiceReadResult,
+} from "../code-mode/script-runner.ts";
+import { freezeSources, noFrozenSources } from "../code-mode/script-sources.ts";
 import type {
   FrozenSources,
   SnapshotStores,
+  SourceDays,
 } from "../code-mode/script-sources.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
+import type { FrozenRead } from "../mcp/frozen-read.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import type { Metric } from "../routine/metric.ts";
 import { routineTodayOf } from "../routine/routine-today.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import type {
-  DeclaredQuery,
-  DeclaredScript,
-  DeclaredSource,
+  FrozenQuery,
+  FrozenScript,
+  FrozenServiceSource,
+  FrozenSource,
 } from "./page-source.ts";
+import { argumentsOnDay } from "./relative-dates.ts";
 
-export interface PageSourceServices {
+export interface ServiceReadRequest {
+  readonly read: FrozenRead;
+  readonly source: string;
+  readonly eventId: string;
+}
+
+export type ServiceAnswer =
+  | { readonly _tag: "Read"; readonly result: ServiceReadResult }
+  | {
+      readonly _tag: "Unread";
+      readonly problem: string;
+      readonly detail: string;
+    };
+
+export type ReadService = (
+  request: ServiceReadRequest
+) => Effect.Effect<ServiceAnswer>;
+
+export interface RecordSourceServices {
   readonly stores: SnapshotStores;
   readonly runner: ScriptRunner["Service"];
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
@@ -42,6 +67,10 @@ export interface PageSourceServices {
     | "scriptSnapshotMaxRows"
     | "scriptRunCostUsd"
   >;
+}
+
+export interface PageSourceServices extends RecordSourceServices {
+  readonly readService: ReadService;
 }
 
 interface RecordsRead extends RunTaint {
@@ -89,7 +118,7 @@ const costLimitProblemOf = ({ window, resetsAtText }: WindowStatus) =>
 
 const routinesOfQuery = Effect.fnUntraced(function* routinesOfQuery(
   { stores: { routines } }: PageSourceServices,
-  { routineId, query: { groupBy } }: DeclaredQuery
+  { routineId, query: { groupBy } }: FrozenQuery
 ) {
   const found = yield* Effect.forEach(
     [
@@ -125,7 +154,7 @@ const recordsOfQuery = Effect.fnUntraced(function* recordsOfQuery(
 
 const answerOfQuery = Effect.fnUntraced(function* answerOfQuery(
   services: PageSourceServices,
-  source: DeclaredQuery
+  source: FrozenQuery
 ) {
   const result = yield* services.stores.routines.answerMetric({
     routineId: source.routineId,
@@ -167,10 +196,16 @@ const answerOfQuery = Effect.fnUntraced(function* answerOfQuery(
   }
 });
 
+interface ScriptInput {
+  readonly frozen: FrozenSources;
+  readonly days: SourceDays;
+  readonly readResult?: ServiceReadResult;
+}
+
 const runDeclaredScript = Effect.fnUntraced(function* runDeclaredScript(
   services: PageSourceServices,
-  { script }: DeclaredScript,
-  { frozen, today, timeZone }: ScriptDay & { readonly frozen: FrozenSources }
+  { script }: Pick<FrozenScript, "script">,
+  { frozen, days: { today, timeZone }, readResult }: ScriptInput
 ) {
   const handedOut = new HandedOutRecords();
   const ran = yield* services.runner
@@ -181,6 +216,7 @@ const runDeclaredScript = Effect.fnUntraced(function* runDeclaredScript(
         today,
         timeZone: DateTime.zoneToString(timeZone),
         rows: frozen.rows,
+        ...(readResult === undefined ? {} : { readResult }),
       },
       limits: scriptLimitsOf(services.limits, services.limits.scriptWallMillis),
     })
@@ -207,14 +243,9 @@ const runDeclaredScript = Effect.fnUntraced(function* runDeclaredScript(
   } satisfies SourceAnswer;
 });
 
-interface ScriptDay {
-  readonly today: string;
-  readonly timeZone: DateTime.TimeZone;
-}
-
 const answerOfScript = Effect.fnUntraced(function* answerOfScript(
   services: PageSourceServices,
-  source: DeclaredScript,
+  source: FrozenScript,
   eventId: string
 ) {
   const days = yield* sourceDaysOf(services);
@@ -239,7 +270,7 @@ const answerOfScript = Effect.fnUntraced(function* answerOfScript(
     case "Frozen": {
       yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
       return yield* runDeclaredScript(services, source, {
-        ...days,
+        days,
         frozen: read.frozen,
       });
     }
@@ -249,9 +280,35 @@ const answerOfScript = Effect.fnUntraced(function* answerOfScript(
   }
 });
 
+const answerOfService = Effect.fnUntraced(function* answerOfService(
+  services: PageSourceServices,
+  { name, read, script }: FrozenServiceSource,
+  eventId: string
+) {
+  const days = yield* sourceDaysOf(services);
+  const answer = yield* services.readService({
+    read: { ...read, arguments: argumentsOnDay(read.arguments, days) },
+    source: name,
+    eventId,
+  });
+  if (answer._tag === "Unread") {
+    return notRead(answer.problem, answer.detail);
+  }
+  yield* services.recordRunUsage(eventId, services.limits.scriptRunCostUsd);
+  return yield* runDeclaredScript(
+    services,
+    { script },
+    {
+      days,
+      frozen: { ...noFrozenSources, trustLevel: "untrusted" },
+      readResult: answer.result,
+    }
+  );
+});
+
 const answerOf = (
   services: PageSourceServices,
-  source: DeclaredSource,
+  source: FrozenSource,
   eventId: string
 ) => {
   switch (source.kind) {
@@ -261,6 +318,9 @@ const answerOf = (
     case "script": {
       return answerOfScript(services, source, eventId);
     }
+    case "service": {
+      return answerOfService(services, source, eventId);
+    }
     default: {
       return source satisfies never;
     }
@@ -269,7 +329,7 @@ const answerOf = (
 
 export const readPageSource = Effect.fnUntraced(function* readPageSource(
   services: PageSourceServices,
-  source: DeclaredSource,
+  source: FrozenSource,
   eventId: string
 ) {
   const reached = yield* services.reachedCostLimit;

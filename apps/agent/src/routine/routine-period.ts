@@ -39,12 +39,15 @@ const dayStartOf = (period: string) =>
 export const addDays = (period: string, days: number) =>
   periodOfParts(DateTime.toParts(DateTime.add(dayStartOf(period), { days })));
 
+export const addMonths = (period: string, months: number) =>
+  periodOfParts(DateTime.toParts(DateTime.add(dayStartOf(period), { months })));
+
 export const localPeriodOf = (
   instant: DateTime.Utc,
   timeZone: DateTime.TimeZone
 ) => periodOfParts(DateTime.toParts(DateTime.setZone(instant, timeZone)));
 
-const localClockTimeOf = (
+export const localClockTimeOf = (
   instant: DateTime.Utc,
   timeZone: DateTime.TimeZone
 ) => {
@@ -83,6 +86,8 @@ export const weekdayIndexOf = (period: string) =>
 
 export const weekStartOf = (period: string) =>
   addDays(period, -((weekdayIndexOf(period) - mondayIndex + 7) % 7));
+
+export const monthStartOf = (period: string) => `${period.slice(0, -2)}01`;
 
 const millisInDay = 86_400_000;
 

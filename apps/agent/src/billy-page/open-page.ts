@@ -12,13 +12,15 @@ import { Notes } from "../notes/notes.ts";
 import { scriptRunSnapshot } from "../personal-agent/agent-tool-services.ts";
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { Routines } from "../routine/routines.ts";
+import { Schedules } from "../schedule/schedules.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { pageOpenEventPrefix } from "./billy-page-values.ts";
 import { BillyPages } from "./billy-pages.ts";
 import type { PageValue, StoredPage } from "./billy-pages.ts";
+import { serviceReadOfOpen } from "./open-service-read.ts";
 import { pageDrawingOf, shownValueOf } from "./page-drawing-of.ts";
 import { pageSourceServicesOf } from "./page-source-services.ts";
-import type { DeclaredSource } from "./page-source.ts";
+import type { FrozenSource } from "./page-source.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { SourceRead } from "./read-page-source.ts";
 
@@ -47,12 +49,13 @@ const sourceServices = Effect.fnUntraced(function* sourceServices(
   behavior: BehaviorConfig
 ) {
   const preferences = yield* OwnerPreferences;
-  return pageSourceServicesOf({
+  const services = pageSourceServicesOf({
     stores: {
       routines: yield* Routines,
       notes: yield* Notes,
       files: yield* Files,
       journal: yield* Journal,
+      schedules: yield* Schedules,
     },
     ownerTimeZone: ownerTimeZone(behavior).pipe(
       Effect.provideService(OwnerPreferences, preferences),
@@ -61,11 +64,12 @@ const sourceServices = Effect.fnUntraced(function* sourceServices(
     scriptRuns: yield* scriptRunSnapshot,
     behavior,
   });
+  return { ...services, readService: yield* serviceReadOfOpen(behavior) };
 });
 
 interface OpenSource {
   readonly page: StoredPage;
-  readonly source: DeclaredSource;
+  readonly source: FrozenSource;
 }
 
 const shownWithLastValue = Effect.fnUntraced(function* shownWithLastValue(

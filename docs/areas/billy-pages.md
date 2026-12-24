@@ -2,7 +2,7 @@
 
 The rules that are true now for Billy Pages: pages that Billy makes for the Owner, with current values. The full design is spec [#1160](https://github.com/kacperborowieckb/billy/issues/1160). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)). Not built: Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)), the open page in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)), connected services ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)), research ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)), copies ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)), and changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
+Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)). Not built: Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)), the open page in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)), research ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)), copies ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)), and changes, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
 
 ## Make a page
 
@@ -11,7 +11,7 @@ The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `
 `make-page.ts` does these steps in order. A refusal gives Billy the reason, stores nothing, and sends no card:
 
 1. **The number check** (`typed-numbers.ts`). A digit that a person can see in the layout or in a label is refused ([decision 0142](../decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md)). Digits directly after a letter are part of a name.
-2. **The read of each source.** Each one must answer. A page has at most as many Script sources as a Turn has Script runs (`maxScriptRunsPerTurn`).
+2. **The freeze and the read of each source.** Code freezes each service read, then reads each source. Each one must answer. A page has at most as many sources with a Script as a Turn has Script runs (`maxScriptRunsPerTurn`).
 3. **The picture.** Browser Run draws the page body at phone size. The problems that the renderer reports refuse the page. The refusal can quote a value, so it has the Trust Level of the values, and the Turn is linked to their records. When no picture comes, the page is stored with an unchecked layout, and its card has no picture. The browser time is a Usage row with the task `page_picture`.
 4. **The store.** The page, its first version, and its first values are written in one transaction. Then the picture is kept.
 
@@ -24,9 +24,18 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 | Kind | Reads |
 | --- | --- |
 | `query` | One Routine through the query language of `routines` |
-| `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call` |
+| `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call`. The Snapshots include the Reminders to come ([code mode](code-mode.md#snapshot-sources)) |
+| `service` | One frozen read of a connected service, and a Script that takes the values from `api.readResult` ([decision 0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md)) |
 
-`readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, the File text fact, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them.
+`readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, the File text fact, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them. The schema has two forms: what Billy declares (`DeclaredSourcesSchema`) and what a version keeps (the frozen form, with the Call Fingerprint). `read` gives Billy the declared form.
+
+### A read of a connected service
+
+- **Relative dates** (`relative-dates.ts`). A text argument can hold `{{today}}`, `{{week}}`, or `{{month}}`, with a shift (`{{week + 1 week}}`) and a form (`| date`, `| instant`, `| epoch`). Code writes them for the day of the read in the Owner's time zone, and a midnight has the offset of its own day. The version keeps the braces. An unknown date in braces is refused.
+- **At the make** (`making-service-reads.ts`), code checks that the tool reads, freezes the Call Fingerprint (`freezeMcpRead`), and sends the read through the Call Runner as `call_mcp_tool`. So the gate, the Trust Level, and the own account rules are the rules of Billy's own read ([MCP Connections](mcp-connections.md)). When the read waits for the Owner, the page is not stored, and Billy gets the instruction to make the read itself first. A needed sign-in sends the Reconnect button.
+- **At an open** (`open-service-read.ts`), `runFrozenRead` checks the state of the Connection, the arguments, the class `Read`, and the Call Fingerprint, and then calls the service. No gate, no model, and no message to the Owner. A call that was sent is one `McpToolCalled` Journal Entry with the `page-open:` Event id. It uses the account that is connected now.
+- **A failure** gives its reason in plain words (`service-read-problem.ts`), and the other sources do not wait for it.
+- **Trust.** The values are `untrusted` and have no record ids. The output of `read` and `list` names the Connections in `ownAccounts`, so a later Turn that reads the page closes the web and opens no write (`billy-pages-result-sources.ts`).
 
 ## The card
 
@@ -49,7 +58,7 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 - `pageOwnerOf` finds the Owner from the `Authorization` header. In Telegram this is the signed login data of the Mini App. An old, changed, or missing proof, an account with no Owner, and a suspended Owner get 401. A page that this Owner does not have gets 404. The app adds its Device proof in this function.
 - `/pages/last-values` has the limit of the Device socket for each network address, under its own key.
 - A new open reads the sources again. There is no pull to refresh.
-- No model runs. A Script run at an open is a Usage row `script_run` with an Event id that starts with `page-open:`.
+- No model runs. A Script run at an open, also the Script of a service source, is a Usage row `script_run` with an Event id that starts with `page-open:`.
 - A value is kept only when the page still has the version that was read and no Forget came between. `billy_pages.forget_count` counts each Forget for this.
 
 ## Versions and files
@@ -82,7 +91,7 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 
 ## Proof
 
-The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker ([agent guide](../verification/agent.md#billy-pages)).
+The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)).
 
 ## Why
 
@@ -90,3 +99,4 @@ The bench draws a page to a picture and lists its requests with no deploy ([rend
 - [0141](../decisions/0141-a-billy-page-has-no-network-and-runs-no-script-of-billy.md): no network, links only from the data, and no script of the layout.
 - [0142](../decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md): values only from sources, and a strict number check.
 - [0143](../decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md): single live pages on the web, and the proof of the Owner at each request.
+- [0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md): frozen service reads with relative dates, and Reminders.

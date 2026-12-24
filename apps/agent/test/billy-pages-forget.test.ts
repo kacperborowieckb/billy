@@ -1,8 +1,11 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { noValueKeptProblem } from "../src/billy-page/page-drawing-of.ts";
+import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import {
+  cardsShown,
   distanceSource,
   lastValuesOf,
   logRun,
@@ -11,11 +14,13 @@ import {
   noteTexts,
   openPage,
   ownerWithRuns,
+  pageCards,
   pageInput,
   pageName,
 } from "./billy-page-flow.ts";
-import { resetFakes } from "./fakes.ts";
+import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { everyStoreText, keepNote, noteIdOf } from "./forget-test-agent.ts";
+import { say } from "./mcp-approval-flow.ts";
 import { countOf, sqlIn } from "./routine-flow.ts";
 import { sentTexts } from "./trigger-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
@@ -46,6 +51,52 @@ const objectCountOf = async (ownerId: string) => {
 
 const notesLayout =
   '<h1>Notes</h1><ul><li data-each="text in notes.texts">{{text}}</li></ul>';
+
+const trackerIdOf = async (ownerId: string) => {
+  const [tracker] = await sqlIn<{ tracker_id: string }>(
+    ownerId,
+    "SELECT tracker_id FROM trackers"
+  );
+  return tracker?.tracker_id ?? "";
+};
+
+const logsSource = (trackerId: string) => ({
+  kind: "script",
+  name: "logs",
+  label: "Each run",
+  sources: { trackerIds: [trackerId] },
+  script: `async function run(api) { const entries = await api.entries(${JSON.stringify(trackerId)}); return { values: { distances: entries.map(({ values }) => values.distance) } }; }`,
+});
+
+const forgottenFileId = "file-run";
+
+const newestLogFromAFile = async (ownerId: string) => {
+  const [entry] = await sqlIn<{ entry_id: string }>(
+    ownerId,
+    "SELECT entry_id FROM tracker_entries ORDER BY rowid DESC LIMIT 1"
+  );
+  const entryId = entry?.entry_id ?? "";
+  await sqlIn(
+    ownerId,
+    "INSERT INTO files (file_id, owner_id, kind, media_type, byte_size, name, source_event_id, channel, origin, trust_level, version, extract_state, extract, created_at) VALUES (?, ?, 'photo', 'image/jpeg', 100, 'watch.jpg', 'event-file-run', 'telegram', 'owner_sent', 'owner', 1, 'done', 'A run', '2026-12-01T10:00:00.000Z')",
+    forgottenFileId,
+    ownerId
+  );
+  await sqlIn(
+    ownerId,
+    "INSERT INTO file_record_copies (file_id, record_id) VALUES (?, ?)",
+    forgottenFileId,
+    entryId
+  );
+  return entryId;
+};
+
+const pageRowsHolding = async (ownerId: string, text: string) => {
+  const stored = await everyStoreText(ownerId);
+  return stored.filter(
+    (row) => row.startsWith("billy_page") && row.includes(text)
+  );
+};
 
 beforeEach(() => {
   resetFakes();
@@ -130,5 +181,64 @@ describe("Forget and pages", multiTurnTimeout, () => {
       version: 1,
       drawing: { name: pageName },
     });
+  });
+
+  it("leaves one forgotten log in no page, version, or last value, and keeps the other logs", async () => {
+    const { userId, ownerId, runId } = await ownerWithRuns(1_168_201);
+    await logRun(userId, runId, "8 km");
+    const pageId = await makePageCard(
+      userId,
+      pageInput([distanceSource(runId), logsSource(await trackerIdOf(ownerId))])
+    );
+    scriptModel([
+      {
+        callTool: changeRoutineToolName,
+        input: {
+          op: "log",
+          values: {
+            entries: [{ routineId: runId, values: { distance: "7.77 km" } }],
+          },
+        },
+      },
+      {
+        callTool: billyPagesToolName,
+        input: {
+          ...pageInput([distanceSource(runId)]),
+          name: "Kabaty forest",
+        },
+      },
+      { say: "I logged it and made the page." },
+    ]);
+    const cards = pageCards().length;
+    await say(
+      userId,
+      "I ran 7.77 km in Kabaty forest, log it and show it on a page",
+      fakeTelegram.sent.length
+    );
+    await cardsShown(cards + 1);
+    await openPage(userId, pageId);
+    const entryId = await newestLogFromAFile(ownerId);
+    expect(await pageRowsHolding(ownerId, entryId)).not.toEqual([]);
+
+    const card = await askToForget(userId, ownerId, {
+      fileIds: [forgottenFileId],
+    });
+    await approveForget(userId, card);
+
+    expect(await pageRowsHolding(ownerId, entryId)).toEqual([]);
+    const stored = await everyStoreText(ownerId);
+    expect(
+      stored.filter((row) => /7\.77|7770|15\.77|15770|Kabaty/u.test(row))
+    ).toEqual([]);
+    expect(await countOf(ownerId, "billy_pages")).toBe(1);
+    const { last, current } = await openPage(userId, pageId);
+    for (const name of ["runs", "logs"]) {
+      expect(last[name]).toMatchObject({
+        data: null,
+        problem: noValueKeptProblem,
+      });
+    }
+    expect(current["runs"]).toMatchObject({ data: { result: { value: 8 } } });
+    expect(current["logs"]).toMatchObject({ data: { distances: [8] } });
   });
 });

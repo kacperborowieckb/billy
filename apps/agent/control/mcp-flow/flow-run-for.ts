@@ -37,6 +37,7 @@ export const flowRunFor = ({
       device: { ...operator, workerUrl: origin },
       observe: readFlowObservation(operator),
       reviews: fakes.reviews,
+      modelCallCount: () => fakes.modelCalls().length,
       changeTool: (tool) => changeFlowTool({ ...operator, tool }),
     };
     return run;

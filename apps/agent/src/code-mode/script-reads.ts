@@ -47,7 +47,7 @@ const notAReadTool: ReadCallOutcome = {
   reason: "make_it_an_intent",
 };
 
-const resultOfOutcome = (outcome: ReadCallOutcome): ScriptReadResult => {
+export const resultOfOutcome = (outcome: ReadCallOutcome): ScriptReadResult => {
   switch (outcome._tag) {
     case "Ran": {
       return outcome.result ?? failedRead;

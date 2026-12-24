@@ -63,6 +63,16 @@ export interface SnapshotJournalEntry {
   readonly trustLevel: TrustLevel;
 }
 
+export interface SnapshotReminder {
+  readonly id: string;
+  readonly day: string;
+  readonly time: string;
+  readonly dueAt: string;
+  readonly text: string;
+  readonly repeats: boolean;
+  readonly trustLevel: TrustLevel;
+}
+
 export interface SnapshotRows {
   readonly trackers: readonly SnapshotTracker[];
   readonly entries: readonly SnapshotEntry[];
@@ -70,6 +80,7 @@ export interface SnapshotRows {
   readonly notes: readonly SnapshotNote[] | null;
   readonly fileExtracts: readonly SnapshotFileExtract[] | null;
   readonly journal: readonly SnapshotJournalEntry[] | null;
+  readonly reminders: readonly SnapshotReminder[] | null;
 }
 
 interface DayRange {
@@ -156,6 +167,14 @@ export class SourceSnapshot extends RpcTarget {
     return this.#handedOut.add(
       declared(this.#rows.fileExtracts, "fileExtracts").filter((extract) =>
         matchesTextFilter(extract, filter)
+      )
+    );
+  }
+
+  reminders(filter?: TextFilter): readonly SnapshotReminder[] {
+    return this.#handedOut.add(
+      declared(this.#rows.reminders, "reminders").filter((reminder) =>
+        matchesTextFilter(reminder, filter)
       )
     );
   }

@@ -11,10 +11,14 @@ import { billyPagesToolName } from "./billy-page-values.ts";
 import { billyPagesDescription } from "./billy-pages-description.ts";
 import { BillyPagesInput } from "./billy-pages-input.ts";
 import type { BillyPagesCall } from "./billy-pages-input.ts";
-import type { PageContent, StoredPage } from "./billy-pages.ts";
+import { ownAccountsOutputOf } from "./billy-pages-result-sources.ts";
+import type { StoredPage } from "./billy-pages.ts";
 import { makePage } from "./make-page.ts";
-import type { MakePageServices } from "./make-page.ts";
+import type { DeclaredPage, MakePageServices } from "./make-page.ts";
+import { serviceReadOfTurn } from "./making-service-reads.ts";
+import { connectionsReadBy, declaredSourceOf } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
+import type { RecordSourceServices } from "./read-page-source.ts";
 
 export const pageNotReadyMessage =
   "The page could not be made or read. Tell the Owner that it did not work.";
@@ -29,15 +33,19 @@ export const cardComesNext =
   "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.";
 
 export interface BillyPagesToolServices
-  extends MakePageServices, Omit<RecordedToolServices, "eventId"> {}
+  extends
+    Omit<MakePageServices, "sources">,
+    Omit<RecordedToolServices, "eventId"> {
+  readonly sources: RecordSourceServices;
+}
 
 const contentOf = ({ name, locale, layout, sources }: BillyPagesCall) =>
   name === undefined ||
   locale === undefined ||
   layout === undefined ||
   sources === undefined
-    ? Option.none<PageContent>()
-    : Option.some<PageContent>({ name, locale, layout, sources });
+    ? Option.none<DeclaredPage>()
+    : Option.some<DeclaredPage>({ name, locale, layout, sources });
 
 const listedPageOf = (page: StoredPage) => ({
   pageId: page.pageId,
@@ -72,7 +80,7 @@ const readStoredPage = Effect.fnUntraced(function* readStoredPage(
   );
   const content = {
     layout: page.layout,
-    sources: page.sources,
+    sources: page.sources.map(declaredSourceOf),
     lastValues: values.map(({ source, data, readAt }) => ({
       source,
       data,
@@ -82,13 +90,14 @@ const readStoredPage = Effect.fnUntraced(function* readStoredPage(
   return {
     ...listedPageOf(page),
     page: forModelOf(content, taintOfParts([page, ...values])),
+    ...ownAccountsOutputOf(connectionsReadBy(page.sources)),
   };
 });
 
 const runCall = (services: BillyPagesToolServices, eventId: string) =>
   Effect.fnUntraced(function* runCallEffect(
     call: BillyPagesCall,
-    { toolCallId, turnTrust }: WorkCall
+    workCall: WorkCall
   ) {
     switch (call.op) {
       case "make": {
@@ -96,7 +105,15 @@ const runCall = (services: BillyPagesToolServices, eventId: string) =>
         if (Option.isNone(content)) {
           return yield* new ToolFailed({ message: incompletePageMessage });
         }
-        const page = yield* makePage(services, content.value, {
+        const { toolCallId, turnTrust } = workCall;
+        const making: MakePageServices = {
+          ...services,
+          sources: {
+            ...services.sources,
+            readService: serviceReadOfTurn(services.mcp, workCall),
+          },
+        };
+        const page = yield* makePage(making, content.value, {
           eventId,
           toolCallId,
           trustLevel: turnTrust?.current() ?? "untrusted",
@@ -105,7 +122,13 @@ const runCall = (services: BillyPagesToolServices, eventId: string) =>
         return { ...page, status: "stored", next: cardComesNext };
       }
       case "list": {
-        return { pages: (yield* services.pages.list).map(listedPageOf) };
+        const pages = yield* services.pages.list;
+        return {
+          pages: pages.map(listedPageOf),
+          ...ownAccountsOutputOf(
+            connectionsReadBy(pages.flatMap(({ sources }) => sources))
+          ),
+        };
       }
       case "read": {
         return yield* readStoredPage(
@@ -135,7 +158,7 @@ export const billyPagesTool = (
       name: billyPagesToolName,
       ability: {
         group: "Pages",
-        hint: "Make, find, or send a page of the Owner's records with live values.",
+        hint: "Make, find, or send a page with live values of records and services.",
       },
       description: billyPagesDescription,
       inputSchema: BillyPagesInput,

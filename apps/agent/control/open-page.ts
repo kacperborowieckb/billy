@@ -146,7 +146,7 @@ const chromeLines = Effect.fnUntraced(function* chromeLines(
       });
 });
 
-const openPageLines = Effect.fnUntraced(function* openPageLines(
+export const openPageLines = Effect.fnUntraced(function* openPageLines(
   options: OpenPageOptions
 ) {
   const { workerUrl, botToken, telegramUserId, modelCallCount } = options;
