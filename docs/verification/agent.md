@@ -525,7 +525,7 @@ A watch over records and over a connected service is built ([Triggers](../areas/
 - Forget (built, [#806](https://github.com/kacperborowieckb/billy/issues/806)): `test/trigger-forget.test.ts`, the storage manifest test, the control command `watch-forget:`, and the Eval Case `trigger-forget`.
 - Evals: smoke Eval Cases only: one positive, one injection negative, and one Forget case (the `trigger-*` cases in [Eval](#eval)). State the run plan and the cost before a paid run. No Eval Case has a watched service, so a watched Notion page with injected text has only the Worker tests with the fake MCP server.
 - Real Instance ([#807](https://github.com/kacperborowieckb/billy/issues/807)): control CLI proof of a Tracker watch and a Google Calendar watch. See [Trigger real Instance proof](#trigger-real-instance-proof).
-- Page watch (built, [#829](https://github.com/kacperborowieckb/billy/issues/829)): `test/trigger-page.test.ts` with the fake `browser` binding. Smoke Eval Cases `page-watch-price` and `page-watch-forget` (see [Eval](#eval)).
+- Page watch (built, [#829](https://github.com/kacperborowieckb/billy/issues/829)): `test/trigger-page.test.ts` with the fake `browser` binding. It also shows that a condition Script matches a price after the cap of `read_page` in the text that `read_page` gives with `find`. Smoke Eval Cases `page-watch-price` and `page-watch-forget` (see [Eval](#eval)).
 - `cpu_limit` is proved only on a deployed dev Worker. Tests never run an endless Script.
 
 ## Mobile Channel: Pairing and the device socket
