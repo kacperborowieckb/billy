@@ -128,7 +128,7 @@ interface Api {
   fileExtracts(filter?: TextFilter): Promise<FileExtract[]>;
   /** Journal Entries of the declared journal range, oldest first. */
   journal(filter?: JournalFilter): Promise<JournalEntry[]>;
-  /** Reads a connected service or the web: call("call_mcp_tool", input), call("search_web", input), or call("read_page", input), with the input of your own call of that tool. search_web data is { provider, results: [{ url, title, description }] }; read_page data is { url, markdown, truncated, characterCount }, where url is the final URL. Code decides each read as your own call of the same tool and never asks the Owner. Only a read runs. */
+  /** Reads a connected service or the web: call("call_mcp_tool", input), call("search_web", input), or call("read_page", input), with the input of your own call of that tool. search_web data is { provider, results: [{ url, title, description }] }; read_page data is { url, markdown, truncated, characterCount, excerpts?, matchesNotShown? }, where url is the final URL. Code decides each read as your own call of the same tool and never asks the Owner. Only a read runs. */
   call(tool: string, input: Json): Promise<ReadResult>;
 }
 

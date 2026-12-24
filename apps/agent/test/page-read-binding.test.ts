@@ -185,13 +185,15 @@ describe("the output of a page read", () => {
       finalUrl: "https://ferry.example/t",
     };
 
-    expect(readPageOutputOf(page, 20)).toEqual({
+    expect(readPageOutputOf(page, { maxCharacters: 20 })).toEqual({
       url: markUntrustedContent("https://ferry.example/t"),
       markdown: markUntrustedContent("a".repeat(20)),
       truncated: true,
       characterCount: 30,
     });
-    expect(readPageOutputOf(page, 30)).toMatchObject({ truncated: false });
+    expect(readPageOutputOf(page, { maxCharacters: 30 })).toMatchObject({
+      truncated: false,
+    });
   });
 
   it("calls a page with only white space empty", () => {

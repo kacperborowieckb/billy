@@ -254,6 +254,44 @@ describe("read_page in an owner Turn", multiTurnTimeout, () => {
     ]);
   });
 
+  it("shows the price after the cap with find, in the cap, and finds the URLs of the excerpt", async () => {
+    const ownerId = await addOwner(828_004);
+    const url = "https://steam.example/hollow-knight";
+    const editionUrl = "https://steam.example/voidheart-edition";
+    const cap = defaultBehaviorConfig.pageReadMaxCharacters;
+    fakeBrowser.answer(url, {
+      markdown: [
+        "# Hollow Knight",
+        "![Hornet](https://img.example/hornet.jpg)",
+        "Lore of Hallownest. ".repeat(1050),
+        `Buy Hollow Knight 14,99 € [Voidheart](${editionUrl})`,
+        "Review text. ".repeat(1500),
+      ].join("\n\n"),
+    });
+
+    await say({
+      telegramUserId: 828_004,
+      text: `what does the game on ${url} cost?`,
+      steps: [
+        search("hollow knight"),
+        {
+          callTool: readPageToolName,
+          input: { url, find: ["buy hollow knight"] },
+        },
+        read(editionUrl),
+        { say: "14,99 €." },
+      ],
+    });
+
+    const output = JSON.stringify(pageOutputsOfLastPrompt()[0]);
+    expect(output).toContain("Buy Hollow Knight 14,99 €");
+    expect(output).toContain("Hornet");
+    expect(output).not.toContain("img.example");
+    expect(output.length).toBeLessThan(cap + 1000);
+    expect(fakeBrowser.reads).toEqual([url, editionUrl]);
+    expect(await approvalsOf(ownerId)).toEqual([]);
+  });
+
   it("makes the host of the final URL the source after a redirect", async () => {
     const ownerId = await addOwner(828_003);
     const url = "https://short.example/x";

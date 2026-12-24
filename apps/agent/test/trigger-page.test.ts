@@ -465,6 +465,37 @@ describe("A watch over a web page", () => {
   );
 
   it(
+    "matches a price after the cap of read_page in the same text that read_page shows with find",
+    multiTurnTimeout,
+    async () => {
+      const ownerId = await ownerInWarsaw(4837);
+      fakeBrowser.answer(lampUrl, {
+        markdown: `# Lamp\n\n${"Other lamps. ".repeat(3000)}\n\nPrice: ![PLN flag](https://img.example/pln.png) 700 PLN`,
+      });
+
+      await askForPageWatch(4837, [
+        {
+          callTool: readPageToolName,
+          input: { url: lampUrl, find: ["price:"] },
+        },
+        {
+          callTool: triggerToolName,
+          input: {
+            ...setUpInput,
+            script: priceScript.replace("Price: ", "Price: PLN flag "),
+          },
+        },
+      ]);
+      const card = await pendingCardOf(ownerId, "start_watch");
+
+      expect(toolOutputOf(readPageToolName)).toContain(
+        "Price: PLN flag 700 PLN"
+      );
+      expect(card.owner_details).toContain("- price 700");
+    }
+  );
+
+  it(
     "makes no card for an 11th active page watch, nor for a resume over the cap",
     multiTurnTimeout,
     async () => {
