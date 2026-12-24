@@ -43,4 +43,6 @@ CodeRabbit is an extra reviewer, not a required one. Its free trial ended, so it
 
 The repository owner's production Instance exists and is in use. Deploys stay the repository owner's decision: an agent deploys only when the repository owner asks it to.
 
-No post-merge check or running-version check exists yet. #431 adds one and then rewrites this section.
+A merge does not deploy, so the only check after a merge is `Verify` on `main`.
+
+When the repository owner asks for a deploy, follow [Deploy an Instance](../verification/agent.md#deploy-an-instance). It is the one deploy procedure. The deploy is done only when its last step, `pnpm control running-version`, prints the deployed commit. When it prints another commit or `unknown`, tell the repository owner and do not report the deploy as done.
