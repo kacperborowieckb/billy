@@ -641,7 +641,7 @@ describe("a running goal job", { timeout: 60_000 }, () => {
       { callTool: listBackgroundJobsToolName, input: {} },
       { say: "I look for a run for your marathon goal. I started it myself." },
     ]);
-    expect(labelsOfLast()).toEqual([]);
+    expect(labelsOfLast()).toEqual(["Show me"]);
     const [job] = await rowsOf<{ job_id: string }>(
       ownerId,
       "SELECT job_id FROM background_jobs"

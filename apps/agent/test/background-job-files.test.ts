@@ -378,6 +378,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
         "run_browser_task",
         "search_notes",
         "search_web",
+        "send_pictures",
         "set_schedule",
         "start_part",
         "triggers",

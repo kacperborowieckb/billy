@@ -20,6 +20,7 @@ import {
   jobOrigins,
   jobStatuses,
 } from "./background-job-values.ts";
+import type { JobMessageItem } from "./job-message-items.ts";
 import type { JobWait } from "./job-wait.ts";
 
 export const backgroundJobs = sqliteTable(
@@ -105,6 +106,8 @@ export const backgroundJobMessages = sqliteTable(
     state: text("state", { enum: jobMessageStates }).notNull(),
     fileId: text("file_id"),
     receipt: text("receipt"),
+    items: text("items", { mode: "json" }).$type<readonly JobMessageItem[]>(),
+    itemsSent: integer("items_sent").notNull().default(0),
   },
   (table) => [
     index("background_job_messages_job").on(table.jobId),
@@ -121,6 +124,20 @@ export const backgroundJobMessages = sqliteTable(
       valueIn(table.trustLevel, trustLevels)
     ),
   ]
+);
+
+export const backgroundJobPictures = sqliteTable(
+  "background_job_pictures",
+  {
+    jobId: text("job_id").notNull(),
+    pictureNumber: integer("picture_number").notNull(),
+    takenInEventId: text("taken_in_event_id").notNull(),
+    fileId: text("file_id").notNull(),
+    url: text("url").notNull(),
+    caption: text("caption").notNull(),
+    isSent: integer("is_sent", { mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.pictureNumber] })]
 );
 
 export const backgroundJobSteering = sqliteTable(

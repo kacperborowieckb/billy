@@ -281,7 +281,9 @@ describe(
       if (job === undefined) {
         throw new Error("No job was started");
       }
-      expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
+      expect(fakeTelegram.sent[0]?.body.reply_markup?.inline_keyboard).toEqual([
+        [{ text: "Show me", callback_data: `undo:b${job.job_id}` }],
+      ]);
 
       await pressStop(9301, job.job_id, 0);
 

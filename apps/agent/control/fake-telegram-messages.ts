@@ -40,15 +40,41 @@ const photoOf = async (request: IncomingMessage) => {
   };
 };
 
+const sendMediaGroupPath = /^\/telegram\/bot[^/]+\/sendMediaGroup$/u;
+
+const MediaSchema = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      media: Schema.String,
+      caption: Schema.optionalKey(Schema.String),
+    })
+  )
+);
+
+const albumOf = async (request: IncomingMessage) => {
+  const form = await formOf(request);
+  const album = Schema.decodeUnknownSync(MediaSchema)(form.get("media"));
+  return album.map(({ media, caption = "" }, index) => {
+    const photo = form.get(media.replace("attach://", ""));
+    if (photo === null || typeof photo === "string" || photo.size === 0) {
+      throw new Error("sendMediaGroup has no photo");
+    }
+    return {
+      chatId: Number(form.get("chat_id")),
+      text: `[Album ${index + 1} of ${album.length}] ${caption}`,
+      replyToMessageId: undefined,
+    };
+  });
+};
+
 export const fakeTelegramMessages = Effect.fnUntraced(
   function* fakeTelegramMessages(countChatActions: () => number) {
     const queue = yield* Queue.unbounded<FakeTelegramMessage>();
     const sent: FakeTelegramMessage[] = [];
     let nextMessageId = 1;
 
-    const answerWith = (
-      message: Omit<FakeTelegramMessage, "messageId" | "chatActionsBefore">,
-      response: ServerResponse
+    const recorded = (
+      message: Omit<FakeTelegramMessage, "messageId" | "chatActionsBefore">
     ) => {
       nextMessageId += 1;
       const shown = {
@@ -58,11 +84,13 @@ export const fakeTelegramMessages = Effect.fnUntraced(
       };
       sent.push(shown);
       Queue.offerUnsafe(queue, shown);
-      sendJson(response, 200, {
-        ok: true,
-        result: { message_id: nextMessageId },
-      });
+      return { message_id: nextMessageId };
     };
+
+    const answerWith = (
+      message: Parameters<typeof recorded>[0],
+      response: ServerResponse
+    ) => sendJson(response, 200, { ok: true, result: recorded(message) });
 
     const answerMessage = (body: unknown, response: ServerResponse) => {
       const message = Schema.decodeUnknownSync(SendMessageBodySchema)(body);
@@ -81,6 +109,11 @@ export const fakeTelegramMessages = Effect.fnUntraced(
       request: IncomingMessage,
       response: ServerResponse
     ) => {
+      if (sendMediaGroupPath.test(request.url ?? "")) {
+        const album = await albumOf(request);
+        sendJson(response, 200, { ok: true, result: album.map(recorded) });
+        return true;
+      }
       if (!sendPhotoPath.test(request.url ?? "")) {
         return false;
       }

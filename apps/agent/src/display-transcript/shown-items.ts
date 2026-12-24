@@ -1,0 +1,25 @@
+import type { OwnerProofEdgePath } from "@repo/contracts/owner-proof";
+import type { ShownUndoButton } from "@repo/contracts/transcript";
+
+export interface ShownOwnerProofLink {
+  readonly label: string;
+  readonly edgePath: OwnerProofEdgePath;
+  readonly channelMessageId?: string;
+}
+
+export interface BillyTextPlace {
+  readonly channelMessageId?: string;
+  readonly repliedToChannelMessageId?: string | undefined;
+  readonly undoButtons?: readonly ShownUndoButton[] | undefined;
+}
+
+export interface ShownText {
+  readonly text: string;
+  readonly undoButtons?: readonly ShownUndoButton[] | undefined;
+}
+
+export interface ShownPicture {
+  readonly fileId: string;
+  readonly name: string;
+  readonly caption: string;
+}

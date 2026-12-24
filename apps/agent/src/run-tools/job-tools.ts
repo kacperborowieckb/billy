@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import { handOverToJobTool } from "../background-job/hand-over-tool.ts";
+import { refusalOfFinished } from "../background-job/job-message-items.ts";
 import {
   finishJobTool,
   finishJobToolName,
@@ -15,6 +16,10 @@ import {
   saveJobFileTool,
   saveJobFileToolName,
 } from "../background-job/save-job-file-tool.ts";
+import { sendPicturesToolName } from "../background-job/send-pictures-tool-name.ts";
+import { sendPicturesTool } from "../background-job/send-pictures-tool.ts";
+import { showCurrentScreenToolName } from "../background-job/show-current-screen-tool-name.ts";
+import { showCurrentScreenTool } from "../background-job/show-current-screen-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { startBackgroundJobTool } from "../background-job/start-background-job-tool.ts";
 import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
@@ -98,6 +103,16 @@ export const jobControlTools: readonly ToolDeclaration[] = [
       }),
   },
   {
+    name: showCurrentScreenToolName,
+    facts: {
+      reads: ["Background Jobs"],
+      changes: [],
+      needsOwner: "wrote a message",
+    },
+    make: ({ services, eventId }) =>
+      showCurrentScreenTool({ ...services, eventId }),
+  },
+  {
     name: messageBackgroundJobToolName,
     facts: {
       reads: ["Background Jobs"],
@@ -163,13 +178,34 @@ export const longWorkTools: readonly ToolDeclaration[] = [
           ownerTimeZone: ownerTimeZoneOf(run.services),
           reachedCostLimit: reachedCostLimitOf(run),
         },
-        scope
+        { ...scope, sendsPictures: run.facts.sendsPictures === true }
       );
     },
   },
 ];
 
 export const stepTools: readonly ToolDeclaration[] = [
+  {
+    name: sendPicturesToolName,
+    facts: {
+      reads: [],
+      changes: [],
+      steps: "Background Job",
+      needsPictures: true,
+    },
+    make: (run) => {
+      const { services, eventId } = run;
+      const { jobId, onMessageWaits } = jobWorkOf(run).scope;
+      return sendPicturesTool({
+        backgroundJobs: services.backgroundJobs,
+        progress: services.progress,
+        redactor: services.redactor,
+        eventId,
+        jobId,
+        onMessageWaits,
+      });
+    },
+  },
   {
     name: startPartToolName,
     facts: { reads: ["web pages"], changes: [], steps: "Background Job" },
@@ -204,6 +240,16 @@ export const stepTools: readonly ToolDeclaration[] = [
   {
     name: finishJobToolName,
     facts: { reads: [], changes: [], steps: "Background Job" },
-    make: () => finishJobTool,
+    make: (run) => {
+      const { jobId } = jobWorkOf(run).scope;
+      return finishJobTool((finished) =>
+        run.services.backgroundJobs.pictures.ofJob(jobId).pipe(
+          Effect.map((taken) =>
+            Option.fromUndefinedOr(refusalOfFinished(finished, taken))
+          ),
+          Effect.orDie
+        )
+      );
+    },
   },
 ];

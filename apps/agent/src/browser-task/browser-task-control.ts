@@ -2,6 +2,7 @@ import { Clock, Data, Effect, Fiber, Schedule } from "effect";
 import type { Scope } from "effect";
 
 import type { RecordMachineTime } from "../browser/browser-engine.ts";
+import type { OpenBrowser } from "./browser-task-queue.ts";
 import type { BrowserTaskFailureReason } from "./browser-task-result.ts";
 
 export interface BrowserTaskControl {
@@ -10,6 +11,9 @@ export interface BrowserTaskControl {
   readonly reachedCostLimit: Effect.Effect<boolean>;
   readonly isJobRunning: Effect.Effect<boolean>;
   readonly recordMachineTime: RecordMachineTime;
+  readonly whileOpen: (
+    browser: OpenBrowser
+  ) => Effect.Effect<void, never, Scope.Scope>;
 }
 
 export class BrowserTaskNotStarted extends Data.TaggedError(

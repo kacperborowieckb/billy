@@ -20,6 +20,12 @@ import {
   displayTranscriptItems,
   displayTranscriptRevision,
 } from "./display-transcript-schema.ts";
+import type {
+  BillyTextPlace,
+  ShownOwnerProofLink,
+  ShownPicture,
+  ShownText,
+} from "./shown-items.ts";
 import { documentIn } from "./transcript-documents.ts";
 import {
   approvalsText,
@@ -40,23 +46,6 @@ interface NewItem {
   readonly filename?: string;
   readonly undoButtons?: string;
   readonly fileId?: string | undefined;
-}
-
-export interface ShownOwnerProofLink {
-  readonly label: string;
-  readonly edgePath: OwnerProofEdgePath;
-  readonly channelMessageId?: string;
-}
-
-export interface BillyTextPlace {
-  readonly channelMessageId?: string;
-  readonly repliedToChannelMessageId?: string | undefined;
-  readonly undoButtons?: readonly ShownUndoButton[] | undefined;
-}
-
-export interface ShownText {
-  readonly text: string;
-  readonly undoButtons?: readonly ShownUndoButton[] | undefined;
 }
 
 interface ItemEdit {
@@ -203,11 +192,7 @@ const makeDisplayTranscript = Effect.gen(
 
     const appendBillyPicture = (
       channel: ChannelName,
-      picture: {
-        readonly fileId: string;
-        readonly name: string;
-        readonly caption: string;
-      },
+      picture: ShownPicture,
       channelMessageId?: string
     ) =>
       append({
@@ -218,6 +203,17 @@ const makeDisplayTranscript = Effect.gen(
         fileId: picture.fileId,
         ...(channelMessageId === undefined ? {} : { channelMessageId }),
       });
+
+    const appendBillyAlbum = (
+      channel: ChannelName,
+      album: readonly ShownPicture[],
+      channelMessageIds: readonly string[] = []
+    ) =>
+      database.transaction(() =>
+        Effect.forEach(album, (picture, index) =>
+          appendBillyPicture(channel, picture, channelMessageIds[index])
+        )
+      );
 
     const appendBillyReaction = (
       channel: ChannelName,
@@ -405,6 +401,7 @@ const makeDisplayTranscript = Effect.gen(
       appendOwnerProofLink,
       appendBillyDocument,
       appendBillyPicture,
+      appendBillyAlbum,
       appendBillyApprovals,
       editBillyApprovals,
       editBillyText,

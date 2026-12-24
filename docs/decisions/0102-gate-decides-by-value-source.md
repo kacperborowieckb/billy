@@ -10,7 +10,7 @@ Partly superseded: [0113](0113-standing-permission-over-typed-effects.md): a Gra
 
 Partly superseded: [0127](0127-private-additions-need-no-tap.md) supersedes in part decision 3: a private addition that the Owner asked for is `Lasting` and runs with no tap.
 
-Partly superseded: [0139](0139-an-undo-in-the-owners-own-words-needs-no-tap.md): an undo in words runs with no tap when the Turn has words that the Owner wrote and no outside text of its own.
+Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): an undo in words runs with no tap when the Turn has words that the Owner wrote and no outside text of its own.
 
 Date: 2026-12-08
 

@@ -3,7 +3,10 @@ import { stopBackgroundJobToolName } from "../src/background-job/stop-background
 import { maxPdfPages } from "../src/file/file-limits.ts";
 import { findFilesToolName } from "../src/file/file-tool-names.ts";
 import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
-import { fakeBrowseJobMessage } from "./fake-browser-task.ts";
+import {
+  fakeBrowseJobMessage,
+  fakeShowJobMessage,
+} from "./fake-browser-task.ts";
 import type { ChatCompletionBodySchema } from "./fake-completion.ts";
 import {
   lastOwnerText,
@@ -40,6 +43,7 @@ const fakeJobModes = [
   "list",
   "note",
   "browse",
+  "show",
   "wait",
   "part",
 ] as const;
@@ -226,6 +230,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   const results = toolResultsOf(messages);
   if (mode === "browse") {
     return fakeBrowseJobMessage(fileWords, results[0]);
+  }
+  if (mode === "show") {
+    return fakeShowJobMessage(fileWords, results[0]);
   }
   if (mode === "note") {
     return noteJobTurnMessage(fileWords, results);

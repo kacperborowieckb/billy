@@ -12,7 +12,7 @@ import {
   sendDocument,
   showLineSelection,
 } from "./telegram-approval-answer.ts";
-import { sendPicture } from "./telegram-picture.ts";
+import { sendAlbum, sendPicture } from "./telegram-picture.ts";
 import {
   failed,
   send,
@@ -129,6 +129,7 @@ export const telegramChannelOf = (
   answerPress: answerPress(config),
   sendDocument: sendDocument(config),
   sendPicture: sendPicture(config),
+  sendAlbum: sendAlbum(config),
   react: react(config),
   allowedReaction: allowedReactionFor,
   reactionChoices,

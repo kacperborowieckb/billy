@@ -40,7 +40,7 @@ export const itemLine = (item: TranscriptItem) => {
       return `${head}: button "${item.label}" to ${item.edgePath}`;
     }
     case "BillyDocument": {
-      return `${head}: file ${item.filename}`;
+      return `${head}: file ${item.filename}${item.caption === undefined ? "" : `, "${item.caption}"`}`;
     }
     case "BillyApprovals": {
       return `${head}: ${approvalsText(item.approvals)}`;

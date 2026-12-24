@@ -1,4 +1,5 @@
 import type { BrowserLook } from "../browser/browser-look.ts";
+import type { BrowserStep } from "../browser/browser-step.ts";
 
 export type PageProblem = "block_page" | "challenge" | "page_error";
 
@@ -48,3 +49,12 @@ const humanProofNames =
 
 export const asksForHumanProof = (elementName: string) =>
   humanProofNames.test(elementName);
+
+export const clicksHumanProof = (
+  step: BrowserStep,
+  look: BrowserLook | undefined
+) =>
+  step._tag === "Click" &&
+  look?.elements.some(
+    ({ number, name }) => number === step.element && asksForHumanProof(name)
+  ) === true;

@@ -25,6 +25,7 @@ const silentChannelOf = (channel: Channel["Service"]): Channel["Service"] => ({
   showLineSelection: sendsNothing,
   sendDocument: sendsNothing,
   sendPicture: sendsNothing,
+  sendAlbum: sendsNothing,
   sendOwnerProofLink: sendsNothing,
   react: sendsNothing,
   answerPress: () => Effect.void,

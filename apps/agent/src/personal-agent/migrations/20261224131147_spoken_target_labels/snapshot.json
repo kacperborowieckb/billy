@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2a1a5b22-6ed7-4648-8944-89b60b091c77",
-  "prevIds": ["65e1abe5-2387-4c03-9280-0060a38e640c"],
+  "id": "421284a6-c8eb-44a5-8362-ad108a4209b8",
+  "prevIds": ["79c7ada1-7682-4ad6-a15a-14597c34bc79"],
   "ddl": [
     {
       "name": "inbox_events",
@@ -254,6 +254,10 @@
     },
     {
       "name": "background_job_parts",
+      "entityType": "tables"
+    },
+    {
+      "name": "background_job_pictures",
       "entityType": "tables"
     },
     {
@@ -4449,6 +4453,26 @@
       "entityType": "columns"
     },
     {
+      "table": "background_job_messages",
+      "name": "items",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_messages",
+      "name": "items_sent",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "background_job_parts",
       "name": "job_id",
       "type": "text",
@@ -4535,6 +4559,76 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "job_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "picture_number",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "taken_in_event_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "file_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "url",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "caption",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_pictures",
+      "name": "is_sent",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
       "generated": null,
       "entityType": "columns"
     },
@@ -8249,6 +8343,13 @@
       "entityType": "pks"
     },
     {
+      "table": "background_job_pictures",
+      "name": "background_job_pictures_pk",
+      "columns": ["job_id", "picture_number"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "background_job_steering",
       "name": "background_job_steering_pk",
       "columns": ["job_id", "event_id"],
@@ -9192,7 +9293,7 @@
     {
       "table": "background_job_messages",
       "name": "background_job_messages_kind_check",
-      "value": "\"kind\" IN ('result', 'failure', 'cards', 'keep_going', 'receipt')",
+      "value": "\"kind\" IN ('result', 'failure', 'cards', 'keep_going', 'receipt', 'pictures')",
       "entityType": "checks"
     },
     {

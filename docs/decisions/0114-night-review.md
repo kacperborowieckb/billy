@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0139](0139-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of memory changes is now `list_changes`, one list of the changes of the chat, of jobs, and of the night.
+Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of memory changes is now `list_changes`, one list of the changes of the chat, of jobs, and of the night.
 
 Date: 2026-12-13
 

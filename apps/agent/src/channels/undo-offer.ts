@@ -69,6 +69,22 @@ export const jobStopOfferOf = (
   ...(buttonTarget === undefined ? {} : { buttonTarget }),
 });
 
+const showJobOfferPrefix = "b";
+
+export const jobIdOfShowOfferId = (offerId: string): Option.Option<string> =>
+  offerId.startsWith(showJobOfferPrefix)
+    ? Option.some(offerId.slice(showJobOfferPrefix.length))
+    : Option.none();
+
+export const showJobOfferOf = (
+  jobId: string,
+  buttonTarget?: string
+): UndoOffer => ({
+  receiptItemId: `${showJobOfferPrefix}${jobId}`,
+  lines: [],
+  ...(buttonTarget === undefined ? {} : { buttonTarget }),
+});
+
 const keepGoingOfferPrefix = "k";
 
 export const keepGoingOfferIdOf = (jobId: string) =>
@@ -267,6 +283,9 @@ const showsWatchDetails = ({ receiptItemId }: UndoOffer) =>
 const showsHelp = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(helpIdOfShowOfferId(receiptItemId));
 
+const showsJob = ({ receiptItemId }: UndoOffer) =>
+  Option.isSome(jobIdOfShowOfferId(receiptItemId));
+
 const addsHelpEvent = ({ receiptItemId }: UndoOffer) =>
   Option.isSome(helpIdOfAddEventOfferId(receiptItemId));
 
@@ -363,7 +382,7 @@ const verbOf = (offer: UndoOffer) => {
   if (saysGoalReached(offer)) {
     return "Done";
   }
-  if (showsHelp(offer)) {
+  if (showsHelp(offer) || showsJob(offer)) {
     return "Show me";
   }
   if (startsSuggestedWatch(offer)) {

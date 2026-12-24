@@ -16,13 +16,19 @@ import type { OwnerMessageToolServices } from "../personal-agent/owner-message-t
 import { instantOfLocalDueTime } from "../time/local-due-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
-import type { BackgroundJob, JobMessage } from "./background-jobs.ts";
+import type { BackgroundJob } from "./background-jobs.ts";
 import {
   callsOfJob,
   callsOfJobStep,
   expiredCallsText,
 } from "./job-call-outcomes.ts";
 import { withdrawPartCardsOf } from "./job-cards-withdraw.ts";
+import {
+  isTextItem,
+  itemsOfFinishedJob,
+  writtenTextOf,
+} from "./job-message-items.ts";
+import type { JobMessage } from "./job-message-queue.ts";
 import { waitsAfterStep } from "./job-owner-wait.ts";
 import type { JobTurnEnd } from "./job-turn-target.ts";
 import {
@@ -31,6 +37,7 @@ import {
   KeepWorkingInputOf,
   keepWorkingToolName,
 } from "./job-turn-tools.ts";
+import type { FinishedJob } from "./job-turn-tools.ts";
 import type { NewWait } from "./job-waits.ts";
 import {
   noTimeZoneRefusal,
@@ -58,7 +65,7 @@ export const noEndingToolReason = `The step ended with no call of ${keepWorkingT
 
 export type JobTurnEnding =
   | { readonly _tag: "Continue"; readonly notepad: string }
-  | { readonly _tag: "Finish"; readonly result: string }
+  | { readonly _tag: "Finish"; readonly finished: FinishedJob }
   | {
       readonly _tag: "FinishGoal";
       readonly goal: GoalTurn;
@@ -78,9 +85,9 @@ const finishOf = (
   goal: GoalTurn | undefined
 ): Option.Option<JobTurnEnding> =>
   goal === undefined
-    ? Option.map(decodeJsonWith(FinishJobInput)(input), ({ result }) => ({
+    ? Option.map(decodeJsonWith(FinishJobInput)(input), (finished) => ({
         _tag: "Finish",
-        result,
+        finished,
       }))
     : Option.map(decodeGoalJobAnswer(input), (answer) => ({
         _tag: "FinishGoal",
@@ -201,12 +208,26 @@ const joinedDraftsOf = Effect.fnUntraced(function* joinedDraftsOf(
 const expiredCallsOf = ({ job, stepNumber }: JobTurnCommit) =>
   callsOfJob(job.jobId, stepNumber - 1).pipe(Effect.map(expiredCallsText));
 
-const resultTextOf = Effect.fnUntraced(function* resultTextOf(
+export const resultCardsText = "These changes wait for your tap:";
+
+const resultMessageOf = Effect.fnUntraced(function* resultMessageOf(
   turn: JobTurnCommit,
-  result: string
+  finished: FinishedJob,
+  hasCards: boolean
 ) {
+  const { pictures } = yield* BackgroundJobs;
+  const taken = yield* pictures.ofJob(turn.job.jobId);
   const expired = yield* expiredCallsOf(turn);
-  return expired === undefined ? result : `${result}\n\n${expired}`;
+  const items = itemsOfFinishedJob(finished, taken, expired);
+  return {
+    kind: "result",
+    text: writtenTextOf(finished, taken, expired),
+    items:
+      hasCards && !items.some(isTextItem)
+        ? [...items, { text: resultCardsText }]
+        : items,
+    ...(hasCards ? { approvalsEventId: turn.eventId } : {}),
+  } satisfies JobMessage;
 });
 
 const cardsMessageOf = Effect.fnUntraced(function* cardsMessageOf(
@@ -245,17 +266,13 @@ const recordEnding = Effect.fnUntraced(function* recordEnding(
   }
 ) {
   const jobs = yield* BackgroundJobs;
-  const { job, stepNumber, eventId } = turn;
+  const { job, stepNumber } = turn;
   if (ending._tag === "Finish") {
-    const text = yield* resultTextOf(turn, ending.result);
+    const message = yield* resultMessageOf(turn, ending.finished, hasCards);
     return yield* jobs.recordFinished(job.jobId, stepNumber, {
       ending: "job_finished",
-      text,
-      message: {
-        kind: "result",
-        text,
-        ...(hasCards ? { approvalsEventId: eventId } : {}),
-      },
+      text: message.text,
+      message,
     });
   }
   const cards = yield* cardsMessageOf(turn, hasCards);

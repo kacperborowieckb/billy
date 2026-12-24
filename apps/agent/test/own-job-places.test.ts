@@ -115,7 +115,9 @@ describe("The places of own jobs", slow, () => {
     const listed = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
     expect(listed).toContain("scheduled_task");
     expect(listed).toContain("waitsForOtherJobs");
-    expect(lastButtonsOf()).toEqual([]);
+    expect(lastButtonsOf().toSorted()).toEqual(
+      prompts.map((prompt) => `Show me: ${prompt}`).toSorted()
+    );
 
     const [firstJob] = await rowsOf<{ job_id: string }>(
       ownerId,

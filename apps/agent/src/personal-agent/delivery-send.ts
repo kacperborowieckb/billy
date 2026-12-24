@@ -4,6 +4,10 @@ import type { SqlError } from "effect/sql/SqlError";
 import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
+  listedOwnShowJobOffersOf,
+  showJobOffersOfStart,
+} from "../background-job/show-job-offers.ts";
+import {
   appChannelName,
   appConversationId,
 } from "../channels/app/mobile-channel.ts";
@@ -177,6 +181,8 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
         onSome: ({ offers: closeOffers }) => closeOffers,
       }),
       ...goals.offers,
+      ...(yield* showJobOffersOfStart(event.eventId)),
+      ...listedOwnShowJobOffersOf(completedSteps),
       ...(yield* ownWorkOffersOf(event, completedSteps)),
       ...Option.match(grantList, {
         onNone: () => [],

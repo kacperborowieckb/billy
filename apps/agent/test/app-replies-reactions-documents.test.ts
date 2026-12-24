@@ -1,6 +1,6 @@
 import type { TranscriptItem } from "@repo/contracts/transcript";
 import { runInDurableObject } from "cloudflare:test";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
@@ -290,7 +290,7 @@ describe("documents in the app", { timeout: 40_000 }, () => {
   it("shows a picture with its caption and gives its bytes only when the app asks for it", async () => {
     const ownerId = await ownerInWarsaw(588_008);
     const bytes = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9);
-    const [picture] = await runInDurableObject(
+    const picture = await runInDurableObject(
       await agentOf(ownerId),
       (instance) =>
         instance.runtime.runPromise(
@@ -303,7 +303,7 @@ describe("documents in the app", { timeout: 40_000 }, () => {
                 caption: "Source: https://flats.test/list",
                 bytes,
               })
-              .pipe(Effect.andThen(files.picturesOfJob("job-1")))
+              .pipe(Effect.map(Option.getOrUndefined))
           )
         )
     );

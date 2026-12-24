@@ -54,6 +54,7 @@ export const factsOfRunningJob = ({
 export const factsOfPart = (origin: JobOrigin): RunFacts => ({
   ...runFacts.part,
   startedBy: factsOfJob[origin].startedBy,
+  sendsPictures: factsOfJob[origin].sendsPictures,
 });
 
 export const factsOfApprovedCall = (origin: ApprovalOrigin): RunFacts =>

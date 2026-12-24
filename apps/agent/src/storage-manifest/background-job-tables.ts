@@ -34,7 +34,13 @@ export const backgroundJobTables: readonly StorageEntry[] = [
   }),
   tableEntry("personal-agent", "background_job_messages", {
     scope: perOwnerObject,
-    content: ownerContent("text", "receipt"),
+    content: ownerContent("text", "receipt", "items"),
+    forget: cancelThen("delete", "job_id"),
+    export: exportNone(workingState),
+  }),
+  tableEntry("personal-agent", "background_job_pictures", {
+    scope: perOwnerObject,
+    content: ownerContent("url", "caption"),
     forget: cancelThen("delete", "job_id"),
     export: exportNone(workingState),
   }),

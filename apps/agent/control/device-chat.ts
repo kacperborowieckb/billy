@@ -12,6 +12,7 @@ import { itemLine, pressNewestApproval } from "./device-approval.ts";
 import { grantLines, revokeGrantLines } from "./device-grants.ts";
 import { DeviceNotPaired } from "./device-not-paired.ts";
 import { instanceUrlOf, makePairingCode } from "./device-pairing.ts";
+import { pressLines, waitForPictures } from "./device-press.ts";
 import { progressLines } from "./device-progress.ts";
 import {
   isPage,
@@ -33,6 +34,7 @@ import {
   renderAddedOwner,
 } from "./operator.ts";
 import { ReplyMissing, replyPartsContain } from "./reply-missing.ts";
+import { workerMainOf } from "./worker-main.ts";
 
 const pairDevice = Effect.fnUntraced(function* pairDevice(
   instanceUrl: InstanceUrl,
@@ -128,11 +130,20 @@ interface ChatTarget {
   readonly closingLines: () => readonly string[];
 }
 
-const localTarget = Effect.fnUntraced(function* localTarget(mcp: boolean) {
+const localTarget = Effect.fnUntraced(function* localTarget(
+  mcp: boolean,
+  messages: readonly string[]
+) {
   const fakes = yield* startLocalFakes({});
   const fakeMcp = mcp ? yield* startFakeMcpServer() : undefined;
   const secrets = temporarySecrets();
   const url = yield* startLocalWorker({
+    ...workerMainOf({
+      messages,
+      afterPress: [],
+      expireApprovals: undefined,
+      reminderCheck: undefined,
+    }),
     vars: {
       TELEGRAM_API_URL: fakes.telegramApiUrl,
       AI_GATEWAY_URL: fakes.aiGatewayUrl,
@@ -265,6 +276,8 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   always,
   grants,
   afterRevoke,
+  press,
+  waitPictures,
   target,
 }: {
   readonly messages: readonly string[];
@@ -277,13 +290,15 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
   readonly always: boolean;
   readonly grants: boolean;
   readonly afterRevoke: readonly string[];
+  readonly press: string | undefined;
+  readonly waitPictures: number;
   readonly target: Option.Option<{
     readonly workerUrl: string;
     readonly ownerId: string;
   }>;
 }) {
   const chatTarget = yield* Option.match(target, {
-    onNone: () => localTarget(mcp),
+    onNone: () => localTarget(mcp, messages),
     onSome: ({ workerUrl, ownerId }) => instanceTarget(workerUrl, ownerId),
   });
   const { device, socket } = yield* pairedSocket(chatTarget);
@@ -326,6 +341,12 @@ export const chatThroughDevice = Effect.fnUntraced(function* chatThroughDevice({
       lines.push(...exchanged.lines);
       ({ replyText } = exchanged);
     }
+  }
+  if (press !== undefined) {
+    lines.push(...(yield* pressLines(socket, press)));
+  }
+  if (waitPictures > 0) {
+    yield* waitForPictures(socket, waitPictures);
   }
   lines.push(...(yield* transcriptLines(socket)), ...chatTarget.closingLines());
   if (contains !== undefined) {

@@ -10,7 +10,7 @@ import { addOwner } from "./telegram-requests.ts";
 
 const migrationsBefore = Object.fromEntries(
   Object.entries(personalAgentMigrations.migrations).filter(
-    ([name]) => name < "20261224110808"
+    ([name]) => name < "20261224130637"
   )
 );
 
