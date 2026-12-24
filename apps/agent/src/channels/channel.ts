@@ -139,6 +139,13 @@ export type OutgoingAlbum = readonly [
   ...OutgoingPicture[],
 ];
 
+export interface OutgoingPageCard {
+  readonly conversationId: string;
+  readonly pageId: string;
+  readonly name: string;
+  readonly picture?: Pick<OutgoingPicture, "bytes" | "fileId" | "mediaType">;
+}
+
 export interface OutgoingOwnerProofLink {
   readonly conversationId: string;
   readonly text: string;
@@ -191,6 +198,7 @@ export class Channel extends Context.Service<
     ) => Effect.Effect<Delivery>;
     readonly sendPicture: (picture: OutgoingPicture) => Effect.Effect<Delivery>;
     readonly sendAlbum: (album: OutgoingAlbum) => Effect.Effect<Delivery>;
+    readonly sendPageCard: (card: OutgoingPageCard) => Effect.Effect<Delivery>;
     readonly sendOwnerProofLink: (
       link: OutgoingOwnerProofLink
     ) => Effect.Effect<Delivery>;

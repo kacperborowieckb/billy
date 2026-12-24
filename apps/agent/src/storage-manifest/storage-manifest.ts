@@ -1,3 +1,4 @@
+import { billyPageTables } from "./billy-page-tables.ts";
 import { directoryTables } from "./directory-tables.ts";
 import { goalPlanTables } from "./goal-plan-tables.ts";
 import { keyPrefixEntries } from "./key-prefix-entries.ts";
@@ -18,6 +19,7 @@ export const storageManifest: readonly StorageEntry[] = [
   ...personalAgentTables,
   ...triggerTables,
   ...storedScriptTables,
+  ...billyPageTables,
   ...nightReviewTables,
   ...goalPlanTables,
   ...reminderCheckTables,

@@ -10,6 +10,7 @@ import { InstanceDeleteRetry } from "../background-job/instance-delete-retry.ts"
 import { JobWorkflows } from "../background-job/job-workflows.ts";
 import type { JobWorkflowBinding } from "../background-job/job-workflows.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BillyPages } from "../billy-page/billy-pages.ts";
 import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
@@ -163,6 +164,7 @@ export const personalAgentLayer = (
     forgetSteppedLayer,
     forgetExecutor,
     files,
+    BillyPages.layer(ownerId).pipe(Layer.provide(files)),
     inbox,
     Triggers.layer(ownerId).pipe(Layer.provide(inbox)),
     StoredScripts.layer(ownerId),

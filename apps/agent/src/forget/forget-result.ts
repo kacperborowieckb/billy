@@ -1,5 +1,7 @@
 import { Effect, Schema } from "effect";
 
+import type { ForgetScope } from "./forget-plan.ts";
+
 export const ForgottenResultSchema = Schema.Struct({
   status: Schema.Literal("forgotten"),
   forgetId: Schema.optionalKey(Schema.String),
@@ -12,6 +14,10 @@ export const ForgottenResultSchema = Schema.Struct({
   routines: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   watches: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   goalPlans: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  pages: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  changedPages: Schema.Int.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(0))
+  ),
   cancelledSchedules: Schema.Int,
   cancelledApprovals: Schema.Int,
   cancelledEvents: Schema.Int,
@@ -20,6 +26,31 @@ export const ForgottenResultSchema = Schema.Struct({
 });
 
 export type ForgottenResult = typeof ForgottenResultSchema.Type;
+
+export const forgottenResultOf = (
+  scope: ForgetScope,
+  {
+    forgetId,
+    openSteps,
+  }: { readonly forgetId: string; readonly openSteps: readonly string[] }
+): ForgottenResult => ({
+  status: "forgotten",
+  forgetId,
+  files: scope.fileIds.length,
+  trackerEntries: scope.trackerEntryIds.length,
+  notes: scope.noteIds.length,
+  profileEntries: scope.profileEntryIds.length,
+  routines: scope.routineIds.length,
+  watches: scope.triggerIds.length,
+  goalPlans: scope.goalPlanIds.length,
+  pages: scope.pageIds.length,
+  changedPages: scope.changedPageIds.length,
+  cancelledSchedules: scope.cancelledScheduleIds.length,
+  cancelledApprovals: scope.pendingApprovalIds.length,
+  cancelledEvents: scope.pendingEventIds.length,
+  turns: scope.turnEventIds.length,
+  openSteps: [...openSteps],
+});
 
 export const ForgetResultSchema = Schema.Union([
   ForgottenResultSchema,

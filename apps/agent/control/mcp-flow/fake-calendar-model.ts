@@ -7,6 +7,10 @@ import { triggerToolName } from "../../src/trigger/trigger-values.ts";
 import { nextLocalMinute } from "../fake-schedule.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 import { fakeCalendarTeamId } from "./fake-calendar.ts";
+import {
+  fakeWeekPageMessage,
+  fakeWeekPageRequest,
+} from "./fake-week-page-model.ts";
 
 export const fakeCalendarReadPrefix = "calendar read ";
 
@@ -124,6 +128,7 @@ const commandOf = (ownerText: string) =>
 
 export const isFakeCalendarMessage = (ownerText: string) =>
   ownerText === fakeCalendarBatchMessage ||
+  ownerText === fakeWeekPageRequest ||
   ownerText.startsWith(fakeCalendarAllowPrefix) ||
   ownerText.startsWith(fakeCalendarStoredScriptPrefix) ||
   ownerText.startsWith(fakeCalendarWatchPrefix) ||
@@ -252,6 +257,9 @@ export const fakeCalendarMessage = (
 ) => {
   if (ownerText === fakeCalendarBatchMessage && toolResult === undefined) {
     return batchMessage;
+  }
+  if (ownerText === fakeWeekPageRequest) {
+    return fakeWeekPageMessage(toolResult);
   }
   if (ownerText.startsWith(fakeCalendarStoredScriptPrefix)) {
     return toolResult === undefined

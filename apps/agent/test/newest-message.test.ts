@@ -30,6 +30,7 @@ const channelAnswering = (delivery: Delivery) =>
       sendDocument: unused,
       sendPicture: unused,
       sendAlbum: unused,
+      sendPageCard: unused,
       sendOwnerProofLink: unused,
       showsOwnerProofLinks: true,
       answerPress: unused,

@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
 import { forgetJobs } from "../background-job/forget-jobs.ts";
+import { settleBillyPagesAfterForget } from "../billy-page/billy-page-forget.ts";
 import { raiseRevisionWhenItemsDeleted } from "../display-transcript/display-transcript.ts";
 import {
   transcriptChanged,
@@ -33,6 +34,7 @@ import { keepOnlyPickedRows } from "./forget-picked-rows.ts";
 import { decodeForgetPlan, pickedOf, recordIdsOf } from "./forget-plan.ts";
 import type { ForgetPlan, ForgetScope } from "./forget-plan.ts";
 import { ForgetPlans } from "./forget-plans.ts";
+import { forgottenResultOf } from "./forget-result.ts";
 import type { ForgetResult } from "./forget-result.ts";
 import { forgetScopeOf, ForgetScopeRefused } from "./forget-scope.ts";
 import { ForgetSteps } from "./forget-steps.ts";
@@ -249,7 +251,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       profileEntryIds: scope.profileEntryIds,
       routineIds: scope.routineIds,
       scheduleIds: scope.scheduleIds,
-      fileIds: scope.fileIds,
+      fileIds: [...scope.fileIds, ...scope.pageFileIds],
       triggerIds: scope.triggerIds,
       goalPlanIds: scope.goalPlanIds,
       openSteps,
@@ -295,6 +297,7 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* raiseRevisionWhenItemsDeleted(database, request.forgetId, treated);
       const checkTraces = yield* settleWatchesAfterForget(scope);
       yield* settleStoredScriptsAfterForget();
+      yield* settleBillyPagesAfterForget();
       yield* unlinkRoutinesFromGoalPlans(scope.routineIds);
       yield* settlePlannedJobsAfterForget();
       yield* settleNightReviewAfterForget();
@@ -385,22 +388,10 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
             { ...plan, scope: rescanned },
             row.pendingApprovalId
           );
-          return {
-            status: "forgotten",
+          return forgottenResultOf(plan.scope, {
             forgetId: request.forgetId,
-            files: plan.scope.fileIds.length,
-            trackerEntries: plan.scope.trackerEntryIds.length,
-            notes: plan.scope.noteIds.length,
-            profileEntries: plan.scope.profileEntryIds.length,
-            routines: plan.scope.routineIds.length,
-            watches: plan.scope.triggerIds.length,
-            goalPlans: plan.scope.goalPlanIds.length,
-            cancelledSchedules: plan.scope.cancelledScheduleIds.length,
-            cancelledApprovals: plan.scope.pendingApprovalIds.length,
-            cancelledEvents: plan.scope.pendingEventIds.length,
-            turns: plan.scope.turnEventIds.length,
-            openSteps: [...openSteps],
-          } satisfies ForgetResult;
+            openSteps,
+          }) satisfies ForgetResult;
         }).pipe(Effect.provideService(AgentStorage, storage))
       )
       .pipe(

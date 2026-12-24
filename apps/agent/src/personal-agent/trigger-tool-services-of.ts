@@ -6,12 +6,13 @@ import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
 
 export const triggerToolServicesOf = (services: OwnerMessageToolServices) => {
-  const { routines, notes, files, journal, preferences, behavior } = services;
+  const { routines, notes, files, journal, schedules, preferences, behavior } =
+    services;
   return {
     triggers: services.triggers,
     storedScripts: services.storedScripts,
     condition: {
-      stores: { routines, notes, files, journal },
+      stores: { routines, notes, files, journal, schedules },
       runner: services.scriptRuns.runner,
       limits: behavior,
       timeZone: ownerTimeZone(behavior).pipe(

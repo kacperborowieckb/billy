@@ -1,16 +1,9 @@
 import { Effect, Option, Schema } from "effect";
 
 import type { OwnerSummaryAccess } from "../approval/approval-summary.ts";
+import { freezeMcpRead } from "../mcp/freeze-mcp-read.ts";
 import { chosenMcpCallOf } from "../mcp/mcp-call-connection.ts";
-import { mcpCatalogToolOf, mcpEntryOf } from "../mcp/mcp-catalog.ts";
-import { argumentsWithOwnerConfirmation } from "../mcp/mcp-owner-confirmation.ts";
-import {
-  callRefusalOf,
-  expectedMcpFingerprintOf,
-  isBoundedMcpCall,
-  mcpCallKind,
-  mcpCopyOf,
-} from "../mcp/mcp-tool-services.ts";
+import { isBoundedMcpCall } from "../mcp/mcp-tool-services.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { PageUrl } from "../page-read/page-url.ts";
@@ -47,40 +40,22 @@ export const frozenReadOf = Effect.fnUntraced(function* frozenReadOf(
   const chosen = yield* Effect.fromResult(chosenMcpCallOf(mcp, input)).pipe(
     Effect.mapError((message) => new ToolFailed({ message }))
   );
-  const refusal = callRefusalOf(mcp, chosen);
-  if (refusal !== undefined) {
-    if (mcp.states.get(chosen.connection) === "needs_sign_in") {
-      yield* mcp.requestConnect(eventId, chosen.connection).pipe(Effect.orDie);
-    }
-    return yield* failed(refusal);
+  const { entry, read } = yield* freezeMcpRead(mcp, {
+    call: chosen,
+    eventId,
+    notAReadMessage,
+  });
+  if (entry.pollSeconds === undefined) {
+    return yield* failed(notAWatchedServiceMessage(entry.displayName));
   }
-  if (mcpCallKind(mcp, chosen) !== "read") {
-    return yield* failed(notAReadMessage);
-  }
-  const entry = mcpEntryOf(mcp.catalog, chosen.connection);
-  const expectedFingerprint = expectedMcpFingerprintOf(mcp, chosen);
-  if (entry?.pollSeconds === undefined || expectedFingerprint === undefined) {
-    return yield* failed(
-      notAWatchedServiceMessage(entry?.displayName ?? chosen.connection)
-    );
-  }
-  const sentArguments = argumentsWithOwnerConfirmation({
-    confirmationArgument: mcpCatalogToolOf(entry, chosen.tool)
-      ?.confirmationArgument,
-    inputSchema: mcpCopyOf(mcp.copies, chosen.connection, chosen.tool)
-      ?.inputSchema,
-    args: chosen.arguments ?? {},
-    approvedByOwner: false,
-  }) as ServiceRead["arguments"];
-  if (JSON.stringify(sentArguments).length > maxTriggerReadArgumentCharacters) {
+  if (
+    JSON.stringify(read.arguments).length > maxTriggerReadArgumentCharacters
+  ) {
     return yield* failed(readTooLongMessage);
   }
   const signInId = mcp.signIns.get(chosen.connection);
   return {
-    connection: chosen.connection,
-    tool: chosen.tool,
-    arguments: sentArguments,
-    expectedFingerprint,
+    ...read,
     ...(signInId === undefined ? {} : { signInId }),
   } satisfies ServiceRead;
 });

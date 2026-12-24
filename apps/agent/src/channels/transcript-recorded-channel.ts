@@ -14,9 +14,11 @@ import type {
   OutgoingMessage,
   OutgoingOwnerProofLink,
   OutgoingDocument,
+  OutgoingPageCard,
   OutgoingPicture,
   ReactionDelivery,
 } from "./channel.ts";
+import { shownPageCardOf } from "./page-card.ts";
 import { undoButtonsOf } from "./undo-offer.ts";
 
 type TextDelivery =
@@ -126,6 +128,23 @@ export const recordedInTranscript =
             ])
           )
         : Effect.void;
+    const recordPageCard = (card: OutgoingPageCard) => (delivery: Delivery) => {
+      if (delivery._tag !== "Confirmed") {
+        return Effect.void;
+      }
+      const { text, picture } = shownPageCardOf(card);
+      const { channelMessageId } = delivery;
+      return storedThenSynced(
+        sinks,
+        picture === undefined
+          ? transcript.appendBillyText(adapter.name, text, { channelMessageId })
+          : transcript.appendBillyPicture(
+              adapter.name,
+              picture,
+              channelMessageId
+            )
+      );
+    };
     const recordOwnerProofLink =
       (link: OutgoingOwnerProofLink) => (delivery: Delivery) =>
         delivery._tag === "Confirmed"
@@ -188,6 +207,8 @@ export const recordedInTranscript =
         adapter.sendPicture(picture).pipe(Effect.tap(recordPicture(picture))),
       sendAlbum: (album) =>
         adapter.sendAlbum(album).pipe(Effect.tap(recordAlbum(album))),
+      sendPageCard: (card) =>
+        adapter.sendPageCard(card).pipe(Effect.tap(recordPageCard(card))),
       sendOwnerProofLink: (link) =>
         adapter
           .sendOwnerProofLink(link)

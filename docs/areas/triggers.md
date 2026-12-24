@@ -127,7 +127,7 @@ This doc holds only the rules that are true in code. They come from a watch over
 - For a Note or a Tracker entry, a model that sees a match that the Script does not see can make no offer at all.
 - A record watch that matched text of a forgotten record with no id keeps that Fire key until its next good check.
 - A watch that fired more than 200 times can be forgotten only alone, one watch in a plan.
-- A frozen read cannot move its time window, unless the service has a relative search term, such as `newer_than:` of Gmail.
+- A frozen read of a Trigger cannot move its time window, unless the service has a relative search term, such as `newer_than:` of Gmail. Only a page has relative dates in its frozen read ([Billy Pages](billy-pages.md#a-read-of-a-connected-service)).
 - A read gives one result. A service that pages its result shows only the first page, so an item that moves off the page and back fires again.
 - A Gmail search shows at most 20 threads, or 50 when the call asks for them, and at most 5 mails of each thread. A watched mail outside them is not seen. Google does not document which 5 mails it shows. [#1066](https://github.com/kacperborowieckb/billy/issues/1066) checks it on a real mailbox.
 - A mail that goes to the Trash and comes back fires again.

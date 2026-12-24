@@ -13,6 +13,8 @@ export interface RequestOptions {
   readonly afterPress?: readonly string[];
   readonly pairPhone?: boolean;
   readonly pairPhonePage?: string | undefined;
+  readonly openPage?: boolean;
+  readonly openPageOut?: string | undefined;
   readonly expireApprovals?: boolean;
   readonly reminderCheck?: ReminderCheckMode | undefined;
   readonly remoteBrowser?: boolean;

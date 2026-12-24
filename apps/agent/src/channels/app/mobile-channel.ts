@@ -21,6 +21,7 @@ import type {
   ShownApproval,
   UndoMessageEdit,
 } from "../channel.ts";
+import { shownPageCardOf } from "../page-card.ts";
 import { allowedReactionFor, reactionChoices } from "../reactions.ts";
 import { TypingNotShown } from "../typing-not-shown.ts";
 import { textWithUndoneLines, undoButtonsOf } from "../undo-offer.ts";
@@ -208,6 +209,16 @@ export const mobileChannelOf = (sinks: TranscriptSinks): Channel["Service"] => {
         ({ itemId }) => itemId
       ),
     sendAlbum: (album) => storedAlbum(sinks, album),
+    sendPageCard: (card) => {
+      const { text, picture } = shownPageCardOf(card);
+      return storedThenSynced(
+        sinks,
+        picture === undefined
+          ? transcript.appendBillyText(appChannelName, text)
+          : transcript.appendBillyPicture(appChannelName, picture),
+        ({ itemId }) => itemId
+      );
+    },
     sendOwnerProofLink: (link) =>
       storedThenSynced(
         sinks,

@@ -32,6 +32,8 @@ export const forgetReplyText = ({
   trackerEntries,
   watches,
   goalPlans,
+  pages,
+  changedPages,
   openSteps,
 }: ForgottenResult) =>
   [
@@ -57,6 +59,16 @@ export const forgetReplyText = ({
       ? []
       : [
           `I deleted ${countOf(goalPlans, "goal plan", "goal plans")}, with my notes, research, and links.`,
+        ]),
+    ...(pages === 0
+      ? []
+      : [
+          `I deleted ${countOf(pages, "page", "pages")}, with the saved values and the picture. A card of ${pages === 1 ? "it" : "them"} in the chat opens nothing.`,
+        ]),
+    ...(changedPages === 0
+      ? []
+      : [
+          `I deleted what ${countOf(changedPages, "other page", "other pages")} saved from them.`,
         ]),
     ...(cancelledSchedules + cancelledApprovals + cancelledEvents === 0
       ? []

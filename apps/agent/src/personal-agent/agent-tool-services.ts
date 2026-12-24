@@ -10,6 +10,8 @@ import type { StopJobForOwner } from "../background-job/job-stop.ts";
 import { startJob } from "../background-job/start-job.ts";
 import type { JobRequest } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { BillyPages } from "../billy-page/billy-pages.ts";
+import { PagePictures } from "../billy-page/page-pictures.ts";
 import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
@@ -137,33 +139,35 @@ const mcpSnapshot = Effect.gen(function* mcpSnapshotEffect() {
   };
 });
 
-const scriptRunSnapshot = Effect.gen(function* scriptRunSnapshotEffect() {
-  const ledger = yield* UsageLedger;
-  const storage = yield* AgentStorage;
-  const costLimitServices = Context.empty().pipe(
-    Context.add(OwnerCostLimits, yield* OwnerCostLimits),
-    Context.add(UsageLedger, ledger),
-    Context.add(OwnerPreferences, yield* OwnerPreferences)
-  );
-  return {
-    runner: yield* ScriptRunner,
-    reachedCostLimitOf: (behavior: BehaviorConfig) =>
-      reachedCostLimit(behavior).pipe(
-        Effect.map(Option.fromNullishOr),
-        Effect.provideContext(costLimitServices),
-        Effect.orDie
-      ),
-    recordRunUsage: (eventId: string, costUsd: number) =>
-      ledger
-        .recordToolCost({ task: "script_run", eventId, costUsd })
-        .pipe(Effect.orDie),
-    recordRunReads: (recordIds: readonly string[], eventId: string) =>
-      recordScriptRunReads(recordIds, eventId).pipe(
-        Effect.provideService(AgentStorage, storage),
-        Effect.orDie
-      ),
-  };
-});
+export const scriptRunSnapshot = Effect.gen(
+  function* scriptRunSnapshotEffect() {
+    const ledger = yield* UsageLedger;
+    const storage = yield* AgentStorage;
+    const costLimitServices = Context.empty().pipe(
+      Context.add(OwnerCostLimits, yield* OwnerCostLimits),
+      Context.add(UsageLedger, ledger),
+      Context.add(OwnerPreferences, yield* OwnerPreferences)
+    );
+    return {
+      runner: yield* ScriptRunner,
+      reachedCostLimitOf: (behavior: BehaviorConfig) =>
+        reachedCostLimit(behavior).pipe(
+          Effect.map(Option.fromNullishOr),
+          Effect.provideContext(costLimitServices),
+          Effect.orDie
+        ),
+      recordRunUsage: (eventId: string, costUsd: number) =>
+        ledger
+          .recordToolCost({ task: "script_run", eventId, costUsd })
+          .pipe(Effect.orDie),
+      recordRunReads: (recordIds: readonly string[], eventId: string) =>
+        recordScriptRunReads(recordIds, eventId).pipe(
+          Effect.provideService(AgentStorage, storage),
+          Effect.orDie
+        ),
+    };
+  }
+);
 
 const jobStarter = Effect.gen(function* jobStarterEffect() {
   const startServices = Context.empty().pipe(
@@ -224,6 +228,8 @@ export const agentToolServices = Effect.gen(
       styleLearning: yield* styleLearning,
       webSearch: yield* WebSearch,
       pageReader: yield* PageReader,
+      billyPages: yield* BillyPages,
+      pagePictures: yield* PagePictures,
       withdrawProposal: (yield* PendingApprovals).withdraw,
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,

@@ -73,6 +73,7 @@ export const newestMessageChannel = Layer.effect(
         channel.sendAlbum,
         ([{ conversationId }]) => conversationId
       ),
+      sendPageCard: recordingNewest(channel.sendPageCard, conversationOf),
       sendOwnerProofLink: recordingNewest(
         channel.sendOwnerProofLink,
         conversationOf

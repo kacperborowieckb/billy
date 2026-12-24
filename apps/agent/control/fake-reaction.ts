@@ -2,31 +2,46 @@ import { Schema } from "effect";
 
 export const fakeReactionPrefix = "react:";
 
+const answerOnlyPrefix = "answer only:";
+
+const isAnswerOnly = (ownerText: string) =>
+  ownerText.startsWith(answerOnlyPrefix);
+
 export const isFakeReaction = (ownerText: string) =>
+  isAnswerOnly(ownerText) ||
   ownerText.trim().toLowerCase().startsWith(fakeReactionPrefix);
+
+const fakeReactCall = (ownerText: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: "call-react-1",
+      type: "function",
+      function: {
+        name: "react",
+        arguments: JSON.stringify({
+          emoji: ownerText.trim().slice(fakeReactionPrefix.length).trim(),
+        }),
+      },
+    },
+  ],
+});
 
 export const fakeReactionMessage = (
   ownerText: string,
   toolResult: string | undefined
-) =>
-  toolResult === undefined
-    ? {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          {
-            id: "call-react-1",
-            type: "function",
-            function: {
-              name: "react",
-              arguments: JSON.stringify({
-                emoji: ownerText.trim().slice(fakeReactionPrefix.length).trim(),
-              }),
-            },
-          },
-        ],
-      }
+) => {
+  if (isAnswerOnly(ownerText)) {
+    return {
+      role: "assistant",
+      content: ownerText.slice(answerOnlyPrefix.length).trim(),
+    };
+  }
+  return toolResult === undefined
+    ? fakeReactCall(ownerText)
     : { role: "assistant", content: "Okay." };
+};
 
 export interface FakeTelegramReaction {
   readonly chatId: number;

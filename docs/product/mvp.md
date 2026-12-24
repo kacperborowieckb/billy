@@ -80,7 +80,7 @@ The MVP limits scope, not quality (vision principle 11). Each part in scope is b
 
 - The Mobile Channel is not a condition of the MVP. Its work started on 2026-12-04, in parallel with the MVP ([#578](https://github.com/kacperborowieckb/billy/issues/578), [decision 0092](../decisions/0092-mobile-channel.md)), and it comes to the same functions as Telegram ([vision, Channels](vision.md#channels)).
 - Self-hosting for other people: the setup command ([#189](https://github.com/kacperborowieckb/billy/issues/189)) and a license.
-- Web chat and any web app for Owners. The marketing site and `apps/platform` (accounts, billing, open Registration).
+- Web chat and any web app for Owners. A single [Billy Page](../areas/billy-pages.md) that opens from a card is not a web app ([decision 0143](../decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md)). The marketing site and `apps/platform` (accounts, billing, open Registration).
 - The email Channel. Gmail as a connected service is in scope.
 - MCP servers that the Owner adds by URL ([#252](https://github.com/kacperborowieckb/billy/issues/252)).
 - More autonomy than the current rules of the gate.

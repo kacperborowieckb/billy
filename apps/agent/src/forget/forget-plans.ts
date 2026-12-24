@@ -3,6 +3,7 @@ import { Context, DateTime, Duration, Effect, Layer } from "effect";
 
 import { pendingApprovals } from "../approval/pending-approvals-schema.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
+import { namesOfPages } from "../billy-page/billy-page-forget.ts";
 import { Journal } from "../journal/journal.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
@@ -132,6 +133,8 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     fileIds,
     triggerIds,
     goalPlanIds,
+    pageIds,
+    changedPageIds,
     cancelledScheduleIds: scheduleIds,
   }: ForgetScope) {
     const notes = yield* database.all<{ text: string; replaced: number }>(
@@ -152,6 +155,8 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
     const goalRows = yield* database.all<{ goal: string }>(
       sql`SELECT goal FROM goal_plans WHERE goal_plan_id IN (SELECT value FROM json_each(${idList(goalPlanIds)})) ORDER BY created_at, goal_plan_id`
     );
+    const pageNames = yield* namesOfPages(pageIds);
+    const changedPageNames = yield* namesOfPages(changedPageIds);
     const actions = yield* database.all<{ action: string; text: string }>(
       sql`SELECT action, text FROM schedules WHERE schedule_id IN (SELECT value FROM json_each(${idList(scheduleIds)}))`
     );
@@ -166,6 +171,8 @@ const makeForgetPlans = Effect.gen(function* makeForgetPlansEffect() {
       routineNames: routineRows.map(({ name }) => name),
       fileNames: fileRows.map(({ name }) => name),
       watchLabels: watchRows.map(({ label }) => label),
+      pageNames,
+      changedPageNames,
       goals: goalRows.map(({ goal }) => goal),
       reminderTexts: actions
         .filter(({ action }) => action === "send_text")

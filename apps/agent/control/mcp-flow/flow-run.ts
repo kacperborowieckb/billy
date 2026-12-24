@@ -13,6 +13,7 @@ export interface FlowRun {
   readonly device: DeviceTarget;
   readonly observe: ReturnType<typeof readFlowObservation>;
   readonly reviews: LocalFakes["reviews"];
+  readonly modelCallCount: () => number;
   readonly changeTool: (tool: string) => ReturnType<typeof changeFlowTool>;
 }
 

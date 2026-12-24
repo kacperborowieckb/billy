@@ -15,6 +15,8 @@ import {
 import type { Routines, StoredRoutine } from "../routine/routines.ts";
 import { valuesInFieldUnitsOf } from "../routine/tracker-fields.ts";
 import { sha256Hex } from "../sha256-hex.ts";
+import { snapshotRemindersOf } from "./snapshot-reminders.ts";
+import type { ActiveSchedules } from "./snapshot-reminders.ts";
 import type {
   SnapshotDayState,
   SnapshotEntry,
@@ -36,6 +38,7 @@ export const ScriptSourcesSchema = Schema.Struct({
   notes: Schema.optionalKey(Schema.Boolean),
   fileExtracts: Schema.optionalKey(Schema.Boolean),
   journal: Schema.optionalKey(DayRangeSchema),
+  reminders: Schema.optionalKey(Schema.Boolean),
 });
 
 export type ScriptSources = typeof ScriptSourcesSchema.Type;
@@ -45,6 +48,7 @@ export interface SnapshotStores {
   readonly notes: Notes["Service"];
   readonly files: Files["Service"];
   readonly journal: Journal["Service"];
+  readonly schedules: ActiveSchedules;
 }
 
 export interface SourceDays {
@@ -58,6 +62,7 @@ export interface SnapshotRowIds {
   readonly notes: readonly string[];
   readonly files: readonly string[];
   readonly journal: readonly number[];
+  readonly reminders: readonly string[];
 }
 
 export interface FrozenSources {
@@ -68,6 +73,30 @@ export interface FrozenSources {
   readonly readUntrustedFileText: boolean;
   readonly snapshotHash: string;
 }
+
+export const noFrozenSources: FrozenSources = {
+  rows: {
+    trackers: [],
+    entries: [],
+    dayStates: [],
+    notes: null,
+    fileExtracts: null,
+    journal: null,
+    reminders: null,
+  },
+  rowIds: {
+    trackers: [],
+    entries: [],
+    notes: [],
+    files: [],
+    journal: [],
+    reminders: [],
+  },
+  rowCount: 0,
+  trustLevel: "owner",
+  readUntrustedFileText: false,
+  snapshotHash: "",
+};
 
 export type SourcesRead =
   | { readonly _tag: "Frozen"; readonly frozen: FrozenSources }
@@ -284,7 +313,8 @@ const rowCountOf = (rows: SnapshotRows) =>
   rows.dayStates.length +
   (rows.notes?.length ?? 0) +
   (rows.fileExtracts?.length ?? 0) +
-  (rows.journal?.length ?? 0);
+  (rows.journal?.length ?? 0) +
+  (rows.reminders?.length ?? 0);
 
 const rowIdsOf = (rows: SnapshotRows): SnapshotRowIds => ({
   trackers: rows.trackers.map(({ id }) => id),
@@ -292,6 +322,7 @@ const rowIdsOf = (rows: SnapshotRows): SnapshotRowIds => ({
   notes: (rows.notes ?? []).map(({ id }) => id),
   files: (rows.fileExtracts ?? []).map(({ id }) => id),
   journal: (rows.journal ?? []).map(({ sequence }) => sequence),
+  reminders: [...new Set((rows.reminders ?? []).map(({ id }) => id))],
 });
 
 const frozenOf = Effect.fnUntraced(function* frozenOf(rows: SnapshotRows) {
@@ -306,6 +337,7 @@ const frozenOf = Effect.fnUntraced(function* frozenOf(rows: SnapshotRows) {
       ...(rows.notes ?? []),
       ...fileExtracts,
       ...(rows.journal ?? []),
+      ...(rows.reminders ?? []),
     ]),
     readUntrustedFileText: fileExtracts.some(
       ({ trustLevel }) => trustLevel === "untrusted"
@@ -347,6 +379,13 @@ export const freezeSources = Effect.fnUntraced(function* freezeSources(
       sources.journal === undefined
         ? null
         : yield* snapshotJournalOf(stores.journal, sources.journal, days),
+    reminders:
+      sources.reminders === true
+        ? snapshotRemindersOf(yield* stores.schedules.listActive, {
+            now: yield* DateTime.now,
+            timeZone: days.timeZone,
+          })
+        : null,
   };
   const rowCount = rowCountOf(rows);
   if (rowCount > maxRows) {
