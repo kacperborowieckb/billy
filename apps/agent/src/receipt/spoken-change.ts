@@ -68,27 +68,34 @@ export const queuedSentenceOf = (
 
 const hoursOnClock = 12;
 
+const halfDayPattern =
+  /\b(?<hour>1[0-2]|0?[1-9])(?::(?<minute>[0-5]\d))?\s?(?<half>[ap])\.?m\b\.?/giu;
+
+const in24Hours = (text: string) =>
+  text.replaceAll(halfDayPattern, (...match) => {
+    const {
+      hour,
+      minute = "00",
+      half,
+    } = match.at(-1) as {
+      readonly hour: string;
+      readonly minute?: string;
+      readonly half: string;
+    };
+    const start = half.toLowerCase() === "a" ? 0 : hoursOnClock;
+    return `${(Number(hour) % hoursOnClock) + start}:${minute}`;
+  });
+
 const clockPattern = /\b(?<hour>\d{2}):(?<minute>\d{2})\b/gu;
 
 export const clockNamesOf = (localTimeText: string): readonly string[] =>
-  [...localTimeText.matchAll(clockPattern)].flatMap(({ groups }) => {
-    const hour = Number(groups?.["hour"]);
-    const minute = groups?.["minute"] ?? "";
-    const half = hour < hoursOnClock ? "am" : "pm";
-    const hourOnClock = hour % hoursOnClock || hoursOnClock;
-    const shortForms = minute === "00" ? [`${hourOnClock}`] : [];
-    return [
-      ...new Set([`${groups?.["hour"]}:${minute}`, `${hour}:${minute}`]),
-      ...[`${hourOnClock}:${minute}`, ...shortForms].flatMap((form) => [
-        `${form} ${half}`,
-        `${form}${half}`,
-      ]),
-    ];
-  });
+  [...localTimeText.matchAll(clockPattern)].flatMap(([time, hour, minute]) => [
+    ...new Set([time, `${Number(hour)}:${minute}`]),
+  ]);
 
-const inOneLine = (text: string) => text.replaceAll(/\s+/gu, " ");
+const comparable = (text: string) => in24Hours(text.replaceAll(/\s+/gu, " "));
 
 export const namesChange = (text: string, names: readonly string[]) => {
-  const words = inOneLine(text);
-  return names.some((name) => textFoundInWords(inOneLine(name), words));
+  const words = comparable(text);
+  return names.some((name) => textFoundInWords(comparable(name), words));
 };

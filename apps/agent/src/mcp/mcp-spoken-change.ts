@@ -85,12 +85,26 @@ export const mcpSpokenChangeOf = (
   return spokenEdit(verbOfTool(call.tool), named);
 };
 
+const mcpNotRunChangeOf = (
+  services: Parameters<typeof mcpSpokenChangeOf>[0],
+  call: McpCallInput,
+  displayName: string
+): SpokenChange => {
+  const names = [
+    ...new Set(namesIn(mcpEarlierStateOfCall(services, call)?.values)),
+  ];
+  return names.length === 0
+    ? spokenChange("make", `the change in ${displayName}`)
+    : spokenEdit(verbOfTool(call.tool), { displayName, names });
+};
+
 export const mcpCallLabelOf = (
   services: Parameters<typeof mcpSpokenChangeOf>[0],
   call: McpCallInput
 ): TargetLabel => {
+  const entry = mcpEntryOf(services.catalog, call.connection);
   const target = mcpTargetTextOf(services.catalog, call.connection);
-  if (target === undefined) {
+  if (entry === undefined || target === undefined) {
     return {};
   }
   return {
@@ -98,7 +112,7 @@ export const mcpCallLabelOf = (
     notRun: target,
     spoken: {
       ran: mcpSpokenChangeOf(services, call),
-      notRun: spokenChange("make", `the ${target}`),
+      notRun: mcpNotRunChangeOf(services, call, entry.displayName),
     },
   };
 };
