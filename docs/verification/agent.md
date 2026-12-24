@@ -1496,6 +1496,7 @@ What the tests prove now:
   - "React" and a sentence with the word "react" are sent as text.
   - `react` as text beside a finished call and a call that waits for Approval is refused, and the next request has one assistant message with the three calls before their results.
   - In the app (`test/app-replies-reactions-documents.test.ts`), `react` as text shows a reaction on the Owner message and no text.
+  - Control CLI proof: `pnpm control device chat --message "answer only: react"` prints the Display transcript with a `BillyReaction`. The command takes a text or a reaction as the answer of Billy.
 - Acknowledge typing signal (`test/acknowledge-timing.test.ts`, `test/acknowledge.test.ts`): `test/acknowledge-timing.test.ts` checks the timing on the Effect `TestClock`, so the signal times do not depend on real time.
   - For `whileAcknowledging`: the first `typing` signal goes at once, before the work starts.
   - It repeats each interval on a fixed cadence, so a slow answer makes the next signal follow sooner.
