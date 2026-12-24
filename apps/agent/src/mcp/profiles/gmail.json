@@ -450,7 +450,7 @@
     },
     {
       "name": "search_threads",
-      "modelNote": "For a watch: pageSize 50, query from:<address> after:<2 days ago> with no is: or in: term. A thread also holds other mails, so the script takes each message with that sender (any letter case) and a date from yesterday on, and its id is the key. {} means no mail, not an error.",
+      "modelNote": "For a watch: pageSize 50, no is: or in: term. A thread also holds other mails, so the script picks the messages: key is the id, values are the sender name (or address) and the subject (or \"no subject\"). One person: query from:<address> after:<2 days ago>; that sender (any letter case), date from yesterday on. All new mail: query -from:me newer_than:4d; no SENT or DRAFT label, date from 2 days before api.today on. {} means no mail, not an error.",
       "fingerprint": "dm-yVQDeLdywH83Cfy1yzNSSATnsTqEIq3qWrpnZgys",
       "drafted": {
         "annotationKind": "read",

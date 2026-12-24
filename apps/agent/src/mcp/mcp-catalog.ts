@@ -42,7 +42,7 @@ const catalogIdPattern = /^[a-z][a-z0-9_]{0,31}$/u;
 const toolNamePattern = /^[A-Za-z0-9_.-]{1,128}$/u;
 const fieldNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
 const maxSummaryTemplateLength = 300;
-const maxModelNoteLength = 300;
+const maxModelNoteLength = 450;
 const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/u;
 
 const McpFieldNameSchema = Schema.String.pipe(
