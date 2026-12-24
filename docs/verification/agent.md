@@ -1494,6 +1494,8 @@ What the tests prove now:
   - a scripted reply `react`, also with formatting marks or a full stop, gives the default reaction 👍, and `react 🔥` gives 🔥, with no `sendMessage` and one model call. The Conversation holds the `react` call and its result, not the text.
   - `stay_silent` as text ends the Turn in silence. After a `capture_note` call it is refused with the refusal as the tool result, and the model answers with text.
   - "React" and a sentence with the word "react" are sent as text.
+  - `react` as text beside a finished call and a call that waits for Approval is refused, and the next request has one assistant message with the three calls before their results.
+  - In the app (`test/app-replies-reactions-documents.test.ts`), `react` as text shows a reaction on the Owner message and no text.
 - Acknowledge typing signal (`test/acknowledge-timing.test.ts`, `test/acknowledge.test.ts`): `test/acknowledge-timing.test.ts` checks the timing on the Effect `TestClock`, so the signal times do not depend on real time.
   - For `whileAcknowledging`: the first `typing` signal goes at once, before the work starts.
   - It repeats each interval on a fixed cadence, so a slow answer makes the next signal follow sooner.

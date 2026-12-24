@@ -10,6 +10,7 @@ import {
   silenceAfterChangeMessage,
   staySilentToolName,
 } from "../src/personal-agent/stay-silent-tool.ts";
+import { listSchedulesToolName } from "../src/schedule/list-schedules-tool.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
 import { agentOf } from "./device-client.ts";
 import {
@@ -131,7 +132,10 @@ describe("An outcome tool that the model writes as text", () => {
   it("is refused beside a call that waits for Approval, and is not stored as text", async () => {
     scriptModel([
       {
-        callTools: [{ tool: fakeTool.name, input: { word: "milk" } }],
+        callTools: [
+          { tool: listSchedulesToolName, input: {} },
+          { tool: fakeTool.name, input: { word: "milk" } },
+        ],
         say: reactToolName,
       },
       { say: "Tap Approve to keep it." },
@@ -145,6 +149,12 @@ describe("An outcome tool that the model writes as text", () => {
       "Tap Approve to keep it."
     );
     expect(trace.refusedOutcomeTools).toEqual([reactToolName]);
+    const retried = fakeModel.doGenerateCalls.at(-1)?.prompt ?? [];
+    const rolesOfTurn = retried
+      .slice(retried.findLastIndex(({ role }) => role === "user") + 1)
+      .map(({ role }) => role);
+    expect(rolesOfTurn.lastIndexOf("assistant")).toBe(0);
+    expect(rolesOfTurn).toContain("tool");
     const history = await vi.waitFor(async () => {
       const messages = await historyOf(ownerId);
       expect(messages.length).toBeGreaterThan(2);
@@ -156,6 +166,7 @@ describe("An outcome tool that the model writes as text", () => {
 
   it.each([
     { said: "React", telegramUserId: 6306 },
+    { said: "re🔥act", telegramUserId: 6314 },
     { said: "They react to light.", telegramUserId: 6307 },
   ])("sends the reply $said as text", async ({ said, telegramUserId }) => {
     scriptModel([{ say: said }]);

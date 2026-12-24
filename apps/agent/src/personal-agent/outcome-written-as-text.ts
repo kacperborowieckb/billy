@@ -1,4 +1,4 @@
-import type { ModelMessage } from "ai";
+import type { ToolCallPart } from "ai";
 
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
@@ -6,7 +6,7 @@ import type { ModelReply } from "../model-gateway/model-gateway.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import { reactToolName } from "./react-tool.ts";
 import { staySilentToolName } from "./stay-silent-tool.ts";
-import { withoutReplyText } from "./stub-reply.ts";
+import { assistantPartsOf } from "./tool-steps.ts";
 
 interface WrittenOutcome {
   readonly name: string;
@@ -14,7 +14,7 @@ interface WrittenOutcome {
 }
 
 const emojis =
-  /\p{RGI_Emoji}|\p{Extended_Pictographic}(?:‍\p{Extended_Pictographic})*/gv;
+  /\p{RGI_Emoji}|\p{Extended_Pictographic}(?:\u{200D}\p{Extended_Pictographic})*/gv;
 
 const formattingAround = /^[\s`*_~"'()[\].]+|[\s`*_~"'()[\].]+$/gu;
 
@@ -22,7 +22,7 @@ const outcomeWrittenIn = (
   text: string,
   defaultReaction: string
 ): WrittenOutcome | undefined => {
-  const name = text.replaceAll(emojis, "").replaceAll(formattingAround, "");
+  const name = text.replaceAll(emojis, " ").replaceAll(formattingAround, "");
   const [emoji = defaultReaction] = text.match(emojis) ?? [];
   if (name === reactToolName) {
     return { name, input: { emoji } };
@@ -30,15 +30,33 @@ const outcomeWrittenIn = (
   return name === staySilentToolName ? { name, input: {} } : undefined;
 };
 
-const withLastStepMessage = (
+const withCallInPlaceOfText = (
   steps: readonly ModelStep[],
-  message: ModelMessage
-): readonly ModelStep[] =>
-  steps.map((step, index) =>
-    index === steps.length - 1
-      ? { ...step, responseMessages: [...step.responseMessages, message] }
-      : step
-  );
+  call: ToolCallPart
+): readonly ModelStep[] => {
+  const last = steps.at(-1);
+  return last === undefined
+    ? steps
+    : [
+        ...steps.slice(0, -1),
+        {
+          ...last,
+          responseMessages: last.responseMessages.map((message) =>
+            message.role === "assistant"
+              ? {
+                  ...message,
+                  content: [
+                    ...assistantPartsOf(message).filter(
+                      (part) => part.type !== "text"
+                    ),
+                    call,
+                  ],
+                }
+              : message
+          ),
+        },
+      ];
+};
 
 export const withWrittenOutcomeCalled = (
   reply: ModelReply,
@@ -57,11 +75,11 @@ export const withWrittenOutcomeCalled = (
   return {
     ...reply,
     text: "",
-    steps: withLastStepMessage(withoutReplyText(reply.steps), {
-      role: "assistant",
-      content: [
-        { type: "tool-call", toolCallId: callId, toolName: name, input },
-      ],
+    steps: withCallInPlaceOfText(reply.steps, {
+      type: "tool-call",
+      toolCallId: callId,
+      toolName: name,
+      input,
     }),
     endedWith: [{ callId, name, input: JSON.stringify(input) }],
   };
