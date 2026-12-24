@@ -217,11 +217,13 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
   it.each([
     {
       case: "a title that the Owner did not write",
+      userId: 910_201,
       bounds: { ...yogaBounds, summary: { values: ["Gym"] } },
       reason: 'title \\"Gym\\" is not in the words',
     },
     {
       case: "a day that the Owner did not write",
+      userId: 910_202,
       bounds: {
         ...yogaBounds,
         startTime: { days: ["Tue", "Wed"], from: "17:00", to: "21:00" },
@@ -230,6 +232,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
     },
     {
       case: "a calendar name with two calendars",
+      userId: 910_203,
       bounds: { ...yogaBounds, calendarId: { name: "Family" } },
       words:
         "always let Billy add Yoga to Family on Tuesdays from 17:00 to 21:00",
@@ -237,6 +240,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
     },
     {
       case: "a calendar that does not exist",
+      userId: 910_204,
       bounds: { ...yogaBounds, calendarId: { name: "Climbing" } },
       words:
         "always let Billy add Yoga to Climbing on Tuesdays from 17:00 to 21:00",
@@ -244,8 +248,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
     },
   ])(
     "makes no card for $case, and the model gets the reason",
-    async ({ bounds, words, reason }) => {
-      const userId = 910_200 + Math.floor(Math.random() * 1000);
+    async ({ userId, bounds, words, reason }) => {
       const ownerId = await calendarOwner(userId);
       scriptModel([askForGrant(bounds), { say: "I could not." }]);
       await answered(userId, words ?? yogaWords, "I could not.");
