@@ -9,6 +9,7 @@ import type {
   StoredPage,
 } from "./billy-pages.ts";
 import type { PageVersion } from "./page-update.ts";
+import type { PageValue } from "./page-value.ts";
 import { writePageVersion } from "./page-version-rows.ts";
 
 type Database = AgentStorage["Service"]["database"];
@@ -22,7 +23,14 @@ export interface PageDelete {
   readonly deletedAt: string;
 }
 
+export interface PageBeforeChange extends ReadPageVersion {
+  readonly results: readonly Pick<PageValue, "readAt" | "source">[];
+}
+
 interface PageReads<Failure> {
+  readonly lastValuesOf: (
+    page: PageVersion
+  ) => Effect.Effect<readonly PageValue[], Failure>;
   readonly byId: (
     pageId: string
   ) => Effect.Effect<Option.Option<StoredPage>, Failure>;
@@ -37,7 +45,7 @@ const now = Effect.map(DateTime.now, DateTime.formatIso);
 
 export const pageChangesOf = <Failure>(
   database: Database,
-  { byId, isUnchanged }: PageReads<Failure>
+  { byId, isUnchanged, lastValuesOf }: PageReads<Failure>
 ) => {
   const pageRowOf = (pageId: string) =>
     database
@@ -46,15 +54,30 @@ export const pageChangesOf = <Failure>(
       .where(eq(billyPages.pageId, pageId))
       .pipe(Effect.map(([row]) => row));
 
+  const holdsResults = ({ results, ...page }: PageBeforeChange) =>
+    lastValuesOf(page).pipe(
+      Effect.map((values) =>
+        results.every(({ source, readAt }) =>
+          values.some(
+            (value) => value.source === source && value.readAt === readAt
+          )
+        )
+      )
+    );
+
   const change = (
-    read: ReadPageVersion,
+    read: PageBeforeChange,
     made: NewPageVersion,
     recordUndo: RecordUndo<PageChange>
   ) =>
     database.transaction(() =>
       Effect.gen(function* changeEffect() {
         const row = yield* pageRowOf(read.pageId);
-        if (row === undefined || !(yield* isUnchanged(read))) {
+        if (
+          row === undefined ||
+          !(yield* isUnchanged(read)) ||
+          !(yield* holdsResults(read))
+        ) {
           return Option.none<ReadPageVersion>();
         }
         const page: PageVersion = {

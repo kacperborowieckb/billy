@@ -11,7 +11,7 @@ import {
   startUpdate,
 } from "./page-requests.ts";
 import type { LastValues, ShownSource } from "./page-requests.ts";
-import { showShareBar } from "./share-bar.ts";
+import { showPageActions } from "./share-bar.ts";
 import { appearanceInTelegram, tellTelegram } from "./telegram-app.ts";
 import { updateBarOf } from "./update-bar.ts";
 
@@ -93,7 +93,7 @@ const openPage = async () => {
     })
   );
   await livePage;
-  showShareBar({
+  showPageActions({
     share: (form) => sharePage(version, form, Object.fromEntries(shown)),
     ask: askInChat,
   });

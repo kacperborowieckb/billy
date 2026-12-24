@@ -2153,7 +2153,7 @@ export const telegramScript = [
   "    button.textContent = label;",
   "    return button;",
   "  };",
-  "  var showShareBar = ({ share, ask: ask2 }) => {",
+  "  var showPageActions = ({ share, ask: ask2 }) => {",
   "    const bar = document.createElement(\"footer\");",
   "    bar.className = \"share\";",
   "    const open2 = buttonOf(\"Share\");",
@@ -2311,7 +2311,7 @@ export const telegramScript = [
   "      })",
   "    );",
   "    await livePage;",
-  "    showShareBar({",
+  "    showPageActions({",
   "      share: (form) => sharePage(version, form, Object.fromEntries(shown)),",
   "      ask: askInChat",
   "    });",
@@ -2335,7 +2335,7 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-Bi80sfnWXrSDWz3S6L2dVfYLf6ml7/6vOcQBlHg5UIk=",
+  "sha256-MIyZEC57CbgLsRZmUZyHDJ+ih5M2XQrZQE1rUshwgZw=",
 ].join("\n");
 
 export const telegramStyle = [

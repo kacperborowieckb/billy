@@ -29,7 +29,7 @@ interface PageActions {
   readonly ask: () => Promise<void>;
 }
 
-export const showShareBar = ({ share, ask }: PageActions) => {
+export const showPageActions = ({ share, ask }: PageActions) => {
   const bar = document.createElement("footer");
   bar.className = "share";
   const open = buttonOf("Share");

@@ -1,10 +1,10 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "b79a1cc4-88ec-4e04-970e-fa25449364dc",
+  "id": "ffb2d84e-d884-4054-953a-6365322d5dc9",
   "prevIds": [
-    "421284a6-c8eb-44a5-8362-ad108a4209b8",
-    "8930dfb7-b00a-4172-bee0-3448013bf8fd"
+    "8930dfb7-b00a-4172-bee0-3448013bf8fd",
+    "92fc625b-1b23-4014-b889-1862db4b87d4"
   ],
   "ddl": [
     {
@@ -249,6 +249,10 @@
     },
     {
       "name": "script_run_reads",
+      "entityType": "tables"
+    },
+    {
+      "name": "background_job_changes",
       "entityType": "tables"
     },
     {
@@ -4382,6 +4386,76 @@
       "entityType": "columns"
     },
     {
+      "table": "background_job_changes",
+      "name": "change_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "job_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "event_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "receipt",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "recorded_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "told_in",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "shown_at",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "background_job_messages",
       "name": "message_id",
       "type": "text",
@@ -6006,26 +6080,6 @@
       "name": "recorded_at",
       "type": "text",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "brief_event_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "night_review_changes",
-      "name": "shown_at",
-      "type": "text",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -8190,6 +8244,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "background_job_changes",
+      "name": "background_job_changes_job",
+      "columns": [
+        {
+          "value": "job_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "background_job_messages",
       "name": "background_job_messages_job",
       "columns": [
@@ -9103,6 +9171,13 @@
       "table": "files",
       "name": "files_pk",
       "columns": ["file_id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "background_job_changes",
+      "name": "background_job_changes_pk",
+      "columns": ["change_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },

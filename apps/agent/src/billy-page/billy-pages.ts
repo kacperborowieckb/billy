@@ -226,7 +226,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       byId,
       list,
       store,
-      ...pageChangesOf(database, { byId, isUnchanged }),
+      ...pageChangesOf(database, { byId, isUnchanged, lastValuesOf }),
       lastValuesOf,
       ownAccountsInValues,
       keepValue,

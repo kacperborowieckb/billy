@@ -21,6 +21,7 @@ import type {
 } from "./make-page.ts";
 import type { PageChange } from "./page-changes.ts";
 import { PageRefused, refused } from "./page-refused.ts";
+import { isResearch } from "./page-source.ts";
 import type { FrozenSource, KeptSourceName } from "./page-source.ts";
 import type { PageValue } from "./page-value.ts";
 
@@ -155,6 +156,11 @@ const sourcesOf = Effect.fnUntraced(function* sourcesOf(
     : sources;
 });
 
+const resultsOf = (page: StoredPage, values: readonly PageValue[]) => {
+  const names = page.sources.filter(isResearch).map(({ name }) => name);
+  return values.filter(({ source }) => names.includes(source));
+};
+
 const changesNothing = ({ name, locale, layout, sources }: ChangeRequest) =>
   [name, locale, layout, sources].every((part) => part === undefined);
 
@@ -167,6 +173,7 @@ const changeCheckedPage = Effect.fnUntraced(function* changeCheckedPage(
     return yield* new ToolFailed({ message: nothingToChangeMessage });
   }
   const { page, request } = asked;
+  const lastValues = yield* services.pages.lastValuesOf(page);
   const { content, values, picture, taint } = yield* checkedVersionOf(
     services,
     {
@@ -174,20 +181,16 @@ const changeCheckedPage = Effect.fnUntraced(function* changeCheckedPage(
       name: asked.name ?? page.name,
       locale: asked.locale ?? page.locale,
       layout: asked.layout ?? page.layout,
-      sources: yield* sourcesOf(
-        asked,
-        yield* services.pages.lastValuesOf(page),
-        {
-          toolCallId: turn.toolCallId,
-          laterWords,
-          maxLaterWords: services.behavior.jobEarlierOwnerMessages,
-        }
-      ),
+      sources: yield* sourcesOf(asked, lastValues, {
+        toolCallId: turn.toolCallId,
+        laterWords,
+        maxLaterWords: services.behavior.jobEarlierOwnerMessages,
+      }),
     },
     { ...turn, changes: page }
   );
   const changed = yield* services.pages.change(
-    page,
+    { ...page, results: resultsOf(page, lastValues) },
     { ...content, ...taint, sourceEventId: turn.eventId, values },
     recordUndo
   );

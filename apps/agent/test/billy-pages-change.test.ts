@@ -4,7 +4,10 @@ import {
   keptSourceInMakeMessage,
   cardComesNext,
 } from "../src/billy-page/billy-pages-tool.ts";
-import { nothingToChangeMessage } from "../src/billy-page/change-page.ts";
+import {
+  nothingToChangeMessage,
+  pageChangedMeanwhileMessage,
+} from "../src/billy-page/change-page.ts";
 import {
   changeCall,
   changesPage,
@@ -48,8 +51,12 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import { pageLooks, scriptPageLooks } from "./fake-page-look-model.ts";
-import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import {
+  holdPageLook,
+  pageLooks,
+  scriptPageLooks,
+} from "./fake-page-look-model.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { keepNote, noteIdOf } from "./forget-test-agent.ts";
 import { finishJob, jobsOf, waitFor } from "./job-start-flow.ts";
 import { approvalsOf, pressApprove, say } from "./mcp-approval-flow.ts";
@@ -378,6 +385,35 @@ describe("an Update while the Owner changes the page", multiTurnTimeout, () => {
     expect(await shownPageOf(userId, pageId)).toEqual({
       version: 1,
       name: "Flats",
+      found: newFlats,
+    });
+  });
+
+  it("keeps its new result when it ends while Billy still looks at the change", async () => {
+    const { userId, ownerId, pageId } = await ownerWithFlats(1_171_033);
+    const sent = fakeTelegram.sent.length;
+    const looks = pageLooks().length;
+    const releaseLook = holdPageLook();
+    scriptModel([
+      changeCall(pageId, { name: "Homes" }),
+      changeCall(pageId, { name: "Homes" }),
+      { say: "The page has its new name." },
+    ]);
+    const changing = say(userId, "call it Homes", sent);
+    await waitFor(() => expect(pageLooks().length).toBeGreaterThan(looks));
+    scriptJobModel([searches, givesNewResult(), finishJob("New flats.")]);
+    await tapUpdate(userId, pageId);
+    await lastJobEnds(ownerId);
+
+    releaseLook();
+    await changing;
+
+    expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
+      pageChangedMeanwhileMessage
+    );
+    expect(await shownPageOf(userId, pageId)).toEqual({
+      version: 2,
+      name: "Homes",
       found: newFlats,
     });
   });

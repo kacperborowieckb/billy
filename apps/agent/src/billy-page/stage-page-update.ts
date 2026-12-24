@@ -36,7 +36,7 @@ export const resultLeftPageMessage =
   "The Owner changed the page, and it does not show this result any more, so there is nothing to update. Finish the job, and say so in one short sentence.";
 
 export const resultCutMeanwhileMessage =
-  "The Owner took items out of this result while this job ran, so the page keeps their change and gets no new result. Finish the job, and say in one short sentence that they can tap Update again.";
+  "The Owner changed the items of this result while this job ran, so the page keeps their change and gets no new result. Finish the job, and say in one short sentence that they can tap Update again.";
 
 const pageToUpdate = Effect.fnUntraced(function* pageToUpdate(
   { pages }: StagePageUpdateServices,
