@@ -45,7 +45,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 
 | Kind | Reads |
 | --- | --- |
-| `query` | One Routine through the query language of `routines` |
+| `query` | One Routine through the query language of `routines`. When the query ends on the day of the making, code takes that end away, so that later records count at each open |
 | `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call`. The Snapshots include the Reminders to come ([code mode](code-mode.md#snapshot-sources)) |
 | `service` | One frozen read of a connected service, and a Script that takes the values from `api.readResult` ([decision 0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md)) |
 | `research` | Nothing at an open. It shows the result that a job wrote ([decision 0147](../decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)) |

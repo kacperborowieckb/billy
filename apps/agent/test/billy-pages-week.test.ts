@@ -6,7 +6,14 @@ import { textResult } from "../control/fake-mcp-options.ts";
 import { examplePage } from "../src/billy-page/billy-pages-description.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
-import { makePageCard, openPage, pageInput } from "./billy-page-flow.ts";
+import {
+  distanceSource,
+  logRun,
+  makePageCard,
+  openPage,
+  ownerWithRuns,
+  pageInput,
+} from "./billy-page-flow.ts";
 import {
   listCalls,
   ownerWithCalendar,
@@ -197,5 +204,39 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
         ],
       },
     });
+  });
+});
+
+describe("a query that ends on the day of the making", multiTurnTimeout, () => {
+  beforeEach(resetFakes);
+  useFakeClock();
+
+  it("counts the logs of later days at a later open, and keeps an end in the past", async () => {
+    vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
+    const { userId, runId } = await advanceWhile(ownerWithRuns(1_172_101));
+    await advanceWhile(logRun(userId, runId, "8 km"));
+    const source = distanceSource(runId);
+    const endingOn = (name: string, to: string) => ({
+      ...source,
+      name,
+      query: { ...source.query, from: "2027-03-01", to },
+    });
+    const pageId = await advanceWhile(
+      makePageCard(
+        userId,
+        pageInput([
+          endingOn("runs", "2027-03-24"),
+          endingOn("before", "2027-03-23"),
+        ])
+      )
+    );
+
+    vi.setSystemTime(new Date("2027-03-25T10:00:00Z"));
+    await advanceWhile(logRun(userId, runId, "5 km"));
+    const { last, current } = await advanceWhile(openPage(userId, pageId));
+
+    expect(last["runs"]).toMatchObject({ data: { result: { value: 8 } } });
+    expect(current["runs"]).toMatchObject({ data: { result: { value: 13 } } });
+    expect(current["before"]).toMatchObject({ data: { to: "2027-03-23" } });
   });
 });
