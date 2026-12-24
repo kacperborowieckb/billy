@@ -57,7 +57,7 @@ The colors, type, and spaces are the custom properties of [@repo/tokens](../toke
 
 ## The Telegram document
 
-`telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the two paths that it gets, shows the last values, and then replaces each source with its current value. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
+`telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the paths that it gets, shows the last values, and then replaces each source with its current value. When the last values have an `update` state, it draws the Update bar below the page, outside the sandbox. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
 
 ## The page in the app
 

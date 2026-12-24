@@ -17,6 +17,8 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
   - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.
 - `test/telegram-page.test.ts` opens the Telegram document: a current value takes the place of the last one, a source that does not answer keeps its last value and says so, the page follows the theme of Telegram, and the hostile page reaches nothing and opens only the link of the data.
+  - A research result with the text of a stranger opens only its own link, and not the links in that text or in the layout.
+  - Update starts one time, is off while a job runs, says why no new result came, and does not show on a page with no research.
 - `test/app-page.test.ts` opens the live page with the code that the app puts around it: a current value takes the place of the last one, only the link of the data opens, the web view may load only the page itself, and a message that the page does not send is ignored.
 - `test/telegram-login.test.ts` checks the maker of signed Telegram login data against a published example and against the check in the Telegram docs.
 

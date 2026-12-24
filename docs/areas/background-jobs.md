@@ -47,6 +47,15 @@ The rule for each run of Billy, decided in [decision 0133](../decisions/0133-any
 - **The Work Log.** Each Job Turn gets the newest entries of its Schedule, watch, or goal and can write new ones. Code writes the result, the cost, and the end of the job into the entry of its run ([Work Log](work-log.md)). A fire that found an earlier job still running is in the Work Log too.
 - **Forget.** A Forget of a Schedule or a watch forgets its jobs in the same transaction, with the Traces of their Job Turns and a result that was sent.
 
+## A job that updates a page
+
+- The tap on Update of a [Billy Page](billy-pages.md#update) starts a job with no chat run. Its origin is `owner_message` and its `subject_id` is the page id. One such job runs for each page.
+- The goal, the earlier Owner messages, the forwards, and the Files come from the job that made the page. The start context also has `pageUpdate`: the page, its source, and the names and types of the fields. The job does not get the old result ([decision 0146](../decisions/0146-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)).
+- The job starts with the trust facts of the job that made the page.
+- The job can make no other page. When it finishes with no new result, code refuses the finish one time. After that, the job can end with words that say why.
+- `page_update` of the row holds the new result until the end. `recordFinished` writes it to the page in the same transaction. Each other end drops it.
+- A job of the Owner that makes a page sends its card after the texts and the pictures of its result. A Goal Job and its research have no pages.
+
 ## Stop
 
 - **One function.** `stopBackgroundJob(jobId, eventId)` stops a job. A stop in words calls it, and so does the Stop button of the "Keep going?" message. It returns `Stopped`, or `NotRunning` for a job that already ended.
