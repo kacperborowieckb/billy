@@ -1,6 +1,7 @@
 import { Layer, Schema } from "effect";
 
 import { fakeBrowserEngine } from "../browser-trial/test-site/fake-browser-engine.ts";
+import { pinnedToFakeCalendar } from "../control/mcp-flow/fake-calendar-catalog.ts";
 import { pinnedToFakeNotion } from "../control/mcp-flow/fake-notion-catalog.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -50,12 +51,22 @@ const evalNotionEntry = pinnedToFakeNotion(
   notionCatalogEntry.tools.map(({ name }) => name)
 );
 
+const evalCalendarEntry = pinnedToFakeCalendar([
+  "list_events",
+  "list_calendars",
+  "get_event",
+]);
+
+const evalCatalogEntries = [evalNotionEntry, evalCalendarEntry];
+
 export class EvalPersonalAgent extends PersonalAgent {
   protected override readonly behavior = evalBehaviorOf(this.env);
 
   protected override readonly mcpCatalog = mcpCatalogFor(this.env).map(
     (entry) =>
-      entry.catalogId === evalNotionEntry.catalogId ? evalNotionEntry : entry
+      evalCatalogEntries.find(
+        ({ catalogId }) => catalogId === entry.catalogId
+      ) ?? entry
   );
 
   private modelIsDown = false;

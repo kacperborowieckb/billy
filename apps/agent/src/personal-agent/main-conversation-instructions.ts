@@ -1,3 +1,4 @@
+import { chatPageOfferRule } from "./answer-form-rule.ts";
 import { mainConversationProposalInstructions } from "./proposal-instructions.ts";
 import { reactSectionFor } from "./react-tool.ts";
 import { staySilentSection } from "./stay-silent-tool.ts";
@@ -11,5 +12,6 @@ export const mainConversationInstructions = (
   staySilentSection,
   reactSectionFor(reactionChoices),
   mainConversationProposalInstructions,
+  chatPageOfferRule,
   watchFollowUpInstructions,
 ];

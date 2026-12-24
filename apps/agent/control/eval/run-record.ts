@@ -14,6 +14,7 @@ export interface OwnerRecord extends Pick<
   | "goalPlans"
   | "quietLooks"
   | "reminders"
+  | "pages"
 > {
   readonly exchanges: readonly Exchange[];
 }
@@ -34,6 +35,7 @@ export const ownerRecordOf = (
     goalPlans,
     quietLooks,
     reminders,
+    pages,
   }: AgentObservation
 ): OwnerRecord => ({
   exchanges,
@@ -48,4 +50,5 @@ export const ownerRecordOf = (
   goalPlans,
   quietLooks,
   reminders,
+  pages,
 });

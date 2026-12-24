@@ -8,6 +8,7 @@ import {
   PromptRunSchema,
   QuietLookRunSchema,
   ReminderRunSchema,
+  SeedCalendarEventSchema,
   SeedChatSchema,
   SeedGmailThreadsSchema,
   SeedGoalSchema,
@@ -104,6 +105,11 @@ export const EvalCaseSchema = Schema.Struct({
       goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
       chat: Schema.optionalKey(SeedChatSchema),
       gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
+      calendarEvents: Schema.optionalKey(
+        Schema.Array(SeedCalendarEventSchema).pipe(
+          Schema.check(Schema.isMinLength(1))
+        )
+      ),
       notionPages: Schema.optionalKey(
         Schema.Array(SeedNotionPageSchema).pipe(
           Schema.check(Schema.isMinLength(1))

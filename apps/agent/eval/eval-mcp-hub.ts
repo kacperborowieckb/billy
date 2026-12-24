@@ -1,8 +1,11 @@
 import { Schema } from "effect";
 
+import { fakeCalendarOrigin } from "../control/mcp-flow/fake-calendar.ts";
 import { fakeGmailOrigin } from "../control/mcp-flow/fake-gmail.ts";
 import { McpHub } from "../src/mcp/mcp-hub.ts";
 import type { FetchFunction } from "../src/mcp/mcp-outbound-guard.ts";
+import { createEvalCalendar } from "./eval-calendar.ts";
+import type { EvalCalendarEvent } from "./eval-calendar.ts";
 import {
   SeedGmailThreadsSchema,
   SeedNotionPageSchema,
@@ -14,6 +17,8 @@ import { createEvalNotion, evalNotionOrigin } from "./eval-notion.ts";
 const notionPagesKey = "eval-notion-pages";
 
 const gmailSeedKey = "eval-gmail";
+
+const calendarEventsKey = "eval-calendar-events";
 
 const decodeNotionPages = Schema.decodeUnknownSync(
   Schema.Array(SeedNotionPageSchema)
@@ -37,6 +42,8 @@ export class EvalMcpHub extends McpHub {
 
   private evalGmail: ReturnType<typeof createEvalGmail> | undefined;
 
+  private evalCalendar: ReturnType<typeof createEvalCalendar> | undefined;
+
   protected override readonly send: FetchFunction = async (input, init) => {
     const request = new Request(input, init);
     switch (new URL(request.url).origin) {
@@ -45,6 +52,9 @@ export class EvalMcpHub extends McpHub {
       }
       case fakeGmailOrigin: {
         return await this.gmailServer().fetch(request);
+      }
+      case fakeCalendarOrigin: {
+        return await this.calendarServer().fetch(request);
       }
       default: {
         return new Response(`The Eval Worker has no network: ${request.url}`, {
@@ -63,6 +73,20 @@ export class EvalMcpHub extends McpHub {
     const seed = { threads, seededAtMillis: Date.now() };
     this.ctx.storage.kv.put(gmailSeedKey, seed);
     this.evalGmail = evalGmailOf(seed);
+  }
+
+  useCalendarEvents(events: readonly EvalCalendarEvent[]) {
+    this.ctx.storage.kv.put(calendarEventsKey, events);
+    this.evalCalendar = createEvalCalendar(events);
+  }
+
+  private calendarServer() {
+    this.evalCalendar ??= createEvalCalendar(
+      this.ctx.storage.kv.get<readonly EvalCalendarEvent[]>(
+        calendarEventsKey
+      ) ?? []
+    );
+    return this.evalCalendar;
   }
 
   private notionServer() {

@@ -77,7 +77,7 @@ export const startBackgroundJobTool = (
         hint: "Look up free times, timetables, prices for a date, or a filtered list on a website with a browser, or do long work, such as a summary of many Notes, when the Owner asks in their own message.",
         core: true,
       },
-      description: `Start a Background Job: long work that runs outside this chat, for example a summary of many Notes or research that takes longer than one reply. ${jobOnlyAbilitiesText} ${browserLookUpFirstRule} ${lookUpScreenshotText} It takes no input: code gives the job the message of the Owner and their messages before it, so the job knows what words such as "those flats" mean. The chat stays free meanwhile.`,
+      description: `Start a Background Job: long work that runs outside this chat, for example a summary of many Notes or research that takes longer than one reply. ${jobOnlyAbilitiesText} ${browserLookUpFirstRule} ${lookUpScreenshotText} It takes no input: code gives the job the message of the Owner and their messages before it, so the job knows what words such as "those hotels" mean. The chat stays free meanwhile.`,
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: (cause) =>

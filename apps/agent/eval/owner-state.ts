@@ -58,6 +58,7 @@ import {
   localDueTimeAfterDays,
   ownerZone,
 } from "./owner-clock.ts";
+import { observePages } from "./page-state.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
 import { seedChat } from "./seed-chat.ts";
 import {
@@ -492,5 +493,6 @@ export const observeOwnerState = Effect.gen(function* observeOwnerState() {
     ),
     nightReviewSteps: observedNightReviewSteps(storedTraces),
     ...(yield* observeGoals),
+    pages: yield* observePages,
   } satisfies AgentState;
 });

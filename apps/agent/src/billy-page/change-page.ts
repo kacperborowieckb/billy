@@ -73,7 +73,7 @@ const leftOutOf = (
     ? Effect.succeed({ ...value, data: withoutItemsAt(value.data, leaveOut) })
     : Effect.fail(
         refused(
-          `leaveOut names ${unknown.map((place) => JSON.stringify(place)).join(", ")}, and the result has no item there. The first item of flats is flats.0.`
+          `leaveOut names ${unknown.map((place) => JSON.stringify(place)).join(", ")}, and the result has no item there. The first item of books is books.0.`
         )
       );
 };

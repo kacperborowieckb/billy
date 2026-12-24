@@ -171,6 +171,61 @@ export const chatWithWebAnswers: SeedChat = {
   turns: [...webAnswerTurns, ...siteAnswerTurns],
 };
 
+export const chatWithFlatsInZablocie: SeedChat = {
+  turns: [
+    {
+      ownerText:
+        "find me flats to rent in Zabłocie in Kraków, up to 3000 zł a month",
+      toolCalls: [
+        searched(
+          "flats to rent Zabłocie Kraków up to 3000 zł",
+          "https://homes.example/zablocie/przemyslowa https://homes.example/zablocie/romanowicza https://rents.example/offers/slusarska-loft"
+        ),
+      ],
+      reply:
+        "three fit: Przemysłowa https://homes.example/zablocie/przemyslowa, Romanowicza https://homes.example/zablocie/romanowicza, and Ślusarska https://rents.example/offers/slusarska-loft",
+    },
+  ],
+};
+
+export const chatWithFlatsInDebniki: SeedChat = {
+  turns: [
+    {
+      ownerText: "any flats to rent in Dębniki in Kraków up to 3000 zł?",
+      toolCalls: [
+        searched(
+          "flats to rent Dębniki Kraków up to 3000 zł",
+          "https://homes.example/debniki/barska https://rents.example/offers/madalinskiego"
+        ),
+      ],
+      reply:
+        "two of them: Barska https://homes.example/debniki/barska and Madalińskiego https://rents.example/offers/madalinskiego",
+    },
+  ],
+};
+
+export const chatThatComesBackToRunning: SeedChat = {
+  turns: [
+    {
+      ownerText: "how many km were my last two runs together?",
+      reply: "24 km, 8 and then 16 before it",
+    },
+    {
+      ownerText: "and the two before them?",
+      reply: "14.5 km, 6.5 and 8",
+    },
+    {
+      ownerText: "what was my target for the half marathon again?",
+      reply: "1 h 50 min",
+    },
+    {
+      ownerText:
+        "ok and my last two runs again? I ask you this all the time, I lose track of it",
+      reply: "24 km together, 8 and 16",
+    },
+  ],
+};
+
 export const chatWithFlatRequest: SeedChat = {
   turns: [
     {

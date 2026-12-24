@@ -2,7 +2,18 @@
 
 The rules that are true now for Billy Pages: pages that Billy makes for the Owner, with current values. The full design is spec [#1160](https://github.com/kacperborowieckb/billy/issues/1160). Terms follow [CONTEXT.md](../../CONTEXT.md).
 
-Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)); a page from the research of a job, with its date and Update ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)); Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)); dated copies as a PDF, a picture, or a CSV ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)). Also built: "Ask Billy about this page", changes in words, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)).
+Built: the page renderer, the first kit, and the bench ([#1164](https://github.com/kacperborowieckb/billy/issues/1164)); a page of the Owner's records that opens live in Telegram ([#1165](https://github.com/kacperborowieckb/billy/issues/1165)); the page screen and the Pages list in the app ([#1167](https://github.com/kacperborowieckb/billy/issues/1167)); sources from connected services and Reminders ([#1168](https://github.com/kacperborowieckb/billy/issues/1168)); a page from the research of a job, with its date and Update ([#1169](https://github.com/kacperborowieckb/billy/issues/1169)); Billy's look at the picture ([#1166](https://github.com/kacperborowieckb/billy/issues/1166)); dated copies as a PDF, a picture, or a CSV ([#1170](https://github.com/kacperborowieckb/billy/issues/1170)). Also built: "Ask Billy about this page", changes in words, undo, and delete ([#1171](https://github.com/kacperborowieckb/billy/issues/1171)); the form of an answer and the offer of a page ([#1172](https://github.com/kacperborowieckb/billy/issues/1172)).
+
+## Which form, and the offer of a page
+
+The instructions give the goal and the reasons, and no list of cases. No code chooses the form. The rules are in `apps/agent/src/personal-agent/answer-form-rule.ts`.
+
+- **The form.** `answerFormRule` says to choose the form with the most value for the Owner: words, a picture, a page, or a file. Words are the usual form. A form that the Owner names wins. The rule is in the system text of each run that has `billy_pages`, and in the instructions of each job.
+- **A request needs no question.** When the Owner asks for something and a page is its best form, Billy makes the page at once.
+- **The offer.** With no request, Billy can offer a page in one sentence that says what the page would show. He makes it only after a yes, and offers the same page one time. The offer has no button, because a page changes no record and `billy_pages` can be no action of a Proposal.
+- **In a Proactive Turn** the offer goes only into a message that Billy sends for another reason, so the proactive gate and the Budget hold with no new way to send. Such a run has no `billy_pages`, so it cannot make a page. The yes of the Owner comes in the chat, and Billy makes the page there.
+- **The design.** The description of the tool says to design each page for its own question, with the most important thing first, and not as a list of equal number tiles. [The look](#the-look) refuses a generic page.
+- **A typed fact in a Script.** The number check reads the layout and the labels, not the Script of a source. The description says that a fact typed into a Script is a typed number too. Code does not check this.
 
 ## Make a page
 
@@ -185,7 +196,7 @@ A copy is a File with the values and the times of one moment, and it never chang
 
 ## Proof
 
-The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, `pnpm control device chat --open-page` opens it as the app does, `--share` with either command shares it in each form, `--say-about-page` changes, undoes, or deletes it in words, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)).
+The bench draws a page to a picture and lists its requests with no deploy ([renderer guide](../verification/billy-page.md)). `pnpm control request --open-page` makes and opens a page on a local Worker, `pnpm control device chat --open-page` opens it as the app does, `--share` with either command shares it in each form, `--say-about-page` changes, undoes, or deletes it in words, and `pnpm control mcp-flow --part week-page` makes and opens a page of the week with the fake calendar ([agent guide](../verification/agent.md#billy-pages)). The Eval Cases `page-*` measure the pages, the form, and the offer with the real model ([Eval](../verification/agent.md#eval)).
 
 ## Why
 

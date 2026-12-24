@@ -13,6 +13,7 @@ import { messageBackgroundJobToolName } from "../background-job/message-backgrou
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { stopBackgroundJobToolName } from "../background-job/stop-background-job-tool-name.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { scriptUseRule } from "../code-mode/script-use-rule.ts";
 import {
@@ -63,6 +64,7 @@ import { setTimeZoneCall, settingsWith } from "../settings/settings-names.ts";
 import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { triggerToolName } from "../trigger/trigger-values.ts";
 import { abilitiesListOf } from "./abilities-list.ts";
+import { answerFormRule, pageMakingRule } from "./answer-form-rule.ts";
 import { codeStatusOpening } from "./approval-status-row.ts";
 import {
   identityNotPickedLine,
@@ -125,6 +127,9 @@ const abilityRules = (behavior: BehaviorConfig, tools: AgentTools) => [
   ...(toolNamed(tools, runScriptToolName) === undefined
     ? []
     : [`- Scripts: ${scriptUseRule}`]),
+  ...(toolNamed(tools, billyPagesToolName) === undefined
+    ? []
+    : [`- Form of an answer: ${answerFormRule} ${pageMakingRule}`]),
   `- Background Jobs: ${jobOnlyAbilitiesText} For such work, start one at once and do not ask first (${startBackgroundJobToolName}). Code takes the goal from the Owner's own words, and the job runs outside this chat. Reply in one short sentence with what you will do and that the result comes as a message. Show no plan and no cost. Code adds a Show me button. A job that takes long asks the Owner "Keep going?" with buttons; only the Owner answers it. At most ${behavior.maxRunningBackgroundJobs} jobs run at once. When the Owner asks what runs in the background, call ${listBackgroundJobsToolName}. When the Owner adds to or changes a running job in their own words, pass their words to it (${messageBackgroundJobToolName}). When the Owner says to stop a job, such as "stop that", call ${stopBackgroundJobToolName} with its id as jobId, or with no input when they name none.`,
   `- ${connectPhoneToolName}: When the Owner asks to connect, pair, or set up the app on a phone, call it, also when an earlier reply spoke of a button. Code sends a Connect your phone button only after a call of ${connectPhoneToolName} succeeded in this Turn. The page that the button opens shows a QR code and a link for the app. Never write a link or a code.`,
   `- ${showDevicesToolName}: When the Owner asks to see, remove, or revoke a paired phone or device, for example a lost phone, call it, also when an earlier reply spoke of a button. Code sends a Your devices button only after a call of ${showDevicesToolName} succeeded in this Turn. The page lists the devices with a Revoke button for each. You cannot revoke a device yourself: only the Owner does, on that page, in the app settings, or through the Operator. Never write a link.`,

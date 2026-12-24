@@ -6,6 +6,7 @@ import {
 import { DateTime, Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { Journal } from "../src/journal/journal.ts";
 import { UsageLedger } from "../src/model-gateway/usage-ledger.ts";
 import { Notes } from "../src/notes/notes.ts";
@@ -21,6 +22,7 @@ import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts"
 import type { Schedules } from "../src/schedule/schedules.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { TurnTraces } from "../src/tracing/turn-trace.ts";
+import { cardsShown, pageInput } from "./billy-page-flow.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   fakeMetrics,
@@ -34,6 +36,7 @@ import {
   sideSessionRulePhrases,
 } from "./fakes.ts";
 import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
+import { sqlIn } from "./routine-flow.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
@@ -271,6 +274,53 @@ describe("a Brief whose stored prompt is older than the Brief prompt", () => {
     );
     expect(saved).toContain("[Brief, ");
     expect(saved).not.toContain("[Follow-up, ");
+  });
+});
+
+const pageCountOf = (ownerId: string) =>
+  sqlIn(ownerId, "SELECT page_id FROM billy_pages").then((rows) => rows.length);
+
+describe("a Brief that offers a page", () => {
+  const offer =
+    "Good morning. I can put your runs on one page, with each week and the longest one.";
+
+  const runsPage = pageInput([
+    {
+      kind: "script",
+      name: "runs",
+      label: "Runs",
+      sources: {},
+      script:
+        "async function run() { return { values: { result: { value: 24 } } }; }",
+    },
+  ]);
+
+  it("has no tool for a page and stores none, and the page comes after the yes of the Owner", async () => {
+    const telegramUserId = 100_991;
+    const ownerId = await ownerWithBrief(telegramUserId);
+    scriptModel([{ say: offer }]);
+
+    await makeBriefDue(ownerId);
+
+    await vi.waitFor(() =>
+      expect(fakeTelegram.sent.at(-1)?.body.text).toBe(offer)
+    );
+    expect(lastModelCall().tools?.map(({ name }) => name)).not.toContain(
+      billyPagesToolName
+    );
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
+    expect(await pageCountOf(ownerId)).toBe(0);
+
+    scriptModel([
+      { callTool: billyPagesToolName, input: runsPage },
+      { say: "The page shows your runs." },
+    ]);
+    await telegramWebhook(
+      textUpdate({ fromUserId: telegramUserId, text: "yes please" })
+    );
+
+    await cardsShown(1);
+    expect(await pageCountOf(ownerId)).toBe(1);
   });
 });
 

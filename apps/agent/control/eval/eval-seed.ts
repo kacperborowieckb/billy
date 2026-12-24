@@ -40,5 +40,8 @@ export const evalSeedOf = (
     ...(caseSeed?.gmailThreads === undefined
       ? {}
       : { gmailThreads: caseSeed.gmailThreads }),
+    ...(caseSeed?.calendarEvents === undefined
+      ? {}
+      : { calendarEvents: caseSeed.calendarEvents }),
   };
 };

@@ -1,11 +1,13 @@
-import { Data, Effect, Schema } from "effect";
+import { Data, DateTime, Effect, Schema } from "effect";
 
+import { calendarCatalogEntry } from "../control/mcp-flow/calendar-profile-entry.ts";
 import { gmailCatalogEntry } from "../control/mcp-flow/gmail-profile-entry.ts";
 import { notionCatalogEntry } from "../control/mcp-flow/notion-profile-entry.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { edge } from "../src/edge/edge.ts";
 import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
+import { eventsOfThisWeek } from "./eval-calendar.ts";
 import {
   BackgroundRunRequestSchema,
   evalRoutes,
@@ -67,7 +69,7 @@ const addEvalConnection = (env: Env, ownerId: string, catalogId: string) =>
 
 const connectSeededServices = Effect.fnUntraced(function* connectSeededServices(
   env: Env,
-  { ownerId, notionPages, gmailThreads }: SeedRequest
+  { ownerId, timeZone, notionPages, gmailThreads, calendarEvents }: SeedRequest
 ) {
   const hub = evalMcpHubFor(env, ownerId);
   if (notionPages !== undefined) {
@@ -81,6 +83,17 @@ const connectSeededServices = Effect.fnUntraced(function* connectSeededServices(
       await hub.useGmailThreads(gmailThreads);
     });
     yield* addEvalConnection(env, ownerId, gmailCatalogEntry.catalogId);
+  }
+  if (calendarEvents !== undefined) {
+    const events = eventsOfThisWeek(
+      calendarEvents,
+      timeZone,
+      yield* DateTime.now
+    );
+    yield* Effect.tryPromise(async () => {
+      await hub.useCalendarEvents(events);
+    });
+    yield* addEvalConnection(env, ownerId, calendarCatalogEntry.catalogId);
   }
 });
 

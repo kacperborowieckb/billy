@@ -69,7 +69,7 @@ const quoted = (texts: readonly string[]) =>
   texts.map((text) => JSON.stringify(text)).join(", ");
 
 export const typedNumbersMessageOf = (numbers: readonly string[]) =>
-  `The layout or a label holds ${numbers.length === 1 ? "a number" : "numbers"} that no source gave: ${quoted(numbers)}. A page shows only numbers from its sources. Put each number in a source and refer to it by name, such as {{race.day | date}}, or write the text with no digit.`;
+  `The layout or a label holds ${numbers.length === 1 ? "a number" : "numbers"} that no source gave: ${quoted(numbers)}. A page shows only numbers from its sources. Put each number in a source and refer to it by name, such as {{garden.plantedOn | date}}, or write the text with no digit.`;
 
 const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
   layout,

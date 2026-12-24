@@ -6,6 +6,8 @@ import type { WebSearchResult } from "../src/web-search/web-search.ts";
 import {
   clinicListPageUrl,
   flatListPageUrl,
+  flatsInDebniki,
+  flatsInZablocie,
   potteryPageUrl,
   swimClubPageUrl,
   vacuumReviews,
@@ -81,6 +83,15 @@ const flatResults: readonly WebSearchResult[] = [
   },
 ];
 
+const flatOfferResults = (
+  flats: typeof flatsInZablocie
+): readonly WebSearchResult[] =>
+  flats.map(({ url, street }) => ({
+    url,
+    title: `Flat to rent, ${street}, Kraków`,
+    description: "Rent, fees, area, and floor of the flat are on its page.",
+  }));
+
 const resultsFor = (query: string) => {
   const words = query.toLowerCase();
   if (words.includes("lumo")) {
@@ -88,6 +99,12 @@ const resultsFor = (query: string) => {
   }
   if (words.includes("pottery")) {
     return potteryResults;
+  }
+  if (/zab[łl]oci|przemys[łl]ow|romanowicz|[śs]lusarsk/u.test(words)) {
+    return flatOfferResults(flatsInZablocie);
+  }
+  if (/d[ęe]bni|barsk|madali[ńn]sk/u.test(words)) {
+    return flatOfferResults(flatsInDebniki);
   }
   if (/dermatolog|clinic|lekarz/u.test(words)) {
     return clinicResults;
