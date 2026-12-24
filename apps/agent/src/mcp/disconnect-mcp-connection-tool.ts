@@ -7,6 +7,7 @@ import {
   recordedTool,
   unconfirmedToolMessage,
 } from "../personal-agent/recorded-tool.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -91,7 +92,11 @@ export const disconnectMcpConnectionTool = (
         return entry;
       }),
       approvalSummary: (entry) => `Disconnect ${entry.displayName}`,
-      targetLabel: (entry) => sameTarget(`disconnect of ${entry.displayName}`),
+      targetLabel: (entry) =>
+        sameTarget(
+          `disconnect of ${entry.displayName}`,
+          spokenChange("disconnect", entry.displayName, [entry.displayName])
+        ),
       hasExternalEffect: true as const,
       approvedRunOutcomeOf,
       failureMessage:

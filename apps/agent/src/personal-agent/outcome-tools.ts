@@ -144,6 +144,13 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
     });
     const askOwner = (call: ApprovalRequestedCall) =>
       askingOwner(call).pipe(Effect.provide(draftingContext), Effect.orDie);
+    const outsideChangesOfRun = callReview.outsideChanges.pipe(
+      Effect.map((outsideCalls) => ({
+        outsideCalls,
+        readOutsideText: turnGate.trust.readOwnOutsideText(),
+      }))
+    );
+    const runWithoutOwnerWords = turnGate.runWithoutOwnerWords === true;
     const placeToolHost = yield* ToolPlacement;
     const toolHost = yield* placeToolHost(
       hold.guarded(
@@ -271,7 +278,8 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             tools,
             approvalWaits: false,
             textReplyNeeded,
-            outsideChanges: yield* callReview.outsideChanges,
+            outsideChanges: yield* outsideChangesOfRun,
+            runWithoutOwnerWords,
           }));
         return reactionInstead
           ? replied(steps, "reaction", { emoji: defaultReaction })
@@ -280,7 +288,6 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
               kind: "reply",
             });
       }
-      const outsideChanges = yield* callReview.outsideChanges;
       const refusal = yield* refusalOfCalls(
         calls,
         {
@@ -290,7 +297,8 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
           tools,
           approvalWaits: drafts.length > 0,
           textReplyNeeded,
-          outsideChanges,
+          outsideChanges: yield* outsideChangesOfRun,
+          runWithoutOwnerWords,
         },
         handOver
       );

@@ -15,10 +15,10 @@ import {
 import {
   fakeMcpServer,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { rowsOf } from "./forget-test-agent.ts";
 import {
   gmailCall,
   gmailCatalogId,
@@ -28,10 +28,11 @@ import {
   approvalsOf,
   askForCall,
   ownerWithConnection,
-  press,
   pressApprove,
   toolOutputOf,
 } from "./mcp-approval-flow.ts";
+import { pressOldButton } from "./old-undo-button.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const { trip, newsletter } = fakeGmailThreadIds;
@@ -78,23 +79,20 @@ const change = async (
   return ownerId;
 };
 
-const undoButtons = () =>
-  JSON.stringify(fakeTelegram.sent.at(-1)?.body.reply_markup ?? {});
+const undosOf = (ownerId: string) =>
+  rowsOf<{ undone_at: string | null }>(
+    ownerId,
+    "SELECT undone_at FROM receipt_undos"
+  );
 
 const tapUndo = async (userId: number) => {
   const answered = fakeTelegram.pressAnswers.length;
-  await press(
-    userId,
-    "undo:u1",
-    fakeTelegramMessageIdAt(fakeTelegram.sent.length - 1)
-  );
+  await pressOldButton(userId, "u1");
   await vi.waitFor(
     () => expect(fakeTelegram.pressAnswers.length).toBeGreaterThan(answered),
     { timeout: 10_000 }
   );
 };
-
-const undoneText = () => fakeTelegram.edits.at(-1)?.body.text;
 
 beforeEach(() => {
   resetFakes();
@@ -167,29 +165,27 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
 
     expect(await approvalsOf(ownerId)).toEqual([]);
     expect(labels()).toEqual({ ...before, ...after });
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-      "Done: change in Gmail"
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+      withTold("Changed.", "I changed something in Gmail.")
     );
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
 
     await tapUndo(userId);
 
     await vi.waitFor(() => expect(labels()).toEqual(before));
-    await vi.waitFor(() =>
-      expect(undoneText()).toContain("Undone: change in Gmail")
-    );
   });
 
-  it("offers no Undo for a mail that already has the label", async () => {
+  it("keeps no undo for a mail that already has the label", async () => {
     const { labels } = mailboxWith({ [newsletterMail]: ["INBOX", travel] });
     const before = labels();
 
-    await change(
+    const ownerId = await change(
       106_306,
       gmailCall("label_thread", { threadId: newsletter, labelIds: [travel] })
     );
 
     expect(labels()).toEqual(before);
-    expect(undoButtons()).not.toContain("undo:");
+    expect(await undosOf(ownerId)).toEqual([]);
   });
 
   it("keeps the Undo when only a part of it ran, and the next tap finishes it", async () => {
@@ -203,7 +199,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
         ? textResult("Backend error", true)
         : mailbox.answerTool(tool, args, params)
     );
-    await change(
+    const ownerId = await change(
       106_307,
       gmailCall("unlabel_thread", { threadId: trip, labelIds: ["INBOX"] })
     );
@@ -212,7 +208,7 @@ describe("a label change in Gmail", { timeout: 60_000 }, () => {
 
     expect(mailbox.labels()[firstTripMail]).toContain("INBOX");
     expect(mailbox.labels()[lastTripMail]).not.toContain("INBOX");
-    expect(undoneText() ?? "").not.toContain("Undone:");
+    expect(await undosOf(ownerId)).toEqual([{ undone_at: null }]);
 
     failing = false;
     await tapUndo(106_307);

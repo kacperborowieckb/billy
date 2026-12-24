@@ -4,6 +4,7 @@ import { textArgument } from "../approval/deciding-values.ts";
 import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { InvalidTimeZone } from "../preferences/invalid-time-zone.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { ensureBrief } from "../schedule/brief.ts";
 import type { Schedules } from "../schedule/schedules.ts";
@@ -119,7 +120,13 @@ export const timeZoneSetting = (
     Effect.map((zone): SettingTarget => {
       const name = DateTime.zoneToString(zone);
       return {
-        label: sameTarget(`change to the time zone, ${name}`),
+        label: sameTarget(
+          `change to the time zone, ${name}`,
+          spokenChange("set", `your time zone to ${name}`, [
+            name,
+            name.split("/").at(-1)?.replaceAll("_", " ") ?? name,
+          ])
+        ),
         approvalSummary: `Set the time zone to ${name}`,
         work: ({ toolCallId }) =>
           changeTimeZone(services, zone, toolCallId).pipe(

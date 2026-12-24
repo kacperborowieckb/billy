@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { SpokenChange } from "./spoken-change.ts";
+
 export type ChangeWords =
   | "new Note"
   | "change to a Note"
@@ -42,7 +44,8 @@ export type ChangeResult =
   | "not_run"
   | "unconfirmed"
   | "waits"
-  | "queued";
+  | "queued"
+  | "queued_undoable";
 
 export interface ToolChange {
   readonly words: ChangeWords;
@@ -79,6 +82,7 @@ export interface SavedItem {
   readonly savedAs: string;
   readonly listedAs?: string;
   readonly addsTarget?: true;
+  readonly spoken?: SpokenChange;
 }
 
 export interface DoneItem {
@@ -105,7 +109,7 @@ export interface ChangeReport {
   readonly recordsOf: (input: unknown) => readonly string[];
   readonly isMissingTarget: (failureMessage: string) => boolean;
   readonly changeOf: (input: unknown) => ToolChange | undefined;
-  readonly namesOnlyDeniedCalls: boolean;
+  readonly isHousekeeping: (input: unknown) => boolean;
   readonly changeResultOf: (output: unknown) => ChangeResult;
   readonly savedItemsOf: (output: unknown) => readonly SavedItem[];
   readonly doneItemOf: (output: unknown) => DoneItem | undefined;
@@ -116,7 +120,7 @@ export const changeReportOf = ({
   createsNew = false,
   fixesEveryTry = false,
   changeOf = changingNothing,
-  namesOnlyDeniedCalls = false,
+  isHousekeeping = () => false,
   changeResultOf = changeResultOfRun,
   savedItemsOf = () => [],
   doneItemOf = namingNoItem,
@@ -128,7 +132,7 @@ export const changeReportOf = ({
   createsNew,
   fixesEveryTry,
   changeOf,
-  namesOnlyDeniedCalls,
+  isHousekeeping,
   changeResultOf,
   savedItemsOf,
   doneItemOf,

@@ -6,7 +6,7 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { disconnectMcpConnectionToolName } from "../src/mcp/mcp-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import {

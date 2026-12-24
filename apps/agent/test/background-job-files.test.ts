@@ -389,7 +389,12 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
       "add_card",
     ]);
     expect(sentTexts()).toContainEqual(
-      expect.stringMatching(new RegExp(`^${jobReceiptLead}\n\nDone: `, "u"))
+      expect.stringMatching(
+        new RegExp(
+          `^${jobReceiptLead}\n\nI changed something in Test server\\.$`,
+          "u"
+        )
+      )
     );
     expect(await jobOf(ownerId)).toMatchObject({ status: "done" });
     expect(

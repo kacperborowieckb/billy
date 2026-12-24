@@ -38,7 +38,6 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { doneLines } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 interface ScheduleRow extends Record<string, SqlStorageValue> {
@@ -580,7 +579,7 @@ describe(
         value: { alreadyClosed: false },
       });
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        doneLines('close of the Open Loop "Renew the passport"').join("\n")
+        'I marked "Renew the passport" as done.'
       );
       expect(
         await openLoopIdsAmong(ownerId, [gift.noteId, passport.noteId])
@@ -617,7 +616,7 @@ describe(
         value: { alreadyClosed: false },
       });
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        doneLines('close of the Open Loop "Renew the passport"').join("\n")
+        'I marked "Renew the passport" as done.'
       );
     });
 
@@ -689,7 +688,7 @@ describe(
         value: { alreadyClosed: false },
       });
       expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-        doneLines('close of the Open Loop "Buy a gift for Ana"').join("\n")
+        'I marked "Buy a gift for Ana" as done.'
       );
     });
 

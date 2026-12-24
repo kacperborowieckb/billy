@@ -8,7 +8,7 @@ import { seedLabelledFollowUps } from "../eval/seed-proactive-messages.ts";
 import { followUpHabitsHeading } from "../src/night-review/follow-up-habit-words.ts";
 import { ProactiveMessages } from "../src/proactive/proactive-messages.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import {
   fakeMetrics,
   fakeModel,

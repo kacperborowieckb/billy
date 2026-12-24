@@ -23,10 +23,7 @@ import {
 } from "../mcp/mcp-queued-effect.ts";
 import { keepServiceChangeUndo } from "../mcp/mcp-service-undo.ts";
 import { mcpCallClass } from "../mcp/mcp-tool-services.ts";
-import type {
-  McpCallInput,
-  McpToolServices,
-} from "../mcp/mcp-tool-services.ts";
+import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { ChangeUndos } from "../receipt/change-undos.ts";
 import { doneLabel } from "../receipt/done-prefix.ts";
@@ -38,6 +35,7 @@ import type { ConversationRow } from "./conversation.ts";
 import { mcpToolServicesOf } from "./mcp-tool-services-of.ts";
 import { withdrawHeldSendsWhenPaused } from "./own-work-control.ts";
 import { showSettled } from "./settled-offers.ts";
+import { mcpCallOfSend, tellUnshownSend } from "./unshown-send.ts";
 
 const sendResultOfOutcome: Readonly<Record<McpOutcomeResult, SendResult>> = {
   confirmed: "sent",
@@ -69,12 +67,6 @@ interface ServiceSend {
   readonly send: OutboxSend;
 }
 
-const inputOf = (send: OutboxSend): McpCallInput => ({
-  connection: send.catalogId,
-  tool: send.tool,
-  arguments: send.arguments,
-});
-
 const doneLineOfSend = Effect.fnUntraced(function* doneLineOfSend({
   services,
   send,
@@ -105,7 +97,7 @@ const keepUndoOfSend = Effect.fnUntraced(function* keepUndoOfSend(
   }
   yield* keepServiceChangeUndo(services, {
     entry,
-    input: inputOf(send),
+    input: mcpCallOfSend(send),
     outcome,
     turnEventId: send.eventId,
     ownerApproval: undefined,
@@ -123,7 +115,7 @@ const callService = Effect.fnUntraced(function* callService({
   services,
   send,
 }: ServiceSend) {
-  yield* readMcpEarlierStateAgain(services, send.eventId, inputOf(send));
+  yield* readMcpEarlierStateAgain(services, send.eventId, mcpCallOfSend(send));
   const outcome = yield* services.hub.callTool({
     catalogId: send.catalogId,
     tool: send.tool,
@@ -137,7 +129,7 @@ const callService = Effect.fnUntraced(function* callService({
     eventId: send.eventId,
     catalogId: send.catalogId,
     tool: send.tool,
-    callClass: mcpCallClass(services, inputOf(send)),
+    callClass: mcpCallClass(services, mcpCallOfSend(send)),
     status: statusOf(outcome),
   });
   const state = settledStateOf(
@@ -197,6 +189,9 @@ const showSettledSend = Effect.fnUntraced(function* showSettledSend(
     recordedAs: `${send.eventId}:outbox:${send.sendId}`,
     rows: [settledRowOf(send, state)],
   });
+  if (state !== "sent") {
+    yield* tellUnshownSend(send, state);
+  }
   yield* showSettled(queuedSendOfferIdOf(send.sendId));
 });
 

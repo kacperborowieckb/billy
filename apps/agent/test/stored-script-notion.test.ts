@@ -25,6 +25,7 @@ import {
 } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
 import { quietHoursLaterToday } from "./quiet-hours-setup.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 
@@ -221,8 +222,12 @@ describe("the Sunday task move as a Stored Script", { timeout: 90_000 }, () => {
       { timeout: 20_000 }
     );
     const text = fakeTelegram.sent.at(-1)?.body.text ?? "";
-    expect(text).toContain('"Move tasks" ran.');
-    expect(text).toContain("Changes in 20 s: ");
+    expect(text).toBe(
+      withTold(
+        '"Move tasks" ran.',
+        'I will change "Pay rent" in Notion in 20 seconds.'
+      )
+    );
     expect(updates()).toHaveLength(updatesBefore);
     const [send, ...others] = await rowsOf<{ arguments: string }>(
       ownerId,

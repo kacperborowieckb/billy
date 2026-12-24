@@ -213,7 +213,10 @@ export const runModelTurn = <Failure, Requirements>({
         labels,
         scope: callReview.stopsTurn()
           ? everyChange
-          : savedOutsideAndNotDone(outsideChanges),
+          : savedOutsideAndNotDone({
+              outsideCalls: outsideChanges,
+              readOutsideText: trust.readOwnOutsideText(),
+            }),
         maxItems: behavior.maxReceiptItems,
       });
     const { outcome } = decided;

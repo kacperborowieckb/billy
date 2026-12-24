@@ -376,7 +376,6 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       giveFreePlaces: places.giveFree,
       running: runningJobs.running,
       lastEndedSince: runningJobs.lastEndedSince,
-      startedBy: runningJobs.startedBy,
       markStopped,
       wakeInstance: workflows.wake,
       wake,

@@ -32,7 +32,7 @@ The current rules for Goal Plans: the plan that Billy keeps for each goal of the
 - **Start.** When the Owner names a goal, the model starts a plan with no question. Code refuses a `goal` that is not in an own message or a Profile fact of the Owner.
 - **Owner words.** A start or a change runs only in a reply to a message that the Owner wrote, or after a tap of the Owner. The goal of a start, and the `ownerSaid` of a change (the words that ask for it), must be in that message. A forward has no Owner words.
 - **After outside text.** When the run read outside text, such as a web page or an email, a change, a pause, a continue, or an end also needs the goal in the Owner's message. Else it waits for a tap. One change needs only the words of the Owner: a [stop or a new start of a kind of help](#what-billy-learns) with no other field. So outside text cannot order a change of a plan.
-- **Receipt and undo.** Each change that ran with no tap has a Receipt line and an Undo button ([receipts-and-undo.md](receipts-and-undo.md#saved-a-change-that-billy-made-by-itself)). The undo of a start ends the plan.
+- **Receipt and undo.** Each change that ran with no tap has a Receipt item and an undo in words ([receipts-and-undo.md](receipts-and-undo.md#saved-a-change-that-billy-made-by-itself)). The reply of Billy says it. The undo of a start ends the plan.
 
 ## The goal step
 
@@ -76,7 +76,7 @@ A Quiet Look is a silent run in which Billy asks: what is new, and can I do some
 - **No calendar.** When Google Calendar is not connected, or the read fails, the look uses the plans and the Open Loops. The Owner gets no message about it.
 - **The calls.** All use the Model Task `quiet_look`. The first call picks at most one goal and the news that help it. The second names the topic of a goal that has no Web Search rule. The third does the work. A fourth call runs only when the Owner got earlier help with outside text for the goal, and says if the new help repeats it. An answer that code cannot read ends the look as `failed`, sends nothing, and leaves the news for the next look. Only the topic call differs: then the look goes on with no Web Search.
 - **Tools.** Only the work call has tools, and they only read: `search_notes`, `list_linked_notes`, `list_open_loops`, the read tools of the Connections, `run_script`, and `search_web` and `read_page` when the plan permits them. Code refuses each call whose call class is not `Read`, with no Approval card. Calendar text and Connection text make the run `untrusted`, so it changes no plan and gets no Web Search. When the look starts with such text, the web tools are not in its set. A look about a calendar event can still search another Connection, for example the mail ([Own accounts together](mcp-connections.md#own-accounts-together)). The text of earlier help with outside text is not in the work call, so it does not take the Web Search and the plan updates from later looks. One case differs: the look after a Yes gets the text of that question, because it must go on with it.
-- **Plan updates.** The work call can give a new `nextStep` and `billyCan`. Code writes them as the change `noted`, with no Receipt line.
+- **Plan updates.** The work call can give a new `nextStep` and `billyCan`. Code writes them as the change `noted`, with no Receipt item.
 - **Records.** A look writes its result, its Usage, its help, and [one reason](own-work.md#one-reason-for-each-wake) for each active goal. It has no Turn Trace.
 
 ### Goal Help
@@ -190,7 +190,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 - **`planned_jobs`** has the ops `list`, `plan`, `change`, and `stop`. `list` gives the open job of each goal with its time and its reason, and the last one with what came of it.
 - **A change needs the Owner:** a message that they wrote, or a tap. After outside text, a task that is not in their words waits for a card, and code writes the reason.
 - **What it keeps.** A new or changed job keeps the ids of the records and the private-text facts of the job that it replaces and of each earlier job with the same task. It also keeps the ids of the records that this Turn read, and of the records of each job that `list` showed in it. After a card, these ids come from the card, which saved them when it was made. So a Forget of a record still removes the job.
-- **Undo.** Each change has a Receipt line. The undo puts the earlier job back only while nothing changed since and its time is not over ([Receipts and undo](receipts-and-undo.md)).
+- **Undo.** Each change has a Receipt item. The undo puts the earlier job back only while nothing changed since and its time is not over ([Receipts and undo](receipts-and-undo.md)).
 
 ## The suggested watch
 
@@ -200,7 +200,7 @@ A Goal Job can end with one suggestion to watch a web page that will show a usef
 - **At most one in 7 days** for each Owner, also after a No, no answer, or a Forget. The time is in `watch_suggested_at` of the Quiet Look or of the Planned Job that started the job. The job gets the field only when the 7 days are over and fewer than 10 page watches are active, and when the Owner or a lesson did not [stop the suggestions](#what-billy-learns) for the goal. Otherwise code ignores it.
 - **Dropped in silence:** a page that this job did not read with success, a link in the name or in the "when" line, an Operator secret in any field, a suggestion that was told before, a watch of the Owner with the same page or name (also an ended or a stopped one), and a check that fails on the page. The answer of the job comes as always.
 - **In the Brief**, or in a message of its own as for a result. Code writes the question. Details sends the exact page, the rhythm, the last day, and what the check found, from the same Trigger version that Start activates. The 30 days start at that message.
-- **Start** makes the watch `active`, and code sends one line with a Stop button. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
+- **Start** makes the watch `active`, and code sends one line. Then it is a normal watch, also when the goal is later paused or ended. When 10 page watches are active, Start gets a plain notice and changes nothing, and the Owner can tap again later.
 - **The end of a suggestion.** No, 24 hours after the message, 7 days with no Brief, and a pause, an end, or a change of the goal or of `doneWhen` delete the Trigger. So does a No to Web Search. Before a message told it, code also deletes it when 10 page watches are active or the Owner now has a watch with the same page or name. A later tap gets a notice and starts nothing.
 - **The money.** The dry run is part of the cost of the job.
 
@@ -215,7 +215,7 @@ Self-started help is the help of a Goal Job. It has one of three kinds: `researc
 - **What a stop does.** Code drops the kind before the choice call, so a goal with no open kind brings no call and no search for a job. Code also stops a running or waiting job of the kind and drops its help that waits for a Brief.
 - **Only these two things.** A lesson never changes the number of jobs, watches, or messages, an amount of money, a tool, or the answer about the [Web Search](#the-question-before-a-web-search).
 - **Nothing is stored.** Code computes the lesson from the labels and from the rules of the Owner each time.
-- **The words of the Owner win.** `goal_plan` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt line and an Undo.
+- **The words of the Owner win.** `goal_plan` with op `change` takes `stopHelp` and `startHelpAgain`, each a list of kinds, with the words of the Owner. The plan keeps them in `help_rules`. "Stop researching this" works at once and has no end. "You can look again" ends a stop of the Owner and a learned one, and labels from before it do not count again. Each has a Receipt item and an undo in words.
 - **A stop of `research` by the Owner** also ends the Web Search of the looks for the goal, and drops a question about it that still waits for a Brief. A learned stop does neither.
 - **The Owner asks why.** `goal_plan` with op `list` gives `lastLooks`: the last three looks at the goal, each with its time and [reason](own-work.md#one-reason-for-each-wake). The model tells these facts and guesses no other reason.
 - **The Owner asks.** `goal_plan` with op `list` gives `learned`: each lesson by goal and kind with its reason, for example "The Owner did not want 3 results of this kind in a row".

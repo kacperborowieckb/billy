@@ -10,13 +10,7 @@ import {
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
-import {
-  fakeModel,
-  fakeTelegram,
-  fakeTelegramMessageIdAt,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { rowsOf } from "./forget-test-agent.ts";
 import {
   finishJob,
@@ -29,7 +23,8 @@ import {
   waitFor,
 } from "./job-start-flow.ts";
 import { agentOf, say } from "./mcp-approval-flow.ts";
-import { pauses, resumes, tapsLast } from "./own-work-flow.ts";
+import { pressOldButton } from "./old-undo-button.ts";
+import { pauses, resumes } from "./own-work-flow.ts";
 import { ringAlarm } from "./trigger-flow.ts";
 
 const slow = { timeout: 60_000 };
@@ -73,13 +68,6 @@ const lastButtonsOf = () =>
     .at(-1)
     ?.body.reply_markup?.inline_keyboard.flat()
     .map(({ text }) => text) ?? [];
-
-const tapsLastMessage = (userId: number, label: string) =>
-  tapsLast(
-    userId,
-    label,
-    fakeTelegramMessageIdAt(fakeTelegram.sent.length - 1)
-  );
 
 beforeEach(() => {
   resetFakes();
@@ -127,11 +115,13 @@ describe("The places of own jobs", slow, () => {
     const listed = JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt);
     expect(listed).toContain("scheduled_task");
     expect(listed).toContain("waitsForOtherJobs");
-    expect(lastButtonsOf().toSorted()).toEqual(
-      prompts.map((prompt) => `Stop: ${prompt}`).toSorted()
-    );
+    expect(lastButtonsOf()).toEqual([]);
 
-    await tapsLastMessage(userId, "Stop: First task");
+    const [firstJob] = await rowsOf<{ job_id: string }>(
+      ownerId,
+      "SELECT job_id FROM background_jobs WHERE start_context LIKE '%First task%'"
+    );
+    await pressOldButton(userId, `j${firstJob?.job_id}`);
     await waitFor(async () =>
       expect(await placesOf(ownerId)).toEqual([
         { status: "stopped", waits: false },

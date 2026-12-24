@@ -8,7 +8,7 @@ import type { MemoryReviewRequest } from "../src/night-review/memory-review-requ
 import { Notes } from "../src/notes/notes.ts";
 import { maxSearchLimit } from "../src/notes/search-notes-tool.ts";
 import { listChangesToolName } from "../src/receipt/list-changes-tool-name.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import {
   fakeMemoryReviewModel,
   fakeModel,

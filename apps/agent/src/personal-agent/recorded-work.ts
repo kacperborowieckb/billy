@@ -3,9 +3,10 @@ import { Effect, Schema } from "effect";
 
 import type { TargetLabel, TargetLabelOf } from "../receipt/target-label.ts";
 import type { RecordedToolDefinition, WorkCall } from "./recorded-tool.ts";
+import type { RanLabel } from "./redacted-label.ts";
 
 type LabelKeepingCall = WorkCall & {
-  readonly keepTargetLabel: (label: string) => Effect.Effect<void>;
+  readonly keepTargetLabel: (label: RanLabel) => Effect.Effect<void>;
 };
 
 export const recordedWorkOf = <
@@ -22,8 +23,10 @@ export const recordedWorkOf = <
     ? definition.work(input, call)
     : definition.resolve(input).pipe(
         Effect.tap((target) => {
-          const label = definition.targetLabel?.(target).ran;
-          return label === undefined ? Effect.void : keepTargetLabel(label);
+          const label = definition.targetLabel?.(target);
+          return label?.ran === undefined
+            ? Effect.void
+            : keepTargetLabel({ ran: label.ran, spoken: label.spoken?.ran });
         }),
         Effect.flatMap((target) => definition.work(target, call))
       );

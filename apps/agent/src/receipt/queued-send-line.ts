@@ -46,7 +46,7 @@ const settledPrefixOf = (state: SettledSendState, effect: QueuedEffect) => {
       return `${notDone}, it failed`;
     }
     case "unconfirmed": {
-      return "Not confirmed";
+      return "I cannot confirm that this went out";
     }
     default: {
       return state satisfies never;

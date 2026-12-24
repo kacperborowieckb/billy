@@ -4,10 +4,17 @@ import { quoted, shortenedTo } from "../approval/approval-summary.ts";
 import { unmarkUntrustedContent } from "../notes/note.ts";
 import type { QueuedEffect } from "./queued-send-line.ts";
 import { quotedInLine } from "./quoted-in-line.ts";
+import type { SpokenChange } from "./spoken-change.ts";
+
+export interface SpokenLabel {
+  readonly ran?: SpokenChange;
+  readonly notRun?: SpokenChange;
+}
 
 export interface TargetLabel {
   readonly ran?: string;
   readonly notRun?: string;
+  readonly spoken?: SpokenLabel;
   readonly sendsInSeconds?: number;
   readonly queuedEffect?: QueuedEffect;
 }
@@ -29,7 +36,11 @@ export const targetTitle = (text: string) =>
 export const targetTitles = (texts: readonly string[]) =>
   texts.map(targetTitle).join(", ");
 
-export const sameTarget = (label: string): TargetLabel => ({
+export const sameTarget = (
+  label: string,
+  spoken: SpokenChange
+): TargetLabel => ({
   ran: label,
   notRun: label,
+  spoken: { ran: spoken, notRun: spoken },
 });

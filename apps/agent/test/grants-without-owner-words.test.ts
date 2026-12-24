@@ -34,10 +34,12 @@ import {
 import { pauses } from "./own-work-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { withTold } from "./receipt-lines.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { startWatch } from "./trigger-flow.ts";
 
 const ana = "ana@example.com";
+const willAddYoga = 'I will add "Yoga" to Google Calendar in 20 seconds.';
 const attacker = "evil@example.com";
 const longAgo = "2000-01-01T00:00:00.000Z";
 const timeout = { timeout: 60_000 };
@@ -185,8 +187,7 @@ const revokeEachGrant = async (ownerId: string) => {
   );
 };
 
-const queuedLineAt = (index: number) =>
-  fakeTelegram.sent[index]?.body.text ?? "";
+const textAt = (index: number) => fakeTelegram.sent[index]?.body.text ?? "";
 
 const buttonsAt = (index: number) =>
   fakeTelegram.sent[index]?.body.reply_markup?.inline_keyboard.map(
@@ -214,10 +215,14 @@ describe("a Grant in a Scheduled Task Turn", timeout, () => {
 
     const sentIndex = await runScheduledTask(ownerId);
 
-    expect(queuedLineAt(sentIndex)).toMatch(
-      /^I planned your evening\.\n\nAdds in 20 s: /u
+    expect(textAt(sentIndex)).toBe(
+      withTold(
+        "I planned your evening.",
+        willAddYoga,
+        "I could not make the change in Google Calendar, 2 times."
+      )
     );
-    expect(buttonsAt(sentIndex)).toContain("undo:o1");
+    expect(buttonsAt(sentIndex)).toEqual([]);
     const [send, ...otherSends] = await outboxOf(ownerId);
     expect(otherSends).toEqual([]);
     expect(send?.state).toBe("waiting");
@@ -277,8 +282,13 @@ describe("a Grant in a Trigger Turn", timeout, () => {
       return index;
     });
 
-    expect(queuedLineAt(triggerIndex)).toMatch(/\n\nAdds in 20 s: /u);
-    expect(buttonsAt(triggerIndex)).toContain("undo:o1");
+    expect(textAt(triggerIndex)).toBe(
+      withTold(
+        "Acme sent an invoice. Yoga is set.",
+        "I could not make the change in Google Calendar, 2 times."
+      )
+    );
+    expect(buttonsAt(triggerIndex)).toEqual([]);
     expect(await outboxOf(ownerId)).toHaveLength(1);
     await waitFor(async () =>
       expect(await pendingOf(ownerId)).toHaveLength(proposalsOfLaunderedCalls)
@@ -322,8 +332,8 @@ describe("a Grant in a Job Turn", timeout, () => {
       expect(index).toBeGreaterThan(0);
       return index;
     });
-    expect(queuedLineAt(receiptIndex)).toMatch(/\n\nAdds in 20 s: /u);
-    expect(buttonsAt(receiptIndex)).toContain("undo:o1");
+    expect(textAt(receiptIndex)).toContain(willAddYoga);
+    expect(buttonsAt(receiptIndex)).toEqual([]);
     const [send, ...otherSends] = await outboxOf(ownerId);
     expect(otherSends).toEqual([]);
     expect(JSON.parse(send?.arguments ?? "{}")).toMatchObject({
@@ -360,8 +370,8 @@ describe(
         expect(await outboxOf(ownerId)).toMatchObject([{ state: "cancelled" }])
       );
       await waitFor(() =>
-        expect(fakeTelegram.edits.at(-1)?.body.text).toContain(
-          "I planned your evening."
+        expect(fakeTelegram.sent.map(({ body }) => body.text)).toContain(
+          'I could not add "Yoga" to Google Calendar.'
         )
       );
 

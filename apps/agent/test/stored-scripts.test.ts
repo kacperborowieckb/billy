@@ -44,6 +44,7 @@ import {
 } from "./own-work-flow.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
+import { withTold } from "./receipt-lines.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 import { expectWakeReasons, wakeReasonsOf } from "./wake-reason-rows.ts";
 
@@ -303,7 +304,7 @@ describe("Stored Script setup", timeout, () => {
 });
 
 describe("Stored Script run", timeout, () => {
-  it("runs an Undoable change with no model call and sends a Receipt with Undo", async () => {
+  it("runs an Undoable change with no model call and tells the change in one sentence with no button", async () => {
     const ownerId = await ownerWithCalendar(9134);
     await startStoredScript(9134, ownerId);
     await seedNote(ownerId, "Weekly review");
@@ -319,12 +320,7 @@ describe("Stored Script run", timeout, () => {
     const usageAfter = await usageTasksOf(ownerId);
     const newUsage = usageAfter.slice(usageBefore.length);
     expect(newUsage).toEqual(["script_run"]);
-    const buttons =
-      fakeTelegram.sent
-        .at(-1)
-        ?.body.reply_markup?.inline_keyboard.flat()
-        .map(({ callback_data }) => callback_data) ?? [];
-    expect(buttons.some((data) => data?.startsWith("undo:"))).toBe(true);
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
   });
 
   it("refuses an Intent outside the manifest and sends one plain line with no change", async () => {
@@ -426,7 +422,12 @@ describe("a Grant in a Stored Script run", timeout, () => {
 
     const covered = await runDueStoredScript(ownerId);
 
-    expect(covered).toMatch(/Adds in 20 s: /u);
+    expect(covered).toBe(
+      withTold(
+        '"Yoga" ran.',
+        'I will add "Yoga" to Google Calendar in 20 seconds.'
+      )
+    );
     const [send, ...otherSends] = await outboxOf(ownerId);
     expect(otherSends).toEqual([]);
     expect(JSON.parse(send?.arguments ?? "{}")).toMatchObject({

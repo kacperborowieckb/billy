@@ -7,10 +7,8 @@ import {
 } from "../channels/app/mobile-channel.ts";
 import { Channel } from "../channels/channel.ts";
 import {
-  acknowledgeOfferOf,
   fixWatchOfferOf,
   keepWatchingOfferOf,
-  watchStopOfferOf,
 } from "../channels/undo-offer.ts";
 import type { UndoOffer } from "../channels/undo-offer.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
@@ -60,19 +58,8 @@ const isStillTrue = (kind: TriggerNoticeKind, trigger: StoredTrigger) => {
 const pausedOffersOf = (
   reason: TriggerPauseReason,
   triggerId: string
-): readonly UndoOffer[] => {
-  switch (reason) {
-    case "tracker_deleted": {
-      return [acknowledgeOfferOf(triggerId)];
-    }
-    case "broken_check": {
-      return [fixWatchOfferOf(triggerId), watchStopOfferOf(triggerId)];
-    }
-    default: {
-      return [watchStopOfferOf(triggerId)];
-    }
-  }
-};
+): readonly UndoOffer[] =>
+  reason === "broken_check" ? [fixWatchOfferOf(triggerId)] : [];
 
 const serviceNameOf = Effect.fnUntraced(function* serviceNameOf({
   read,
@@ -96,7 +83,7 @@ const noticeLineOf = Effect.fnUntraced(function* noticeLineOf(
     case "unchecked": {
       return {
         text: uncheckedWatchText(trigger),
-        offers: [watchStopOfferOf(triggerId)],
+        offers: [],
       };
     }
     default: {
@@ -166,7 +153,7 @@ const sendNotice = Effect.fnUntraced(function* sendNotice({
   const sent = yield* channel.send({
     conversationId,
     text,
-    undoOffers: offers,
+    ...(offers.length === 0 ? {} : { undoOffers: offers }),
   });
   if (sent._tag === "Failed" && sent.mayBeInChat !== true) {
     yield* Effect.logWarning("A line of a watch was not sent", {

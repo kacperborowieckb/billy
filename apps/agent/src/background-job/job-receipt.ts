@@ -8,9 +8,9 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { targetLabelsOfSteps } from "../personal-agent/target-labels.ts";
 import { TurnProgress } from "../personal-agent/turn-progress.ts";
 import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
+import { messageWithChanges } from "../receipt/message-with-changes.ts";
 import {
   everyChange,
-  messageWithReceipt,
   receiptAfter,
   ReceiptSchema,
   receiptOf,
@@ -83,7 +83,7 @@ export const queueJobTurnReceipt = Effect.fnUntraced(
             messageId: messageIdOf(eventId, untold.value),
             jobId,
             kind: "receipt",
-            text: messageWithReceipt(jobReceiptLead, untold),
+            text: messageWithChanges(jobReceiptLead, untold),
             approvalsEventId: null,
             trustLevel,
             sendAt: DateTime.formatIso(yield* DateTime.now),

@@ -1,0 +1,1 @@
+ALTER TABLE `turn_target_labels` ADD `spoken` text;

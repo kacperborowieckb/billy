@@ -1346,7 +1346,11 @@ const silenceRefusalAfter = async (
           tools: refusalTools,
           approvalWaits: false,
           textReplyNeeded: false,
-          outsideChanges: new Set(),
+          outsideChanges: {
+            outsideCalls: new Set(),
+            readOutsideText: false,
+          },
+          runWithoutOwnerWords: false,
         })
       )
   );

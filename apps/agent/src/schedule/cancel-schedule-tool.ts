@@ -4,6 +4,7 @@ import { targetArguments } from "../approval/deciding-values.ts";
 import { scheduleRecordKey } from "../approval/record-keys.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { quotedInLine } from "../receipt/quoted-in-line.ts";
+import { sameTarget } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { DoneItem } from "../receipt/tool-change.ts";
 import { shortLocalTimeOf } from "../time/local-time.ts";
@@ -17,7 +18,7 @@ import {
 } from "./schedule-presentation.ts";
 import { scheduleRecordsOf } from "./schedule-records.ts";
 import { storedScheduleText } from "./schedule-summary.ts";
-import { scheduleTargetText } from "./schedule-target-label.ts";
+import { scheduleTargetText, spokenSchedule } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
@@ -95,15 +96,19 @@ export const cancelScheduleTool = (
           ),
           timeZone: ownerTimeZone,
         }),
-      targetLabel: ({ schedule, timeZone }) => ({
-        notRun: `cancel of ${scheduleTargetText({
+      targetLabel: ({ schedule, timeZone }) => {
+        const cancelled = {
           action: schedule.action,
           dueAt: schedule.nextDueAt,
           timeZone:
             schedule.repeat?.timeZone ??
             Option.getOrElse(timeZone, () => DateTime.zoneMakeOffset(0)),
-        })}`,
-      }),
+        };
+        return sameTarget(
+          `cancel of ${scheduleTargetText(cancelled)}`,
+          spokenSchedule("cancel", cancelled)
+        );
+      },
       change: changing("change to a Schedule"),
       undoable: () => true,
       recordsOf: ({ scheduleId }) => [scheduleRecordKey(scheduleId)],

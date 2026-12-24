@@ -5,6 +5,7 @@ import type { DecidingArguments } from "../approval/deciding-values.ts";
 import { OwnWorkModeSchema } from "../own-work/own-work-state.ts";
 import type { OwnWorkMode } from "../own-work/own-work-state.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { failingWith } from "./setting.ts";
 import type { Setting, SettingServices, SettingTarget } from "./setting.ts";
@@ -29,10 +30,12 @@ const changeWordsOf = {
   paused: {
     label: "pause of your own work",
     summary: "Pause all work that you start by yourself",
+    spoken: spokenChange("pause", "what I do by myself", ["paused"]),
   },
   on: {
     label: "resume of your own work",
     summary: "Start your own work again",
+    spoken: spokenChange("resume", "what I do by myself", ["resumed"]),
   },
 } as const satisfies Record<OwnWorkMode, object>;
 
@@ -55,9 +58,9 @@ const changeTargetOf = (
   mode: OwnWorkMode
 ): SettingTarget => {
   const { preferences, eventId } = services;
-  const { label, summary } = changeWordsOf[mode];
+  const { label, summary, spoken } = changeWordsOf[mode];
   return {
-    label: sameTarget(label),
+    label: sameTarget(label, spoken),
     approvalSummary: summary,
     work: ({ toolCallId }) =>
       withPreferenceUndo(

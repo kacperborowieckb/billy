@@ -7,10 +7,8 @@ import { Journal } from "../src/journal/journal.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { Profile } from "../src/profile/profile.ts";
-import {
-  changedSinceMessage,
-  undoReceiptItemToolName,
-} from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { briefPrompt } from "../src/schedule/brief-prompt.ts";
 import { ensureBrief } from "../src/schedule/brief.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
@@ -113,9 +111,7 @@ interface PreferenceCase {
   readonly key: string;
   readonly meteredAs: string;
   readonly changedBy: string;
-  readonly putBack: string;
-  readonly doneAs: string;
-  readonly putBackAs: string;
+  readonly toldAs: string;
   readonly first: (noteId: string) => Record<string, unknown>;
   readonly second: (noteId: string) => Record<string, unknown>;
   readonly storedFirst: (noteId: string) => string;
@@ -129,9 +125,7 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "quiet_hours",
     meteredAs: "settings.quiet_hours",
     changedBy: "change to Quiet Hours",
-    putBack: "Quiet Hours put back",
-    doneAs: "change to Quiet Hours, 21:00-08:00",
-    putBackAs: "the default",
+    toldAs: "I set your quiet hours to 21:00-08:00.",
     first: () => ({ op: "quiet_hours", start: "21:00", end: "08:00" }),
     second: () => ({ op: "quiet_hours", start: "22:00", end: "07:00" }),
     storedFirst: () => '{"start":"21:00","end":"08:00"}',
@@ -143,9 +137,7 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "proactive_message_budget",
     meteredAs: "settings.message_budget",
     changedBy: "change to the message Budget",
-    putBack: "Budget put back",
-    doneAs: "change to the message Budget, 2 messages a day",
-    putBackAs: "the default",
+    toldAs: "I set my limit to 2 messages a day.",
     first: () => ({ op: "message_budget", sends: 2 }),
     second: () => ({ op: "message_budget", sends: 4 }),
     storedFirst: () => "2",
@@ -157,9 +149,7 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "identity_preset",
     meteredAs: "settings.identity_preset",
     changedBy: "change to the Identity Preset",
-    putBack: "Identity Preset put back",
-    doneAs: "change to the Identity Preset, Sharp",
-    putBackAs: "the default",
+    toldAs: "I changed how I sound to Sharp.",
     first: () => ({ op: "identity_preset", preset: "sharp" }),
     second: () => ({ op: "identity_preset", preset: "cheeky" }),
     storedFirst: () => '"sharp"',
@@ -171,9 +161,7 @@ const preferenceCases: readonly PreferenceCase[] = [
     key: "muted_proactive_messages",
     meteredAs: "settings.mutes",
     changedBy: "change to a mute",
-    putBack: "Mute put back",
-    doneAs: 'Mute of "Seeded task"',
-    putBackAs: '"Seeded task"',
+    toldAs: 'I set fewer messages about "Seeded task".',
     first: (noteId) => ({ op: "mutes", action: "mute", openLoopIds: [noteId] }),
     second: (noteId) => ({
       op: "mutes",
@@ -249,7 +237,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
       ]);
       scriptReviewer([refused]);
       await forwardedThenSay(userId, ownerId, "change it");
-      expect(sentTexts()[0]).toBe(`Done.\n\nDone: ${testCase.doneAs}`);
+      expect(sentTexts()[0]).toBe(`Done.\n\n${testCase.toldAs}`);
       expect(await storedOf(ownerId, testCase.key)).toEqual([
         testCase.storedFirst(noteId),
       ]);
@@ -259,9 +247,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
       scriptModel([{ callTools: [undoOf("u1")] }, { say: "Undone." }]);
       await say(userId, ownerId, "undo that");
 
-      expect(sentTexts().at(-1)).toBe(
-        `Undone.\n\nUndone: ${testCase.putBack}: ${testCase.putBackAs}`
-      );
+      expect(sentTexts().at(-1)).toBe("Undone.");
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
       expect(undoPoints()).toEqual([
         ["undo", "undone", "", testCase.meteredAs],
@@ -345,7 +331,9 @@ describe("undo of a preference, a mute, or a style rule", () => {
       await say(userId, ownerId, "undo that");
 
       expect(lastPromptText()).toContain(changedSinceMessage);
-      expect(sentTexts().at(-1)).toBe("Cannot.");
+      expect(sentTexts().at(-1)).toBe(
+        "Cannot.\n\nI could not undo that change."
+      );
       expect(await storedOf(ownerId, testCase.key)).toEqual([
         testCase.storedFirst(noteId),
       ]);
@@ -381,9 +369,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
       await say(userId, ownerId, "undo that");
 
       expect(lastPromptText()).toContain(`- u1: Done: 1 ${testCase.changedBy}`);
-      expect(sentTexts().at(-1)).toBe(
-        `Undone.\n\nUndone: ${testCase.putBack}: ${testCase.putBackAs}`
-      );
+      expect(sentTexts().at(-1)).toBe("Undone.");
       expect(await storedOf(ownerId, testCase.key)).toEqual([]);
       expect(undoPoints()).toEqual([
         ["undo", "undone", "", testCase.meteredAs],
@@ -511,9 +497,7 @@ describe("undo of a preference, a mute, or a style rule", () => {
       expect(entryRows.map(({ entry_id }) => entry_id)).toEqual([
         entry.entryId,
       ]);
-      expect(sentTexts().at(-1)).toBe(
-        'Undone.\n\nUndone: Style rules put back: "No emoji", "Replies are one line", "Replies are short"'
-      );
+      expect(sentTexts().at(-1)).toBe("Undone.");
       expect(undoPoints()).toEqual([
         ["undo", "undone", "", learnStyleToolName],
       ]);

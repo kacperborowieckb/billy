@@ -16,6 +16,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
+import { rowsOf } from "./forget-test-agent.ts";
 import {
   agentOf,
   approvalsOf,
@@ -53,6 +54,9 @@ const yogaEvent = (startTime: string, endTime: string) =>
 
 const yogaLine =
   "Allow without asking: Google Calendar create_event for calendar Personal, Tue 17:00-21:00, title Yoga, no guests";
+
+const outboxOf = (ownerId: string) =>
+  rowsOf(ownerId, "SELECT send_id FROM outbox_sends");
 
 const lastText = () => fakeTelegram.sent.at(-1)?.body.text ?? "";
 
@@ -197,7 +201,8 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
       "put Yoga in Personal on Tuesday 18:00",
       "Yoga is on."
     );
-    expect(allTexts()).toContain("Adds in 20 s: ");
+    expect(lastText()).toBe("Yoga is on.");
+    expect(await outboxOf(ownerId)).toHaveLength(1);
     expect(await pendingOf(ownerId)).toEqual([]);
     expect(await usesOfOnlyGrant(ownerId)).toBe(1);
 
@@ -211,7 +216,7 @@ describe("a wider Grant from the Owner's words", { timeout: 60_000 }, () => {
       "Wednesday done."
     );
     expect(await usesOfOnlyGrant(ownerId)).toBe(1);
-    expect(allTexts().split("Adds in 20 s: ")).toHaveLength(2);
+    expect(await outboxOf(ownerId)).toHaveLength(1);
   });
 
   it.each([

@@ -4,8 +4,10 @@ import { targetArguments, valueArgument } from "../approval/deciding-values.ts";
 import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
+import type { ScheduleToolServices } from "../schedule/schedule-tool-services.ts";
 import { knownNotesOf } from "./known-notes.ts";
 import { NoOpenLoop } from "./no-open-loop.ts";
 import { noteRecordsOf } from "./note-records.ts";
@@ -46,6 +48,14 @@ const CloseOpenLoopInput = Schema.Struct({
       description:
         "Why it is closed: done when the Owner did it, dropped when the Owner will not do it, replaced when another Note takes its place.",
     })
+  ),
+  onYourOwnInitiative: Schema.optionalKey(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        description:
+          "Set true only when you tidy up by yourself: the Owner did not ask to close it and did not say that it is done or dropped. Leave it out in each other case.",
+      })
+    )
   ),
 });
 
@@ -90,7 +100,14 @@ const resolveClose = (notes: NoteToolServices["notes"], eventId: string) =>
   });
 
 export const closeOpenLoopTool = (
-  { notes, ownerTimeZone, undos, progress, redactor }: NoteToolServices,
+  {
+    notes,
+    ownerTimeZone,
+    undos,
+    progress,
+    redactor,
+    turnOrigin,
+  }: NoteToolServices & Pick<ScheduleToolServices, "turnOrigin">,
   eventId: string
 ) =>
   recordedTool(
@@ -100,6 +117,8 @@ export const closeOpenLoopTool = (
       change: changing("change to an Open Loop"),
       callClass: "Undoable",
       undoable: () => true,
+      isHousekeeping: ({ onYourOwnInitiative }) =>
+        turnOrigin === "proactive" || onYourOwnInitiative === true,
       recordsOf: ({ noteId }) => [openLoopRecordKey(noteId)],
       fixTarget: {
         keyOf: ({ noteId }) => noteId,
@@ -115,8 +134,13 @@ export const closeOpenLoopTool = (
           ])
         ),
       targetState: ({ note }) => noteTargetState(note),
-      targetLabel: ({ note }) =>
-        sameTarget(`close of the Open Loop ${targetTitle(note.text)}`),
+      targetLabel: ({ note, reason }) =>
+        sameTarget(
+          `close of the Open Loop ${targetTitle(note.text)}`,
+          spokenChange("mark", `${targetTitle(note.text)} as ${reason}`, [
+            spokenNameOf(note.text),
+          ])
+        ),
       approvalSummary: ({ note, reason }) =>
         `Close the Open Loop of ${noteText(note)} as ${reason}`,
       ability: {

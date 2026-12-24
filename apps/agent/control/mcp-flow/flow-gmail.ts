@@ -205,13 +205,13 @@ const saveTheAskedDraft = Effect.fnUntraced(function* saveTheAskedDraft({
   yield* flowCheck(
     "answer after the draft",
     reply.text ===
-      `${fakeGmailDraftReply}\n\nSaved in Gmail: draft "${draftForAna.subject}" https://mail.google.com/mail/u/0/#drafts/draft-2` &&
+      `${fakeGmailDraftReply}\n\nI saved the draft "${draftForAna.subject}" in Gmail: https://mail.google.com/mail/u/0/#drafts/draft-2.` &&
       (reply.buttons ?? []).length === 0,
     `the answer is ${JSON.stringify(reply)}`
   );
   yield* expectNewDraft("the draft of the chat", before, yield* observe);
   yield* Console.log(
-    "The draft is in Gmail with no tap, the Receipt has its link, and no mail left."
+    "The draft is in Gmail with no tap, the message has its link, and no mail left."
   );
 });
 

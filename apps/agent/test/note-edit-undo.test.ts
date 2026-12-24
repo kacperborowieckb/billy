@@ -8,10 +8,8 @@ import { Notes } from "../src/notes/notes.ts";
 import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import {
-  changedSinceMessage,
-  undoReceiptItemToolName,
-} from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
@@ -171,9 +169,7 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     await say(userId, ownerId, "undo that");
 
     expect(await storedNoteOf(ownerId, seeded.edited)).toEqual(before);
-    expect(lastSentText()).toBe(
-      'Ok.\n\nUndone: Note put back: "Plan a dinner"'
-    );
+    expect(lastSentText()).toBe("Ok.");
   });
 
   it("refuses the undo after a later edit of the same Note", async () => {
@@ -279,7 +275,7 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     await say(userId, ownerId, "link it and rename Ana");
 
     expect(lastSentText()).toBe(
-      'Done.\n\nDone: change to Note "Ana", now "Ana B"\nNot done: 1 change to a Note'
+      'Done.\n\nI changed the note "Ana", now "Ana B". I could not change a note.'
     );
   });
 
@@ -294,7 +290,7 @@ describe("undo of a Note edit", { timeout: 60_000 }, () => {
     await forwardThenSay(userId, ownerId, "update my dinner plan");
 
     expect(lastSentText()).toBe(
-      'Changed.\n\nDone: change to Note "Plan a dinner", now "Plan a lunch"'
+      'Changed.\n\nI changed the note "Plan a dinner", now "Plan a lunch".'
     );
     expect(await rowsOf(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
       []

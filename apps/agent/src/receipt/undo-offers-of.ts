@@ -3,47 +3,18 @@ import { Effect, Option } from "effect";
 import { Outbox } from "../approval/outbox.ts";
 import { queuedSendOfferIdOf } from "../channels/undo-offer.ts";
 import type { UndoOffer } from "../channels/undo-offer.ts";
-import { ChangeUndos } from "./change-undos.ts";
+import { isShownWithButton } from "./message-with-changes.ts";
 import { restOfLine } from "./queued-send-line.ts";
-import type { Receipt, ReceiptItem } from "./receipt.ts";
+import type { Receipt } from "./receipt.ts";
 
-const isUndoableCase = ({ case: itemCase }: ReceiptItem) =>
-  itemCase === "done" || itemCase === "saved";
-
-const shownItemsOf = (receipt: Receipt) => {
-  const shownLines = new Set(receipt.ownerLines.split("\n"));
-  return receipt.items.filter((item) => shownLines.has(item.ownerLine));
-};
-
-const changeUndoOffersOf = Effect.fnUntraced(function* changeUndoOffersOf(
+export const undoOffersOf = Effect.fnUntraced(function* undoOffersOf(
   eventId: string,
-  shown: readonly ReceiptItem[]
+  receipt: Option.Option<Receipt>
 ) {
-  const undoable = shown.filter(isUndoableCase);
-  const undos = yield* ChangeUndos;
-  const itemIds = yield* undos.openItemsOfCalls(
-    eventId,
-    undoable.flatMap(({ callId }) => (callId === undefined ? [] : [callId]))
-  );
-  const offers = new Map<string, UndoOffer>();
-  for (const { callId, ownerLine } of undoable) {
-    const receiptItemId =
-      callId === undefined ? undefined : itemIds.get(callId);
-    if (receiptItemId !== undefined) {
-      offers.set(receiptItemId, {
-        receiptItemId,
-        lines: [...(offers.get(receiptItemId)?.lines ?? []), ownerLine],
-      });
-    }
-  }
-  return [...offers.values()];
-});
-
-const queuedSendOffersOf = Effect.fnUntraced(function* queuedSendOffersOf(
-  eventId: string,
-  shown: readonly ReceiptItem[]
-) {
-  const queued = shown.filter((item) => item.case === "queued");
+  const queued = Option.match(receipt, {
+    onNone: () => [],
+    onSome: ({ items }) => items.filter(isShownWithButton),
+  });
   if (queued.length === 0) {
     return [];
   }
@@ -60,18 +31,4 @@ const queuedSendOffersOf = Effect.fnUntraced(function* queuedSendOffersOf(
           },
         ];
   });
-});
-
-export const undoOffersOf = Effect.fnUntraced(function* undoOffersOf(
-  eventId: string,
-  receipt: Option.Option<Receipt>
-) {
-  if (Option.isNone(receipt)) {
-    return [];
-  }
-  const shown = shownItemsOf(receipt.value);
-  return [
-    ...(yield* queuedSendOffersOf(eventId, shown)),
-    ...(yield* changeUndoOffersOf(eventId, shown)),
-  ];
 });

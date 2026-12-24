@@ -41,7 +41,7 @@ import {
   scriptModel,
 } from "./fakes.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { withFollowUpAndDoneReceipt } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const agentOf = (ownerId: string) =>
@@ -281,9 +281,9 @@ describe(
       expect(fakeMcpServer.calls).toEqual([]);
       expect(await pendingApprovalCount(ownerId)).toBe(0);
       expect(fakeTelegram.sent[1]?.body.text).toBe(
-        "I could not do it\n\nNot done: change in Test server"
+        "I could not do it\n\nI could not make the change in Test server."
       );
-      const receiptText = `(Receipt that code added under this message. Not done: ${callMcpToolToolName} (${testMcpCatalogId}).)`;
+      const receiptText = `(Receipt: what code recorded for this run. The Owner does not see it. Not done: ${callMcpToolToolName} (${testMcpCatalogId}).)`;
       await vi.waitFor(async () =>
         expect(await writeBackOf(ownerId)).toContain(receiptText)
       );
@@ -356,11 +356,7 @@ describe(
       await runBrief(ownerId);
 
       expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
-        withFollowUpAndDoneReceipt(
-          "Good morning",
-          'Thu 09:00 for "Buy a gift for Ana"',
-          'close of the Open Loop "Buy a gift for Ana"'
-        )
+        withTold("Good morning", 'I marked "Buy a gift for Ana" as done.')
       );
       expect(
         await rowsOf<{ text: string }>(

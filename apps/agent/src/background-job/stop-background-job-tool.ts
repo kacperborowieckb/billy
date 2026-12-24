@@ -5,6 +5,7 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
@@ -106,7 +107,16 @@ export const stopBackgroundJobTool = ({
       targetState: (target) =>
         target._tag === "Found" ? target.job.jobId : null,
       targetLabel: (target) =>
-        target._tag === "Found" ? sameTarget(targetTitle(target.job.goal)) : {},
+        target._tag === "Found"
+          ? sameTarget(
+              targetTitle(target.job.goal),
+              spokenChange(
+                "stop",
+                `the work on ${targetTitle(target.job.goal)}`,
+                [spokenNameOf(target.job.goal)]
+              )
+            )
+          : {},
       approvalSummary: (target) =>
         target._tag === "Found"
           ? `Stop the work: ${targetTitle(target.job.goal)}`

@@ -10,12 +10,7 @@ import {
   scriptJobModel,
 } from "./fake-job-model.ts";
 import type { ScriptedJobStep } from "./fake-job-model.ts";
-import {
-  fakeTelegram,
-  fakeTelegramMessageIdAt,
-  resetFakes,
-  scriptModel,
-} from "./fakes.ts";
+import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { agentOf, rowsOf } from "./forget-test-agent.ts";
 import {
   finishJob,
@@ -25,7 +20,8 @@ import {
   waitFor,
 } from "./job-start-flow.ts";
 import { jobPromptAt } from "./job-wait-flow.ts";
-import { press, say } from "./mcp-approval-flow.ts";
+import { say } from "./mcp-approval-flow.ts";
+import { pressOldButton } from "./old-undo-button.ts";
 import { pauses, resumes } from "./own-work-flow.ts";
 import {
   entriesOf,
@@ -40,16 +36,6 @@ const noteText = "The ferry leaves at 9";
 
 const notesOf = (ownerId: string) =>
   rowsOf<{ text: string }>(ownerId, "SELECT text FROM notes");
-
-const undoButtons = () =>
-  fakeTelegram.sent.flatMap(({ body }, index) =>
-    (body.reply_markup?.inline_keyboard.flat() ?? []).flatMap(
-      ({ callback_data: data }) =>
-        data?.startsWith("undo:") === true && !data.startsWith("undo:j")
-          ? [{ data, messageId: fakeTelegramMessageIdAt(index) }]
-          : []
-    )
-  );
 
 const logsEntryOf = async (ownerId: string): Promise<ScriptedJobStep> => ({
   callTool: changeRoutineToolName,
@@ -80,10 +66,15 @@ const loggedOnceWithUndo = async (ownerId: string) => {
   expect(receipts()[0]).toContain(routineName);
 };
 
-const pressesEachUndo = (userId: number) =>
-  Promise.all(
-    undoButtons().map(({ data, messageId }) => press(userId, data, messageId))
+const undoesEachChange = async (userId: number, ownerId: string) => {
+  const changes = await rowsOf<{ sequence: number }>(
+    ownerId,
+    "SELECT sequence FROM receipt_undos ORDER BY sequence"
   );
+  await Promise.all(
+    changes.map(({ sequence }) => pressOldButton(userId, `u${sequence}`))
+  );
+};
 
 const changedOnceWithUndo = async (userId: number, ownerId: string) => {
   expect(jobPromptAt(-1)).toContain(noteText);
@@ -91,7 +82,7 @@ const changedOnceWithUndo = async (userId: number, ownerId: string) => {
   await loggedOnceWithUndo(ownerId);
   expect(receipts()[0]).toContain(noteText);
 
-  await pressesEachUndo(userId);
+  await undoesEachChange(userId, ownerId);
   await waitFor(async () => expect(await notesOf(ownerId)).toEqual([]));
   await waitFor(async () => expect(await entriesOf(ownerId)).toEqual([]));
 };
@@ -175,7 +166,7 @@ describe("A job step that runs again", slow, () => {
 
     expect(jobPromptAt(-1)).toContain('"recordState":"draft"');
     await loggedOnceWithUndo(ownerId);
-    await pressesEachUndo(userId);
+    await undoesEachChange(userId, ownerId);
     await waitFor(async () => expect(await entriesOf(ownerId)).toEqual([]));
   });
 });

@@ -1,13 +1,15 @@
 # Receipts and undo
 
-The current rules for the lines that code writes under a message of Billy about the changes of a run, and for the undo of a change in words or with a button. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
+The current rules for the record that code keeps of the changes of a run, for what the Owner is told about them, and for the undo of a change in words. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
 The design of the [Night Review](schedules-and-proactivity.md#night-review) is [decision 0114](../decisions/0114-night-review.md). The rules of its parts are in the docs that the table of that section names. The undo of a change of the Night Review ([The list of changes](#the-list-of-changes)) and the line about its closes ([The line in the Brief](#the-line-in-the-brief)) are built.
 
 ## Terms
 
-- A **Receipt** is the lines that code writes under a message of Billy about the changes of the run. A line of an undoable change has an [Undo button](#the-undo-button). The model never writes or changes it.
-- An **item** is one line of a Receipt. Each call with an item gives one item. A call of the style writer can give one item for each rule that it changed.
+- A **Receipt** is the record that code keeps of the changes of a run, from the recorded calls. The Owner does not see it. The model never writes or changes it.
+- A **record line** is the line of an item, for example "Done: change to Quiet Hours, 23:00-07:00". Code uses it for the list of changes and for a queued send that has a button. No other message shows it.
+- A **told sentence** is a plain sentence of code about an item that the Owner must know ([What the Owner is told](#what-the-owner-is-told)).
+- An **item** is one change of a Receipt, with one record line. Each call with an item gives one item. A call of the style writer can give one item for each rule that it changed.
 - The **case** of an item is one of `saved`, `undone`, `queued`, `done`, `unconfirmed`, or `not_done`.
 - An **inverse** is a frozen call (or, for a change of several objects of a service, one frozen call for each), stored as data, that puts back the state from before one change.
 
@@ -37,26 +39,26 @@ The line is "Not done: <target>", or "Not done: 1 <words of the tool>" when the 
 
 ### No `not_done` item when code cannot know
 
-Code gives no `not_done` item when it cannot know if the change ran. A "Not done" line would be a claim that code cannot prove. These calls are:
+Code gives no `not_done` item when it cannot know if the change ran. A `not_done` item would be a claim that code cannot prove. These calls are:
 
 - A call whose result is not confirmed.
 - An MCP call that timed out.
 - An MCP call that failed on the way with no answer of the service.
 - A disconnect that did not finish. Its Approval message says that it is not confirmed that it ran.
 
-Only the refusal limit names them, as `unconfirmed`.
+The Receipt holds a change that code cannot confirm as an `unconfirmed` item, in every run.
 
 ### `done`: a change that ran
 
 - Outside the refusal limit, a change that ran gets a `done` item only when it is an undoable change that stores no Standing Instruction, does not need the Owner words (a Routine change), and has values that are not all from the Owner words ([approvals-and-trust.md](approvals-and-trust.md#value-source)). The line is "Done: <target>", for example 'Done: Reminder "Call the insurer", Thu 18:00' ([Targets](#targets)).
-- A change whose values are all from the Owner words gets no line. The reply of the model is sent, and the Owner already knows.
+- A change whose values are all from the Owner words gets no item. The reply of the model says it.
 - A call that changed nothing gets no item. Its output says so with `changed: false`, `alreadyKept: true`, `alreadySet: true`, or `alreadyClosed: true`. A successful call whose output says nothing about it counts as a change that ran.
 - A cancel of a Schedule has its own `done` line, which quotes the stored text of a Reminder: "Reminder cancelled: <text>, <local due time>" or "Scheduled Task cancelled, <local due time>".
 - `undo_receipt_item` never gets a `done` item. Its success gives an `undone` item ([The undo tool](#the-undo-tool)).
 
-- A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Adds in 20 s: <Short line of the call>` (the effect of the Outcome declaration: `Adds`, `Changes`, or `Sends`), with an Undo button that stops the send. Its line changes when the send settles, and the line of a call with a reviewed inverse keeps its Undo button after the send, which then runs the inverse ([Outbox](approvals-and-trust.md#outbox)).
-- In a Stored Script run, code sends the Receipt with its Undo buttons to the Primary Channel with no model call ([Code mode](code-mode.md#stored-scripts), [#913](https://github.com/kacperborowieckb/billy/issues/913)).
-- A Trigger Turn and a Scheduled Task Turn send their Receipt under their message, as a message run does. A Job Turn that changed something gets one code message of the job with its Receipt and Undo buttons, held only by Quiet Hours ([Approvals and trust](approvals-and-trust.md#runs-without-owner-words), [Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)).
+- A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Adds in 20 s: <Short line of the call>` (the effect of the Outcome declaration: `Adds`, `Changes`, or `Sends`). A send that nobody can take back shows this line with an Undo button that stops the send, and code edits the line when the send settles. A queued change that can be undone shows no line and no button: the Owner stops it or takes it back in words ([Outbox](approvals-and-trust.md#outbox)).
+- In a Stored Script run, code tells each change in one plain paragraph to the Primary Channel, with no button and no model call ([Code mode](code-mode.md#stored-scripts), [#913](https://github.com/kacperborowieckb/billy/issues/913)).
+- A Trigger Turn and a Scheduled Task Turn follow the rules of a message run. A Job Turn that changed something gets one code message of the job with a sentence for each change, held only by Quiet Hours ([Approvals and trust](approvals-and-trust.md#runs-without-owner-words), [Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)).
 
 ### `saved`: a change that Billy made by itself
 
@@ -67,7 +69,7 @@ A `saved` item holds in every run:
 - A Routine change, pause, hold, resume, or coaching op that ran with no tap: "Routine changed: <name>, version <n>", "Routine paused: ...", "Routine held until <date>: ...", "Routine resumed: ...", or "Coaching set: ..." ([routines.md](routines.md#owner-words)).
 - A follow-up that Billy set by itself: "Follow-up set: <weekday> <local time> for <titles of the Open Loops>", for example 'Follow-up set: Thu 09:00 for "Call the insurer"'. A repeated call that changed nothing gives no item. The call gives no `done` item ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
 - A change of a Goal Plan that ran with no tap: "Goal Plan started: <goal>", or "Goal Plan changed", "Goal Plan paused", "Goal Plan continued", "Goal Plan ended", or "Goal reached, plan ended" ([goals.md](goals.md#in-the-chat)).
-- A private addition that ran with no tap: 'Saved in Gmail: draft "Re: Our trip to Porto" <link>', or "Changed in Gmail: ..." for a change of an item that Billy made. The name is text of the service, and the link is there only when the service gave one of the declared origin. It has no Undo button, because the tool has no reviewed inverse ([mcp-connections.md](mcp-connections.md#private-additions)).
+- A private addition that ran with no tap: 'Saved in Gmail: draft "Re: Our trip to Porto" <link>', or "Changed in Gmail: ..." for a change of an item that Billy made. The name is text of the service, and the link is there only when the service gave one of the declared origin. It has no undo, because the tool has no reviewed inverse ([mcp-connections.md](mcp-connections.md#private-additions)).
 
 ### `undone`: a successful undo
 
@@ -113,27 +115,46 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 ## Targets
 
-A line names its target: the record that the call changes, not only the kind of change.
+A record line names its target: the record that the call changes, not only the kind of change.
 
 - Each tool gives the label of its target from its resolve step. Each undoable tool gives one, and a test fails for an undoable tool with none.
 - Examples: `Reminder "Call the insurer", Thu 18:00`, `change to Note "Groceries"`, `change to Note "Plan a dinner", now "Plan a lunch"` (an edit that changes the title), `close of the Open Loop "Renew the passport"`, `change to Quiet Hours, 23:00-07:00`, `change to Routine "Reading"`, `change in Notion`.
 - A label quotes only text of a stored record: the first line, at most 60 characters. A call that did not run never quotes the new text that the model gave. So the line of a new record that was not made names only its kind and time, for example "Not done: new Reminder, Thu 09:00", and "Not done: 1 new Note".
 - The text of a new record that was made is stored text, so its line quotes it, also when the model wrote the words and also in an `untrusted` run. The Owner must see what was stored.
 - A label never holds the prompt of a Scheduled Task, an argument of a call of a connected service, or a name from a server. A call of a connected service names only the service from the MCP Catalog.
-- A label is for the Owner only. The `receipt` row, the Write-back, and the list of changes that can be undone hold no label.
+- Each tool also gives the change in spoken words: a verb, what it changed in the words of the Owner, and the names that a text can use for it, for example "change", "your quiet hours to 23:00-07:00", and the times. The told sentence comes from them. With none, code uses the words of the kind (`receipt/words-of-change.ts`).
+- A label and its spoken words are for the Owner only. The `receipt` row, the Write-back, and the list of changes that can be undone hold no label.
 - For a call that ran, code stores the label before the change, in the same transaction (table `turn_target_labels`). For a call that did not run or is not confirmed, code resolves the input again when it makes the Receipt.
 - When code cannot resolve the target, for example an unknown id or a refused limit, the line names the kind: "1 <words of the tool>".
 
 ## Form
 
-- One line for each item. The lines are in English, like the Approval lines.
+- One record line for each item, in English.
 - The forms are "Done: <target>", "Not confirmed: <target>", and "Not done: <target>" (with "1 <words>" in place of a target that code does not know), or the own line of a tool: a `saved` line, an `undone` line, or the cancel line of a Schedule.
 - A line holds words of code and the label of its target. It never holds a reason of the reviewer or text of a reply of the model.
 - A habit line holds the text of the Learned Style Rule.
 - Code removes end punctuation and spaces (`.,;:!?`) from a text that it quotes in the middle of a line. So "Reminder cancelled: Call the dentist, Thu 10:00" has no "dentist.,".
 - Order: the `saved` lines, then the `undone` lines, then `done`, then `unconfirmed`, then `not_done`. In each group, the lines are in the order of the calls.
-- At most `maxReceiptItems` (5) lines. Then one line: "And <n> more change(s), not listed here".
-- The lines stand after the text of the model, in the same message. A message with an empty text holds the lines alone.
+
+## What the Owner is told
+
+Billy says a change once, in its own sentence. Code adds a told sentence only in these cases ([0140](../decisions/0140-messages-show-no-receipt-lines-and-no-control-buttons.md)):
+
+| Item | Told sentence | When code adds it |
+| --- | --- | --- |
+| `done`, `saved`, or `queued`, with a value that is not from the Owner words, or a private addition | "I moved the reminder "Pay Ana" to Thu 09:00." or, for `queued`, "I will add ... in 20 seconds." | The text of Billy holds no name of the changed record, and no time of it when it has no name |
+| `not_done` | "I could not move the reminder "Pay Ana"." | Always, also when the model says that the change is done |
+| `unconfirmed` | "I am not sure that I moved the reminder "Pay Ana"." | Always |
+| `undone` | None | Never. The reply of Billy says it |
+
+- **Housekeeping** is a change that Billy makes for itself: a style rule, a follow-up, a Schedule of a Proactive Turn, and an Open Loop that it closes when the Owner did not ask for the close (`onYourOwnInitiative` of `close_open_loop`; without it, the close is told). It gives no told sentence when it failed, and none when it ran in a run that read no outside text.
+- **The name check** compares whole words, with no regard to capital letters. A time counts in its 24-hour and its 12-hour form.
+- **Form.** The sentences are one paragraph after the text of the model, in the same message, with no button. Equal sentences come once with their number ("I could not save a note, 4 times."). At most `maxReceiptItems` different sentences come, and then one more: "There are 2 more changes. Ask me what I changed to see all." A message with an empty text holds them alone. The words are English and never "Open Loop", "Goal Plan", "Schedule", or "Receipt".
+- **A sentence quotes** only text of a stored record, as a [label](#targets) does.
+- **No reaction and no silence.** A run with an item to tell delivers a text message. Code refuses `react` and `stay_silent` in it, and tells the model to name the change. A run with only silent items can end with a reaction. A run without Owner words can then also stay silent.
+- **At the refusal limit** and in a Stored Script run, code tells every change, also one in the Owner words, because no text of the model names it. At most `maxReceiptItems` (5) sentences come at the refusal limit, and then "There are <n> more changes. Ask me what I changed to see all."
+- **A queued change that fails later, or that a pause of the own work withdraws,** has no message to edit. Code then sends one plain message with the `not_done` or `unconfirmed` sentence to the Primary Channel.
+- **The one line with a button** is that of a queued send that nobody can take back.
 
 ## Where code makes it
 
@@ -145,16 +166,15 @@ A line names its target: the record that the call changes, not only the kind of 
 
 ## Delivery
 
-- Delivery appends the lines to the text of the run: the reply, also a reply that Approval buttons follow, and the failure notice. The messages with the Approval buttons hold no line.
-- Recovery after a reset reads the same Turn progress. So it sends and stores the same lines, and it sends nothing twice.
-- A run with an item delivers a text message. Code refuses `react` and `stay_silent` in it. The reason tells the model that a change failed when an item is not `done` or `undone`, and else that a Receipt line follows.
+- Delivery appends the [told sentences](#what-the-owner-is-told) to the text of the run: the reply, also a reply that Approval buttons follow, and the failure notice. The messages with the Approval buttons hold none.
+- Recovery after a reset reads the same Turn progress. So it sends the same text, and it sends nothing twice.
 
 ## The refusal limit
 
-A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the Receipt. The Receipt names at most `maxReceiptItems` (5) changes that the Turn made or tried, and gives only a count for the others, so the fixed line hides no change: each one is named or counted.
+A Turn that stops at the refusal limit of Auto-review sends no text of the model ([approvals-and-trust.md](approvals-and-trust.md)). It sends the fixed line and then the [told sentences](#what-the-owner-is-told). They name at most `maxReceiptItems` (5) changes that the Turn made or tried, and gives only a count for the others, so the fixed line hides no change: each one is named or counted.
 
 - A change that ran gets a `done` item. This includes a change that the Owner asked for and a change of an earlier step that ran with no review.
-- A change that code cannot confirm gets an `unconfirmed` item: "Not confirmed: <target>". It can have run, so no line hides it, and the line claims nothing that code cannot prove.
+- A change that code cannot confirm gets an `unconfirmed` item. It can have run, so code tells it, and the sentence claims nothing that code cannot prove.
 - A change that did not run gets its `not_done` item.
 - A successful call that changed nothing gets no item.
 - The `saved` and `undone` items stay.
@@ -164,7 +184,7 @@ A Turn that stops at the refusal limit of Auto-review sends no text of the model
 ## In the Conversation
 
 - The Receipt is one row of the kind `receipt`, after the reply of the Turn. Its Trust Level is `owner`.
-- The row does not hold the lines that the Owner got. Code writes a text for the model from the same items, with one sentence for each case in the order of the lines: `(Receipt that code added under this message. Done: <name>, <name>. Not done: <name>.)`. The labels are `Saved`, `Undone`, `Done`, `Not confirmed`, and `Not done`.
+- The row does not hold the sentences that the Owner got. Code writes a text for the model from the same items, with one sentence for each case in the order of the lines: `(Receipt: what code recorded for this run. The Owner does not see it. Done: <name>, <name>. Not done: <name>.)`. The labels are `Saved`, `Undone`, `Done`, `Not confirmed`, and `Not done`.
 - A name is the tool name of code, with the catalog id of the Connection in brackets for a call of a connected service. For a `saved` or `undone` item, it is a short code name with its id, for example `follow-up Schedule <id>` or `Schedule cancelled (u12)`.
 - Turn progress keeps the Receipt, so recovery writes the same lines and the same row.
 - The Write-back of a Side Session holds the same text.
@@ -174,10 +194,10 @@ A Turn that stops at the refusal limit of Auto-review sends no text of the model
 
 ## The system text
 
-- It tells the model that code adds the Receipt lines, names the cases with examples, and says when "Done" and "Not confirmed" lines come.
-- The model must not write or repeat the lines. That such a change is not done follows from the [one rule for honest results](conversation-and-turns.md#the-system-text).
+- It tells the model to say each change once in the words of the Owner, to name a change with an outside value exactly, and to write no status line.
+- It says that code adds a sentence about each change that did not run or is not sure. That such a change is not done follows from the [one rule for honest results](conversation-and-turns.md#the-system-text).
 - It tells the model to show no id to the Owner: not of an Approval, a Note, a Schedule, a Receipt item, or a call. Code does not filter ids.
-- It names the undo tool, says what can be undone, and says that code adds one "Undone" line. The list of what can be undone comes from `receipt/undoable-change-words.ts`, which has one entry for each inverse of [What can be undone](#what-can-be-undone) and, for `RestorePreference`, one for each preference.
+- It names the undo tool, says what can be undone, and tells the model to say in one short sentence what is back. The list of what can be undone comes from `receipt/undoable-change-words.ts`, which has one entry for each inverse of [What can be undone](#what-can-be-undone) and, for `RestorePreference`, one for each preference.
 
 ## The metric
 
@@ -189,31 +209,31 @@ A Turn that stops at the refusal limit of Auto-review sends no text of the model
 
 ## Undo
 
-The Owner undoes a change in words, for example "undo that", or with the [Undo button](#the-undo-button) of its line. For words, the model only finds the item. Code puts back exactly that change.
+The Owner undoes a change in words, for example "undo that". A message has no Undo button, but the [buttons of earlier messages](#the-buttons-of-earlier-messages) still work. The model only finds the item. Code puts back exactly that change.
 
 ### What can be undone
 
-| Change | Inverse | Undo line | Journal Entry of the undo |
+| Change | Inverse | What was put back | Journal Entry of the undo |
 | --- | --- | --- | --- |
-| A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Undone: Schedule cancelled" | `ScheduleCancelled` |
-| A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Undone: Reminder put back", "Undone: Scheduled Task put back" | `ScheduleChanged` |
-| A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Undone: Schedule put back" | `ScheduleChanged` |
-| The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Undone: Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
-| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Undone: Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
-| A new Note (`capture_note`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Undone: Note removed" | `NoteUpdated` with the change `removed` |
-| A log, a correction, a delete, or a confirm of Routine entries (`change_routine` with `log`, `correct`, `delete_entry`, or `confirm`) | `RestoreEntries`: for each entry, the stored entry with its revisions and Check-in answers before the change and after it (absent when no entry existed) | "Undone: Log removed", "Undone: Correction removed", "Undone: Entry put back", "Undone: Log back to draft" | None |
-| A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Undone: Open Loop opened again" | `OpenLoopOpened` |
-| An edit of a Note (`update_note`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Undone: Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
-| A replace of a Note by another Note (only the Night Review makes one, see [Replaced Notes](conversation-and-turns.md#replaced-notes)) | `RestoreReplacedNote`: the id and the text of the Replaced Note, the id, the text, and the `lastCheckedAt` time of the replacing Note, and the links that the replace added (Note id and link date) | "Undone: Note put back" | `NoteUpdated` with the change `restored` |
-| Quiet Hours, the Budget, the Identity Preset, a mute or an unmute, a pause or a resume of own work | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Undone: Quiet Hours put back", "Undone: Own work put back", "Undone: Budget put back", "Undone: Identity Preset put back", "Undone: Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
-| A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Undone: Routine removed" | `ScheduleCancelled` for its Check-in |
-| A changed, paused, held, or resumed Routine (`change_routine` with `change`, `pause`, `hold`, or `resume`) | `RestoreRoutine`: Routine id, the version after the change, the earlier version, name, and Tracker version, and the time zone | "Undone: Routine put back" | `ScheduleChanged` when the check-in time moves back |
-| A coaching op (`change_routine` with `coaching`) | `RestoreCoaching`: for each of `coaching_level` and `muted_coaching_signals` that the call changed, the earlier stored value with its source and the value after the change with its `changedAt` time | "Undone: Coaching put back" | `OwnerPreferenceChanged` with the value `restored` |
-| A write of a connected service whose Reviewed Profile names an inverse ([mcp-connections.md](mcp-connections.md#the-undo-of-a-service-write)), today a new Google Calendar event, a new Notion page (to the trash), a Notion property change (old values back), and a Gmail label change (each changed mail gets its earlier labels back) | `ReverseServiceChange`: catalog id, the tool of the change, the inverse tool, its arguments, and the arguments of more calls of that tool when the change has several objects | "Undone: Service change reversed" | `McpToolCalled` |
-| A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Undone: Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
-| A new or changed Goal Plan (`goal_plan`) | `RestoreGoalPlan`: the Goal Plan id, its version after the change, and its earlier content (for a new plan, the same content as an ended plan) | "Undone: Goal Plan ended" for a new plan, else "Undone: Goal Plan put back" | `GoalPlanChanged` with the change `put_back` |
-| A new, changed, or stopped Planned Job (`planned_jobs`) | `RestorePlannedJob`: the Goal Plan id, the id of the job that the call opened, and the id of the one that it closed. It runs only while nothing changed since and the time of the earlier job is not over | "Undone: Planned Job removed" for a first one, else "Undone: Planned Job put back" | `ScheduleCancelled` and `ScheduleSet` |
-| A corrected or deleted entry of a Work Log (`work_log`) | `RestoreWorkLogEntries`: the rows before the change, and the time of a correction. It runs only while no later change touched them | "Undone: Work Log put back" | None |
+| A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Schedule cancelled" | `ScheduleCancelled` |
+| A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Reminder put back", "Scheduled Task put back" | `ScheduleChanged` |
+| A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Schedule put back" | `ScheduleChanged` |
+| The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
+| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
+| A new Note (`capture_note`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Note removed" | `NoteUpdated` with the change `removed` |
+| A log, a correction, a delete, or a confirm of Routine entries (`change_routine` with `log`, `correct`, `delete_entry`, or `confirm`) | `RestoreEntries`: for each entry, the stored entry with its revisions and Check-in answers before the change and after it (absent when no entry existed) | "Log removed", "Correction removed", "Entry put back", "Log back to draft" | None |
+| A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Open Loop opened again" | `OpenLoopOpened` |
+| An edit of a Note (`update_note`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
+| A replace of a Note by another Note (only the Night Review makes one, see [Replaced Notes](conversation-and-turns.md#replaced-notes)) | `RestoreReplacedNote`: the id and the text of the Replaced Note, the id, the text, and the `lastCheckedAt` time of the replacing Note, and the links that the replace added (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored` |
+| Quiet Hours, the Budget, the Identity Preset, a mute or an unmute, a pause or a resume of own work | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Quiet Hours put back", "Own work put back", "Budget put back", "Identity Preset put back", "Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
+| A new Routine (`change_routine` with `set_up`) | `DeleteRoutine`: Routine id, `changedAt` | "Routine removed" | `ScheduleCancelled` for its Check-in |
+| A changed, paused, held, or resumed Routine (`change_routine` with `change`, `pause`, `hold`, or `resume`) | `RestoreRoutine`: Routine id, the version after the change, the earlier version, name, and Tracker version, and the time zone | "Routine put back" | `ScheduleChanged` when the check-in time moves back |
+| A coaching op (`change_routine` with `coaching`) | `RestoreCoaching`: for each of `coaching_level` and `muted_coaching_signals` that the call changed, the earlier stored value with its source and the value after the change with its `changedAt` time | "Coaching put back" | `OwnerPreferenceChanged` with the value `restored` |
+| A write of a connected service whose Reviewed Profile names an inverse ([mcp-connections.md](mcp-connections.md#the-undo-of-a-service-write)), today a new Google Calendar event, a new Notion page (to the trash), a Notion property change (old values back), and a Gmail label change (each changed mail gets its earlier labels back) | `ReverseServiceChange`: catalog id, the tool of the change, the inverse tool, its arguments, and the arguments of more calls of that tool when the change has several objects | "Service change reversed" | `McpToolCalled` |
+| A style rule change of the style writer (`learn_style`) | `RestoreStyleRules`: the ids of the added rules, the earlier rules that the call removed or replaced (id, source, text, `addedAt`), and the ids of all style rules after the call | "Style rules put back" | `ProfileEntryAdded`, `ProfileEntryRemoved` |
+| A new or changed Goal Plan (`goal_plan`) | `RestoreGoalPlan`: the Goal Plan id, its version after the change, and its earlier content (for a new plan, the same content as an ended plan) | "Goal Plan ended" for a new plan, else "Goal Plan put back" | `GoalPlanChanged` with the change `put_back` |
+| A new, changed, or stopped Planned Job (`planned_jobs`) | `RestorePlannedJob`: the Goal Plan id, the id of the job that the call opened, and the id of the one that it closed. It runs only while nothing changed since and the time of the earlier job is not over | "Planned Job removed" for a first one, else "Planned Job put back" | `ScheduleCancelled` and `ScheduleSet` |
+| A corrected or deleted entry of a Work Log (`work_log`) | `RestoreWorkLogEntries`: the rows before the change, and the time of a correction. It runs only while no later change touched them | "Work Log put back" | None |
 
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
 - A call of `learn_style` is one undoable change, so a call that made several rule changes is undone as a whole. Its items share one id.
@@ -231,7 +251,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - When code keeps the Receipt of a Turn, it marks as listed the inverses of the changes that the finished steps hold, and it unmarks the other inverses of that Turn. It keeps the listing in the same transaction.
 - A change that the steps hold is a `done` or `saved` change of any scope. The scope of the Receipt decides only which lines the Owner gets, not which changes can be undone.
 - A call that a tap ran (a Choice of a Proposal, or an Approve) is listed when it ran and stored an inverse. Its inverse is kept with the Turn that drafted the call. So `confirm`, which only a tap runs, can be undone.
-- So a change with no Receipt line is undoable in words like a change with a line. An Owner expects "undo that" to work right after any change, also one that they asked for.
+- So a change with no item is undoable in words like a change with one. An Owner expects "undo that" to work right after any change, also one that they asked for.
 - The listed line names only the kind of the change, for example "Done: 1 change to Quiet Hours", and no label. The listed line of a cancel names only the kind and the time, for example "Reminder cancelled, Thu 10:00", and never the text of the Reminder.
 - The listed line of a `saved` change is its `saved` line without the label. Code joins the lines of one `learn_style` call with "; ".
 - The item id is `u` and the counter, for example `u12`.
@@ -244,6 +264,7 @@ The Owner undoes a change in words, for example "undo that", or with the [Undo b
 - When the Owner message is a reply to a message of Billy, code finds the Turn that sent that message from the `ReplySent` entries of the Journal, with no limit on the age of the message.
   - The items of that Turn that can still be undone come first in the list, and a line says that an undo of "that" means these items.
   - When that Turn held only items that were already undone or that can no longer be undone, a line tells the model not to undo another item and to say that it cannot be undone.
+- The list also holds each call that still waits in the Outbox, first, with the id `o` and the number of the send. An undo of it stops the send. After the send, the same id gives the undo of the call.
 - The section tells the model to ask which change the Owner means when more than one line fits.
 
 ### The list of changes
@@ -264,7 +285,7 @@ The Owner can ask what Billy changed, for example "what did you change?", and un
 ### The line in the Brief
 
 - Code adds one line under the text of the Brief for the Open Loops that the Night Review closed ([the close of an Open Loop](schedules-and-proactivity.md#the-close-of-an-open-loop), `night-review/brief-closes.ts`). It is not part of the Receipt of the Brief, because no call of that run made the change.
-- The line has one button of [the Undo button](#the-undo-button) for each close, and no limit of its own: a run closes at most `maxUnaskedChangesPerRun` (3).
+- The line has one button of [an earlier message](#the-buttons-of-earlier-messages) for each close, and no limit of its own: a run closes at most `maxUnaskedChangesPerRun` (3).
 - A press opens that Open Loop again, with the usual [refusals](#refusals). The edit of the message adds "(undone)" after the title of that close, and the rest of the line stays (`partOfLine` of an `UndoOffer`).
 
 ### The undo tool
@@ -273,7 +294,7 @@ The Owner can ask what Billy changed, for example "what did you change?", and un
 - Its call class is `Lasting`.
 - It is in the tool set of the main Conversation: the Owner message Turn and the reply Turn after an answer. A tap on an Undo button runs it too. A Side Session, a Scheduled Task Turn, and a Proactive Turn do not get it.
 - A Proposal cannot offer an undo as an action, because the Owner undoes in words ([proposals.md](proposals.md)).
-- Its Receipt: success gives the `undone` item. A failure of the call itself gives no line. Only a denial of the gate gives the line "Not done: 1 undo of a change". The tool declares this with `namesOnlyDeniedCalls`.
+- Its Receipt: success gives the `undone` item. A failure or a denial of the gate gives a `not_done` item, so the Owner is told that the undo did not run.
 
 ### Refusals
 
@@ -300,7 +321,7 @@ Code refuses, with a reason for the model, and changes nothing:
 - A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it. The same holds for a changed Schedule that would become a Scheduled Task again.
 - A put back Profile fact would go over `maxProfileCharacters`. The reason says that code could not undo it.
 
-A refusal of the undo tool itself gives no Receipt line. A denial of the gate gives a `not_done` line, as for each other change.
+A refusal gives a `not_done` item, as for each other change. A later undo of the same run that works fixes it.
 
 ### The run of an undo
 
@@ -324,9 +345,9 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Unle
 - **It waits for a tap** when the Turn has outside text of its own: a forwarded message, a quoted message, `untrusted` File text, or a tool result that is `untrusted`, for example a mail. It also waits when the Turn has no words of the Owner.
 - An undo that waits is a Pending Approval with the text `Undo: <what the undo puts back>`, for example `Undo: Quiet Hours 23:00-07:30 → 23:00-07:00`. A tap runs it. When code cannot find the item, the text is `Undo a change`.
 - An undo gets no review. After the [refusal limit](#the-refusal-limit) of Auto-review, the gate denies it as each other change of the run.
-- A denial of the gate gives no run and the line "Not done: 1 undo of a change".
+- A denial of the gate gives no run and a `not_done` item.
 - An undo does not add to the count of unasked changes.
-- The Undo button of a Receipt line is the tap, so a press runs the undo at once.
+- A press on an Undo button of an earlier message is the tap, so it runs the undo at once.
 
 ### The words of the reversed change
 
@@ -335,11 +356,13 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Unle
 - They hold no outside text. They name only counts, enum values, times, and numbers. Code never uses the free-text stored values that a model may have written after it read outside text: the kind of an Open Loop, the text of a style rule, the kinds of a mute, and the prompt of a Schedule.
 - When code cannot decode a stored value, the text is "the default", "an earlier value", or "a value that changed".
 
-## The Undo button
+## The buttons of earlier messages
+
+No new message has an Undo button, except a queued send that nobody can take back. The rules here hold for it and for the messages that were sent before [0140](../decisions/0140-messages-show-no-receipt-lines-and-no-control-buttons.md).
 
 The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended. The buttons `Stop`, `Done`, and `Keep going` of a [Goal Plan](goals.md#in-the-brief) in the Brief (item ids `s<plan id>`, `d<question id>`, and `c<question id>`) use them too, and so do `Show me`, `Add to calendar`, `Yes`, `Start`, `Details`, `Not now`, and `No` of a [Goal Help](goals.md#goal-help) (item ids `h<help id>`, `a<help id>`, `y<help id>`, `w<help id>`, `i<help id>`, `q<help id>`, and `z<help id>`).
 
-- A message that Delivery sends with a Receipt has one button for each `done` or `saved` line that it shows and that has a listed inverse. The lines of one `learn_style` call share one button. An `undone`, `unconfirmed`, or `not_done` line has no button, and the "And <n> more" line has none.
+- An earlier message has one button for each undoable line that it shows.
 - With one button, its label is "Undo". With more, each label is "Undo: <target>", cut at 40 characters.
 - Telegram holds the callback data `undo:<item id>`, for example `undo:u12`, on the last message part of the text. The app holds the buttons on the `BillyText` item. A Telegram message with buttons has a copy in the app with the same buttons.
 - A tap is an `UndoPressed` Event, one for each Channel and press id. Code runs `undo_receipt_item` for the item as a tapped call with the Trust Level `owner`, with no model call and no Auto-review. The [refusals](#refusals) of the undo hold.
@@ -352,30 +375,31 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - The undo of an unlink fails, and changes nothing, when the undo of its capture removed the other Note first.
 - The undo of a new Note is refused after a later write to the Note, also when an undo of that write put the Note back, because the `lastCheckedAt` time differs.
 - The list of changes does not hold a change that code could not confirm. It also does not hold a change with no inverse, or a Goal Plan of the night, from before [0139](../decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md).
-- An undo in words does not edit the message of the line. A later tap on its button says "This is already undone" and edits the message then.
+- An undo in words edits a message of a queued send. It does not edit an earlier message with a "Done" line: a later tap on that button says "This is already undone" and edits the message then.
 - A tap waits for a Turn that runs, so its notice can come too late for Telegram to show it. The edit of the message still shows the result.
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
 
-- The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` line of the first. The repository owner chose this target.
-- No real model run shows if a reply repeats the lines or says that a change of a line is done. Only a scripted model and a scripted reviewer check these rules.
-- The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the lines of a normal run: Turn progress keeps the count of changes from outside text, so their "Done" lines stay, but a change in the Owner's words gets no "Done" line.
+- The target of `call_mcp_tool` ignores the arguments. A refused create of one event followed by a success for another event drops the `not_done` item of the first. The repository owner chose this target.
+- Code checks that a text names a change, not that it says the right thing about it. Only a scripted model checks these rules in the tests.
+- A text that says itself that a change failed is followed by the sentence of code about the same change.
+- The stop at the refusal limit lives in the running Turn, as its count of refusals does. A Turn that starts again after a Restart or a reset before the send does not stop unless it reaches the limit again. Then it sends the text of the model with the sentences of a normal run: Turn progress keeps the changes from outside text, so code still tells them.
 - `change_schedule` writes the Schedule and its `ScheduleChanged` Journal Entry also when each new value is equal to the old one. So such a call gets a `done` item at the refusal limit.
 - A call of a connected service names only the service, not the record in it. The undo of a coaching change names no value.
-- The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner gets no line.
+- The rules are saved before the message is sent. When the Channel refuses the message, the change stays and the Owner is not told.
 - The Open Loop test uses the `lastCheckedAt` time. So any later write to that Note refuses the undo, also a write that did not change the Open Loop.
 - The undo of the time zone computes the next occurrence of a moved Schedule that fired after the move, as `settings` with op `time_zone` does. So a Schedule can fire a second time on the same local day.
 - A call of `settings` with op `time_zone` that only moves Schedules, with the stored zone as it was, does not change the `changedAt` time of the zone. So an earlier undo of the zone is still accepted, and it leaves the Schedules that the later call moved.
-- The undo line of a changed repeating Schedule names the earlier due time, also when that time has passed.
+- The record line of the undo of a changed repeating Schedule names the earlier due time, also when that time has passed.
 - The undo of the first time zone keeps the Brief that it created, because code creates a Brief only once. A later time zone moves it.
 - The side effects of the original change are not undone. An Open Loop that was closed may have changed a Brief that was already sent.
 - The Approval text of an undo names a Schedule without its time or its prompt, and a Profile fact without its text, because the words hold no free text.
 
 ## Why
 
-- Only the model learned that a change did not run, and its reply could still say that the change is done. A line that code writes from the recorded calls cannot differ from what ran. It uses words of code, because an input can hold text from outside ([0071](../decisions/archive/0071-receipts.md)).
+- Only the model learned that a change did not run, and its reply could still say that the change is done. A sentence that code writes from the recorded calls cannot differ from what ran. It uses words of code, because an input can hold text from outside ([0071](../decisions/archive/0071-receipts.md)).
 - The Receipt is a function of the stored steps, not a second record of refusals, so it stays correct after a Restart and recovery sends the same bytes. It is its own `owner` row, so the model never reads it as its own words ([0071](../decisions/archive/0071-receipts.md)).
-- A change whose values are not from the Owner words gets a "Done" line, so the Owner sees what outside text could have changed ([#667](https://github.com/kacperborowieckb/billy/issues/667), [0075](../decisions/archive/0075-write-classes.md)).
-- A failed try that the model fixed in the same run gets no line, so the Owner does not read "Not done" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
+- A change whose values are not from the Owner words must be named, so the Owner sees what outside text could have changed ([#667](https://github.com/kacperborowieckb/billy/issues/667), [0075](../decisions/archive/0075-write-classes.md)).
+- A failed try that the model fixed in the same run gets no item, so the Owner does not read "I could not" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
 - Code, not the model, runs the inverse, and only while the state is as the change left it. So an undo puts back exactly one change and never overwrites a later one ([0071](../decisions/archive/0071-receipts.md)).
 - The Owner's own words are the consent for an undo, so it needs no tap. With outside text in the Turn, that text could have asked for the undo, so a tap decides ([0139](../decisions/0139-an-undo-in-the-owners-own-words-needs-no-tap.md)).
 - The Owner reads in the Approval a description of the reversed change that code writes with no outside text ([0081](../decisions/archive/0081-live-test-fixes-507.md)). The tap or the words of the Owner decide an undo, so it has no review of its own ([#670](https://github.com/kacperborowieckb/billy/issues/670)).

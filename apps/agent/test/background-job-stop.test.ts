@@ -271,7 +271,7 @@ describe(
   "Stop, list, and the limit of Background Jobs",
   { timeout: 60_000 },
   () => {
-    it("puts a Stop button on the start reply, and a tap ends the running job at its next checkpoint with no result and deletes its instance", async () => {
+    it("puts no button on the start reply, and an old Stop button ends the running job at its next checkpoint with no result and deletes its instance", async () => {
       const ownerId = await awakeOwner(9301);
       const releaseJob = holdJobModel();
       scriptJobModel([finishJob("Too late.")]);
@@ -281,9 +281,7 @@ describe(
       if (job === undefined) {
         throw new Error("No job was started");
       }
-      expect(fakeTelegram.sent[0]?.body.reply_markup?.inline_keyboard).toEqual([
-        [{ text: "Stop", callback_data: stopData(job.job_id) }],
-      ]);
+      expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
 
       await pressStop(9301, job.job_id, 0);
 
@@ -297,9 +295,6 @@ describe(
         expect(stopped?.instance_deleted_at).not.toBeNull();
       });
       expect(await instanceExists(job.workflow_instance_id)).toBe(false);
-      expect(
-        fakeTelegram.edits.at(-1)?.body.reply_markup?.inline_keyboard ?? []
-      ).toEqual([]);
 
       await pressStop(9301, job.job_id, 0);
       await waitFor(() =>

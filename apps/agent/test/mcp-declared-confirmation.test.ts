@@ -15,7 +15,6 @@ import { Schedules } from "../src/schedule/schedules.ts";
 import {
   fakeMcpServer,
   fakeTelegram,
-  fakeTelegramMessageIdAt,
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
@@ -27,9 +26,9 @@ import {
   pressApprove,
   say,
 } from "./mcp-approval-flow.ts";
+import { pressOldButton } from "./old-undo-button.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
 import { quietHoursAndBriefLaterToday } from "./quiet-hours-setup.ts";
-import { pressUpdate, telegramWebhook } from "./telegram-requests.ts";
 import { multiTurnTimeout } from "./trigger-flow.ts";
 
 const allowOnce = {
@@ -148,14 +147,8 @@ const serverQuestionStatesOf = async (ownerId: string) => {
 
 const undoAddedEvent = async (telegramUserId: number) => {
   const ownerId = await ownerWithCalendar(telegramUserId);
-  const sentIndex = await addedByScheduledTask(ownerId);
-  await telegramWebhook(
-    pressUpdate({
-      fromUserId: telegramUserId,
-      data: "undo:u1",
-      messageId: fakeTelegramMessageIdAt(sentIndex),
-    })
-  );
+  await addedByScheduledTask(ownerId);
+  await pressOldButton(telegramUserId, "u1");
   await vi.waitFor(
     async () => expect(await deleteJournal(ownerId)).toHaveLength(1),
     { timeout: 10_000 }

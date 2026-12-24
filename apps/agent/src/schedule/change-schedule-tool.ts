@@ -35,7 +35,7 @@ import {
   scheduleDueText,
   storedScheduleText,
 } from "./schedule-summary.ts";
-import { scheduleTargetText } from "./schedule-target-label.ts";
+import { scheduleTargetText, spokenSchedule } from "./schedule-target-label.ts";
 import { scheduleTargetState } from "./schedule-target-state.ts";
 import type { ScheduleToolServices } from "./schedule-tool-services.ts";
 
@@ -173,33 +173,32 @@ export const changeScheduleTool = (
         ),
       targetState: ({ schedule }) => scheduleTargetState(schedule),
       targetLabel: ({ schedule, action, due, timeZone }) => {
-        const labelOf = (
-          shown: typeof schedule.action,
-          dueAt: DateTime.Utc,
-          repeatZone: DateTime.TimeZone | undefined
-        ) =>
-          `change to ${scheduleTargetText({
-            action: shown,
-            dueAt,
-            timeZone: repeatZone ?? timeZone,
-          })}`;
-        return {
-          ran: labelOf(
-            action ?? schedule.action,
-            Option.match(due, {
-              onNone: () => schedule.nextDueAt,
-              onSome: ({ dueAt }) => dueAt,
+        const earlier = {
+          action: schedule.action,
+          dueAt: schedule.nextDueAt,
+          timeZone: schedule.repeat?.timeZone ?? timeZone,
+        };
+        const later = {
+          action: action ?? schedule.action,
+          ...Option.match(due, {
+            onNone: () => ({
+              dueAt: earlier.dueAt,
+              timeZone: earlier.timeZone,
             }),
-            Option.match(due, {
-              onNone: () => schedule.repeat?.timeZone,
-              onSome: ({ repeat: next }) => next?.timeZone,
-            })
-          ),
-          notRun: labelOf(
-            schedule.action,
-            schedule.nextDueAt,
-            schedule.repeat?.timeZone
-          ),
+            onSome: ({ dueAt, repeat: next }) => ({
+              dueAt,
+              timeZone: next?.timeZone ?? timeZone,
+            }),
+          }),
+        };
+        const verb = action === undefined ? "move" : "change";
+        return {
+          ran: `change to ${scheduleTargetText(later)}`,
+          notRun: `change to ${scheduleTargetText(earlier)}`,
+          spoken: {
+            ran: spokenSchedule(verb, later),
+            notRun: spokenSchedule(verb, earlier),
+          },
         };
       },
       approvalSummary: ({ schedule, action, dueText }) => {

@@ -1,7 +1,6 @@
 import type { ModelMessage, ToolCallPart } from "ai";
 import { Option, Schema } from "effect";
 
-import { countOf } from "../approval/approval-summary.ts";
 import { meteredCallOf } from "../approval/metered-call.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTool, AgentTools } from "../model-gateway/agent-tool.ts";
@@ -16,7 +15,9 @@ import { callNameOf } from "../settings/settings-names.ts";
 import { doneLabel } from "./done-prefix.ts";
 import { fixedTryCallIds } from "./fixed-tries.ts";
 import { queuedLinePrefix } from "./queued-send-line.ts";
+import type { SpokenChange } from "./spoken-change.ts";
 import type { TargetLabel } from "./target-label.ts";
+import { toldChangeOf } from "./told-change.ts";
 import type { ChangeResult } from "./tool-change.ts";
 
 export const receiptCases = [
@@ -35,13 +36,19 @@ export type ReceiptScope =
   | {
       readonly _tag: "SavedOutsideAndNotDone";
       readonly outsideCalls: ReadonlySet<string>;
+      readonly readOutsideText: boolean;
     };
+
+export type OutsideChangesOfRun = Omit<
+  Extract<ReceiptScope, { readonly _tag: "SavedOutsideAndNotDone" }>,
+  "_tag"
+>;
 
 export const everyChange: ReceiptScope = { _tag: "EveryChange" };
 
 export const savedOutsideAndNotDone = (
-  outsideCalls: ReadonlySet<string>
-): ReceiptScope => ({ _tag: "SavedOutsideAndNotDone", outsideCalls });
+  outside: OutsideChangesOfRun
+): ReceiptScope => ({ _tag: "SavedOutsideAndNotDone", ...outside });
 
 const namesItem = (
   scope: ReceiptScope,
@@ -49,11 +56,8 @@ const namesItem = (
   { case: itemCase }: ReceiptItem
 ) =>
   scope._tag === "EveryChange" ||
-  itemCase === "saved" ||
-  itemCase === "undone" ||
-  itemCase === "not_done" ||
-  itemCase === "queued" ||
-  (itemCase === "done" && scope.outsideCalls.has(toolCallId));
+  itemCase !== "done" ||
+  scope.outsideCalls.has(toolCallId);
 
 type OutcomeCase = Exclude<ReceiptCase, "saved" | "undone">;
 
@@ -76,6 +80,7 @@ const caseOfChangeResult: Readonly<
   unconfirmed: "unconfirmed",
   waits: undefined,
   queued: "queued",
+  queued_undoable: "queued",
 };
 
 const itemFields = {
@@ -85,6 +90,13 @@ const itemFields = {
   ownerLine: Schema.String,
   callId: Schema.optionalKey(Schema.String),
   listedAs: Schema.optionalKey(Schema.String),
+  isStoppableSend: Schema.optionalKey(Schema.Literal(true)),
+  told: Schema.optionalKey(
+    Schema.Struct({
+      sentence: Schema.String,
+      names: Schema.Array(Schema.String),
+    })
+  ),
 };
 
 const ReceiptItemSchema = Schema.Union([
@@ -109,7 +121,7 @@ export type ReceiptItem = typeof ReceiptItemSchema.Type;
 
 export const ReceiptSchema = Schema.Struct({
   items: Schema.NonEmptyArray(ReceiptItemSchema),
-  ownerLines: Schema.String,
+  maxTold: Schema.optionalKey(Schema.Int),
 });
 
 export type Receipt = typeof ReceiptSchema.Type;
@@ -118,9 +130,6 @@ const caseOfOutput = (
   tool: AgentTool,
   output: ToolOutput
 ): OutcomeCase | undefined => {
-  if (tool.namesOnlyDeniedCalls && output.type !== "execution-denied") {
-    return undefined;
-  }
   switch (output.type) {
     case "error-text": {
       return isUnconfirmedToolMessage(output.value)
@@ -161,24 +170,34 @@ interface RecordedCall {
   readonly label: TargetLabel;
 }
 
+interface CallItem {
+  readonly item: ReceiptItem;
+  readonly spoken?: SpokenChange | undefined;
+}
+
 const savedItemsOfCall = ({
   tool,
   call,
   output,
   label,
-}: RecordedCall): readonly ReceiptItem[] =>
+}: RecordedCall): readonly CallItem[] =>
   output.type === "json"
-    ? tool.savedItemsOf(output.value).map(({ addsTarget, ...saved }) => ({
-        case: "saved",
-        ...meteredItemOf(call),
-        ...saved,
-        ...(addsTarget === true && label.ran !== undefined
-          ? {
-              ownerLine: `${saved.ownerLine} ${label.ran}`,
-              listedAs: saved.listedAs ?? saved.ownerLine,
-            }
-          : {}),
-      }))
+    ? tool
+        .savedItemsOf(output.value)
+        .map(({ addsTarget, spoken, ...saved }) => ({
+          spoken,
+          item: {
+            case: "saved",
+            ...meteredItemOf(call),
+            ...saved,
+            ...(addsTarget === true && label.ran !== undefined
+              ? {
+                  ownerLine: `${saved.ownerLine} ${label.ran}`,
+                  listedAs: saved.listedAs ?? saved.ownerLine,
+                }
+              : {}),
+          },
+        }))
     : [];
 
 const undoneItemsOfCall = ({
@@ -186,15 +205,17 @@ const undoneItemsOfCall = ({
   call,
   output,
   label: { ran },
-}: RecordedCall): readonly ReceiptItem[] =>
+}: RecordedCall): readonly CallItem[] =>
   output.type === "json"
     ? tool.undoneItemsOf(output.value).map((undone) => ({
-        case: "undone",
-        ...meteredItemOf(call),
-        ...undone,
-        ...(ran === undefined
-          ? {}
-          : { ownerLine: `${undone.ownerLine}: ${ran}` }),
+        item: {
+          case: "undone",
+          ...meteredItemOf(call),
+          ...undone,
+          ...(ran === undefined
+            ? {}
+            : { ownerLine: `${undone.ownerLine}: ${ran}` }),
+        },
       }))
     : [];
 
@@ -222,7 +243,7 @@ const outcomeItemsOfCall = ({
   call,
   output,
   label,
-}: RecordedCall): readonly ReceiptItem[] => {
+}: RecordedCall): readonly CallItem[] => {
   const itemCase = caseOfOutput(tool, output);
   const change = tool.changeOf(call.input);
   if (itemCase === undefined || change === undefined) {
@@ -233,15 +254,52 @@ const outcomeItemsOfCall = ({
       ? tool.doneItemOf(output.value)
       : undefined;
   const line = named ?? outcomeLineOf(itemCase, change.words, label);
-  return [{ case: itemCase, ...meteredItemOf(call), ...line }];
+  return [{ item: { case: itemCase, ...meteredItemOf(call), ...line } }];
 };
 
 export type TargetLabels = ReadonlyMap<string, TargetLabel>;
 
+const isUndoableSend = (tool: AgentTool, output: ToolOutput) =>
+  output.type === "json" &&
+  tool.changeResultOf(output.value) === "queued_undoable";
+
+const withTold = (
+  { tool, call, output, label }: RecordedCall,
+  scope: ReceiptScope,
+  { item, spoken }: CallItem
+): ReceiptItem => {
+  if (item.case === "queued" && !isUndoableSend(tool, output)) {
+    return { ...item, isStoppableSend: true };
+  }
+  const change = tool.changeOf(call.input);
+  const told =
+    change === undefined
+      ? undefined
+      : toldChangeOf(
+          {
+            tool,
+            input: call.input,
+            callId: call.toolCallId,
+            itemCase: item.case,
+            words: change.words,
+            label,
+            spoken,
+            isServiceAddition: item.case === "saved" && item.connection !== "",
+          },
+          scope
+        );
+  return told === undefined ? item : { ...item, told };
+};
+
+interface CallOutcome extends Pick<RecordedCall, "label"> {
+  readonly output?: ToolOutput;
+  readonly scope: ReceiptScope;
+}
+
 export const itemsOfCall = (
   tools: AgentTools,
   call: ToolCallPart,
-  { output, label }: Pick<RecordedCall, "label"> & { output?: ToolOutput }
+  { output, label, scope }: CallOutcome
 ): readonly ReceiptItem[] => {
   const tool = toolNamed(tools, call.toolName);
   if (tool === undefined || output === undefined) {
@@ -252,7 +310,7 @@ export const itemsOfCall = (
     ...savedItemsOfCall(recorded),
     ...undoneItemsOfCall(recorded),
     ...outcomeItemsOfCall(recorded),
-  ];
+  ].map((item) => withTold(recorded, scope, item));
 };
 
 const itemsOfCase = (items: readonly ReceiptItem[], itemCase: ReceiptCase) =>
@@ -280,6 +338,7 @@ const labelledItemsOf = ({
     const output = outputs.get(call.toolCallId);
     return itemsOfCall(tools, call, {
       label: labels.get(call.toolCallId) ?? {},
+      scope,
       ...(output === undefined ? {} : { output }),
     }).filter(
       (item) => namesItem(scope, call, item) && !fixedTries.has(call.toolCallId)
@@ -293,9 +352,6 @@ export const receiptItemsOf = (
   steps: readonly ModelMessage[],
   scope: ReceiptScope
 ) => labelledItemsOf({ tools, steps, scope });
-
-const otherItemsLine = (count: number) =>
-  `And ${countOf(count, "more change", "more changes")}, not listed here`;
 
 interface RecordedRun {
   readonly tools: AgentTools;
@@ -312,15 +368,7 @@ const receiptOfItems = (
   if (first === undefined) {
     return Option.none();
   }
-  const items = [first, ...rest] as const;
-  const others = items.length - maxItems;
-  return Option.some({
-    items,
-    ownerLines: [
-      ...items.slice(0, maxItems).map(({ ownerLine }) => ownerLine),
-      ...(others > 0 ? [otherItemsLine(others)] : []),
-    ].join("\n"),
-  });
+  return Option.some({ items: [first, ...rest], maxTold: maxItems });
 };
 
 const callIdsIn = (receipt: Option.Option<Receipt>) =>
@@ -355,18 +403,6 @@ export const receiptOf = ({
 }: RecordedRun): Option.Option<Receipt> =>
   receiptOfItems(labelledItemsOf({ tools, steps, scope, labels }), maxItems);
 
-export const messageWithReceipt = (
-  text: string,
-  receipt: Option.Option<Receipt>
-) =>
-  Option.match(receipt, {
-    onNone: () => text,
-    onSome: ({ ownerLines }) =>
-      text.trim().length === 0
-        ? ownerLines
-        : `${text.trimEnd()}\n\n${ownerLines}`,
-  });
-
 const calledAs = ({ toolName, connection }: ReceiptItem) =>
   connection === "" ? toolName : `${toolName} (${connection})`;
 
@@ -395,6 +431,6 @@ const modelSentenceOf = (
 };
 
 export const receiptTextForModel = ({ items }: Receipt) =>
-  `(Receipt that code added under this message. ${receiptCases
+  `(Receipt: what code recorded for this run. The Owner does not see it. ${receiptCases
     .flatMap((itemCase) => modelSentenceOf(items, itemCase))
     .join(" ")})`;

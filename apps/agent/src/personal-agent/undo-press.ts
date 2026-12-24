@@ -24,10 +24,10 @@ import { ChangeUndos } from "../receipt/change-undos.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
 import { everyChange, receiptOf } from "../receipt/receipt.ts";
 import type { Receipt } from "../receipt/receipt.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
 import {
   alreadyUndoneMessage,
   changedSinceMessage,
-  undoReceiptItemToolName,
   unknownReceiptItemMessage,
 } from "../receipt/undo-receipt-item-tool.ts";
 import { runFacts } from "../run-tools/run-facts.ts";

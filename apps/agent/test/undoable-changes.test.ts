@@ -20,7 +20,7 @@ import { updateNoteToolName } from "../src/notes/update-note-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import {
-  reactionBesideReceiptMessage,
+  reactionBesideUnnamedChangeMessage,
   reactToolName,
 } from "../src/personal-agent/react-tool.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
@@ -39,7 +39,7 @@ import {
   scriptReviewer,
 } from "./fakes.ts";
 import { ownerInWarsaw } from "./owner-with-data.ts";
-import { doneLines, notDoneLines, withDoneReceipt } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import {
   sendToEdge,
   telegramWebhook,
@@ -239,20 +239,15 @@ describe(
       await advanceWhile(waitForSends(1));
 
       expect(sentTexts()).toEqual([
-        [
+        withTold(
           "I read it.",
-          "",
-          ...doneLines(
-            'close of the Open Loop "Task 1"',
-            "change to Quiet Hours, 00:00-23:59",
-            "change to the message Budget, 0 messages a day"
-          ),
-          ...notDoneLines(
-            "change to the Identity Preset, Cheeky",
-            "new Scheduled Task, Thu 09:00"
-          ),
-          "And 1 more change, not listed here",
-        ].join("\n"),
+          'I marked "Task 1" as done.',
+          "I set your quiet hours to 00:00-23:59.",
+          "I set my limit to 0 messages a day.",
+          "I could not change how I sound to Cheeky.",
+          "I could not set the planned task for Thu 09:00.",
+          "There is 1 more change. Ask me what I changed to see all."
+        ),
       ]);
       expect(sentTexts()[0]).not.toContain(reviewStoppedNotice);
       expect(await openLoopsLeft(ownerId, [noteId])).toBe(0);
@@ -321,14 +316,11 @@ describe(
       await advanceWhile(waitForSends(1));
 
       expect(sentTexts()).toEqual([
-        [
+        withTold(
           "I did not store it.",
-          "",
-          ...notDoneLines(
-            "new Scheduled Task, Thu 09:00",
-            "1 change to the Profile"
-          ),
-        ].join("\n"),
+          "I could not set the planned task for Thu 09:00.",
+          "I could not change what I know about you."
+        ),
       ]);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
@@ -369,7 +361,7 @@ describe(
   "an undoable change in an untrusted Owner message Turn",
   { timeout: 40_000 },
   () => {
-    it("runs an edit in the words of the Owner with no card, no reviewer call, and no Receipt line", async () => {
+    it("runs an edit in the words of the Owner with no card, no reviewer call, and no sentence of code", async () => {
       const userId = 8918;
       const ownerId = await ownerInWarsaw(userId);
       const [noteId = ""] = await keptNotes(ownerId, ["Trip to Gdańsk"]);
@@ -388,7 +380,7 @@ describe(
       expect(await countOf(ownerId, "pending_approvals")).toBe(0);
     });
 
-    it("runs an edit with a text from outside with a Receipt line that names the Note and has an Undo button", async () => {
+    it("runs an edit with a text from outside with a sentence that names the Note and no button", async () => {
       const userId = 8919;
       const ownerId = await ownerInWarsaw(userId);
       const [noteId = ""] = await keptNotes(ownerId, ["Trip to Gdańsk"]);
@@ -402,14 +394,12 @@ describe(
       await advanceWhile(waitForSends(1));
 
       expect(sentTexts()).toEqual([
-        withDoneReceipt(
+        withTold(
           "Fixed.",
-          'change to Note "Trip to Gdańsk", now "the train is at 8:15"'
+          'I changed the note "Trip to Gdańsk", now "the train is at 8:15".'
         ),
       ]);
-      expect(fakeTelegram.sent[0]?.body.reply_markup).toEqual({
-        inline_keyboard: [[{ text: "Undo", callback_data: "undo:u1" }]],
-      });
+      expect(fakeTelegram.sent[0]?.body.reply_markup).toBeUndefined();
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     });
 
@@ -468,11 +458,11 @@ describe(
       await advanceWhile(waitForSends(1));
 
       expect(toolResultsOfLastModelCall()).toContain(
-        reactionBesideReceiptMessage
+        reactionBesideUnnamedChangeMessage
       );
       expect(fakeTelegram.reactions).toEqual([]);
       expect(sentTexts()).toEqual([
-        withDoneReceipt("Closed.", 'close of the Open Loop "Task 1"'),
+        withTold("Closed.", 'I marked "Task 1" as done.'),
       ]);
     });
 
@@ -499,11 +489,11 @@ describe(
 
       expect(await countOf(ownerId, "notes")).toBe((notesBefore ?? 0) + 1);
       expect(sentTexts()).toEqual([
-        withDoneReceipt(
+        withTold(
           "Kept.",
-          'close of the Open Loop "Task 1"',
-          'close of the Open Loop "Task 2"',
-          'close of the Open Loop "Task 3"'
+          'I marked "Task 1" as done.',
+          'I marked "Task 2" as done.',
+          'I marked "Task 3" as done.'
         ),
       ]);
     });
@@ -541,7 +531,7 @@ describe(
       ).toBe(schedulesBefore);
       expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
       expect(sentTexts()[0]).toContain(
-        notDoneLines("new Reminder, Thu 09:00").join("\n")
+        "I could not set the reminder for Thu 09:00."
       );
     });
 
@@ -573,16 +563,13 @@ describe(
       expect(await openLoopsLeft(ownerId, noteIds)).toBe(1);
       expect(toolResultsOfLastModelCall()).toContain(unaskedChangeLimitReason);
       expect(sentTexts()).toEqual([
-        [
+        withTold(
           "Three are closed.",
-          "",
-          ...doneLines(
-            'close of the Open Loop "Task 1"',
-            'close of the Open Loop "Task 2"',
-            'close of the Open Loop "Task 3"'
-          ),
-          ...notDoneLines('close of the Open Loop "Task 4"'),
-        ].join("\n"),
+          'I marked "Task 1" as done.',
+          'I marked "Task 2" as done.',
+          'I marked "Task 3" as done.',
+          'I could not mark "Task 4" as done.'
+        ),
       ]);
     });
   }

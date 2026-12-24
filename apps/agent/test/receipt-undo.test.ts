@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { closeOpenLoopToolName } from "../src/notes/close-open-loop-tool.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import {
   alreadyUndoneMessage,
   changedSinceMessage,
-  undoReceiptItemToolName,
   unknownReceiptItemMessage,
 } from "../src/receipt/undo-receipt-item-tool.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
@@ -158,7 +158,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptReviewer([refused]);
     await forwardedThenSay(userId, ownerId, "Close the seeded task");
     expect(sentTexts()[0]).toBe(
-      'Closed it.\n\nDone: close of the Open Loop "Seeded task"'
+      'Closed it.\n\nI marked "Seeded task" as done.'
     );
     expect(await undoRowsOf(ownerId)).toEqual([
       {
@@ -175,9 +175,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     await say(userId, ownerId, { text: "undo that" });
 
     expect(lastPromptText()).toContain("Open Loop opened again");
-    expect(sentTexts().at(-1)).toBe(
-      'Opened again.\n\nUndone: Open Loop opened again: "Seeded task"'
-    );
+    expect(sentTexts().at(-1)).toBe("Opened again.");
     const [note] = await rowsOf<{
       open_loop_state: string;
       open_loop_kind: string;
@@ -215,7 +213,9 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     scriptModel([{ callTools: [reminder] }, { say: "Set." }]);
     scriptReviewer([refused]);
     await forwardedThenSay(userId, ownerId, "remind me");
-    expect(sentTexts()[0]).toBe('Set.\n\nDone: Reminder "Pay Ana", Thu 09:00');
+    expect(sentTexts()[0]).toBe(
+      'Set.\n\nI set the reminder "Pay Ana" for Thu 09:00.'
+    );
 
     scriptReviewer([allowed, allowed]);
 
@@ -229,9 +229,7 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-2)?.prompt)).toContain(
       unknownReceiptItemMessage
     );
-    expect(sentTexts().at(-1)).toBe(
-      'Cancelled.\n\nUndone: Schedule cancelled: Reminder "Pay Ana", Thu 09:00'
-    );
+    expect(sentTexts().at(-1)).toBe("Cancelled.");
     expect(
       await rowsOf(
         ownerId,
@@ -259,7 +257,9 @@ describe("undo of a Receipt item", { timeout: 60_000 }, () => {
     await say(userId, ownerId, { text: "undo that" });
 
     expect(lastPromptText()).toContain(changedSinceMessage);
-    expect(sentTexts().at(-1)).toBe("Too late.");
+    expect(sentTexts().at(-1)).toBe(
+      "Too late.\n\nI could not undo that change."
+    );
     scriptModel([{ say: "Nothing left." }]);
     await say(userId, ownerId, { text: "ok" });
     expect(lastPromptText()).not.toContain("u1: Done");

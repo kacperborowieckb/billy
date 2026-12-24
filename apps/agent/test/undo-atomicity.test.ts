@@ -10,7 +10,7 @@ import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { receiptItemIdOf } from "../src/receipt/change-undos.ts";
 import { UndoInverseJsonSchema } from "../src/receipt/undo-inverse.ts";
 import type { UndoInverse } from "../src/receipt/undo-inverse.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../src/schedule/change-schedule-tool.ts";

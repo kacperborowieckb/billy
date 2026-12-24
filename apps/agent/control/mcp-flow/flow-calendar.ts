@@ -24,7 +24,11 @@ import {
   fakeCalendarEventIds,
   fakeCalendarTeamId,
 } from "./fake-calendar.ts";
-import { expectText, flowCheck } from "./flow-checks.ts";
+import {
+  expectNoButtonsAndNoLines,
+  expectText,
+  flowCheck,
+} from "./flow-checks.ts";
 import { callsOf } from "./flow-run.ts";
 import type { FlowRun } from "./flow-run.ts";
 
@@ -145,11 +149,7 @@ export const calendarAddIsUndone = Effect.fnUntraced(
     const { owner } = run;
     yield* owner.say(`${fakeCalendarAddPrefix}${addedEventTitle}`);
     const added = yield* owner.nextMessage("calendar add reply");
-    yield* expectText(
-      "calendar add",
-      added,
-      `Done: change in ${calendarCatalogEntry.displayName}`
-    );
+    yield* expectNoButtonsAndNoLines("calendar add", added);
     yield* owner.say(fakeUndoRequest);
     yield* expectText(
       "calendar undo",

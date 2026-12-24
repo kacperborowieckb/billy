@@ -9,6 +9,7 @@ import {
 } from "../preferences/identity-preset.ts";
 import type { IdentityPreset } from "../preferences/identity-preset.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import { sameTarget } from "../receipt/target-label.ts";
 import { failingWith } from "./setting.ts";
 import type { Setting, SettingServices } from "./setting.ts";
@@ -55,7 +56,10 @@ export const identityPresetSetting = (
       valueArgument("preset", IdentityPresetSchema, preset)
     ),
     target: Effect.succeed({
-      label: sameTarget(`change to the Identity Preset, ${title}`),
+      label: sameTarget(
+        `change to the Identity Preset, ${title}`,
+        spokenChange("change", `how I sound to ${title}`, [title])
+      ),
       approvalSummary: `Set the Identity Preset to ${title}, for example ${quoted(sample)}`,
       work: ({ toolCallId }) =>
         changeIdentityPreset(services, preset, toolCallId).pipe(

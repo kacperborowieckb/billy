@@ -21,6 +21,7 @@ import {
 } from "../personal-agent/burst.ts";
 import type { Burst, BurstNoteSource } from "../personal-agent/burst.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf } from "./known-notes.ts";
@@ -227,7 +228,14 @@ export const captureNoteTool = (
                 ...newOpenLoopArguments(input.openLoop),
               ])
             ),
-      targetLabel: ({ text }) => ({ ran: `Note ${targetTitle(text)}` }),
+      targetLabel: ({ text }) => ({
+        ran: `Note ${targetTitle(text)}`,
+        spoken: {
+          ran: spokenChange("save", `the note ${targetTitle(text)}`, [
+            spokenNameOf(text),
+          ]),
+        },
+      }),
       approvalSummary: ({ text, url, openLoop, linkedNotes }) =>
         [
           `Keep Note ${quoted(text)}`,

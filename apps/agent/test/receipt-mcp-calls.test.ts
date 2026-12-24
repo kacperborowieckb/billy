@@ -11,7 +11,7 @@ import {
   resetFakes,
   scriptModel,
 } from "./fakes.ts";
-import { notDoneLines } from "./receipt-lines.ts";
+import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const ownerWithConnection = async (telegramUserId: number) => {
@@ -79,11 +79,10 @@ describe(
       const text = await askAndWaitForReply(100_408, "Could not rename it.");
 
       expect(text).toBe(
-        [
+        withTold(
           "Could not rename it.",
-          "",
-          ...notDoneLines("1 change in a connected service"),
-        ].join("\n")
+          "I could not make a change in one of your connected services."
+        )
       );
       expect(fakeMcpServer.calls).toEqual([]);
     });

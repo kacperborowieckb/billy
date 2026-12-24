@@ -60,6 +60,7 @@ import { startsPart } from "./job-part-flow.ts";
 import { keepWorking } from "./job-start-flow.ts";
 import { approvalsOf } from "./mcp-approval-flow.ts";
 import { brief, briefEnds, says, startMorning } from "./nights-and-briefs.ts";
+import { pressOldUndoOfLastChange } from "./old-undo-button.ts";
 import { pauses, resumedAMinuteAgo, resumes } from "./own-work-flow.ts";
 import {
   asksForPlannedJob,
@@ -168,7 +169,8 @@ const plansAfterOutsideTextAndNote = async (userId: number) => {
 };
 
 const undoesLast = async (userId: number, ownerId: string) => {
-  await taps(userId, ownerId, { label: "Undo" });
+  await pressOldUndoOfLastChange(userId, ownerId);
+  await briefEnds(ownerId);
 };
 
 useFakeClock();

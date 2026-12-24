@@ -19,7 +19,7 @@ import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
 import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import {
   settingOps,
   settingsToolName,

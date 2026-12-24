@@ -6,6 +6,7 @@ import { openLoopRecordKey } from "../approval/record-keys.ts";
 import { savingRunOfCall } from "../approval/saved-value-trust.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
+import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { knownNotesOf, noteDoesNotExistReasonForOwner } from "./known-notes.ts";
@@ -183,6 +184,14 @@ export const updateNoteTool = (
       targetLabel: ({ note, text }) => ({
         ran: `change to Note ${editedTitle(note.text, text ?? note.text)}`,
         notRun: `change to Note ${targetTitle(note.text)}`,
+        spoken: {
+          ran: spokenChange(
+            "change",
+            `the note ${editedTitle(note.text, text ?? note.text)}`,
+            [note.text, text ?? note.text].map(spokenNameOf)
+          ),
+          notRun: spokenChange("change", `the note ${targetTitle(note.text)}`),
+        },
       }),
       approvalSummary: ({
         note,

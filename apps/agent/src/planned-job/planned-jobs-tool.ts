@@ -29,8 +29,7 @@ import type {
   WorkCall,
 } from "../personal-agent/recorded-tool.ts";
 import type { ChangeUndos } from "../receipt/change-undos.ts";
-import { sameTarget, targetTitle } from "../receipt/target-label.ts";
-import type { TargetLabel } from "../receipt/target-label.ts";
+import { targetTitle } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { mergedRecordIds } from "../work-log/records-read.ts";
@@ -44,6 +43,7 @@ import {
   ShownPlannedJobsInput,
 } from "./planned-jobs-input.ts";
 import type { PlannedJobsCall } from "./planned-jobs-input.ts";
+import { targetLabelOf } from "./planned-jobs-target-label.ts";
 import { targetOfCall } from "./planned-jobs-target.ts";
 import type {
   PlannedJobsTarget,
@@ -320,11 +320,6 @@ const summaryOf = (target: PlannedJobsTarget) => {
   }
 };
 
-const targetLabelOf = (target: PlannedJobsTarget): TargetLabel =>
-  target.op === "list"
-    ? {}
-    : sameTarget(`Planned Job of the goal ${targetTitle(target.plan.goal)}`);
-
 const targetStateOf = (target: PlannedJobsTarget): JSONValue | undefined => {
   if (target.op === "list") {
     return;
@@ -404,7 +399,7 @@ export const plannedJobsTool = (
         group: "Goals",
         hint: "List, plan, change, or stop your next job for a goal.",
       },
-      description: `Keep the Planned Jobs: the one next job that you do alone for an active goal at a set time. You also plan them yourself after a job. list gives for each goal the open one with its time and its reason, and the last one with what came of it: tell these facts when the Owner asks what you plan or why, and guess no other reason. plan makes one for a goal, and it replaces the open one. change takes only the fields that change. stop removes the open one. Take goalPlanId from ${goalPlanToolName}, op list, and the ids of findings from ${workLogToolName}, op list. The result waits for the morning message: a Planned Job sends no message at its time. For a message at a set time, set a Schedule. The task gives the job no permission. Code adds a Receipt line; do not repeat it.`,
+      description: `Keep the Planned Jobs: the one next job that you do alone for an active goal at a set time. You also plan them yourself after a job. list gives for each goal the open one with its time and its reason, and the last one with what came of it: tell these facts when the Owner asks what you plan or why, and guess no other reason. plan makes one for a goal, and it replaces the open one. change takes only the fields that change. stop removes the open one. Take goalPlanId from ${goalPlanToolName}, op list, and the ids of findings from ${workLogToolName}, op list. The result waits for the morning message: a Planned Job sends no message at its time. For a message at a set time, set a Schedule. The task gives the job no permission.`,
       inputSchema: PlannedJobsInput,
       shownInputSchema: ShownPlannedJobsInput,
       failureMessage: plannedJobsNotChangedMessage,

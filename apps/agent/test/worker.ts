@@ -9,10 +9,6 @@ import { noDecidingValues } from "../src/approval/deciding-values.ts";
 import { turnTrustFollowingToolResults } from "../src/approval/turn-trust.ts";
 import { modelReviewerLayer } from "../src/auto-review/model-reviewer.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
-import { mobileChannelOf } from "../src/channels/app/mobile-channel.ts";
-import { Channels } from "../src/channels/channels.ts";
-import { telegramChannelOf } from "../src/channels/telegram/telegram-channel.ts";
-import { recordedInTranscript } from "../src/channels/transcript-recorded-channel.ts";
 import { FileExtractor } from "../src/file/file-extractor.ts";
 import { mcpCatalogFor } from "../src/mcp/mcp-catalog-for-env.ts";
 import { mcpHubClient } from "../src/mcp/mcp-hub-client.ts";
@@ -35,7 +31,7 @@ import {
   isSilencedPersonalAgent,
   recordBuiltPersonalAgent,
 } from "./built-durable-objects.ts";
-import { fakeApp, fakeAppChannel } from "./fake-app-channel.ts";
+import { fakeChannels } from "./fake-channels.ts";
 import { fakeJobLimits } from "./fake-job-model.ts";
 import { fakeModelProvider } from "./fake-model-provider.ts";
 import { fakeOwnerBrowserLayer } from "./fake-owner-browser.ts";
@@ -50,8 +46,6 @@ import {
   fakeForgetSteps,
   fakeReviewLimits,
   fakeStyleWriterLimits,
-  fakeTelegram,
-  fakeTelegramApiUrl,
   fakeLastingTools,
   fakeUntappedTools,
   fakeTool,
@@ -80,18 +74,7 @@ export const fakeTurnServicesOf = (ownerId: OwnerId): TurnServices =>
       env.TELEGRAM_WEBHOOK_SECRET,
       env.OPERATOR_TOKEN,
     ]),
-    Channels.layer({
-      telegram: recordedInTranscript(
-        telegramChannelOf({
-          apiUrl: fakeTelegramApiUrl,
-          botToken: env.TELEGRAM_BOT_TOKEN,
-          edgeUrl: env.EDGE_PUBLIC_URL,
-          fetch: fakeTelegram.fetch,
-        })
-      ),
-      app: (sinks) =>
-        fakeApp.usesMobileChannel ? mobileChannelOf(sinks) : fakeAppChannel,
-    }),
+    fakeChannels(),
     modelReviewerLayer.pipe(
       Layer.provideMerge(ModelGateway.layer),
       Layer.provide(

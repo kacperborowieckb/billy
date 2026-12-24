@@ -155,9 +155,7 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
         prompt_origin: "model_text",
       },
     ]);
-    expect(sentTexts()).toEqual([
-      'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
-    ]);
+    expect(sentTexts()).toEqual(["Saved."]);
     expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
     expect(await pendingApprovalCount(ownerId)).toBe(0);
   });
@@ -179,9 +177,7 @@ describe("a follow-up that Billy sets in an owner message Turn", () => {
         prompt_origin: "code",
       },
     ]);
-    expect(sentTexts()).toEqual([
-      'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
-    ]);
+    expect(sentTexts()).toEqual(["Saved."]);
   });
 });
 
@@ -235,9 +231,7 @@ describe(
             prompt_origin: "code",
           },
         ]);
-        expect(sentTexts()).toEqual([
-          'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
-        ]);
+        expect(sentTexts()).toEqual(["Saved."]);
         expect(await pendingApprovalCount(ownerId)).toBe(0);
         expect(fakeReviewerModel.doGenerateCalls).toEqual([]);
         expect(toolResultText()).toContain("focusNotStored");
@@ -291,9 +285,7 @@ describe(
       expect(await agentSchedulesOf(ownerId)).toEqual([
         expect.objectContaining({ prompt_origin: "code" }),
       ]);
-      expect(sentTexts()).toEqual([
-        'Saved.\n\nFollow-up set: Thu 09:00 for "Answer Anna about dinner"',
-      ]);
+      expect(sentTexts()).toEqual(["Saved."]);
     });
 
     it("refuses by code a Schedule with no Open Loop ids whose prompt is forwarded text", async () => {

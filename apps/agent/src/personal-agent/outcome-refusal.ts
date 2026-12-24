@@ -14,17 +14,19 @@ import { toolNamed } from "../model-gateway/agent-tool.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
 import type { ModelStep } from "../model-gateway/model-step.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
+import { isShownWithButton } from "../receipt/message-with-changes.ts";
 import { savedOutsideAndNotDone, receiptItemsOf } from "../receipt/receipt.ts";
-import { undoReceiptItemToolName } from "../receipt/undo-receipt-item-tool.ts";
+import type { OutsideChangesOfRun, ReceiptItem } from "../receipt/receipt.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
 import {
   reactToolName,
   reactionAfterFailureMessage,
-  reactionBesideReceiptMessage,
+  reactionBesideUnnamedChangeMessage,
 } from "./react-tool.ts";
 import {
   silenceAfterChangeMessage,
   silenceAfterFailureMessage,
-  silenceBesideReceiptMessage,
+  silenceBesideUnnamedChangeMessage,
   staySilentToolName,
 } from "./stay-silent-tool.ts";
 
@@ -67,7 +69,8 @@ export interface OutcomeToolCall {
   readonly tools: AgentTools;
   readonly approvalWaits: boolean;
   readonly textReplyNeeded: boolean;
-  readonly outsideChanges: ReadonlySet<string>;
+  readonly outsideChanges: OutsideChangesOfRun;
+  readonly runWithoutOwnerWords: boolean;
 }
 
 const failedOutputTypes: ReadonlySet<string> = new Set([
@@ -115,6 +118,11 @@ const isReadCall = (
     : tool.readsForEveryInput;
 };
 
+const isHousekeepingCall = (
+  tools: AgentTools,
+  call: { readonly toolName: string; readonly input: unknown }
+) => toolNamed(tools, call.toolName)?.isHousekeeping(call.input) === true;
+
 const aChangingCallFailed = (
   tools: AgentTools,
   messages: readonly ModelMessage[],
@@ -122,9 +130,31 @@ const aChangingCallFailed = (
 ) => {
   const failed = failedCallIdsOf(messages);
   return toolCallsOf(messages).some(
-    (call) => failed.has(call.toolCallId) && !isReadCall(tools, call, callInput)
+    (call) =>
+      failed.has(call.toolCallId) &&
+      !isReadCall(tools, call, callInput) &&
+      !isHousekeepingCall(tools, call)
   );
 };
+
+const changedOnlyHousekeeping = (
+  tools: AgentTools,
+  messages: readonly ModelMessage[]
+) => {
+  const changes = toolCallsOf(messages).filter(
+    ({ toolName, input }) =>
+      toolNamed(tools, toolName)?.changeOf(input) !== undefined
+  );
+  return (
+    changes.length > 0 &&
+    changes.every((call) => isHousekeepingCall(tools, call))
+  );
+};
+
+const failedCases: ReadonlySet<ReceiptItem["case"]> = new Set([
+  "not_done",
+  "unconfirmed",
+]);
 
 const refusalOfAnswerTool = Effect.fnUntraced(function* refusalOfAnswerTool({
   eventId,
@@ -135,6 +165,7 @@ const refusalOfAnswerTool = Effect.fnUntraced(function* refusalOfAnswerTool({
   approvalWaits,
   textReplyNeeded,
   outsideChanges,
+  runWithoutOwnerWords,
 }: OutcomeToolCall) {
   if (approvalWaits) {
     return outcomeWhileApprovalWaitsMessage;
@@ -143,27 +174,37 @@ const refusalOfAnswerTool = Effect.fnUntraced(function* refusalOfAnswerTool({
     return textReplyNeededMessage;
   }
   const stepMessages = steps.flatMap((step) => step.responseMessages);
+  const turnMessages = [...earlierMessages, ...stepMessages];
   const items = receiptItemsOf(
     tools,
-    [...earlierMessages, ...stepMessages],
+    turnMessages,
     savedOutsideAndNotDone(outsideChanges)
+  );
+  const itemsToTell = items.filter(
+    (item) => item.told !== undefined || isShownWithButton(item)
   );
   const changeFailed =
     aChangingCallFailed(tools, earlierMessages, "recorded") ||
     aChangingCallFailed(tools, stepMessages, "exact") ||
-    items.some((item) => item.case !== "done" && item.case !== "undone");
+    itemsToTell.some((item) => failedCases.has(item.case));
   if (changeFailed) {
     return name === reactToolName
       ? reactionAfterFailureMessage
       : silenceAfterFailureMessage;
   }
-  if (items.length > 0) {
+  if (itemsToTell.length > 0) {
     return name === reactToolName
-      ? reactionBesideReceiptMessage
-      : silenceBesideReceiptMessage;
+      ? reactionBesideUnnamedChangeMessage
+      : silenceBesideUnnamedChangeMessage;
   }
-  if (name === reactToolName) {
+  if (
+    name === reactToolName ||
+    (runWithoutOwnerWords && changedOnlyHousekeeping(tools, turnMessages))
+  ) {
     return;
+  }
+  if (items.length > 0) {
+    return silenceAfterChangeMessage;
   }
   const journal = yield* Journal;
   const entries = yield* journal.readForEvent(eventId);

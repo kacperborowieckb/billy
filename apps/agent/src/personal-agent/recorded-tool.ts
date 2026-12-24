@@ -22,9 +22,7 @@ import type { AgentTool, ToolCall } from "../model-gateway/agent-tool.ts";
 import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
 import { abilityOf } from "../model-gateway/tool-ability.ts";
 import type { ToolAbility } from "../model-gateway/tool-ability.ts";
-import { changeOfDeclared } from "../receipt/tool-change.ts";
 import type {
-  ChangeResult,
   DoneItem,
   FixTarget,
   SavedItem,
@@ -33,9 +31,12 @@ import type {
 import type { Redactor } from "../tracing/redactor.ts";
 import { approvalOf, ownerTapDeclarationsOf } from "./recorded-approval.ts";
 import type { RecordedToolApproval } from "./recorded-approval.ts";
+import { changeReportOf } from "./recorded-change-report.ts";
+import type { RecordedChangeDeclarations } from "./recorded-change-report.ts";
 import { inputChecksOf } from "./recorded-input-checks.ts";
 import type { RecordedWriteDeclarations } from "./recorded-input-checks.ts";
 import { recordedWorkOf, targetLabelReportOf } from "./recorded-work.ts";
+import { redactedLabelOf } from "./redacted-label.ts";
 import type { TurnProgress } from "./turn-progress.ts";
 
 export type WorkCall = Pick<
@@ -66,7 +67,8 @@ export type RecordedToolDefinition<
   Failure,
   Target = Input,
 > = RecordedToolApproval<Input, Output, Failure, Target> &
-  RecordedWriteDeclarations<Input> & {
+  RecordedWriteDeclarations<Input> &
+  RecordedChangeDeclarations<Input> & {
     readonly ownerTap?: OwnerTap;
     readonly ownerTapOfInput?: (input: Input) => OwnerTap | undefined;
     readonly name: string;
@@ -98,8 +100,6 @@ export type RecordedToolDefinition<
     readonly hasExternalEffectOf?: (input: Input) => Effect.Effect<boolean>;
     readonly runsOutsideTransaction?: true;
     readonly approvedRunOutcomeOf?: (output: Output) => ApprovalRunOutcome;
-    readonly namesOnlyDeniedCalls?: true;
-    readonly changeResultOf?: (output: unknown) => ChangeResult;
     readonly savedItemsOf?: (output: unknown) => readonly SavedItem[];
     readonly doneItemOf?: (output: unknown) => DoneItem | undefined;
     readonly fixTarget?: FixTarget<Input>;
@@ -209,18 +209,7 @@ export const recordedTool = <
       ? {}
       : { approvedRunOutcomeOf: definition.approvedRunOutcomeOf }),
     ...ownerTapDeclarationsOf(definition),
-    ...(definition.change === undefined
-      ? {}
-      : {
-          changeOf: changeOfDeclared(
-            definition.change,
-            Schema.is(definition.inputSchema)
-          ),
-        }),
-    namesOnlyDeniedCalls: definition.namesOnlyDeniedCalls === true,
-    ...(definition.changeResultOf === undefined
-      ? {}
-      : { changeResultOf: definition.changeResultOf }),
+    ...changeReportOf(definition),
     ...(definition.savedItemsOf === undefined
       ? {}
       : { savedItemsOf: definition.savedItemsOf }),
@@ -362,7 +351,7 @@ export const recordedTool = <
                 progress.keepTargetLabel(
                   eventId,
                   toolCallId,
-                  redactor.redact(label)
+                  redactedLabelOf(redactor, label)
                 ),
             }),
             {

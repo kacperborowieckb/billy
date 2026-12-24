@@ -99,7 +99,14 @@ export const noteTools: readonly ToolDeclaration[] = [
     name: closeOpenLoopToolName,
     facts: { reads: ["Notes"], changes: ["Open Loops"] },
     offerable: true,
-    make: (run) => closeOpenLoopTool(noteServicesOf(run), run.eventId),
+    make: (run) =>
+      closeOpenLoopTool(
+        {
+          ...noteServicesOf(run),
+          turnOrigin: scheduleServicesOf(run).turnOrigin,
+        },
+        run.eventId
+      ),
   },
   {
     name: searchNotesToolName,

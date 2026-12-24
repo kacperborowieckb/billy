@@ -39,10 +39,8 @@ import {
   updateProfileToolName,
 } from "../profile/update-profile-tool.ts";
 import { listChangesToolName } from "../receipt/list-changes-tool-name.ts";
-import {
-  undoReceiptItemTool,
-  undoReceiptItemToolName,
-} from "../receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../receipt/undo-output.ts";
+import { undoReceiptItemTool } from "../receipt/undo-receipt-item-tool.ts";
 import { settingsToolName } from "../settings/settings-names.ts";
 import { settingsTool } from "../settings/settings-tool.ts";
 import { storedScriptToolName } from "../stored-script/stored-script-values.ts";

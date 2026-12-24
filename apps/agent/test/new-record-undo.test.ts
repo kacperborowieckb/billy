@@ -2,10 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { makeProposalToolName } from "../src/approval/proposal-tool-names.ts";
 import { captureNoteToolName } from "../src/notes/capture-note-tool.ts";
-import {
-  changedSinceMessage,
-  undoReceiptItemToolName,
-} from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { changedSinceMessage } from "../src/receipt/undo-receipt-item-tool.ts";
 import { changeRoutineToolName } from "../src/routine/routine-tool-names.ts";
 import { setScheduleToolName } from "../src/schedule/set-schedule-tool.ts";
 import { advanceUntil, useFakeClock } from "./fake-clock.ts";
@@ -132,7 +130,7 @@ describe(
       await undoLast(userId, ownerId);
 
       expect(await recordsOf(ownerId)).toEqual(before);
-      expect(lastSentText()).toBe('Ok.\n\nUndone: Note removed: "Buy milk"');
+      expect(lastSentText()).toBe("Ok.");
     });
 
     it("keeps a new Note that a Reminder is about now", async () => {
@@ -209,7 +207,7 @@ describe(
 
       await say(userId, ownerId, "keep this");
 
-      expect(lastSentText()).toBe('Kept.\n\nDone: Note "Dinner"');
+      expect(lastSentText()).toBe('Kept.\n\nI saved the note "Dinner".');
       expect(await sqlIn(ownerId, "SELECT 1 FROM pending_approvals")).toEqual(
         []
       );
@@ -232,9 +230,7 @@ describe(
 
       await undoLast(userId, ownerId);
       expect(await recordsOf(ownerId)).toEqual(logged);
-      expect(lastSentText()).toBe(
-        'Ok.\n\nUndone: Correction removed: log in "Reading"'
-      );
+      expect(lastSentText()).toBe("Ok.");
 
       await run(userId, ownerId, routineCall("delete_entry", { entryId }));
       await undoLast(userId, ownerId);
@@ -242,9 +238,7 @@ describe(
 
       await undoLast(userId, ownerId);
       expect(await recordsOf(ownerId)).toEqual(empty);
-      expect(lastSentText()).toBe(
-        'Ok.\n\nUndone: Log removed: log in "Reading"'
-      );
+      expect(lastSentText()).toBe("Ok.");
     });
 
     it("keeps a logged entry that was corrected after the log", async () => {
@@ -329,9 +323,7 @@ describe(
       await undoLast(userId, ownerId);
 
       expect(await recordsOf(ownerId)).toEqual(draft);
-      expect(lastSentText()).toBe(
-        'Ok.\n\nUndone: Log back to draft: log in "Reading"'
-      );
+      expect(lastSentText()).toBe("Ok.");
     });
   }
 );

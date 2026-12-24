@@ -1,7 +1,10 @@
 import { Effect, Option, Schema } from "effect";
 
 import { targetArguments } from "../approval/deciding-values.ts";
+import type { Outbox, OutboxSend } from "../approval/outbox.ts";
+import { sendIdOfOfferId } from "../channels/undo-offer.ts";
 import { reverseServiceChange } from "../mcp/mcp-service-undo.ts";
+import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { Notes } from "../notes/notes.ts";
@@ -22,15 +25,14 @@ import {
   undoApprovalSummaryOf,
 } from "./reversed-change.ts";
 import { changing } from "./tool-change.ts";
-import type { UndoneItem } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
-import { putBackWordsOf, undoPutBackWords } from "./undo-put-back-words.ts";
+import type { UndoOutput } from "./undo-output.ts";
+import { undoneItemsOf, undoReceiptItemToolName } from "./undo-output.ts";
+import { putBackWordsOf } from "./undo-put-back-words.ts";
 import { undoTargetLabelOf } from "./undo-target-label.ts";
 import type { UndoLabelServices } from "./undo-target-label.ts";
-
-export const undoReceiptItemToolName = "undo_receipt_item";
 
 export const unknownReceiptItemMessage = `No change that can still be undone has this id, so nothing was put back. Use an id from the list of changes that can be undone in the Turn context, or an undoItemId of ${listChangesToolName}. Never guess an id.`;
 
@@ -52,27 +54,6 @@ const UndoInput = Schema.Struct({
   ),
 });
 
-const UndoOutput = Schema.Struct({
-  undone: Schema.Literal(true),
-  itemId: Schema.String,
-  putBack: Schema.Literals(undoPutBackWords),
-  undoneTool: Schema.String,
-});
-
-const decodeOutput = Schema.decodeUnknownOption(UndoOutput);
-
-const undoneItemsOf = (output: unknown): readonly UndoneItem[] =>
-  Option.match(decodeOutput(output), {
-    onNone: () => [],
-    onSome: ({ itemId, putBack, undoneTool }) => [
-      {
-        ownerLine: `Undone: ${putBack}`,
-        undoneAs: `${putBack} (${itemId})`,
-        undoneTool,
-      },
-    ],
-  });
-
 interface ScheduleLimits {
   readonly maxActiveScheduledTasks: number;
   readonly maxActiveAgentSchedules: number;
@@ -88,6 +69,7 @@ export interface UndoToolServices
   readonly profileLimits: ProfileLimits;
   readonly routines: Routines["Service"];
   readonly mcp: McpToolServices;
+  readonly outbox: Pick<Outbox["Service"], "find" | "cancel">;
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
@@ -287,18 +269,54 @@ const runInverse = Effect.fnUntraced(function* runInverse(
 
 interface ResolvedUndo {
   readonly itemId: string;
+  readonly waitingSend: Option.Option<OutboxSend>;
   readonly recorded: Option.Option<RecordedUndo>;
   readonly label: string | undefined;
 }
 
+const queuedSendOf = (
+  { outbox }: Pick<UndoToolServices, "outbox">,
+  itemId: string
+) =>
+  Option.match(sendIdOfOfferId(itemId.trim()), {
+    onNone: () => Effect.succeedNone,
+    onSome: outbox.find,
+  });
+
+const undoOfSentSend = Effect.fnUntraced(function* undoOfSentSend(
+  services: Pick<UndoToolServices, "undos" | "outbox">,
+  itemId: string
+) {
+  const send = yield* queuedSendOf(services, itemId);
+  return Option.isNone(send)
+    ? Option.none<RecordedUndo>()
+    : yield* services.undos.ofCall(send.value.eventId, send.value.toolCallId);
+});
+
 const recordedUndoOf = (
-  { undos }: Pick<UndoToolServices, "undos">,
+  services: Pick<UndoToolServices, "undos" | "outbox">,
   itemId: string
 ) =>
   Option.match(sequenceOfReceiptItemId(itemId), {
-    onNone: () => Effect.succeedNone,
-    onSome: (sequence) => undos.find(sequence).pipe(Effect.orDie),
+    onNone: () => undoOfSentSend(services, itemId),
+    onSome: (sequence) => services.undos.find(sequence).pipe(Effect.orDie),
   });
+
+const stopWaitingSend = Effect.fnUntraced(function* stopWaitingSend(
+  { outbox }: Pick<UndoToolServices, "outbox">,
+  itemId: string,
+  { sendId }: OutboxSend
+) {
+  if (!(yield* outbox.cancel(sendId, null))) {
+    return yield* new ToolFailed({ message: undoNotCompletedMessage });
+  }
+  return {
+    undone: true as const,
+    itemId,
+    putBack: "Waiting call stopped" as const,
+    undoneTool: callMcpToolToolName,
+  };
+});
 
 export const undoReceiptItemTool = (
   services: UndoToolServices,
@@ -322,18 +340,26 @@ export const undoReceiptItemTool = (
       callClass: "Lasting",
       ownerTap: "UnlessInOwnerWords",
       change: changing("undo of a change"),
-      namesOnlyDeniedCalls: true,
+      fixTarget: {
+        keyOf: ({ itemId }) => itemId.trim(),
+        isMiss: (message) => message === unknownReceiptItemMessage,
+        coversEveryTry: true,
+      },
       changeResultOf: () => "changed_nothing",
       hasExternalEffectOf: ({ itemId }) =>
         recordedUndoOf(services, itemId).pipe(
           Effect.map(reversesServiceChange)
         ),
       resolve: Effect.fnUntraced(function* resolveItem({ itemId }) {
+        const waitingSend = Option.filter(
+          yield* queuedSendOf(services, itemId),
+          ({ state }) => state === "waiting"
+        );
         const recorded = yield* recordedUndoOf(services, itemId);
         const label = Option.isNone(recorded)
           ? undefined
           : yield* undoTargetLabelOf(services, recorded.value.inverse);
-        return { itemId, recorded, label };
+        return { itemId, waitingSend, recorded, label };
       }),
       targetLabel: ({ label }) => (label === undefined ? {} : { ran: label }),
       approvalSummary: ({ recorded }) =>
@@ -350,7 +376,14 @@ export const undoReceiptItemTool = (
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,
-      work: Effect.fnUntraced(function* undoEffect({ itemId, recorded }) {
+      work: Effect.fnUntraced(function* undoEffect({
+        itemId,
+        waitingSend,
+        recorded,
+      }) {
+        if (Option.isSome(waitingSend)) {
+          return yield* stopWaitingSend(services, itemId, waitingSend.value);
+        }
         if (Option.isNone(recorded) || !recorded.value.offered) {
           return yield* new ToolFailed({ message: unknownReceiptItemMessage });
         }

@@ -242,12 +242,7 @@ describe("A watch", slow, () => {
     const [job, ...others] = await jobsOf(ownerId);
     expect(others).toEqual([]);
     expect(job).toMatchObject({ origin: "trigger", status: "done" });
-    expect(
-      fakeTelegram.sent
-        .at(-1)
-        ?.body.reply_markup?.inline_keyboard.flat()
-        .map(({ text }) => text)
-    ).toEqual(["Stop"]);
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
   });
 
   it("gives the job the approved goal, and the hostile match only as data with its Trust Level and source", async () => {

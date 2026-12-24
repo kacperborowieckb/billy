@@ -1,6 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import { mcpTargetLabelOf } from "../mcp/mcp-target-label.ts";
+import { mcpTargetTextOf } from "../mcp/mcp-target-label.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
 import {
@@ -224,7 +224,7 @@ const labelOfInverse = (
     }
     case "ReverseServiceChange": {
       return Effect.succeed(
-        mcpTargetLabelOf(services.mcp.catalog, inverse.catalogId).ran
+        mcpTargetTextOf(services.mcp.catalog, inverse.catalogId)
       );
     }
     default: {

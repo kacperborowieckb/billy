@@ -2,6 +2,7 @@ import { Clock, Effect, Option, Predicate } from "effect";
 
 import type { OwnerApproval } from "../model-gateway/tool-call.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
+import { spokenChange } from "../receipt/spoken-change.ts";
 import type { McpCallOutput } from "./mcp-call-output.ts";
 import { mcpCatalogToolOf, mcpEntryOf } from "./mcp-catalog.ts";
 import type { McpCatalogEntry } from "./mcp-catalog.ts";
@@ -244,7 +245,10 @@ const keptOwnItemOf = Effect.fnUntraced(function* keptOwnItemOf(
   return Option.getOrUndefined(now)?.name;
 });
 
-const keptAdditionLineOf = Effect.fnUntraced(function* keptAdditionLineOf(
+const nameWithoutQuotes = (quotedName: string) =>
+  quotedName.replaceAll(/^"|(?:\.{3})?"$/gu, "");
+
+const keptAdditionOf = Effect.fnUntraced(function* keptAdditionOf(
   services: McpToolServices,
   added: AddedItem
 ) {
@@ -264,12 +268,18 @@ const keptAdditionLineOf = Effect.fnUntraced(function* keptAdditionLineOf(
     )
   );
   const link = itemLinkIn(addition.link, result.content);
-  return [
-    addition.ownItemArgument === undefined ? "Saved" : "Changed",
-    ` in ${added.entry.displayName}: ${addition.item}`,
-    ...(name === undefined ? [] : [` ${name}`]),
-    ...(link === undefined ? [] : [` ${link}`]),
-  ].join("");
+  const isNew = addition.ownItemArgument === undefined;
+  const { displayName } = added.entry;
+  const item = name === undefined ? addition.item : `${addition.item} ${name}`;
+  const shownLink = link === undefined ? "" : ` ${link}`;
+  return {
+    savedLine: `${isNew ? "Saved" : "Changed"} in ${displayName}: ${item}${shownLink}`,
+    savedItem: spokenChange(
+      isNew ? "save" : "change",
+      `the ${item} in ${displayName}${link === undefined ? "" : `: ${link}`}`,
+      name === undefined ? [] : [nameWithoutQuotes(name)]
+    ),
+  };
 });
 
 export const withKeptMcpAddition = Effect.fnUntraced(
@@ -278,9 +288,9 @@ export const withKeptMcpAddition = Effect.fnUntraced(
     added: AddedItem & { readonly ownerApproval: OwnerApproval | undefined },
     output: McpCallOutput
   ) {
-    const savedLine = yield* keptAdditionLineOf(services, added);
-    return savedLine === undefined || added.ownerApproval !== undefined
+    const saved = yield* keptAdditionOf(services, added);
+    return saved === undefined || added.ownerApproval !== undefined
       ? output
-      : { ...output, savedLine };
+      : { ...output, ...saved };
   }
 );

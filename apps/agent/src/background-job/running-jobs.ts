@@ -151,18 +151,6 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
     });
   });
 
-  const startedBy = (startEventId: string) =>
-    database
-      .select({ jobId: backgroundJobs.jobId })
-      .from(backgroundJobs)
-      .where(
-        and(
-          eq(backgroundJobs.startEventId, startEventId),
-          eq(backgroundJobs.status, "running")
-        )
-      )
-      .pipe(Effect.map((rows) => rows.map(({ jobId }) => jobId)));
-
   const markStopped = Effect.fnUntraced(function* markStopped(jobId: string) {
     const endedAt = DateTime.formatIso(yield* DateTime.now);
     const stopped = yield* database
@@ -203,7 +191,6 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
   return {
     running,
     lastEndedSince,
-    startedBy,
     markStopped,
   };
 };

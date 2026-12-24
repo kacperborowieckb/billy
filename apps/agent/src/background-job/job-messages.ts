@@ -17,7 +17,6 @@ import {
   jobStopOfferOf,
   keepGoingOfferOf,
   textWithUndoneLines,
-  watchStopOfferOf,
 } from "../channels/undo-offer.ts";
 import type { ShownUndoOffer } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
@@ -37,7 +36,6 @@ import { Schedules } from "../schedule/schedules.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { backgroundJobMessages } from "./background-job-schema.ts";
-import { BackgroundJobs } from "./background-jobs.ts";
 import { outsideHeldJobsIn } from "./held-job-messages.ts";
 import { jobRetryMinutes } from "./job-alarm.ts";
 import { sendPicturesOfJob } from "./job-pictures.ts";
@@ -192,20 +190,6 @@ const receiptDeliveryOf = Effect.fnUntraced(function* receiptDeliveryOf(
   });
 });
 
-const watchStopOffersOfJob = Effect.fnUntraced(function* watchStopOffersOfJob(
-  jobId: string
-) {
-  const job = yield* (yield* BackgroundJobs).byId(jobId);
-  const triggerId = Option.flatMapNullishOr(
-    Option.filter(job, ({ origin }) => origin === "trigger"),
-    ({ subjectId }) => subjectId
-  );
-  return yield* Effect.forEach(
-    Option.toArray(triggerId).map(watchStopOfferOf),
-    shownOfferOf
-  );
-});
-
 const deliveryOf = Effect.fnUntraced(function* deliveryOf(
   chat: OwnerChat,
   message: JobMessageRow
@@ -223,7 +207,7 @@ const deliveryOf = Effect.fnUntraced(function* deliveryOf(
     return yield* offersDeliveryOf(chat, {
       messageId: message.messageId,
       text,
-      offers: yield* watchStopOffersOfJob(message.jobId),
+      offers: [],
     });
   }
   const pendingApprovals = yield* PendingApprovals;

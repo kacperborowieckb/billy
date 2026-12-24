@@ -58,6 +58,7 @@ import {
   says,
   startMorning,
 } from "./nights-and-briefs.ts";
+import { pressOldButton } from "./old-undo-button.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
 const lastNotice = () => fakeTelegram.pressAnswers.at(-1)?.text;
@@ -160,8 +161,7 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     expect(lastSent().text).toBe(
       `I watch "${watchLabel}" now, until ${lastDay}.`
     );
-    expect(labelsOfLast()).toEqual(["Stop"]);
-    const started = lastSent();
+    expect(labelsOfLast()).toEqual([]);
     await firstCheckEnds(ownerId);
     expect(await watchesOf(ownerId)).toMatchObject([
       {
@@ -181,7 +181,8 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
       expect(fakeTelegram.sent.length).toBeGreaterThan(sent)
     );
 
-    await taps(userId, ownerId, { label: "Stop", on: started });
+    await pressOldButton(userId, `x${suggested?.trigger_id}`);
+    await briefEnds(ownerId);
     expect(await statesOf(ownerId)).toEqual(["stopped"]);
   });
 

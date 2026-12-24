@@ -4,10 +4,6 @@ import type { SqlError } from "effect/sql/SqlError";
 import { grantListOfSteps } from "../approval/grant-list-of-steps.ts";
 import { PendingApprovals } from "../approval/pending-approvals.ts";
 import {
-  jobStopOffersOf,
-  listedOwnJobStopOffersOf,
-} from "../background-job/job-stop-offers.ts";
-import {
   appChannelName,
   appConversationId,
 } from "../channels/app/mobile-channel.ts";
@@ -26,13 +22,13 @@ import { briefGoalLinesOf } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { briefClosesLineOf } from "../night-review/brief-closes.ts";
 import { ownWorkOffersOf } from "../own-work/own-work-offers.ts";
+import { messageWithChanges } from "../receipt/message-with-changes.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
-import { messageWithReceipt } from "../receipt/receipt.ts";
 import { UndoMessages } from "../receipt/undo-messages.ts";
 import { undoOffersOf } from "../receipt/undo-offers-of.ts";
+import { undoneItemIdsOf } from "../receipt/undo-output.ts";
 import { briefSkippedReminderLinesOf } from "../reminder-check/brief-skipped-reminders.ts";
 import { Redactor } from "../tracing/redactor.ts";
-import { watchStopOffersOf } from "../trigger/watch-stop-offers.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import type { InboxEvent } from "./inbox.ts";
 import { OwnerChannelConversation } from "./owner-channel-conversation.ts";
@@ -181,9 +177,6 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
         onSome: ({ offers: closeOffers }) => closeOffers,
       }),
       ...goals.offers,
-      ...(yield* jobStopOffersOf(event.eventId)),
-      ...listedOwnJobStopOffersOf(completedSteps),
-      ...(yield* watchStopOffersOf(event)),
       ...(yield* ownWorkOffersOf(event, completedSteps)),
       ...Option.match(grantList, {
         onNone: () => [],
@@ -193,7 +186,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     shownOfferOf
   );
   const sentText = [
-    messageWithReceipt(text, receipt).trimEnd(),
+    messageWithChanges(text, receipt),
     ...Option.toArray(closesLine).map(({ line }) => line),
     ...skippedReminders,
     ...goals.lines,
@@ -227,6 +220,9 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
       { discard: true }
     );
   }
+  yield* Effect.forEach(undoneItemIdsOf(completedSteps), showWhenSettled, {
+    discard: true,
+  });
   if (delivery._tag !== "Failed") {
     yield* recordReceiptMetrics(event.eventId, receipt);
   }

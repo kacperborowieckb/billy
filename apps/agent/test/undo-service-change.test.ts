@@ -20,7 +20,7 @@ import { mcpFingerprintsOf } from "../src/mcp/mcp-tool-fingerprint.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { OwnerIdSchema } from "../src/owner-id.ts";
 import { personalAgentFor } from "../src/personal-agent/personal-agent.ts";
-import { undoReceiptItemToolName } from "../src/receipt/undo-receipt-item-tool.ts";
+import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import {
   fakeMcpServer,
   fakeMcpServerUrl,
@@ -33,6 +33,7 @@ import {
 import { rowsOf } from "./forget-test-agent.ts";
 import { approvalsOf, pressApprove } from "./mcp-approval-flow.ts";
 import type { ApprovalRow } from "./mcp-approval-flow.ts";
+import { withTold } from "./receipt-lines.ts";
 import { addOwner, telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { seedUntrustedHistory } from "./untrusted-history.ts";
 import { keepUntrustedNote, readUntrustedNote } from "./untrusted-note.ts";
@@ -120,12 +121,10 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
       },
     ]);
     expect(await undoneRows(ownerId)).toEqual([{ undone: 1 }]);
-    expect(fakeTelegram.sent.at(-1)?.body.text).toContain(
-      "Undone: Service change reversed: change in Test server"
-    );
+    expect(fakeTelegram.sent.at(-1)?.body.text).toContain("Answered.");
   });
 
-  it("never says Done and offers no Undo for a change whose result has no id", async () => {
+  it("says that it is not sure about a change whose result has no id, also when the model says that it is done", async () => {
     await ownerWithConnection(100_688);
     fakeMcpServer.answerWith((tool) =>
       tool === "add_card" ? textResult("Card added") : undefined
@@ -134,10 +133,13 @@ describe("the undo of a service change", { timeout: 60_000 }, () => {
 
     await say(100_688, "add the card", "Added.");
 
-    expect(fakeTelegram.sent.at(-1)?.body.text).not.toContain("Done: ");
-    expect(
-      JSON.stringify(fakeTelegram.sent.at(-1)?.body.reply_markup ?? {})
-    ).not.toContain("undo:");
+    expect(fakeTelegram.sent.at(-1)?.body.text).toBe(
+      withTold(
+        "Added.",
+        "I am not sure that I changed something in Test server."
+      )
+    );
+    expect(fakeTelegram.sent.at(-1)?.body.reply_markup).toBeUndefined();
     expect(JSON.stringify(fakeModel.doGenerateCalls.at(-1)?.prompt)).toContain(
       "code cannot say that this change is done"
     );

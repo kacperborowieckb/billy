@@ -52,6 +52,7 @@ export const listedCallsOfApproved = (
   listedCallsOf(
     itemsOfCall(tools, call, {
       label: {},
+      scope: everyChange,
       output: { type: "json", value: output },
     })
   );

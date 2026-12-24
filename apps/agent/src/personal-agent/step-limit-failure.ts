@@ -3,6 +3,7 @@ import { Effect } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ModelGateway } from "../model-gateway/model-gateway.ts";
+import { holdsUntrustedContent } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { listedCallsOfSteps } from "../receipt/listed-calls.ts";
 import { savedOutsideAndNotDone, receiptOf } from "../receipt/receipt.ts";
@@ -44,9 +45,12 @@ export const failAtStepLimit = Effect.fnUntraced(function* failAtStepLimit<
     receiptOf({
       tools: kind.tools,
       steps: earlier,
-      scope: savedOutsideAndNotDone(
-        callIdsOf(yield* progress.outsideChangesFor(eventId))
-      ),
+      scope: savedOutsideAndNotDone({
+        outsideCalls: callIdsOf(yield* progress.outsideChangesFor(eventId)),
+        readOutsideText:
+          kind.trustLevel === "untrusted" ||
+          holdsUntrustedContent([kind.inputs, earlier]),
+      }),
       maxItems: behavior.maxReceiptItems,
       labels: yield* targetLabelsOfSteps(kind.tools, eventId, earlier),
     }),
