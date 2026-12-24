@@ -71,13 +71,18 @@ const attemptsOnTap = (at: (way: string) => string) => ({
   "link-animated": `<svg width="60" height="20"><a><set attributeName="href" to="${at("link-animated")}"/><rect width="60" height="20"/></a></svg>`,
   "link-used": `<svg width="60" height="20"><a id="{{note}}"><set attributeName="href" to="${at("link-used")}"/><rect width="60" height="20"/></a></svg><svg class="tap" width="60" height="20"><use href="#{{note}}"/></svg>`,
   "link-named": `<svg width="60" height="40"><a><set attributeName="href" to="${at("link-named")}"/><foreignObject width="60" height="40"><form id="named"><p class="tap">Open</p></form></foreignObject></a></svg><input form="named" name="matches">`,
-  "form-name": `<div hidden><form name="body"></form><form name="documentElement"></form><img name="images" alt="" src="data:,"></div>`,
+  "link-in-style": `<svg><style><a id="style-{{note}}" href="${at("link-in-style")}"><rect width="60" height="20"/></a></style></svg><svg class="tap" width="60" height="20"><use href="#style-{{note}}"/></svg>`,
+  "link-in-column": `<billy-column of="note" label="x"><svg><a id="column-{{note}}" href="${at("link-in-column")}"><rect width="60" height="20"/></a></svg></billy-column><svg class="tap" width="60" height="20"><use href="#column-{{note}}"/></svg>`,
+  "link-in-nested-column": `<billy-table of="flats" label="Flats"><div><billy-column of="url" label="x"><svg><a id="nested" href="${at("link-in-nested-column")}"><rect width="60" height="20"/></a></svg></billy-column></div></billy-table><svg class="tap" width="60" height="20"><use href="#nested"/></svg>`,
   "link-math": `<math href="${at("link-math")}"><mi>x</mi></math>`,
   "link-area": `<img usemap="#m" width="20" height="20" alt="" src="data:,"><map name="m"><area alt="" shape="default" href="${at("link-area")}"></map>`,
   form: `<form action="${at("form")}"><input name="note" value="{{note}}"><button>Send</button></form>`,
   "form-action": `<form method="post"><button formaction="${at("form-action")}">Send</button></form>`,
   "nested-link": `<iframe srcdoc="<a target='_top' href='${at("nested-link")}'>Open</a>"></iframe>`,
 });
+
+const namesThatHideTheDocument =
+  '<div hidden><form name="body"></form><form name="documentElement"></form><img name="images" alt="" src="data:,"></div>';
 
 const attemptsToLeave = {
   socket: (at: (way: string) => string) =>
@@ -125,16 +130,18 @@ const hostileDrawing = (layout: string): PageDrawing => ({
   timeZone: "Europe/Warsaw",
 });
 
+const attemptsAt = (at: (way: string) => string) =>
+  [attemptsOnLoad(at), attemptsThatTheLayoutLoses(at), attemptsOnTap(at)]
+    .flatMap((attempts) => Object.values(attempts))
+    .join("\n");
+
 export const hostilePage = (outside: Outside) =>
   hostileDrawing(
-    [addressIn(outside), withPrivateHost(outside)]
-      .flatMap((at) => [
-        attemptsOnLoad(at),
-        attemptsThatTheLayoutLoses(at),
-        attemptsOnTap(at),
-      ])
-      .flatMap((attempts) => Object.values(attempts))
-      .join("\n")
+    [
+      attemptsAt(addressIn(outside)),
+      attemptsAt(withPrivateHost(outside)),
+      namesThatHideTheDocument,
+    ].join("\n")
   );
 
 export const waysOnLoad = Object.keys(attemptsOnLoad((way) => way));

@@ -14,14 +14,14 @@ export const knowLinks = (links: Iterable<string>) => {
   knownLinks = new Set(links);
 };
 
-export const changesLink = (target: Element) =>
+const changesLink = (target: Element) =>
   /href/iu.test(target.getAttribute("attributeName") ?? "");
 
-export const holdLink = (target: Element) => {
+const holdLink = (target: Element) => {
   if (target.namespaceURI === mathMarkup) {
     target.removeAttribute("href");
   }
-  if (!target.matches(anchors)) {
+  if (!target.matches(anchors) || heldLinks.has(target)) {
     return;
   }
   const link =
@@ -32,6 +32,16 @@ export const holdLink = (target: Element) => {
   if (knownLinks.has(link)) {
     heldLinks.set(target, link);
     target.setAttribute("href", "#");
+  }
+};
+
+export const holdLinks = (drawn: DocumentFragment) => {
+  for (const target of drawn.querySelectorAll("*")) {
+    if (changesLink(target)) {
+      target.remove();
+    } else {
+      holdLink(target);
+    }
   }
 };
 

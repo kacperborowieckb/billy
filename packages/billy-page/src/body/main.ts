@@ -4,7 +4,7 @@ import { linksBySource } from "../page-links.ts";
 import { fillNodes } from "./fill-layout.ts";
 import { layoutOf } from "./layout-of.ts";
 import { drawPageFoot } from "./page-foot.ts";
-import { answerTaps, knowLinks } from "./page-links-on-tap.ts";
+import { answerTaps, holdLinks, knowLinks } from "./page-links-on-tap.ts";
 import { makePageMemory } from "./page-memory.ts";
 
 const drawing: PageDrawing = JSON.parse(
@@ -52,6 +52,7 @@ const drawPage = async () => {
     { scope, owner, memory, report: (problem) => problems.push(problem) },
     filled
   );
+  holdLinks(filled);
   const returnFocus = controlWithFocus();
   main.replaceChildren(filled);
   returnFocus();

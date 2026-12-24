@@ -12,6 +12,7 @@ import {
 } from "../drawing-context.ts";
 import { element } from "../element.ts";
 import type { ValueFormat } from "../format-value.ts";
+import { holdLinks } from "../page-links-on-tap.ts";
 import type { TableCell, TableOrder, TableRow } from "./arrange-rows.ts";
 import { filterRows, sortRows } from "./arrange-rows.ts";
 import type { DrawPart, FillNodes } from "./draw-part.ts";
@@ -82,6 +83,7 @@ const drawCell = (
   const holder = document.createDocumentFragment();
   holder.append(...template.map((node) => node.cloneNode(true)));
   fillNodes(withNames(context, { item: row.item }), holder);
+  holdLinks(holder);
   return [...holder.childNodes];
 };
 

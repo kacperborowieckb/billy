@@ -23,7 +23,7 @@ Issue [#1164](https://github.com/kacperborowieckb/billy/issues/1164), part 1 of 
 ## Rejected options
 
 - **Scripts of Billy in the sandbox.** They give more freedom, and they open the ways above. To permit them later, add their hashes to the policy and prove each way out again.
-- **Only a filter that removes dangerous markup.** One form that the filter does not know is a leak. So the policy is the block, and the renderer removes only the elements that a policy does not fully stop: `script`, `link`, `meta`, `base`, frames, `object`, and `embed`. For example, Chrome connects to the `https` host of a frame before the policy stops the frame, and the host name can carry private text.
+- **Only a filter that removes dangerous markup.** One form that the filter does not know is a leak. So the policy is the block, and the renderer removes only the elements that a policy does not fully stop: `script`, `link`, `meta`, `base`, frames, `object`, and `embed`. For example, Chrome connects to the `https` host of a frame before the policy stops the frame, and the host name can carry private text. The renderer also takes the address out of each link and removes an animation that sets one, because no policy stops a tap on a link in a copy. It removes forms and image names, because such a name can take the place of a part of the document.
 - **Buttons that act.** They can come later through the Call Runner, with no change of the page format.
 
 ## Known limits
