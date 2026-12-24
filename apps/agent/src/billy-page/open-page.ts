@@ -17,9 +17,10 @@ import { pageOpenEventPrefix } from "./billy-page-values.ts";
 import { BillyPages } from "./billy-pages.ts";
 import type { PageValue, StoredPage } from "./billy-pages.ts";
 import { pageDrawingOf, shownValueOf } from "./page-drawing-of.ts";
+import { pageSourceServicesOf } from "./page-source-services.ts";
 import type { DeclaredSource } from "./page-source.ts";
 import { readPageSource } from "./read-page-source.ts";
-import type { PageSourceServices, SourceRead } from "./read-page-source.ts";
+import type { SourceRead } from "./read-page-source.ts";
 
 export const lastPageValues = Effect.fnUntraced(function* lastPageValues(
   pageId: string,
@@ -45,24 +46,21 @@ export const lastPageValues = Effect.fnUntraced(function* lastPageValues(
 const sourceServices = Effect.fnUntraced(function* sourceServices(
   behavior: BehaviorConfig
 ) {
-  const scriptRuns = yield* scriptRunSnapshot;
   const preferences = yield* OwnerPreferences;
-  return {
+  return pageSourceServicesOf({
     stores: {
       routines: yield* Routines,
       notes: yield* Notes,
       files: yield* Files,
       journal: yield* Journal,
     },
-    runner: scriptRuns.runner,
     ownerTimeZone: ownerTimeZone(behavior).pipe(
       Effect.provideService(OwnerPreferences, preferences),
       Effect.orDie
     ),
-    reachedCostLimit: scriptRuns.reachedCostLimitOf(behavior),
-    recordRunUsage: scriptRuns.recordRunUsage,
-    limits: behavior,
-  } satisfies PageSourceServices;
+    scriptRuns: yield* scriptRunSnapshot,
+    behavior,
+  });
 });
 
 interface OpenSource {

@@ -10,7 +10,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import { browserRunCostUsdOf } from "../page-read/page-read-outcome.ts";
 import type { BillyPages, PageContent, PageValue } from "./billy-pages.ts";
 import { pageDrawingOf } from "./page-drawing-of.ts";
-import type { PagePictures } from "./page-pictures.ts";
+import type { DrawnPage, PagePictures } from "./page-pictures.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
@@ -120,24 +120,39 @@ const problemWords: Readonly<Record<PageProblem["kind"], string>> = {
   missing_name: "the part needs a label or an alt",
 };
 
-const refuseLayoutProblems = (problems: readonly PageProblem[]) =>
-  problems.length === 0
-    ? Effect.void
-    : Effect.fail(
-        notStored(
-          `The layout has problems: ${problems.map(({ kind, at }) => `${problemWords[kind]} (${JSON.stringify(at)})`).join("; ")}.`
-        )
-      );
-
 interface ReadPage {
   readonly content: PageContent;
   readonly values: readonly PageValue[];
 }
 
+const trustOfValues = (values: readonly PageValue[]) =>
+  leastTrusted(values.map(({ trustLevel }) => trustLevel));
+
+const recordIdsOf = (values: readonly PageValue[]) => [
+  ...new Set(values.flatMap(({ recordIds }) => recordIds)),
+];
+
+const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
+  services: MakePageServices,
+  { problems, values }: Pick<ReadPage, "values"> & Pick<DrawnPage, "problems">,
+  { eventId }: MakingTurn
+) {
+  if (problems.length === 0) {
+    return;
+  }
+  yield* services.recordReads(recordIdsOf(values), eventId);
+  const found = problems
+    .map(({ kind, at }) => `${problemWords[kind]} (${JSON.stringify(at)})`)
+    .join("; ");
+  return yield* notStored(
+    `The layout has problems: ${trustOfValues(values) === "untrusted" ? markUntrustedContent(found) : found}.`
+  );
+});
+
 const drawnPicture = Effect.fnUntraced(function* drawnPicture(
   services: MakePageServices,
   { content, values }: ReadPage,
-  { eventId }: MakingTurn
+  turn: MakingTurn
 ) {
   const document = pageBodyDocument(
     pageDrawingOf(content, values, yield* services.sources.ownerTimeZone)
@@ -154,7 +169,7 @@ const drawnPicture = Effect.fnUntraced(function* drawnPicture(
   if (browserMillis > 0) {
     yield* services.recordToolCost({
       task: "page_picture",
-      eventId,
+      eventId: turn.eventId,
       costUsd: browserRunCostUsdOf(browserMillis, services.behavior),
     });
   }
@@ -164,7 +179,11 @@ const drawnPicture = Effect.fnUntraced(function* drawnPicture(
     });
     return;
   }
-  yield* refuseLayoutProblems(drawn.success.problems);
+  yield* refuseLayoutProblems(
+    services,
+    { problems: drawn.success.problems, values },
+    turn
+  );
   return drawn.success.picture;
 });
 
@@ -177,10 +196,7 @@ export const makePage = Effect.fnUntraced(function* makePage(
   yield* refuseManyScripts(content, services.behavior);
   const values = yield* firstValuesOf(services, content, turn);
   const picture = yield* drawnPicture(services, { content, values }, turn);
-  const trustLevel = leastTrusted([
-    turn.trustLevel,
-    ...values.map((value) => value.trustLevel),
-  ]);
+  const trustLevel = leastTrusted([turn.trustLevel, trustOfValues(values)]);
   const page = yield* services.pages.store({
     ...content,
     trustLevel,
@@ -194,7 +210,7 @@ export const makePage = Effect.fnUntraced(function* makePage(
       bytes: picture,
       trustLevel,
       sourceEventId: `${turn.eventId}:page:${turn.toolCallId}`,
-      recordIds: [...new Set(values.flatMap(({ recordIds }) => recordIds))],
+      recordIds: recordIdsOf(values),
     });
   }
   return page;

@@ -2054,7 +2054,9 @@
         "The kit has the brand tokens in light and dark and the parts for numbers, charts, tables, progress, timelines, pictures, and tabs.",
         "Code draws the time and the problem of each source at the foot of the page.",
         "The bench (openBench, or pnpm --filter @repo/billy-page bench) draws a page at phone size to a picture and lists each request, stopped attempt, navigation, and opened link.",
-        "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account."
+        "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.",
+        "telegramPageDocument is the document of a Telegram Mini App around a live page, and telegramPolicy is its content security policy.",
+        "The bench can also open a page of a running local Worker by its address."
       ],
       "roots": ["packages/billy-page"],
       "docs": [

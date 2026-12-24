@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { billyPagesTool } from "../billy-page/billy-pages-tool.ts";
 import type { BillyPagesToolServices } from "../billy-page/billy-pages-tool.ts";
+import { pageSourceServicesOf } from "../billy-page/page-source-services.ts";
 import { ownerTimeZoneOf, recordingOf } from "./run-services.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
@@ -14,14 +15,12 @@ const billyPagesServicesOf = ({
     ...recordingOf({ services }),
     pages: billyPages,
     pictures: services.pagePictures,
-    sources: {
+    sources: pageSourceServicesOf({
       stores: services,
-      runner: scriptRuns.runner,
       ownerTimeZone: ownerTimeZoneOf(services),
-      reachedCostLimit: scriptRuns.reachedCostLimitOf(behavior),
-      recordRunUsage: scriptRuns.recordRunUsage,
-      limits: behavior,
-    },
+      scriptRuns,
+      behavior,
+    }),
     recordToolCost: services.recordToolCost,
     recordReads: (recordIds, eventId) =>
       scriptRuns

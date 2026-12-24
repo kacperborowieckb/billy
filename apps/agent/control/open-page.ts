@@ -119,33 +119,32 @@ const refusalLines = Effect.fnUntraced(function* refusalLines(
   );
 });
 
-const chromeLines = (
+const chromeLines = Effect.fnUntraced(function* chromeLines(
   { workerUrl, out }: OpenPageOptions,
   pageId: string,
   loginData: string
-) =>
-  Effect.gen(function* chromeLinesEffect() {
-    if (out === undefined) {
-      return [];
-    }
-    const folder = nodePath.resolve(process.env["INIT_CWD"] ?? ".", out);
-    mkdirSync(folder, { recursive: true });
-    const address = new URL(
-      `${openPagePath}?${pageIdParameter}=${pageId}#${telegramLaunchFields(loginData)}`,
-      workerUrl
-    );
-    const bench = spawnSync(
-      process.execPath,
-      ["packages/billy-page/bench/main.ts", address.href, "--out", folder],
-      { cwd: repositoryRoot, encoding: "utf-8" }
-    );
-    return bench.status === 0
-      ? [`The page in Google Chrome: ${bench.stdout.trim()}`]
-      : yield* new OpenPageFailed({
-          step: "Google Chrome",
-          detail: bench.stderr,
-        });
-  });
+) {
+  if (out === undefined) {
+    return [];
+  }
+  const folder = nodePath.resolve(process.env["INIT_CWD"] ?? ".", out);
+  mkdirSync(folder, { recursive: true });
+  const address = new URL(
+    `${openPagePath}?${pageIdParameter}=${pageId}#${telegramLaunchFields(loginData)}`,
+    workerUrl
+  );
+  const bench = spawnSync(
+    process.execPath,
+    ["packages/billy-page/bench/main.ts", address.href, "--out", folder],
+    { cwd: repositoryRoot, encoding: "utf-8" }
+  );
+  return bench.status === 0
+    ? [`The page in Google Chrome: ${bench.stdout.trim()}`]
+    : yield* new OpenPageFailed({
+        step: "Google Chrome",
+        detail: bench.stderr,
+      });
+});
 
 const openPageLines = Effect.fnUntraced(function* openPageLines(
   options: OpenPageOptions

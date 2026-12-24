@@ -6,13 +6,13 @@ Built: the page renderer, the first kit, and the bench ([#1164](https://github.c
 
 ## Make a page
 
-The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, and `send`. It is in each chat run, in the ability group "Pages", with the call class `Read`: a page changes only what Billy keeps, and the Owner asked for it.
+The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, and `send`. It is in each chat run, in the ability group "Pages", with the call class `Read`: a page only shows records, changes none, and reaches nobody but the Owner. A page that is there has no undo and no delete until [#1171](https://github.com/kacperborowieckb/billy/issues/1171), which gives the ops that change a page their own call class.
 
 `make-page.ts` does these steps in order. A refusal gives Billy the reason, stores nothing, and sends no card:
 
 1. **The number check** (`typed-numbers.ts`). A digit that a person can see in the layout or in a label is refused ([decision 0142](../decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md)). Digits directly after a letter are part of a name.
 2. **The read of each source.** Each one must answer. A page has at most as many Script sources as a Turn has Script runs (`maxScriptRunsPerTurn`).
-3. **The picture.** Browser Run draws the page body at phone size. The problems that the renderer reports refuse the page. When no picture comes, the page is stored and its card has no picture. The browser time is a Usage row with the task `page_picture`.
+3. **The picture.** Browser Run draws the page body at phone size. The problems that the renderer reports refuse the page. The refusal can quote a value, so it has the Trust Level of the values, and the Turn is linked to their records. When no picture comes, the page is stored with an unchecked layout, and its card has no picture. The browser time is a Usage row with the task `page_picture`.
 4. **The store.** The page, its first version, and its first values are written in one transaction. Then the picture is kept.
 
 The Trust Level of a version is the lowest of its Turn and of the values that made it. `list` marks an untrusted name, and `read` marks the layout, the sources, and the values, so a later Turn that reads them becomes `untrusted`.
@@ -26,7 +26,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 | `query` | One Routine through the query language of `routines` |
 | `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call` |
 
-`readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them.
+`readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them.
 
 ## The card
 
@@ -48,6 +48,7 @@ The document and the answers are in [@repo/contracts](../../packages/contracts/s
 
 - `pageOwnerOf` finds the Owner from the `Authorization` header. In Telegram this is the signed login data of the Mini App. An old, changed, or missing proof, an account with no Owner, and a suspended Owner get 401. A page that this Owner does not have gets 404. The app adds its Device proof in this function.
 - `/pages/last-values` has the limit of the Device socket for each network address, under its own key.
+- A new open reads the sources again. There is no pull to refresh.
 - No model runs. A Script run at an open is a Usage row `script_run` with an Event id that starts with `page-open:`.
 - A value is kept only when the page still has the version that was read and no Forget came between. `billy_pages.forget_count` counts each Forget for this.
 

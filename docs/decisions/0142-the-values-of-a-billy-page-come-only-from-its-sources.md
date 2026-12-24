@@ -30,7 +30,7 @@ Issue [#1165](https://github.com/kacperborowieckb/billy/issues/1165), part 2 of 
 ## Known limits
 
 - The page name is not checked: it is a title that the Owner sees in the chat, and Billy changes it with the page.
-- A constant inside a Script, a number in words, a CSS counter, and the geometry of an SVG drawing are not found.
+- A constant inside a Script, a number in words, a CSS counter, a CSS custom property that `content` shows, and the geometry of an SVG drawing are not found.
 
 ## Revisit if
 
