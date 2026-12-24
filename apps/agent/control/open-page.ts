@@ -16,8 +16,10 @@ import {
   lastPageValuesPath,
   openPagePath,
   pageIdParameter,
+  UpdatePageAnswerSchema,
+  updatePagePath,
 } from "@repo/contracts/billy-page";
-import type { PageSource } from "@repo/contracts/billy-page";
+import type { LastPageValues, PageSource } from "@repo/contracts/billy-page";
 import { Clock, Data, Effect, Schedule, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
@@ -87,6 +89,55 @@ export const decodedAs =
 
 export const valueLine = (when: string, name: string, source: PageSource) =>
   `${when} value of ${name}: ${JSON.stringify(source.data)}, read at ${source.readAt}${source.problem === undefined ? "" : `, problem: ${source.problem}`}`;
+
+const updateWait = { schedule: Schedule.spaced("200 millis"), times: 150 };
+
+const updateStateText = ({ update }: Pick<LastPageValues, "update">) =>
+  update === undefined
+    ? "no Update"
+    : `${update.status}${update.problem === undefined ? "" : `, ${update.problem}`}`;
+
+const linesWithUpdate = (when: string, last: LastPageValues) => [
+  ...Object.entries(last.drawing.sources).map(([name, source]) =>
+    valueLine(when, name, source)
+  ),
+  `${when} state of Update: ${updateStateText(last)}`,
+];
+
+export const updateLines = Effect.fnUntraced(function* updateLines(
+  ask: ReturnType<typeof askedWith>,
+  { pageId, update }: LastPageValues
+) {
+  if (update === undefined) {
+    return [];
+  }
+  const lastValues = ask(lastPageValuesPath, { pageId }).pipe(
+    Effect.flatMap(decodedAs(lastPageValuesPath, LastPageValuesSchema))
+  );
+  const tap = ask(updatePagePath, { pageId }).pipe(
+    Effect.flatMap(decodedAs(updatePagePath, UpdatePageAnswerSchema))
+  );
+  const taps = yield* Effect.all([tap, tap], { concurrency: "unbounded" });
+  const during = yield* lastValues;
+  const after = yield* lastValues.pipe(
+    Effect.filterOrFail(
+      (last) => last.update?.status === "ready",
+      () =>
+        new OpenPageFailed({
+          step: "the Update",
+          detail: "the job did not end in 30 seconds",
+        })
+    ),
+    Effect.retry(updateWait)
+  );
+  return [
+    ...taps.map(
+      (answer, index) => `Update tap ${index + 1}: ${updateStateText(answer)}`
+    ),
+    ...linesWithUpdate("After the taps:", during),
+    ...linesWithUpdate("After the job:", after),
+  ];
+});
 
 const refusalLines = Effect.fnUntraced(function* refusalLines(
   { workerUrl, botToken, telegramUserId }: OpenPageOptions,
@@ -197,6 +248,7 @@ export const openPageLines = Effect.fnUntraced(function* openPageLines(
     ...(yield* refusalLines(options, pageId)),
     ...(yield* chromeLines(options, pageId, loginData)),
     `Model calls that the open made: ${modelCallCount() - modelCallsBefore}`,
+    ...(yield* updateLines(ask, last)),
   ];
 }, Effect.provide(FetchHttpClient.layer));
 

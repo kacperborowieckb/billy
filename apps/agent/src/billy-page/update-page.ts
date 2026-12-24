@@ -44,28 +44,23 @@ export const pageUpdateStateOf = Effect.fnUntraced(function* pageUpdateStateOf(
 });
 
 const startPartsOf = (
-  page: StoredPage,
-  { name, fields, request }: FrozenResearch
+  pageId: string,
+  { name, fields, request, madeWith }: FrozenResearch
 ) => {
   const { goal: _goal, askedInEventId: _asked, ...asked } = request;
   return {
     data: {
       ...asked,
       pageUpdate: {
-        pageId: page.pageId,
+        pageId,
         source: name,
-        fields: textForModel(fields, page),
+        fields: textForModel(fields, {
+          trustLevel: madeWith.trustLevel,
+          readUntrustedFileText: madeWith.gotUntrustedFileText,
+        }),
       },
     },
-    trust: {
-      trustLevel: page.trustLevel,
-      sourceConnections: [],
-      ownAccountsRead: [],
-      gotUntrustedFileText: page.readUntrustedFileText,
-      mayHoldPrivateText: false,
-      knowsPrivateText:
-        request.forwards.length > 0 || request.fileIds.length > 0,
-    },
+    trust: madeWith,
     recordIds: request.fileIds,
   };
 };
@@ -105,7 +100,7 @@ export const updatePage = Effect.fnUntraced(function* updatePage(
       subject: { origin: "owner_message", page: { pageId, goal } },
       startEventId: `${pageUpdateEventPrefix}${crypto.randomUUID()}`,
       askedInEventId,
-      ...startPartsOf(page.value, research.value),
+      ...startPartsOf(pageId, research.value),
     },
     behavior
   ).pipe(

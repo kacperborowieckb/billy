@@ -1,6 +1,7 @@
 import { linksIn } from "@repo/billy-page/links";
 import { DateTime, Effect } from "effect";
 
+import type { JobTrust } from "../background-job/job-trust.ts";
 import type { TakenPicture } from "../background-job/taken-pictures.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import { refused } from "./page-refused.ts";
@@ -27,7 +28,7 @@ export interface PageResearch {
   readonly request: ResearchRequest;
   readonly updates: UpdatedPage | undefined;
   readonly isFoundUrl: (url: string) => boolean;
-  readonly ownAccountsRead: () => readonly string[];
+  readonly trust: () => JobTrust;
   readonly recordIdsRead: Effect.Effect<readonly string[]>;
   readonly pictures: Effect.Effect<readonly TakenPicture[]>;
 }
@@ -99,7 +100,7 @@ export const researchValueOf = Effect.fnUntraced(function* researchValueOf(
     readAt: DateTime.formatIso(yield* DateTime.now),
     trustLevel: taint.trustLevel,
     readUntrustedFileText: taint.readUntrustedFileText,
-    ownAccounts: research.ownAccountsRead(),
+    ownAccounts: research.trust().ownAccountsRead,
     recordIds: [
       ...new Set([
         research.jobId,
@@ -113,6 +114,11 @@ export const researchValueOf = Effect.fnUntraced(function* researchValueOf(
 });
 
 export const frozenResearchOf = (
-  { request }: PageResearch,
+  { request, trust }: PageResearch,
   { data, ...source }: DeclaredResearch
-): FrozenResearch => ({ ...source, fields: fieldsOf(data), request });
+): FrozenResearch => ({
+  ...source,
+  fields: fieldsOf(data),
+  request,
+  madeWith: trust(),
+});

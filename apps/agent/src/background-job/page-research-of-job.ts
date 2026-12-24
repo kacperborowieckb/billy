@@ -5,6 +5,7 @@ import type { TurnTrust } from "../approval/turn-trust.ts";
 import type { PageResearch } from "../billy-page/page-research.ts";
 import type { WorkLog } from "../work-log/work-log.ts";
 import type { BackgroundJobs } from "./background-jobs.ts";
+import { jobTrustOf } from "./job-trust.ts";
 import type { SteeredJob } from "./job-turn-context.ts";
 
 interface ResearchOfStep {
@@ -49,7 +50,7 @@ export const pageResearchOfJob = (
   request: requestOf(job),
   updates: Option.getOrUndefined(job.startContext)?.pageUpdate,
   isFoundUrl: (url) => trust.isFoundUrl(url) || isFoundAmong(url, urlsOfJob),
-  ownAccountsRead: trust.ownAccountsRead,
+  trust: () => jobTrustOf(trust),
   recordIdsRead: workLog.recordIdsReadIn(eventId).pipe(
     Effect.map((readNow) => [...job.recordIds, ...logEntryIds, ...readNow]),
     Effect.orDie

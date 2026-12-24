@@ -2,6 +2,7 @@ import { PageSourceNameSchema } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
 import { JobStartContextSchema } from "../background-job/job-start-context.ts";
+import { JobTrustSchema } from "../background-job/job-trust.ts";
 import { maxScriptCharacters } from "../code-mode/run-script-tool.ts";
 import { ScriptSourcesSchema } from "../code-mode/script-sources.ts";
 import { FrozenReadSchema } from "../mcp/frozen-read.ts";
@@ -81,6 +82,7 @@ const FrozenResearchSchema = Schema.Struct({
   ...ResearchNameAndLabel,
   fields: Schema.String,
   request: ResearchRequestSchema,
+  madeWith: JobTrustSchema,
 });
 
 const haveOneNameEach = (sources: readonly { readonly name: string }[]) =>
@@ -160,7 +162,7 @@ export const isDeclaredResearch = (
 
 export const shownDeclarationOf = (source: FrozenSource) => {
   if (source.kind === "research") {
-    const { request: _setByCodeAtMaking, ...shown } = source;
+    const { request: _request, madeWith: _madeWith, ...shown } = source;
     return shown;
   }
   if (source.kind !== "service") {

@@ -1,18 +1,21 @@
 import type { ModelMessage } from "ai";
+import { Schema } from "effect";
 
 import { mergedSourceConnections } from "../approval/source-connections.ts";
 import type { TurnTrust, TurnTrustSource } from "../approval/turn-trust.ts";
 import { leastTrusted } from "../notes/note.ts";
-import type { TrustLevel } from "../notes/note.ts";
+import { trustLevels } from "../personal-agent/storage-values.ts";
 
-export interface JobTrust {
-  readonly trustLevel: TrustLevel;
-  readonly sourceConnections: readonly string[];
-  readonly ownAccountsRead: readonly string[];
-  readonly gotUntrustedFileText: boolean;
-  readonly mayHoldPrivateText: boolean;
-  readonly knowsPrivateText: boolean;
-}
+export const JobTrustSchema = Schema.Struct({
+  trustLevel: Schema.Literals(trustLevels),
+  sourceConnections: Schema.Array(Schema.String),
+  ownAccountsRead: Schema.Array(Schema.String),
+  gotUntrustedFileText: Schema.Boolean,
+  mayHoldPrivateText: Schema.Boolean,
+  knowsPrivateText: Schema.Boolean,
+});
+
+export type JobTrust = typeof JobTrustSchema.Type;
 
 export const jobTrustOf = (trust: TurnTrust): JobTrust => ({
   trustLevel: trust.current(),
