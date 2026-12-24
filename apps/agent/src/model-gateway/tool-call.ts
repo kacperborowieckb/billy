@@ -25,6 +25,7 @@ export interface OwnerApproval {
   readonly contentFingerprint?: string | undefined;
   readonly shownInCodeCard?: boolean;
   readonly questionTurn: QuestionTurn;
+  readonly recordIds: readonly string[];
   readonly serverAnswer?: AnsweredServerQuestion | undefined;
 }
 

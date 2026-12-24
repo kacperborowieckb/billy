@@ -6,6 +6,7 @@ import type { ServerQuestion } from "../mcp/mcp-server-question.ts";
 import type { TrustLevel } from "../notes/note.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
+import { recordIdsReadIn } from "../work-log/records-read.ts";
 import {
   encodeApprovalOrigin,
   ownerMessageBurstOrigin,
@@ -155,6 +156,7 @@ export const insertDraft = (
             : encodeApprovalOrigin(request.origin),
         turnEventId: request.turnEventId,
         toolCallId: request.toolCallId,
+        recordIds: yield* recordIdsReadIn(database, request.turnEventId),
         reviewerReason: request.reviewerReason ?? null,
         trustLevel: request.trustLevel,
         state: "draft",

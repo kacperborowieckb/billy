@@ -75,6 +75,10 @@ export const pendingApprovals = sqliteTable(
     proposal: text("proposal"),
     selectedChoice: integer("selected_choice"),
     lineSelection: integer("line_selection"),
+    recordIds: text("record_ids", { mode: "json" })
+      .$type<readonly string[]>()
+      .notNull()
+      .default([]),
   },
   (table) => [
     uniqueIndex("pending_approvals_position").on(table.position),

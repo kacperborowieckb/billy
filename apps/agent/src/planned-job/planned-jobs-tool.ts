@@ -196,9 +196,8 @@ const trustedWorkOf = Effect.fnUntraced(function* trustedWorkOf(
       gotUntrustedFileText,
     },
     recordIds: mergedRecordIds(
-      yield* workLog.recordIdsReadIn(
-        call.ownerApproval?.questionTurn.turnEventId ?? eventId
-      ),
+      call.ownerApproval?.recordIds ??
+        (yield* workLog.recordIdsReadIn(eventId)),
       ...sources.map(({ recordIds }) => recordIds)
     ),
   } satisfies PlannedWork;

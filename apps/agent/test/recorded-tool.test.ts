@@ -344,6 +344,7 @@ describe("a recorded tool with an external effect", () => {
             toolCallId: "approval-x",
             expectedFingerprint: undefined,
             questionTurn: { turnEventId: "turn-x", trustLevel: "owner" },
+            recordIds: [],
           }
         )
         .pipe(Effect.flip)

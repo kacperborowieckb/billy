@@ -216,6 +216,7 @@ export const runApprovedCall = Effect.fnUntraced(function* runApprovedCall(
         turnEventId: answerEventId,
         trustLevel: approval.trustLevel,
       },
+      recordIds: approval.recordIds,
       serverAnswer,
     },
   }).pipe(

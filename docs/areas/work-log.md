@@ -54,7 +54,7 @@ The step that [plans the next job](goals.md#the-planning-step) of a goal sees a 
 
 ## Forget
 
-- **What a run read.** Each entry and each job keeps `record_ids`: the Notes, Files, Trackers, Tracker entries, Routines, Schedules, watches, Goal Plans, and Work Log entries whose id was in its input or in a tool result.
+- **What a run read.** Each entry and each job keeps `record_ids`: the Notes, Files, Trackers, Tracker entries, Routines, Schedules, watches, Goal Plans, Planned Jobs, and Work Log entries whose id was in its input or in a tool result. A Planned Job brings its own `record_ids` too. A Pending Approval saves the `record_ids` of its Turn when the card is made, because the progress of the Turn is deleted before the tap.
 - **What goes.** `reachOfForget` finds, until nothing new comes:
   - the entries of a forgotten subject, the entries that name a forgotten id, and the entries of a run that read it;
   - the jobs of a forgotten subject, each job that read a forgotten record, and each running job that has a deleted entry or a forgotten message in its input, notepad, or steering;

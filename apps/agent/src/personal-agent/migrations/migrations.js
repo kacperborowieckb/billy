@@ -146,6 +146,7 @@ import m0144 from "./20261223205236_job_waits/migration.sql";
 import m0145 from "./20261223220620_job_parts/migration.sql";
 import m0146 from "./20261223234028_goal_jobs_use_the_job/migration.sql";
 import m0147 from "./20261224061733_planned_jobs/migration.sql";
+import m0148 from "./20261224081432_approval_record_ids/migration.sql";
 
 export default {
   migrations: {
@@ -297,5 +298,6 @@ export default {
     "20261223220620_job_parts": m0145,
     "20261223234028_goal_jobs_use_the_job": m0146,
     "20261224061733_planned_jobs": m0147,
+    "20261224081432_approval_record_ids": m0148,
   },
 };

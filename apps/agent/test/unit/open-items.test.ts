@@ -77,6 +77,7 @@ const pendingApproval = (pendingApprovalId: string): PendingApproval => ({
   answeredChannel: null,
   result: null,
   reviewerReason: null,
+  recordIds: [],
   expectedFingerprint: null,
   targetFingerprint: null,
   callClass: "Undoable",
@@ -189,6 +190,7 @@ describe("The open items of a Proposal", () => {
           answeredChannel: null,
           result: null,
           reviewerReason: null,
+          recordIds: [],
           origin: ownerMessageBurstOrigin,
           selectedChoice: null,
           proposal: {

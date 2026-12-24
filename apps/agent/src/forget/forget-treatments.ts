@@ -85,12 +85,19 @@ const redactInboxEvents = Effect.fnUntraced(function* redactInboxEventsEffect({
   );
 });
 
+const recordIdsWithout = (
+  store: "pending_approvals" | "trigger_fires",
+  forgottenIds: readonly string[]
+) =>
+  sql`(SELECT json_group_array(value) FROM json_each(${sql.raw(store)}.record_ids) WHERE value NOT IN (SELECT value FROM json_each(${JSON.stringify(forgottenIds)})))`;
+
 const redactApprovals = Effect.fnUntraced(function* redactApprovalsEffect({
   rowIds,
+  forgottenIds,
 }: TreatedRows) {
   const { database } = yield* AgentStorage;
   yield* database.run(
-    sql`UPDATE pending_approvals SET ${stubOrNull("summary")}, ${stubOrNull("short_line")}, ${stubOrNull("owner_summary")}, ${stubOrNull("owner_details")}, ${stubOrNull("result")}, ${stubOrNull("reviewer_reason")}, target_fingerprint = NULL, grant_target = NULL, grant_bounds = NULL, frozen_input = CASE WHEN frozen_input IS NULL OR kind = 'forget_plan' THEN frozen_input ELSE ${stubbedFrozenInput} END, server_answer = CASE WHEN server_answer IS NULL THEN NULL ELSE ${stubbedServerAnswer} END, proposal = CASE WHEN proposal IS NULL THEN NULL ELSE ${stubbedProposal} END, server_question = CASE WHEN server_question IS NULL THEN NULL ELSE ${stubbedServerQuestion} END WHERE ${inRows(rowIds)}`
+    sql`UPDATE pending_approvals SET ${stubOrNull("summary")}, ${stubOrNull("short_line")}, ${stubOrNull("owner_summary")}, ${stubOrNull("owner_details")}, ${stubOrNull("result")}, ${stubOrNull("reviewer_reason")}, record_ids = ${recordIdsWithout("pending_approvals", forgottenIds)}, target_fingerprint = NULL, grant_target = NULL, grant_bounds = NULL, frozen_input = CASE WHEN frozen_input IS NULL OR kind = 'forget_plan' THEN frozen_input ELSE ${stubbedFrozenInput} END, server_answer = CASE WHEN server_answer IS NULL THEN NULL ELSE ${stubbedServerAnswer} END, proposal = CASE WHEN proposal IS NULL THEN NULL ELSE ${stubbedProposal} END, server_question = CASE WHEN server_question IS NULL THEN NULL ELSE ${stubbedServerQuestion} END WHERE ${inRows(rowIds)}`
   );
 });
 
@@ -120,7 +127,7 @@ const redactTriggerFires = Effect.fnUntraced(
       sql`DELETE FROM trigger_fires WHERE trigger_id IN ${forgotten} AND ${inRows(rowIds)}`
     );
     yield* database.run(
-      sql`UPDATE trigger_fires SET fire_key = ${forgottenText}, match_values = '{}', record_ids = (SELECT json_group_array(value) FROM json_each(trigger_fires.record_ids) WHERE value NOT IN ${forgotten}) WHERE ${inRows(rowIds)}`
+      sql`UPDATE trigger_fires SET fire_key = ${forgottenText}, match_values = '{}', record_ids = ${recordIdsWithout("trigger_fires", forgottenIds)} WHERE ${inRows(rowIds)}`
     );
   }
 );

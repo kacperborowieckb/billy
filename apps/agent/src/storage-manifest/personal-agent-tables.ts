@@ -1,3 +1,4 @@
+import { approvalTables } from "./approval-tables.ts";
 import { backgroundJobTables } from "./background-job-tables.ts";
 import { fileTables } from "./file-tables.ts";
 import { grantTables } from "./grant-tables.ts";
@@ -209,41 +210,7 @@ const applicationTables: readonly StorageEntry[] = [
     "refused_compaction_blocks",
     "A slot, a Conversation sequence, and a time"
   ),
-  personalAgentTable("pending_approvals", {
-    scope: perOwnerObject,
-    content: ownerContent(
-      "frozen_input",
-      "summary",
-      "short_line",
-      "owner_summary",
-      "owner_details",
-      "server_question",
-      "server_answer",
-      "proposal",
-      "result",
-      "reviewer_reason",
-      "grant_target",
-      "grant_bounds"
-    ),
-    forget: cancelThen(
-      "redact",
-      "pending_approval_id",
-      "turn_event_id",
-      "frozen_input",
-      "proposal",
-      "server_question",
-      "result",
-      "grant_target",
-      "grant_bounds"
-    ),
-    export: exportRows,
-  }),
-  personalAgentTable("proposal_action_runs", {
-    scope: perOwnerObject,
-    content: ownerContent("result"),
-    forget: redactRows("pending_approval_id", "result"),
-    export: exportRows,
-  }),
+  ...approvalTables,
   personalAgentTable("turn_progress", {
     scope: perOwnerObject,
     content: ownerContent("message"),

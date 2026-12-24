@@ -140,6 +140,7 @@ const runUndo = Effect.fnUntraced(function* runUndo(
       expectedFingerprint: undefined,
       ownerSummary: undefined,
       questionTurn: { turnEventId: eventId, trustLevel: "owner" },
+      recordIds: [],
       serverAnswer: undefined,
     },
   }).pipe(

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { workLogToolName } from "../src/work-log/work-log-values.ts";
@@ -47,6 +48,7 @@ import {
   forgetsGoal,
   goal,
   labelsOfLast,
+  lastSent,
   look,
   notes,
   otherTopic,
@@ -140,6 +142,30 @@ const ownerJob = () => ({
   reason: plannedReason,
   privateWords: [],
 });
+
+const leaseTask = "read when the lease ends";
+
+const plansAfterOutsideTextAndNote = async (userId: number) => {
+  const ownerId = await ownerWithGoal(userId);
+  await keepNote(ownerId, "Falcon lease", "turn-note");
+  const noteId = await noteIdOf(ownerId, "Falcon lease");
+  const { id: goalPlanId } = await goalSubject(ownerId);
+  const sent = fakeTelegram.sent.length;
+  scriptModel([
+    { callTool: searchWebToolName, input: { query: "lease rules" } },
+    { callTool: searchNotesToolName, input: { query: "lease" } },
+    asksForPlannedJob("plan", { goalPlanId, ...ownerJob(), task: leaseTask }),
+    { say: "Ok." },
+  ]);
+  await telegramWebhook(
+    textUpdate({ fromUserId: userId, text: "Look at my papers" })
+  );
+  await waitForReplies(sent + 2);
+  await briefEnds(ownerId);
+  expect(await plannedRowsOf(ownerId)).toEqual([]);
+  expect(await partCardsOf(ownerId)).toHaveLength(1);
+  return { ownerId, noteId, card: lastSent() };
+};
 
 const undoesLast = async (userId: number, ownerId: string) => {
   await taps(userId, ownerId, { label: "Undo" });
@@ -803,5 +829,39 @@ describe("a Forget", { timeout: 60_000 }, () => {
         knows_private_text: 1,
       },
     ]);
+  });
+
+  it("of a Note removes the Planned Job of an approved card, when the Turn that asked read the Note", async () => {
+    const userId = 1_118_054;
+    const { ownerId, noteId, card } =
+      await plansAfterOutsideTextAndNote(userId);
+    await taps(userId, ownerId, { label: "Approve", on: card });
+    expect(await plannedTasksOf(ownerId)).toEqual([leaseTask]);
+    expect(await activePlannedSchedules(ownerId)).toBe(1);
+
+    await approveForget(
+      userId,
+      await askToForget(userId, ownerId, { noteIds: [noteId] })
+    );
+
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await plannedSchedules(ownerId)).toEqual([]);
+    expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
+  });
+
+  it("of a Note withdraws the open card of a Planned Job, and a later tap plans nothing", async () => {
+    const userId = 1_118_055;
+    const { ownerId, noteId, card } =
+      await plansAfterOutsideTextAndNote(userId);
+
+    await approveForget(
+      userId,
+      await askToForget(userId, ownerId, { noteIds: [noteId] })
+    );
+    await taps(userId, ownerId, { label: "Approve", on: card });
+
+    expect(await partCardsOf(ownerId)).toEqual([]);
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
   });
 });

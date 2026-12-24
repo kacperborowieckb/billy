@@ -1315,6 +1315,7 @@ const approvedAs = (toolCallId: string) => ({
   toolCallId,
   expectedFingerprint: undefined,
   questionTurn: { turnEventId: "turn-1", trustLevel: "owner" as const },
+  recordIds: [],
 });
 
 describe("An approved call", () => {

@@ -189,7 +189,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 
 - **`planned_jobs`** has the ops `list`, `plan`, `change`, and `stop`. `list` gives the open job of each goal with its time and its reason, and the last one with what came of it.
 - **A change needs the Owner:** a message that they wrote, or a tap. After outside text, a task that is not in their words waits for a card, and code writes the reason.
-- **What it keeps.** A new or changed job keeps the ids of the records and the private-text facts of the job that it replaces, of each earlier job with the same task, and of each job that `list` showed in this Turn. So a Forget of a record still removes it.
+- **What it keeps.** A new or changed job keeps the ids of the records and the private-text facts of the job that it replaces and of each earlier job with the same task. It also keeps the ids of the records that this Turn read, and of the records of each job that `list` showed in it. After a card, these ids come from the card, which saved them when it was made. So a Forget of a record still removes the job.
 - **Undo.** Each change has a Receipt line. The undo puts the earlier job back only while nothing changed since and its time is not over ([Receipts and undo](receipts-and-undo.md)).
 
 ## The suggested watch
