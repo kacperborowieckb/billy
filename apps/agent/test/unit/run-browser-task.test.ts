@@ -52,7 +52,7 @@ const requestWith = (
       latePageWaitMillis: 0,
     },
     engine,
-    showPage: () => Effect.void,
+    showPage: () => Effect.succeed(true),
     control: controlOfRunningJob,
     nextMove: () => Effect.sync(() => Option.fromNullishOr(waiting.shift())),
   };
@@ -156,6 +156,26 @@ describe(runBrowserTask, () => {
       "scroll down - done",
     ]);
   });
+
+  it.each([
+    { isKept: true, outcome: "found" },
+    { isKept: false, outcome: "failed" },
+  ])(
+    "ends as $outcome for a picture as the whole answer when it was kept: $isKept",
+    async ({ isKept, outcome }) => {
+      const run = Effect.gen(function* finishWithPicture() {
+        const engine = yield* BrowserEngine;
+        return yield* runBrowserTask({
+          ...requestWith(engine, [
+            { _tag: "Finish", result: "found", quotes: [], show: "The page" },
+          ]),
+          showPage: () => Effect.succeed(isKept),
+        });
+      }).pipe(Effect.provide(fakeBrowserEngine()));
+
+      expect(await Effect.runPromise(run)).toMatchObject({ outcome });
+    }
+  );
 
   it("opens a new page again when the connection drops during the wait for its content", async () => {
     const seenUrls: string[] = [];

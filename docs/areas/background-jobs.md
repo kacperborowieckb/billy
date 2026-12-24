@@ -1,6 +1,6 @@
 # Background Jobs
 
-A Background Job is built: the Owner asks for long work in the chat, a Scheduled Task or a watch needs more than one short run, or Billy finds work for a goal, and Billy starts a job, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one message and a File. The job reads (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and changes records (a Reminder, a Note, an Open Loop, and a draft Tracker entry), and it can offer a watch. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for in the chat run at once. The jobs of Scheduled Tasks, watches, and goals have 3 places of their own and a queue. A job can also [wait](#the-wait) for a date or for a match of a watch and then go on. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
+A Background Job is built: the Owner asks for long work in the chat, a Scheduled Task or a watch needs more than one short run, or Billy finds work for a goal, and Billy starts a job, the job runs its Job Turns in a Cloudflare Workflow, and the result comes as one or more messages and a File. The job reads (Recall and queries, `run_script`, Web Search, MCP reads, and a read of a PDF by page range) and changes records (a Reminder, a Note, an Open Loop, and a draft Tracker entry), and it can offer a watch. The Owner can stop a job and ask for the list of running jobs, and at most 3 jobs that the Owner asked for in the chat run at once. The jobs of Scheduled Tasks, watches, and goals have 3 places of their own and a queue. A job can also [wait](#the-wait) for a date or for a match of a watch and then go on. The Owner can steer a running job in their own words. Code bounds each job by hidden job limits, and at a limit Billy asks "Keep going?".
 
 The accepted design is [decision 0108](../decisions/0108-background-job.md), spec [#768](https://github.com/kacperborowieckb/billy/issues/768). Terms follow [CONTEXT.md](../../CONTEXT.md): Background Job, Job Turn, Job Turn tool set, and job notepad. The code is in `apps/agent/src/background-job`.
 
@@ -191,7 +191,6 @@ A job that read private text has a closed web. It looks on the web through a Par
 Known limits:
 
 - A Browser Task of one Part waits for the Browser Task of another one ([Browser](browser.md#the-browser-task)). The searches and the page reads run at the same time.
-- Two Parts with a screenshot of the same host send only the newest one, as for one job.
 - A quote of the result of an earlier Part, or of a page of an earlier Job Turn, needs a tap.
 - The row of the Conversation about an answered card keeps the text of the Part Brief after a Forget of a Note that is in it, as for each other card of a job.
 
@@ -236,11 +235,11 @@ Known limits:
 
 Decided in [decision 0139](../decisions/0139-billy-picks-the-form-of-a-job-result.md).
 
-- **The form.** `result` is one text, or a list in the order that the Owner gets: a text, a picture with an optional comment, or an album of 2 or more pictures. Code refuses an unknown number and a number that is used twice, and the model corrects the call in the same step.
+- **The form.** `result` is one text, or a list in the order that the Owner gets: a text, a picture with an optional comment, or an album of 2 or more pictures. Code refuses an unknown number and a number that is used twice. The model then corrects the call in the same step.
 - **The defaults.** When the model places no picture, code sends each picture that the Owner did not get yet after the text, one by one. When it places one, the others stay out. `leaveOutPictures` leaves out all of them.
 - **During the job.** `send_pictures` queues a message of the kind `pictures`: one picture, or an album. These pictures do not come again by default. Quiet Hours hold the message.
 - **A failed job** sends its failure message and then each picture that the Owner did not get yet.
-- **The items.** A message keeps its parts in `items` and the number of sent parts in `items_sent`. Code sends the parts one by one, so a new try goes on after the last sent part. One loop sends at a time, in the order of the queue. The last text has the card and the buttons.
+- **The items.** A message keeps its parts in `items` and the number of sent parts in `items_sent`. Code sends the parts one by one. A new try goes on after the last sent part. Before each part, code checks that the message is still in the queue, so a Stop or a Forget holds the parts that are left. One loop sends at a time, in the order of the queue. The last text has the card and the buttons.
 - **Links and comments.** Code writes the link of each picture. A comment of the model in the result replaces the comment of the browser.
 - **The history** gets the text of the result with a line for each placed picture (`[Picture: <comment and link>]`), and for `send_pictures` only the number of pictures.
 
@@ -273,7 +272,7 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 - Telegram shows the comment of a picture in an album only when the Owner opens the picture. The app shows an album as single pictures.
 - When a tap on Show me runs again after a crash, the Owner can get two new pictures.
 
-- A crash while a message is sent leaves it in the state `sending`, and code does not send it again. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
+- A crash while a message is sent leaves it in the state `sending`, and code does not send it again when no part was sent yet. After the first part, code sends the rest 5 minutes later. A message with a card is sent again 5 minutes after a send that did not end, so it can arrive twice, and its card opens once. Code arms the alarm for the retry before it sends, and the hourly check of a waiting job tries it too; Quiet Hours hold it as any job message.
 - The 7 days of a job card count from the draft, not from the send. A card held by Quiet Hours expires that much sooner.
 - The Stop button stays on the start reply after a job ends by itself, until a tap shows that the work already ended.
 - The chat model has no tool to stop a job; the Owner stops it with the button.

@@ -128,7 +128,9 @@ describe("The places of own jobs", slow, () => {
     expect(listed).toContain("scheduled_task");
     expect(listed).toContain("waitsForOtherJobs");
     expect(lastButtonsOf().toSorted()).toEqual(
-      prompts.map((prompt) => `Stop: ${prompt}`).toSorted()
+      prompts
+        .flatMap((prompt) => [`Stop: ${prompt}`, `Show me: ${prompt}`])
+        .toSorted()
     );
 
     await tapsLastMessage(userId, "Stop: First task");

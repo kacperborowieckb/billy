@@ -20,7 +20,7 @@ const page = {
 
 describe(shownPagesOf, () => {
   it("takes a new photo on a page with the same text, and refuses the same view at another address", async () => {
-    const shown = shownPagesOf(() => Effect.void);
+    const shown = shownPagesOf(() => Effect.succeed(true));
     await Effect.runPromise(shown.show(look, page));
 
     expect(shown.takes(look, page)).toBe(false);
@@ -30,5 +30,13 @@ describe(shownPagesOf, () => {
     expect(
       shown.takes(look, { ...page, url: "https://site.test/flats/2" })
     ).toBe(false);
+  });
+
+  it("does not count a picture that was not kept", async () => {
+    const shown = shownPagesOf(() => Effect.succeed(false));
+
+    expect(await Effect.runPromise(shown.show(look, page))).toBe(false);
+    expect(shown.lines).toEqual([]);
+    expect(shown.takes(look, page)).toBe(true);
   });
 });

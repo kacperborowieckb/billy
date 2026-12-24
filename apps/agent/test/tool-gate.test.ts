@@ -734,6 +734,8 @@ const readTools = [
   "list_memory_changes",
   "start_background_job",
   "list_background_jobs",
+  "show_current_screen",
+  "send_pictures",
   "message_background_job",
   "read_file_pages",
   "save_job_file",

@@ -136,9 +136,8 @@ const sendLongCaptions = (
   Effect.forEach(
     pictures.filter((picture) => !fitsCaption(picture)),
     ({ conversationId, caption }) =>
-      send(config)({ conversationId, text: caption }),
-    { discard: true }
-  );
+      send(config)({ conversationId, text: caption })
+  ).pipe(Effect.map((sent) => sent.find(({ _tag }) => _tag !== "Confirmed")));
 
 const withLongCaptions = (
   config: TelegramConfig,
@@ -146,10 +145,13 @@ const withLongCaptions = (
   sent: Effect.Effect<Delivery>
 ) =>
   sent.pipe(
-    Effect.tap((delivery) =>
+    Effect.flatMap((delivery) =>
       delivery._tag === "Confirmed"
-        ? sendLongCaptions(config, pictures)
-        : Effect.void
+        ? Effect.map(
+            sendLongCaptions(config, pictures),
+            (notSent) => notSent ?? delivery
+          )
+        : Effect.succeed(delivery)
     )
   );
 

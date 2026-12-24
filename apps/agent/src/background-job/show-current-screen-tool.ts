@@ -42,7 +42,7 @@ export const showCurrentScreenTool = ({
       name: showCurrentScreenToolName,
       ability: {
         group: "Background Jobs",
-        hint: "Show the Owner the current screen of the browser of a running job.",
+        hint: "Show the browser screen of a running job.",
       },
       description:
         "Take a new picture of the browser that a running Background Job uses now, when the Owner asks to see what you do, where you are, or the current screen. Code sends it after your reply. It does not stop or slow the job. When no browser is open, it lists the running jobs.",

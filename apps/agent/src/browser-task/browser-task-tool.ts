@@ -216,15 +216,18 @@ const keptPicturesOf = (
         bytes: screenshot,
       });
       if (Option.isNone(kept)) {
-        return;
+        return false;
       }
       taken.push(kept.value);
       if (choice === "follow") {
         yield* sendAtOnce(kept.value.pictureNumber);
       }
+      return true;
     },
     Effect.catchCause((cause) =>
-      Effect.logError("The screenshot was not kept", cause)
+      Effect.logError("The screenshot was not kept", cause).pipe(
+        Effect.as(false)
+      )
     )
   );
 

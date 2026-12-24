@@ -32,7 +32,7 @@ The job gives the browser no new free text. `pictures` has three values: `when_u
 - The model that sees the page knows best when a picture helps. The model that writes the result knows best where it belongs. So each one decides its own part.
 - An Owner who waits for a job has one question: what does it do now? A new picture answers it. An old picture as the current screen is a false answer.
 
-- With the real model, a comparison of two pages first went back and forth up to 18 times, because an answer in words can come only from the last page. The list of the shown pages, the refusal that names the way out, and the rule that no view is kept twice brought it to 2 steps.
+- With the real model, a comparison of two pages first went back and forth up to 18 times, because an answer in words can come only from the last page. Three changes brought it to 2 steps: the list of the shown pages, the refusal that names the way out, and the rule that no view is kept twice.
 
 ## Rejected options
 

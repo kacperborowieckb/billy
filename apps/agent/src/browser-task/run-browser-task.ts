@@ -35,7 +35,7 @@ import { openRuleOf } from "./open-rule.ts";
 import type { OpenRule } from "./open-rule.ts";
 import { clicksHumanProof, pageProblemOf } from "./page-problem.ts";
 import { appearedOn } from "./page-view.ts";
-import { shownPagesOf } from "./shown-pages.ts";
+import { notKeptNote, showPageNow, shownPagesOf } from "./shown-pages.ts";
 import type { ShownPages, ShowPage } from "./shown-pages.ts";
 import { doingTextOf, readingText, stepTextOf } from "./step-text.ts";
 
@@ -192,9 +192,6 @@ const problemOfUnfinished = (
   return pageProblemOf(look) === "page_error" ? "page_error" : undefined;
 };
 
-const alreadyShownNote =
-  "show - not needed: the person already has a picture of this page as it is now.";
-
 const finish = Effect.fnUntraced(function* finish(
   state: TaskState,
   task: BrowserTaskGoal,
@@ -212,9 +209,13 @@ const finish = Effect.fnUntraced(function* finish(
   const { url, screenshot } = look;
   const isNewPicture =
     screenshot !== undefined && state.shown.takes(look, { url, screenshot });
+  const newPicture =
+    show !== undefined && isNewPicture
+      ? { url, screenshot, comment: show }
+      : undefined;
   const page = {
     ...pageOf(look),
-    ...(show !== undefined && isNewPicture ? { comment: show } : {}),
+    ...(newPicture === undefined ? {} : { comment: newPicture.comment }),
   };
   if (result !== "found") {
     const problem = problemOfUnfinished(state, look);
@@ -231,29 +232,20 @@ const finish = Effect.fnUntraced(function* finish(
   };
   const refusal = refusalOfFound(task, look, {
     ...found,
-    hasPicture:
-      (show !== undefined && state.shown.isOn) || state.shown.lines.length > 0,
+    hasPicture: newPicture !== undefined || state.shown.lines.length > 0,
   });
-  if (refusal === undefined) {
-    return { outcome: "found", page, ...found };
+  if (refusal !== undefined) {
+    state.history.push(`finish - refused: ${refusal}`);
+    return undefined;
   }
-  state.history.push(`finish - refused: ${refusal}`);
-  return undefined;
-});
-
-const showPageNow = Effect.fnUntraced(function* showPageNow(
-  { shown, look, session, history }: TaskState,
-  comment: string
-) {
-  if (look === undefined || !shown.isOn) {
-    return;
+  if (newPicture !== undefined) {
+    yield* state.shown.show(look, newPicture);
   }
-  const picture = yield* session.picture;
-  if (!shown.takes(look, picture)) {
-    history.push(alreadyShownNote);
-    return;
+  if (quotes.length === 0 && state.shown.lines.length === 0) {
+    state.history.push(notKeptNote);
+    return undefined;
   }
-  yield* shown.show(look, { ...picture, comment });
+  return { outcome: "found", page: pageOf(look), ...found };
 });
 
 const runNotedStep = Effect.fnUntraced(function* runNotedStep(

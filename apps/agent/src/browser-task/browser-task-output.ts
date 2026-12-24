@@ -77,7 +77,7 @@ export const ownerCaptionOf = (
   const { url, comment } = result.page;
   switch (result.outcome) {
     case "found": {
-      return comment === undefined ? `Source: ${url}` : `${comment}\n${url}`;
+      return `Source: ${url}`;
     }
     case "not_found": {
       return comment === undefined
