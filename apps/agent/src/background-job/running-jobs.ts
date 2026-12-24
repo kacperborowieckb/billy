@@ -12,7 +12,7 @@ import type { JobOrigin, JobStatus } from "./background-job-values.ts";
 import { endedContent } from "./job-rows.ts";
 import { decodeStartContext } from "./job-start-context.ts";
 import { jobTurnEventIdsUpTo } from "./job-turn-event-id.ts";
-import { isOpenWait } from "./job-wait.ts";
+import { isOpenWait, isResting } from "./job-wait.ts";
 import type { JobWait } from "./job-wait.ts";
 
 type Database = AgentStorage["Service"]["database"];
@@ -27,6 +27,7 @@ export interface RunningJob {
   readonly asksToKeepGoing: boolean;
   readonly waitsForPlace: boolean;
   readonly openWait: JobWait | undefined;
+  readonly waitsForBudgetUntil: string | undefined;
 }
 
 const endedJobStatuses = [
@@ -95,6 +96,7 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
               asksToKeepGoing: row.asksToKeepGoing,
               waitsForPlace: row.waitsForPlace,
               openWait: isOpenWait(row.wait) ? row.wait : undefined,
+              waitsForBudgetUntil: row.budgetWaitUntil ?? undefined,
             }))
           )
         )
@@ -177,6 +179,7 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
         runnerId: backgroundJobs.workflowInstanceId,
         runnerDueAt: backgroundJobs.runnerDueAt,
         wait: backgroundJobs.wait,
+        budgetWaitUntil: backgroundJobs.budgetWaitUntil,
         stepsDone: backgroundJobs.stepsDone,
       });
     if (stopped.length > 0) {
@@ -185,11 +188,15 @@ export const runningJobQueriesOf = (database: Database, ownerId: OwnerId) => {
         .where(eq(backgroundJobMessages.jobId, jobId));
     }
     return Option.fromNullishOr(stopped[0]).pipe(
-      Option.map(({ runnerId, runnerDueAt, wait, ...job }) => ({
-        ...job,
-        runnerId:
-          isOpenWait(wait) || runnerDueAt !== null ? undefined : runnerId,
-      }))
+      Option.map(
+        ({ runnerId, runnerDueAt, wait, budgetWaitUntil, ...job }) => ({
+          ...job,
+          runnerId:
+            isResting({ wait, budgetWaitUntil }) || runnerDueAt !== null
+              ? undefined
+              : runnerId,
+        })
+      )
     );
   });
 

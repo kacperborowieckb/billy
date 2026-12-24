@@ -14,7 +14,6 @@ export interface BehaviorConfig {
   readonly maxRunningBackgroundJobs: number;
   readonly maxRunningOwnBackgroundJobs: number;
   readonly jobCostCapUsd: number;
-  readonly goalJobCostCapUsd: number;
   readonly jobMaxJobTurns: number;
   readonly jobTimeLimitMillis: number;
   readonly maxStubReplyRetries: number;
@@ -100,7 +99,6 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxRunningBackgroundJobs: 3,
   maxRunningOwnBackgroundJobs: 3,
   jobCostCapUsd: 0.5,
-  goalJobCostCapUsd: 0.15,
   jobMaxJobTurns: 30,
   jobTimeLimitMillis: 60 * 60 * 1000,
   maxStubReplyRetries: 2,

@@ -144,6 +144,7 @@ import m0142 from "./20261223181403_wake_reasons/migration.sql";
 import m0143 from "./20261223200532_work_log/migration.sql";
 import m0144 from "./20261223205236_job_waits/migration.sql";
 import m0145 from "./20261223220620_job_parts/migration.sql";
+import m0146 from "./20261223234028_goal_jobs_use_the_job/migration.sql";
 
 export default {
   migrations: {
@@ -293,5 +294,6 @@ export default {
     "20261223200532_work_log": m0143,
     "20261223205236_job_waits": m0144,
     "20261223220620_job_parts": m0145,
+    "20261223234028_goal_jobs_use_the_job": m0146,
   },
 };

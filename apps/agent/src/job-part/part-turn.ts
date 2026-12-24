@@ -5,6 +5,7 @@ import { turnStartGiven, turnTrustGiven } from "../approval/turn-trust.ts";
 import type { TurnTrustSource } from "../approval/turn-trust.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
+import { budgetResetAtStepOf } from "../background-job/job-budget-wait.ts";
 import { pausedAtJobLimit } from "../background-job/job-limits.ts";
 import { isJobHeld } from "../background-job/job-own-work-wait.ts";
 import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
@@ -286,6 +287,16 @@ export const openPartTurn = Effect.fnUntraced(function* openPartTurn(
     return {
       _tag: "CostLimitReached",
       resetsAt: reached.resetsAt,
+    } satisfies JobTurnOpening;
+  }
+  const budgetResetsAt = yield* budgetResetAtStepOf(
+    running.value.job,
+    behavior
+  );
+  if (budgetResetsAt !== undefined) {
+    return {
+      _tag: "CostLimitReached",
+      resetsAt: budgetResetsAt,
     } satisfies JobTurnOpening;
   }
   if (yield* pausedAtJobLimit(running.value.job, behavior, onMessageWaits)) {

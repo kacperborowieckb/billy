@@ -1,4 +1,4 @@
-import { eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
@@ -9,6 +9,7 @@ import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { mergedRecordIds } from "../work-log/records-read.ts";
+import type { RunEnding } from "../work-log/work-log-values.ts";
 import { encodeConnections, jobOfRow } from "./background-job-row.ts";
 import type { BackgroundJob } from "./background-job-row.ts";
 import {
@@ -17,6 +18,7 @@ import {
 } from "./background-job-schema.ts";
 import type { JobMessageKind } from "./background-job-values.ts";
 import { endedJobInstancesOf } from "./ended-job-instances.ts";
+import { forgottenJobsOf } from "./forgotten-jobs.ts";
 import { InstanceDeleteRetry } from "./instance-delete-retry.ts";
 import { jobAllowanceQueriesOf } from "./job-allowances.ts";
 import { jobPlacesOf } from "./job-places.ts";
@@ -26,14 +28,13 @@ import {
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
 import { atStep, endedContent } from "./job-rows.ts";
-import { everyInstanceIdOf, runnerIdOf } from "./job-runner-id.ts";
+import { runnerIdOf } from "./job-runner-id.ts";
 import { jobRunnersOf } from "./job-runners.ts";
 import { encodeStartContext } from "./job-start-context.ts";
 import type { JobStartContext } from "./job-start-context.ts";
 import { jobSteeringStore } from "./job-steering.ts";
 import { raisedTrust } from "./job-trust.ts";
 import type { JobTrust } from "./job-trust.ts";
-import { deleteUnaskedChangesOf } from "./job-unasked-changes.ts";
 import { beganWait, endOpenWait, jobWaitsOf } from "./job-waits.ts";
 import type { NewWait } from "./job-waits.ts";
 import { runEndOfJob } from "./job-work-log.ts";
@@ -57,8 +58,15 @@ export interface JobMessage {
   readonly approvalsEventId?: string;
 }
 
+export interface JobFinish {
+  readonly ending: Extract<RunEnding, "job_finished" | "nothing_to_say">;
+  readonly text?: string;
+  readonly message: JobMessage | undefined;
+}
+
 export interface JobContinuation {
   readonly notepad: string;
+  readonly foundUrls: readonly string[];
   readonly cards: JobMessage | undefined;
   readonly wait?: NewWait | undefined;
 }
@@ -211,13 +219,13 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const recordContinued = (
       jobId: string,
       stepNumber: number,
-      { notepad, cards, wait }: JobContinuation
+      { notepad, foundUrls, cards, wait }: JobContinuation
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordContinuedEffect() {
           const [row] = yield* database
             .update(backgroundJobs)
-            .set({ notepad, stepsDone: stepNumber })
+            .set({ notepad, foundUrls, stepsDone: stepNumber })
             .where(atStep(jobId, stepNumber))
             .returning();
           if (row === undefined) {
@@ -248,10 +256,25 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
         })
       );
 
+    const keepResultFile = (
+      { jobId, trustLevel }: typeof backgroundJobs.$inferSelect,
+      text: string,
+      startContext: Option.Option<JobStartContext>
+    ) =>
+      files
+        .keepJobText({
+          jobId,
+          sourceEventId: resultFileSourceEventIdOf(jobId),
+          name: resultFileNameOf(startContext),
+          text,
+          trustLevel,
+        })
+        .pipe(Effect.map(({ fileId }) => fileId));
+
     const recordFinished = (
       jobId: string,
       stepNumber: number,
-      message: JobMessage
+      { ending, text, message }: JobFinish
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordFinishedEffect() {
@@ -276,20 +299,18 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
           }
           yield* steering.deleteOfJob(jobId);
           yield* deletePartsOf(database, [jobId]);
-          const resultFile = yield* files.keepJobText({
-            jobId,
-            sourceEventId: resultFileSourceEventIdOf(jobId),
-            name: resultFileNameOf(startContext),
-            text: message.text,
-            trustLevel: row.trustLevel,
-          });
-          yield* insertMessage(jobId, {
-            ...message,
-            trustLevel: row.trustLevel,
-            fileId: resultFile.fileId,
-          });
+          if (message !== undefined) {
+            yield* insertMessage(jobId, {
+              ...message,
+              trustLevel: row.trustLevel,
+              fileId:
+                message.kind === "result"
+                  ? yield* keepResultFile(row, message.text, startContext)
+                  : null,
+            });
+          }
           if (Option.isSome(job)) {
-            yield* endRunOfJob(job.value, "job_finished", message.text);
+            yield* endRunOfJob(job.value, ending, text);
           }
           return true;
         })
@@ -297,7 +318,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
 
     const recordFailed = (
       jobId: string,
-      messageOf: (job: BackgroundJob) => JobMessage
+      messageOf: (job: BackgroundJob) => JobMessage | undefined
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordFailedEffect() {
@@ -312,10 +333,12 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             .where(eq(backgroundJobs.jobId, jobId));
           yield* steering.deleteOfJob(jobId);
           yield* deletePartsOf(database, [jobId]);
-          yield* insertMessage(jobId, {
-            ...message,
-            trustLevel: job.value.trust.trustLevel,
-          });
+          if (message !== undefined) {
+            yield* insertMessage(jobId, {
+              ...message,
+              trustLevel: job.value.trust.trustLevel,
+            });
+          }
           yield* endRunOfJob(job.value, "failed");
           return true;
         })
@@ -342,50 +365,6 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       deleteRetry,
     });
 
-    const markForgotten = (forgetId: string) =>
-      database
-        .update(backgroundJobs)
-        .set({ ...endedContent, status: "forgotten", forgetId })
-        .where(isNull(backgroundJobs.forgetId))
-        .returning({
-          jobId: backgroundJobs.jobId,
-          stepsDone: backgroundJobs.stepsDone,
-        })
-        .pipe(
-          Effect.tap((forgotten) =>
-            deletePartsOf(
-              database,
-              forgotten.map(({ jobId }) => jobId)
-            )
-          )
-        );
-
-    const deleteForgotten = Effect.fnUntraced(function* deleteForgotten(
-      forgetId: string
-    ) {
-      const forgotten = yield* database
-        .select({
-          jobId: backgroundJobs.jobId,
-          runnerNumber: backgroundJobs.runnerNumber,
-          lastPartNumber: backgroundJobs.lastPartNumber,
-        })
-        .from(backgroundJobs)
-        .where(eq(backgroundJobs.forgetId, forgetId));
-      for (const instances of forgotten) {
-        const { jobId } = instances;
-        yield* workflows.deleteInstances(everyInstanceIdOf(instances));
-        yield* database
-          .delete(backgroundJobMessages)
-          .where(eq(backgroundJobMessages.jobId, jobId));
-        yield* steering.deleteOfJob(jobId);
-        yield* files.deleteOfJob(jobId);
-        yield* deleteUnaskedChangesOf(database, jobId);
-        yield* database
-          .delete(backgroundJobs)
-          .where(eq(backgroundJobs.jobId, jobId));
-      }
-    });
-
     return {
       start,
       byId,
@@ -410,8 +389,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       ...jobAllowanceQueriesOf(database, insertMessage),
       endedWithInstance,
       deleteEndedInstances,
-      markForgotten,
-      deleteForgotten,
+      ...forgottenJobsOf({ database, workflows, files, steering }),
     };
   });
 

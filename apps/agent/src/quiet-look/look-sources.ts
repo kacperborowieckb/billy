@@ -1,6 +1,9 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
+import { jobsByGoalIn } from "../goal-work/goal-jobs.ts";
+import { runsInALook } from "../goal-work/goal-runs.ts";
+import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { mcpToolServicesOf } from "../personal-agent/mcp-tool-services-of.ts";
 import type { OwnerMessageToolServices } from "../personal-agent/owner-message-tool-services.ts";
 import { openLoopsInFold } from "../proactive/proactive-gate.ts";
@@ -68,6 +71,10 @@ export const lookSourcesOf = Effect.fnUntraced(function* lookSourcesOf(
   return {
     plans,
     helps,
+    jobsByGoal: yield* jobsByGoalIn((yield* AgentStorage).database),
+    runs: (yield* Effect.forEach(plans, ({ goalPlanId }) =>
+      services.workLog.newestEndsOf(goalPlanId, runsInALook)
+    )).flat(),
     openLoops: openLoops.notes.filter((note) => !isMuted(mutes, note)),
     events:
       plans.length === 0

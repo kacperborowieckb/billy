@@ -1,9 +1,10 @@
 import { Data, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { GoalPlan } from "../goal-plan/goal-plan.ts";
+import { mayBillyWorkOn } from "../goal-work/live-goal-work.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
 import type { Burst } from "../personal-agent/burst.ts";
-import { scheduledTaskCostSpentTodayUsd } from "../personal-agent/scheduled-task-budget.ts";
 import { factsOfJob } from "../run-tools/facts-of-run.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 import type { StoredTrigger } from "../trigger/triggers.ts";
@@ -13,6 +14,7 @@ import type {
 } from "../wake-reason/wake-reason-values.ts";
 import { WakeReasons } from "../wake-reason/wake-reasons.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
+import { isBudgetSpent } from "./job-budget.ts";
 import { ownWordsOf } from "./job-start.ts";
 import type { JobStartParts } from "./job-start.ts";
 
@@ -28,6 +30,13 @@ export type JobSubject =
   | {
       readonly origin: "trigger";
       readonly trigger: Pick<StoredTrigger, "triggerId" | "state" | "goal">;
+    }
+  | {
+      readonly origin: "goal_plan";
+      readonly plan: Pick<
+        GoalPlan,
+        "goal" | "goalPlanId" | "state" | "webSearch"
+      >;
     };
 
 export interface JobRequest extends JobStartParts {
@@ -63,6 +72,29 @@ const approvedGoalOf = (subject: JobSubject): Option.Option<string> => {
       const { state, goal } = subject.trigger;
       return state === "stopped" ? Option.none() : Option.some(goal);
     }
+    case "goal_plan": {
+      const { plan } = subject;
+      return mayBillyWorkOn(plan) ? Option.some(plan.goal) : Option.none();
+    }
+    default: {
+      return subject satisfies never;
+    }
+  }
+};
+
+const subjectIdOf = (
+  subject: Exclude<JobSubject, { readonly origin: "owner_message" }>
+) => {
+  switch (subject.origin) {
+    case "schedule": {
+      return subject.schedule.scheduleId;
+    }
+    case "trigger": {
+      return subject.trigger.triggerId;
+    }
+    case "goal_plan": {
+      return subject.plan.goalPlanId;
+    }
     default: {
       return subject satisfies never;
     }
@@ -78,10 +110,7 @@ const placeOf = (subject: JobSubject, behavior: BehaviorConfig) => {
   }
   return {
     origin: subject.origin,
-    subjectId:
-      subject.origin === "schedule"
-        ? subject.schedule.scheduleId
-        : subject.trigger.triggerId,
+    subjectId: subjectIdOf(subject),
     maxRunningJobs: behavior.maxRunningOwnBackgroundJobs,
   };
 };
@@ -89,22 +118,10 @@ const placeOf = (subject: JobSubject, behavior: BehaviorConfig) => {
 const wakeSubjectOf = (
   subject: JobSubject,
   startEventId: string
-): WakeSubject => {
-  switch (subject.origin) {
-    case "owner_message": {
-      return { kind: "chat", id: startEventId };
-    }
-    case "schedule": {
-      return { kind: "schedule", id: subject.schedule.scheduleId };
-    }
-    case "trigger": {
-      return { kind: "trigger", id: subject.trigger.triggerId };
-    }
-    default: {
-      return subject satisfies never;
-    }
-  }
-};
+): WakeSubject =>
+  subject.origin === "owner_message"
+    ? { kind: "chat", id: startEventId }
+    : { kind: subject.origin, id: subjectIdOf(subject) };
 
 export const wakeReasonOfRefusal = {
   no_consent: "no_consent",
@@ -114,13 +131,6 @@ export const wakeReasonOfRefusal = {
   no_free_place: "no_free_place",
   not_started: "job_not_started",
 } satisfies Record<JobRefusal, WakeReason>;
-
-export const isScheduledTaskBudgetSpent = (behavior: BehaviorConfig) =>
-  scheduledTaskCostSpentTodayUsd(behavior).pipe(
-    Effect.map(
-      (spentUsd) => spentUsd >= behavior.scheduledTaskDailyCostBudgetUsd
-    )
-  );
 
 const logUnexpected = (failure: { readonly _tag: string }) =>
   failure._tag === "JobRefused"
@@ -146,10 +156,7 @@ const startJobOfSubject = Effect.fnUntraced(
     if (yield* isRunHeld(factsOfJob[subject.origin].startedBy)) {
       return yield* new JobRefused({ reason: "paused" });
     }
-    if (
-      subject.origin === "schedule" &&
-      (yield* isScheduledTaskBudgetSpent(behavior))
-    ) {
+    if (yield* isBudgetSpent(subject.origin, behavior)) {
       return yield* new JobRefused({ reason: "budget_spent" });
     }
     return yield* (yield* BackgroundJobs).start({

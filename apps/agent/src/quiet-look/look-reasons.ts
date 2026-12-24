@@ -9,29 +9,19 @@ import type { QuietLookResult } from "./quiet-look-values.ts";
 
 const reasonOfPickedGoal = (
   goalPlanId: string,
-  { outcome: { result }, goals }: FinishedLook,
-  jobStarted: boolean
-): WakeReason => {
-  if (result === "help") {
-    return "help_ready";
-  }
-  if (result === "job_started") {
-    return jobStarted ? "job_started" : "subject_changed";
-  }
-  return goals.keptFromJobs.get(goalPlanId) ?? "nothing_useful";
-};
+  { outcome: { result }, goals }: FinishedLook
+): WakeReason =>
+  result === "help"
+    ? "help_ready"
+    : (goals.keptFromJobs.get(goalPlanId) ?? "nothing_useful");
 
-const reasonOfGoal = (
-  goalPlanId: string,
-  look: FinishedLook,
-  jobStarted: boolean
-): WakeReason => {
+const reasonOfGoal = (goalPlanId: string, look: FinishedLook): WakeReason => {
   const {
     outcome: { lookedAt },
     goals,
   } = look;
   if (lookedAt?.goalPlanId === goalPlanId) {
-    return reasonOfPickedGoal(goalPlanId, look, jobStarted);
+    return reasonOfPickedGoal(goalPlanId, look);
   }
   if (!goals.withNews.has(goalPlanId)) {
     return goals.keptFromJobs.get(goalPlanId) ?? "nothing_new";
@@ -44,15 +34,18 @@ const reasonOfGoal = (
 
 export const recordLookOutcome = Effect.fnUntraced(function* recordLookOutcome(
   eventId: string,
-  look: FinishedLook,
-  jobStarted: boolean
+  look: FinishedLook
 ) {
   const reasons = yield* WakeReasons;
+  const goalWithJob = look.outcome.job?.plan.goalPlanId;
   for (const goalPlanId of look.goals.inLook) {
+    if (goalPlanId === goalWithJob) {
+      continue;
+    }
     yield* reasons.end(
       eventId,
       [goalSubjectOf(goalPlanId)],
-      reasonOfGoal(goalPlanId, look, jobStarted)
+      reasonOfGoal(goalPlanId, look)
     );
   }
 });

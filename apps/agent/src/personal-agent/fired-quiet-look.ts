@@ -1,12 +1,10 @@
 import { Cause, DateTime, Effect, Option } from "effect";
 
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
+import { startJob } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { failGoalJob } from "../goal-job/goal-job-end.ts";
-import { goalJobsNotBegun, insertGoalJob } from "../goal-job/goal-job-rows.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import { GoalPlans } from "../goal-plan/goal-plans.ts";
-import { mayUseWebSearch } from "../goal-plan/goal-web-search.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import { isRunHeld } from "../own-work/own-work-state.ts";
 import type { OwnerId } from "../owner-id.ts";
@@ -17,7 +15,11 @@ import { isOwnMessage } from "../quiet-look/goal-help.ts";
 import type { GoalHelp, NewGoalHelp } from "../quiet-look/goal-help.ts";
 import { GoalHelps } from "../quiet-look/goal-helps.ts";
 import type { QuietLookRun } from "../quiet-look/look-model.ts";
-import type { FinishedLook, LookOutcome } from "../quiet-look/look-outcome.ts";
+import type {
+  FinishedLook,
+  LookJob,
+  LookOutcome,
+} from "../quiet-look/look-outcome.ts";
 import {
   recordEarlyLookEnd,
   recordLookOutcome,
@@ -36,6 +38,7 @@ import { startOfLocalDay } from "../time/start-of-local-day.ts";
 import { goalSubjectOf } from "../wake-reason/wake-reason-values.ts";
 import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { WakeReasons } from "../wake-reason/wake-reasons.ts";
+import { trustOfOwnerWords } from "../work-log/work-log-entry.ts";
 import { AgentStorage } from "./agent-storage.ts";
 import { deliveryStateOf, mayHaveReachedOwner, send } from "./delivery.ts";
 import { recordProactiveMessageSent } from "./fired-proactive.ts";
@@ -128,56 +131,56 @@ const planAfterLook = Effect.fnUntraced(function* planAfterLook(
   });
 });
 
-const keepGoalJob = Effect.fnUntraced(function* keepGoalJob(
-  ownerId: OwnerId,
-  startEventId: string,
-  { job, lookedAt }: LookOutcome
+const isUnchangedPlan = ({ goalPlanId, version }: GoalPlan) =>
+  GoalPlans.pipe(
+    Effect.flatMap((plans) => plans.isUnchangedSince({ goalPlanId, version }))
+  );
+
+const startJobOfLook = Effect.fnUntraced(function* startJobOfLook(
+  { behavior, event: { eventId } }: QuietLookRun,
+  { plan, work }: LookJob
 ) {
-  if (job === undefined || lookedAt === undefined) {
+  const { goalPlanId } = plan;
+  if (!(yield* isUnchangedPlan(plan))) {
+    yield* (yield* WakeReasons).end(
+      eventId,
+      [goalSubjectOf(goalPlanId)],
+      "subject_changed"
+    );
     return false;
   }
-  const { database } = yield* AgentStorage;
-  const plan = yield* (yield* GoalPlans).byId(job.goalPlanId);
-  const mayStart = Option.exists(
-    plan,
-    ({ state, version, webSearch }) =>
-      state === "active" &&
-      version === lookedAt.version &&
-      mayUseWebSearch(webSearch)
+  return yield* startJob(
+    {
+      subject: { origin: "goal_plan", plan },
+      startEventId: eventId,
+      data: { forwards: [], fileIds: [], goalWork: work },
+      trust: trustOfOwnerWords,
+      recordIds: [goalPlanId],
+    },
+    behavior
+  ).pipe(
+    Effect.as(true),
+    Effect.catchTag("JobRefused", () => Effect.succeed(false))
   );
-  if (mayStart) {
-    yield* insertGoalJob(database, { ownerId, startEventId, job });
-  }
-  return mayStart;
 });
 
-const beginGoalJobsOf = Effect.fnUntraced(function* beginGoalJobsOf(
+const beginJobOfLook = Effect.fnUntraced(function* beginJobOfLook(
   startEventId: string
 ) {
-  const { database } = yield* AgentStorage;
   const jobs = yield* BackgroundJobs;
-  for (const jobId of yield* goalJobsNotBegun(database, startEventId)) {
-    yield* jobs
-      .beginOnce(jobId)
-      .pipe(
-        Effect.catchTag("JobWorkflowFailed", ({ cause }) =>
-          Effect.logWarning("A goal job did not start", { jobId, cause }).pipe(
-            Effect.andThen(failGoalJob(jobId))
-          )
-        )
-      );
+  const started = yield* jobs.ofStartEvent(startEventId);
+  if (Option.exists(started, ({ status }) => status === "running")) {
+    yield* jobs.beginOnce(Option.getOrThrow(started).jobId);
   }
 });
 
-const keepOutcome = Effect.fnUntraced(function* keepOutcome(
-  ownerId: OwnerId,
-  { behavior, event }: QuietLookRun,
+const keepOutcomeWithoutJob = Effect.fnUntraced(function* keepOutcomeWithoutJob(
+  { behavior, event: { eventId } }: QuietLookRun,
   look: FinishedLook
 ) {
   const { database } = yield* AgentStorage;
   const looks = yield* QuietLooks;
   const helps = yield* GoalHelps;
-  const { eventId } = event;
   const { outcome } = look;
   const { help } = outcome;
   const sendsNow = help !== undefined && (yield* goesNow(behavior, help));
@@ -191,22 +194,43 @@ const keepOutcome = Effect.fnUntraced(function* keepOutcome(
           yield* helps.tellIn(helpId, eventId);
         }
       }
-      const started =
-        outcome.job !== undefined &&
-        (yield* keepGoalJob(ownerId, eventId, outcome));
-      yield* looks.finish(
-        eventId,
-        outcome.job === undefined || started ? outcome.result : "silent"
-      );
-      yield* recordLookOutcome(eventId, look, started);
+      yield* looks.finish(eventId, outcome.result);
+      yield* recordLookOutcome(eventId, look);
     })
   );
 });
 
-const lookOnce = Effect.fnUntraced(function* lookOnce(
-  ownerId: OwnerId,
-  run: QuietLookRun
+const keepOutcomeWithJob = Effect.fnUntraced(function* keepOutcomeWithJob(
+  run: QuietLookRun,
+  look: FinishedLook,
+  job: LookJob
 ) {
+  const { database } = yield* AgentStorage;
+  const looks = yield* QuietLooks;
+  const { eventId } = run.event;
+  const started = yield* startJobOfLook(run, job);
+  yield* database.transaction(() =>
+    Effect.gen(function* keepOutcomeWithJobEffect() {
+      if (started) {
+        yield* looks.markSeen(subjectsSeen(look.outcome, job.plan));
+      }
+      yield* looks.finish(eventId, started ? "job_started" : "silent");
+      yield* recordLookOutcome(eventId, look);
+    })
+  );
+});
+
+const keepOutcome = Effect.fnUntraced(function* keepOutcome(
+  run: QuietLookRun,
+  look: FinishedLook
+) {
+  const { job } = look.outcome;
+  yield* job === undefined
+    ? keepOutcomeWithoutJob(run, look)
+    : keepOutcomeWithJob(run, look, job);
+});
+
+const lookOnce = Effect.fnUntraced(function* lookOnce(run: QuietLookRun) {
   const looks = yield* QuietLooks;
   const { eventId } = run.event;
   yield* looks.start(eventId);
@@ -215,7 +239,7 @@ const lookOnce = Effect.fnUntraced(function* lookOnce(
       .finish(eventId, result)
       .pipe(Effect.andThen(recordEarlyLookEnd(eventId, result)));
   yield* lookForHelp(run).pipe(
-    Effect.flatMap((look) => keepOutcome(ownerId, run, look)),
+    Effect.flatMap((look) => keepOutcome(run, look)),
     Effect.catchTag("SelfStartedCallEnded", ({ result }) => endWith(result)),
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
@@ -335,13 +359,13 @@ const lookUnlessBarred = Effect.fnUntraced(function* lookUnlessBarred(
   fired: FiredQuietLook,
   timeZone: DateTime.TimeZone.Named
 ) {
-  const { ownerId, behavior, event } = fired;
+  const { behavior, event } = fired;
   const reasons = yield* WakeReasons;
   yield* settleGoalHelps(behavior, event.eventId);
   yield* reasons.open(event.eventId, yield* activeGoalSubjects);
   const reason = yield* reasonForNoLook(fired, timeZone);
   yield* Option.match(reason, {
-    onNone: () => lookOnce(ownerId, { behavior, event, timeZone }),
+    onNone: () => lookOnce({ behavior, event, timeZone }),
     onSome: (barred) => reasons.endUnfinished(event.eventId, barred),
   });
 });
@@ -358,6 +382,7 @@ export const runQuietLook = Effect.fnUntraced(function* runQuietLook(
   if (Option.isSome(earlier)) {
     yield* looks.finish(event.eventId, "interrupted");
     yield* reasons.endUnfinished(event.eventId, "interrupted");
+    yield* beginJobOfLook(event.eventId);
   } else if (Option.isSome(timeZone)) {
     yield* lookUnlessBarred(fired, timeZone.value);
   } else {
@@ -367,7 +392,6 @@ export const runQuietLook = Effect.fnUntraced(function* runQuietLook(
       "no_time_zone"
     );
   }
-  yield* beginGoalJobsOf(event.eventId);
   yield* deliverOwnMessage(fired, schedule);
   yield* settleLook(event);
 });

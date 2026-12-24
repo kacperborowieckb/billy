@@ -130,7 +130,8 @@ export interface SuggestionSource {
   readonly lookEventId: string;
   readonly eventId: string;
   readonly trustLevel: TrustLevel;
-  readonly earlierMessages: readonly ModelMessage[];
+  readonly sourceIds: readonly string[];
+  readonly messages: readonly ModelMessage[];
 }
 
 const triedSuggestionOf = Effect.fnUntraced(function* triedSuggestionOf(
@@ -141,7 +142,8 @@ const triedSuggestionOf = Effect.fnUntraced(function* triedSuggestionOf(
     lookEventId,
     eventId,
     trustLevel,
-    earlierMessages,
+    sourceIds,
+    messages,
   }: SuggestionSource
 ) {
   const { triggers, goalPlans, goalHelps, redactor } = services;
@@ -150,7 +152,7 @@ const triedSuggestionOf = Effect.fnUntraced(function* triedSuggestionOf(
   if (
     Option.isNone(suggested) ||
     Option.isNone(plan) ||
-    !pagesReadIn(earlierMessages).has(suggested.value.url) ||
+    !pagesReadIn(messages).has(suggested.value.url) ||
     hasLinkInWords(suggested.value) ||
     holdsOperatorSecret(redactor, suggested.value) ||
     !(yield* maySuggestWatch(services, goalPlanId)) ||
@@ -169,7 +171,7 @@ const triedSuggestionOf = Effect.fnUntraced(function* triedSuggestionOf(
     text: suggestionTextOf(plan.value, suggested.value),
     triggerId,
     trustLevel,
-    sourceIds: [goalPlanId],
+    sourceIds,
     urgent,
   };
   const earlierHelp = (yield* goalHelps.all).filter(
@@ -207,8 +209,9 @@ export const watchSuggestionOf = (
 ) =>
   triedSuggestionOf(services, source).pipe(
     Effect.catchCause((cause) =>
-      Effect.logWarning("The watch of a goal job was dropped", cause).pipe(
-        Effect.as(Option.none<WatchSuggestion>())
-      )
+      Effect.logWarning(
+        "The watch that a job suggested was dropped",
+        cause
+      ).pipe(Effect.as(Option.none<WatchSuggestion>()))
     )
   );

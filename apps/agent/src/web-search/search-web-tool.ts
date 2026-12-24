@@ -12,6 +12,8 @@ import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { changingNothing } from "../receipt/tool-change.ts";
+import { refusedWhenPrivate } from "./private-query-refusal.ts";
+import type { PrivateQueryRefusalOf } from "./private-query-refusal.ts";
 import type { WebSearchFailed } from "./web-search-failed.ts";
 import { searchWebToolName, webSearchDestination } from "./web-search-names.ts";
 import { webSearchSummaryOf } from "./web-search-summary.ts";
@@ -62,6 +64,7 @@ export interface SearchWebToolServices extends Omit<
   "eventId"
 > {
   readonly webSearch: WebSearch["Service"];
+  readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
   readonly recordToolCost: RecordToolCost;
   readonly journal: Journal["Service"];
   readonly behavior: Pick<
@@ -121,6 +124,7 @@ const failedAfterProviderAnswered = (failure: WebSearchFailed) =>
 export const searchWebTool = (
   {
     webSearch,
+    privateQueryRefusalOf,
     recordToolCost,
     journal,
     behavior,
@@ -143,7 +147,10 @@ export const searchWebTool = (
       inputSchema: SearchWebInput,
       callClass: "Read",
       outsideDestinationsOf: () => [webSearchDestination],
-      resolve: (input) => Effect.succeed(input),
+      resolve: (input) =>
+        refusedWhenPrivate(input.query, privateQueryRefusalOf).pipe(
+          Effect.as(input)
+        ),
       change: changingNothing,
       approvalSummary: ({ query }) =>
         webSearchSummaryOf(webSearch.provider, query),

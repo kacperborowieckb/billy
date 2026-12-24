@@ -27,6 +27,7 @@ import type { StoredScripts } from "../stored-script/stored-scripts.ts";
 import type { StyleLearning } from "../style-writer/style-learning.ts";
 import type { Triggers } from "../trigger/triggers.ts";
 import type { WakeReasons } from "../wake-reason/wake-reasons.ts";
+import type { PrivateQueryRefusalOf } from "../web-search/private-query-refusal.ts";
 import type { WebSearch } from "../web-search/web-search.ts";
 import type { WorkLog } from "../work-log/work-log.ts";
 import type { Inbox } from "./inbox.ts";
@@ -54,6 +55,7 @@ export interface OwnerMessageToolServices
   readonly behavior: BehaviorConfig;
   readonly styleLearning: StyleLearning;
   readonly webSearch: WebSearch["Service"];
+  readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
   readonly pageReader: PageReader["Service"];
   readonly recordToolCost: RecordToolCost;
   readonly withdrawProposal: PendingApprovals["Service"]["withdraw"];

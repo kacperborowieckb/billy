@@ -4,7 +4,6 @@ import { Effect } from "effect";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { partRunOf } from "../job-part/part-ids.ts";
 import { isPartRunning } from "../job-part/part-turn.ts";
-import { failJob, openTurnOfJob } from "./job-by-origin.ts";
 import { tendBackgroundJobs } from "./job-end.ts";
 import {
   deleteEveryBackgroundJob,
@@ -14,6 +13,7 @@ import { keepGoingWaitOf } from "./job-limits.ts";
 import { ownWorkWaitOf } from "./job-own-work-wait.ts";
 import { ownerWaitOf } from "./job-owner-wait.ts";
 import { placeWaitOf } from "./job-place-wait.ts";
+import { failJob, openTurnOfJob } from "./job-runner-turn.ts";
 import { isReplacedRunner } from "./job-runner.ts";
 import type { JobRunner } from "./job-runner.ts";
 import { stopEveryBackgroundJob } from "./job-stop.ts";

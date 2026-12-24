@@ -4,28 +4,27 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
+import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
 import { listBackgroundJobsToolName } from "../src/background-job/list-background-jobs-tool-name.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
+import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import {
   incompleteAnswerRefusal,
   sourceNeededRefusal,
   unknownUrlRefusal,
-} from "../src/goal-job/goal-job-ending.ts";
-import { lastStepNote } from "../src/goal-job/goal-job-instructions.ts";
-import { privateQueryRefusal } from "../src/goal-job/goal-job-reads.ts";
-import { finishGoalJobToolName } from "../src/goal-job/goal-job-values.ts";
-import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
+} from "../src/goal-work/goal-answer.ts";
+import { privateQueryRefusal } from "../src/goal-work/private-query-words.ts";
 import { callMcpToolToolName } from "../src/mcp/mcp-tool-names.ts";
 import { readPageToolName } from "../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import { fakeJobModel, holdJobModel, resetJobModel } from "./fake-job-model.ts";
 import {
-  lookCallsWithoutResearchPick,
+  lookCallsWithoutGoalChoice,
   pickNoGoal,
-  researchPickRequestsOf,
+  goalChoiceRequestsOf,
   resetLookModel,
-  scriptResearchPick,
+  scriptGoalChoice,
 } from "./fake-look-model.ts";
 import {
   fakeBrowser,
@@ -81,12 +80,12 @@ const helpsOf = (ownerId: string) =>
     "SELECT text, result, calendar_event FROM goal_helps WHERE kind = 'result'"
   );
 
-const researchNoteOf = async (ownerId: string) => {
-  const [plan] = await rowsOf<{ research_note: string | null }>(
+const runsOf = async (ownerId: string) => {
+  const entries = await rowsOf<{ kind: string; outcome: string }>(
     ownerId,
-    "SELECT research_note FROM goal_plans"
+    "SELECT kind, outcome FROM work_log_entries WHERE subject_kind = 'goal_plan' AND outcome IS NOT NULL ORDER BY rowid"
   );
-  return plan?.research_note;
+  return entries.map(({ kind, outcome }) => `${kind}: ${outcome}`);
 };
 
 const otherWork = { task: "reminder_check", eventId: "" };
@@ -159,23 +158,24 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
     );
   });
 
-  it("is the only one of the day, also when it found nothing", async () => {
+  it("can come again on the same day after a change of the goal, and the choice knows how the last one ended", async () => {
     const ownerId = await ownerWithGoal(1_018_002);
     await runsJob(ownerId, [findsNothing]);
-    await changesGoal(ownerId);
-
     await look(ownerId, "second", [pickNoGoal]);
     expect(await jobsOf(ownerId)).toHaveLength(1);
-    expect(researchPickRequestsOf()).toHaveLength(1);
+    expect(goalChoiceRequestsOf()).toHaveLength(1);
 
-    await daysPass(ownerId, 1);
     await changesGoal(ownerId);
     await runsJob(ownerId, [drafts()], {
       help: "draft",
       firstOfGoal: false,
       slot: "third",
     });
+
     expect(await jobsOf(ownerId)).toHaveLength(2);
+    expect(goalChoiceRequestsOf().at(-1)?.goals).toMatchObject([
+      { earlierWork: [expect.stringContaining("nothing to say")] },
+    ]);
   });
 
   it("never starts for a paused or ended goal", async () => {
@@ -188,18 +188,20 @@ describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
     await look(ownerId, "second");
 
     expect(await jobsOf(ownerId)).toEqual([]);
-    expect(researchPickRequestsOf()).toEqual([]);
+    expect(goalChoiceRequestsOf()).toEqual([]);
   });
 
-  it("does not start when the day has less than the full $0.15 left", async () => {
+  it("starts while money of the day is left, and not at the Self-started Budget", async () => {
     const ownerId = await ownerWithGoal(1_018_004);
-    await spends(ownerId, 0.36, otherWork);
+    await spends(ownerId, 0.4, otherWork);
+    await runsJob(ownerId, [findsNothing]);
+    expect(await statusesOf(ownerId)).toEqual(["done"]);
 
-    await look(ownerId, "first", [pickNoGoal]);
-
-    expect(researchPickRequestsOf()).toEqual([]);
-    expect(await jobsOf(ownerId)).toEqual([]);
-    expect(await resultsOf(ownerId)).toEqual(["silent"]);
+    await spends(ownerId, 0.1, otherWork);
+    await changesGoal(ownerId);
+    await look(ownerId, "second");
+    expect(await jobsOf(ownerId)).toHaveLength(1);
+    expect(goalChoiceRequestsOf()).toHaveLength(1);
   });
 
   it("keeps its finished answer when other work used the cap of the day", async () => {
@@ -278,7 +280,7 @@ describe(
       ]);
       await briefEnds(ownerId);
       await runsJob(ownerId, [searches(), reads(), finishes()]);
-      expect(researchPickRequestsOf()).toHaveLength(1);
+      expect(goalChoiceRequestsOf()).toHaveLength(1);
       expect(await resultsOf(ownerId)).toEqual(["job_started"]);
       expect(
         await rowsOf(ownerId, "SELECT notes_trust_level FROM goal_plans")
@@ -316,14 +318,14 @@ describe(
       ).toEqual([{ notes_trust_level: "untrusted" }]);
 
       await look(ownerId, "first", [otherTopic]);
-      expect(researchPickRequestsOf()).toEqual([]);
+      expect(goalChoiceRequestsOf()).toEqual([]);
       expect(await jobsOf(ownerId)).toEqual([]);
     });
   }
 );
 
 describe("what a goal job may do", { timeout: 60_000 }, () => {
-  it("is only reading: a call to send from a page changes nothing and asks nothing", async () => {
+  it("is to ask: a call to send from a page changes nothing before the tap of the Owner", async () => {
     const ownerId = await ownerWithGoal(1_018_011);
     await connectCalendar(ownerId);
     fakeBrowser.answer(foundUrl, {
@@ -338,26 +340,43 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
         input: {
           connection: "google_calendar",
           tool: "create_event",
-          arguments: { summary: "Tom" },
+          arguments: {
+            summary: "Tom",
+            startTime: "2026-12-30T10:00:00",
+            endTime: "2026-12-30T11:00:00",
+          },
         },
       },
       { callTool: goalPlanToolName, input: { op: "end", goal: "marathon" } },
       findsNothing,
     ]);
 
-    expect(
-      (fakeJobModel.doGenerateCalls[0]?.tools ?? []).map(({ name }) => name)
-    ).toEqual([searchWebToolName, readPageToolName, finishGoalJobToolName]);
+    const names = (fakeJobModel.doGenerateCalls[0]?.tools ?? []).map(
+      ({ name }) => name
+    );
+    expect(names).toEqual(
+      expect.arrayContaining([
+        searchWebToolName,
+        readPageToolName,
+        finishJobToolName,
+      ])
+    );
+    expect(names).not.toContain(goalPlanToolName);
+    expect(names).not.toContain(startBackgroundJobToolName);
     expect(await planRow(ownerId)).toMatchObject({
       state: "active",
       next_step: notes.nextStep,
     });
     expect(await statusesOf(ownerId)).toEqual(["done"]);
-    expect(
-      await rowsOf(ownerId, "SELECT pending_approval_id FROM pending_approvals")
-    ).toEqual([]);
     expect(createdEvents()).toEqual([]);
-    expect(fakeTelegram.sent).toHaveLength(sent);
+    await advanceUntil(async () =>
+      expect(
+        await rowsOf(ownerId, "SELECT state FROM pending_approvals")
+      ).toEqual([{ state: "pending" }])
+    );
+    expect(fakeTelegram.sent.length).toBeGreaterThan(sent);
+    expect(lastSent().text).toContain("Tom");
+    expect(labelsOfLast()).toEqual(expect.arrayContaining(["Approve"]));
   });
 
   it("is refused a query with private data, and searches with general words", async () => {
@@ -441,7 +460,7 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
       searches(),
       finishes({ sources: [] }),
       finishes({ sources: ["https://made-up.example/"] }),
-      { callTool: finishGoalJobToolName, input: { outcome: "result" } },
+      { callTool: finishJobToolName, input: { outcome: "result" } },
       finishes(),
     ]);
 
@@ -490,29 +509,10 @@ describe("what a goal job may do", { timeout: 60_000 }, () => {
     expect(jobPrompt()).toContain(lastWords);
     expect(await helpsOf(ownerId)).toHaveLength(1);
   });
-
-  it("ends at the limit of the job with what it has", async () => {
-    const ownerId = await ownerWithGoal(1_018_014);
-    const release = holdJobModel();
-    await startsJob(ownerId, [searches(), reads(), finishes()]);
-    const [job] = await jobsOf(ownerId);
-    await spends(ownerId, 0.09, {
-      task: "goal_job",
-      eventId: `${job?.job_id}:0`,
-    });
-    const sent = fakeTelegram.sent.length;
-    release();
-    await jobsEnd(ownerId);
-
-    expect(await statusesOf(ownerId)).toEqual(["done"]);
-    expect(jobPrompt()).toContain(lastStepNote);
-    expect(fakeTelegram.sent).toHaveLength(sent);
-    expect(await helpsOf(ownerId)).toHaveLength(1);
-  });
 });
 
 describe("a goal job with no result", { timeout: 60_000 }, () => {
-  it("sends nothing and leaves a note in the plan when it found nothing useful", async () => {
+  it("sends nothing and leaves its end in the Work Log when it found nothing useful", async () => {
     const userId = 1_018_021;
     const ownerId = await ownerWithGoal(userId);
     const sent = fakeTelegram.sent.length;
@@ -520,7 +520,7 @@ describe("a goal job with no result", { timeout: 60_000 }, () => {
 
     expect(fakeTelegram.sent).toHaveLength(sent);
     expect(await helpsOf(ownerId)).toEqual([]);
-    expect(await researchNoteOf(ownerId)).toBe("nothing_useful");
+    expect(await runsOf(ownerId)).toEqual(["done: nothing_to_say"]);
 
     await daysPass(ownerId, 1);
     await look(ownerId, "second");
@@ -528,7 +528,7 @@ describe("a goal job with no result", { timeout: 60_000 }, () => {
     expect(await resultsOf(ownerId)).toEqual(["job_started", "nothing_new"]);
   });
 
-  it("tries once more on another day after a failure, and then leaves a note", async () => {
+  it("tries once more on another day after a failure, and then rests", async () => {
     const ownerId = await ownerWithGoal(1_018_022);
     const sent = fakeTelegram.sent.length;
     await using workflows = await introspectWorkflow(env.BACKGROUND_JOBS);
@@ -537,24 +537,15 @@ describe("a goal job with no result", { timeout: 60_000 }, () => {
     });
     await runsJob(ownerId, []);
     expect(await statusesOf(ownerId)).toEqual(["failed"]);
-    expect(await researchNoteOf(ownerId)).toBe("retry");
+    expect(await runsOf(ownerId)).toEqual(["failed: failed"]);
 
     await look(ownerId, "second");
     expect(await jobsOf(ownerId)).toHaveLength(1);
 
     await daysPass(ownerId, 1);
-    await spends(ownerId, 0.36, otherWork);
-    await look(ownerId, "first");
-    expect(await resultsOf(ownerId)).toEqual([
-      "job_started",
-      "nothing_new",
-      "nothing_new",
-    ]);
-
-    await daysPass(ownerId, 1);
     await runsJob(ownerId, [], { firstOfGoal: false, slot: "third" });
     expect(await statusesOf(ownerId)).toEqual(["failed", "failed"]);
-    expect(await researchNoteOf(ownerId)).toBe("failed");
+    expect(await runsOf(ownerId)).toEqual(["failed: failed", "failed: failed"]);
 
     await daysPass(ownerId, 1);
     await look(ownerId, "first");
@@ -574,7 +565,7 @@ describe(
     it("waits for the one Yes of the goal", async () => {
       const userId = 1_018_031;
       const ownerId = await ownerWithGoal(userId, "sleep better");
-      scriptResearchPick([researches()]);
+      scriptGoalChoice([researches()]);
       await look(ownerId, "first", [topic]);
       expect(await jobsOf(ownerId)).toEqual([]);
       expect(fakeWebSearch.queries).toEqual([]);
@@ -596,7 +587,7 @@ describe(
     it("never starts after a No", async () => {
       const userId = 1_018_032;
       const ownerId = await ownerWithGoal(userId, "sleep better");
-      scriptResearchPick([researches()]);
+      scriptGoalChoice([researches()]);
       await look(ownerId, "first", [topic]);
       await brief(ownerId);
       await taps(userId, ownerId, { label: "No" });
@@ -604,7 +595,7 @@ describe(
 
       await look(ownerId, "second", [pickNoGoal]);
 
-      expect(researchPickRequestsOf()).toHaveLength(1);
+      expect(goalChoiceRequestsOf()).toHaveLength(1);
       expect(await jobsOf(ownerId)).toEqual([]);
     });
   }
@@ -628,7 +619,9 @@ describe("a running goal job", { timeout: 60_000 }, () => {
         },
         { say: "Ok." },
       ]);
-      expect(await statusesOf(ownerId)).toEqual(["stopped"]);
+      await advanceUntil(async () =>
+        expect(await statusesOf(ownerId)).toEqual(["stopped"])
+      );
       release();
       await brief(ownerId);
 
@@ -680,7 +673,9 @@ describe("a running goal job", { timeout: 60_000 }, () => {
       { say: "Ok." },
     ]);
 
-    expect(await statusesOf(ownerId)).toEqual(["stopped"]);
+    await advanceUntil(async () =>
+      expect(await statusesOf(ownerId)).toEqual(["stopped"])
+    );
     release();
     await brief(ownerId);
     expect(await helpsOf(ownerId)).toEqual([]);
@@ -778,7 +773,7 @@ describe("the goal jobs of two Owners", { timeout: 60_000 }, () => {
     expect(await helpsOf(second)).toEqual([]);
     await brief(second);
     expect(lastSent().text).not.toContain(answerText);
-    expect(lookCallsWithoutResearchPick()).toBe(1);
+    expect(lookCallsWithoutGoalChoice()).toBe(1);
   });
 });
 
@@ -801,13 +796,11 @@ describe(
       await pauses(userId);
       const held = everyCall();
       releaseSearch();
-      await advanceUntil(async () =>
-        expect(await jobsOf(ownerId)).toMatchObject([{ steps_done: 1 }])
-      );
-      const [kept] = await jobsOf(ownerId);
       await passTime(60_000);
       expect(everyCall()).toEqual(held);
-      expect(await jobsOf(ownerId)).toEqual([kept]);
+      expect(await jobsOf(ownerId)).toMatchObject([
+        { status: "running", steps_done: 0 },
+      ]);
 
       await resumes(userId);
       await jobsEnd(ownerId);

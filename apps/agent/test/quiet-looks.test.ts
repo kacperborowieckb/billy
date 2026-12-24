@@ -17,7 +17,7 @@ import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import {
   lastLookPrompt,
-  lookCallsWithoutResearchPick,
+  lookCallsWithoutGoalChoice,
   pickNoGoal,
   resetLookModel,
   toolsOfLastLookCall,
@@ -92,7 +92,7 @@ const calendarHolds = (
       : answerCalendarTool(name, args, params)
   );
 
-const calls = lookCallsWithoutResearchPick;
+const calls = lookCallsWithoutGoalChoice;
 
 useFakeClock();
 
@@ -644,7 +644,7 @@ describe("a web search for a goal", { timeout: 60_000 }, () => {
     await daysPass(ownerId, 1);
     await changesGoal(ownerId);
     await execute(ownerId, [
-      `INSERT INTO model_usage (owner_id, recorded_at, task, model_id, cost_usd) VALUES ('${ownerId}', '${DateTime.formatIso(DateTime.nowUnsafe())}', 'quiet_look', 'seeded', 0.4992)`,
+      `INSERT INTO model_usage (owner_id, recorded_at, task, model_id, cost_usd) VALUES ('${ownerId}', '${DateTime.formatIso(DateTime.nowUnsafe())}', 'quiet_look', 'seeded', 0.4987)`,
     ]);
     await look(ownerId, "third", [
       picks(),

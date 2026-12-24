@@ -1,8 +1,8 @@
 # 0121: Billy starts one small research job a day for a goal, and its answer comes in the Brief
 
-Status: accepted
+Status: superseded by [0136](0136-a-goal-uses-the-normal-job.md), except section 2 on the consent of the start, section 3 on the private words of a query, and section 5 on the Goal Help
 
-Partly superseded: [0122](0122-suggested-watch.md): section 5: the end of the job can also suggest one watch, which starts only after a tap. [0123](0123-lessons-from-self-started-help.md): section 2: a job that writes a draft has only `finish_goal_job`, and a kind that the Owner does not use stops for a goal. Section 5: after one useful result, an urgent one can be a message of its own, and a research answer always names a source. [0133](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md): a goal uses the normal job. The own engine goes away in a later ticket of #1108, and its rules hold until then.
+Partly superseded: [0122](0122-suggested-watch.md): section 5: the end of the job can also suggest one watch, which starts only after a tap. [0123](0123-lessons-from-self-started-help.md): section 2: a job that writes a draft has only `finish_goal_job`, and a kind that the Owner does not use stops for a goal. Section 5: after one useful result, an urgent one can be a message of its own, and a research answer always names a source. [0133](0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md): a goal uses the normal job. [0136](0136-a-goal-uses-the-normal-job.md) removes the own engine.
 
 Date: 2026-12-16
 

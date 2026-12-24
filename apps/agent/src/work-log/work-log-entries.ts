@@ -289,6 +289,38 @@ export const workLogEntriesOf = (database: Database) => {
       .limit(limit)
       .pipe(Effect.map((rows) => rows.map(workLogEntryOf)));
 
+  const newestEndsOf = (subjectId: string, limit: number) =>
+    database
+      .select()
+      .from(workLogEntries)
+      .where(
+        and(
+          eq(workLogEntries.subjectId, subjectId),
+          isNotNull(workLogEntries.outcome)
+        )
+      )
+      .orderBy(desc(workLogEntries.sequence))
+      .limit(limit)
+      .pipe(Effect.map((rows) => rows.map(workLogEntryOf)));
+
+  const newestOfKinds = (
+    subjectId: string,
+    kinds: readonly WorkLogEntryKind[],
+    limit: number
+  ) =>
+    database
+      .select()
+      .from(workLogEntries)
+      .where(
+        and(
+          eq(workLogEntries.subjectId, subjectId),
+          inArray(workLogEntries.kind, [...kinds])
+        )
+      )
+      .orderBy(desc(workLogEntries.sequence))
+      .limit(limit)
+      .pipe(Effect.map((rows) => rows.map(workLogEntryOf)));
+
   const byIds = (entryIds: readonly string[]) =>
     database
       .select()
@@ -358,6 +390,8 @@ export const workLogEntriesOf = (database: Database) => {
     openRun,
     endRun,
     newestFirst,
+    newestEndsOf,
+    newestOfKinds,
     byIds,
     correct,
     remove,

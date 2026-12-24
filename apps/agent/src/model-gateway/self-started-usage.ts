@@ -5,6 +5,7 @@ import { DateTime, Effect } from "effect";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { modelUsage } from "../personal-agent/storage-schema.ts";
 import { selfStartedTasks } from "../personal-agent/storage-values.ts";
+import { isUsageOfJobFrom } from "./usage-of-jobs.ts";
 
 export interface UnknownCostPrices {
   readonly unknownCostUsdPerMillionInputTokens: number;
@@ -33,6 +34,7 @@ export const isSelfStartedUsage = (
 ) =>
   or(
     inArray(modelUsage.task, selfStartedTasks),
+    isUsageOfJobFrom(database, "goal_plan"),
     exists(
       database
         .select({ found: sql`1` })

@@ -252,7 +252,7 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
     await runsJob(ownerId, [
       reads(),
       {
-        callTool: "finish_goal_job",
+        callTool: "finish_job",
         input: { outcome: "nothing_useful", watch: watchInput },
       },
     ]);
@@ -291,7 +291,7 @@ describe("a watch that Billy suggests for a goal", { timeout: 60_000 }, () => {
       `SELECT task, count(*) AS rows FROM model_usage WHERE instr(event_id, '${job?.job_id}:') = 1 GROUP BY task ORDER BY task`
     );
     expect(usage).toEqual([
-      { task: "goal_job", rows: 3 },
+      { task: "background_job", rows: 3 },
       { task: "page_read", rows: 2 },
       { task: "script_run", rows: 1 },
       { task: "web_search", rows: 1 },

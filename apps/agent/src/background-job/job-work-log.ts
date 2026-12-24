@@ -7,6 +7,7 @@ import { workLogEntriesOf } from "../work-log/work-log-entries.ts";
 import type { WorkLogRun } from "../work-log/work-log-entries.ts";
 import type { RunEnding } from "../work-log/work-log-values.ts";
 import type { BackgroundJob } from "./background-job-row.ts";
+import { isOriginOfOwnJob } from "./background-job-values.ts";
 import {
   jobTurnEventIdOf,
   jobTurnEventIdPrefixOf,
@@ -20,7 +21,7 @@ export const workLogRunOfJob = ({
 }: Pick<BackgroundJob, "jobId" | "origin" | "startEventId" | "subjectId">):
   | WorkLogRun
   | undefined =>
-  (origin === "schedule" || origin === "trigger") && subjectId !== null
+  isOriginOfOwnJob(origin) && subjectId !== null
     ? {
         subject: { kind: origin, id: subjectId },
         runId: startEventId,
@@ -35,7 +36,7 @@ export const runEndOfJob = (
 ) =>
   Effect.fnUntraced(function* endRunOfJob(
     job: BackgroundJob,
-    ending: Extract<RunEnding, "failed" | "job_finished" | "stopped">,
+    ending: Exclude<RunEnding, "message_sent">,
     text?: string
   ) {
     const run = workLogRunOfJob(job);

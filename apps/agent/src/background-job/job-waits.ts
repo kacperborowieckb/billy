@@ -10,10 +10,12 @@ import type { BackgroundJob } from "./background-job-row.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
 import { isOriginOfOwnJob } from "./background-job-values.ts";
 import { runnerIdOf } from "./job-runner-id.ts";
-import { hasLiveSubject } from "./job-subject-state.ts";
+import { hasLiveSubject, jobsWithoutLiveGoalIn } from "./job-subject-state.ts";
 import {
   hasDueRunner,
-  isWaitingJob,
+  isInOpenWait,
+  isRunningOutsideWait,
+  isWaitingForBudget,
   namesWatchInWait,
 } from "./job-wait-conditions.ts";
 import type { JobWait, WaitEnd } from "./job-wait.ts";
@@ -61,6 +63,19 @@ export const firesOfWait = Effect.fnUntraced(function* firesOfWait(
   return rows.map(storedFireOf);
 });
 
+const newRunnerOf = (
+  {
+    jobId,
+    runnerNumber,
+  }: Pick<typeof backgroundJobs.$inferSelect, "jobId" | "runnerNumber">,
+  dueAt: string
+) => ({
+  waitsForPlace: true,
+  workflowInstanceId: runnerIdOf(jobId, runnerNumber + 1),
+  runnerNumber: runnerNumber + 1,
+  runnerDueAt: dueAt,
+});
+
 export const endOpenWait = Effect.fnUntraced(function* endOpenWait(
   database: Database,
   jobId: string,
@@ -69,30 +84,53 @@ export const endOpenWait = Effect.fnUntraced(function* endOpenWait(
   const [row] = yield* database
     .select()
     .from(backgroundJobs)
-    .where(and(eq(backgroundJobs.jobId, jobId), isWaitingJob));
+    .where(and(eq(backgroundJobs.jobId, jobId), isInOpenWait));
   if (row === undefined || row.wait === null) {
     return false;
   }
   const at = DateTime.formatIso(yield* DateTime.now);
-  const runnerNumber = row.runnerNumber + 1;
   yield* database
     .update(backgroundJobs)
     .set({
+      ...newRunnerOf(row, at),
       wait: { ...row.wait, ended: { by, at } },
-      waitsForPlace: true,
-      workflowInstanceId: runnerIdOf(jobId, runnerNumber),
-      runnerNumber,
-      runnerDueAt: at,
     })
     .where(eq(backgroundJobs.jobId, jobId));
   return true;
+});
+
+const beginBudgetWait = (database: Database, jobId: string, until: string) =>
+  database
+    .update(backgroundJobs)
+    .set({ budgetWaitUntil: until })
+    .where(and(eq(backgroundJobs.jobId, jobId), isRunningOutsideWait))
+    .pipe(Effect.asVoid);
+
+const endBudgetWait = Effect.fnUntraced(function* endBudgetWait(
+  database: Database,
+  jobId: string
+) {
+  const [row] = yield* database
+    .select()
+    .from(backgroundJobs)
+    .where(and(eq(backgroundJobs.jobId, jobId), isWaitingForBudget));
+  if (row === undefined) {
+    return;
+  }
+  yield* database
+    .update(backgroundJobs)
+    .set({
+      ...newRunnerOf(row, DateTime.formatIso(yield* DateTime.now)),
+      budgetWaitUntil: null,
+    })
+    .where(eq(backgroundJobs.jobId, jobId));
 });
 
 const waitingJobsIn = (database: Database) =>
   database
     .select()
     .from(backgroundJobs)
-    .where(isWaitingJob)
+    .where(isInOpenWait)
     .orderBy(asc(backgroundJobs.startedAt), asc(backgroundJobs.jobId))
     .pipe(
       Effect.map((rows) =>
@@ -106,26 +144,63 @@ export type WaitingJob = Effect.Success<
   ReturnType<typeof waitingJobsIn>
 >[number];
 
+const waitingForBudgetIn = (database: Database) =>
+  database
+    .select()
+    .from(backgroundJobs)
+    .where(isWaitingForBudget)
+    .orderBy(asc(backgroundJobs.startedAt), asc(backgroundJobs.jobId))
+    .pipe(
+      Effect.map((rows) =>
+        rows.flatMap((row) =>
+          row.budgetWaitUntil === null
+            ? []
+            : [{ ...jobOfRow(row), budgetWaitUntil: row.budgetWaitUntil }]
+        )
+      )
+    );
+
+export type JobWaitingForBudget = Effect.Success<
+  ReturnType<typeof waitingForBudgetIn>
+>[number];
+
 interface WakeConditions {
   readonly now: DateTime.Utc;
   readonly isOwnWorkPaused: boolean;
 }
 
-const wakeOfWaitAt = Effect.fnUntraced(function* wakeOfWaitAt(
+interface RestingJob<Failure, Needs> {
+  readonly job: BackgroundJob;
+  readonly ownWakeAt: Effect.Effect<
+    Option.Option<DateTime.Utc>,
+    Failure,
+    Needs
+  >;
+}
+
+const wakeOfRestAt = Effect.fnUntraced(function* wakeOfRestAt<Failure, Needs>(
   database: Database,
-  job: WaitingJob,
-  { now, isOwnWorkPaused }: WakeConditions
+  { now, isOwnWorkPaused }: WakeConditions,
+  { job, ownWakeAt }: RestingJob<Failure, Needs>
 ) {
   if (!(yield* hasLiveSubject(database, job))) {
     return Option.some(now);
   }
-  if (isOwnWorkPaused && isOriginOfOwnJob(job.origin)) {
-    return Option.none<DateTime.Utc>();
-  }
-  return (yield* firesOfWait(database, job.wait)).length > 0
-    ? Option.some(now)
-    : DateTime.make(job.wait.until);
+  return isOwnWorkPaused && isOriginOfOwnJob(job.origin)
+    ? Option.none<DateTime.Utc>()
+    : yield* ownWakeAt;
 });
+
+const wakeOfWaitAt = (
+  database: Database,
+  { wait }: WaitingJob,
+  { now }: WakeConditions
+) =>
+  firesOfWait(database, wait).pipe(
+    Effect.map((fires) =>
+      fires.length > 0 ? Option.some(now) : DateTime.make(wait.until)
+    )
+  );
 
 export const jobWaitAlarmsAt = Effect.fnUntraced(function* jobWaitAlarmsAt(
   database: Database
@@ -135,14 +210,28 @@ export const jobWaitAlarmsAt = Effect.fnUntraced(function* jobWaitAlarmsAt(
     isOwnWorkPaused: yield* isOwnWorkPausedIn(database),
   };
   const wakes = yield* Effect.forEach(yield* waitingJobsIn(database), (job) =>
-    wakeOfWaitAt(database, job, conditions)
+    wakeOfRestAt(database, conditions, {
+      job,
+      ownWakeAt: wakeOfWaitAt(database, job, conditions),
+    })
   );
+  const budgetWakes = yield* Effect.forEach(
+    yield* waitingForBudgetIn(database),
+    (job) =>
+      wakeOfRestAt(database, conditions, {
+        job,
+        ownWakeAt: Effect.succeed(DateTime.make(job.budgetWaitUntil)),
+      })
+  );
+  const hasGoalJobToStop = (yield* jobsWithoutLiveGoalIn(database)).length > 0;
   const runners = yield* database
     .select({ runnerDueAt: backgroundJobs.runnerDueAt })
     .from(backgroundJobs)
     .where(hasDueRunner);
   return [
     ...wakes,
+    ...budgetWakes,
+    ...(hasGoalJobToStop ? [Option.some(conditions.now)] : []),
     ...runners.map(({ runnerDueAt }) =>
       Option.fromNullishOr(runnerDueAt).pipe(Option.flatMap(DateTime.make))
     ),
@@ -187,6 +276,11 @@ const takesFireIn = (
 
 export const jobWaitsOf = (database: Database) => ({
   waiting: waitingJobsIn(database),
+  waitingForBudget: waitingForBudgetIn(database),
+  waitForBudget: (jobId: string, until: string) =>
+    beginBudgetWait(database, jobId, until),
+  endBudgetWait: (jobId: string) =>
+    database.transaction(() => endBudgetWait(database, jobId)),
   takesFire: (fire: FireOfOwnWatch) => takesFireIn(database, fire),
   firesOf: (wait: JobWait) => firesOfWait(database, wait),
   end: (jobId: string, by: WaitEnd) =>

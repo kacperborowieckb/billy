@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { noDecidingValues } from "../approval/deciding-values.ts";
 import type { BackgroundJobs } from "../background-job/background-jobs.ts";
@@ -10,6 +10,7 @@ import { withPlainSpaces } from "../part-brief/quotes-of-text.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import type { RecordedToolServices } from "../personal-agent/recorded-tool.ts";
 import { changingNothing } from "../receipt/tool-change.ts";
+import type { PrivateQueryRefusalOf } from "../web-search/private-query-refusal.ts";
 import { maxWebSearchQueryCharacters } from "../web-search/web-search.ts";
 import type { PartStartOutcome } from "./job-parts.ts";
 import { startPartToolName } from "./part-values.ts";
@@ -64,6 +65,7 @@ interface StartPartOutput extends Record<string, string> {
 export interface StartPartToolServices extends RecordedToolServices {
   readonly backgroundJobs: Pick<BackgroundJobs["Service"], "parts">;
   readonly behavior: Pick<BehaviorConfig, "maxRunningBackgroundJobs">;
+  readonly privateQueryRefusalOf?: PrivateQueryRefusalOf;
 }
 
 export interface PartStartScope {
@@ -86,7 +88,12 @@ const refusedWith = (message: string) =>
   Effect.fail(new ToolFailed({ message }));
 
 export const startPartTool = (
-  { backgroundJobs, behavior, ...services }: StartPartToolServices,
+  {
+    backgroundJobs,
+    behavior,
+    privateQueryRefusalOf = Option.none,
+    ...services
+  }: StartPartToolServices,
   { jobId, stepNumber, briefFacts }: PartStartScope
 ) => {
   const { parts } = backgroundJobs;
@@ -96,7 +103,13 @@ export const startPartTool = (
     briefFacts === undefined
       ? Effect.succeed("ask_for_tap" as const)
       : briefFacts.pipe(
-          Effect.map((facts) => checkPartBrief(brief, facts).decision)
+          Effect.map((facts) => {
+            const { decision } = checkPartBrief(brief, facts);
+            return decision === "start" &&
+              Option.isSome(privateQueryRefusalOf(brief))
+              ? "ask_for_tap"
+              : decision;
+          })
         );
 
   const checkedInputOf = Effect.fnUntraced(function* checkedInputOf(

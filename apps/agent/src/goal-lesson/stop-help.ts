@@ -2,7 +2,6 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { stopGoalJobsOfKinds } from "../goal-job/goal-job-rows.ts";
 import { dropHelp } from "../goal-watch/goal-watch-rows.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { goalHelps } from "../quiet-look/quiet-look-schema.ts";
@@ -45,7 +44,6 @@ export const stopHelpOfKinds = Effect.fnUntraced(function* stopHelpOfKinds(
   if (kinds.length === 0) {
     return;
   }
-  yield* stopGoalJobsOfKinds(database, goalPlanId, kinds);
   yield* dropUntoldHelp(
     database,
     goalPlanId,

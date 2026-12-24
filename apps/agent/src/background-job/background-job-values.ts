@@ -10,6 +10,7 @@ export type JobOrigin = (typeof jobOrigins)[number];
 export const originsOfOwnJobs = [
   "schedule",
   "trigger",
+  "goal_plan",
 ] as const satisfies readonly JobOrigin[];
 
 export type OriginOfOwnJob = (typeof originsOfOwnJobs)[number];

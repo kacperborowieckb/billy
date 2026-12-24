@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { untrustedContentOpening } from "../src/notes/note.ts";
 import type { OutcomeLabel } from "../src/personal-agent/storage-values.ts";
-import { useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, useFakeClock } from "./fake-clock.ts";
 import { holdJobModel, resetJobModel } from "./fake-job-model.ts";
 import {
   pickNoGoal,
-  researchPickRequestsOf,
+  goalChoiceRequestsOf,
   resetLookModel,
-  scriptResearchPick,
+  scriptGoalChoice,
 } from "./fake-look-model.ts";
 import {
   fakeBrowser,
@@ -153,11 +153,11 @@ const listedLessons = async (userId: number) => {
 };
 
 const kindsOffered = async (ownerId: string) => {
-  const before = researchPickRequestsOf().length;
+  const before = goalChoiceRequestsOf().length;
   await changesGoal(ownerId);
-  scriptResearchPick([]);
+  scriptGoalChoice([]);
   await look(ownerId, "second", [pickNoGoal]);
-  return researchPickRequestsOf()
+  return goalChoiceRequestsOf()
     .slice(before)
     .map(({ goals }) => goals.map(({ mayGet }) => mayGet));
 };
@@ -315,7 +315,7 @@ describe(
       const queries = fakeWebSearch.queries.length;
       const jobs = await jobsOf(ownerId);
       await changesGoal(ownerId);
-      scriptResearchPick([researches()]);
+      scriptGoalChoice([researches()]);
       await look(ownerId, "first", [pickNoGoal]);
       expect(await jobsOf(ownerId)).toHaveLength(jobs.length);
       expect(fakeWebSearch.queries).toHaveLength(queries);
@@ -349,10 +349,16 @@ describe(
       const userId = 1_020_025;
       const ownerId = await ownerWithGoal(userId);
       await says(userId, "I want to learn to cook", startGoal("learn to cook"));
+      const cookingIs = (state: "active" | "paused") =>
+        execute(ownerId, [
+          `UPDATE goal_plans SET state = '${state}' WHERE goal = 'learn to cook'`,
+        ]);
+      await cookingIs("paused");
       await stopsResearch(userId, ownerId);
+      await cookingIs("active");
 
       expect(await kindsOffered(ownerId)).toEqual([
-        [["draft"], ["research", "draft"]],
+        [["research", "draft"], ["draft"]],
       ]);
     });
 
@@ -390,7 +396,9 @@ describe(
       await changesHelp({ userId, ownerId }, "stop researching this", {
         stopHelp: ["research"],
       });
-      expect(await statusesOf(ownerId)).toEqual(["stopped"]);
+      await advanceUntil(async () =>
+        expect(await statusesOf(ownerId)).toEqual(["stopped"])
+      );
       release();
       await jobsEnd(ownerId);
       expect(await waitingHelps(ownerId)).toEqual([]);
@@ -420,7 +428,7 @@ describe(
     it("drop the question about a web search that waits for the Brief", async () => {
       const userId = 1_020_034;
       const ownerId = await ownerWithGoal(userId, "sleep better");
-      scriptResearchPick([researches()]);
+      scriptGoalChoice([researches()]);
       await look(ownerId, "first", [{ answer: { topic: "health" } }]);
       expect(await waitingHelps(ownerId)).toHaveLength(1);
 

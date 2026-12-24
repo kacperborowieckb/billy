@@ -20,6 +20,14 @@ export interface FinishedWait extends JobWait {
 export const isOpenWait = (wait: JobWait | null): wait is JobWait =>
   wait !== null && wait.ended === undefined;
 
+export const isResting = ({
+  wait,
+  budgetWaitUntil,
+}: {
+  readonly wait: JobWait | null;
+  readonly budgetWaitUntil: string | null;
+}) => isOpenWait(wait) || budgetWaitUntil !== null;
+
 const isFinishedWait = (wait: JobWait | null): wait is FinishedWait =>
   wait?.ended !== undefined;
 

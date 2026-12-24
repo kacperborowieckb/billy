@@ -321,21 +321,23 @@ describe("the runs that can read mail", { timeout: 60_000 }, () => {
   });
 });
 
-describe("the runs that cannot read mail", { timeout: 60_000 }, () => {
-  it("are a Goal Job, which has only the web tools", async () => {
+describe("a job that Billy starts for a goal", { timeout: 60_000 }, () => {
+  it("reads mail for the goal", async () => {
     useServices();
     const ownerId = await ownerWithGoal(1_064_021);
     await connect(ownerId, [gmailCatalogId]);
 
     await runsJob(ownerId, [searchMail, findsNothing]);
 
-    expect(
-      toolNamesOf(fakeJobModel.doGenerateCalls.at(-1)?.tools).toSorted()
-    ).toEqual(["finish_goal_job", readPageToolName, searchWebToolName]);
-    expect(callsThatRan()).toEqual([]);
+    expect(toolNamesOf(fakeJobModel.doGenerateCalls.at(-1)?.tools)).toEqual(
+      expect.arrayContaining(mcpTools)
+    );
+    expect(callsThatRan()).toEqual(["search_threads"]);
   });
+});
 
-  it("are the check before a Reminder, which has no tools", async () => {
+describe("the run that cannot read mail", { timeout: 60_000 }, () => {
+  it("is the check before a Reminder, which has no tools", async () => {
     useServices();
     const userId = 1_064_022;
     const ownerId = await ownerWithBrief(userId);

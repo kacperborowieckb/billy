@@ -235,7 +235,7 @@ The general rules of an undo are in [receipts-and-undo.md](receipts-and-undo.md#
 - The output of such a call has `ownAccountRead: true`, and only the gate sets it. The call makes no Source Connection. So each write to that Connection asks or becomes a Proposal, except a [private addition](#private-additions) that the Owner asked for.
 - The run becomes `untrusted`, as after each MCP result.
 - The read for an Owner Summary and the first read of a watch or a Stored Script follow the same rule.
-- **Runs that read an own account.** The reply Turn, the Brief and each other Proactive Turn, a Scheduled Task, a Trigger Turn, a Quiet Look, and a Background Job have the read tools of the Connections. A Goal Job and the check before a Reminder have none.
+- **Runs that read an own account.** The reply Turn, the Brief and each other Proactive Turn, a Scheduled Task, a Trigger Turn, a Quiet Look, and a Background Job, also one of a goal, have the read tools of the Connections. The check before a Reminder has none.
 
 ### The web after private text
 
