@@ -563,6 +563,36 @@ describe("the Owner", { timeout: 60_000 }, () => {
     expect(await activePlannedSchedules(ownerId)).toBe(1);
   });
 
+  it("changes one, and a Forget of a record of the earlier one still removes it", async () => {
+    const userId = 1_118_045;
+    const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);
+    await keepNote(ownerId, "Falcon lease", "turn-note");
+    const noteId = await noteIdOf(ownerId, "Falcon lease");
+    await execute(ownerId, [
+      `UPDATE planned_jobs SET record_ids = '["${noteId}"]', knows_private_text = 1`,
+    ]);
+
+    await says(userId, "Check the race and the lease", [
+      asksForPlannedJob("change", {
+        goalPlanId,
+        task: "Check the race and the lease",
+      }),
+      { say: "Changed." },
+    ]);
+    const [, changed] = await rowsOf<{ knows_private_text: number }>(
+      ownerId,
+      "SELECT knows_private_text FROM planned_jobs ORDER BY rowid"
+    );
+    expect(changed?.knows_private_text).toBe(1);
+    await approveForget(
+      userId,
+      await askToForget(userId, ownerId, { noteIds: [noteId] })
+    );
+
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await plannedSchedules(ownerId)).toEqual([]);
+  });
+
   it("stops one, and the undo puts it back", async () => {
     const userId = 1_118_042;
     const { ownerId, goalPlanId } = await ownerAndPlanWithOpenJob(userId);

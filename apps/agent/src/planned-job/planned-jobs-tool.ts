@@ -13,7 +13,7 @@ import {
   trustLevelOfSavedValues,
 } from "../approval/saved-value-trust.ts";
 import type { RunOfOwnerValues } from "../approval/tool-gate.ts";
-import { jobTrustOf } from "../background-job/job-trust.ts";
+import { jobTrustOf, raisedTrust } from "../background-job/job-trust.ts";
 import type { JobTrust } from "../background-job/job-trust.ts";
 import { helpKindWords } from "../goal-lesson/help-kind-words.ts";
 import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
@@ -151,23 +151,34 @@ const trustedWorkOf = Effect.fnUntraced(function* trustedWorkOf(
       work.task,
     ].join("\n")
   );
-  if (op === "change" && earlier?.task === work.task) {
+  const trust = trustOfTask(work.task, call, ownerWords);
+  const recordIds = yield* workLog.recordIdsReadIn(
+    call.ownerApproval?.questionTurn.turnEventId ?? eventId
+  );
+  if (op === "plan" || earlier === undefined) {
     return {
       ...work,
       privateWords,
-      reason: keepsReason(call) ? work.reason : earlier.reason,
-      trust: earlier.trust,
-      recordIds: earlier.recordIds,
+      reason: keepsReason(call) ? work.reason : reasonOfOwnerTask,
+      trust,
+      recordIds,
     } satisfies PlannedWork;
   }
+  const keepsTask = earlier.task === work.task;
+  const { trustLevel, gotUntrustedFileText } = keepsTask
+    ? earlier.trust
+    : trust;
+  const earlierReason = keepsTask ? earlier.reason : reasonOfOwnerTask;
   return {
     ...work,
     privateWords,
-    reason: keepsReason(call) ? work.reason : reasonOfOwnerTask,
-    trust: trustOfTask(work.task, call, ownerWords),
-    recordIds: yield* workLog.recordIdsReadIn(
-      call.ownerApproval?.questionTurn.turnEventId ?? eventId
-    ),
+    reason: keepsReason(call) ? work.reason : earlierReason,
+    trust: {
+      ...raisedTrust(earlier.trust, trust),
+      trustLevel,
+      gotUntrustedFileText,
+    },
+    recordIds: [...new Set([...earlier.recordIds, ...recordIds])],
   } satisfies PlannedWork;
 });
 
