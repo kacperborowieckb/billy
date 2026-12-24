@@ -62,6 +62,7 @@ const runFakeEval = (
               quiet_look: "primary",
               background_job: "primary",
               trigger: "primary",
+              page_look: "primary",
               file_extract: "primary",
             },
           },

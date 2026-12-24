@@ -52,6 +52,7 @@ export const makesResearchPage = (
   callTool: billyPagesToolName,
   input: {
     op: "make",
+    request: researchRequest,
     name: "Flats",
     locale: "en-GB",
     layout,

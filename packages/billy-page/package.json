@@ -11,6 +11,7 @@
     "./telegram-page": "./src/telegram-page.ts",
     "./bench": "./bench/open-bench.ts",
     "./bench/hostile-page": "./bench/hostile-page.ts",
+    "./bench/local-browser-run": "./bench/local-browser-run.ts",
     "./bench/telegram-login": "./bench/telegram-login.ts"
   },
   "scripts": {

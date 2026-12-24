@@ -11,10 +11,19 @@ const PageIdField = Schema.String.pipe(
 );
 
 const opsText =
-  "make: a new page; needs name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId.";
+  "make: a new page; needs request, name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId.";
 
 const pageFields = {
   pageId: Schema.optionalKey(PageIdField),
+  request: Schema.optionalKey(
+    Schema.Trim.pipe(
+      Schema.check(Schema.isMinLength(1)),
+      Schema.annotate({
+        description:
+          "What the Owner wants to see on the page, complete and close to their own words. The picture of the page is compared with it.",
+      })
+    )
+  ),
   name: Schema.optionalKey(
     Schema.Trim.pipe(
       Schema.check(Schema.isMinLength(1)),

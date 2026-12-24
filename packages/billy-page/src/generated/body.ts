@@ -1044,6 +1044,9 @@ export const bodyScript = [
   "      return;",
   "    }",
   "    document.documentElement.dataset[\"drawnWidth\"] = String(width);",
+  "    document.documentElement.dataset[\"drawnHeight\"] = String(",
+  "      document.documentElement.scrollHeight",
+  "    );",
   "    document.documentElement.dataset[\"problems\"] = JSON.stringify(problems);",
   "    window.parent.postMessage(",
   "      { _tag: \"PageDrawn\", problems },",
@@ -1071,7 +1074,7 @@ export const bodyScript = [
 ].join("\n");
 
 export const bodyScriptHash = [
-  "sha256-FpMpJpfseQa/xcMFeMafDwbtrfikwgZamXmLQztzplw=",
+  "sha256-cKfgnHbWKXhFCfuvRkPaaIopKvkPP3HtwPXbuf5CRBQ=",
 ].join("\n");
 
 export const bodyStyle = [

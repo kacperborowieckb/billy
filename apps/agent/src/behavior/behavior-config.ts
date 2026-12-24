@@ -81,6 +81,8 @@ export interface BehaviorConfig {
   readonly maxScriptRunsPerTurn: number;
   readonly maxIntentsPerRun: number;
   readonly scriptRunCostUsd: number;
+  readonly maxPageRepairsPerRun: number;
+  readonly maxPagePhoneScreens: number;
   readonly traceRetentionDays: TraceRetentionDays;
   readonly quietHours: { readonly start: string; readonly end: string };
   readonly defaultTimeZone?: string | undefined;
@@ -165,6 +167,8 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxScriptRunsPerTurn: 4,
   maxIntentsPerRun: 10,
   scriptRunCostUsd: 0.002,
+  maxPageRepairsPerRun: 2,
+  maxPagePhoneScreens: 8,
   traceRetentionDays: TraceRetentionDaysSchema.make(30),
   quietHours: { start: "22:00", end: "08:00" },
 };

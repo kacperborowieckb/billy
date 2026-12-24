@@ -1051,6 +1051,9 @@ export const telegramScript = [
   "    \"      return;\",",
   "    \"    }\",",
   "    '    document.documentElement.dataset[\"drawnWidth\"] = String(width);',",
+  "    '    document.documentElement.dataset[\"drawnHeight\"] = String(',",
+  "    \"      document.documentElement.scrollHeight\",",
+  "    \"    );\",",
   "    '    document.documentElement.dataset[\"problems\"] = JSON.stringify(problems);',",
   "    \"    window.parent.postMessage(\",",
   "    '      { _tag: \"PageDrawn\", problems },',",
@@ -1077,7 +1080,7 @@ export const telegramScript = [
   "    \"\"",
   "  ].join(\"\\n\");",
   "  var bodyScriptHash = [",
-  "    \"sha256-FpMpJpfseQa/xcMFeMafDwbtrfikwgZamXmLQztzplw=\"",
+  "    \"sha256-cKfgnHbWKXhFCfuvRkPaaIopKvkPP3HtwPXbuf5CRBQ=\"",
   "  ].join(\"\\n\");",
   "  var bodyStyle = [",
   "    \"/* Billy \\u2014 generated from tokens.json by build.mjs. Do not edit. */\",",
@@ -2177,5 +2180,5 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-+Ne8qiT+umV1DBNWHh8iXepZREvRFUdW9ChQLSewmQU=",
+  "sha256-/zXNJkAiFYvnWZ+FK1RjAqgUMWkPlBmAEt7/p9wrr+0=",
 ].join("\n");

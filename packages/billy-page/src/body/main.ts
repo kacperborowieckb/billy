@@ -63,6 +63,9 @@ const drawPage = async (width: number) => {
     return;
   }
   document.documentElement.dataset["drawnWidth"] = String(width);
+  document.documentElement.dataset["drawnHeight"] = String(
+    document.documentElement.scrollHeight
+  );
   document.documentElement.dataset["problems"] = JSON.stringify(problems);
   window.parent.postMessage(
     { _tag: "PageDrawn", problems } satisfies LivePageEvent,

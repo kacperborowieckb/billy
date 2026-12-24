@@ -11,7 +11,9 @@ import { startJob } from "../background-job/start-job.ts";
 import type { JobRequest } from "../background-job/start-job.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { BillyPages } from "../billy-page/billy-pages.ts";
+import { lookAtPageWith } from "../billy-page/look-at-page.ts";
 import { PagePictures } from "../billy-page/page-pictures.ts";
+import { refusedLooksOf } from "../billy-page/refused-looks.ts";
 import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
@@ -29,6 +31,7 @@ import type { McpRevocation } from "../mcp/mcp-hub-contract.ts";
 import { fingerprintedMcpCopiesOf } from "../mcp/mcp-tool-fingerprint.ts";
 import type { FingerprintedMcpToolCopy } from "../mcp/mcp-tool-fingerprint.ts";
 import { removeMcpConnection } from "../mcp/receive-mcp-copy.ts";
+import { ModelGateway } from "../model-gateway/model-gateway.ts";
 import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
@@ -230,6 +233,8 @@ export const agentToolServices = Effect.gen(
       pageReader: yield* PageReader,
       billyPages: yield* BillyPages,
       pagePictures: yield* PagePictures,
+      lookAtPage: lookAtPageWith(yield* ModelGateway),
+      refusedLooks: refusedLooksOf((yield* AgentStorage).database),
       withdrawProposal: (yield* PendingApprovals).withdraw,
       pairingButtons: yield* PairingButtons,
       devicesButtons: yield* DevicesButtons,

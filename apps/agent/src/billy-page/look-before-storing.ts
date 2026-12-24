@@ -1,0 +1,169 @@
+import { Array as Arr, Effect, Option } from "effect";
+
+import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { RunTaint } from "../code-mode/script-taint.ts";
+import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { drawPicture } from "./draw-page.ts";
+import type { DrawPageServices, PageOnPhone } from "./draw-page.ts";
+import type { LookAtPage } from "./look-at-page.ts";
+import { phoneScreen } from "./page-pictures.ts";
+import { refused } from "./page-refused.ts";
+import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
+import type { PageValue } from "./page-value.ts";
+import type { PageSourceServices } from "./read-page-source.ts";
+import type { RefusedLooks } from "./refused-looks.ts";
+
+const screensDrawnAtOnce = 3;
+
+export interface LookServices extends Omit<DrawPageServices, "behavior"> {
+  readonly lookAtPage: LookAtPage;
+  readonly refusedLooks: RefusedLooks;
+  readonly sources: Pick<
+    PageSourceServices,
+    "ownerTimeZone" | "reachedCostLimit"
+  >;
+  readonly behavior: DrawPageServices["behavior"] &
+    Pick<BehaviorConfig, "maxPagePhoneScreens" | "maxPageRepairsPerRun">;
+}
+
+export interface LookingRun extends RunTaint {
+  readonly eventId: string;
+  readonly deadlineAtMillis: number | undefined;
+  readonly research: { readonly jobId: string } | undefined;
+}
+
+const noPage = (reason: string) =>
+  new ToolFailed({
+    message: `The page is not stored, and the Owner gets no card. ${reason} Do not make the page again now. Give the answer in another form, such as text, and say in one short sentence that the page did not work and why.`,
+  });
+
+const repairsEnded = noPage(
+  "The page still had problems after the last repair that is allowed."
+);
+
+const notSeen = noPage(
+  "Its picture could not be checked, and the Owner gets no page that nobody looked at."
+);
+
+const stopAtCostLimit = Effect.fnUntraced(function* stopAtCostLimit({
+  sources,
+}: LookServices) {
+  const reached = yield* sources.reachedCostLimit;
+  if (Option.isSome(reached)) {
+    const { window, resetsAtText } = reached.value;
+    return yield* noPage(
+      `The ${window} cost limit is reached. It ends at ${resetsAtText}.`
+    );
+  }
+});
+
+const hasRepairLeft = (
+  { behavior, refusedLooks }: LookServices,
+  { eventId, research }: LookingRun
+) =>
+  Effect.map(
+    refusedLooks({ eventId, jobId: research?.jobId }),
+    (looks) => looks <= behavior.maxPageRepairsPerRun
+  );
+
+export const refuseWhenLooksEnded = Effect.fnUntraced(
+  function* refuseWhenLooksEnded(services: LookServices, run: LookingRun) {
+    yield* stopAtCostLimit(services);
+    if (!(yield* hasRepairLeft(services, run))) {
+      return yield* repairsEnded;
+    }
+  }
+);
+
+const topsAfterFirstScreen = (pageHeight: number, maxScreens: number) => {
+  const { height } = phoneScreen;
+  const lastTop = pageHeight - height;
+  const count = Math.min(Math.ceil(pageHeight / height), maxScreens) - 1;
+  return count <= 0
+    ? []
+    : Arr.makeBy(count, (index) =>
+        index === count - 1 ? lastTop : (index + 1) * height
+      );
+};
+
+const picturesOf = Effect.fnUntraced(function* picturesOf(
+  services: LookServices,
+  { document, height, picture }: PageOnPhone,
+  eventId: string
+) {
+  const others = yield* Effect.forEach(
+    topsAfterFirstScreen(height, services.behavior.maxPagePhoneScreens),
+    (top) =>
+      drawPicture(services, { document, top }, eventId).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(notSeen),
+            onSome: (drawn) => Effect.succeed(drawn.picture),
+          })
+        )
+      ),
+    { concurrency: screensDrawnAtOnce }
+  );
+  return [picture, ...others];
+});
+
+interface PageToSee {
+  readonly name: string;
+  readonly request: string;
+  readonly values: readonly PageValue[];
+  readonly drawn: Option.Option<PageOnPhone>;
+}
+
+const problemsSeen = Effect.fnUntraced(function* problemsSeen(
+  services: LookServices,
+  { name, request }: PageToSee,
+  { drawn, run }: { readonly drawn: PageOnPhone; readonly run: LookingRun }
+) {
+  const pictures = yield* picturesOf(services, drawn, run.eventId);
+  yield* stopAtCostLimit(services);
+  return yield* services
+    .lookAtPage(
+      {
+        name,
+        request,
+        taint: run,
+        pictures,
+        leavesOutTheMiddle: drawn.height > pictures.length * phoneScreen.height,
+      },
+      run
+    )
+    .pipe(
+      Effect.tapError(({ reason }) =>
+        Effect.logWarning("Billy did not see a page", { reason })
+      ),
+      Effect.mapError(() => notSeen)
+    );
+});
+
+export const lookOrRefuse = Effect.fnUntraced(function* lookOrRefuse(
+  services: LookServices,
+  page: PageToSee,
+  run: LookingRun
+) {
+  if (Option.isNone(page.drawn)) {
+    return yield* notSeen;
+  }
+  const problems = yield* problemsSeen(services, page, {
+    drawn: page.drawn.value,
+    run,
+  });
+  if (problems.length === 0) {
+    return page.drawn.value.picture;
+  }
+  if (!(yield* hasRepairLeft(services, run))) {
+    return yield* repairsEnded;
+  }
+  yield* services.recordReads(recordIdsOfParts(page.values), run.eventId);
+  const seen = textForModel(
+    problems.map((problem) => `- ${problem}`).join("\n"),
+    taintOfParts([run, ...page.values])
+  );
+  return yield* refused(
+    `The picture of the page shows problems:\n${seen}\nRepair the layout and keep what is good.`
+  );
+});
