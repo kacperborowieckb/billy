@@ -15,6 +15,7 @@ import { NativeButton } from "../../src/blocks/native-button";
 import { PressableScale } from "../../src/chat/pressable-scale";
 import { bodyStyle } from "../../src/lab/lab-card";
 import type { PageView } from "../../src/pages/open-page";
+import { PageShareMenu } from "../../src/pages/page-share-menu";
 import { PageWebView } from "../../src/pages/page-web-view";
 import { useBillyPage } from "../../src/pages/use-billy-page";
 import { usePairing } from "../../src/pairing/pairing-provider";
@@ -134,7 +135,14 @@ export default function PageScreen() {
       <Stack.Screen
         options={{
           headerTitle: view.kind === "shown" ? view.page.drawing.name : "Page",
-          headerRight: () => <RefreshButton onPress={refresh} />,
+          headerRight: () => (
+            <View style={{ flexDirection: "row" }}>
+              {state.status === "paired" && view.kind === "shown" ? (
+                <PageShareMenu pairing={state.pairing} page={view.page} />
+              ) : null}
+              <RefreshButton onPress={refresh} />
+            </View>
+          ),
         }}
       />
       <ScrollView

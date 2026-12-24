@@ -5,11 +5,17 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import type { BillyPages, PageContent } from "./billy-pages.ts";
+import { pagePictureMediaType } from "./billy-page-values.ts";
+import type {
+  BillyPages,
+  PageContent,
+  ReadPageVersion,
+} from "./billy-pages.ts";
 import { drawnOnPhone } from "./draw-page.ts";
 import { lookOrRefuse, refuseWhenLooksEnded } from "./look-before-storing.ts";
 import type { LookServices } from "./look-before-storing.ts";
 import { frozenLiveSourceOf } from "./making-service-reads.ts";
+import type { NewPageFile } from "./page-files.ts";
 import { PageRefused, refused } from "./page-refused.ts";
 import { frozenResearchOf, researchValueOf } from "./page-research.ts";
 import type { PageResearch } from "./page-research.ts";
@@ -20,7 +26,6 @@ import type {
   FrozenSource,
 } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
-import type { PageVersion } from "./page-update.ts";
 import type { PageValue } from "./page-value.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
@@ -41,7 +46,6 @@ export interface MakePageServices extends LookServices {
 
 export interface MakingTurn extends RunTaint {
   readonly eventId: string;
-  readonly toolCallId: string;
   readonly deadlineAtMillis: number | undefined;
   readonly research: PageResearch | undefined;
 }
@@ -124,7 +128,7 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
 });
 
 interface KeptPicture extends Pick<
-  Parameters<BillyPages["Service"]["keepPicture"]>[0],
+  NewPageFile,
   "bytes" | "name" | "purpose" | "sourceEventId" | "trustLevel"
 > {
   readonly values: readonly PageValue[];
@@ -132,16 +136,19 @@ interface KeptPicture extends Pick<
 
 export const keptPictureOf = (
   { pages }: Pick<MakePageServices, "pages">,
-  page: PageVersion,
+  page: ReadPageVersion,
   { values, ...picture }: KeptPicture
 ) =>
   pages
-    .keepPicture({
-      ...page,
+    .keepFile(page, {
       ...picture,
+      kind: "photo",
+      mediaType: pagePictureMediaType,
+      text: picture.name,
       recordIds: recordIdsOfParts(values),
     })
     .pipe(
+      Effect.map(Option.map(({ fileId }) => fileId)),
       Effect.catchCause((cause) =>
         Effect.logError("The picture of a page was not kept", cause).pipe(
           Effect.as(Option.none<string>())
@@ -149,11 +156,8 @@ export const keptPictureOf = (
       )
     );
 
-export const pictureSourceIdOf = ({
-  eventId,
-  toolCallId,
-}: Pick<MakingTurn, "eventId" | "toolCallId">) =>
-  `${eventId}:page:${toolCallId}`;
+export const pictureSourceIdOf = ({ eventId }: Pick<MakingTurn, "eventId">) =>
+  `${eventId}:page:${crypto.randomUUID()}`;
 
 export const researchNeedsJobReason = `Only a Background Job makes a page from what it finds. Call ${startBackgroundJobToolName} now: the job does the research and makes the page.`;
 
@@ -245,7 +249,8 @@ const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
     trustLevel: taint.trustLevel,
     values,
   });
-  return page;
+  const { pageId, version } = page;
+  return { pageId, version };
 });
 
 export const makePage = (

@@ -4,14 +4,18 @@ import type {
   LastPageValues,
   PageList,
   UpdatePageAnswer,
+  SharePageAnswer,
+  SharePageRequest,
 } from "@repo/contracts/billy-page";
 import { RpcTarget } from "cloudflare:workers";
 import { Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
+import type { ChannelName } from "../channels/channel-name.ts";
 import { thenRearm } from "../schedule/schedules.ts";
 import { currentPageSource, lastPageValues } from "./open-page.ts";
 import { pageList } from "./page-list.ts";
+import { sharePage } from "./share-page.ts";
 import { updatePage } from "./update-page.ts";
 
 const updateThenRearm = (pageId: string, behavior: BehaviorConfig) =>
@@ -24,6 +28,7 @@ type OpenEffect =
   | ReturnType<typeof currentPageSource>
   | ReturnType<typeof lastPageValues>
   | ReturnType<typeof pageList>
+  | ReturnType<typeof sharePage>
   | ReturnType<typeof updateThenRearm>;
 
 interface PagesHost {
@@ -68,6 +73,16 @@ export class BillyPagesPort extends RpcTarget {
     return this.host.mayOpen()
       ? Option.getOrUndefined(
           await this.host.run(updateThenRearm(pageId, this.host.behavior))
+        )
+      : undefined;
+  }
+  async share(
+    request: SharePageRequest,
+    shownIn: ChannelName
+  ): Promise<SharePageAnswer | undefined> {
+    return this.host.mayOpen()
+      ? Option.getOrUndefined(
+          await this.host.run(sharePage(request, shownIn, this.host.behavior))
         )
       : undefined;
   }

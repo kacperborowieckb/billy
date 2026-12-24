@@ -1,10 +1,11 @@
-import type { PageProblem } from "@repo/billy-page/drawing";
+import { copyViewports } from "@repo/billy-page/copy";
+import type { PageProblem, PageTable } from "@repo/billy-page/drawing";
 import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type { PageNotDrawn } from "./page-not-drawn.ts";
 
-export const phoneScreen = { width: 390, height: 844 } as const;
+export const phoneScreen = copyViewports.picture;
 
 export interface PagePictureRequest {
   readonly document: string;
@@ -19,11 +20,26 @@ export interface DrawnPage {
   readonly browserMillis: number;
 }
 
+export interface DrawnFile {
+  readonly bytes: Uint8Array;
+  readonly browserMillis: number;
+}
+
+export interface DrawnTables {
+  readonly tables: readonly PageTable[];
+  readonly browserMillis: number;
+}
+
+type Draw<Drawn> = (
+  request: PagePictureRequest
+) => Effect.Effect<Drawn, PageNotDrawn>;
+
 export class PagePictures extends Context.Service<
   PagePictures,
   {
-    readonly draw: (
-      request: PagePictureRequest
-    ) => Effect.Effect<DrawnPage, PageNotDrawn>;
+    readonly draw: Draw<DrawnPage>;
+    readonly drawWholePage: Draw<DrawnFile>;
+    readonly print: Draw<DrawnFile>;
+    readonly readTables: Draw<DrawnTables>;
   }
 >()("PagePictures") {}

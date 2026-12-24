@@ -9,6 +9,7 @@ import {
   handleLastPageValues,
   handleListPages,
   handleOpenPage,
+  handleSharePage,
   handleUpdatePage,
 } from "./billy-page-routes.ts";
 import { handleListDevices, handleRevokeDevice } from "./device-management.ts";
@@ -105,6 +106,7 @@ const handlers: Record<
   "GET /pages/list": handleListPages,
   "POST /pages/last-values": handleLastPageValues,
   "POST /pages/source": handleCurrentPageSource,
+  "POST /pages/share": handleSharePage,
   "POST /pages/update": handleUpdatePage,
 };
 

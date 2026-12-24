@@ -10,6 +10,7 @@ import {
   editApprovalMessage,
   editUndoMessage,
   sendDocument,
+  sendFile,
   showLineSelection,
 } from "./telegram-approval-answer.ts";
 import { sendPageCard } from "./telegram-page-card.ts";
@@ -130,6 +131,7 @@ export const telegramChannelOf = (
   showsOwnerProofLinks: true,
   answerPress: answerPress(config),
   sendDocument: sendDocument(config),
+  sendFile: sendFile(config),
   sendPicture: sendPicture(config),
   sendAlbum: sendAlbum(config),
   react: react(config),

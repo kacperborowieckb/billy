@@ -1,0 +1,86 @@
+<style>
+  .opening {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+  }
+  .opening p {
+    color: var(--color-ink-muted);
+  }
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-4);
+  }
+  section {
+    margin-top: var(--space-7);
+  }
+  section > h2 {
+    margin-bottom: var(--space-3);
+  }
+  .books {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .book {
+    padding: var(--space-4);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    break-inside: avoid;
+  }
+</style>
+
+<div class="opening">
+  <h1>Your year of reading</h1>
+  <p>What you read, when you read it, and what you said about each book.</p>
+</div>
+
+<div class="totals">
+  <billy-number
+    of="year.pages"
+    label="Pages in total"
+    unit="pages"
+  ></billy-number>
+  <billy-number of="year.books" label="Books" unit="books"></billy-number>
+</div>
+
+<section>
+  <billy-chart of="months" kind="bar" x="name" label="Pages each month">
+    <billy-series of="pages" label="Pages"></billy-series>
+  </billy-chart>
+</section>
+
+<section>
+  <billy-table of="sessions" label="Each evening" sort filter="Find a book">
+    <billy-column of="day" label="Day" format="date"></billy-column>
+    <billy-column of="book" label="Book"></billy-column>
+    <billy-column of="pages" label="Pages"></billy-column>
+    <billy-column of="note" label="Your words"></billy-column>
+  </billy-table>
+</section>
+
+<section>
+  <h2>The books</h2>
+  <div class="books">
+    <article class="book" data-each="book in books">
+      <h3><a href="{{book.url}}">{{book.title}}</a></h3>
+      <p>{{book.thoughts}}</p>
+    </article>
+  </div>
+</section>
+
+<section>
+  <billy-tabs label="Next year">
+    <billy-tab label="To read">
+      <billy-timeline of="plans" time="at" label="Books to come">
+        <strong>{{item.title}}</strong>
+        <p>{{item.why}}</p>
+      </billy-timeline>
+    </billy-tab>
+    <billy-tab label="To finish">
+      <billy-timeline of="unfinished" time="at" label="Books to finish">
+        <strong>{{item.title}}</strong>
+      </billy-timeline>
+    </billy-tab>
+  </billy-tabs>
+</section>

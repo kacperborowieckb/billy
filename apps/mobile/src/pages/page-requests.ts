@@ -6,6 +6,8 @@ import {
   listPagesPath,
   PageListSchema,
   PageRefusalSchema,
+  SharePageAnswerSchema,
+  sharePagePath,
   UpdatePageAnswerSchema,
   updatePagePath,
 } from "@repo/contracts/billy-page";
@@ -15,6 +17,8 @@ import type {
   LastPageValues,
   PageList,
   PageRefusal,
+  SharePageAnswer,
+  SharePageRequest,
   UpdatePageAnswer,
 } from "@repo/contracts/billy-page";
 import type { Pairing } from "@repo/contracts/device-socket";
@@ -35,6 +39,9 @@ export interface PageRequests {
     request: CurrentPageSourceRequest
   ) => Promise<PageAnswer<CurrentPageSource>>;
   readonly update: (pageId: string) => Promise<PageAnswer<UpdatePageAnswer>>;
+  readonly share: (
+    request: SharePageRequest
+  ) => Promise<PageAnswer<SharePageAnswer>>;
 }
 
 const refusedAnswers: Readonly<
@@ -83,5 +90,10 @@ export const pageRequestsOf = (pairing: Pairing): PageRequests => ({
     await answerOf(
       await deviceRequest(pairing, updatePagePath, postJson({ pageId })),
       UpdatePageAnswerSchema
+    ),
+  share: async (request) =>
+    await answerOf(
+      await deviceRequest(pairing, sharePagePath, postJson(request)),
+      SharePageAnswerSchema
     ),
 });

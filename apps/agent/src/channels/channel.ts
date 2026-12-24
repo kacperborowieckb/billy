@@ -122,6 +122,14 @@ export interface OutgoingDocument {
   readonly text: string;
 }
 
+export interface OutgoingFile {
+  readonly conversationId: string;
+  readonly fileId: string;
+  readonly filename: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+}
+
 export interface OutgoingPicture {
   readonly conversationId: string;
   readonly fileId: string;
@@ -196,6 +204,7 @@ export class Channel extends Context.Service<
     readonly sendDocument: (
       document: OutgoingDocument
     ) => Effect.Effect<Delivery>;
+    readonly sendFile: (file: OutgoingFile) => Effect.Effect<Delivery>;
     readonly sendPicture: (picture: OutgoingPicture) => Effect.Effect<Delivery>;
     readonly sendAlbum: (album: OutgoingAlbum) => Effect.Effect<Delivery>;
     readonly sendPageCard: (card: OutgoingPageCard) => Effect.Effect<Delivery>;

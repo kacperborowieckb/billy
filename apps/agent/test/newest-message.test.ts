@@ -28,6 +28,7 @@ const channelAnswering = (delivery: Delivery) =>
       editUndoMessage: unused,
       showLineSelection: unused,
       sendDocument: unused,
+      sendFile: unused,
       sendPicture: unused,
       sendAlbum: unused,
       sendPageCard: unused,

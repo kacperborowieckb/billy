@@ -1,3 +1,4 @@
+import { pageCopyForms } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
 import {
@@ -52,16 +53,28 @@ const pageFields = {
   ),
 };
 
-const chatOps = ["make", "list", "read", "send"] as const;
+const sharedOps = ["make", "list", "read", "send"] as const;
 
 export const ChatPagesInput = Schema.Struct({
-  op: Schema.Literals(chatOps).pipe(Schema.annotate({ description: opsText })),
+  op: Schema.Literals([...sharedOps, "copy"]).pipe(
+    Schema.annotate({
+      description: `${opsText} copy: a file of one page with the values of now; needs pageId and form.`,
+    })
+  ),
   ...pageFields,
+  form: Schema.optionalKey(
+    Schema.Literals(pageCopyForms).pipe(
+      Schema.annotate({
+        description:
+          "The form of the copy: pdf, picture (one tall picture), or csv (only the tables, for a spreadsheet).",
+      })
+    )
+  ),
   sources: Schema.optionalKey(DeclaredLiveSourcesSchema),
 });
 
 export const JobPagesInput = Schema.Struct({
-  op: Schema.Literals([...chatOps, "update"]).pipe(
+  op: Schema.Literals([...sharedOps, "update"]).pipe(
     Schema.annotate({
       description: `${opsText} update: the new result of the page that this job updates; needs data.`,
     })
@@ -78,4 +91,11 @@ export const JobPagesInput = Schema.Struct({
   ),
 });
 
-export type BillyPagesCall = typeof JobPagesInput.Type;
+type ChatPagesCall = typeof ChatPagesInput.Type;
+
+type JobPagesCall = typeof JobPagesInput.Type;
+
+export type BillyPagesCall = Omit<JobPagesCall, "op"> &
+  Pick<ChatPagesCall, "form"> & {
+    readonly op: ChatPagesCall["op"] | JobPagesCall["op"];
+  };

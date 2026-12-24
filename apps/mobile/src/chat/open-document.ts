@@ -23,18 +23,35 @@ const freshDocumentFile = (filename: string) => {
   return file;
 };
 
+const writtenDocument = async ({
+  filename,
+  text,
+  base64,
+}: Pick<DocumentFrame, "base64" | "filename" | "text">) => {
+  const file = freshDocumentFile(filename);
+  await (base64 === undefined
+    ? file.write(text)
+    : file.write(base64, { encoding: "base64" }));
+  return file;
+};
+
 export const openDocument = async ({
   filename,
   text,
   base64,
 }: DocumentFrame) => {
-  const file = freshDocumentFile(filename);
-  await (base64 === undefined
-    ? file.write(text)
-    : file.write(base64, { encoding: "base64" }));
+  const file = await writtenDocument({ filename, text, base64 });
   if (await File.canPreview(file)) {
     await File.preview(file, { title: filename });
     return;
   }
+  await Share.share({ url: file.uri, title: filename });
+};
+
+export const shareCopy = async ({
+  filename,
+  base64,
+}: Required<Pick<DocumentFrame, "base64" | "filename">>) => {
+  const file = await writtenDocument({ filename, text: "", base64 });
   await Share.share({ url: file.uri, title: filename });
 };

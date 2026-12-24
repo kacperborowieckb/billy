@@ -21,15 +21,14 @@ import { itemLine } from "./device-approval.ts";
 import { isPage } from "./device-socket-client.ts";
 import type { DeviceSocket } from "./device-socket-client.ts";
 import { FrameMissing } from "./frame-missing.ts";
+import { pageInChrome, updateLines, valueLine } from "./open-page.ts";
 import {
   askedWith,
   callerFolderOf,
   decodedAs,
   OpenPageFailed,
-  pageInChrome,
-  updateLines,
-  valueLine,
-} from "./open-page.ts";
+} from "./page-ask.ts";
+import { shareLines } from "./share-page.ts";
 
 interface PageCard {
   readonly item: TranscriptItem;
@@ -62,6 +61,7 @@ interface DevicePageOptions {
   readonly card: PageCard;
   readonly modelCallCount: () => number | null;
   readonly out: string | undefined;
+  readonly share: boolean;
 }
 
 const listedBy = Effect.fnUntraced(function* listedBy(
@@ -100,6 +100,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
     card: { item, pageId },
     modelCallCount,
     out,
+    share,
   }: DevicePageOptions) {
     const authorization = deviceAuthorizationOf(device);
     const ask = askedWith(workerUrl, authorization);
@@ -124,10 +125,19 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
       )
     );
     const modelCallsAfter = modelCallCount();
-    const drawn = yield* drawnLines(
-      { ...last.drawing, sources: Object.fromEntries(current) },
-      out
-    );
+    const drawing = {
+      ...last.drawing,
+      sources: Object.fromEntries(current),
+    };
+    const drawn = yield* drawnLines(drawing, out);
+    const shared = share
+      ? yield* shareLines({
+          ask,
+          shown: { ...last, drawing },
+          documentsInChat: () => [],
+          out,
+        })
+      : [];
     const updated = yield* updateLines(ask, last);
     const revoked = yield* ask(revokeDevicePath, {
       deviceId: device.deviceId,
@@ -160,6 +170,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
         : [
             `Model calls that the open made: ${modelCallsAfter - modelCallsBefore}`,
           ]),
+      ...shared,
       ...drawn,
       ...updated,
       `Revoked this Device: ${revoked.status}`,

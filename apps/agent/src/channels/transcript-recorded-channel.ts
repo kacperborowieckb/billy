@@ -14,6 +14,7 @@ import type {
   OutgoingMessage,
   OutgoingOwnerProofLink,
   OutgoingDocument,
+  OutgoingFile,
   OutgoingPageCard,
   OutgoingPicture,
   ReactionDelivery,
@@ -107,6 +108,17 @@ export const recordedInTranscript =
               )
             )
           : Effect.void;
+    const recordFile = (file: OutgoingFile) => (delivery: Delivery) =>
+      delivery._tag === "Confirmed"
+        ? storedThenSynced(
+            sinks,
+            transcript.appendBillyFile(
+              adapter.name,
+              file,
+              delivery.channelMessageId
+            )
+          )
+        : Effect.void;
     const recordPicture = (picture: OutgoingPicture) => (delivery: Delivery) =>
       delivery._tag === "Confirmed"
         ? storedThenSynced(
@@ -197,6 +209,8 @@ export const recordedInTranscript =
         adapter
           .sendDocument(document)
           .pipe(Effect.tap(recordDocument(document))),
+      sendFile: (file) =>
+        adapter.sendFile(file).pipe(Effect.tap(recordFile(file))),
       sendPicture: (picture) =>
         adapter.sendPicture(picture).pipe(Effect.tap(recordPicture(picture))),
       sendAlbum: (album) =>

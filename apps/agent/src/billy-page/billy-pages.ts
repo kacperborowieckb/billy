@@ -3,7 +3,6 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import { Files } from "../file/files.ts";
-import type { TrustLevel } from "../notes/note.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import {
@@ -12,13 +11,13 @@ import {
   billyPageValues,
   billyPageVersions,
 } from "./billy-page-schema.ts";
-import { firstPageVersion, pagePictureMediaType } from "./billy-page-values.ts";
-import type { PageFilePurpose } from "./billy-page-values.ts";
+import { firstPageVersion } from "./billy-page-values.ts";
+import { pageFilesOf } from "./page-files.ts";
 import { decodeFrozenSources, encodeFrozenSources } from "./page-source.ts";
 import type { FrozenSource } from "./page-source.ts";
 import { writePageValue } from "./page-update.ts";
 import type { PageVersion } from "./page-update.ts";
-import { decodeTextList, encodeTextList, pageValueOf } from "./page-value.ts";
+import { decodeTextList, pageValueOf } from "./page-value.ts";
 import type { PageValue } from "./page-value.ts";
 
 export interface PageContent {
@@ -43,14 +42,7 @@ export interface NewPage extends PageContent, RunTaint {
   readonly values: readonly PageValue[];
 }
 
-export interface PagePictureOfVersion extends PageVersion {
-  readonly purpose: PageFilePurpose;
-  readonly sourceEventId: string;
-  readonly name: string;
-  readonly bytes: Uint8Array;
-  readonly trustLevel: TrustLevel;
-  readonly recordIds: readonly string[];
-}
+export type ReadPageVersion = PageVersion & Pick<StoredPage, "forgetCount">;
 
 const pageOf = ({
   page,
@@ -143,8 +135,17 @@ const makeBillyPages = (ownerId: OwnerId) =>
             (value) => writePageValue(database, page, value),
             { discard: true }
           );
-          return page;
+          return { ...page, forgetCount: 0 } satisfies ReadPageVersion;
         })
+      );
+
+    const isUnchanged = ({ pageId, version, forgetCount }: ReadPageVersion) =>
+      byId(pageId).pipe(
+        Effect.map(
+          Option.exists(
+            (now) => now.version === version && now.forgetCount === forgetCount
+          )
+        )
       );
 
     const lastValuesOf = ({ pageId, version }: PageVersion) =>
@@ -171,12 +172,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
     const keepValue = (read: StoredPage, value: PageValue) =>
       database.transaction(() =>
         Effect.gen(function* keepValueEffect() {
-          const now = yield* byId(read.pageId);
-          const isSamePage = Option.exists(
-            now,
-            ({ version, forgetCount }) =>
-              version === read.version && forgetCount === read.forgetCount
-          );
+          const isSamePage = yield* isUnchanged(read);
           if (isSamePage) {
             yield* writePageValue(database, read, value);
           }
@@ -191,32 +187,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
         .where(eq(billyPages.pageId, pageId));
     });
 
-    const keepPicture = Effect.fnUntraced(function* keepPicture({
-      pageId,
-      version,
-      purpose,
-      recordIds,
-      ...picture
-    }: PagePictureOfVersion) {
-      const kept = yield* files.keepPagePicture({
-        ...picture,
-        mediaType: pagePictureMediaType,
-      });
-      if (Option.isSome(kept)) {
-        yield* database
-          .insert(billyPageFiles)
-          .values({
-            fileId: kept.value.fileId,
-            pageId,
-            version,
-            purpose,
-            recordIds: encodeTextList(recordIds),
-            createdAt: kept.value.createdAt,
-          })
-          .onConflictDoNothing();
-      }
-      return Option.map(kept, ({ fileId }) => fileId);
-    });
+    const pageFiles = pageFilesOf({ database, files, isUnchanged });
 
     const cardPictureOf = Effect.fnUntraced(function* cardPictureOf({
       pageId,
@@ -276,7 +247,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       ownAccountsInValues,
       keepValue,
       markOpened,
-      keepPicture,
+      ...pageFiles,
       cardPictureOf,
       requestCard,
       cardRequestsOf,

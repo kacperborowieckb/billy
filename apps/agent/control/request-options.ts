@@ -15,6 +15,7 @@ export interface RequestOptions {
   readonly pairPhonePage?: string | undefined;
   readonly openPage?: boolean;
   readonly openPageOut?: string | undefined;
+  readonly share?: boolean;
   readonly expireApprovals?: boolean;
   readonly reminderCheck?: ReminderCheckMode | undefined;
   readonly remoteBrowser?: boolean;

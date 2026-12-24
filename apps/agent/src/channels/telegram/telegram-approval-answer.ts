@@ -6,6 +6,7 @@ import type {
   Delivery,
   LineSelectionEdit,
   OutgoingDocument,
+  OutgoingFile,
   UndoMessageEdit,
 } from "../channel.ts";
 import { textWithUndoneLines } from "../undo-offer.ts";
@@ -151,17 +152,19 @@ const SendDocumentResponseSchema = Schema.Union([
   }),
 ]);
 
+interface SentFile {
+  readonly conversationId: string;
+  readonly filename: string;
+  readonly content: Blob;
+}
+
 const documentRequest = (
   config: TelegramConfig,
-  document: OutgoingDocument
+  { conversationId, filename, content }: SentFile
 ) => {
   const form = new FormData();
-  form.set("chat_id", document.conversationId);
-  form.set(
-    "document",
-    new Blob([document.text], { type: "text/plain" }),
-    document.filename
-  );
+  form.set("chat_id", conversationId);
+  form.set("document", content, filename);
   return new Request(`${config.apiUrl}/bot${config.botToken}/sendDocument`, {
     method: "POST",
     body: form,
@@ -186,16 +189,32 @@ const documentDeliveryFrom = (response: Response) =>
     )
   );
 
+const sentAsDocument = (config: TelegramConfig, file: SentFile) =>
+  Effect.tryPromise((signal) =>
+    (config.fetch ?? fetch)(
+      new Request(documentRequest(config, file), { signal })
+    )
+  ).pipe(
+    Effect.matchEffect({
+      onFailure: () => Effect.succeed(failed("Telegram could not be reached")),
+      onSuccess: documentDeliveryFrom,
+    })
+  );
+
 export const sendDocument =
-  (config: TelegramConfig) => (document: OutgoingDocument) =>
-    Effect.tryPromise((signal) =>
-      (config.fetch ?? fetch)(
-        new Request(documentRequest(config, document), { signal })
-      )
-    ).pipe(
-      Effect.matchEffect({
-        onFailure: () =>
-          Effect.succeed(failed("Telegram could not be reached")),
-        onSuccess: documentDeliveryFrom,
-      })
-    );
+  (config: TelegramConfig) =>
+  ({ conversationId, filename, text }: OutgoingDocument) =>
+    sentAsDocument(config, {
+      conversationId,
+      filename,
+      content: new Blob([text], { type: "text/plain" }),
+    });
+
+export const sendFile =
+  (config: TelegramConfig) =>
+  ({ conversationId, filename, mediaType, bytes }: OutgoingFile) =>
+    sentAsDocument(config, {
+      conversationId,
+      filename,
+      content: new Blob([new Uint8Array(bytes)], { type: mediaType }),
+    });

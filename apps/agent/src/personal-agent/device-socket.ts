@@ -18,6 +18,7 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { lineSelectionOfIndexes } from "../approval/line-selection.ts";
 import { maxCallsPerBatch } from "../approval/proposal.ts";
+import { base64OfBytes } from "../base64.ts";
 import {
   appChannelName,
   appConversationId,
@@ -163,8 +164,6 @@ const transcriptPageFor = (read: PageRead) =>
   DisplayTranscript.use((transcript) => transcript.page(read)).pipe(
     Effect.map((page): ServerFrame => ({ _tag: "Page", read, ...page }))
   );
-
-const base64OfBytes = Schema.encodeSync(Schema.Uint8ArrayFromBase64);
 
 const documentFor = Effect.fnUntraced(function* documentFor(itemId: string) {
   const missing: ServerFrame = { _tag: "NoDocument", itemId };

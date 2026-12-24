@@ -18,6 +18,7 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { displayTranscriptItems } from "./display-transcript-schema.ts";
 import type {
   BillyTextPlace,
+  ShownFile,
   ShownPageCard,
   ShownOwnerProofLink,
   ShownPicture,
@@ -157,6 +158,20 @@ const makeDisplayTranscript = Effect.gen(
         channel,
         filename: document.filename,
         text: document.text,
+        ...(channelMessageId === undefined ? {} : { channelMessageId }),
+      });
+
+    const appendBillyFile = (
+      channel: ChannelName,
+      { filename, fileId }: ShownFile,
+      channelMessageId?: string
+    ) =>
+      append({
+        kind: "BillyDocument",
+        channel,
+        filename,
+        text: "",
+        fileId,
         ...(channelMessageId === undefined ? {} : { channelMessageId }),
       });
 
@@ -380,6 +395,7 @@ const makeDisplayTranscript = Effect.gen(
       appendBillyReaction,
       appendOwnerProofLink,
       appendBillyDocument,
+      appendBillyFile,
       appendBillyPicture,
       appendBillyAlbum,
       appendPageCard,

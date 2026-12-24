@@ -1,0 +1,495 @@
+{
+  "name": "Your year of reading",
+  "locale": "en-GB",
+  "timeZone": "Europe/Warsaw",
+  "sources": {
+    "year": {
+      "label": "Reading log",
+      "data": {
+        "pages": 2041.5,
+        "books": 8
+      },
+      "readAt": "2026-12-24T08:05:00Z"
+    },
+    "months": {
+      "label": "Reading log by month",
+      "data": [
+        {
+          "name": "Sep",
+          "pages": 952
+        },
+        {
+          "name": "Oct",
+          "pages": 1007.5
+        },
+        {
+          "name": "Nov",
+          "pages": 82
+        }
+      ],
+      "readAt": "2026-12-24T08:05:00Z"
+    },
+    "sessions": {
+      "label": "Each evening",
+      "data": [
+        {
+          "day": "2026-09-01",
+          "book": "The Sea Road",
+          "pages": 12.5,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-09-02",
+          "book": "The Sea Road",
+          "pages": 29,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-09-03",
+          "book": "The Sea Road",
+          "pages": 46,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-09-04",
+          "book": "The Sea Road",
+          "pages": 22,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-09-05",
+          "book": "The Sea Road",
+          "pages": 39,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-09-06",
+          "book": "The Sea Road",
+          "pages": 15.5,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-09-07",
+          "book": "The Sea Road",
+          "pages": 32,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-09-08",
+          "book": "The Sea Road",
+          "pages": 49,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-09-09",
+          "book": "Salt",
+          "pages": 25,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-09-10",
+          "book": "Salt",
+          "pages": 42,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-09-11",
+          "book": "Salt",
+          "pages": 18.5,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-09-12",
+          "book": "Salt",
+          "pages": 35,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-09-13",
+          "book": "Salt",
+          "pages": 52,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-09-14",
+          "book": "Salt",
+          "pages": 28,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-09-15",
+          "book": "Salt",
+          "pages": 45,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-09-16",
+          "book": "Salt",
+          "pages": 21.5,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-09-17",
+          "book": "A Winter Orchard",
+          "pages": 38,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-09-18",
+          "book": "A Winter Orchard",
+          "pages": 14,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-09-19",
+          "book": "A Winter Orchard",
+          "pages": 31,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-09-20",
+          "book": "A Winter Orchard",
+          "pages": 48,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-09-21",
+          "book": "A Winter Orchard",
+          "pages": 24.5,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-09-22",
+          "book": "A Winter Orchard",
+          "pages": 41,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-09-23",
+          "book": "A Winter Orchard",
+          "pages": 17,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-09-24",
+          "book": "A Winter Orchard",
+          "pages": 34,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-09-25",
+          "book": "Night Trains",
+          "pages": 51,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-09-26",
+          "book": "Night Trains",
+          "pages": 27.5,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-09-27",
+          "book": "Night Trains",
+          "pages": 44,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-09-28",
+          "book": "Night Trains",
+          "pages": 20,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-09-29",
+          "book": "Night Trains",
+          "pages": 37,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-09-30",
+          "book": "Night Trains",
+          "pages": 13,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-10-01",
+          "book": "Night Trains",
+          "pages": 30.5,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-10-02",
+          "book": "Night Trains",
+          "pages": 47,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-10-03",
+          "book": "The Glass Harbour",
+          "pages": 23,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-10-04",
+          "book": "The Glass Harbour",
+          "pages": 40,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-10-05",
+          "book": "The Glass Harbour",
+          "pages": 16,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-10-06",
+          "book": "The Glass Harbour",
+          "pages": 33.5,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-10-07",
+          "book": "The Glass Harbour",
+          "pages": 50,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-10-08",
+          "book": "The Glass Harbour",
+          "pages": 26,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-10-09",
+          "book": "The Glass Harbour",
+          "pages": 43,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-10-10",
+          "book": "The Glass Harbour",
+          "pages": 19,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-10-11",
+          "book": "Bread and Stone",
+          "pages": 36.5,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-10-12",
+          "book": "Bread and Stone",
+          "pages": 12,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-10-13",
+          "book": "Bread and Stone",
+          "pages": 29,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-10-14",
+          "book": "Bread and Stone",
+          "pages": 46,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-10-15",
+          "book": "Bread and Stone",
+          "pages": 22,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-10-16",
+          "book": "Bread and Stone",
+          "pages": 39.5,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-10-17",
+          "book": "Bread and Stone",
+          "pages": 15,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-10-18",
+          "book": "Bread and Stone",
+          "pages": 32,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-10-19",
+          "book": "The Long Field",
+          "pages": 49,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-10-20",
+          "book": "The Long Field",
+          "pages": 25,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-10-21",
+          "book": "The Long Field",
+          "pages": 42.5,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-10-22",
+          "book": "The Long Field",
+          "pages": 18,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-10-23",
+          "book": "The Long Field",
+          "pages": 35,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-10-24",
+          "book": "The Long Field",
+          "pages": 52,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-10-25",
+          "book": "The Long Field",
+          "pages": 28,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-10-26",
+          "book": "The Long Field",
+          "pages": 45.5,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-10-27",
+          "book": "Maps of the Interior",
+          "pages": 21,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-10-28",
+          "book": "Maps of the Interior",
+          "pages": 38,
+          "note": "=Better than the film"
+        },
+        {
+          "day": "2026-10-29",
+          "book": "Maps of the Interior",
+          "pages": 14,
+          "note": "Two chapters, then sleep"
+        },
+        {
+          "day": "2026-10-30",
+          "book": "Maps of the Interior",
+          "pages": 31,
+          "note": "I want to read this again"
+        },
+        {
+          "day": "2026-10-31",
+          "book": "Maps of the Interior",
+          "pages": 48.5,
+          "note": "Slow start"
+        },
+        {
+          "day": "2026-11-01",
+          "book": "Maps of the Interior",
+          "pages": 24,
+          "note": "The end made me laugh"
+        },
+        {
+          "day": "2026-11-02",
+          "book": "Maps of the Interior",
+          "pages": 41,
+          "note": "Read on the train"
+        },
+        {
+          "day": "2026-11-03",
+          "book": "Maps of the Interior",
+          "pages": 17,
+          "note": "=Better than the film"
+        }
+      ],
+      "readAt": "2026-12-24T08:06:00Z"
+    },
+    "books": {
+      "label": "Book notes",
+      "data": [
+        {
+          "title": "The Sea Road",
+          "url": "https://books.example/1",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "Salt",
+          "url": "https://books.example/2",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "A Winter Orchard",
+          "url": "https://books.example/3",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "Night Trains",
+          "url": "https://books.example/4",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "The Glass Harbour",
+          "url": "https://books.example/5",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "Bread and Stone",
+          "url": "https://books.example/6",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "The Long Field",
+          "url": "https://books.example/7",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        },
+        {
+          "title": "Maps of the Interior",
+          "url": "https://books.example/8",
+          "thoughts": "The first part is about the place, and the people come later. I liked how the writer lets a small thing, such as a cup or a letter, carry a whole year. The middle is long. The last pages are the best that I read this autumn."
+        }
+      ],
+      "readAt": "2026-12-24T08:05:00Z"
+    },
+    "plans": {
+      "label": "Plans",
+      "data": [
+        {
+          "at": "2027-01-10",
+          "title": "The Lighthouse Keeper",
+          "why": "A present from Ola"
+        },
+        {
+          "at": "2027-02-07",
+          "title": "Small Rivers",
+          "why": "For the book club"
+        }
+      ],
+      "readAt": "2026-12-24T08:05:00Z"
+    },
+    "unfinished": {
+      "label": "Plans",
+      "data": [
+        {
+          "at": "2027-03-01",
+          "title": "Salt"
+        }
+      ],
+      "readAt": "2026-12-24T08:05:00Z"
+    }
+  }
+}

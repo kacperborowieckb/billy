@@ -55,13 +55,14 @@ const sizesAt = async (textScale: number) => {
 };
 
 describe("the page with each kit part", () => {
-  it("draws the same words on a live page and on a copy, with no problem", async () => {
-    const drawings = await Promise.all(
-      benchSurfaces.map((surface) => textOf(everyPart, { surface }))
-    );
-    assert.deepEqual(drawings[0], drawings[1]);
-    assert.deepEqual(drawings[0]?.problems, []);
-    assert.match(drawings[0]?.text ?? "", /Longest run so far\s*14\.5\s*km/u);
+  it("draws the same words on a live page and on a copy, but for the search field, with no problem", async () => {
+    const [live, copy] = await Promise.all([
+      textOf(everyPart, { surface: "live" }),
+      textOf(everyPart, { surface: "copy" }),
+    ]);
+    assert.equal(live.text?.replace("Find a shoe", ""), copy.text);
+    assert.deepEqual([live.problems, copy.problems], [[], []]);
+    assert.match(copy.text ?? "", /Longest run so far\s*14\.5\s*km/u);
   });
 
   it("tells how tall it is, so that each of its screens can be drawn", async () => {

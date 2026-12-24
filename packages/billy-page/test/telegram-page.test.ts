@@ -140,6 +140,45 @@ describe("the page inside Telegram", () => {
     );
     await drawn.close();
   });
+
+  it("shares the values that it shows, and says where the copy is", async () => {
+    const asked: unknown[] = [];
+    const drawn = await bench.draw(drawing, {
+      surface: "telegram",
+      currentSources: {
+        pages: { ...goal, readAt: "2026-12-24T10:00:00Z", data: 34 },
+      },
+      shareAnswer: (request) => {
+        asked.push(request);
+        return { _tag: "SentToChat" };
+      },
+    });
+    await drawn.page.getByRole("button", { name: "Share" }).click();
+    await drawn.page.getByRole("button", { name: "PDF" }).click();
+    await drawn.page.getByText("The copy is in your chat.").waitFor();
+    await drawn.close();
+    assert.deepEqual(asked, [
+      {
+        pageId: "",
+        version: 1,
+        form: "pdf",
+        shown: { pages: { readAt: "2026-12-24T10:00:00Z" } },
+      },
+    ]);
+  });
+
+  it("says why there is no copy, and can try again", async () => {
+    const drawn = await bench.draw(drawing, {
+      surface: "telegram",
+      shareAnswer: () => ({ _tag: "NotCopied", reason: "No table here." }),
+    });
+    const share = drawn.page.getByRole("button", { name: "Share" });
+    await share.click();
+    await drawn.page.getByRole("button", { name: "Table" }).click();
+    await drawn.page.getByText("No table here.").waitFor();
+    assert.ok(await share.isEnabled());
+    await drawn.close();
+  });
 });
 
 const updateButton = (drawn: DrawnPage) =>

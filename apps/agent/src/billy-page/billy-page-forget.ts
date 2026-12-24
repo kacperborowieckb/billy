@@ -4,6 +4,7 @@ import { Effect } from "effect";
 
 import type { ScannedRow } from "../forget/reference-scan.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { PageFilePurpose } from "./billy-page-values.ts";
 
 export interface ForgottenByPages {
   readonly recordIds: readonly string[];
@@ -18,6 +19,7 @@ export interface PageReach {
   readonly rewrittenPageIds: readonly string[];
   readonly earlierVersionTurnIds: readonly string[];
   readonly fileIds: readonly string[];
+  readonly copyFileIds: readonly string[];
   readonly rows: readonly ScannedRow[];
 }
 
@@ -27,6 +29,7 @@ export const noPageReached: PageReach = {
   rewrittenPageIds: [],
   earlierVersionTurnIds: [],
   fileIds: [],
+  copyFileIds: [],
   rows: [],
 };
 
@@ -64,8 +67,16 @@ interface PageRow {
   readonly pageId: string;
 }
 
+interface PageFileRow extends PageRow {
+  readonly fileId: string;
+  readonly purpose: PageFilePurpose;
+}
+
 const uniqueSorted = (ids: readonly string[]) =>
   [...new Set(ids)].toSorted((first, second) => first.localeCompare(second));
+
+const fileIdsOf = (files: readonly PageFileRow[]) =>
+  uniqueSorted(files.map(({ fileId }) => fileId));
 
 const rowsIn = (store: string, rows: readonly PageRow[]) =>
   rows.map(({ rowId }): ScannedRow => ({
@@ -85,8 +96,8 @@ export const pagesReachedBy = Effect.fnUntraced(function* pagesReachedBy(
   const values = yield* rowsOf(
     sql`SELECT held.rowid AS rowId, held.page_id AS pageId FROM billy_page_values held WHERE ${ofGoneVersionOrRecord(forgotten)} ORDER BY held.rowid`
   );
-  const files = yield* database.all<PageRow & { readonly fileId: string }>(
-    sql`SELECT held.rowid AS rowId, held.page_id AS pageId, held.file_id AS fileId FROM billy_page_files held WHERE ${ofGoneVersionOrRecord(forgotten)} ORDER BY held.rowid`
+  const files = yield* database.all<PageFileRow>(
+    sql`SELECT held.rowid AS rowId, held.page_id AS pageId, held.file_id AS fileId, held.purpose FROM billy_page_files held WHERE ${ofGoneVersionOrRecord(forgotten)} ORDER BY held.rowid`
   );
   const pages = yield* rowsOf(
     sql`SELECT p.rowid AS rowId, p.page_id AS pageId FROM billy_pages p
@@ -107,7 +118,8 @@ export const pagesReachedBy = Effect.fnUntraced(function* pagesReachedBy(
     earlierVersionTurnIds: uniqueSorted(
       earlierVersions.map(({ eventId }) => eventId)
     ),
-    fileIds: uniqueSorted(files.map(({ fileId }) => fileId)),
+    fileIds: fileIdsOf(files),
+    copyFileIds: fileIdsOf(files.filter(({ purpose }) => purpose === "copy")),
     rows: [
       ...rowsIn("billy_pages", pages),
       ...rowsIn("billy_page_versions", versions),

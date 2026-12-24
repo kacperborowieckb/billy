@@ -1,4 +1,5 @@
 import type { LivePageEvent } from "../live-page.ts";
+import { isCopy } from "./copy-mode.ts";
 
 const anchors = "a, area";
 
@@ -31,7 +32,7 @@ const holdLink = (target: Element) => {
   }
   if (knownLinks.has(link)) {
     heldLinks.set(target, link);
-    target.setAttribute("href", "#");
+    target.setAttribute("href", isCopy ? link : "#");
   }
 };
 

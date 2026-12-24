@@ -1,11 +1,13 @@
 import type { LivePageEvent, ShowSources } from "../live-page.ts";
 import type { PageDrawing, PageProblem, SourceData } from "../page-drawing.ts";
 import { linksBySource } from "../page-links.ts";
+import { isCopy } from "./copy-mode.ts";
 import { fillNodes } from "./fill-layout.ts";
 import { layoutOf } from "./layout-of.ts";
 import { drawPageFoot } from "./page-foot.ts";
 import { answerTaps, holdLinks, knowLinks } from "./page-links-on-tap.ts";
 import { makePageMemory } from "./page-memory.ts";
+import { tablesIn } from "./page-tables.ts";
 
 const drawing: PageDrawing = JSON.parse(
   document.querySelector("#page-drawing")?.textContent ?? "null"
@@ -62,11 +64,13 @@ const drawPage = async (width: number) => {
   if (width !== drawnWidth) {
     return;
   }
-  document.documentElement.dataset["drawnWidth"] = String(width);
-  document.documentElement.dataset["drawnHeight"] = String(
-    document.documentElement.scrollHeight
-  );
-  document.documentElement.dataset["problems"] = JSON.stringify(problems);
+  const { dataset, scrollHeight } = document.documentElement;
+  if (isCopy) {
+    dataset["tables"] = JSON.stringify(tablesIn(main));
+  }
+  dataset["drawnWidth"] = String(width);
+  dataset["drawnHeight"] = String(scrollHeight);
+  dataset["problems"] = JSON.stringify(problems);
   window.parent.postMessage(
     { _tag: "PageDrawn", problems } satisfies LivePageEvent,
     "*"

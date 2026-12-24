@@ -6,21 +6,22 @@ The rules and the built status are in the area doc [Billy Pages](../../docs/area
 
 ## Draw a page
 
-`@repo/billy-page` gives two documents from one `PageDrawing` (name, layout, sources, locale, time zone):
+`@repo/billy-page` gives three documents from one `PageDrawing` (name, layout, sources, locale, time zone):
 
-- `pageBodyDocument(drawing, appearance)`: the page itself. Use it alone for a copy (a picture or a PDF).
+- `pageBodyDocument(drawing, appearance)`: the page itself.
 - `livePageDocument(drawing, appearance)`: a document around the same page body, in a sandboxed frame. Use it in Telegram and in the app.
+- `pageCopyDocument(drawing, form)`: the page as a dated copy for a `pdf` or a `picture`. It is light, has no controls, shows the full date at the foot, and keeps the address only of a link that is in the data. The `pdf` form has page breaks for paper.
 
 `appearance` can force `theme` and `textScale`. Without it, the page follows the theme and the text size of the device.
 
-Both functions are pure and need no DOM, so the Worker, the app, and Node can call them.
+The functions are pure and need no DOM, so the Worker, the app, and Node can call them.
 
 Around a live page, two things connect it with its surroundings (`@repo/billy-page/live-page`):
 
 - The window event `billy-page` tells `PageDrawn` (with the problems of the layout) or `OpenLink` (with one link that is in the data).
 - `window.billyPage.showSources(sources)` replaces the named sources and keeps the others. The chosen tab, the sort, the search text, and the focus stay.
 
-A copy is ready when its `html` element has `data-problems`. `data-drawn-height` is then the full height of the page.
+A copy is ready when its `html` element has `data-problems` and `data-drawn-width` is the width of the page. `drawnPageSelector(width)` from `@repo/billy-page/copy` is the selector for this. The same module has the viewport of each form and the paper. `data-tables` holds the tables of a copy as JSON (`PageTable`), with raw numbers, for a CSV. `data-drawn-height` is the full height of the page.
 
 ## Sources
 
@@ -57,7 +58,7 @@ The colors, type, and spaces are the custom properties of [@repo/tokens](../toke
 
 ## The Telegram document
 
-`telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the paths that it gets, shows the last values, and then replaces each source with its current value. When the last values have an `update` state, it draws the Update bar below the page, outside the sandbox. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
+`telegramPageDocument()` from `@repo/billy-page/telegram-page` is the document that a Mini App opens. It holds no data. It sends the signed login data of Telegram to the paths that it gets, shows the last values, and then replaces each source with its current value. When the last values have an `update` state, it draws the Update bar below the page. The Share bar comes last: it sends the version, the form, and the read time and the problem of each shown source to `sharePath`, and says what came back. Both bars are outside the sandbox. `telegramPolicy` is its content security policy, for the response header. Its script is in `src/telegram`.
 
 ## The page in the app
 
@@ -81,7 +82,7 @@ A page folder holds `layout.html` and `drawing.json`. Code calls the same bench 
 
 `@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
 
-`@repo/billy-page/bench/local-browser-run` answers the Browser Run actions with Google Chrome on this machine, for the local Worker of `apps/agent`.
+`openBench()` draws a copy with `surface: "copy"` and `copyForm`, and gives its PDF (`print`) and its tables (`tables`). `bench/pages/long-report` is a page of more than three paper pages. `@repo/billy-page/bench/local-browser-run` answers the Browser Run actions of `apps/agent` with Google Chrome on this machine. The local Worker uses it.
 
 The bench needs Google Chrome on the machine. It sends each request to a recorder on this machine, so nothing reaches the internet.
 

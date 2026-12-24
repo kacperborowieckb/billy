@@ -12,6 +12,7 @@ import {
   withNames,
 } from "../drawing-context.ts";
 import { drawingElement, element } from "../element.ts";
+import { noteNumber } from "../page-tables.ts";
 import type { ChartScale } from "./chart-scale.ts";
 import { chartScale } from "./chart-scale.ts";
 import type { DrawPart } from "./draw-part.ts";
@@ -139,11 +140,23 @@ const drawAxisNames = (names: readonly string[]) => {
   );
 };
 
-const drawSpokenTable = (
-  label: string,
-  names: readonly string[],
-  series: readonly { name: string; texts: readonly string[] }[]
+const drawValueCell = (
+  value: number | null,
+  textOf: (value: number | null) => string
 ) => {
+  const cell = element("td", {}, [textOf(value)]);
+  noteNumber(cell, value);
+  return cell;
+};
+
+interface SpokenTable {
+  readonly label: string;
+  readonly names: readonly string[];
+  readonly series: readonly ChartSeries[];
+  readonly textOf: (value: number | null) => string;
+}
+
+const drawSpokenTable = ({ label, names, series, textOf }: SpokenTable) => {
   const head = element("tr", {}, [
     element("td"),
     ...series.map(({ name }) => element("th", { scope: "col" }, [name])),
@@ -151,7 +164,9 @@ const drawSpokenTable = (
   const rows = names.map((name, index) =>
     element("tr", {}, [
       element("th", { scope: "row" }, [name]),
-      ...series.map(({ texts }) => element("td", {}, [texts[index] ?? ""])),
+      ...series.map(({ values }) =>
+        drawValueCell(values[index] ?? null, textOf)
+      ),
     ])
   );
   return element("div", { class: "spoken" }, [
@@ -245,11 +260,12 @@ export const drawChart: DrawPart = (context, part) => {
           drawAxisNames(names),
         ]
       ),
-      drawSpokenTable(
-        unit === null ? label : `${label}, ${unit}`,
+      drawSpokenTable({
+        label: unit === null ? label : `${label}, ${unit}`,
         names,
-        series.map(({ name, values }) => ({ name, texts: values.map(textOf) }))
-      ),
+        series,
+        textOf,
+      }),
     ])
   );
 };

@@ -110,6 +110,12 @@ export const request = Command.make(
       ),
       Flag.optional
     ),
+    share: Flag.Boolean("share").pipe(
+      Flag.withDescription(
+        "With --open-page, share the page as a PDF, a picture, and a CSV with the values that it shows, print the documents that Telegram got, and write the copies to the folder of --open-page-out. Google Chrome on this machine draws them in place of Browser Run."
+      ),
+      Flag.withDefault(false)
+    ),
     approve: Flag.Boolean("approve").pipe(
       Flag.withDescription(
         "After the messages, press Approve or the first Choice on the newest message with such a button, wait for the message edit and for the sends to stop, and print the edit, the sends or none, and the fake MCP server calls before and after. Use it with --mcp and a message that starts with 'task: propose page: ', or with a message that starts with 'offer drop: ' or 'offer menu: '."
@@ -212,6 +218,7 @@ export const request = Command.make(
     pairPhonePage,
     openPage,
     openPageOut,
+    share,
     expireApprovals,
     reminderCheck,
     remoteBrowser,
@@ -246,6 +253,7 @@ export const request = Command.make(
       pairPhonePage: Option.getOrUndefined(pairPhonePage),
       openPage,
       openPageOut: Option.getOrUndefined(openPageOut),
+      share,
       expireApprovals,
       reminderCheck: Option.getOrUndefined(reminderCheck),
       remoteBrowser,

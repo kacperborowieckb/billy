@@ -1,9 +1,10 @@
 import type { PageSource, PageSources } from "../page-drawing.ts";
+import { isCopy } from "./copy-mode.ts";
 import { element } from "./element.ts";
-import type { OwnerFormat } from "./format-value.ts";
+import type { OwnerFormat, ValueFormat } from "./format-value.ts";
 import { formatValue, noValueText } from "./format-value.ts";
 
-const footStyle = `:host{all:initial!important;display:block!important;margin:var(--space-6) 0 0!important;font:var(--text-body-strong)!important;color:var(--color-ink-muted)!important}
+const footStyle = `:host{all:initial!important;display:block!important;margin:var(--space-6) 0 0!important;font:var(--text-body-strong)!important;color:var(--color-ink-muted)!important;break-before:avoid!important;break-inside:avoid!important}
 p,ul{margin:0;padding:var(--space-3) 0 0;border-top:1px solid var(--color-line);list-style:none}
 li+li{margin-top:var(--space-1)}
 .problem{color:var(--color-danger)}`;
@@ -22,8 +23,14 @@ const rootOf = (host: Element) => {
   return made;
 };
 
-const timeOf = ({ readAt }: PageSource, owner: OwnerFormat) =>
-  formatValue(readAt, "datetime", owner) ?? noValueText;
+const timeFormats: readonly ValueFormat[] = isCopy
+  ? ["date", "time"]
+  : ["datetime"];
+
+const timeOf = ({ readAt }: PageSource, owner: OwnerFormat) => {
+  const texts = timeFormats.map((format) => formatValue(readAt, format, owner));
+  return texts.includes(undefined) ? noValueText : texts.join(", ");
+};
 
 const lineOf = (source: PageSource, owner: OwnerFormat) =>
   element("li", {}, [
