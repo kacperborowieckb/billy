@@ -138,7 +138,7 @@ A record line names its target: the record that the call changes, not only the k
 
 ## What the Owner is told
 
-Billy says a change once, in its own sentence. Code adds a told sentence only in these cases ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)):
+Billy says a change once, in its own sentence. Code adds a told sentence only in these cases ([0146](../decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md)):
 
 | Item | Told sentence | When code adds it |
 | --- | --- | --- |
@@ -341,7 +341,7 @@ A refusal gives a `not_done` item, as for each other change. A later undo of the
 
 ### When an undo in words waits for the Owner
 
-An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `UnlessInOwnerWords` ([Approvals and trust](approvals-and-trust.md#owner-tap), [0140](../decisions/0140-an-undo-in-the-owners-own-words-needs-no-tap.md)).
+An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `UnlessInOwnerWords` ([Approvals and trust](approvals-and-trust.md#owner-tap), [0145](../decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md)).
 
 - **It runs at once** when the Turn has words that the Owner wrote and no outside text of its own. Outside text of earlier Turns does not count.
 - **It waits for a tap** when the Turn has outside text of its own: a forwarded message, a quoted message, `untrusted` File text, or a tool result that is `untrusted`, for example a mail. It also waits when the Turn has no words of the Owner.
@@ -360,7 +360,7 @@ An undo is not undoable itself, so its tool is `Lasting`. Its Owner tap is `Unle
 
 ## The buttons of earlier messages
 
-No new message has an Undo button, except a queued send that nobody can take back. The rules here hold for it and for the messages that were sent before [0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md).
+No new message has an Undo button, except a queued send that nobody can take back. The rules here hold for it and for the messages that were sent before [0146](../decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md).
 
 The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same press path, table, and message edit. It runs no tool. The `Stop` button of a [Background Job](background-jobs.md#stop) (item id `j<job id>`) uses them too: it calls `stopBackgroundJob` and goes away when the job has ended. The buttons `Stop`, `Done`, and `Keep going` of a [Goal Plan](goals.md#in-the-brief) in the Brief (item ids `s<plan id>`, `d<question id>`, and `c<question id>`) use them too, and so do `Show me`, `Add to calendar`, `Yes`, `Start`, `Details`, `Not now`, and `No` of a [Goal Help](goals.md#goal-help) (item ids `h<help id>`, `a<help id>`, `y<help id>`, `w<help id>`, `i<help id>`, `q<help id>`, and `z<help id>`).
 
@@ -376,7 +376,7 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 
 - The undo of an unlink fails, and changes nothing, when the undo of its capture removed the other Note first.
 - The undo of a new Note is refused after a later write to the Note, also when an undo of that write put the Note back, because the `lastCheckedAt` time differs.
-- The list of changes does not hold a change that code could not confirm. It also does not hold a change with no inverse, or a Goal Plan of the night, from before [0140](../decisions/0140-an-undo-in-the-owners-own-words-needs-no-tap.md).
+- The list of changes does not hold a change that code could not confirm. It also does not hold a change with no inverse, or a Goal Plan of the night, from before [0145](../decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md).
 - An undo in words edits a message of a queued send. It does not edit an earlier message with a "Done" line: a later tap on that button says "This is already undone" and edits the message then.
 - A tap waits for a Turn that runs, so its notice can come too late for Telegram to show it. The edit of the message still shows the result.
 - A reset between a send and its record keeps the buttons, which still undo, but code cannot edit that message.
@@ -403,5 +403,5 @@ The `Revoke` button of a [Grant](approvals-and-trust.md#grants) uses the same pr
 - A change whose values are not from the Owner words must be named, so the Owner sees what outside text could have changed ([#667](https://github.com/kacperborowieckb/billy/issues/667), [0075](../decisions/archive/0075-write-classes.md)).
 - A failed try that the model fixed in the same run gets no item, so the Owner does not read "I could not" for a change that exists ([0079](../decisions/archive/0079-live-test-fixes-499.md)).
 - Code, not the model, runs the inverse, and only while the state is as the change left it. So an undo puts back exactly one change and never overwrites a later one ([0071](../decisions/archive/0071-receipts.md)).
-- The Owner's own words are the consent for an undo, so it needs no tap. With outside text in the Turn, that text could have asked for the undo, so a tap decides ([0140](../decisions/0140-an-undo-in-the-owners-own-words-needs-no-tap.md)).
+- The Owner's own words are the consent for an undo, so it needs no tap. With outside text in the Turn, that text could have asked for the undo, so a tap decides ([0145](../decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md)).
 - The Owner reads in the Approval a description of the reversed change that code writes with no outside text ([0081](../decisions/archive/0081-live-test-fixes-507.md)). The tap or the words of the Owner decide an undo, so it has no review of its own ([#670](https://github.com/kacperborowieckb/billy/issues/670)).

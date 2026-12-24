@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of changes also shows a Goal Plan that the Night Review started, with an undo. [0141](0141-messages-show-no-receipt-lines-and-no-control-buttons.md): the Brief tells only a new plan of the night, in one sentence with no Stop button.
+Partly superseded: [0145](0145-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of changes also shows a Goal Plan that the Night Review started, with an undo. [0146](0146-messages-show-no-receipt-lines-and-no-control-buttons.md): the Brief tells only a new plan of the night, in one sentence with no Stop button.
 
 Date: 2026-12-16
 

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0126](0126-a-mail-needs-one-tap.md): section 11: a mail gets no Grant, so Gmail send as a proof tool stays unbuilt. [0141](0141-messages-show-no-receipt-lines-and-no-control-buttons.md): section 8: the Receipt has no Undo buttons, and the next message of the job or the next Brief tells its changes.
+Partly superseded: [0126](0126-a-mail-needs-one-tap.md): section 11: a mail gets no Grant, so Gmail send as a proof tool stays unbuilt. [0146](0146-messages-show-no-receipt-lines-and-no-control-buttons.md): section 8: the Receipt has no Undo buttons, and the next message of the job or the next Brief tells its changes.
 
 Date: 2026-12-11
 

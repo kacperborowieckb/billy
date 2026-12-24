@@ -1,6 +1,6 @@
 # 0098: A Receipt line of an undoable change has an Undo button
 
-Status: superseded by [0141](../0141-messages-show-no-receipt-lines-and-no-control-buttons.md). A press on an Undo button of an earlier message still works as this record says.
+Status: superseded by [0146](../0146-messages-show-no-receipt-lines-and-no-control-buttons.md). A press on an Undo button of an earlier message still works as this record says.
 
 ## Decision
 

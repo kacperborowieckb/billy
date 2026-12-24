@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0141](0141-messages-show-no-receipt-lines-and-no-control-buttons.md): the Brief tells the plan in one sentence with no Stop button. The permission still starts only after that Brief.
+Partly superseded: [0146](0146-messages-show-no-receipt-lines-and-no-control-buttons.md): the Brief tells the plan in one sentence with no Stop button. The permission still starts only after that Brief.
 
 Date: 2026-12-24
 

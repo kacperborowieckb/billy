@@ -1,4 +1,4 @@
-# 0141: Messages show no Receipt lines and no control buttons
+# 0146: Messages show no Receipt lines and no control buttons
 
 Status: accepted
 
@@ -17,7 +17,7 @@ The mark **(chosen in this record)** shows a rule that the spec does not say.
 3. **The name decides.** Code looks for the name of the changed record in the text, or for its time when it has no name. A run that made such a change cannot end with a reaction or with silence.
 4. **Housekeeping is silent.** A style rule, a follow-up, and an Open Loop that Billy closes by itself give no sentence, except when the change ran and the run read outside text.
 5. **A failed change always gets the sentence** (chosen in this record). Code does not read if the text of the model already says it, because it cannot tell "I could not move it" from "I moved it".
-6. **A button answers a question of Billy or saves typing.** The Undo buttons and the Stop buttons of a watch message, of the start of a job, of a list of jobs, and of the Brief go away. The button Show me of a running job ([0139](0139-billy-picks-the-form-of-a-job-result.md)) stays, because it asks for a picture and changes nothing. The Owner undoes and stops in words ([0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md)).
+6. **A button answers a question of Billy or saves typing.** The Undo buttons and the Stop buttons of a watch message, of the start of a job, of a list of jobs, and of the Brief go away. The button Show me of a running job ([0139](0139-billy-picks-the-form-of-a-job-result.md)) stays, because it asks for a picture and changes nothing. The Owner undoes and stops in words ([0145](0145-an-undo-in-the-owners-own-words-needs-no-tap.md)).
 7. **One Undo button stays:** a queued send that nobody can take back keeps its cancel button for the 20 seconds that it waits, because typing is too slow. A queued change that can be undone shows no line and no button. Rule 2 still holds for it: when the text does not name it, code adds a plain sentence, "I will add ..." or "I added ...".
 8. **A job tells its changes in its next message.** It sends no message about them. When the Brief comes first, or when the job sends no message, the Brief names them in plain sentences. A queued send that nobody can take back still gets its own message, because of rule 7 (chosen in this record).
 9. **The Brief has no code line about the night.** A closed Open Loop is housekeeping and is only in the list of changes. A new Goal Plan that the Owner did not start is told once, in one sentence, before work for it starts: a Quiet Look and a Planned Job wait for that Brief.
