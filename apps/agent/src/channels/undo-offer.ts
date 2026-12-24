@@ -165,9 +165,6 @@ const goalStopOfferPrefix = "s";
 
 export const goalPlanIdOfStopOfferId = idAfterPrefix(goalStopOfferPrefix);
 
-export const goalStopOfferOf = (goalPlanId: string, goal: string) =>
-  goalOfferOf(goalStopOfferPrefix, goalPlanId, goal);
-
 const goalReachedOfferPrefix = "d";
 
 export const questionIdOfReachedOfferId = idAfterPrefix(goalReachedOfferPrefix);

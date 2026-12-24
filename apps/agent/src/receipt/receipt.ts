@@ -33,6 +33,7 @@ export type ReceiptCase = (typeof receiptCases)[number];
 
 export type ReceiptScope =
   | { readonly _tag: "EveryChange" }
+  | { readonly _tag: "ChangesOfJob"; readonly readOutsideText: boolean }
   | {
       readonly _tag: "SavedOutsideAndNotDone";
       readonly outsideCalls: ReadonlySet<string>;
@@ -46,6 +47,10 @@ export type OutsideChangesOfRun = Omit<
 
 export const everyChange: ReceiptScope = { _tag: "EveryChange" };
 
+export const changesOfJob = (read: {
+  readonly readOutsideText: boolean;
+}): ReceiptScope => ({ _tag: "ChangesOfJob", ...read });
+
 export const savedOutsideAndNotDone = (
   outside: OutsideChangesOfRun
 ): ReceiptScope => ({ _tag: "SavedOutsideAndNotDone", ...outside });
@@ -55,7 +60,7 @@ const namesItem = (
   { toolCallId }: ToolCallPart,
   { case: itemCase }: ReceiptItem
 ) =>
-  scope._tag === "EveryChange" ||
+  scope._tag !== "SavedOutsideAndNotDone" ||
   itemCase !== "done" ||
   scope.outsideCalls.has(toolCallId);
 
@@ -94,6 +99,7 @@ const itemFields = {
   told: Schema.optionalKey(
     Schema.Struct({
       sentence: Schema.String,
+      sentenceWhenSent: Schema.optionalKey(Schema.String),
       names: Schema.Array(Schema.String),
     })
   ),

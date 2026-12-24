@@ -48,9 +48,9 @@ The Night Review has the step `goals` with the Model Task `goal_planning`. It fo
 
 ## In the Brief
 
-- **New plans.** The next Brief has one code line for each plan that no Brief showed, from the chat or from the night: `New plan for your goal "run a marathon". Next step: <text>`, with a Stop button. A plan that ended before the Brief gets no line.
+- **New plans.** Code adds to the next Brief one plain sentence for each plan of the Night Review that no Brief told, with no button: `I made a plan for your goal "run a marathon". The next step is: <text>` ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)). A plan that the Owner started in the chat gets none, because the reply said it. A plan that ended before the Brief gets none.
 - **Once.** A plan counts as shown only after that Brief is sent. A Brief that fails leaves the lines for the next one. An unconfirmed send leaves them too, so the Owner can see a line twice but never zero times.
-- **Stop** ends that plan only. The same fact or the same goal starts no new plan at night. The Owner can continue it in words.
+- **A stop in words** ends that plan only, and so does a Stop button of an earlier Brief. The same fact or the same goal starts no new plan at night. The Owner can continue it in words.
 - The Run block gives the model only the counts. When the model writes no text, the message is the code lines alone.
 
 ### The question about a reached goal
@@ -172,7 +172,7 @@ A Planned Job is the one next job that Billy, or the Owner in the chat, set for 
 
 - **When.** At the end of a job of the goal (`planJobAfterJob`), in a Quiet Look that started no job (`planJobInLook`), and in the chat with the tool `planned_jobs`.
 - **Which goal.** Code picks one goal for each step: the one whose last job is the oldest. It skips a goal that `planningBarOf` stops, a goal in the [back-off](#the-back-off), a goal with a running job, and a goal with an open Planned Job. It asks again about a goal only after a change of the plan, a new end in its Work Log, a missed job, or the days of an unchanged goal.
-- **`planningBarOf` is the one gate.** It stops a plan that is not active, a plan of the Night Review that no Brief has shown yet with its Stop button, a plan with `untrusted` notes, a goal whose web search waits for a Yes or got a No, and a goal with each kind of help stopped.
+- **`planningBarOf` is the one gate.** It stops a plan that is not active, a plan of the Night Review that no Brief has told yet, a plan with `untrusted` notes, a goal whose web search waits for a Yes or got a No, and a goal with each kind of help stopped.
 - **The input.** One JSON object with the goal, its notes, the open kinds, the lines of the [Work Log](work-log.md), the last missed task, and the tasks that the Owner stopped. A Finding gives its id, its time, if it is new, its hosts, its dates, and its numbers (`findingFactsOf`). Its text and its key are there only with the Trust Level `owner`. The key of a Finding that the Owner corrected is never there, because it still comes from the earlier run. So the input holds no text of a page, a mail, or a stranger.
 - **The answer** is one job or none. The new job keeps the ids of all records that the input came from, so a [Forget](work-log.md#forget) of one also takes the job that it started. Code drops the answer when it names a Finding that was not in the input, a past time, a kind that is not open, or an Operator secret.
 - **The money.** The call has the Model Task `quiet_look` and counts toward the [Self-started Budget](schedules-and-proactivity.md#budgets), which code checks before it.
@@ -274,7 +274,7 @@ The goal step, the Quiet Looks, the Goal Job, and the labels of its help are wor
 ## Why
 
 - The goal stays in the words of the Owner, so that Billy cannot change what they want.
-- A plan needs no tap to start, because it changes nothing outside, the Owner sees it in the next Brief, and Stop or an undo ends it.
+- A plan needs no tap to start, because it changes nothing outside, the Owner reads it in the next Brief, and a stop or an undo in words ends it.
 - A look compares in code first, so a day with nothing new costs nothing.
 - A goal has no due time, so without a stop in code the messages about an ignored goal would never end.
 - An ended plan stays, because a deleted one would come back from the same Profile fact.

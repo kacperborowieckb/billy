@@ -1,10 +1,6 @@
 import { Effect, Option } from "effect";
 
-import {
-  goalReachedOfferOf,
-  goalStopOfferOf,
-  keepGoalOfferOf,
-} from "../channels/undo-offer.ts";
+import { goalReachedOfferOf, keepGoalOfferOf } from "../channels/undo-offer.ts";
 import type { UndoOffer } from "../channels/undo-offer.ts";
 import {
   goalHelpLinesOf,
@@ -70,7 +66,7 @@ export const briefGoalsSection = (goals: BriefGoals) => {
     ...(newPlanCount === 0
       ? []
       : [
-          `${newPlanCount === 1 ? "a line about one new Goal Plan" : `lines about ${newPlanCount} new Goal Plans`} that you made, each with a Stop button`,
+          `${newPlanCount === 1 ? "a sentence about one new Goal Plan" : `sentences about ${newPlanCount} new Goal Plans`} that you made`,
         ]),
     ...(asksIfReached
       ? ["one question that asks if a goal is reached, with buttons"]
@@ -88,8 +84,8 @@ export const briefGoalsSection = (goals: BriefGoals) => {
       ];
 };
 
-const newPlanLineOf = ({ goal, nextStep, state }: GoalPlan) =>
-  `New plan for your goal ${targetTitle(goal)}${state === "paused" ? " (paused)" : ""}. Next step: ${nextStep}`;
+const newPlanSentenceOf = ({ goal, nextStep, state }: GoalPlan) =>
+  `I made a plan for your goal ${targetTitle(goal)}${state === "paused" ? ", and it is paused" : ""}. The next step is: ${nextStep}`;
 
 export interface BriefGoalLines {
   readonly lines: readonly string[];
@@ -105,7 +101,7 @@ export const briefGoalLinesOf = Effect.fnUntraced(function* briefGoalLinesOf(
   const help = yield* goalHelpLinesOf(eventId);
   return {
     lines: [
-      ...newPlans.map(newPlanLineOf),
+      ...newPlans.map(newPlanSentenceOf),
       ...Option.toArray(question).map(
         ({ plan }) =>
           `Your goal ${targetTitle(plan.goal)} looks reached. Is it done?`
@@ -113,9 +109,6 @@ export const briefGoalLinesOf = Effect.fnUntraced(function* briefGoalLinesOf(
       ...help.lines,
     ],
     offers: [
-      ...newPlans.map(({ goalPlanId, goal }) =>
-        goalStopOfferOf(goalPlanId, targetTitle(goal))
-      ),
       ...Option.toArray(question).flatMap(({ questionId }) => [
         goalReachedOfferOf(questionId),
         keepGoalOfferOf(questionId),
@@ -135,7 +128,7 @@ export const briefGoalsTextForModel = Effect.fnUntraced(
       ...(newPlans.length === 0
         ? []
         : [
-            `(Lines that code added under this message. You made these new Goal Plans: ${newPlans.map(({ goalPlanId }) => goalPlanId).join(", ")}. The Owner can tap Stop. Read and change them with ${goalPlanToolName}.)`,
+            `(Sentences that code added under this message. You made these new Goal Plans: ${newPlans.map(({ goalPlanId }) => goalPlanId).join(", ")}. Read, change, and stop them with ${goalPlanToolName}.)`,
           ]),
       ...Option.toArray(question).map(
         ({ plan }) =>

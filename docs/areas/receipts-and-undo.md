@@ -2,7 +2,7 @@
 
 The current rules for the record that code keeps of the changes of a run, for what the Owner is told about them, and for the undo of a change in words. Terms follow [CONTEXT.md](../../CONTEXT.md). The gate, the call classes, Auto-review, and its limits are in [approvals-and-trust.md](approvals-and-trust.md). Delivery, the Conversation, and Turn progress are in [conversation-and-turns.md](conversation-and-turns.md). The code is in `apps/agent/src/receipt`.
 
-The design of the [Night Review](schedules-and-proactivity.md#night-review) is [decision 0114](../decisions/0114-night-review.md). The rules of its parts are in the docs that the table of that section names. The undo of a change of the Night Review ([The list of changes](#the-list-of-changes)) and the line about its closes ([The line in the Brief](#the-line-in-the-brief)) are built.
+The design of the [Night Review](schedules-and-proactivity.md#night-review) is [decision 0114](../decisions/0114-night-review.md). The rules of its parts are in the docs that the table of that section names. The undo of a change of the Night Review ([The list of changes](#the-list-of-changes)) is built.
 
 ## Terms
 
@@ -58,7 +58,7 @@ The Receipt holds a change that code cannot confirm as an `unconfirmed` item, in
 
 - A call that a [Grant](approvals-and-trust.md#grants) covers has a `queued` item in every run: `Adds in 20 s: <Short line of the call>` (the effect of the Outcome declaration: `Adds`, `Changes`, or `Sends`). A send that nobody can take back shows this line with an Undo button that stops the send, and code edits the line when the send settles. A queued change that can be undone shows no line and no button: the Owner stops it or takes it back in words ([Outbox](approvals-and-trust.md#outbox)).
 - In a Stored Script run, code tells each change in one plain paragraph to the Primary Channel, with no button and no model call ([Code mode](code-mode.md#stored-scripts), [#913](https://github.com/kacperborowieckb/billy/issues/913)).
-- A Trigger Turn and a Scheduled Task Turn follow the rules of a message run. A Job Turn that changed something gets one code message of the job with a sentence for each change, held only by Quiet Hours ([Approvals and trust](approvals-and-trust.md#runs-without-owner-words), [Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)).
+- A Trigger Turn and a Scheduled Task Turn follow the rules of a message run. A Job Turn sends no message about its changes: the next message of the job names them, or the next Brief ([Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)).
 
 ### `saved`: a change that Billy made by itself
 
@@ -282,11 +282,13 @@ The Owner can ask what Billy changed, for example "what did you change?", and un
 - **An undone change is not made again.** The rules of each kind are in [The memory step](schedules-and-proactivity.md#the-memory-step) and [Follow-up Habits](schedules-and-proactivity.md#follow-up-habits).
 - After a Forget, the list holds no id and no text of the forgotten item ([storage-and-forget.md](storage-and-forget.md)).
 
-### The line in the Brief
+### The Brief names the changes of jobs
 
-- Code adds one line under the text of the Brief for the Open Loops that the Night Review closed ([the close of an Open Loop](schedules-and-proactivity.md#the-close-of-an-open-loop), `night-review/brief-closes.ts`). It is not part of the Receipt of the Brief, because no call of that run made the change.
-- The line has one button of [an earlier message](#the-buttons-of-earlier-messages) for each close, and no limit of its own: a run closes at most `maxUnaskedChangesPerRun` (3).
-- A press opens that Open Loop again, with the usual [refusals](#refusals). The edit of the message adds "(undone)" after the title of that close, and the rest of the line stays (`partOfLine` of an `UndoOffer`).
+- Code adds to the Brief one plain sentence for each change of a [Background Job](background-jobs.md#calls-that-wait-for-the-owner) that no message of the job named before (`background-job/untold-job-changes.ts`). The Run block tells the model only that code does this, with no text of a change. When the model writes no text, the message is the sentences alone.
+- **Once.** The Brief marks the changes that it carries (`brief_event_id`) and the time when it was sent (`shown_at`), also after a reset that follows the send. A Brief that failed leaves them due. The next Brief deletes the rows that were shown.
+- **Scope.** A job tells each change that it made, also one that the Owner asked for, because the Owner did not see the run. Housekeeping is silent as in each other run.
+- The Write-back of the Brief names the job ids, so the Forget of a job finds the Brief that quotes it.
+- The Brief does not name an Open Loop that the Night Review closed ([the close of an Open Loop](schedules-and-proactivity.md#the-close-of-an-open-loop)).
 
 ### The undo tool
 

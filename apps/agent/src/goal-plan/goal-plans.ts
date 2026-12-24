@@ -353,7 +353,13 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
     const rows = yield* database
       .update(goalPlans)
       .set({ briefEventId })
-      .where(and(isNull(goalPlans.shownAt), ne(goalPlans.state, "ended")))
+      .where(
+        and(
+          eq(goalPlans.startedBy, "night_review"),
+          isNull(goalPlans.shownAt),
+          ne(goalPlans.state, "ended")
+        )
+      )
       .returning({ goalPlanId: goalPlans.goalPlanId });
     return rows.length;
   });

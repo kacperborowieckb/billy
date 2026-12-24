@@ -6,12 +6,12 @@ import { PendingApprovals } from "../approval/pending-approvals.ts";
 import { sourceConnectionsOfRows } from "../approval/source-connections.ts";
 import { carriedReasonsOfStart } from "../approval/start-trust.ts";
 import type { CarriedStartReason } from "../approval/start-trust.ts";
+import { briefJobChangesTextForModel } from "../background-job/untold-job-changes.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { briefGoalsTextForModel } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
 import { McpConnections } from "../mcp/mcp-connections.ts";
 import type { AgentTools } from "../model-gateway/agent-tool.ts";
-import { briefClosesTextForModel } from "../night-review/brief-closes.ts";
 import { FollowUpHabits } from "../night-review/follow-up-habits.ts";
 import {
   leastTrusted,
@@ -274,7 +274,7 @@ const appendWriteBack = Effect.fnUntraced(function* appendWriteBack({
           proposedApprovalLines: proposals.map(approvalLineOf),
           receipt,
           codeLines: [
-            ...(yield* briefClosesTextForModel(eventId)),
+            ...(yield* briefJobChangesTextForModel(eventId)),
             ...(yield* briefSkippedRemindersTextForModel(eventId)),
             ...goals.lines,
           ],

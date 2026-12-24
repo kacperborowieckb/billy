@@ -19,8 +19,7 @@ import { jobTurnEventIdOf } from "./job-turn-event-id.ts";
 const stepsText = (steps: number) =>
   steps === 1 ? "1 step" : `${steps} steps`;
 
-export const changesWithReceiptsText =
-  "The changes that I made with no tap are in my messages with Undo buttons.";
+export const changesStayText = "The changes that I made before that stay.";
 
 export const picturesBeforeFailureText =
   "The pictures that I took before that follow.";
@@ -36,7 +35,7 @@ const changesText = (
   untappedChanges: number
 ) => {
   const parts = [
-    ...(untappedChanges > 0 ? [changesWithReceiptsText] : []),
+    ...(untappedChanges > 0 ? [changesStayText] : []),
     ...(doneCalls.length > 0 ? [approvedChangesText(doneCalls)] : []),
   ];
   return parts.length === 0 ? "I changed nothing." : parts.join(" ");

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of memory changes is now `list_changes`, one list of the changes of the chat, of jobs, and of the night.
+Partly superseded: [0140](0140-an-undo-in-the-owners-own-words-needs-no-tap.md): the list of memory changes is now `list_changes`, one list of the changes of the chat, of jobs, and of the night. [0141](0141-messages-show-no-receipt-lines-and-no-control-buttons.md): the Brief has no line about the closes of the night.
 
 Date: 2026-12-13
 

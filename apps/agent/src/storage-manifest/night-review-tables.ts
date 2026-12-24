@@ -22,7 +22,7 @@ export const nightReviewTables: readonly StorageEntry[] = [
   tableEntry("personal-agent", "night_review_changes", {
     scope: perOwnerObject,
     content: noOwnerContent(
-      "The kind and the time of a change, its Note ids, the Event id of the Owner message behind it, and the Event id and the time of the Brief that names it"
+      "The kind and the time of a change, its Note ids, and the Event id of the Owner message behind it"
     ),
     forget: deleteRows("note_ids", "message_event_id"),
     export: exportRows,

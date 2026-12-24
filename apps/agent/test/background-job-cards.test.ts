@@ -3,7 +3,6 @@ import { DateTime, Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ownerWaitStepName } from "../src/background-job/background-job-workflow.ts";
-import { jobReceiptLead } from "../src/background-job/job-receipt.ts";
 import { jobCardsText } from "../src/background-job/job-turn-commit.ts";
 import {
   finishJobToolName,
@@ -198,10 +197,10 @@ const lastJobPromptText = () =>
 
 const actionItems = [1, 2, 3, 4, 5].map((item) => `Action item ${item}`);
 
-const receiptMessageOf = (texts: readonly string[]) =>
+const changesBefore = (texts: readonly string[], message: string) =>
   expect.stringMatching(
     new RegExp(
-      `^${jobReceiptLead}\n\n${texts.map((text) => `I set the reminder "${text}" for .+\\.`).join(" ")}$`,
+      `^${texts.map((text) => `I set the reminder "${text}" for .+\\.`).join(" ")}\n\n${message}$`,
       "u"
     )
   );
@@ -219,7 +218,7 @@ afterEach(() => {
 });
 
 describe("A Background Job that changes things", { timeout: 60_000 }, () => {
-  it("runs Reminders up to the change limit with a Receipt and no button, sends one Batch card for the others, sets them after the tap, and the next Job Turn sees the outcomes", async () => {
+  it("runs Reminders up to the change limit and names them with no button in the message of the one Batch card for the others, sets them after the tap, and the next Job Turn sees the outcomes", async () => {
     const ownerId = await awakeOwnerInWarsaw(9201);
     scriptJobModel([
       ...actionItems.map((text, index) => reminder(text, index + 1)),
@@ -240,8 +239,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
     const ranWithoutTap = actionItems.slice(0, jobChangeLimit);
     expect(sentTexts()).toEqual([
       startReply,
-      receiptMessageOf(ranWithoutTap),
-      jobCardsText,
+      changesBefore(ranWithoutTap, jobCardsText),
       expect.stringContaining("These wait for your Approval:"),
     ]);
     expect(fakeTelegram.sent[1]?.body.reply_markup).toBeUndefined();
@@ -300,8 +298,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
     expect(await reminderTextsOf(ownerId)).toEqual(earlierItems);
     expect(sentTexts()).toEqual([
       startReply,
-      receiptMessageOf(earlierItems),
-      jobCardsText,
+      changesBefore(earlierItems, jobCardsText),
       expect.stringContaining("This waits for your Approval:"),
     ]);
   });
@@ -334,8 +331,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
     });
     expect(sentTexts()).toEqual([
       startReply,
-      receiptMessageOf(earlierItems),
-      jobCardsText,
+      changesBefore(earlierItems, jobCardsText),
       expect.stringContaining("This waits for your Approval:"),
     ]);
 
@@ -411,8 +407,8 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
     );
     expect(await waitingReminderTextsOf(ownerId)).toEqual(["Call Ana"]);
     expect(
-      sentTexts().filter((text) => text?.startsWith(jobReceiptLead))
-    ).toEqual([receiptMessageOf(earlierItems)]);
+      sentTexts().filter((text) => text?.includes("I set the reminder"))
+    ).toEqual([changesBefore(earlierItems, jobCardsText)]);
     expect(await approvalsOf(ownerId)).toMatchObject([{ state: "executed" }]);
   });
 
@@ -429,8 +425,7 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
     const card = await openCard(ownerId, "approval");
     expect(sentTexts()).toEqual([
       startReply,
-      receiptMessageOf(earlierItems),
-      "I propose one Reminder for the plants.",
+      changesBefore(earlierItems, "I propose one Reminder for the plants."),
       expect.stringContaining("This waits for your Approval:"),
     ]);
     const job = await waitFor(async () => {
@@ -452,6 +447,6 @@ describe("A Background Job that changes things", { timeout: 60_000 }, () => {
     );
     await scheduler.wait(300);
     expect(fakeModel.doGenerateCalls).toHaveLength(modelCallsBeforeTap);
-    expect(sentTexts()).toHaveLength(4);
+    expect(sentTexts()).toHaveLength(3);
   });
 });

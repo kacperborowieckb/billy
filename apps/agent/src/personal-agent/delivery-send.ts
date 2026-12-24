@@ -7,6 +7,7 @@ import {
   listedOwnShowJobOffersOf,
   showJobOffersOfStart,
 } from "../background-job/show-job-offers.ts";
+import { jobChangesOfBrief } from "../background-job/untold-job-changes.ts";
 import {
   appChannelName,
   appConversationId,
@@ -24,7 +25,6 @@ import { isSettledOffer, textWithUndoneLines } from "../channels/undo-offer.ts";
 import { inTranscriptTurn } from "../display-transcript/display-transcript.ts";
 import { briefGoalLinesOf } from "../goal-plan/brief-goals.ts";
 import { Journal } from "../journal/journal.ts";
-import { briefClosesLineOf } from "../night-review/brief-closes.ts";
 import { ownWorkOffersOf } from "../own-work/own-work-offers.ts";
 import { messageWithChanges } from "../receipt/message-with-changes.ts";
 import { recordReceiptMetrics } from "../receipt/receipt-metrics.ts";
@@ -155,7 +155,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const receipt = yield* progress.receiptFor(event.eventId);
   const completedSteps = yield* progress.completedFor(event.eventId);
   const grantList = grantListOfSteps(completedSteps);
-  const closesLine = yield* briefClosesLineOf(event.eventId);
+  const jobChanges = yield* jobChangesOfBrief(event.eventId);
   const goals = yield* briefGoalLinesOf(event.eventId);
   const skippedReminders = yield* briefSkippedReminderLinesOf(event.eventId);
 
@@ -176,10 +176,6 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
   const offers = yield* Effect.forEach(
     [
       ...(yield* undoOffersOf(event.eventId, receipt)),
-      ...Option.match(closesLine, {
-        onNone: () => [],
-        onSome: ({ offers: closeOffers }) => closeOffers,
-      }),
       ...goals.offers,
       ...(yield* showJobOffersOfStart(event.eventId)),
       ...listedOwnShowJobOffersOf(completedSteps),
@@ -192,8 +188,7 @@ export const sendPlanned = Effect.fnUntraced(function* sendPlanned({
     shownOfferOf
   );
   const sentText = [
-    messageWithChanges(text, receipt),
-    ...Option.toArray(closesLine).map(({ line }) => line),
+    messageWithChanges(messageWithChanges(text, receipt), jobChanges.receipt),
     ...skippedReminders,
     ...goals.lines,
     ...Option.toArray(grantList).map(({ lines }) => lines),

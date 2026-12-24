@@ -209,7 +209,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - `settings` with op `time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
 - A second time zone change creates no second Brief. A cancelled Brief is not created again.
 - The Owner moves, changes, and cancels the Brief with the Schedule tools.
-- **Goals.** Code adds a line with a Stop button for each new Goal Plan, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons. One kind is the question to start a [suggested watch](goals.md#the-suggested-watch).
+- **Goals.** Code adds one sentence with no button for each new Goal Plan that the Owner did not start, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons. One kind is the question to start a [suggested watch](goals.md#the-suggested-watch).
 - The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
 - **Expired Approvals.** Only the Run block of the Brief lists the cards that expired with no answer in its period: each kind of Pending Approval, Proposals and Server Questions included, but no Check-in card.
   - An entry is the line of the Summary open items: id, tool, and local expiry time. It holds no summary, input, or service text, so it adds no Untrusted Content.
@@ -276,7 +276,7 @@ The outcome tools `stay_silent` and `react`, their refusals, and the silence tra
 | The nightly run and saved facts | [#955](https://github.com/kacperborowieckb/billy/issues/955) | This doc | Built |
 | The list of changes and its undo | [#956](https://github.com/kacperborowieckb/billy/issues/956) | [receipts-and-undo.md](receipts-and-undo.md#the-list-of-changes) | Built |
 | Replace duplicate and outdated Notes | [#957](https://github.com/kacperborowieckb/billy/issues/957) | This doc | Built |
-| Close finished Open Loops, with one line in the Brief | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md#the-line-in-the-brief) | Built |
+| Close finished Open Loops | [#958](https://github.com/kacperborowieckb/billy/issues/958) | This doc, [receipts-and-undo.md](receipts-and-undo.md#the-list-of-changes) | Built |
 | One Brief question about an outdated Profile fact | [#959](https://github.com/kacperborowieckb/billy/issues/959) | This doc | Built |
 | Outcome Labels | [#960](https://github.com/kacperborowieckb/billy/issues/960) | This doc | Built |
 | Follow-up Habits | [#961](https://github.com/kacperborowieckb/billy/issues/961) | This doc, [conversation-and-turns.md](conversation-and-turns.md), [receipts-and-undo.md](receipts-and-undo.md#the-list-of-changes) | Built |
@@ -331,13 +331,7 @@ The run closes an Open Loop when an Owner message says that it is done or droppe
 - **No active Brief, no close.** Then the request holds no Open Loop. Code checks the Brief again when it applies the change.
 - **Checks.** The message must be in the batch, the Open Loop in the request, and the Note unchanged since code read it. The message must also be newer than the last change of the Note, so an old message never closes an Open Loop that changed or opened again later.
 - **The write** is the same `closeOpenLoop` as in the chat, with the same Journal Entry and the same inverse.
-
-#### The line in the Brief
-
-- Code adds one line under the text of the next Brief for all closes since the last sent Brief, for example `Closed Open Loop, because you said so: "Send the report"`, with one Undo button for each close ([receipts-and-undo.md](receipts-and-undo.md#the-line-in-the-brief)). The model does not write it. The Run block gives it only the count.
-- **Once.** A close stores the Event id of the Brief that carries it (`brief_event_id`), and the time when that Brief was sent (`shown_at`), also after a reset that follows the send. A Brief that fails, or that a limit stops, leaves the line due. An unconfirmed send leaves it due too, so the Owner can see the line twice but never zero times.
-- When the model writes no text for the Brief, the message is the line alone.
-- A close whose Open Loop is open again before the Brief gives no line. With no close, the Brief has no line.
+- **No message names it** ([0141](../decisions/0141-messages-show-no-receipt-lines-and-no-control-buttons.md)). The close is housekeeping, so the Brief has no line about it. The Owner finds it in [the list of changes](receipts-and-undo.md#the-list-of-changes) and undoes it in words.
 - The Write-back of the Brief names the Note ids and the undo item ids of the line, with no Note text.
 
 ### The Profile question

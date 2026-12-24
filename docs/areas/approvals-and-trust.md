@@ -332,7 +332,7 @@ A Job Turn, a Trigger Turn, and a Scheduled Task Turn have no Owner words ([0113
 - **In a Job Turn**, `call_mcp_tool` keeps the call class of each call. A call that is not `Undoable` waits for a tap as before.
 - **A Grant covers a call** under the rule of a run without Owner words ([Grants](#grants)): only values that code checks count. The covered call waits in the [Outbox](#outbox), its `Adds in 20 s` (or `Changes in`, `Sends in`) line is in the Receipt of the run (under the message of a Side Session, in the `receipt` job message after a Job Turn), and it does not count toward the change limit.
 - **Past the change limit**, the next `Undoable` change gets a card in a Job Turn and a Proposal in a Side Session, not the `change_limit` refusal.
-- **Receipt.** A Trigger Turn and a Scheduled Task Turn tell their changes in their message, as a message run does. After a Job Turn that changed something, code queues one job message of the kind `receipt` with one sentence for each change, with no button and no model call ("While I work on what you asked for, I made these changes:"). It is a job message, so only Quiet Hours hold it, and the change runs at once.
+- **Receipt.** A Trigger Turn and a Scheduled Task Turn tell their changes in their message, as a message run does. A Job Turn sends no message about its changes: the next message of the job, or the next Brief, names them ([Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)). The change runs at once.
 
 ## Limits of one run
 

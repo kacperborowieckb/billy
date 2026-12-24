@@ -1,8 +1,6 @@
 import { DateTime, Effect, Option } from "effect";
 
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
-import { recordGoalsShown } from "../goal-plan/brief-goals.ts";
-import { recordClosesShown } from "../night-review/brief-closes.ts";
 import { runNightReview } from "../night-review/night-review.ts";
 import { ProfileQuestions } from "../night-review/profile-questions.ts";
 import {
@@ -13,7 +11,6 @@ import { holdFiredSchedule } from "../own-work/hold-fired-run.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { decideProactiveMessage } from "../proactive/proactive-gate.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
-import { recordSkippedRemindersShown } from "../reminder-check/brief-skipped-reminders.ts";
 import { factsOfSchedule } from "../run-tools/facts-of-run.ts";
 import { runFacts } from "../run-tools/run-facts.ts";
 import type { RunFacts } from "../run-tools/run-facts.ts";
@@ -25,6 +22,7 @@ import { recordWake } from "../wake-reason/record-wake.ts";
 import type { WakeReason } from "../wake-reason/wake-reason-values.ts";
 import { workLogSubjectOfSchedule } from "../work-log/work-log-subject.ts";
 import { agentToolServices } from "./agent-tool-services.ts";
+import { recordBriefShown } from "./brief-shown.ts";
 import { inPrimaryChannel } from "./channel-of-event.ts";
 import { deliveryStateOf, failureNoticeText } from "./delivery.ts";
 import type { DeliveryState } from "./delivery.ts";
@@ -127,9 +125,7 @@ const recover = Effect.fnUntraced(function* recover({
     });
     const questions = yield* ProfileQuestions;
     yield* questions.recordAsked(event.eventId);
-    yield* recordClosesShown(event.eventId);
-    yield* recordGoalsShown(event.eventId);
-    yield* recordSkippedRemindersShown(event.eventId);
+    yield* recordBriefShown(event.eventId);
   }
   if (hasEndedSending(state)) {
     if (sendsProactiveMessage(schedule.value)) {

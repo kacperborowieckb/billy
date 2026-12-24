@@ -38,6 +38,19 @@ const toldSentencesOf = (text: string, { items }: Receipt) =>
 export const isShownWithButton = ({ isStoppableSend }: ReceiptItem) =>
   isStoppableSend === true;
 
+export const changesBeforeMessage = (
+  text: string,
+  receipt: Option.Option<Receipt>
+) =>
+  [
+    ...Option.toArray(receipt).map((kept) =>
+      toldSentencesOf(text, kept).join(" ")
+    ),
+    text,
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n");
+
 export const messageWithChanges = (
   text: string,
   receipt: Option.Option<Receipt>
