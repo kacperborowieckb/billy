@@ -1,9 +1,11 @@
 import type { PageDrawing, PageSource } from "../page-drawing.ts";
+import type { PageUpdateState } from "../page-update.ts";
 import { loginData } from "./telegram-app.ts";
 
-interface LastValues {
+export interface LastValues {
   readonly version: number;
   readonly drawing: PageDrawing;
+  readonly update?: PageUpdateState;
 }
 
 export class RequestRefusedError extends Error {
@@ -16,8 +18,11 @@ export class RequestRefusedError extends Error {
   }
 }
 
-const { lastValuesPath = "", currentSourcePath = "" } =
-  document.documentElement.dataset;
+const {
+  lastValuesPath = "",
+  currentSourcePath = "",
+  updatePath = "",
+} = document.documentElement.dataset;
 
 const pageId = new URL(window.location.href).searchParams.get("page") ?? "";
 
@@ -40,6 +45,13 @@ const ask = async <Answer>(
 };
 
 export const readLastValues = () => ask<LastValues>(lastValuesPath, { pageId });
+
+export const startUpdate = async () => {
+  const answer = await ask<{ readonly update: PageUpdateState }>(updatePath, {
+    pageId,
+  });
+  return answer.update;
+};
 
 export const readCurrentSource = async (version: number, source: string) => {
   const answer = await ask<{ readonly source: PageSource }>(currentSourcePath, {

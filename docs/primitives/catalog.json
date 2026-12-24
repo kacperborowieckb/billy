@@ -1102,6 +1102,7 @@
         "docs/areas/browser.md",
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
+        "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
       ]
     },
@@ -1512,7 +1513,7 @@
         "The approval contract defines the PressApproval and ShowApprovalDetails frames of the app, the PressStored and PressAnswered frames of the server, the answers of a press, and the button labels (approvalButtonLabels) that Telegram and the app show; the transcript contract defines the shown fields of an Approval in the BillyApprovals and ApprovalsEdited items, with optional answerLabels that replace Approve and Reject for that Approval (a Routine card shows Start and No).",
         "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line.",
         "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer.",
-        "The page contract (billy-page.ts) holds the routes that open and list Billy Pages, their requests, and their answers."
+        "The page contract (billy-page.ts) holds the routes that open, update, and list Billy Pages, their requests, and their answers."
       ],
       "roots": ["packages/contracts"],
       "docs": [
@@ -2069,7 +2070,8 @@
         "The bench also makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.",
         "telegramPageDocument is the document of a Telegram Mini App around a live page, and telegramPolicy is its content security policy.",
         "The bench can also open a page of a running local Worker by its address, and it can run on WebKit.",
-        "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address."
+        "The app-page module holds what the app puts around a live page in its web view: the listener, the script for new values, and the checks of a message, a link, and an address.",
+        "The Update bar of the Telegram document and the words of an Update (page-update.ts) are outside the sandboxed page."
       ],
       "roots": ["packages/billy-page"],
       "docs": [
@@ -2083,11 +2085,12 @@
       "purpose": [
         "Makes, stores, sends, and opens the pages of the Owner (apps/agent/src/billy-page).",
         "BillyPages is the store: a page, its versions, the last value of each source, and its files.",
-        "readPageSource reads one frozen Page Source of any kind (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
+        "readPageSource reads one frozen live Page Source (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
         "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open.",
+        "A research source holds the result that a Background Job wrote, with a date of code. researchValueOf checks its links, pictures, and size, and updatePage starts the job of an Update.",
         "makePage refuses typed numbers, sources that do not answer, and layout problems, and then stores the page with its picture.",
         "sendPageCards sends the Page cards after the reply, and Channel.sendPageCard is the card of each Channel.",
-        "The Edge routes /pages/open, /pages/last-values, /pages/source, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
+        "The Edge routes /pages/open, /pages/last-values, /pages/source, /pages/update, and /pages/list (only for the app) show a page only to its Owner (apps/agent/src/edge/billy-page-routes.ts).",
         "pnpm control request --open-page opens the newest Page card of a local Worker as Telegram does, and pnpm control device chat --open-page as the app does."
       ],
       "roots": [
@@ -2100,7 +2103,8 @@
         "docs/areas/billy-pages.md",
         "docs/decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md",
         "docs/decisions/0143-a-billy-page-opens-as-a-single-live-page-on-the-web.md",
-        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md"
+        "docs/decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md",
+        "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md"
       ]
     }
   ]

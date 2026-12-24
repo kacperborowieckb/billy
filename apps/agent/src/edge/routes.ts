@@ -301,6 +301,13 @@ export const edgeRoutes = [
     purpose:
       "Reads one source of an open Billy Page now (JSON body pageId, version, and source), keeps the value, and answers with it. A source that cannot be read answers with its last value and the reason in plain words. It calls no model.",
   },
+  {
+    method: "POST",
+    path: "/pages/update",
+    access: "The same proof and the same rate limit as for /pages/last-values",
+    purpose:
+      "Starts one Background Job that does the research of one Billy Page of that Owner again (JSON body pageId), and answers with the state of the Update. While that job runs, a second request starts no job. A page with no research answers 404.",
+  },
 ] as const;
 
 export type EdgeRoute = (typeof edgeRoutes)[number];

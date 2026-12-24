@@ -7,6 +7,8 @@ import {
   currentPageSourcePath,
   LastPageValuesRequestSchema,
   lastPageValuesPath,
+  updatePagePath,
+  UpdatePageRequestSchema,
 } from "@repo/contracts/billy-page";
 import type { PageRefusal } from "@repo/contracts/billy-page";
 import { Clock, Effect, Option, Schema } from "effect";
@@ -41,6 +43,7 @@ const shellHeaders = {
 const shell = telegramPageDocument({
   lastValuesPath: lastPageValuesPath,
   currentSourcePath: currentPageSourcePath,
+  updatePath: updatePagePath,
 });
 
 export const handleOpenPage = () =>
@@ -146,6 +149,11 @@ const openPage = answeredForOwner(
   async (pages, { pageId }) => await pages.lastValues(pageId)
 );
 
+const updatePage = answeredForOwner(
+  UpdatePageRequestSchema,
+  async (pages, { pageId }) => await pages.update(pageId)
+);
+
 const withinLimit = <Failure, Services>(
   limitKeyPrefix: string,
   answer: (
@@ -183,6 +191,8 @@ export const handleListPages = withinLimit(
 );
 
 export const handleLastPageValues = withinLimit(pageLimitKeyPrefix, openPage);
+
+export const handleUpdatePage = withinLimit(pageLimitKeyPrefix, updatePage);
 
 export const handleCurrentPageSource = answeredForOwner(
   CurrentPageSourceRequestSchema,

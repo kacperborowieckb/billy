@@ -15,6 +15,7 @@ import type {
   PageProblem,
   PageSources,
 } from "../src/page-drawing.ts";
+import type { PageUpdateState } from "../src/page-update.ts";
 import { livePageDocument, pageBodyDocument } from "../src/render-page.ts";
 import { telegramPageDocument } from "../src/telegram-page.ts";
 import type { Outside } from "./outside.ts";
@@ -33,6 +34,8 @@ export interface BenchOptions extends PageAppearance {
   readonly surface?: BenchSurface;
   readonly withoutNetworkBlock?: boolean;
   readonly currentSources?: PageSources;
+  readonly update?: PageUpdateState;
+  readonly startUpdate?: () => PageUpdateState | undefined;
 }
 
 export interface StoppedAttempt {
@@ -90,18 +93,34 @@ const lastValuesPath = "/last-values";
 
 const currentSourcePath = "/source";
 
+const updatePath = "/update";
+
 const sourceAskedIn = (request: string): string => JSON.parse(request).source;
 
 const serveDrawing = (
   outside: Outside,
   drawing: PageDrawing,
-  { surface = "live", currentSources, ...appearance }: BenchOptions
+  {
+    surface = "live",
+    currentSources,
+    update,
+    startUpdate,
+    ...appearance
+  }: BenchOptions
 ) => {
   if (surface === "telegram") {
     outside.servePage(
-      telegramPageDocument({ lastValuesPath, currentSourcePath }),
+      telegramPageDocument({ lastValuesPath, currentSourcePath, updatePath }),
       {
-        [lastValuesPath]: () => ({ version: 1, drawing }),
+        [lastValuesPath]: () => ({
+          version: 1,
+          drawing,
+          ...(update === undefined ? {} : { update }),
+        }),
+        [updatePath]: () => {
+          const started = startUpdate?.();
+          return started === undefined ? undefined : { update: started };
+        },
         [currentSourcePath]: (request) => {
           const source = (currentSources ?? drawing.sources)[
             sourceAskedIn(request)

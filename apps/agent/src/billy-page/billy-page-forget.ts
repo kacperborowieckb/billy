@@ -7,6 +7,8 @@ import { AgentStorage } from "../personal-agent/agent-storage.ts";
 
 export interface ForgottenByPages {
   readonly recordIds: readonly string[];
+  readonly jobIds: readonly string[];
+  readonly requestEventIds: readonly string[];
   readonly turnEventIds: readonly string[];
 }
 
@@ -37,13 +39,25 @@ const namesOne = (columns: readonly string[], ids: readonly string[]) =>
     sql` OR `
   )})`;
 
-const goneVersions = ({ recordIds, turnEventIds }: ForgottenByPages) =>
+const madeByOne = (jobIds: readonly string[]) =>
+  sql`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(jobIds)}) AS job WHERE substr(v.source_event_id, 1, length(job.value) + 1) = job.value || ':')`;
+
+const asksInOne = (eventIds: readonly string[]) =>
+  sql`EXISTS (SELECT 1 FROM json_each(v.sources) AS source, json_each(source.value, '$.request.messageEventIds') AS asked WHERE asked.value IN ${setOf(eventIds)})`;
+
+const goneVersions = ({
+  recordIds,
+  jobIds,
+  requestEventIds,
+  turnEventIds,
+}: ForgottenByPages) =>
   sql`SELECT v.rowid AS row_id, v.page_id, v.version FROM billy_page_versions v
-    WHERE v.source_event_id IN ${setOf(turnEventIds)} OR ${namesOne(["name", "layout", "sources"], recordIds)}`;
+    WHERE v.source_event_id IN ${setOf(turnEventIds)} OR ${namesOne(["name", "layout", "sources"], recordIds)}
+      OR ${madeByOne(jobIds)} OR ${asksInOne(requestEventIds)}`;
 
 const ofGoneVersionOrRecord = (forgotten: ForgottenByPages) =>
   sql`(held.page_id, held.version) IN (SELECT page_id, version FROM (${goneVersions(forgotten)}))
-    OR EXISTS (SELECT 1 FROM json_each(held.record_ids) AS record WHERE record.value IN ${setOf(forgotten.recordIds)})`;
+    OR EXISTS (SELECT 1 FROM json_each(held.record_ids) AS record WHERE record.value IN ${setOf([...forgotten.recordIds, ...forgotten.jobIds, ...forgotten.requestEventIds])})`;
 
 interface PageRow {
   readonly rowId: number;

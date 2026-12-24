@@ -6,6 +6,7 @@ import type {
 
 import type { PageAsk, PageCache, RevisionAtRead } from "./page-cache";
 import type { PageRequests } from "./page-requests";
+import { withoutUpdateState } from "./page-update.ts";
 
 export type PageView =
   | { readonly kind: "opening" }
@@ -116,7 +117,10 @@ export const refreshPage = async (
           ? { kind: "notOpened" }
           : {
               kind: "shown",
-              page: withProblemOnEachSource(known, noAnswerProblem),
+              page: withProblemOnEachSource(
+                withoutUpdateState(known),
+                noAnswerProblem
+              ),
             }
       );
       break;

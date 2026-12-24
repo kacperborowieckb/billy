@@ -12,10 +12,11 @@ import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
 import type {
+  DeclaredResearch,
   DeclaredServiceSource,
   DeclaredSource,
   FrozenServiceSource,
-  FrozenSource,
+  LiveSource,
 } from "./page-source.ts";
 import type {
   PageSourceServices,
@@ -73,16 +74,14 @@ const frozenServiceSourceOf = Effect.fnUntraced(function* frozenServiceSourceOf(
   } satisfies FrozenServiceSource;
 });
 
-export const frozenPageSourcesOf = (
+export const frozenLiveSourceOf = (
   services: FreezingServices,
-  sources: readonly DeclaredSource[],
+  source: Exclude<DeclaredSource, DeclaredResearch>,
   eventId: string
-) =>
-  Effect.forEach(sources, (source): Effect.Effect<FrozenSource, ToolFailed> =>
-    source.kind === "service"
-      ? frozenServiceSourceOf(services, source, eventId)
-      : Effect.succeed(source)
-  );
+): Effect.Effect<LiveSource, ToolFailed> =>
+  source.kind === "service"
+    ? frozenServiceSourceOf(services, source, eventId)
+    : Effect.succeed(source);
 
 const signInKinds: ReadonlySet<string> = new Set([
   "needs_sign_in",

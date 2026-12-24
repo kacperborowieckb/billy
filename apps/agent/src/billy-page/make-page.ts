@@ -1,21 +1,34 @@
 import { pageBodyDocument } from "@repo/billy-page";
 import type { PageProblem } from "@repo/billy-page/drawing";
-import { Array as Arr, Effect, Result } from "effect";
+import { Array as Arr, Effect, Option, Result } from "effect";
 
+import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
+import type { Files } from "../file/files.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { RecordToolCost } from "../model-gateway/usage-ledger.ts";
 import { browserRunCostUsdOf } from "../page-read/page-read-outcome.ts";
-import type { BillyPages, PageContent, PageValue } from "./billy-pages.ts";
-import { frozenPageSourcesOf } from "./making-service-reads.ts";
+import type { BillyPages, PageContent } from "./billy-pages.ts";
+import { frozenLiveSourceOf } from "./making-service-reads.ts";
 import { pageDrawingOf } from "./page-drawing-of.ts";
 import type { DrawnPage, PagePictures } from "./page-pictures.ts";
-import type { DeclaredSource } from "./page-source.ts";
+import { PageRefused, refused } from "./page-refused.ts";
+import { frozenResearchOf, researchValueOf } from "./page-research.ts";
+import type { PageResearch } from "./page-research.ts";
+import { isDeclaredResearch, isResearch } from "./page-source.ts";
+import type {
+  DeclaredResearch,
+  DeclaredSource,
+  FrozenSource,
+} from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
+import type { PageVersion } from "./page-update.ts";
+import type { PageValue } from "./page-value.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
+import { withPicturesOfResearch } from "./research-pictures.ts";
 import { typedNumbersOf } from "./typed-numbers.ts";
 
 export interface DeclaredPage extends Omit<PageContent, "sources"> {
@@ -25,6 +38,7 @@ export interface DeclaredPage extends Omit<PageContent, "sources"> {
 export interface MakePageServices {
   readonly mcp: McpToolServices;
   readonly pages: BillyPages["Service"];
+  readonly files: Pick<Files["Service"], "byId" | "bytesOf">;
   readonly pictures: PagePictures["Service"];
   readonly sources: PageSourceServices;
   readonly recordToolCost: RecordToolCost;
@@ -34,13 +48,17 @@ export interface MakePageServices {
   ) => Effect.Effect<void>;
   readonly behavior: Pick<
     BehaviorConfig,
-    "browserRunHourCostUsd" | "maxScriptRunsPerTurn" | "pageReadTimeoutMillis"
+    | "browserRunHourCostUsd"
+    | "maxScriptRunsPerTurn"
+    | "pageReadTimeoutMillis"
+    | "scriptResultMaxBytes"
   >;
 }
 
 export interface MakingTurn extends RunTaint {
   readonly eventId: string;
   readonly toolCallId: string;
+  readonly research: PageResearch | undefined;
 }
 
 const notStored = (reason: string) =>
@@ -60,7 +78,7 @@ const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
 }: DeclaredPage) {
   const numbers = yield* typedNumbersOf(layout, sources);
   if (numbers.length > 0) {
-    return yield* notStored(typedNumbersMessageOf(numbers));
+    return yield* refused(typedNumbersMessageOf(numbers));
   }
 });
 
@@ -70,7 +88,7 @@ const refuseManyScripts = (
 ) =>
   sources.filter((source) => "script" in source).length > maxScriptRunsPerTurn
     ? Effect.fail(
-        notStored(
+        refused(
           `A page has at most ${maxScriptRunsPerTurn} sources with a Script. Return more values from one Script.`
         )
       )
@@ -90,7 +108,7 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
   { eventId }: MakingTurn
 ) {
   const reads = yield* Effect.forEach(
-    sources,
+    sources.filter((source) => !isResearch(source)),
     (source) =>
       Effect.map(
         readPageSource(services.sources, source, eventId),
@@ -103,6 +121,7 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
                 trustLevel: read.trustLevel,
                 readUntrustedFileText: read.readUntrustedFileText,
                 recordIds: read.recordIds,
+                ownAccounts: [],
               })
             : Result.fail({ name: source.name, read })
       ),
@@ -114,7 +133,7 @@ const firstValuesOf = Effect.fnUntraced(function* firstValuesOf(
       recordIdsOfParts(failures.map(({ read }) => read)),
       eventId
     );
-    return yield* notStored(failures.map(failureLineOf).join("\n"));
+    return yield* refused(failures.map(failureLineOf).join("\n"));
   }
   return values;
 });
@@ -126,7 +145,7 @@ const problemWords: Readonly<Record<PageProblem["kind"], string>> = {
   missing_name: "the part needs a label or an alt",
 };
 
-interface ReadPage {
+export interface ReadPage {
   readonly content: PageContent;
   readonly values: readonly PageValue[];
 }
@@ -134,7 +153,7 @@ interface ReadPage {
 const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
   services: MakePageServices,
   { problems, values }: Pick<ReadPage, "values"> & Pick<DrawnPage, "problems">,
-  { eventId }: MakingTurn
+  eventId: string
 ) {
   if (problems.length === 0) {
     return;
@@ -143,18 +162,22 @@ const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
   const found = problems
     .map(({ kind, at }) => `${problemWords[kind]} (${JSON.stringify(at)})`)
     .join("; ");
-  return yield* notStored(
+  return yield* refused(
     `The layout has problems: ${textForModel(found, taintOfParts(values))}.`
   );
 });
 
-const drawnPicture = Effect.fnUntraced(function* drawnPicture(
+export const drawnPicture = Effect.fnUntraced(function* drawnPicture(
   services: MakePageServices,
   { content, values }: ReadPage,
-  turn: MakingTurn
+  eventId: string
 ) {
   const document = pageBodyDocument(
-    pageDrawingOf(content, values, yield* services.sources.ownerTimeZone)
+    pageDrawingOf(
+      content,
+      yield* withPicturesOfResearch(services.files, content.sources, values),
+      yield* services.sources.ownerTimeZone
+    )
   );
   const drawn = yield* services.pictures
     .draw({
@@ -168,7 +191,7 @@ const drawnPicture = Effect.fnUntraced(function* drawnPicture(
   if (browserMillis > 0) {
     yield* services.recordToolCost({
       task: "page_picture",
-      eventId: turn.eventId,
+      eventId,
       costUsd: browserRunCostUsdOf(browserMillis, services.behavior),
     });
   }
@@ -181,50 +204,127 @@ const drawnPicture = Effect.fnUntraced(function* drawnPicture(
   yield* refuseLayoutProblems(
     services,
     { problems: drawn.success.problems, values },
-    turn
+    eventId
   );
   return drawn.success.picture;
 });
 
-export const makePage = Effect.fnUntraced(function* makePage(
+interface KeptPicture extends Pick<
+  Parameters<BillyPages["Service"]["keepPicture"]>[0],
+  "bytes" | "name" | "purpose" | "sourceEventId" | "trustLevel"
+> {
+  readonly values: readonly PageValue[];
+}
+
+export const keptPictureOf = (
+  { pages }: Pick<MakePageServices, "pages">,
+  page: PageVersion,
+  { values, ...picture }: KeptPicture
+) =>
+  pages
+    .keepPicture({
+      ...page,
+      ...picture,
+      recordIds: recordIdsOfParts(values),
+    })
+    .pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError("The picture of a page was not kept", cause).pipe(
+          Effect.as(Option.none<string>())
+        )
+      )
+    );
+
+export const pictureSourceIdOf = ({
+  eventId,
+  toolCallId,
+}: Pick<MakingTurn, "eventId" | "toolCallId">) =>
+  `${eventId}:page:${toolCallId}`;
+
+export const researchNeedsJobReason = `Only a Background Job makes a page from what it finds. Call ${startBackgroundJobToolName} now: the job does the research and makes the page.`;
+
+interface SourceAtMaking {
+  readonly source: FrozenSource;
+  readonly values: readonly PageValue[];
+}
+
+const madeFromResearch = Effect.fnUntraced(function* madeFromResearch(
+  { behavior }: MakePageServices,
+  declared: DeclaredResearch,
+  { research, ...taint }: MakingTurn
+) {
+  if (research === undefined) {
+    return yield* refused(researchNeedsJobReason);
+  }
+  return {
+    source: frozenResearchOf(research, declared),
+    values: [
+      yield* researchValueOf(research, declared, {
+        maxBytes: behavior.scriptResultMaxBytes,
+        taint,
+      }),
+    ],
+  } satisfies SourceAtMaking;
+});
+
+const makeCheckedPage = Effect.fnUntraced(function* makeCheckedPage(
   services: MakePageServices,
   declared: DeclaredPage,
   turn: MakingTurn
 ) {
   yield* refuseTypedNumbers(declared);
   yield* refuseManyScripts(declared, services.behavior);
+  const frozen = yield* Effect.forEach(
+    declared.sources,
+    (source): Effect.Effect<SourceAtMaking, PageRefused | ToolFailed> =>
+      isDeclaredResearch(source)
+        ? madeFromResearch(services, source, turn)
+        : Effect.map(
+            frozenLiveSourceOf(services, source, turn.eventId),
+            (live) => ({ source: live, values: [] })
+          )
+  );
   const content: PageContent = {
     ...declared,
-    sources: yield* frozenPageSourcesOf(
-      services,
-      declared.sources,
-      turn.eventId
-    ),
+    sources: frozen.map(({ source }) => source),
   };
-  const values = yield* firstValuesOf(services, content, turn);
-  const picture = yield* drawnPicture(services, { content, values }, turn);
+  const values = [
+    ...(yield* firstValuesOf(services, content, turn)),
+    ...frozen.flatMap(({ values: found }) => found),
+  ];
+  const picture = yield* drawnPicture(
+    services,
+    { content, values },
+    turn.eventId
+  );
   const taint = taintOfParts([turn, ...values]);
   const page = yield* services.pages.store({
     ...content,
     ...taint,
     sourceEventId: turn.eventId,
+    cardEventId: turn.research?.jobId ?? turn.eventId,
     values,
   });
   if (picture !== undefined) {
-    yield* services.pages
-      .keepCardPicture({
-        ...page,
-        name: content.name,
-        bytes: picture,
-        trustLevel: taint.trustLevel,
-        sourceEventId: `${turn.eventId}:page:${turn.toolCallId}`,
-        recordIds: recordIdsOfParts(values),
-      })
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logError("The picture of a page was not kept", cause)
-        )
-      );
+    yield* keptPictureOf(services, page, {
+      purpose: "card",
+      name: content.name,
+      bytes: picture,
+      sourceEventId: pictureSourceIdOf(turn),
+      trustLevel: taint.trustLevel,
+      values,
+    });
   }
   return page;
 });
+
+export const makePage = (
+  services: MakePageServices,
+  declared: DeclaredPage,
+  turn: MakingTurn
+) =>
+  makeCheckedPage(services, declared, turn).pipe(
+    Effect.mapError((failure) =>
+      failure instanceof PageRefused ? notStored(failure.reason) : failure
+    )
+  );

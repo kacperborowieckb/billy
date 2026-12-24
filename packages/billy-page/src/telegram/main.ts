@@ -1,13 +1,16 @@
 import { livePageEventName } from "../live-page.ts";
 import type { LivePageEvent } from "../live-page.ts";
-import type { PageDrawing, PageSource } from "../page-drawing.ts";
+import type { PageSource } from "../page-drawing.ts";
 import { livePageDocument } from "../render-page.ts";
 import {
   readCurrentSource,
   readLastValues,
   RequestRefusedError,
+  startUpdate,
 } from "./page-requests.ts";
+import type { LastValues } from "./page-requests.ts";
 import { appearanceInTelegram, tellTelegram } from "./telegram-app.ts";
+import { updateBarOf } from "./update-bar.ts";
 
 const notReadProblem = "I could not read the current value.";
 
@@ -32,14 +35,23 @@ const openLinkOf = (event: Event) => {
   }
 };
 
-const showLivePage = async (drawing: PageDrawing) => {
+const showLivePage = async ({ drawing, update }: LastValues) => {
   const frame = document.createElement("iframe");
   frame.title = drawing.name;
-  frame.srcdoc = livePageDocument(drawing, appearanceInTelegram());
+  const appearance = appearanceInTelegram();
+  frame.srcdoc = livePageDocument(drawing, appearance);
   const { promise: loaded, resolve } = Promise.withResolvers<Event>();
   frame.addEventListener("load", resolve, { once: true });
   document.title = drawing.name;
-  document.querySelector("p")?.replaceWith(frame);
+  if (appearance.theme !== undefined) {
+    document.documentElement.dataset["theme"] = appearance.theme;
+  }
+  document
+    .querySelector("p")
+    ?.replaceWith(
+      frame,
+      ...(update === undefined ? [] : [updateBarOf(update, startUpdate)])
+    );
   await loaded;
   const page = frame.contentWindow;
   if (page === null) {
@@ -62,8 +74,9 @@ const currentOr = async (
 };
 
 const openPage = async () => {
-  const { version, drawing } = await readLastValues();
-  const shown = showLivePage(drawing);
+  const opened = await readLastValues();
+  const { version, drawing } = opened;
+  const shown = showLivePage(opened);
   await Promise.all(
     Object.entries(drawing.sources).map(async ([name, last]) => {
       const current = await currentOr(version, name, last);

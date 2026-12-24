@@ -65,6 +65,7 @@ const longWork = {
     },
   },
   jobStep: {} as never,
+  pageResearch: {} as never,
   cards: {} as never,
 };
 

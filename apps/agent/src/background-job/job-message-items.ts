@@ -11,7 +11,8 @@ export type JobMessageItem =
   | { readonly text: string }
   | {
       readonly pictures: readonly [MessagePicture, ...MessagePicture[]];
-    };
+    }
+  | { readonly page: string };
 
 export const isTextItem = (
   item: JobMessageItem
@@ -75,6 +76,10 @@ export const unsentPictureItemsOf = (
   taken
     .filter(({ isSent }) => !isSent)
     .map(({ fileId, caption }) => ({ pictures: [{ fileId, caption }] }));
+
+export const pageItemsOf = (
+  pageIds: readonly string[]
+): readonly JobMessageItem[] => pageIds.map((page) => ({ page }));
 
 export const itemsOfFinishedJob = (
   finished: FinishedJob,

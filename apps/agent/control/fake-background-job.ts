@@ -16,6 +16,7 @@ import {
   withoutBurstLabel,
 } from "./fake-completion.ts";
 import { fakePartJobMessage } from "./fake-job-part.ts";
+import { fakeResearchPageJobMessage } from "./fake-research-page.ts";
 
 const fakeRunningJobsRequest = "running jobs";
 
@@ -49,6 +50,7 @@ const fakeJobModes = [
   "show",
   "wait",
   "part",
+  "page",
 ] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
@@ -250,6 +252,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   }
   if (mode === "part") {
     return fakePartJobMessage(jobContext, fileWords, results);
+  }
+  if (mode === "page") {
+    return fakeResearchPageJobMessage(jobContext, results);
   }
   if (mode === "list") {
     return listJobTurnMessage(fileWords, results);

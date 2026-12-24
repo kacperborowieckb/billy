@@ -2749,12 +2749,21 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
 - `test/typed-numbers.test.ts` has the cases of the number check. `test/page-picture-binding.test.ts` checks the request to Browser Run and its answers with a fake binding. `test/billy-pages-migration.test.ts` keeps the Files and their search.
 - `test/billy-pages-app.test.ts` opens a page over the Device route. A new log shows at the next open with no model call and no model Usage, and the list has the last used page first. A revoked Device, a wrong secret, a suspended Owner, and another Owner get no data on any route. The login data of Telegram gets no list. A Forget gives the app a new transcript revision, also when it deletes no item.
 - `test/billy-pages-app.test.ts` also opens a page with a connected service: the last value, the current value, and the last value with the reason when the service fails.
+- `test/billy-pages-research.test.ts` makes a page through a Background Job and taps Update through the Edge.
+  - The page shows the result, its link, a picture, and its date, and its card comes with the message of the job. An unfound link and an unknown picture are refused.
+  - An Update that ends shows the new result with a newer date. Two taps start one job. While it runs, the page keeps the old result and says that Billy looks again.
+  - An Update that fails or is stopped after it gave a result, and one that finds nothing, keep the old result with its date and say so.
+  - At the reached Owner Cost Limit no job starts. Another Owner, no Owner, and a page with no research start nothing.
+  - The chat cannot write a result. A later read of the page names the account of the Owner that the job read.
+- `test/billy-pages-research-forget.test.ts` forgets a Note that the job of the page read, a Note that only the job of the Update read, a picture of the job, and a Note whose message steered the job of the page or of the Update. No page, version, value, or R2 object holds them.
+- `test/unit/own-accounts-turn-trust.test.ts` proves that a refused page names the service that it read after a context reset, because the refusal can quote its text.
 - `test/channel-contract.test.ts` checks the page card on both Channels: the item names the page, with and without a picture.
-- Control CLI proof: a message `page: <Routine>|<field>` makes the fake model make a page of that Routine, `page: <Routine>|<field>|<layout>` uses your layout, and `hostile page` makes the hostile page of the bench. `--open-page` opens the newest card as Telegram does and prints the last and current values, the refusals, and the count of model calls. `--open-page-out <folder>` also opens the page in Google Chrome and writes `picture.png` and `report.json`.
+- Control CLI proof: a message `page: <Routine>|<field>` makes the fake model make a page of that Routine, `page: <Routine>|<field>|<layout>` uses your layout, and `hostile page` makes the hostile page of the bench. The message `job: page` makes a job search the web and make a page from research. `--open-page` opens the newest card as Telegram does and prints the last and current values, the refusals, and the count of model calls. `--open-page-out <folder>` also opens the page in Google Chrome and writes `picture.png` and `report.json`. For a page from research, it then taps Update two times and prints the state and the result after the taps and after the job.
 
 ```sh
 pnpm control request --message "zone: Europe/Warsaw" --message 'routine: Run|{"fields":[{"key":"distance","type":"number","unit":"km"}],"checkInTime":"23:50"}' --message 'routine op: log|Run|{"distance":"8 km"}' --message "page: Run|distance" --message 'routine op: log|Run|{"distance":"5 km"}' --open-page --open-page-out .scratch/page
 pnpm control request --message "zone: Europe/Warsaw" --message "hostile page" --open-page --open-page-out .scratch/hostile
+pnpm control request --message "zone: Europe/Warsaw" --message "job: page" --open-page --open-page-out .scratch/research
 ```
 
 `pnpm control device chat` with the same messages and `--open-page` does this as the app does. It prints the item of the card, the Pages list, the last and current values, and the count of model calls. Then it revokes its Device and prints the refusals. `--open-page-out <folder>` draws the page in the web view surface of the app.

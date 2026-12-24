@@ -30,10 +30,16 @@ const starterNames = {
   goal_plan: "billy",
 } as const satisfies Record<JobOrigin, string>;
 
-export type ListedStarter = (typeof starterNames)[JobOrigin];
+const pageUpdateStarter = "page_update";
 
-export const listedStarters: readonly ListedStarter[] =
-  Object.values(starterNames);
+export type ListedStarter =
+  | (typeof starterNames)[JobOrigin]
+  | typeof pageUpdateStarter;
+
+export const listedStarters: readonly ListedStarter[] = [
+  ...Object.values(starterNames),
+  pageUpdateStarter,
+];
 
 const shownTimeIn =
   (timeZone: Option.Option<DateTime.TimeZone>) => (instant: string) =>
@@ -46,6 +52,7 @@ const listedJobOf = (
   {
     jobId,
     origin,
+    updatesPage,
     goal,
     startedAt,
     stepsDone,
@@ -57,7 +64,7 @@ const listedJobOf = (
   shownTime: (instant: string) => string
 ) => ({
   jobId,
-  startedBy: starterNames[origin],
+  startedBy: updatesPage ? pageUpdateStarter : starterNames[origin],
   goal,
   startedAt: shownTime(startedAt),
   stepsDone,
@@ -100,7 +107,7 @@ export const listBackgroundJobsTool = ({
         group: "Background Jobs",
         hint: "List what runs in the background.",
       },
-      description: `List the Background Jobs that still run, also when the Owner asks what you are doing now. Each time is in the local time of the Owner, or in UTC, with a Z at its end, when their time zone is not known. A job has the goal, what started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card or until another job ends. waitsUntil says that the job rests until that time, and waitsForWatchId that a match of that watch wakes it before. waitsForBudgetUntil says that the money for own work of today is spent, and the job goes on by itself at that time. startedBy owner is a request in the chat. startedBy scheduled_task and watch are work that a Scheduled Task or a watch of the Owner started. A job with startedBy billy is work that you started by yourself for a goal of the Owner: say so. An empty list means that no job runs. The Owner can stop each job in words: then call ${stopBackgroundJobToolName} with its jobId. For a job with another starter than owner, code adds a Show me button under this reply.`,
+      description: `List the Background Jobs that still run, also when the Owner asks what you are doing now. Each time is in the local time of the Owner, or in UTC, with a Z at its end, when their time zone is not known. A job has the goal, what started the job, the start time, the number of steps done, and whether the job waits for a tap of the Owner on a card or until another job ends. waitsUntil says that the job rests until that time, and waitsForWatchId that a match of that watch wakes it before. waitsForBudgetUntil says that the money for own work of today is spent, and the job goes on by itself at that time. startedBy owner is a request in the chat. startedBy scheduled_task and watch are work that a Scheduled Task or a watch of the Owner started. startedBy page_update is the Update button that the Owner tapped on a page. A job with startedBy billy is work that you started by yourself for a goal of the Owner: say so. An empty list means that no job runs. The Owner can stop each job in words: then call ${stopBackgroundJobToolName} with its jobId. For a job with another starter than owner, code adds a Show me button under this reply.`,
       inputSchema: NoToolInput,
       callClass: "Read",
       failureMessage: jobsNotListedMessage,

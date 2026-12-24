@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import type { PageUpdate } from "../billy-page/page-update.ts";
 import type { backgroundJobs } from "./background-job-schema.ts";
 import type { JobOrigin, JobStatus } from "./background-job-values.ts";
 import { jobAllowanceOf } from "./job-allowances.ts";
@@ -29,6 +30,7 @@ export interface BackgroundJob {
   readonly stepsDone: number;
   readonly allowance: JobAllowance;
   readonly foundUrls: readonly string[];
+  readonly pageUpdate: PageUpdate | null;
   readonly wait: JobWait | null;
   readonly budgetWaitUntil: string | null;
 }
@@ -60,6 +62,7 @@ export const jobOfRow = (row: JobRow): BackgroundJob => ({
   stepsDone: row.stepsDone,
   allowance: jobAllowanceOf(row),
   foundUrls: row.foundUrls,
+  pageUpdate: row.pageUpdate,
   wait: row.wait,
   budgetWaitUntil: row.budgetWaitUntil,
 });

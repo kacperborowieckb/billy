@@ -360,6 +360,7 @@ describe("A Background Job with Files", { timeout: 60_000 }, () => {
     );
     expect(offered.toSorted()).toEqual(
       [
+        "billy_pages",
         "call_mcp_tool",
         "capture_note",
         "change_routine",

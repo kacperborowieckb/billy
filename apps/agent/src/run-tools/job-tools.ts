@@ -12,6 +12,7 @@ import { listBackgroundJobsToolName } from "../background-job/list-background-jo
 import { listBackgroundJobsTool } from "../background-job/list-background-jobs-tool.ts";
 import { messageBackgroundJobToolName } from "../background-job/message-background-job-tool-name.ts";
 import { messageBackgroundJobTool } from "../background-job/message-background-job-tool.ts";
+import { refusalWithoutNewResult } from "../background-job/pages-of-job.ts";
 import {
   saveJobFileTool,
   saveJobFileToolName,
@@ -47,6 +48,7 @@ import {
   jobStepOf,
   jobWorkOf,
   justWrittenBurstOf,
+  pageResearchOf,
 } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
@@ -251,10 +253,21 @@ export const stepTools: readonly ToolDeclaration[] = [
     facts: { reads: [], changes: [], steps: "Background Job" },
     make: (run) => {
       const { jobId } = jobWorkOf(run).scope;
+      const { backgroundJobs } = run.services;
+      const pageRefusalOf = refusalWithoutNewResult(
+        backgroundJobs,
+        pageResearchOf(run)
+      );
       return finishJobTool((finished) =>
-        run.services.backgroundJobs.pictures.ofJob(jobId).pipe(
+        backgroundJobs.pictures.ofJob(jobId).pipe(
           Effect.map((taken) =>
             Option.fromUndefinedOr(refusalOfFinished(finished, taken))
+          ),
+          Effect.flatMap(
+            Option.match({
+              onNone: () => pageRefusalOf,
+              onSome: (reason) => Effect.succeedSome(reason),
+            })
           ),
           Effect.orDie
         )

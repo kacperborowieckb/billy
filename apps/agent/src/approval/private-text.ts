@@ -7,6 +7,8 @@ import {
 import { saveJobFileToolName } from "../background-job/save-job-file-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
 import { waitUntilToolName } from "../background-job/wait-until-tool.ts";
+import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
+import { showsOnlyTextOfItsJob } from "../billy-page/billy-pages-result-sources.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
@@ -51,7 +53,10 @@ const isScriptOverStoredOutsideText = Schema.is(
   Schema.Struct({ readStoredOutsideText: Schema.Literal(true) })
 );
 
-const holdsNoPrivateText = ({ toolName, output }: ToolResultOfTurn) => {
+const holdsNoPrivateText = ({ toolName, input, output }: ToolResultOfTurn) => {
+  if (toolName === billyPagesToolName) {
+    return showsOnlyTextOfItsJob(input, output);
+  }
   if (toolName === readFileToolName || toolName === readFilePagesToolName) {
     return !isFileMadeByJob(output);
   }
@@ -67,7 +72,15 @@ const holdsNoPrivateText = ({ toolName, output }: ToolResultOfTurn) => {
 export const mayHoldPrivateTextOf = (result: ToolResultOfTurn) =>
   holdsUntrustedContent(result.output) && !holdsNoPrivateText(result);
 
-export const knowsPrivateTextAfter = ({ toolName, output }: ToolResultOfTurn) =>
-  toolName === readWorkLogToolName
+export const knowsPrivateTextAfter = ({
+  toolName,
+  input,
+  output,
+}: ToolResultOfTurn) => {
+  if (toolName === billyPagesToolName) {
+    return !showsOnlyTextOfItsJob(input, output);
+  }
+  return toolName === readWorkLogToolName
     ? !isWorkLogFromPublicText(output)
     : !toolNamesWithNoStoredText.has(toolName);
+};

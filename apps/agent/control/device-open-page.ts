@@ -14,7 +14,7 @@ import { deviceAuthorizationOf } from "@repo/contracts/device-socket";
 import { revokeDevicePath } from "@repo/contracts/devices";
 import type { PairedDevice } from "@repo/contracts/pairing";
 import type { TranscriptItem } from "@repo/contracts/transcript";
-import { Effect } from "effect";
+import { Effect, Schedule } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { itemLine } from "./device-approval.ts";
@@ -27,6 +27,7 @@ import {
   decodedAs,
   OpenPageFailed,
   pageInChrome,
+  updateLines,
   valueLine,
 } from "./open-page.ts";
 
@@ -40,7 +41,9 @@ const pageCardOf = (item: TranscriptItem): readonly PageCard[] =>
     ? [{ item, pageId: item.pageId }]
     : [];
 
-export const newestPageCard = Effect.fnUntraced(function* newestPageCard(
+const cardWait = { schedule: Schedule.spaced("250 millis"), times: 40 };
+
+const pageCardNow = Effect.fnUntraced(function* pageCardNow(
   socket: DeviceSocket
 ) {
   const after = socket.frames.length;
@@ -49,6 +52,9 @@ export const newestPageCard = Effect.fnUntraced(function* newestPageCard(
   const card = page.items.flatMap(pageCardOf).at(-1);
   return card ?? (yield* new FrameMissing({ wanted: "a page card" }));
 });
+
+export const newestPageCard = (socket: DeviceSocket) =>
+  pageCardNow(socket).pipe(Effect.retry(cardWait));
 
 interface DevicePageOptions {
   readonly workerUrl: URL;
@@ -122,6 +128,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
       { ...last.drawing, sources: Object.fromEntries(current) },
       out
     );
+    const updated = yield* updateLines(ask, last);
     const revoked = yield* ask(revokeDevicePath, {
       deviceId: device.deviceId,
     });
@@ -154,6 +161,7 @@ export const openPageOfDeviceLines = Effect.fnUntraced(
             `Model calls that the open made: ${modelCallsAfter - modelCallsBefore}`,
           ]),
       ...drawn,
+      ...updated,
       `Revoked this Device: ${revoked.status}`,
       ...Object.entries(refusals).map(
         ([route, { status, body }]) =>

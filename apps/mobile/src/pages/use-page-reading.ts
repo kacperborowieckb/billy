@@ -49,5 +49,5 @@ export const usePageReading = <View>(opening: View) => {
 
   useEffect(() => stop, [stop]);
 
-  return { view, setView, read, stop };
+  return { view, setView, read, stop, requests: surroundings?.requests };
 };

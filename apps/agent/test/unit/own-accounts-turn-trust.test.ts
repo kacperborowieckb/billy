@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { turnTrustGiven } from "../../src/approval/turn-trust.ts";
 import type { TurnTrustSource } from "../../src/approval/turn-trust.ts";
+import { billyPagesToolName } from "../../src/billy-page/billy-page-values.ts";
 import { runScriptToolName } from "../../src/code-mode/script-api.ts";
 import {
   secondTestMcpCatalogId,
@@ -64,6 +65,19 @@ const webSearch = callAndResult(
   { results: outsideText }
 );
 
+const refusedPageOf = (connection: string) =>
+  callAndResult(
+    billyPagesToolName,
+    {
+      op: "make",
+      sources: [
+        { kind: "query", name: "runs" },
+        { kind: "service", name: "week", read: { connection, tool: "search" } },
+      ],
+    },
+    { error: `Source week: the Script threw ${outsideText}` }
+  );
+
 const readsAfter = (
   earlierMessagesOfTurn: readonly ModelMessage[],
   source: Partial<TurnTrustSource> = {}
@@ -90,6 +104,12 @@ describe("The own accounts that a run read, after a reset", () => {
       sources: [webSearchDestination],
       ownAccounts: [secondTestMcpCatalogId, testMcpCatalogId].toSorted(),
     });
+  });
+
+  it("hold the service that a refused page read, because the refusal can quote its text", () => {
+    expect(
+      readsAfter([...webSearch, ...refusedPageOf(testMcpCatalogId)]).ownAccounts
+    ).toEqual([testMcpCatalogId]);
   });
 
   it("close the web when a Script read outside text, because its result does not name what it read", () => {

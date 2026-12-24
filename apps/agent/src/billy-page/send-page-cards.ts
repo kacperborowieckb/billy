@@ -40,6 +40,31 @@ const cardOf = (conversationId: string, page: StoredPage) =>
     }))
   );
 
+const sendCard = Effect.fnUntraced(function* sendCard(
+  conversationId: string,
+  page: StoredPage
+) {
+  const channel = yield* Channel;
+  const sent = yield* channel.sendPageCard(yield* cardOf(conversationId, page));
+  if (sent._tag !== "Failed") {
+    return sent;
+  }
+  yield* Effect.logWarning("The card of a page was not sent", {
+    reason: sent.reason,
+  });
+  return yield* channel.send({ conversationId, text: pageCardFailedText });
+});
+
+export const sendPageCardOf = Effect.fnUntraced(function* sendPageCardOf(
+  { conversationId }: { readonly conversationId: string },
+  pageId: string
+) {
+  const page = yield* (yield* BillyPages).byId(pageId);
+  return Option.isNone(page)
+    ? ({ _tag: "Confirmed" } as const)
+    : yield* sendCard(conversationId, page.value);
+});
+
 export const sendPageCards = Effect.fnUntraced(function* sendPageCards(
   event: InboxEvent,
   replyTo: InboxEvent,
@@ -54,16 +79,7 @@ export const sendPageCards = Effect.fnUntraced(function* sendPageCards(
     return;
   }
   const { conversationId } = destination;
-  const channel = yield* Channel;
   for (const page of waiting) {
-    const sent = yield* channel.sendPageCard(
-      yield* cardOf(conversationId, page)
-    );
-    if (sent._tag === "Failed") {
-      yield* Effect.logWarning("The card of a page was not sent", {
-        reason: sent.reason,
-      });
-      yield* channel.send({ conversationId, text: pageCardFailedText });
-    }
+    yield* sendCard(conversationId, page);
   }
 });
