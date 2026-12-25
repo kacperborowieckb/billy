@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, like, lt } from "drizzle-orm";
 import { Context, Effect, Layer, Schema } from "effect";
 
+import { jobTurnEventIdPrefixOf } from "../background-job/job-turn-event-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { journalEntries } from "../personal-agent/storage-schema.ts";
@@ -70,6 +71,16 @@ const makeJournal = (ownerId: OwnerId) =>
         .select()
         .from(journalEntries)
         .where(eq(journalEntries.eventId, eventId))
+        .orderBy(asc(journalEntries.sequence))
+        .pipe(Effect.map((rows) => rows.map(toJournalEntry)));
+
+    const readForJob = (jobId: string) =>
+      database
+        .select()
+        .from(journalEntries)
+        .where(
+          like(journalEntries.eventId, `${jobTurnEventIdPrefixOf(jobId)}%`)
+        )
         .orderBy(asc(journalEntries.sequence))
         .pipe(Effect.map((rows) => rows.map(toJournalEntry)));
 
@@ -153,6 +164,7 @@ const makeJournal = (ownerId: OwnerId) =>
       append,
       read,
       readForEvent,
+      readForJob,
       hasEntryOfKind,
       readOfKind,
       readNewestOfKind,

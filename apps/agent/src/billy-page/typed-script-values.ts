@@ -10,7 +10,7 @@ const recordId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const typedNumber =
   /(?:(?<=[{,\s])(?<field>[\p{L}_$][\p{L}\p{N}_$]*)\s*:|const\s+(?<constant>[\p{L}_$][\p{L}\p{N}_$]*)\s*=)\s*(?<number>-?\d+(?:\.\d+)?)\s*(?=[,;}\n])/gu;
 
-const leavesOf = (value: unknown, key = ""): readonly Leaf[] => {
+export const leavesOf = (value: unknown, key = ""): readonly Leaf[] => {
   if (Array.isArray(value)) {
     return value.flatMap((item) => leavesOf(item, key));
   }

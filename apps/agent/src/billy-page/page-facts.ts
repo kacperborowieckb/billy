@@ -4,6 +4,7 @@ import { isPinnedMcpTool } from "../mcp/mcp-catalog.ts";
 import type { McpCatalogEntry } from "../mcp/mcp-catalog.ts";
 import { mcpToolKindOf } from "../mcp/mcp-tool-kind.ts";
 import { findMcpToolsToolName } from "../mcp/mcp-tool-names.ts";
+import { stateText } from "../mcp/mcp-tool-services.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { Note } from "../notes/notes.ts";
 import { defaultSearchLimit } from "../notes/search-notes-tool.ts";
@@ -59,6 +60,14 @@ const serviceLinesOf = (services: ConnectedServices) =>
         reads.length === 0 ? "" : ` It reads with ${reads.join(", ")}.`;
       return `- ${entry.catalogId}: ${entry.description}${readWith}`;
     });
+
+const waitingServiceLinesOf = ({ catalog, states }: ConnectedServices) =>
+  catalog.flatMap(({ catalogId, description }) => {
+    const state = states.get(catalogId);
+    return state === undefined || state === "ready"
+      ? []
+      : [`- ${catalogId}: ${description} It is ${stateText[state]}.`];
+  });
 
 const pageLinesOf = (pages: readonly ListedPage[], request: string) => {
   const shown = pagesForRequest(pages, request).slice(0, pageListLimit);
@@ -121,6 +130,10 @@ export const pageFactsText = Effect.fnUntraced(function* pageFactsText(
     ...partOf(
       `Connected services. When one holds a part of the answer, such as the events of the days that the page is about, get the input of its read tool with ${findMcpToolsToolName}, read it now, and add a source of the kind service. Name each other one in servicesLeftOut:`,
       serviceLinesOf(mcp)
+    ),
+    ...partOf(
+      "Connected services that give nothing now, so no source can read them. The result of op make tells you to name them in your reply:",
+      waitingServiceLinesOf(mcp)
     ),
   ].join("\n");
 });

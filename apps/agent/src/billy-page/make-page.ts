@@ -5,7 +5,6 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
-import { routineTodayOf } from "../routine/routine-today.ts";
 import { pagePictureMediaType } from "./billy-page-values.ts";
 import type {
   BillyPages,
@@ -14,6 +13,9 @@ import type {
 } from "./billy-pages.ts";
 import { drawnOnPhone } from "./draw-page.ts";
 import {
+  missingServicesNoteOf,
+  readsOfRun,
+  refuseFalseFailedReads,
   refuseForgottenServices,
   servicesOfPage,
 } from "./left-out-services.ts";
@@ -36,11 +38,10 @@ import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import type { PageValue } from "./page-value.ts";
 import { readPageSource } from "./read-page-source.ts";
 import type { PageSourceServices, SourceNotRead } from "./read-page-source.ts";
-import { typedNumbersOf } from "./typed-numbers.ts";
 import {
-  futureDaysTypedIn,
-  typedValuesOfScript,
-} from "./typed-script-values.ts";
+  refuseReturnedConstants,
+  typedFactChecksOf,
+} from "./refuse-typed-facts.ts";
 
 export interface KeptSource extends Pick<FrozenSource, "label" | "name"> {
   readonly kind: "kept";
@@ -54,7 +55,7 @@ export interface DeclaredPage extends Omit<PageContent, "sources"> {
   readonly sources: readonly SourceOfVersion[];
   readonly request: string;
   readonly connectedServices?: ServicesOfPage;
-  readonly checkServices?: Effect.Effect<void, PageRefused>;
+  readonly serviceChecks?: readonly Effect.Effect<void, PageRefused>[];
 }
 
 export interface MakePageServices extends LookServices {
@@ -81,64 +82,6 @@ const notStored = (reason: string) =>
   new ToolFailed({
     message: `The page is not stored, and the Owner gets no card. ${reason} ${repairNowText}`,
   });
-
-const quoted = (texts: readonly string[]) =>
-  texts.map((text) => JSON.stringify(text)).join(", ");
-
-export const typedNumbersMessageOf = (numbers: readonly string[]) =>
-  `The layout or a label holds ${numbers.length === 1 ? "a number" : "numbers"} that no source gave: ${quoted(numbers)}. A page shows only numbers from its sources. Put each number in a source and refer to it by name, such as {{garden.plantedOn | date}}, or write the text with no digit.`;
-
-const refuseTypedNumbers = Effect.fnUntraced(function* refuseTypedNumbers({
-  layout,
-  sources,
-}: Pick<DeclaredPage, "layout" | "sources">) {
-  const numbers = yield* typedNumbersOf(layout, sources);
-  if (numbers.length > 0) {
-    return yield* refused(typedNumbersMessageOf(numbers));
-  }
-});
-
-export const typedValuesMessageOf = (name: string, values: readonly string[]) =>
-  `The Script of the source ${name} holds facts that you typed into it: ${quoted(values)}. A typed fact stays old when the record changes. Read it from its record with the api, such as from the words of a Note from api.notes. When only the Owner's message holds it, save it in a Note first, and read it from there. Write a label with no digit.`;
-
-const refuseTypedFactsIn = (
-  sources: readonly SourceOfVersion[],
-  typedFactsOf: (script: string, name: string) => readonly string[]
-) =>
-  Effect.forEach(
-    sources,
-    (source) => {
-      const typed =
-        source.kind !== "kept" && "script" in source
-          ? typedFactsOf(source.script, source.name)
-          : [];
-      return typed.length > 0
-        ? Effect.fail(refused(typedValuesMessageOf(source.name, typed)))
-        : Effect.void;
-    },
-    { discard: true }
-  );
-
-const refuseFutureDays = Effect.fnUntraced(function* refuseFutureDays(
-  { sources: { ownerTimeZone } }: MakePageServices,
-  { sources }: Pick<DeclaredPage, "sources">
-) {
-  const today = yield* routineTodayOf(ownerTimeZone);
-  yield* refuseTypedFactsIn(sources, (script) =>
-    futureDaysTypedIn(script, today)
-  );
-});
-
-const refuseReturnedConstants = (
-  { sources }: Pick<DeclaredPage, "sources">,
-  values: readonly PageValue[]
-) =>
-  refuseTypedFactsIn(sources, (script, name) =>
-    typedValuesOfScript(
-      script,
-      values.find(({ source }) => source === name)?.data
-    )
-  );
 
 const refuseAllAtOnce = Effect.fnUntraced(function* refuseAllAtOnce(
   checks: readonly Effect.Effect<void, PageRefused>[]
@@ -302,19 +245,13 @@ const atMakingOf = (
 
 export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   services: MakePageServices,
-  {
-    request,
-    connectedServices,
-    checkServices = Effect.void,
-    ...declared
-  }: DeclaredPage,
+  { request, connectedServices, serviceChecks = [], ...declared }: DeclaredPage,
   turn: MakingTurn
 ) {
   yield* refuseWhenLooksEnded(services, turn);
   yield* refuseAllAtOnce([
-    checkServices,
-    refuseTypedNumbers(declared),
-    refuseFutureDays(services, declared),
+    ...serviceChecks,
+    ...typedFactChecksOf(services, { ...declared, request }),
     refuseManyScripts(declared, services.behavior),
   ]);
   const frozen = yield* Effect.forEach(declared.sources, (source) =>
@@ -406,28 +343,44 @@ const refusedWithFacts = Effect.fnUntraced(function* refusedWithFacts(
   return yield* notStored(`${reason}\n${facts}`.trim());
 });
 
-export const makePage = (
+const makeThoughtOutPage = Effect.fnUntraced(function* makeThoughtOutPage(
   services: MakePageServices,
   { servicesLeftOut, ...declared }: NewPage,
   turn: MakingTurn
-) => {
+) {
   const thoughtOf = {
     sources: declared.sources,
     servicesLeftOut,
     readByJob: turn.research?.trust().ownAccountsRead ?? [],
+    readsOfRun: yield* readsOfRun(services.mcp.journal, {
+      eventId: turn.eventId,
+      jobId: turn.research?.jobId,
+    }),
   };
-  return makeCheckedPage(
+  const page = yield* makeCheckedPage(
     services,
     {
       ...declared,
       connectedServices: servicesOfPage(services.mcp, thoughtOf),
-      checkServices: refuseForgottenServices(services.mcp, thoughtOf),
+      serviceChecks: [
+        refuseForgottenServices(services.mcp, thoughtOf),
+        refuseFalseFailedReads(services.mcp, thoughtOf),
+      ],
     },
     turn
-  ).pipe(
+  );
+  const unread = missingServicesNoteOf(services.mcp, thoughtOf);
+  return { ...page, ...(unread === undefined ? {} : { unread }) };
+});
+
+export const makePage = (
+  services: MakePageServices,
+  page: NewPage,
+  turn: MakingTurn
+) =>
+  makeThoughtOutPage(services, page, turn).pipe(
     Effect.catchIf(
       (failure) => failure instanceof PageRefused,
-      (refusal) => refusedWithFacts(refusal, declared.request, turn)
+      (refusal) => refusedWithFacts(refusal, page.request, turn)
     )
   );
-};
