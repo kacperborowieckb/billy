@@ -255,6 +255,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
   - A job that read a Note of the Owner knows private text, and so does the next job that gets its entry.
   - The Owner lists, corrects, and deletes entries, and an Undo puts them back. A correction has the trust of the Owner words.
   - No run reads the entries of an ended Schedule.
+  - A job that calls `finish_job` or `keep_working` in the same step as an invalid `log_work` goes on, and the corrected Finding is in the Work Log. A refusal for another reason does not hold the end back, and at the limit of model steps the result is still sent.
 - `test/work-log-forget.test.ts` forgets a Note, a File, and a goal while a job that read it runs: the entries go, the job sends nothing, and no store that the test reads holds the text. It also covers an entry that came from another entry, a job that ended, and a job that goes on between the card and the tap. `test/owner-removal.test.ts` covers the Owner.
 - Control CLI proof (use a time zone outside Quiet Hours): `pnpm control request --message "zone: Europe/Warsaw" --message "keep: invoice from Acme" --message "watch with log: invoice" --approve --after-press "keep: invoice from Globex" --after-press "wait-message: Logged" --after-press "keep: invoice from Initech" --after-press "wait-message: the same key is seen" --after-press "work log"`. A message `watch with log: <word>` sets up a watch whose Trigger Turn records two Findings, one with a fixed key and one with the match as its key, and says which one is new. `work log` prints the list that the Owner tool gives.
 
@@ -3346,6 +3347,8 @@ The same commands run for free against `pnpm control dev` (the fake model; see [
 The message `job: list|<item>;<item>;...` makes the fake Job Turn set one Reminder for each item from the Owner's words, with no File read, and finish. It proves the Undoable rule of a Job Turn ([#911](https://github.com/kacperborowieckb/billy/issues/911)): with five items, `device chat` then prints the result with one sentence for each of three Reminders before it and no button, and a `BillyApprovals` item with the other two Reminders. `test/job-changes.test.ts` covers when a change of a job is told: in the next message, in the Brief, after a stop, after a Brief that failed, never after an undo, and never in a Brief and a job message at the same time. A job that reads a File instead puts each Reminder on the card, because a change after `untrusted` File text waits for a tap.
 
 The message `job: note|<text>` makes the fake Job Turn save one Note and finish ([#1110](https://github.com/kacperborowieckb/billy/issues/1110)). `device chat` then prints the result with one sentence about the Note and no button, and no message before it.
+
+The message `task: job: log|<finding>` makes the fake Job Turn of a Scheduled Task call `log_work` with an invalid input and `finish_job` in one model step, and then both again with a valid input ([#1161](https://github.com/kacperborowieckb/billy/issues/1161)). `pnpm control request --message "zone: <a time zone where it is day now>" --message "task: job: log|flat A" --after-press "wait-message: I logged" --after-press "work log" --traces` prints one result message, the Finding in the Work Log, and a Trace whose first step has the two refused calls.
 
 ## Trigger real Instance proof
 

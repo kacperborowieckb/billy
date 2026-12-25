@@ -15,6 +15,7 @@ import {
   sameOutputFor,
   withUserMessage,
 } from "../personal-agent/step-closing.ts";
+import { hadInvalidInput } from "../tracing/trace-failure-code.ts";
 import type { JobRunner } from "./job-runner.ts";
 import type {
   JobTurnEnd,
@@ -117,6 +118,9 @@ const failureOf = (
 export const endedWhileCardsWaitOutput =
   "This step did not end, because calls of it wait for the Owner's tap. Call this tool again to end the step.";
 
+export const endedWithInvalidCallOutput =
+  "This step did not end, because the input of another call of it is invalid. Correct that call, then call this tool again to end the step.";
+
 const disposeAll = (stubs: readonly Disposable[]) =>
   Effect.sync(() => {
     for (const stub of stubs) {
@@ -146,6 +150,10 @@ const endedWithTextOnly = (reply: ModelReply) =>
   reply.awaitingApproval.length === 0 &&
   reply.endedWith.length === 0 &&
   reply.steps.at(-1)?.toolCalls.length === 0;
+
+const endedWithInvalidCall = (reply: ModelReply) =>
+  reply.endedWith.length > 0 &&
+  reply.steps.at(-1)?.toolCalls.some(hadInvalidInput) === true;
 
 const runModel = Effect.fnUntraced(function* runModel(
   request: JobTurnRequest,
@@ -194,6 +202,17 @@ const runModel = Effect.fnUntraced(function* runModel(
     ) {
       earlier = withUserMessage(steps, endingRequest);
       endingRequest = undefined;
+      continue;
+    }
+    if (
+      !isWaiting &&
+      endedWithInvalidCall(reply) &&
+      steps.length < request.stepLimit
+    ) {
+      earlier = closeLastStep(
+        steps,
+        sameOutputFor(reply.endedWith, endedWithInvalidCallOutput, true)
+      );
       continue;
     }
     if (!isWaiting) {

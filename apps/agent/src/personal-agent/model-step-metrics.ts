@@ -7,7 +7,7 @@ import type { ModelStep } from "../model-gateway/model-step.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { meteredNameOf, sentCallOf } from "../settings/settings-names.ts";
 import { OperatorMetrics } from "../tracing/operator-metrics.ts";
-import { traceFailureCodeOf } from "../tracing/trace-failure-code.ts";
+import { hadInvalidInput } from "../tracing/trace-failure-code.ts";
 import type { ModelTurnKind } from "./model-turn-kind.ts";
 import {
   minutesBetween,
@@ -111,10 +111,7 @@ const recordInvalidToolInputs = Effect.fnUntraced(
     const metrics = yield* OperatorMetrics;
     const refused = steps
       .flatMap((step) => step.toolCalls)
-      .filter(
-        ({ failed, output }) =>
-          failed && traceFailureCodeOf(output) === "invalid_tool_input"
-      );
+      .filter(hadInvalidInput);
     yield* Effect.forEach(
       refused,
       (call) =>

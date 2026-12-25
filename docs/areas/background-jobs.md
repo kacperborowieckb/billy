@@ -152,6 +152,7 @@ A job of a Scheduled Task or of a goal that meets its [Budget](schedules-and-pro
   - Files: `read_file_pages` and `save_job_file`.
   - The change tools ([Changes of records](#changes-of-records)): `set_schedule` (a Reminder; a Scheduled Task stores a Standing Instruction, so the gate refuses it), `capture_note`, `close_open_loop`, `change_routine` with only `log`, and `triggers` with only `set_up` and `list`.
   - Three outcome tools: `keep_working` (the new notepad), `wait_until` ([The Wait](#the-wait)), and `finish_job` (the result, in the language of the Owner's words in the goal). When a step ends with text and no outcome tool, code asks the model one time, in the same step, for the outcome call, so the results of the step are not lost. A step that still ends with no outcome tool fails and is retried. A stopped step gets no such request.
+  - An outcome tool does not end the step when the input of another call of the same model step was invalid. The model gets the refusal, corrects the call, and calls the outcome tool again, so a Finding is not lost from the Work Log. Only an invalid input holds the end back: after another refusal, the step ends. At the limit of model steps (`jobTurnMaxToolSteps`), the outcome tool ends the step, so the result of the job is not lost. A [Part](#parts) follows the same rule for its `finish_part`.
   - For a job of a Scheduled Task, a watch, or a goal: `log_work` and `read_work_log` ([Work Log](work-log.md)).
 - **Not in the set** ([0133](../decisions/0133-any-wake-starts-the-one-job-engine-and-tools-come-from-facts.md)): a start of a job, a Forget, a connect or disconnect of a service, a change of a Standing Instruction, and the chat-only tools.
 - **MCP calls keep their call class.** In a Job Turn, `call_mcp_tool` gives each call its own call class. An `Undoable` write runs under the Undoable rule, and other writes wait for a tap ([Calls that wait for the Owner](#calls-that-wait-for-the-owner)). A service question gets the fixed Side Session reason, not a Server Question.
@@ -276,7 +277,6 @@ Decided in [decision 0113](../decisions/0113-standing-permission-over-typed-effe
 
 ## Known limits
 
-- When a Job Turn calls `finish_job` in the same step as a refused call, such as a `log_work` with an invalid input, the job ends, and the model cannot correct the refused call. So a Finding can be missing from the Work Log ([#1161](https://github.com/kacperborowieckb/billy/issues/1161)).
 - A Job Turn that the pause stops between two tool calls runs again after the resume, so its reads cost again. An `Undoable` change that it made stays, with its Receipt, and the new run can make it again.
 - A job of a Scheduled Task or a watch that waits for a tap keeps its place, so 3 such jobs hold the queue until a tap, an expiry, or a Stop.
 - The result of a job does not say that its Scheduled Task was late.
