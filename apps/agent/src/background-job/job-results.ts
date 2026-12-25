@@ -57,6 +57,7 @@ export const jobResultQueriesOf = (
             Option.map(jobOfRow),
             Option.filter(({ trust }) => readOutsideTextOnlyFromTheWeb(trust)),
             Option.map(({ trust, foundUrls }): WebJob => ({
+              trustLevel: trust.trustLevel,
               sources: trust.sourceConnections,
               links: foundUrls,
             }))

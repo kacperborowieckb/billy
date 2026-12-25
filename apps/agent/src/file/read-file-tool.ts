@@ -102,7 +102,7 @@ export const readFileTool = (
           return {
             ...facts,
             ...(Option.isSome(webJob)
-              ? { webJob: webJobText(webJob.value, file.trustLevel) }
+              ? { webJob: webJobText(webJob.value) }
               : {}),
             part: wanted,
             text: textOfPart(file, text, webJob),

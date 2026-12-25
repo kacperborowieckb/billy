@@ -11,14 +11,16 @@ const WebJobTextSchema = Schema.Struct({
 });
 
 export interface WebJob {
+  readonly trustLevel: TrustLevel;
   readonly sources: readonly string[];
   readonly links: readonly string[];
 }
 
-export const webJobText = (
-  { sources, links }: WebJob,
-  trustLevel: TrustLevel
-): typeof WebJobTextSchema.Type => {
+export const webJobText = ({
+  trustLevel,
+  sources,
+  links,
+}: WebJob): typeof WebJobTextSchema.Type => {
   const text = links.join("\n");
   return {
     sources,

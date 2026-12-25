@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { saveJobFileToolName } from "../src/background-job/save-job-file-tool.ts";
 import { readFileToolName } from "../src/file/file-tool-names.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { pageCards } from "./billy-page-flow.ts";
@@ -44,12 +45,12 @@ const jobPrompts = () =>
 const listsSent = () => sentTexts().filter((text) => text === list).length;
 
 const resultFileAfter = async (
-  userId: number,
-  ownerId: string,
-  steps: readonly ScriptedJobStep[]
+  { userId, ownerId }: { readonly userId: number; readonly ownerId: string },
+  steps: readonly ScriptedJobStep[],
+  request = findRequest
 ) => {
   const sentBefore = listsSent();
-  await startsJob(userId, [...steps, finishJob(list)], findRequest);
+  await startsJob(userId, [...steps, finishJob(list)], request);
   await waitFor(() => expect(listsSent()).toBe(sentBefore + 1));
   const [file] = await rowsOf<{ file_id: string }>(
     ownerId,
@@ -77,7 +78,7 @@ describe(
     it("gets the File of the result, keeps its links, and can still search the web with no card", async () => {
       const userId = 1_173_301;
       const ownerId = await addOwner(userId);
-      const fileId = await resultFileAfter(userId, ownerId, [searches]);
+      const fileId = await resultFileAfter({ userId, ownerId }, [searches]);
       const before = jobPrompts().length;
 
       await startsJob(
@@ -107,8 +108,10 @@ describe(
     it("gets the File that it read again at an Update of its page, and no other one", async () => {
       const userId = 1_173_302;
       const ownerId = await addOwner(userId);
-      const unreadFileId = await resultFileAfter(userId, ownerId, [searches]);
-      const fileId = await resultFileAfter(userId, ownerId, [searches]);
+      const unreadFileId = await resultFileAfter({ userId, ownerId }, [
+        searches,
+      ]);
+      const fileId = await resultFileAfter({ userId, ownerId }, [searches]);
       await startsJob(
         userId,
         [reads(fileId), makesResearchPage(), finishJob("Here it is.")],
@@ -136,7 +139,7 @@ describe(
     it("does not trust the links of a result that can hold private text", async () => {
       const userId = 1_173_303;
       const { ownerId } = await ownerWithCalendar(userId);
-      const fileId = await resultFileAfter(userId, ownerId, [
+      const fileId = await resultFileAfter({ userId, ownerId }, [
         searches,
         readsCalendar,
       ]);
@@ -153,6 +156,56 @@ describe(
       expect(jobs.at(-1)).toMatchObject({
         may_hold_private_text: 1,
       });
+    });
+
+    it("marks the links of a job as Untrusted Content, also in a File that the job saved before it searched", async () => {
+      const userId = 1_173_305;
+      const ownerId = await addOwner(userId);
+      await resultFileAfter({ userId, ownerId }, [
+        { callTool: saveJobFileToolName, input: { text: "The plan." } },
+        searches,
+      ]);
+      const [saved] = await rowsOf<{ file_id: string; trust_level: string }>(
+        ownerId,
+        "SELECT file_id, trust_level FROM files WHERE source_event_id NOT LIKE '%:result'"
+      );
+      expect(saved).toMatchObject({ trust_level: "owner" });
+
+      await startsJob(
+        userId,
+        [reads(saved?.file_id ?? ""), finishJob("I read the plan.")],
+        compareRequest
+      );
+      await waitFor(() => expect(sentTexts()).toContain("I read the plan."));
+
+      expect(jobPrompts().at(-1)).toContain(foundLink);
+      const jobs = await jobsOf(ownerId);
+      expect(jobs.at(-1)).toMatchObject({ trust_level: "untrusted" });
+    });
+
+    it("does not mark the links of a job that read no outside text", async () => {
+      const userId = 1_173_306;
+      const ownerId = await addOwner(userId);
+      const fileId = await resultFileAfter(
+        { userId, ownerId },
+        [],
+        `Look at ${foundLink}`
+      );
+
+      await startsJob(
+        userId,
+        [reads(fileId), finishJob("I read the list.")],
+        compareRequest
+      );
+      await waitFor(() => expect(sentTexts()).toContain("I read the list."));
+
+      expect(jobPrompts().at(-1)).toContain(`"links":"${foundLink}"`);
+
+      const jobs = await jobsOf(ownerId);
+      expect(jobs).toMatchObject([
+        { trust_level: "owner" },
+        { trust_level: "owner" },
+      ]);
     });
 
     it("lists no result for the first request", async () => {
