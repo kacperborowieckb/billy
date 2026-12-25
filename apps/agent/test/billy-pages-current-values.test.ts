@@ -72,6 +72,15 @@ const targetFromNote = notesSource(
   "async function run(api) { const [note] = await api.notes({ search: 'target' }); return { values: { target: Number(note.text.match(/[0-9.]+/)[0]) } }; }"
 );
 
+const runsOfWeek = (runId: string) => ({
+  ...distanceSource(runId),
+  query: { aggregate: "sum", field: "distance", from: "{{week}}" },
+});
+
+const daysOfScript = notesSource(
+  "async function run(api) { return { values: { today: api.today, sunday: api.sunday } }; }"
+);
+
 const leftOut = (because: string) => ({
   servicesLeftOut: [{ connection: testMcpCatalogId, because }],
 });
@@ -139,6 +148,45 @@ describe("typed days in the read of a service", multiTurnTimeout, () => {
 
     expect(current["week"]).toMatchObject({
       data: { events: ["Dentist", "Sunday dinner"] },
+    });
+  });
+});
+
+describe("the week of a page after midnight", multiTurnTimeout, () => {
+  useFakeClock();
+
+  it("is the same week in a query, a Script, and a service read, and changes at 04:00", async () => {
+    vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
+    const userId = 1_190_002;
+    const { runId } = await advanceWhile(ownerWithCalendar(userId));
+    await advanceWhile(logRun(userId, runId, "8 km"));
+
+    vi.setSystemTime(new Date("2027-03-28T23:00:00Z"));
+    const pageId = await advanceWhile(
+      makePageCard(
+        userId,
+        pageInput([runsOfWeek(runId), daysOfScript, weekSource])
+      )
+    );
+    const atNight = await advanceWhile(openPage(userId, pageId));
+
+    for (const shown of [atNight.last, atNight.current]) {
+      expect(shown).toMatchObject({
+        runs: { data: { result: { value: 8 } } },
+        notes: { data: { today: "2027-03-28", sunday: "2027-03-28" } },
+        week: { data: { events: ["Dentist", "Sunday dinner"] } },
+      });
+    }
+
+    vi.setSystemTime(new Date("2027-03-29T02:00:00Z"));
+    const { current } = await advanceWhile(openPage(userId, pageId));
+
+    expect(current).toMatchObject({
+      notes: { data: { today: "2027-03-29", sunday: "2027-04-04" } },
+      week: { data: { events: ["Early flight"] } },
+    });
+    expect(current["runs"]).not.toMatchObject({
+      data: { result: { value: 8 } },
     });
   });
 });
@@ -225,6 +273,29 @@ describe("a connected service that gives nothing", multiTurnTimeout, () => {
       ...leftOut("holds_nothing_for_this_page"),
     });
     expect(answerText()).toContain(mustNameIt);
+
+    await callPages(userId, { ...page, ...leftOut("owner_left_it_out") });
+    expect(answerText()).toContain("stored");
+    expect(answerText()).not.toContain("Test server");
+  });
+
+  it("is named when Billy judges that it holds nothing, but not when the Owner left it out", async () => {
+    const userId = 1_190_001;
+    const { runId } = await ownerWithCalendar(userId);
+    const page = pageInput([distanceSource(runId)]);
+
+    await callPages(userId, {
+      ...page,
+      ...leftOut("holds_nothing_for_this_page"),
+    });
+    expect(lastToolResult()).toMatchObject({
+      value: {
+        status: "stored",
+        unread: expect.stringContaining(
+          "Test server (you judged that it holds nothing for this page)"
+        ),
+      },
+    });
 
     await callPages(userId, { ...page, ...leftOut("owner_left_it_out") });
     expect(answerText()).toContain("stored");
