@@ -7,7 +7,8 @@ Run `pnpm --filter @repo/site verify`. It runs `astro check` (types and Astro di
 - Every image has an `alt` attribute (empty for decoration) and its file exists in the build.
 - Every in-page link (`#id`), home-page link (`/#id`), and `aria-labelledby` points at an element that exists.
 - Every custom property the CSS reads (`var(--…)`) is defined, so a mistyped or removed token fails the build.
-- Every painting that the landscape shader loads has its picture and its map in the build.
+- The home page has the name of each example before any script runs.
+- The pages load no style, font, script, or picture from another site.
 - No color is written by hand in `apps/site/src`: colors come from `@repo/tokens`.
 - Both pages use the light palette without a theme switch.
 - Every looping animation sits inside a `prefers-reduced-motion: no-preference` block.
@@ -16,6 +17,15 @@ The tests use only the checked-in files and need no credentials or network acces
 
 ## Look at it
 
-Run `pnpm --filter @repo/site dev` and open the printed local address, or `pnpm --filter @repo/site build && pnpm --filter @repo/site preview` for the production build. Check the page at 1440px, at a laptop size (1440×780), and at 390px wide, with the system set to light and dark, with no sideways scroll. Check that the header is a pill on every section, that its marker follows the section on screen, and that it turns dark over the night. Check the centered desktop links and the mobile menu. Check that mist clears from the river, that the water moves, and that the pointer leaves ripples on the water only. Check that the river and beaver are visible, with the phone beside the headline on desktop and below it on mobile. Check that the headline and the phone show at once and do not move with the pointer or the scroll. Scroll slowly through "Say it once" and check that each note reaches Billy and his mouth stays small, that the headline is complete at the end, and that Billy then holds a star that shines. Scroll through the day, down and up: the clock, the sun, the painting and the window change together, the digits roll once for each time of day, and only one window shows at rest. Press Morning, Afternoon and Evening. In "Nothing happens without your yes", let go early, then hold to the end, then press Undo; do the same with Enter and Space. Move the pointer over the night river and over "Tell Billy.". Watch the phone recall a birthday gift and set a reminder. Move the pointer to Billy and away: he looks at it, smiles more as it comes closer, waves on hover, and returns to rest with no jump. Wait without the pointer and check that he does different acts. Pick each conversation under the hero phone, press one again, and check that it finishes without duplicate messages. In "Billy is free on your own account", check that the cabin has smoke, that Billy floats in a slow loop with his arms at rest, turns to face the way he goes and stays in one place under the pointer, that the text is easy to read on the painting, and that the button opens the repository. Pick a few features in "See it in the app", with the arrows, the dashes and the Left and Right keys, and check each one plays to the end. Turn on reduced motion and check that nothing moves, the three feature windows are cards in a row, one press says yes, and every phone and the hero show a finished conversation. On an iPhone in Safari, scroll the whole page with the address bar large and small: each painting of the day continues behind the status bar and the address bar with no plain strip, and the footer ends in the night color. Check that no heading or paragraph ends with one word alone on its last line. Headless browsers without a GPU draw the paintings slowly; judge smoothness on a real device.
+Run `pnpm --filter @repo/site dev` and open the printed local address, or `pnpm --filter @repo/site build && pnpm --filter @repo/site preview` for the production build. Check the page at 1440px, 1000px, 390px, and 360px wide, with no sideways scroll.
+
+- Each example plays to its end: the words type into the composer, the page card fills with ticks, Billy asks before he pays, and no message shows two times.
+- Press names quickly, one after another. Only the last conversation plays.
+- Wait for the end of a conversation without a pointer on the page. The next one starts. After a click on a name, it does not.
+- Billy walks to a new place for each example, looks at the pointer, and jumps when you click him. His lines are sharp.
+- On a phone, use the arrows and swipe on the window. Billy does not cover the headline.
+- Turn on reduced motion. Nothing moves, and each example shows its finished conversation.
+- Use only the keyboard. Each name, arrow, and link shows a focus ring.
+- Open an address that does not exist. Billy thinks above "Billy looked everywhere."
 
 Deploying (`wrangler deploy` from `apps/site` after a build) changes a public site and needs the repository owner's approval ([decision 0037](../decisions/0037-agent-merge-and-automations.md)). Verification never deploys.

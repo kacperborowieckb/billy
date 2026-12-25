@@ -1,27 +1,29 @@
 ---
-import Explorer from "../components/explorer.astro";
-import Faq from "../components/faq.astro";
-import Footer from "../components/footer.astro";
-import Header from "../components/header.astro";
-import Hero from "../components/hero.astro";
-import Keeps from "../components/keeps.astro";
-import SelfHost from "../components/self-host.astro";
-import Yes from "../components/yes.astro";
+import ChatWindow from "../components/chat-window.astro";
+import Examples from "../components/examples.astro";
+import Pager from "../components/pager.astro";
 import Base from "../layouts/base.astro";
+import { sourceUrl } from "../source-url";
+import "../styles/home.css";
 ---
 
 <Base
-  title="Billy — a personal agent you text"
-  description="Notes, reminders, and follow-ups in one chat. Billy remembers what you tell him, starts the conversation when he can help, and does the work."
+  title="Billy - a personal agent you text"
+  description="Billy takes care of what you forget. He finds it, asks for your yes, and does it: trips, refunds, appointments, the weekly shop, and reminders at a good time."
 >
-  <Header />
-  <main id="main">
-    <Hero />
-    <Keeps />
-    <Explorer />
-    <Yes />
-    <SelfHost />
-    <Faq />
+  <main>
+    <div class="words">
+      <h1>Billy takes care of what you forget.</h1>
+      <Examples />
+      <Pager />
+      <footer>
+        <a href={sourceUrl}>Get Billy</a>
+        <p>On Telegram today, on iPhone soon.</p>
+      </footer>
+    </div>
+    <ChatWindow />
   </main>
-  <Footer />
+  <script>
+    import "../window/player";
+  </script>
 </Base>

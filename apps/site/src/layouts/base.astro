@@ -1,12 +1,9 @@
 ---
-import wispIcon from "../../art/wisp.svg?url";
-import { wispGradients } from "../wisp";
-import "../styles/ui.css";
+import sansFont from "@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2?url";
+import displayFont from "@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2?url";
+import "@fontsource-variable/hanken-grotesk/wght.css";
+import "@fontsource-variable/newsreader/opsz.css";
 import "../styles/site.css";
-import "../styles/chat.css";
-import "../styles/wisp.css";
-import "../styles/playful.css";
-import "../styles/motion.css";
 
 interface Props {
   title: string;
@@ -20,35 +17,14 @@ const { title, description } = Astro.props;
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="icon" type="image/svg+xml" href={wispIcon} />
-    <script is:inline>
-      document.documentElement.classList.add("js");
-    </script>
+    <link rel="icon" type="image/png" href="/billy.png" />
+    <link rel="apple-touch-icon" href="/billy.png" />
+    {[displayFont, sansFont].map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
   </head>
   <body>
-    <a class="skip visually-hidden" href="#main">Skip to content</a>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true" set:html={wispGradients} />
     <slot />
-    <script>
-      import "../scripts/site.ts";
-    </script>
   </body>
 </html>
-
-<style>
-  .skip:focus {
-    position: fixed;
-    inset-block-start: var(--space-2);
-    inset-inline-start: var(--space-2);
-    z-index: 30;
-    inline-size: auto;
-    block-size: auto;
-    clip-path: none;
-    padding: var(--space-2) var(--space-4);
-    border-radius: var(--radius-pill);
-    background: var(--color-surface);
-  }
-</style>

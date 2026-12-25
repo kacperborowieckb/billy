@@ -1,0 +1,183 @@
+@import "./chat.css";
+
+main {
+  --window: var(--size-site-window);
+  display: grid;
+  grid-template-columns: 232px 328px;
+  gap: 72px;
+  place-content: center;
+  min-block-size: 100svh;
+  padding: 96px var(--space-5) 56px;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  block-size: var(--window);
+  padding-block: var(--space-3);
+}
+
+.examples {
+  margin-block-start: 28px;
+}
+
+.examples button {
+  display: block;
+  inline-size: fit-content;
+  padding-block: 3px;
+  color: var(--color-paper-ink-muted);
+  font: var(--text-site-name);
+  letter-spacing: var(--text-site-name-tracking);
+  transition: color var(--duration-standard) ease;
+}
+
+.examples button:hover,
+.examples [aria-pressed="true"] {
+  color: var(--color-paper-ink);
+}
+
+.note {
+  display: grid;
+  grid-template-rows: 0fr;
+  color: var(--color-paper-ink-muted);
+  font: var(--text-site-note);
+  letter-spacing: normal;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--duration-unfold) var(--easing-drawer),
+    opacity var(--duration-unfold) ease;
+}
+
+.note > span {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.note > span::after {
+  content: "";
+  display: block;
+  block-size: 7px;
+}
+
+[aria-pressed="true"] .note {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.pager {
+  display: none;
+}
+
+footer {
+  margin-block-start: auto;
+  color: var(--color-paper-ink-muted);
+}
+
+footer a {
+  color: var(--color-paper-ink);
+  font: var(--text-site-name);
+  letter-spacing: var(--text-site-name-tracking);
+}
+
+@media (max-width: 700px) {
+  main {
+    --window: clamp(348px, calc(100svh - 258px), 540px);
+    grid-template-columns: minmax(0, 420px);
+    gap: 0;
+    place-content: start center;
+    padding: var(--space-5) 20px 20px;
+  }
+
+  .words {
+    display: contents;
+  }
+
+  h1 {
+    inline-size: 212px;
+  }
+
+  .window {
+    order: 1;
+    margin-block-start: var(--space-4);
+    touch-action: pan-y;
+  }
+
+  .examples {
+    display: none;
+  }
+
+  .pager {
+    order: 2;
+    display: grid;
+    grid-template-columns: var(--size-touch) 1fr var(--size-touch);
+    align-items: center;
+    margin-block-start: 14px;
+    text-align: center;
+  }
+
+  .pager button {
+    display: grid;
+    place-items: center;
+    inline-size: var(--size-touch);
+    block-size: var(--size-touch);
+    border-radius: var(--radius-round);
+    background: var(--color-paper-fill);
+    transition: transform var(--duration-quick) ease;
+  }
+
+  .pager button:active {
+    transform: scale(0.94);
+  }
+
+  .pager svg {
+    inline-size: 18px;
+    block-size: 18px;
+    fill: none;
+    stroke: var(--color-paper-ink);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pager-name {
+    font: var(--text-site-name-lg);
+    letter-spacing: var(--text-site-name-lg-tracking);
+  }
+
+  .pager-note {
+    color: var(--color-paper-ink-muted);
+  }
+
+  .dots-of-pager {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    margin-block-start: 7px;
+  }
+
+  .dots-of-pager i {
+    inline-size: 5px;
+    block-size: 5px;
+    border-radius: var(--radius-round);
+    background: var(--color-paper-mark);
+    transition: background-color var(--duration-standard) ease;
+  }
+
+  .dots-of-pager .is-here {
+    background: var(--color-pen);
+  }
+
+  footer {
+    order: 3;
+    margin-block-start: 14px;
+    text-align: center;
+  }
+
+  footer a {
+    display: inline-block;
+    padding: 10px var(--space-5) 0;
+    color: var(--color-pen);
+    font: var(--text-site-name-lg);
+    letter-spacing: var(--text-site-name-lg-tracking);
+  }
+}

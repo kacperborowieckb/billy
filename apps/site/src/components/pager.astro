@@ -1,0 +1,23 @@
+---
+import { conversations } from "../window/conversations";
+
+const [{ name, note }] = conversations;
+---
+
+<div class="pager" role="group" aria-label="What Billy does">
+  <button type="button" aria-label="Previous example" data-turn="-1">
+    <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4 6 9l5 5"></path></svg>
+  </button>
+  <div>
+    <div class="pager-words">
+      <p class="pager-name">{name}</p>
+      <p class="pager-note">{note}</p>
+    </div>
+    <div class="dots-of-pager" aria-hidden="true">
+      {conversations.map((_, index) => <i class:list={{ "is-here": index === 0 }} />)}
+    </div>
+  </div>
+  <button type="button" aria-label="Next example" data-turn="1">
+    <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m7 4 5 5-5 5"></path></svg>
+  </button>
+</div>
