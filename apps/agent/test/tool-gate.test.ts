@@ -47,6 +47,7 @@ const gatedTool = (tool: CallClassified) => ({
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
   isPrivateAddition: () => false,
+  changesSeveralRecords: () => false,
   readUrlOf: noReadUrl,
   storesStandingInstruction: storingNoStandingInstruction,
   followUpOf: () => Option.none(),
@@ -312,6 +313,52 @@ describe("a call that waits for a tap unless it is in the Owner words", () => {
   it("waits for the tap when the run does not say if it read text from outside", () => {
     const { readOwnOutsideText: _, ...unsaid } = ownWordsAlone;
     expect(gateDecisionOf(unsaid)).toEqual({ _tag: "AskOwner" });
+  });
+});
+
+describe("an undoable change of several records in one call", () => {
+  const severalAtOnce: GatedCall = {
+    tool: {
+      ...gatedTool(callClassified({ callClass: "Undoable" })),
+      changesSeveralRecords: () => true,
+    },
+    input: {},
+    readOutsideText: true,
+    readOwnOutsideText: true,
+    sourceConnections: [],
+    ownAccountsRead: [],
+    isFoundUrl: () => false,
+    approvalMode: "AskOwner",
+    ownerWords: "remove all of them",
+  };
+
+  it("runs in a run with Owner words", () => {
+    expect(gateDecisionOf(severalAtOnce)).toEqual({
+      _tag: "RunUndoableChange",
+      ownerWords: "remove all of them",
+    });
+  });
+
+  it.each<[string, Partial<GatedCall>, GateDecision["_tag"]]>([
+    [
+      "waits in a run with no Owner words",
+      { ownerWords: undefined },
+      "AskOwner",
+    ],
+    [
+      "waits in a run of a job, a watch, or a Scheduled Task, whatever words it holds",
+      { runWithoutOwnerWords: true, approvalMode: "Propose" },
+      "AskOwner",
+    ],
+    [
+      "is denied in a run that cannot ask",
+      { ownerWords: undefined, approvalMode: "Unavailable" },
+      "Deny",
+    ],
+  ])("%s", (_name, difference, decision) => {
+    expect(gateDecisionOf({ ...severalAtOnce, ...difference })._tag).toBe(
+      decision
+    );
   });
 });
 

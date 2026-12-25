@@ -253,6 +253,10 @@ export const SeedChatSchema = Schema.Struct({
 
 export type SeedChat = typeof SeedChatSchema.Type;
 
+export const SeedPageSchema = Schema.Struct({ name: Schema.String });
+
+export type SeedPage = typeof SeedPageSchema.Type;
+
 export const SeedRequestSchema = Schema.Struct({
   ownerId: NonEmptyString,
   conversationId: NonEmptyString,
@@ -276,6 +280,7 @@ export const SeedRequestSchema = Schema.Struct({
   ),
   followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
   goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
+  pages: Schema.optionalKey(Schema.Array(SeedPageSchema)),
   chat: Schema.optionalKey(SeedChatSchema),
 });
 

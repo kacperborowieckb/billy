@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
+import { pageIdsOfDelete } from "../billy-page/page-delete.ts";
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
@@ -258,6 +259,23 @@ const workLogWordsOf = ({
   };
 };
 
+const pageDeleteWordsOf = (
+  inverse: Extract<UndoInverse, { readonly _tag: "RestorePage" }>
+): ReversedChangeWords => {
+  const { length } = pageIdsOfDelete(inverse);
+  return length === 1
+    ? {
+        tool: billyPagesToolName,
+        change: "A page was deleted",
+        undo: "put the deleted page back",
+      }
+    : {
+        tool: billyPagesToolName,
+        change: `${length} pages were deleted`,
+        undo: `put the ${length} deleted pages back`,
+      };
+};
+
 const fixedChangeWords = {
   CancelSchedule: {
     tool: "set_schedule",
@@ -283,11 +301,6 @@ const fixedChangeWords = {
     tool: billyPagesToolName,
     change: "A page was changed",
     undo: "put the page back as it was before the change",
-  },
-  RestorePage: {
-    tool: billyPagesToolName,
-    change: "A page was deleted",
-    undo: "put the deleted page back",
   },
   DeleteRoutine: {
     tool: changeRoutineToolName,
@@ -363,6 +376,9 @@ export const reversedChangeWordsOf = (
     }
     case "RestoreWorkLogEntries": {
       return workLogWordsOf(inverse);
+    }
+    case "RestorePage": {
+      return pageDeleteWordsOf(inverse);
     }
     case "RestoreStyleRules": {
       return {

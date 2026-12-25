@@ -16,6 +16,15 @@ export const prepareNext =
 export const deletedNext =
   "The page left the list, and its earlier cards open nothing. Say it in one short sentence.";
 
+export const setDeletedNext =
+  "These pages left the list, and their earlier cards open nothing. pagesLeft is the number of pages that stay: when it is more than the Owner wants to keep, call op list and delete the rest now. Say it in one short sentence, with the number of deleted pages in digits and what stays. Do not list the deleted pages, and do not offer an undo.";
+
+export const deleteNeedsPagesMessage =
+  "Nothing is deleted. op delete needs pageIds: the id of each page that goes.";
+
+export const unknownPagesOfDeleteMessage = (pageIds: readonly string[]) =>
+  `Nothing is deleted, because no page has the id ${pageIds.map((pageId) => JSON.stringify(pageId)).join(", ")}. Call billy_pages with op list, and then delete all the pages in one new call with ids that it returns.`;
+
 export const cardComesNext =
   "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.";
 

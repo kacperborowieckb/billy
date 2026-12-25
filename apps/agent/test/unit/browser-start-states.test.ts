@@ -132,6 +132,7 @@ const browseDecision = (
       outsideDestinationsOf: () => [],
       sendsOnlyBoundedValues: () => false,
       isPrivateAddition: () => false,
+      changesSeveralRecords: () => false,
       readUrlOf: noReadUrl,
       browseRequestOf: () => ({ urlsToFind: [url], goalIsOwnerWords }),
       storesStandingInstruction: storingNoStandingInstruction,

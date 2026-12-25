@@ -246,6 +246,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly outsideDestinations?: InputDestinations<Input>;
     readonly sendsOnlyBoundedValues?: InputCheck<Input>;
     readonly privateAddition?: InputCheck<Input>;
+    readonly severalRecords?: InputCheck<Input>;
     readonly readUrl?: InputReadUrl<Input>;
     readonly browseRequest?: InputBrowseRequest<Input>;
     readonly storedInput?: InputStored<Input>;
@@ -387,6 +388,7 @@ export const agentTool = <Input, Output>(
     outsideDestinationsOf: destinationsOf(definition.outsideDestinations),
     sendsOnlyBoundedValues: inputCheckOf(definition.sendsOnlyBoundedValues),
     isPrivateAddition: inputCheckOf(definition.privateAddition),
+    changesSeveralRecords: inputCheckOf(definition.severalRecords),
     readUrlOf: readUrlOfInput(definition.readUrl),
     ...browseRequestCheckOf(definition.browseRequest),
     grantOf: grantOfInput(definition.grant),

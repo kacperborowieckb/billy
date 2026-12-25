@@ -1,5 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
+import { pageIdsOfDelete } from "../billy-page/page-delete.ts";
 import { mcpTargetTextOf } from "../mcp/mcp-target-label.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
@@ -147,17 +148,18 @@ const namesNoTarget = (
   inverse._tag === "RestorePlannedJob" ||
   inverse._tag === "RestoreWorkLogEntries";
 
-const pageLabelOf = (
-  { billyPages }: UndoLabelServices,
-  { pageId }: PageInverse
-) =>
-  billyPages
-    .currentNameOf(pageId)
-    .pipe(
-      Effect.map((page) =>
-        Option.getOrUndefined(Option.map(page, ({ name }) => targetTitle(name)))
-      )
-    );
+const pageLabelOf = ({ billyPages }: UndoLabelServices, inverse: PageInverse) =>
+  inverse._tag === "RestorePage" && inverse.morePageIds !== undefined
+    ? Effect.succeed(`${pageIdsOfDelete(inverse).length} pages`)
+    : billyPages
+        .currentNameOf(inverse.pageId)
+        .pipe(
+          Effect.map((page) =>
+            Option.getOrUndefined(
+              Option.map(page, ({ name }) => targetTitle(name))
+            )
+          )
+        );
 
 const labelOfInverse = (
   services: UndoLabelServices,

@@ -8,6 +8,7 @@ type InputHolds<Input> = ((input: Input) => boolean) | undefined;
 
 export interface RecordedWriteDeclarations<Input> {
   readonly undoable?: InputHolds<Input>;
+  readonly changesSeveralRecords?: InputHolds<Input>;
   readonly ownerValuesNeededOf?:
     | InputOwnerValuesNeeded<Input>["of"]
     | undefined;
@@ -33,6 +34,7 @@ const inputCheckOf = <Input>(
 export const inputChecksOf = <Input>({
   inputSchema,
   undoable,
+  changesSeveralRecords,
   ownerValuesNeededOf,
   storesStandingInstruction,
   hasExternalEffectOf,
@@ -48,6 +50,9 @@ export const inputChecksOf = <Input>({
   ...(undoable === undefined
     ? {}
     : { undoable: inputCheckOf(inputSchema, undoable) }),
+  ...(changesSeveralRecords === undefined
+    ? {}
+    : { severalRecords: inputCheckOf(inputSchema, changesSeveralRecords) }),
   ...(ownerValuesNeededOf === undefined
     ? {}
     : {

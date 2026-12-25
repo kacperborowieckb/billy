@@ -62,6 +62,7 @@ import {
 import { observePages } from "./page-state.ts";
 import { moveQuietHoursAwayFromNow } from "./quiet-hours-away.ts";
 import { seedChat } from "./seed-chat.ts";
+import { seedPages } from "./seed-pages.ts";
 import {
   observeOutcomeLabels,
   seedLabelledFollowUps,
@@ -248,6 +249,7 @@ export const seedOwnerState = Effect.fnUntraced(function* seedOwnerState(
     discard: true,
   });
   yield* seedGoals(request.goals ?? [], seedEventId);
+  yield* seedPages(request.pages ?? []);
   if (request.chat !== undefined) {
     yield* seedChat(request.chat, seedEventId);
   }

@@ -140,7 +140,7 @@ The gate is one function of code. It decides each call from the call class of th
    1. A follow-up has its own path, in every approval mode. A Focus that the Owner words hold is stored. Code drops each other Focus ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
    2. A call that needs the Owner words follows "Changes that need the Owner words".
    3. A call that stores a Standing Instruction whose text the Owner words do not hold is denied (see "Standing Instructions").
-   4. Each other `Undoable` call runs, also one that writes to a service (see "Undoable changes"). It gets no review.
+   4. Each other `Undoable` call runs, also one that writes to a service (see "Undoable changes"). It gets no review. The exception is a change of [several records in one call](#several-records-in-one-call) with no Owner words.
    5. A [private addition](#private-additions) in `AskOwner` mode with Owner words runs, or goes to its Auto-review job first when the run read outside text.
    6. Each other call is `Lasting`. In `AskOwner` mode it goes to the Lasting card job of Auto-review, and then it waits for the Owner or is refused. In `Propose` mode it becomes a Proposal. In `Unavailable` mode it is denied.
 
@@ -321,6 +321,14 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
 - A call whose input holds an Operator secret does not run and makes no Pending Approval.
 - A cancel of an active Schedule runs with no tap. Its Receipt line is in [receipts-and-undo.md](receipts-and-undo.md).
+
+### Several records in one call
+
+A tool can say that a call changes several records at once (`changesSeveralRecords`). Today only `billy_pages` does, for a `delete` of two or more [pages](billy-pages.md#change-a-page) ([#1204](https://github.com/kacperborowieckb/billy/issues/1204)).
+
+- **With Owner words**, the call is one undoable change with one undo, and it counts one time toward the limit. The Owner asked for the set, so "remove all of them" does not stop after three records. This holds also after outside text in the run, as for each other undoable change. The Receipt names the number of records, and one undo in words brings all of them back.
+- **With no Owner words**, the call waits for the tap of the Owner: a card, or a Proposal in a run that can only propose. A run that cannot ask denies it. This holds in a job, a watch, a Scheduled Task, a Proactive Turn, the reply after a tap, and a Burst with a forward. So outside text cannot use a set to change more records than the change limit lets through.
+- The gate reads only the declaration, not a tool name.
 
 ### Runs without Owner words
 

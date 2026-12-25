@@ -88,6 +88,7 @@ const toolOf = (shape: ToolShape): AgentTool => ({
   outsideDestinationsOf: () => shape.outsideDestinations ?? [],
   sendsOnlyBoundedValues: () => shape.sendsOnlyBoundedValues ?? false,
   isPrivateAddition: () => shape.privateAddition === true,
+  changesSeveralRecords: () => false,
   readUrlOf: () =>
     shape.readUrl === undefined
       ? undefined

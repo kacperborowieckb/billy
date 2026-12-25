@@ -67,10 +67,19 @@ const sharedOps = ["make", "list", "read", "send", "change"] as const;
 export const ChatPagesInput = Schema.Struct({
   op: Schema.Literals(["prepare", ...sharedOps, "copy", "delete"]).pipe(
     Schema.annotate({
-      description: `prepare: the first step of a new page, before you write a layout; needs request. It gives the Notes that can hold a target or a day, the fields of the Routines, and what each connected service holds with its read tools. ${opsText} copy: a file of one page with the values of now; needs pageId and form. delete: take one page away, only when the Owner asks for it; needs pageId.`,
+      description: `prepare: the first step of a new page, before you write a layout; needs request. It gives the Notes that can hold a target or a day, the fields of the Routines, and what each connected service holds with its read tools. ${opsText} copy: a file of one page with the values of now; needs pageId and form. delete: take pages away, only when the Owner asks for it; needs pageIds.`,
     })
   ),
   ...pageFields,
+  pageIds: Schema.optionalKey(
+    Schema.Array(Schema.String).pipe(
+      Schema.check(Schema.isMinLength(1)),
+      Schema.annotate({
+        description:
+          "For op delete: the id of each page that goes, all in one call, so that one undo brings all of them back. When the Owner wants to keep only some pages, call op list first and give the id of each other page.",
+      })
+    )
+  ),
   form: Schema.optionalKey(
     Schema.Literals(pageCopyForms).pipe(
       Schema.annotate({
@@ -105,6 +114,6 @@ type ChatPagesCall = typeof ChatPagesInput.Type;
 type JobPagesCall = typeof JobPagesInput.Type;
 
 export type BillyPagesCall = Omit<JobPagesCall, "op"> &
-  Pick<ChatPagesCall, "form"> & {
+  Pick<ChatPagesCall, "form" | "pageIds"> & {
     readonly op: ChatPagesCall["op"] | JobPagesCall["op"];
   };
