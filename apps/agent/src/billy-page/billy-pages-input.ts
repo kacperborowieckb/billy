@@ -13,7 +13,7 @@ const PageIdField = Schema.String.pipe(
 );
 
 const opsText =
-  "make: a new page; needs request, name, locale, layout, and sources, and servicesLeftOut when no source reads a ready connected service. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
+  "make: a new page; needs request, name, locale, layout, and sources, and servicesLeftOut for each ready connected service that no source reads. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
 
 const pageFields = {
   pageId: Schema.optionalKey(PageIdField),

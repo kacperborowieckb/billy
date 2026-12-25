@@ -12,6 +12,10 @@ import {
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import {
+  typedDaysMessageOf,
+  unknownDaysMessageOf,
+} from "../src/billy-page/page-query.ts";
 import { pageCardFailedText } from "../src/billy-page/send-page-cards.ts";
 import {
   callPages,
@@ -209,6 +213,35 @@ describe("a page of the Owner's records", multiTurnTimeout, () => {
       expect(failedText()).toContain(fact);
       expect(await countOf(ownerId, "billy_pages")).toBe(0);
       expect(fakePagePictures.documents).toEqual([]);
+    }
+  );
+
+  it.each([
+    {
+      days: "a typed day that has no reason",
+      userId: 1_173_142,
+      period: { from: "2027-03-22", to: "2027-03-28" },
+      message: typedDaysMessageOf("runs", ["2027-03-22", "2027-03-28"]),
+    },
+    {
+      days: "a relative day that code does not know",
+      userId: 1_173_143,
+      period: { from: "{{week}}", to: "{{next sunday}}" },
+      message: unknownDaysMessageOf("runs", ["{{next sunday}}"]),
+    },
+  ])(
+    "refuses a page whose query has $days",
+    async ({ userId, period, message }) => {
+      const { ownerId, runId } = await ownerWithRuns(userId);
+      const source = distanceSource(runId);
+
+      await callPages(
+        userId,
+        pageInput([{ ...source, query: { ...source.query, ...period } }])
+      );
+
+      expect(failedText()).toContain(message);
+      expect(await countOf(ownerId, "billy_pages")).toBe(0);
     }
   );
 

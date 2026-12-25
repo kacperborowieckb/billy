@@ -2734,7 +2734,7 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
 
 - `test/billy-pages.test.ts` makes a page through Turns with the fake model and opens it through the Edge with signed login data.
   - The card comes after the reply, a new log shows at the next open, and the open makes no model call and no model Usage.
-  - A typed number, a fact typed into a Script (a day after today, or a text or number that it returns as typed), a source that does not answer, and a layout problem are refused with the reason, and nothing is stored.
+  - A typed number, a fact typed into a Script (a day after today, or a text or number that it returns as typed), a source that does not answer, a query with a typed day that has no reason or with an unknown relative date, and a layout problem are refused with the reason, and nothing is stored.
   - One failing source keeps its last value with its time and the reason, and so does each source at a reached Owner Cost Limit.
   - An untrusted record makes the page `untrusted`, and a later read of it makes that Turn `untrusted`.
   - No login, old, changed, and foreign login data, another Owner with the forwarded card, and a suspended Owner get no data on either route.
@@ -2748,7 +2748,7 @@ The rules are in [Billy Pages](../areas/billy-pages.md).
 - `control/eval/page-cases.test.ts` runs the `page-*` Eval Cases with the fake model, except `page-offered-unasked`. For the two flat cases it does not check the values of the page, because the fake job writes its own flats. A reference page passes the code checks. A race day typed into a Script, a week that is too long, notes of another trip, and an unasked page fail them.
 - `test/billy-pages-forget.test.ts` forgets a Routine with its logs, a Note that a value held, and a Note that a version names. No page, version, value, file, or R2 object holds them.
 - The same file forgets one log that a File gave: no page, version, or last value holds it, a page of the same Turn goes, and the sum of the other page has only the other logs.
-- `test/billy-pages-week.test.ts` proves with a fixed clock in Europe/Warsaw that a page about "my week" shows the week of each open, over the change of the clock on 2027-03-28, and shows the Reminders of the week next to the calendar. A query about this week moves with the open and ends on its day, days that the Owner named stay, and a typed day with no reason and an unknown relative date are refused. `test/unit/relative-dates.test.ts` has the cases of the relative dates, and `test/unit/page-query.test.ts` the days that a query reads.
+- `test/billy-pages-week.test.ts` proves with a fixed clock in Europe/Warsaw that a page about "my week" shows the week of each open, over the change of the clock on 2027-03-28, and shows the Reminders of the week next to the calendar. The relative days of a query move with the open and end on its day, and the days that the Owner named stay. `test/unit/relative-dates.test.ts` has the cases of the relative dates, and `test/unit/page-query.test.ts` the days that a query reads.
 - `test/billy-pages-service.test.ts` proves the service source with the fake MCP server.
   - A page that reads no connected service is refused, with no picture, until Billy says why each one is left out.
   - When the service gives an error, cannot be reached, needs a sign-in, has a changed tool, or is slow, the last value stays with its time and the reason, the other source is current, and no message goes to the Owner.

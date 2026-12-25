@@ -19,7 +19,7 @@ The instructions give the goal and the reasons, and no list of cases. No code ch
 
 The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, `send`, and `change`, in the chat also `copy` and `delete`, and in a job also `update`. It is in each chat run and in each job of the Owner, in the ability group "Pages". Its call class is `Read`: a page only shows records, changes none, and reaches nobody but the Owner. The ops `change` and `delete` change a page that is there, so they are `Undoable` ([below](#change-a-page)).
 
-Before these steps, `make` checks the connected services (`left-out-services.ts`). Each service that is ready is read by a source, was read by the job of the page, or stands in `servicesLeftOut` with a reason. Else code refuses the page and names the service, because the Owner takes a page for complete.
+Before the steps below, `make` checks the connected services (`left-out-services.ts`). Each service that is ready is read by a source, was read by the job of the page, or stands in `servicesLeftOut` with a reason. Else code refuses the page and names the service, because the Owner takes a page for complete.
 
 `checkedVersionOf` in `make-page.ts` does steps 1 to 4 in order. It is the one way to a new version, so a new op that writes a version calls it too. A refusal gives Billy the reason, stores nothing, and sends no card:
 
@@ -56,7 +56,7 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 
 ### The days of a query
 
-`from`, `to`, and `compareTo` hold relative dates such as `{{week}}` and `{{week - 1 day}}` (`page-query.ts`). Code writes them for the day of each open, which starts at 04:00 as a day of a Routine does. A period that began and ends after that day ends on that day, because a streak and a rate of done days must not count the days to come. A typed day under a label such as "this week" shows an old number as a new one, so code refuses a typed day in a new source. Only when the Owner means exactly this day, the source gives the reason in `typedDaysBecause`. A typed end of the past then stays the same at each open. A page from before this rule keeps its typed days.
+`from`, `to`, and `compareTo` hold relative dates such as `{{week}}` and `{{week - 1 day}}` (`page-query.ts`). Code writes them for the day of each open, which starts at 04:00 as a day of a Routine does. A period that began and ends after that day ends on that day, because a streak and a rate of done days must not count the days to come. A typed day under a label such as "this week" shows an old number as a new one, so code refuses a typed day in a new source. Only when the Owner means exactly this day, the source gives the reason in `typedDaysBecause`. A typed end of the past then stays the same at each open. A page from before this rule keeps its typed days, but a period that runs ends today there too.
 
 ### A read of a connected service
 

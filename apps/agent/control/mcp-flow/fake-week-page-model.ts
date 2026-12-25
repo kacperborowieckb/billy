@@ -1,4 +1,8 @@
 import { billyPagesToolName } from "../../src/billy-page/billy-page-values.ts";
+import {
+  apiKeyTestMcpCatalogId,
+  clientTestMcpCatalogId,
+} from "../../src/mcp/mcp-test-catalog.ts";
 import { toolCall } from "../fake-routine.ts";
 import { calendarCatalogEntry } from "./calendar-profile-entry.ts";
 
@@ -11,6 +15,9 @@ const weekPage = {
   request: "My week, with my events and my Reminders",
   name: fakeWeekPageName,
   locale: "en-GB",
+  servicesLeftOut: [clientTestMcpCatalogId, apiKeyTestMcpCatalogId].map(
+    (connection) => ({ connection, because: "It holds no events." })
+  ),
   layout: `<h1>{{week.from | day}}</h1>
 <ul><li data-each="event in week.events">{{event}}</li></ul>
 <ul><li data-each="reminder in reminders.due">{{reminder}}</li></ul>`,

@@ -4,14 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { examplePage } from "../src/billy-page/billy-pages-description.ts";
-import {
-  typedDaysMessageOf,
-  unknownDaysMessageOf,
-} from "../src/billy-page/page-query.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import {
-  callPages,
   distanceSource,
   logRun,
   makePageCard,
@@ -28,11 +23,9 @@ import {
 import { advanceWhile, useFakeClock } from "./fake-clock.ts";
 import { fakeMcpServer, fakeModel, resetFakes } from "./fakes.ts";
 import { agentOf, keepNote } from "./forget-test-agent.ts";
-import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
+import { sqlIn } from "./routine-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
-
-const refusalText = () => JSON.stringify(lastToolResult());
 
 const remindersSource = {
   kind: "script",
@@ -214,11 +207,11 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
   });
 });
 
-describe("a query with days that the Owner named", multiTurnTimeout, () => {
+describe("a query with a period", multiTurnTimeout, () => {
   beforeEach(resetFakes);
   useFakeClock();
 
-  it("keeps its days at a later open, also when it ends on the day of the making", async () => {
+  it("keeps the days that the Owner named, and moves the relative days to the day of the open", async () => {
     vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
     const { userId, runId } = await advanceWhile(ownerWithRuns(1_172_101));
     await advanceWhile(logRun(userId, runId, "8 km"));
@@ -236,6 +229,15 @@ describe("a query with days that the Owner named", multiTurnTimeout, () => {
           endingOn("runs", "2027-03-24"),
           endingOn("before", "2027-03-23"),
           endingOn("day", "2027-03-24", "2027-03-24"),
+          {
+            ...source,
+            name: "moving",
+            query: {
+              ...source.query,
+              from: "{{today}}",
+              to: "{{today + 6 days}}",
+            },
+          },
         ])
       )
     );
@@ -250,57 +252,9 @@ describe("a query with days that the Owner named", multiTurnTimeout, () => {
     });
     expect(current["before"]).toMatchObject({ data: { to: "2027-03-23" } });
     expect(current["day"]).toMatchObject({ data: { result: { value: 8 } } });
-  });
-});
-
-const runsDuring = (runId: string, from: string, to: string) => {
-  const source = distanceSource(runId);
-  return pageInput([{ ...source, query: { ...source.query, from, to } }]);
-};
-
-describe("a query about a period that moves", multiTurnTimeout, () => {
-  beforeEach(resetFakes);
-  useFakeClock();
-
-  it("shows the week of the open up to its day", async () => {
-    vi.setSystemTime(new Date("2027-03-28T10:00:00Z"));
-    const { userId, runId } = await advanceWhile(ownerWithRuns(1_173_141));
-    await advanceWhile(logRun(userId, runId, "8 km"));
-    const pageId = await advanceWhile(
-      makePageCard(userId, runsDuring(runId, "{{week}}", "{{week + 6 days}}"))
-    );
-
-    vi.setSystemTime(new Date("2027-03-29T10:00:00Z"));
-    await advanceWhile(logRun(userId, runId, "5 km"));
-    const { last, current } = await advanceWhile(openPage(userId, pageId));
-
-    expect(last["runs"]).toMatchObject({ data: { result: { value: 8 } } });
-    expect(current["runs"]).toMatchObject({
-      data: { from: "2027-03-29", to: "2027-03-29", result: { value: 5 } },
+    expect(last["moving"]).toMatchObject({ data: { result: { value: 8 } } });
+    expect(current["moving"]).toMatchObject({
+      data: { from: "2027-03-25", to: "2027-03-25", result: { value: 5 } },
     });
-  });
-
-  it.each([
-    {
-      days: "a typed day that has no reason",
-      userId: 1_173_142,
-      from: "2027-03-22",
-      to: "2027-03-28",
-      message: typedDaysMessageOf("runs", ["2027-03-22", "2027-03-28"]),
-    },
-    {
-      days: "a relative day that code does not know",
-      userId: 1_173_143,
-      from: "{{week}}",
-      to: "{{next sunday}}",
-      message: unknownDaysMessageOf("runs", ["{{next sunday}}"]),
-    },
-  ])("is refused with $days", async ({ userId, from, to, message }) => {
-    const { ownerId, runId } = await advanceWhile(ownerWithRuns(userId));
-
-    await advanceWhile(callPages(userId, runsDuring(runId, from, to)));
-
-    expect(refusalText()).toContain(message);
-    expect(await countOf(ownerId, "billy_pages")).toBe(0);
   });
 });
