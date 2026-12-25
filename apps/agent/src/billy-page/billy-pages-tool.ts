@@ -33,7 +33,6 @@ import {
   setDeletedNext,
   updateComesNext,
 } from "./billy-pages-messages.ts";
-import { ownAccountsOutputOf } from "./billy-pages-result-sources.ts";
 import {
   changeWordsOf,
   decidingValuesOf,
@@ -56,18 +55,14 @@ import type { CurrentCopyRequest } from "./copy-current-page.ts";
 import { factsOfRun } from "./facts-of-run.ts";
 import type { LaterWords } from "./later-words.ts";
 import { unreadServicesNoteOf } from "./left-out-services.ts";
+import { listPages } from "./list-pages.ts";
 import { makePage } from "./make-page.ts";
 import type { MakePageServices } from "./make-page.ts";
 import { serviceReadOfTurn } from "./making-service-reads.ts";
 import type { PageResearch } from "./page-research.ts";
-import { connectionsReadBy } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import type { RecordSourceServices } from "./read-page-source.ts";
-import {
-  listedPageOf,
-  ownAccountsOf,
-  readStoredPage,
-} from "./read-stored-page.ts";
+import { ownAccountsOf, readStoredPage } from "./read-stored-page.ts";
 import { stagePageUpdate } from "./stage-page-update.ts";
 import type { StagePageUpdateServices } from "./stage-page-update.ts";
 
@@ -251,14 +246,7 @@ const runCall = (
         };
       }
       case "list": {
-        const pages = yield* services.pages.list;
-        return {
-          pages: pages.map(listedPageOf),
-          ...ownAccountsOutputOf([
-            ...connectionsReadBy(pages.flatMap(({ sources }) => sources)),
-            ...(yield* services.pages.ownAccountsInValues),
-          ]),
-        };
+        return yield* listPages(services.pages, call);
       }
       case "read": {
         return yield* readStoredPage(

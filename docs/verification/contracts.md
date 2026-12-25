@@ -22,5 +22,6 @@ Run `pnpm --filter @repo/contracts verify`. It runs `tsc` (types) and the tests 
 - `test/owner-proof.test.ts` checks the Owner proof contract:
   - An edge path is a path on the Instance origin: a path that starts with `//`, a full URL, a relative path, a fragment, a backslash, or a space is refused.
   - The page URL adds the token to the query of the edge path, with `?` or `&`.
+- `test/word-search.test.ts` checks the word search: it keeps the names with the most of the words, in their order, with no regard to accents. A word finds a longer word that starts with it, and a search with no word keeps all names.
 
 The tests need no network and no credentials. The agent tests (`test/device-pairing.test.ts` and `test/display-transcript.test.ts`) prove the same contract through the real Edge.

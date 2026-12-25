@@ -1,22 +1,4 @@
-const lettersWithNoDecomposition: Readonly<Record<string, string>> = {
-  ł: "l",
-  ø: "o",
-  đ: "d",
-  ß: "ss",
-};
-
-const foldedText = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replaceAll(/\p{M}/gu, "")
-    .toLowerCase()
-    .replaceAll(
-      /[łøđß]/gu,
-      (letter) => lettersWithNoDecomposition[letter] ?? letter
-    );
-
-const wordsOf = (text: string) =>
-  foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+import { wordsOf } from "@repo/contracts/word-search";
 
 const holdsWordsInOrder = (
   words: readonly string[],

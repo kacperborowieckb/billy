@@ -12,7 +12,8 @@
     "./billy-page": "./src/billy-page.ts",
     "./devices": "./src/devices.ts",
     "./routine-progress": "./src/routine-progress.ts",
-    "./grants": "./src/grants.ts"
+    "./grants": "./src/grants.ts",
+    "./word-search": "./src/word-search.ts"
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { RunTaint } from "../code-mode/script-taint.ts";
@@ -14,7 +14,7 @@ import {
 import { firstPageVersion } from "./billy-page-values.ts";
 import { pageChangesOf } from "./page-changes.ts";
 import { pageFilesOf } from "./page-files.ts";
-import { decodeFrozenSources } from "./page-source.ts";
+import { connectionsReadBy, decodeFrozenSources } from "./page-source.ts";
 import type { FrozenSource } from "./page-source.ts";
 import { writePageValue } from "./page-update.ts";
 import type { PageVersion } from "./page-update.ts";
@@ -36,6 +36,15 @@ export interface StoredPage extends PageContent, RunTaint {
   readonly changedAt: string;
   readonly lastOpenedAt: string | undefined;
   readonly forgetCount: number;
+}
+
+export interface ListedPage extends RunTaint {
+  readonly pageId: string;
+  readonly name: string;
+  readonly version: number;
+  readonly changedAt: string;
+  readonly lastOpenedAt: string | null;
+  readonly lastUsedAt: string;
 }
 
 export interface NewPageVersion extends PageContent, RunTaint {
@@ -70,6 +79,14 @@ const pageOf = ({
   forgetCount: page.forgetCount,
 });
 
+const isCurrentVersion = and(
+  eq(billyPageVersions.pageId, billyPages.pageId),
+  eq(billyPageVersions.version, billyPages.version),
+  isNull(billyPages.deletedAt)
+);
+
+const lastUsedAt = sql<string>`max(coalesce(${billyPages.lastOpenedAt}, ''), ${billyPageVersions.createdAt})`;
+
 const makeBillyPages = (ownerId: OwnerId) =>
   Effect.gen(function* makeBillyPagesEffect() {
     const { database } = yield* AgentStorage;
@@ -79,14 +96,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       database
         .select({ page: billyPages, made: billyPageVersions })
         .from(billyPages)
-        .innerJoin(
-          billyPageVersions,
-          and(
-            eq(billyPageVersions.pageId, billyPages.pageId),
-            eq(billyPageVersions.version, billyPages.version),
-            isNull(billyPages.deletedAt)
-          )
-        );
+        .innerJoin(billyPageVersions, isCurrentVersion);
 
     const byId = (pageId: string) =>
       currentPages()
@@ -97,9 +107,20 @@ const makeBillyPages = (ownerId: OwnerId) =>
           )
         );
 
-    const list = currentPages()
-      .orderBy(desc(billyPageVersions.createdAt), desc(billyPages.pageId))
-      .pipe(Effect.map((rows) => rows.map(pageOf)));
+    const list = database
+      .select({
+        pageId: billyPages.pageId,
+        name: billyPageVersions.name,
+        version: billyPages.version,
+        trustLevel: billyPageVersions.trustLevel,
+        readUntrustedFileText: billyPageVersions.readUntrustedFileText,
+        changedAt: billyPageVersions.createdAt,
+        lastOpenedAt: billyPages.lastOpenedAt,
+        lastUsedAt,
+      })
+      .from(billyPages)
+      .innerJoin(billyPageVersions, isCurrentVersion)
+      .orderBy(desc(lastUsedAt), desc(billyPages.pageId));
 
     const store = ({ cardEventId, ...made }: NewPage) =>
       database.transaction(() =>
@@ -141,14 +162,25 @@ const makeBillyPages = (ownerId: OwnerId) =>
         )
         .pipe(Effect.map((rows) => rows.map(pageValueOf)));
 
-    const ownAccountsInValues = database
-      .selectDistinct({ ownAccounts: billyPageValues.ownAccounts })
-      .from(billyPageValues)
-      .pipe(
-        Effect.map((rows) =>
-          rows.flatMap(({ ownAccounts }) => decodeTextList(ownAccounts))
-        )
-      );
+    const ownAccountsBehind = Effect.fnUntraced(function* ownAccountsBehind(
+      pageIds: readonly string[]
+    ) {
+      const made = yield* database
+        .select({ sources: billyPageVersions.sources })
+        .from(billyPages)
+        .innerJoin(billyPageVersions, isCurrentVersion)
+        .where(inArray(billyPages.pageId, pageIds));
+      const values = yield* database
+        .selectDistinct({ ownAccounts: billyPageValues.ownAccounts })
+        .from(billyPageValues)
+        .where(inArray(billyPageValues.pageId, pageIds));
+      return [
+        ...connectionsReadBy(
+          made.flatMap(({ sources }) => decodeFrozenSources(sources))
+        ),
+        ...values.flatMap(({ ownAccounts }) => decodeTextList(ownAccounts)),
+      ];
+    });
 
     const keepValue = (read: StoredPage, value: PageValue) =>
       database.transaction(() =>
@@ -228,7 +260,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       store,
       ...pageChangesOf(database, { byId, isUnchanged, lastValuesOf }),
       lastValuesOf,
-      ownAccountsInValues,
+      ownAccountsBehind,
       keepValue,
       markOpened,
       ...pageFiles,

@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 
 import { billyPageFiles } from "../src/billy-page/billy-page-schema.ts";
 import { BillyPages } from "../src/billy-page/billy-pages.ts";
-import type { StoredPage } from "../src/billy-page/billy-pages.ts";
+import type { ListedPage } from "../src/billy-page/billy-pages.ts";
 import { pageDrawingOf } from "../src/billy-page/page-drawing-of.ts";
 import { files } from "../src/file/file-schema.ts";
 import { AgentStorage } from "../src/personal-agent/agent-storage.ts";
@@ -11,9 +11,10 @@ import { OwnerPreferences } from "../src/preferences/owner-preferences.ts";
 import { namedTimeZone } from "../src/time/time-zone.ts";
 import type { ObservedPage } from "./eval-contract.ts";
 
-const observedPage = Effect.fnUntraced(function* observedPage(
-  page: StoredPage
-) {
+const observedPage = Effect.fnUntraced(function* observedPage({
+  pageId,
+}: ListedPage) {
+  const page = Option.getOrThrow(yield* (yield* BillyPages).byId(pageId));
   const { database } = yield* AgentStorage;
   const values = yield* (yield* BillyPages).lastValuesOf(page);
   const timeZone = (yield* (yield* OwnerPreferences).timeZone).pipe(

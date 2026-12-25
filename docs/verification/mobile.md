@@ -38,6 +38,7 @@ Run `pnpm --filter @repo/mobile verify`. It runs `tsc` (types), `map --check` (t
 - `test/open-page.test.mjs` opens pages with the phone cache on `node:sqlite` and a Billy that answers, does not answer, or refuses:
   - The last values show at once, then the current ones. A refresh reads them again.
   - An opened page opens offline after a restart with its last values and their times. The list does the same.
+  - A search in a list of 200 pages gives only the pages with its words, also offline.
   - A source that is not read keeps its last value and says so.
   - Two overlapping reads of one page keep the value with the newest read time, and a slow read brings back no other version and no page that is gone.
   - A page that is gone or is not in a new list leaves the phone, and a slow page read or a slow older list does not bring it back. A refused Device sees no values.
@@ -104,7 +105,7 @@ Then check Billy Pages ([Billy Pages](../areas/billy-pages.md#the-app)) with the
 
 - The card in the chat shows the picture, the name, and "Open". The local Worker needs Google Chrome for the picture. A tap opens the page.
 - Log a new entry in the chat and open the page again: it shows the old value for a moment, then the new one. Pull down, and tap Refresh: the time at the foot changes.
-- Pages in the ... menu shows Progress first, then the pages, the last used first.
+- Pages in the ... menu shows Progress first, then the pages, the last used first. The search field stays at the top. Type a part of a name with no accents: only the pages with it stay. Cancel brings all of them back.
 - Tap "Ask Billy about this page": the chat opens, and the bar above the Composer shows the name of the page. Send "remove the second one" about a page from `job: page`: the message shows the name as its quote, and a new card comes. The earlier card opens the new version. Send "undo that": the page shows both items.
 - Turn on airplane mode, close the app, and open the page from Pages: it shows its last values with their time, and the foot says that Billy did not answer.
 - Send `hostile page` and tap everything on that page: only the link of its data opens, in Safari.
