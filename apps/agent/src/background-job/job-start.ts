@@ -6,7 +6,7 @@ import { trustLevelOfBurst } from "../personal-agent/burst.ts";
 import { eventMessage } from "../personal-agent/event-message.ts";
 import type { OwnerMessageEvent } from "../personal-agent/inbox.ts";
 import type { OwnWords } from "../personal-agent/own-words.ts";
-import type { JobStartContext } from "./job-start-context.ts";
+import type { EarlierResult, JobStartContext } from "./job-start-context.ts";
 import type { JobTrust } from "./job-trust.ts";
 
 export interface JobStartParts {
@@ -35,7 +35,8 @@ export const ownWordsOf = (burst: Burst): Option.Option<string> => {
 
 export const startPartsOfBurst = (
   burst: Burst,
-  earlierOwnerMessages: readonly Pick<OwnWords, "eventId" | "text">[]
+  earlierOwnerMessages: readonly Pick<OwnWords, "eventId" | "text">[],
+  earlierResults: readonly EarlierResult[]
 ): JobStartParts => {
   const forwards = burst.filter(isForward).map(forwardTextOf);
   const fileIds = burst.flatMap(({ file }) =>
@@ -47,6 +48,7 @@ export const startPartsOfBurst = (
       messageEventIds: [...earlierOwnerMessages, ...burst].map(
         ({ eventId }) => eventId
       ),
+      earlierResults,
       forwards,
       fileIds,
     },

@@ -366,7 +366,7 @@
         "Its receive time is now, or the receivedAt of the request; only the Eval seed gives receivedAt.",
         "Files.recordExtract stores the one text extract, and Files.recordTextRead records each Turn that got that text, and database triggers record each Note, Schedule, and Tracker entry made from it, so that a Forget deletes the copies.",
         "FileExtractor is the extractor interface (blob in, text out, usage reported): FileExtractor.layer reads voice with Workers AI Whisper, and photos and PDFs with one call of the file_extract model route with no tools. Telegram voice, audio, photo, and PDF messages and the app upload enter through PersonalAgent.receive with a ReceivedFile. markUntrustedFileText marks untrusted File text, and the gate of such a run asks for each change with a deciding value.",
-        "The find_files and read_file tools find a File by name, extract text, kind, and day through the files_fts index (each match with its page count when the File is a PDF) and read its stored extract in bounded parts. A long untrusted extract enters the answering Turn as a Stub.",
+        "The find_files and read_file tools find a File by name, extract text, kind, and day through the files_fts index (each match with its page count when the File is a PDF) and read its stored extract in bounded parts. For the result of an ended job that read outside text only from the web, read_file gives the sources and the links of that job (web-job-text.ts). A long untrusted extract enters the answering Turn as a Stub.",
         "read_file_pages reads a page range of a PDF File (at most 30 pages) with the File extractor; Files.keepJobText keeps a text File that a Background Job made (origin background_job, job_id), Files.keepJobPicture keeps a picture of a job with its original in R2, Files.picturesOfJob lists them, and Files.deleteOfJob deletes the Files of one job with their originals. Files.insertPageFile, writeBytes, and deleteBytes are the steps of BillyPages.keepFile, the one way to keep a file of a Billy Page."
       ],
       "roots": ["apps/agent/src/file"],
@@ -876,6 +876,7 @@
         "docs/decisions/0126-a-mail-needs-one-tap.md",
         "docs/decisions/0127-private-additions-need-no-tap.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
+        "docs/decisions/0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md",
         "docs/decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md"
       ]
     },
@@ -1103,7 +1104,8 @@
         "docs/decisions/0129-the-browser-task-and-its-step-classes.md",
         "docs/decisions/0139-billy-picks-the-form-of-a-job-result.md",
         "docs/decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md",
-        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md"
+        "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
+        "docs/decisions/0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md"
       ]
     },
     {
@@ -1600,7 +1602,7 @@
       "id": "background-job",
       "purpose": [
         "A Background Job runs Job Turns in the Cloudflare Workflow BackgroundJob (binding BACKGROUND_JOBS) until a Job Turn returns a result, so long work does not block the Personal Agent (decision 0108).",
-        "start_background_job is a Read tool and a Core tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, the File ids, and the newest jobEarlierOwnerMessages messages of the Owner before the Burst (no forwards), and refuses a Burst with no words that the Owner wrote.",
+        "start_background_job is a Read tool and a Core tool of the Owner message Turn: code takes the goal from the Owner's own messages of the Burst, each forward as Untrusted Content, the File ids, and the newest jobEarlierOwnerMessages messages of the Owner before the Burst (no forwards), and names the result Files of earlier jobs since then (earlier-results.ts, decision 0151), and refuses a Burst with no words that the Owner wrote.",
         "startJob is the one start of a job for owner_message, schedule, trigger, and goal_plan: it gets the subject, the data, and the trust facts, takes the goal only from text that the Owner wrote or approved, and checks the consent, the Pause of own work, the daily Budget of the Job start, a running job of the same subject, and the places (decision 0133).",
         "handOverToJobTool is start_background_job as an outcome tool of a Scheduled Task Turn and a Trigger Turn: the run ends with no message and the job sends the one message; code refuses it after untrusted text in a tool result, a change, or a failed or waiting call.",
         "jobPlacesOf gives the places: maxRunningBackgroundJobs (3) for chat jobs, which refuse more, and maxRunningOwnBackgroundJobs (3) for jobs of Scheduled Tasks, watches, and goals, which queue (waits_for_place) until giveFreePlaces wakes the oldest one.",
@@ -1647,6 +1649,7 @@
         "docs/decisions/0136-a-goal-uses-the-normal-job.md",
         "docs/decisions/0125-own-accounts-together-and-the-web-after-private-text.md",
         "docs/decisions/0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md",
+        "docs/decisions/0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md",
         "docs/decisions/0135-the-work-log-and-the-wait.md",
         "docs/decisions/0145-an-undo-in-the-owners-own-words-needs-no-tap.md"
       ]

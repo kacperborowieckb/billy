@@ -139,7 +139,14 @@ export const fileTools: readonly ToolDeclaration[] = [
     name: readFileToolName,
     facts: { reads: ["files"], changes: [] },
     offerable: true,
-    make: (run) => readFileTool(fileServicesOf(run), run.eventId),
+    make: (run) =>
+      readFileTool(
+        {
+          ...fileServicesOf(run),
+          backgroundJobs: run.services.backgroundJobs,
+        },
+        run.eventId
+      ),
   },
 ];
 

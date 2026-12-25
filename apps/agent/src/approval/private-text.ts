@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
 import {
   finishJobToolName,
@@ -13,6 +13,7 @@ import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { runScriptToolName } from "../code-mode/script-api.ts";
 import { readFileToolName } from "../file/file-tool-names.ts";
 import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
+import { webJobTextIn } from "../file/web-job-text.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
@@ -58,7 +59,7 @@ const holdsNoPrivateText = ({ toolName, input, output }: ToolResultOfTurn) => {
     return showsOnlyTextOfItsJob(input, output);
   }
   if (toolName === readFileToolName || toolName === readFilePagesToolName) {
-    return !isFileMadeByJob(output);
+    return !isFileMadeByJob(output) || Option.isSome(webJobTextIn(output));
   }
   if (toolName === runScriptToolName) {
     return !isScriptOverStoredOutsideText(output);

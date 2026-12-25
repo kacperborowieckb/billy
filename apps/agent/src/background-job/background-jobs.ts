@@ -26,6 +26,7 @@ import {
   resultFileNameOf,
   resultFileSourceEventIdOf,
 } from "./job-result-file.ts";
+import { jobResultQueriesOf } from "./job-results.ts";
 import { atStep, endedContent } from "./job-rows.ts";
 import { runnerIdOf } from "./job-runner-id.ts";
 import { jobRunnersOf } from "./job-runners.ts";
@@ -56,6 +57,7 @@ export interface JobStart {
 export interface JobFinish {
   readonly ending: Extract<RunEnding, "job_finished" | "nothing_to_say">;
   readonly text?: string;
+  readonly foundUrls?: readonly string[];
   readonly message: JobMessage | undefined;
 }
 
@@ -254,7 +256,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
     const recordFinished = (
       jobId: string,
       stepNumber: number,
-      { ending, text, message }: JobFinish
+      { ending, text, foundUrls = [], message }: JobFinish
     ) =>
       database.transaction(() =>
         Effect.gen(function* recordFinishedEffect() {
@@ -267,6 +269,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
             .update(backgroundJobs)
             .set({
               ...endedContent,
+              foundUrls,
               status: "done",
               stepsDone: stepNumber,
               endedAt: yield* nowIso,
@@ -362,6 +365,7 @@ const makeBackgroundJobs = (ownerId: OwnerId, behavior: () => BehaviorConfig) =>
       ofStartEvent: places.ofStartEvent,
       giveFreePlaces: places.giveFree,
       running: runningJobs.running,
+      ...jobResultQueriesOf(database, ownerId),
       lastEndedSince: runningJobs.lastEndedSince,
       lastOfSubject: runningJobs.lastOfSubject,
       startedBy: runningJobs.startedBy,

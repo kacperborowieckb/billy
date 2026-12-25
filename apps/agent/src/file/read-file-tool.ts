@@ -1,6 +1,8 @@
 import { Effect, Option, Schema } from "effect";
 
+import type { BackgroundJobs } from "../background-job/background-jobs.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
+import { markUntrustedContent } from "../notes/note.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { filePartsOf } from "./file-parts.ts";
 import { markUntrustedFileText } from "./file-text.ts";
@@ -8,6 +10,8 @@ import { findFilesToolName, readFileToolName } from "./file-tool-names.ts";
 import type { FileToolServices } from "./file-tool-services.ts";
 import type { StoredFile } from "./files.ts";
 import { foundFile } from "./found-file.ts";
+import { webJobText } from "./web-job-text.ts";
+import type { WebJob } from "./web-job-text.ts";
 
 export const fileNotReadMessage =
   "The File could not be read. Tell the Owner that you could not look in their file.";
@@ -32,11 +36,31 @@ const ReadFileInput = Schema.Struct({
   ),
 });
 
-const textOfPart = ({ trustLevel }: StoredFile, text: string) =>
-  trustLevel === "untrusted" ? markUntrustedFileText(text) : text;
+export interface ReadFileServices extends FileToolServices {
+  readonly backgroundJobs: Pick<BackgroundJobs["Service"], "webJobOf">;
+}
+
+const textOfPart = (
+  { trustLevel }: StoredFile,
+  text: string,
+  webJob: Option.Option<WebJob>
+) => {
+  if (trustLevel !== "untrusted") {
+    return text;
+  }
+  return Option.isSome(webJob)
+    ? markUntrustedContent(text)
+    : markUntrustedFileText(text);
+};
 
 export const readFileTool = (
-  { files, ownerTimeZone, progress, redactor }: FileToolServices,
+  {
+    files,
+    ownerTimeZone,
+    progress,
+    redactor,
+    backgroundJobs,
+  }: ReadFileServices,
   eventId: string
 ) =>
   recordedTool(
@@ -71,7 +95,18 @@ export const readFileTool = (
             });
           }
           yield* files.recordTextRead(file.fileId, eventId);
-          return { ...facts, part: wanted, text: textOfPart(file, text) };
+          const webJob =
+            file.jobId === null
+              ? Option.none<WebJob>()
+              : yield* backgroundJobs.webJobOf(file.jobId);
+          return {
+            ...facts,
+            ...(Option.isSome(webJob)
+              ? { webJob: webJobText(webJob.value) }
+              : {}),
+            part: wanted,
+            text: textOfPart(file, text, webJob),
+          };
         }),
     }
   );

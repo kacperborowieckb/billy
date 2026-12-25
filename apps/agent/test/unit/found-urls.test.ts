@@ -47,6 +47,17 @@ const mcpResult = {
   output: markUntrustedContent("https://mail.example/from-a-mail"),
 };
 
+const fileOf = (output: object) => ({
+  toolCallId: "call-4",
+  toolName: "read_file",
+  input: {},
+  output: {
+    madeByJob: true,
+    text: markUntrustedContent("https://text.example/x"),
+    ...output,
+  },
+});
+
 const foundIn = (url: string, texts: readonly string[]) =>
   isFoundAmong(url, texts.flatMap(urlsInText));
 
@@ -99,6 +110,20 @@ describe("a found URL", () => {
       expect(isFoundAmong(url, found), url).toBe(true);
     }
     expect(isFoundAmong("https://mail.example/from-a-mail", found)).toBe(false);
+  });
+
+  it("comes from the links of the File of a web job, and not from the text of a File", () => {
+    const found = foundUrlsOfResults([
+      fileOf({
+        webJob: {
+          sources: ["web-search"],
+          links: markUntrustedContent("https://found.example/1"),
+        },
+      }),
+      fileOf({}),
+    ]);
+
+    expect(found).toEqual(["https://found.example/1"]);
   });
 
   it("is never found in a tool input", () => {

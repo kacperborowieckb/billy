@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partly superseded: [0151](0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md): decision 4 and "Text that lost its source": the File of an ended job that read outside text only from the web.
+
 Date: 2026-12-23
 
 Issue [#1086](https://github.com/kacperborowieckb/billy/issues/1086). The repository owner decided the rule. A rule that the owner did not decide has the mark "chosen in this record". Terms follow [CONTEXT.md](../../CONTEXT.md). The current rules are in [Browser](../areas/browser.md#the-browser-task) and [Background Jobs](../areas/background-jobs.md#trust).

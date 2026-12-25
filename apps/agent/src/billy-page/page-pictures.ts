@@ -7,9 +7,14 @@ import type { PageNotDrawn } from "./page-not-drawn.ts";
 
 export const phoneScreen = copyViewports.picture;
 
+export interface PageScreen {
+  readonly top: number;
+  readonly height: number;
+}
+
 export interface PagePictureRequest {
   readonly document: string;
-  readonly top?: number;
+  readonly screen?: PageScreen;
   readonly timeoutMillis: number;
 }
 

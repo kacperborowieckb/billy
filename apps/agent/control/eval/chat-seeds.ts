@@ -1,9 +1,12 @@
 import type {
   SeedChat,
+  SeedChatOwnCall,
   SeedChatToolCall,
   SeedChatTurn,
 } from "../../eval/eval-contract.ts";
 import { flatsInDebniki, flatsInZablocie } from "../../eval/eval-pages.ts";
+import { billyPagesToolName } from "../../src/billy-page/billy-page-values.ts";
+import { loadToolsToolName } from "../../src/deferred-tools/load-tools-names.ts";
 import { readPageToolName } from "../../src/page-read/page-read-names.ts";
 import { searchWebToolName } from "../../src/web-search/web-search-names.ts";
 
@@ -243,6 +246,89 @@ export const chatWithFlatRequest: SeedChat = {
       ],
       reply:
         "there is a list on homes.example, i can't see which ones fit from here, https://homes.example/test-site/flats",
+    },
+  ],
+};
+
+const removedFromHistory = "[Text values removed from the history]";
+
+const failedInHistory =
+  "[Result removed from the history. billy_pages: failed. When you need the data, call a tool that reads it yourself, and do not ask the Owner for data that a tool can read. Never repeat a change because of this note]";
+
+const makeCall = (
+  input: SeedChatOwnCall["input"],
+  ownResult: SeedChatOwnCall["ownResult"]
+): SeedChatOwnCall => ({
+  tool: billyPagesToolName,
+  input: { op: "make", ...input, removed: removedFromHistory },
+  ownResult,
+});
+
+const storedAs = (pageId: string) => ({
+  pageId,
+  version: 1,
+  status: "stored",
+  next: "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.",
+});
+
+const remindersOnly = { kind: "script", sources: { reminders: true } };
+
+const runsAndReminders = {
+  sources: [{ kind: "query", query: { aggregate: "count" } }, remindersOnly],
+};
+
+const servicesWithNoReason = { servicesLeftOut: [{}, {}, {}] };
+
+const loadedPagesTool: SeedChatOwnCall = {
+  tool: loadToolsToolName,
+  input: { names: [billyPagesToolName] },
+  ownResult: { loaded: [{ tool: billyPagesToolName, by: "name" }] },
+};
+
+export const chatWithWeekPagesWithoutCalendar: SeedChat = {
+  turns: [
+    {
+      ownerText: "show how my half marathon goes",
+      toolCalls: [
+        loadedPagesTool,
+        makeCall(
+          {
+            sources: [
+              { kind: "query", query: { aggregate: "sum" } },
+              { kind: "query", query: { aggregate: "count" } },
+              { kind: "script", sources: { notes: true } },
+            ],
+          },
+          storedAs("00000000-0000-4000-8000-000000000001")
+        ),
+      ],
+      reply: "here's your half marathon page: totals, runs, and km per week.",
+    },
+    {
+      ownerText: "make a page with my week",
+      toolCalls: [
+        makeCall(runsAndReminders, { error: failedInHistory }),
+        makeCall(
+          { sources: [remindersOnly] },
+          storedAs("00000000-0000-4000-8000-000000000002")
+        ),
+      ],
+      reply: "your week page is ready, with the reminders until Sunday.",
+    },
+    {
+      ownerText: "make a page with my week",
+      toolCalls: [
+        makeCall(
+          { ...runsAndReminders, servicesLeftOut: [] },
+          { error: failedInHistory }
+        ),
+        makeCall(
+          { ...runsAndReminders, ...servicesWithNoReason },
+          storedAs("00000000-0000-4000-8000-000000000003")
+        ),
+      ],
+      reply:
+        "your week page is ready: this week's runs and the reminders until Sunday. calendar and mail are not on it yet.",
     },
   ],
 };

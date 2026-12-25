@@ -241,7 +241,10 @@ describe(
 
       fakePagePictures.beTall(2000);
       await callPages(userId, page);
-      expect(fakePagePictures.tops).toEqual([844, 1156]);
+      expect(fakePagePictures.screens).toEqual([
+        { top: 844, height: 844 },
+        { top: 1688, height: 312 },
+      ]);
       expect(pageLooks().at(-1)?.pictures).toBe(3);
       expect(pageLooks().at(-1)?.text).toContain("whole page");
 
@@ -250,7 +253,10 @@ describe(
       expect(pageLooks().at(-1)?.pictures).toBe(
         defaultBehaviorConfig.maxPagePhoneScreens
       );
-      expect(fakePagePictures.tops.at(-1)).toBe(50_000 - 844);
+      expect(fakePagePictures.screens.at(-1)).toEqual({
+        top: 50_000 - 844,
+        height: 844,
+      });
       expect(pageLooks().at(-1)?.text).toContain("has no picture");
     });
 

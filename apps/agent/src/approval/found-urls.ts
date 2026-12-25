@@ -1,6 +1,8 @@
-import { Predicate } from "effect";
+import { Option, Predicate } from "effect";
 
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
+import { readFileToolName } from "../file/file-tool-names.ts";
+import { webJobTextIn } from "../file/web-job-text.ts";
 import { readPageToolName } from "../page-read/page-read-names.ts";
 import { searchWebToolName } from "../web-search/web-search-names.ts";
 import type { ToolResultOfTurn } from "./source-connections.ts";
@@ -33,9 +35,17 @@ export const urlsInText = (text: string): readonly string[] =>
 export const foundUrlsOfResults = (
   results: readonly ToolResultOfTurn[]
 ): readonly string[] =>
-  results
-    .filter(({ toolName }) => urlFindingTools.has(toolName))
-    .flatMap(({ output }) => stringsOf(output).flatMap(urlsInText));
+  results.flatMap(({ toolName, output }) => {
+    if (toolName === readFileToolName) {
+      return Option.match(webJobTextIn(output), {
+        onNone: () => [],
+        onSome: ({ links }) => urlsInText(links),
+      });
+    }
+    return urlFindingTools.has(toolName)
+      ? stringsOf(output).flatMap(urlsInText)
+      : [];
+  });
 
 export const isFoundAmong = (url: string, foundUrls: readonly string[]) =>
   foundUrls.some(

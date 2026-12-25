@@ -51,13 +51,20 @@ const DeclaredServiceSourceSchema = serviceSourceSchemaOf(
 
 const FrozenServiceSourceSchema = serviceSourceSchemaOf(FrozenReadSchema);
 
-const { goal, earlierOwnerMessages, messageEventIds, forwards, fileIds } =
-  JobStartContextSchema.fields;
+const {
+  goal,
+  earlierOwnerMessages,
+  messageEventIds,
+  earlierResults,
+  forwards,
+  fileIds,
+} = JobStartContextSchema.fields;
 
 const ResearchRequestSchema = Schema.Struct({
   goal,
   earlierOwnerMessages,
   messageEventIds,
+  earlierResults,
   forwards,
   fileIds,
   askedInEventId: Schema.String,
