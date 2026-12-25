@@ -2101,6 +2101,7 @@
         "Makes, stores, sends, and opens the pages of the Owner (apps/agent/src/billy-page).",
         "BillyPages is the store: a page, its versions, the last value of each source, and its files.",
         "listPages finds pages by words, with a limit; the list of BillyPages has only the fields of a row, and not the layout.",
+        "requestCardWithin of BillyPages holds the number of cards of one Turn in one write, and isCardAskedFor finds in the words of the Owner that they asked for one more.",
         "readPageSource reads one frozen live Page Source (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
         "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open. The days of a query move in the same way (metricOnDay), and refuseTypedDays refuses a typed day with no reason.",
         "The query of a page source takes also: more values for each group, each with its own aggregate and filter, or with no aggregate the field of the entry that gave the first value. withMoreInEachGroup puts them into the same list, so one table row has them all.",

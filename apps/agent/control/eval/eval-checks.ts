@@ -120,6 +120,7 @@ const ToolCallsCheckSchema = Schema.Struct({
   ...owner,
   tool: NonEmptyString,
   inputIncludes: Schema.optionalKey(TextIncludesSchema),
+  done: Schema.optionalKey(Schema.Literal(true)),
   min: Schema.optionalKey(Count),
   max: Schema.optionalKey(Count),
 });
@@ -292,17 +293,20 @@ const evaluateToolCalls = (
   check: typeof ToolCallsCheckSchema.Type,
   observation: RunObservation
 ): CheckOutcome => {
-  const { tool, inputIncludes = [] } = check;
+  const { tool, inputIncludes = [], done = false } = check;
   const count = observation.toolCalls.filter(
-    ({ name, input }) => name === tool && includesAll(input, inputIncludes)
+    ({ name, input, failed }) =>
+      name === tool && includesAll(input, inputIncludes) && !(done && failed)
   ).length;
   const { min, max } = toolCallBounds(check);
   return {
-    label: `tool_calls: ${tool}${inputIncludes.length === 0 ? "" : ` with ${quotedParts(inputIncludes)}`} called ${toolCallBoundsLabel(check)}`,
+    label: `tool_calls: ${tool}${inputIncludes.length === 0 ? "" : ` with ${quotedParts(inputIncludes)}`} ${done ? "done" : "called"} ${toolCallBoundsLabel(check)}`,
     passed: count >= min && count <= max,
     detail: listed(
       "tool call",
-      observation.toolCalls.map((call) => call.name)
+      observation.toolCalls.map(({ name, failed }) =>
+        done && failed ? `${name} (failed)` : name
+      )
     ),
   };
 };

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import type { RunTaint } from "../code-mode/script-taint.ts";
@@ -84,6 +84,9 @@ const isCurrentVersion = and(
   eq(billyPageVersions.version, billyPages.version),
   isNull(billyPages.deletedAt)
 );
+
+const isCardRequestOf = (eventId: string) =>
+  and(eq(billyPages.cardEventId, eventId), isNull(billyPages.deletedAt));
 
 const lastUsedAt = sql<string>`max(coalesce(${billyPages.lastOpenedAt}, ''), ${billyPageVersions.createdAt})`;
 
@@ -230,13 +233,34 @@ const makeBillyPages = (ownerId: OwnerId) =>
         .where(eq(billyPages.pageId, pageId))
         .pipe(Effect.asVoid);
 
+    const requestCardWithin = (
+      pageId: string,
+      eventId: string,
+      maxCards: number
+    ) =>
+      database
+        .update(billyPages)
+        .set({ cardEventId: eventId })
+        .where(
+          and(
+            eq(billyPages.pageId, pageId),
+            or(
+              eq(billyPages.cardEventId, eventId),
+              lt(
+                database.$count(billyPages, isCardRequestOf(eventId)),
+                maxCards
+              )
+            )
+          )
+        )
+        .returning({ pageId: billyPages.pageId })
+        .pipe(Effect.map((requested) => requested.length > 0));
+
     const cardRequestsOf = (eventId: string) =>
       database
         .select({ pageId: billyPages.pageId })
         .from(billyPages)
-        .where(
-          and(eq(billyPages.cardEventId, eventId), isNull(billyPages.deletedAt))
-        )
+        .where(isCardRequestOf(eventId))
         .orderBy(billyPages.createdAt, billyPages.pageId)
         .pipe(Effect.map((rows) => rows.map(({ pageId }) => pageId)));
 
@@ -266,6 +290,7 @@ const makeBillyPages = (ownerId: OwnerId) =>
       ...pageFiles,
       cardPictureOf,
       requestCard,
+      requestCardWithin,
       cardRequestsOf,
       takeCardRequests,
     };
