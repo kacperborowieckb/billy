@@ -33,12 +33,12 @@ import {
 } from "./needed-text-reply.ts";
 import { withTextOfOffer } from "./offer-text.ts";
 import {
-  defaultReactionAllowed,
+  endWithoutCallOf,
   outcomeWhileApprovalWaitsMessage,
   refusalOfOutcomeTool,
   unknownOutcomeToolMessage,
 } from "./outcome-refusal.ts";
-import type { OutcomeToolCall } from "./outcome-refusal.ts";
+import type { EndWithoutCall, OutcomeToolCall } from "./outcome-refusal.ts";
 import { withWrittenOutcomeCalled } from "./outcome-written-as-text.ts";
 import {
   reactionAcceptedOutput,
@@ -92,6 +92,13 @@ const handsOver = (calls: readonly PendingToolCall[]) =>
 
 const silentOutputOf = (calls: readonly PendingToolCall[]) =>
   handsOver(calls) ? handedOverOutput : silenceAcceptedOutput;
+
+const rejectionOf = (text: string, end: EndWithoutCall) => {
+  if (holdsOnlyStubs(text)) {
+    return stubOnlyReplyReason;
+  }
+  return end === "text_needed" ? noTextForNeededReplyReason : undefined;
+};
 
 const refusalOfCalls = Effect.fnUntraced(function* refusalOfCalls(
   calls: readonly PendingToolCall[],
@@ -246,16 +253,24 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
         }
         continue;
       }
+      const run = {
+        eventId,
+        steps,
+        earlierMessages,
+        tools,
+        approvalWaits: drafts.length > 0,
+        textReplyNeeded,
+        outsideChanges: yield* outsideChangesOfRun,
+        runWithoutOwnerWords,
+      };
       if (calls.length === 0) {
-        if (holdsOnlyStubs(reply.text)) {
+        const end = yield* endWithoutCallOf(reply.text, run);
+        const rejection = rejectionOf(reply.text, end);
+        if (rejection !== undefined) {
           rejectedStubReplies.push(reply.text);
           earlier = withoutReplyText(steps);
           if (rejectedStubReplies.length > stubReplyRetries) {
-            return unusableReply(
-              records,
-              { reply, steps: earlier },
-              stubOnlyReplyReason
-            );
+            return unusableReply(records, { reply, steps: earlier }, rejection);
           }
           if (earlier.length >= request.stepLimit) {
             return reachedStepLimit(
@@ -273,40 +288,14 @@ export const generateWithOutcomeTools = Effect.fnUntraced(
             noTextForNeededReplyReason
           );
         }
-        const reactionInstead =
-          drafts.length === 0 &&
-          reply.text.trim().length === 0 &&
-          (yield* defaultReactionAllowed({
-            eventId,
-            steps,
-            earlierMessages,
-            tools,
-            approvalWaits: false,
-            textReplyNeeded,
-            outsideChanges: yield* outsideChangesOfRun,
-            runWithoutOwnerWords,
-          }));
-        return reactionInstead
+        return end === "reaction"
           ? replied(steps, "reaction", { emoji: defaultReaction })
           : repliedWith(records, {
               ...withTextOfOffer({ reply, steps }, drafts),
               kind: "reply",
             });
       }
-      const refusal = yield* refusalOfCalls(
-        calls,
-        {
-          eventId,
-          steps,
-          earlierMessages,
-          tools,
-          approvalWaits: drafts.length > 0,
-          textReplyNeeded,
-          outsideChanges: yield* outsideChangesOfRun,
-          runWithoutOwnerWords,
-        },
-        handOver
-      );
+      const refusal = yield* refusalOfCalls(calls, run, handOver);
       if (refusal === undefined) {
         const requested = requestedEmojiOf(calls);
         if (requested === undefined) {

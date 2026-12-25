@@ -140,9 +140,12 @@ Code refuses both `stay_silent` and `react`:
 - when a call of the Turn waits for Approval. That Turn replies with a short text and the Approval buttons;
 - in the reply Turn after an Approval answer. The Owner waits for the outcome of the approved call, so that Turn must answer with text;
 - when a changing tool call failed in the Turn, also in steps that a reset or a Restart replays. For a call of the current model run, a changing call is a call whose tool is not `read` for its exact input. For a call from Turn progress, it is a call whose tool is not `read` for every input. A call of `undo_receipt_item` is always a changing call;
-- when the Turn has a Receipt item. A run with an item delivers a text message ([receipts-and-undo.md](receipts-and-undo.md)).
+- when the Turn has a Receipt item. A run with an item delivers a text message ([receipts-and-undo.md](receipts-and-undo.md));
+- when the card or the file of a Billy Page waits for the reply of the Turn ([Billy Pages](billy-pages.md#the-card)). Code sends both only after a text, so silence would lose them.
 
 Code also refuses `stay_silent` when the Journal of the Event has an Entry that changed Owner data. A change to Owner data does not refuse `react`. A call of an outcome tool that is not in the tool set of the Turn gets the refusal "This tool is not available. Answer the Owner with a text."
+
+When a card or a file of a page waits, the Turn has no Receipt item to tell, and the model ends with no text, code runs the model step again. It uses the same retries, the same end, and the same Trace field as [Stub replies](#stub-replies).
 
 In the reply Turn after an Approval answer, a model end with no text and no Approval draft is a failed Turn (`invalid_output`), not silence.
 
@@ -154,7 +157,7 @@ In the reply Turn after an Approval answer, a model end with no text and no Appr
 - **Check.** The Channel check `allowedReaction` drops variation selectors and skin tones, keeps an emoji on the list that Telegram allows for bots, and else gives a close match from a small mapping. When it gives nothing, code uses `defaultReaction` (👍). The accepted tool result names the emoji that code used.
 - Telegram sets a reaction with `setMessageReaction` on the newest Owner message of the Burst.
 - **Records.** The Trace records the outcome `{ kind: "reaction", emoji }`, with `requestedEmoji` when code replaced the emoji. The turn metric has the result `reacted` and the outcome kind `reaction`.
-- **Default reaction.** When a Turn changed Owner data, no changing call failed, no Receipt item and no Approval draft exist, and the model ends with no text and no outcome call, code reacts with `defaultReaction`.
+- **Default reaction.** When a Turn changed Owner data, no changing call failed, no Receipt item, no Approval draft, and no waiting card or file of a page exist, and the model ends with no text and no outcome call, code reacts with `defaultReaction`.
 
 ### Silence
 

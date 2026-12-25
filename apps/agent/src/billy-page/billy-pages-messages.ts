@@ -50,6 +50,9 @@ export const updateComesNext =
 export const fileComesNext =
   "Code sends the file after your reply. Say in one short sentence that the file comes, with no number and no link.";
 
+export const pageMessageNeedsTextMessage =
+  "The card or the file of a Billy Page waits, and code sends it only after a text reply. Answer the Owner with one short sentence that says what the page shows or that the file comes, with no number, no link, and no word about the card itself.";
+
 export const incompleteCopyMessage =
   "No file is made. op copy needs pageId and form.";
 
