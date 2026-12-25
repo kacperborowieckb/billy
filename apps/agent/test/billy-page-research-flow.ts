@@ -44,9 +44,11 @@ export const makesResearchPage = (
   {
     sources = [],
     layout = researchLayout,
+    servicesLeftOut = [],
   }: {
     readonly sources?: readonly object[];
     readonly layout?: string;
+    readonly servicesLeftOut?: readonly object[];
   } = {}
 ): ScriptedJobStep => ({
   callTool: billyPagesToolName,
@@ -56,6 +58,7 @@ export const makesResearchPage = (
     name: "Flats",
     locale: "en-GB",
     layout,
+    servicesLeftOut,
     sources: [
       { kind: "research", name: "found", label: "What I found", data },
       ...sources,

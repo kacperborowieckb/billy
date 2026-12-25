@@ -54,7 +54,7 @@ export const TypedDaysReasonSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(/\S/u)),
   Schema.annotate({
     description:
-      "Only when from, to, or compareTo holds a typed day such as 2026-12-01: why this day must stay the same at each later open, such as the Owner named it.",
+      "Only when from, to, or compareTo of a query, or an argument of a service read, holds a typed day such as 2026-12-01: why this day must stay the same at each later open, such as the Owner named it.",
   })
 );
 
@@ -174,7 +174,7 @@ export const refuseUnusableAlso = ({
     : Effect.void;
 };
 
-interface QueryAtMaking {
+export interface QueryAtMaking {
   readonly name: string;
   readonly query: PageQuery;
   readonly typedDaysBecause?: string;

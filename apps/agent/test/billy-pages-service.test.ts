@@ -283,8 +283,8 @@ describe("making a page with a service", multiTurnTimeout, () => {
               tool: "create_event",
               arguments: {
                 summary: "Swim",
-                startTime: "2027-01-01T10:00:00",
-                endTime: "2027-01-01T11:00:00",
+                startTime: "{{today | instant}}",
+                endTime: "{{today + 1 day | instant}}",
               },
             },
           },
