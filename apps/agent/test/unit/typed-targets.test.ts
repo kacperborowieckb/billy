@@ -47,11 +47,17 @@ describe("the typed targets of an expression", () => {
     ]);
   });
 
-  it("permits a unit conversion whose number is also in a Note", () => {
-    expect(
-      typedTargetsIn("minutes / 60", numbersInWords("Run 60 minutes"))
-    ).toEqual([]);
-  });
+  it.each([
+    { expression: "minutes / 60", note: "Run 60 minutes" },
+    { expression: "weight * 2", note: "Train 2 times a week" },
+    { expression: "protein * 4 + fat * 9", note: "4 meals on 9 May" },
+    { expression: "celsius * 9 / 5 + 32", note: "Cold bath on 5 and 9 June" },
+  ])(
+    "permits $expression when a Note has the same number for another thing",
+    ({ expression, note }) => {
+      expect(typedTargetsIn(expression, numbersInWords(note))).toEqual([]);
+    }
+  );
 
   it("leaves an expression that code cannot read to the read of the source", () => {
     expect(typedTargetsIn("21.1 - ", noNotes)).toEqual([]);

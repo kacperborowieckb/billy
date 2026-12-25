@@ -54,13 +54,18 @@ const unitFactors: ReadonlySet<number> = new Set([
 
 const temperatureOffsets: ReadonlySet<number> = new Set([32, 273.15]);
 
+const isSmallCount = (value: number) => Number.isInteger(value) && value < 10;
+
+const isUsualFactor = (value: number) =>
+  unitFactors.has(value) || isSmallCount(value);
+
 const isTypedTarget = (
   { value, place }: TypedNumber,
   numbersOfRecords: ReadonlySet<number>
 ) => {
   if (
     neutralNumbers.has(value) ||
-    (place === "factor" && unitFactors.has(value))
+    (place === "factor" && isUsualFactor(value))
   ) {
     return false;
   }

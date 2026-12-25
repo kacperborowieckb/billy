@@ -74,7 +74,11 @@ export const readsOfRun = Effect.fnUntraced(function* readsOfRun(
     new Set(calls.map(({ catalogId }) => catalogId));
   return {
     answered: servicesOf(reads.filter(({ status }) => status === "done")),
-    failed: servicesOf(reads.filter(({ status }) => status !== "done")),
+    failed: servicesOf(
+      reads.filter(
+        ({ status }) => status === "failed" || status === "timed_out"
+      )
+    ),
   } satisfies ReadsOfRun;
 });
 
