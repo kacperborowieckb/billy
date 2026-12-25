@@ -11,6 +11,10 @@ const everyPart = readPageFolder(
   fileURLToPath(new URL("../bench/pages/every-part", import.meta.url))
 );
 
+const flats = readPageFolder(
+  fileURLToPath(new URL("../bench/pages/flats", import.meta.url))
+);
+
 const pageOf = (
   layout: string,
   data: Readonly<Record<string, SourceData>> = {}
@@ -141,14 +145,266 @@ it("fits a table of four short columns on a phone, with headers that wrap", asyn
   assert.equal(lines, 2);
 });
 
-it("shows more names of a chart on a wider screen", async () => {
-  const { page, body, close } = await bench.draw(everyPart);
-  const names = body.locator("billy-chart .names").first().locator("span");
-  assert.equal(await names.count(), 3);
-  await page.setViewportSize({ width: 900, height: 844 });
-  await names.nth(5).waitFor();
-  assert.equal(await names.count(), 6);
+const daysFrom = (first: string, count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    day: new Date(Date.parse(first) + index * 86_400_000)
+      .toISOString()
+      .slice(0, 10),
+    value: index,
+  }));
+
+const chartOf = (x: string, attributes = "") =>
+  `<billy-chart of="list" x="${x}" label="Total" ${attributes}><billy-series of="value" label="Total"></billy-series></billy-chart>`;
+
+const axisNames = async (drawing: PageDrawing, options?: BenchOptions) => {
+  const { body, close } = await bench.draw(drawing, options);
+  const names = await body.locator("billy-chart .names span").allInnerTexts();
   await close();
+  return names;
+};
+
+const sidesOfNames = async (drawing: PageDrawing, options?: BenchOptions) => {
+  const { body, close } = await bench.draw(drawing, options);
+  const sides = await body.evaluate(() => {
+    const main = document.querySelector("main")?.getBoundingClientRect();
+    return [
+      ...document.querySelectorAll("billy-chart :is(.names span, .name)"),
+    ].map((name) => {
+      const { left, right } = name.getBoundingClientRect();
+      return {
+        left,
+        right,
+        isInside:
+          left >= (main?.left ?? 0) - 0.5 && right <= (main?.right ?? 0) + 0.5,
+      };
+    });
+  });
+  await close();
+  return sides;
+};
+
+const pageOfDays = (...days: string[]) =>
+  pageOf(chartOf("day", 'format="date"'), {
+    list: days.map((day) => ({ day, value: 1 })),
+  });
+
+describe("the names on the axis of a chart", () => {
+  it("shows more of them on a wider screen", async () => {
+    const { page, body, close } = await bench.draw(
+      pageOf(chartOf("day"), { list: daysFrom("2026-11-02", 12) })
+    );
+    const names = body.locator("billy-chart .names span");
+    const onPhone = await names.count();
+    await page.setViewportSize({ width: 900, height: 844 });
+    await names.nth(11).waitFor();
+    assert.ok(onPhone > 1 && onPhone < 12);
+    await close();
+  });
+
+  it("writes days, weeks, and months short and in the locale of the Owner", async () => {
+    const weeks = pageOf(chartOf("group"), {
+      list: [
+        { group: "week of 2026-11-30", value: 1 },
+        { group: "week of 2026-12-07", value: 2 },
+      ],
+    });
+    const months = pageOf(chartOf("group"), {
+      list: [
+        { group: "2026-11", value: 1 },
+        { group: "2026-12", value: 2 },
+      ],
+    });
+    assert.deepEqual(await axisNames(weeks), ["30 Nov", "7 Dec"]);
+    assert.deepEqual(await axisNames({ ...weeks, locale: "pl-PL" }), [
+      "30 lis",
+      "7 gru",
+    ]);
+    assert.deepEqual(
+      await axisNames({ ...months, timeZone: "America/New_York" }),
+      ["Nov", "Dec"]
+    );
+  });
+
+  it("leaves out the year that a format asks for, but not when two years have the same day", async () => {
+    assert.deepEqual(await axisNames(pageOfDays("2026-11-30", "2026-12-07")), [
+      "30 Nov",
+      "7 Dec",
+    ]);
+    assert.deepEqual(await axisNames(pageOfDays("2025-11-30", "2026-11-30")), [
+      "30 Nov 2025",
+      "30 Nov 2026",
+    ]);
+  });
+
+  it("keeps the full day in the table for a screen reader", async () => {
+    const { body, close } = await bench.draw(flats);
+    const table = body.getByRole("table", { name: "New offers each week" });
+    assert.equal(
+      await table.getByRole("rowheader", { name: "30 Nov 2026" }).count(),
+      1
+    );
+    await close();
+  });
+
+  for (const textScale of [1, 2]) {
+    it(`stay inside the page and apart at text size ${textScale}`, async () => {
+      const line = pageOf(chartOf("name", 'kind="line"'), {
+        list: ["A first name that is long", "A second one", "A third one"].map(
+          (name, value) => ({ name, value })
+        ),
+      });
+      const [ofFlats, ofLine] = await Promise.all([
+        sidesOfNames(flats, { textScale }),
+        sidesOfNames(line, { textScale }),
+      ]);
+      assert.ok(ofFlats.length > 3 && ofLine.length > 0);
+      assert.ok([...ofFlats, ...ofLine].every(({ isInside }) => isInside));
+      assert.ok(
+        ofFlats
+          .slice(3)
+          .every(
+            ({ left }, index, weeks) =>
+              index === 0 || left > (weeks[index - 1]?.right ?? 0)
+          )
+      );
+    });
+  }
+
+  it("names every bar when long names do not fit side by side", async () => {
+    const { body, close } = await bench.draw(flats);
+    const rows = body.locator("billy-chart .row");
+    assert.deepEqual(await rows.locator(".name").allInnerTexts(), [
+      "Harbour Street, top floor",
+      "Mill Lane with a garden",
+      "Old Brewery, two rooms",
+    ]);
+    assert.deepEqual(await rows.locator(".value").allInnerTexts(), [
+      "750",
+      "785",
+      "815",
+    ]);
+    await close();
+  });
+
+  it("draws a chart that was in a closed tab when the tab opens", async () => {
+    const { body, close } = await bench.draw(
+      pageOf(
+        `<billy-tabs label="Views"><billy-tab label="Words"><p>Words</p></billy-tab><billy-tab label="Days">${chartOf("day")}</billy-tab></billy-tabs>`,
+        { list: daysFrom("2026-11-02", 3) }
+      )
+    );
+    await body.getByRole("tab", { name: "Days" }).click();
+    await body.locator("billy-chart .names").getByText("3 Nov").waitFor();
+    await close();
+  });
+});
+
+const comparisonAt = async (textScale: number) => {
+  const { body, close } = await bench.draw(flats, { textScale });
+  const seen = await body.locator("billy-comparison").evaluate((part) => ({
+    form: part.querySelector("table")?.dataset["form"],
+    page: document.documentElement.scrollWidth,
+    screen: document.documentElement.clientWidth,
+    topsOfFirstFact: [
+      ...part.querySelectorAll("tbody tr:first-child .value"),
+    ].map((value) => value.getBoundingClientRect().top),
+    cutWords: [...part.querySelectorAll("th, .value")].filter(
+      (place) => place.scrollWidth > place.clientWidth
+    ).length,
+  }));
+  await close();
+  return seen;
+};
+
+describe("a comparison", () => {
+  it("puts the things next to each other on a phone", async () => {
+    const { form, page, screen, topsOfFirstFact, cutWords } =
+      await comparisonAt(1);
+    assert.equal(form, "columns");
+    assert.equal(new Set(topsOfFirstFact).size, 1);
+    assert.equal(topsOfFirstFact.length, 3);
+    assert.deepEqual([page, cutWords], [screen, 0]);
+  });
+
+  it("puts the things below each fact when large words need more room", async () => {
+    const { form, page, screen, cutWords } = await comparisonAt(2);
+    assert.equal(form, "lines");
+    assert.deepEqual([page, cutWords], [screen, 0]);
+  });
+
+  it("is one table with the things as columns, for a screen reader and for a copy", async () => {
+    const { body, close, tables } = await bench.draw(flats, {
+      surface: "copy",
+    });
+    const table = body.getByRole("table", { name: "Side by side" });
+    assert.equal(await table.getByRole("columnheader").count(), 3);
+    assert.equal(await table.getByRole("rowheader").count(), 7);
+    const [first] = await tables();
+    await close();
+    assert.equal(first?.name, "Side by side");
+    assert.deepEqual(first.rows.slice(0, 2), [
+      [
+        "",
+        "Harbour Street, top floor",
+        "Mill Lane with a garden",
+        "Old Brewery, two rooms",
+      ],
+      ["Rent, EUR a month", 640, 690, 745],
+    ]);
+  });
+});
+
+const areSeen = async (drawing: PageDrawing, selector: string) => {
+  const { body, close } = await bench.draw(drawing);
+  const sizes = await body
+    .locator(selector)
+    .evaluateAll((labels) =>
+      labels.map((label) => label.getBoundingClientRect().width > 1)
+    );
+  await close();
+  return sizes;
+};
+
+describe("a heading that stands two times", () => {
+  const data = { list: daysFrom("2026-11-02", 3), goal: 3 };
+
+  it("hides the label of a part under a heading with the same words, and keeps its name", async () => {
+    const parts = `<h2>total:</h2><p>All of it</p>${chartOf("day")}
+      <h2>Total</h2><billy-table of="list" label="Total"><billy-column of="day" label="Day"></billy-column></billy-table>
+      <h2>Total</h2><billy-number of="goal" label="Total"></billy-number>
+      <h2>Total</h2><billy-progress of="goal" target="goal" label="Total"></billy-progress>`;
+    assert.deepEqual(
+      await areSeen(
+        pageOf(parts, data),
+        "billy-chart .label, billy-table caption, billy-number dt, billy-progress .label"
+      ),
+      [false, false, false, false]
+    );
+    const { body, close } = await bench.draw(pageOf(parts, data));
+    assert.equal(await body.getByRole("table", { name: "Total" }).count(), 2);
+    await close();
+  });
+
+  it("shows the label under a heading with other words", async () => {
+    assert.deepEqual(
+      await areSeen(
+        pageOf(`<h2>Total</h2><h3>Each day</h3>${chartOf("day")}`, data),
+        "billy-chart .label"
+      ),
+      [true]
+    );
+  });
+
+  it("hides a first line of a record that says the heading again, but no link", async () => {
+    const page = pageOf(
+      '<h1>Lisbon plan</h1><ul><li data-each="line in lines">{{line}}</li></ul><h2>Book</h2><p><a href="{{url}}">Book</a></p>',
+      {
+        lines: ["Lisbon plan", "Friday: Alfama on foot", "Lisbon plan"],
+        url: "https://books.example/one",
+      }
+    );
+    assert.deepEqual(await areSeen(page, "li, a"), [false, true, true, true]);
+  });
 });
 
 for (const surface of benchSurfaces) {

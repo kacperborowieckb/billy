@@ -16,6 +16,9 @@ Run `pnpm --filter @repo/billy-page verify`. It runs `tsc`, checks that `src/gen
   - The page tells its full height, from which the agent draws each screen of it.
   - The text grows with the text size of the person, and the page has no sideways scroll at twice the size.
   - A table of four columns with long names fits the phone, and the names go over two lines.
+  - The dates on the axis of a chart are short and in the locale of the Owner, and no name leaves the page, also at twice the text size. Each bar with a long name has its name, and a chart in a closed tab draws when the tab opens.
+  - A comparison of three things stands side by side on a phone, and below each fact at twice the text size. No word is cut.
+  - A label or a first text that repeats the heading above it does not show, and a screen reader still gets the name of the part.
   - Sort, filter, and tabs work, and new values keep the tab, the search text, and the focus.
   - A value is text and never markup, days follow the time zone of the Owner, a wrong name or type is reported, a style on the foot element cannot hide the time of the values, and a name in the layout cannot take the place of a part of the document.
 - `test/telegram-page.test.ts` opens the Telegram document: a current value takes the place of the last one, a source that does not answer keeps its last value and says so, the page follows the theme of Telegram, and the hostile page reaches nothing and opens only the link of the data. Share sends the version, the read times, and the problems that the page shows, and shows the answer or the reason.

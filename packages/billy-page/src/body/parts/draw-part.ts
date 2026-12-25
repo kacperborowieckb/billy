@@ -1,6 +1,7 @@
 import type { DrawingContext } from "../drawing-context.ts";
 import { reportPart } from "../drawing-context.ts";
 import { drawChart } from "./chart.ts";
+import { drawComparison } from "./comparison.ts";
 import { drawNumber } from "./number.ts";
 import { drawPicture } from "./picture.ts";
 import { drawProgress } from "./progress.ts";
@@ -26,6 +27,7 @@ const fillTab: DrawPart = (context, part, fillNodes) =>
 
 const parts: Readonly<Record<string, DrawPart>> = {
   "billy-chart": drawChart,
+  "billy-comparison": drawComparison,
   "billy-number": drawNumber,
   "billy-picture": drawPicture,
   "billy-progress": drawProgress,

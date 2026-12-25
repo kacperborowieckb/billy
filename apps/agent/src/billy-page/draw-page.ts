@@ -55,7 +55,7 @@ const kindsOfValueNames: ReadonlySet<PageProblem["kind"]> = new Set([
 const itemWithNoField = "item.";
 
 export const missingFieldNameText =
-  'a part names no field of its item. A chart needs x, and each column and series needs of, with the name of a field. For the groups of a query: <billy-chart of="runs.result.groups" x="group"> with <billy-series of="value">';
+  'a part names no field of its item. A chart needs x, a comparison needs name, and each column, series, and fact needs of, with the name of a field. For the groups of a query: <billy-chart of="runs.result.groups" x="group"> with <billy-series of="value">';
 
 const problemText = ({ kind, at }: PageProblem) =>
   at === itemWithNoField

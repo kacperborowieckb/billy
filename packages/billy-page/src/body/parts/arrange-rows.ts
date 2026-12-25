@@ -1,13 +1,9 @@
 import type { SourceData } from "../../page-drawing.ts";
-
-export interface TableCell {
-  readonly data: SourceData;
-  readonly text: string;
-}
+import type { FieldValue } from "./item-field.ts";
 
 export interface TableRow {
   readonly item: SourceData;
-  readonly cells: readonly TableCell[];
+  readonly cells: readonly FieldValue[];
 }
 
 export interface TableOrder {
@@ -18,7 +14,7 @@ export interface TableOrder {
 const isMoment = (data: SourceData): data is string =>
   typeof data === "string" && /^\d{4}-\d{2}-\d{2}/u.test(data);
 
-const compareCells = (left: TableCell, right: TableCell, locale: string) => {
+const compareCells = (left: FieldValue, right: FieldValue, locale: string) => {
   if (typeof left.data === "number" && typeof right.data === "number") {
     return left.data - right.data;
   }

@@ -1,0 +1,74 @@
+{
+  "name": "Flats near the river",
+  "locale": "en-GB",
+  "timeZone": "Europe/Warsaw",
+  "sources": {
+    "found": {
+      "label": "What I found on the web",
+      "data": {
+        "flats": [
+          {
+            "name": "Harbour Street, top floor",
+            "rent": 640,
+            "fees": 110,
+            "total": 750,
+            "area": 36,
+            "floor": "5 of 5, with a lift",
+            "freeFrom": "2027-01-15",
+            "pets": "not said",
+            "url": "https://flats.example/harbour"
+          },
+          {
+            "name": "Mill Lane with a garden",
+            "rent": 690,
+            "fees": 95,
+            "total": 785,
+            "area": 41,
+            "floor": "ground floor",
+            "freeFrom": "2027-02-01",
+            "pets": "yes",
+            "url": "https://flats.example/mill"
+          },
+          {
+            "name": "Old Brewery, two rooms",
+            "rent": 745,
+            "fees": 70,
+            "total": 815,
+            "area": 47,
+            "floor": "2 of 4, no lift",
+            "freeFrom": null,
+            "pets": "no",
+            "url": "https://flats.example/brewery"
+          }
+        ]
+      },
+      "readAt": "2026-12-24T08:05:00Z"
+    },
+    "offers": {
+      "label": "Offers that you saved",
+      "data": {
+        "groups": [
+          { "group": "week of 2026-11-16", "value": 3 },
+          { "group": "week of 2026-11-23", "value": 5 },
+          { "group": "week of 2026-11-30", "value": 4 },
+          { "group": "week of 2026-12-07", "value": 8 },
+          { "group": "week of 2026-12-14", "value": 6 },
+          { "group": "week of 2026-12-21", "value": 2 }
+        ]
+      },
+      "readAt": "2026-12-24T08:05:00Z"
+    },
+    "notes": {
+      "label": "Your Notes",
+      "data": {
+        "lines": [
+          "Before you visit",
+          "Ask what the fees include",
+          "Look at the windows on the street side",
+          "Ask when the heating was changed"
+        ]
+      },
+      "readAt": "2026-12-24T08:05:00Z"
+    }
+  }
+}

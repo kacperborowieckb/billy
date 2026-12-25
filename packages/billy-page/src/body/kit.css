@@ -104,6 +104,7 @@
   billy-number,
   billy-progress,
   billy-chart,
+  billy-comparison,
   billy-table,
   billy-timeline,
   billy-picture,
@@ -116,6 +117,7 @@
   billy-number,
   billy-progress,
   billy-chart,
+  billy-comparison,
   billy-table,
   billy-timeline,
   billy-picture,
@@ -127,6 +129,7 @@
     display: none;
   }
 
+  billy-comparison,
   billy-table,
   billy-tabs,
   billy-tab,
@@ -311,21 +314,131 @@
     position: relative;
     height: 1.5em;
     margin-top: var(--space-2);
+    column-gap: var(--space-2);
   }
 
   billy-chart .names span {
     position: absolute;
-    transform: translateX(-50%);
+    max-width: calc(100% + var(--tick-width) + var(--space-2));
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  billy-chart .spoken {
+  billy-chart .rows {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+
+  billy-chart .row {
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+  }
+
+  billy-chart .lane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--value-width);
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink-muted);
+    font: var(--text-body-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  billy-chart .lane .value {
+    text-align: end;
+  }
+
+  billy-chart .track {
+    position: relative;
+    height: 0.75rem;
+  }
+
+  billy-chart .track .bar {
+    height: 100%;
+  }
+
+  billy-chart .spoken,
+  [data-repeats-heading] {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  billy-comparison :is(table, caption, thead, tbody, th, td) {
+    display: block;
+    text-align: start;
+  }
+
+  billy-comparison tr {
+    display: grid;
+    grid-template-columns: repeat(var(--things), minmax(0, 1fr));
+    gap: var(--space-1) var(--space-3);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    break-inside: avoid;
+  }
+
+  billy-comparison :is(th, td) {
+    padding: 0;
+  }
+
+  billy-comparison thead tr {
+    border-color: var(--color-control-line);
+  }
+
+  billy-comparison thead td {
+    display: none;
+  }
+
+  billy-comparison thead th {
+    align-self: end;
+    font-weight: 600;
+  }
+
+  billy-comparison tbody th {
+    grid-column: 1 / -1;
+    color: var(--color-ink-muted);
+    font: var(--text-body-strong);
+  }
+
+  billy-comparison .value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  billy-comparison [data-form="columns"] {
+    overflow-wrap: normal;
+  }
+
+  billy-comparison [data-form="lines"] {
+    overflow-wrap: anywhere;
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+
+    td {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+
+    td::before {
+      content: attr(data-thing);
+    }
+
+    .value {
+      font-weight: 600;
+    }
   }
 
   billy-table .scroll {
@@ -337,7 +450,7 @@
     border-collapse: collapse;
   }
 
-  billy-table caption {
+  :is(billy-table, billy-comparison) caption {
     padding-bottom: var(--space-2);
     font: var(--text-heading);
     letter-spacing: var(--text-heading-tracking);

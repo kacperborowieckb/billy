@@ -1,0 +1,38 @@
+<h1>Three flats near the river</h1>
+<p>
+  The flat on Harbour Street costs the least with its fees. It is also the
+  smallest one.
+</p>
+
+<h2>Side by side</h2>
+<billy-comparison of="found.flats" name="name" label="Side by side">
+  <billy-fact of="rent" label="Rent, EUR a month"></billy-fact>
+  <billy-fact of="fees" label="Fees, EUR a month"></billy-fact>
+  <billy-fact of="area" label="Area, m²"></billy-fact>
+  <billy-fact of="floor" label="Floor"></billy-fact>
+  <billy-fact of="freeFrom" label="Free from" format="date"></billy-fact>
+  <billy-fact of="pets" label="Pets"></billy-fact>
+  <billy-fact of="url" label="Offer"
+    ><a href="{{item.url}}">Open</a></billy-fact
+  >
+</billy-comparison>
+
+<h2>Rent with fees</h2>
+<billy-chart
+  of="found.flats"
+  x="name"
+  label="Rent with fees"
+  unit="EUR a month"
+>
+  <billy-series of="total" label="Rent with fees"></billy-series>
+</billy-chart>
+
+<h2>New offers each week</h2>
+<billy-chart of="offers.groups" x="group" label="New offers each week">
+  <billy-series of="value" label="Offers"></billy-series>
+</billy-chart>
+
+<h2>Before you visit</h2>
+<ul>
+  <li data-each="line in notes.lines">{{line}}</li>
+</ul>

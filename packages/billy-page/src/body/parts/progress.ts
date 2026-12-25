@@ -30,7 +30,7 @@ export const drawProgress: DrawPart = (context, part) => {
   const share = shareOf(value, target);
   part.replaceChildren(
     element("div", { class: "words" }, [
-      element("span", {}, [label]),
+      element("span", { class: "label" }, [label]),
       element("span", { class: "value" }, [words]),
     ]),
     element(

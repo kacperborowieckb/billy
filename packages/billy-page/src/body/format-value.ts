@@ -1,4 +1,6 @@
 import type { SourceData } from "../page-drawing.ts";
+import type { Period } from "./period.ts";
+import { periodOf } from "./period.ts";
 
 export const valueFormats = [
   "plain",
@@ -26,12 +28,14 @@ const dateFormats: Partial<Record<ValueFormat, Intl.DateTimeFormatOptions>> = {
   },
 };
 
-const dayWithNoHour: Intl.DateTimeFormatOptions = {
-  day: "numeric",
-  month: "short",
+const formatsOfPeriod: Readonly<Record<"day" | "month", typeof dateFormats>> = {
+  day: { ...dateFormats, datetime: { day: "numeric", month: "short" } },
+  month: {
+    date: { month: "short", year: "numeric" },
+    day: { month: "short" },
+    datetime: { month: "short", year: "numeric" },
+  },
 };
-
-const isCalendarDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/u.test(text);
 
 export interface OwnerFormat {
   readonly locale: string;
@@ -47,28 +51,28 @@ const formatNumber = (value: number, format: ValueFormat, locale: string) =>
     style: format === "percent" ? "percent" : "decimal",
   }).format(value);
 
-const formatMoment = (
-  text: string,
+export const formatPeriod = (
+  { kind, start }: Period,
   options: Intl.DateTimeFormatOptions,
   { locale, timeZone }: OwnerFormat
-) => {
-  const moment = new Date(text);
-  return Number.isNaN(moment.getTime())
-    ? undefined
-    : new Intl.DateTimeFormat(locale, {
-        ...options,
-        timeZone: isCalendarDay(text) ? "UTC" : timeZone,
-      }).format(moment);
-};
+) =>
+  new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: kind === "moment" ? timeZone : "UTC",
+  }).format(start);
 
-const formatDay = (day: string, format: ValueFormat, owner: OwnerFormat) =>
-  format === "time"
-    ? ""
-    : formatMoment(
-        day,
-        format === "datetime" ? dayWithNoHour : (dateFormats[format] ?? {}),
-        owner
-      );
+const formatText = (text: string, format: ValueFormat, owner: OwnerFormat) => {
+  const period = periodOf(text);
+  if (period !== undefined && period.kind !== "moment") {
+    return format === "time"
+      ? ""
+      : formatPeriod(period, formatsOfPeriod[period.kind][format] ?? {}, owner);
+  }
+  const start = period?.start ?? new Date(text);
+  return Number.isNaN(start.getTime())
+    ? undefined
+    : formatPeriod({ kind: "moment", start }, dateFormats[format] ?? {}, owner);
+};
 
 export const formatValue = (
   data: SourceData,
@@ -90,13 +94,7 @@ export const formatValue = (
     if (format === undefined) {
       return data;
     }
-    const options = dateFormats[format];
-    if (options === undefined) {
-      return undefined;
-    }
-    return isCalendarDay(data)
-      ? formatDay(data, format, owner)
-      : formatMoment(data, options, owner);
+    return format in dateFormats ? formatText(data, format, owner) : undefined;
   }
   return typeof data === "boolean" && format === undefined
     ? String(data)

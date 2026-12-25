@@ -2,12 +2,14 @@ import type { LivePageEvent, ShowSources } from "../live-page.ts";
 import type { PageDrawing, PageProblem, SourceData } from "../page-drawing.ts";
 import { linksBySource } from "../page-links.ts";
 import { isCopy } from "./copy-mode.ts";
+import { drawPlaced, forgetPlaces } from "./draw-when-placed.ts";
 import { fillNodes } from "./fill-layout.ts";
 import { layoutOf } from "./layout-of.ts";
 import { drawPageFoot } from "./page-foot.ts";
 import { answerTaps, holdLinks, knowLinks } from "./page-links-on-tap.ts";
 import { makePageMemory } from "./page-memory.ts";
 import { tablesIn } from "./page-tables.ts";
+import { hideRepeatedHeadings } from "./repeated-headings.ts";
 
 const drawing: PageDrawing = JSON.parse(
   document.querySelector("#page-drawing")?.textContent ?? "null"
@@ -50,6 +52,7 @@ const drawPage = async (width: number) => {
   );
   knowLinks(Object.values(linksBySource(sources)).flat());
   memory.startDrawing();
+  forgetPlaces();
   const filled = layout.cloneNode(true) as DocumentFragment;
   fillNodes(
     { scope, owner, memory, report: (problem) => problems.push(problem) },
@@ -58,6 +61,8 @@ const drawPage = async (width: number) => {
   holdLinks(filled);
   const returnFocus = controlWithFocus();
   main.replaceChildren(filled);
+  hideRepeatedHeadings(main);
+  drawPlaced(main);
   returnFocus();
   drawPageFoot(sources, owner);
   await picturesAreReady();
