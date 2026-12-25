@@ -6,7 +6,7 @@
 
 `pnpm --filter @repo/tokens build` writes two files from `tokens.json`. Both are checked in, and verification fails when they are out of date. Never edit them by hand.
 
-- [tokens.css](tokens.css) for the web: custom properties on `:root`. Dark values apply under `prefers-color-scheme: dark`, and `data-theme="light"` or `data-theme="dark"` on the root element forces a theme. Durations drop to `0ms` under `prefers-reduced-motion: reduce`.
+- [tokens.css](tokens.css) for the web: custom properties on `:root`. Dark values apply under `prefers-color-scheme: dark`, and `data-theme="light"` or `data-theme="dark"` on the root element forces a theme. Durations drop to `0ms` under `prefers-reduced-motion: reduce`, except a token with `staysUnderReducedMotion`, which is only for a fade without movement.
 - [theme.json](theme.json) for the app: colors resolved to hex for each theme, and lengths as plain numbers in points. Each text style names the iOS Dynamic Type style it scales with (`iosTextStyle`). Shadows are split into layers, and easings into their parameters. A percentage radius is `{ "percent": n }`. The app turns this file into its native theme when the app's stack is chosen.
 
 ```css

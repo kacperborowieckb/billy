@@ -1237,6 +1237,9 @@ export const telegramScript = [
   "    \"  --duration-typing: 1200ms;\",",
   "    \"  --duration-unfold: 280ms;\",",
   "    \"  --duration-appear: 600ms;\",",
+  "    \"  --duration-glide: 480ms;\",",
+  "    \"  --duration-leave: 180ms;\",",
+  "    \"  --duration-fade: 200ms;\",",
   "    \"}\",",
   "    \"\",",
   "    ':root[data-theme=\"light\"] {',",
@@ -1302,6 +1305,8 @@ export const telegramScript = [
   "    \"    --duration-typing: 0ms;\",",
   "    \"    --duration-unfold: 0ms;\",",
   "    \"    --duration-appear: 0ms;\",",
+  "    \"    --duration-glide: 0ms;\",",
+  "    \"    --duration-leave: 0ms;\",",
   "    \"  }\",",
   "    \"}\",",
   "    \"\",",
@@ -2325,7 +2330,7 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-HaJmL570C2XrFaPfq/58nZu20K8iL/1vOhsQdQqbciI=",
+  "sha256-QWCzDEsYiNm530NA+0zTiJf+/WHS4R+W8tfyjJ25dck=",
 ].join("\n");
 
 export const telegramStyle = [
@@ -2436,6 +2441,9 @@ export const telegramStyle = [
   "  --duration-typing: 1200ms;",
   "  --duration-unfold: 280ms;",
   "  --duration-appear: 600ms;",
+  "  --duration-glide: 480ms;",
+  "  --duration-leave: 180ms;",
+  "  --duration-fade: 200ms;",
   "}",
   "",
   ":root[data-theme=\"light\"] {",
@@ -2501,6 +2509,8 @@ export const telegramStyle = [
   "    --duration-typing: 0ms;",
   "    --duration-unfold: 0ms;",
   "    --duration-appear: 0ms;",
+  "    --duration-glide: 0ms;",
+  "    --duration-leave: 0ms;",
   "  }",
   "}",
   "",

@@ -45,7 +45,7 @@ export class Card {
     if (ask) {
       this.body.insertAdjacentHTML(
         "beforeend",
-        `<div class="ask"><button type="button" class="yes"><span class="says"><span>${ask.yes}</span></span></button><button type="button" class="no">${ask.no}</button></div>`
+        `<div class="ask"><button type="button" class="yes"><span class="says"><span>${ask.yes}</span></span></button><button type="button" class="no">${ask.no}</button></div><p class="outcome" role="status"></p>`
       );
       this.yes = this.body.querySelector(".yes") as HTMLElement;
       this.label = this.yes.querySelector(".says > span") as HTMLElement;
@@ -78,21 +78,29 @@ export class Card {
     for (const { settle } of this.views) {
       settle?.();
     }
-    this.conclude(`${tick}${this.ask?.done ?? ""}`);
+    this.conclude(this.ask?.done ?? "", tick);
   }
 
   decline() {
     this.conclude(this.ask?.no ?? "");
   }
 
-  private conclude(result: string) {
+  private conclude(result: string, mark = "") {
     for (const part of this.body.querySelectorAll<HTMLElement>(
-      ".choice, .ask"
+      ".choice, .no"
     )) {
       part.inert = true;
     }
     this.widenButton();
-    this.say(result);
+    this.say(`${mark}${result}`);
+    this.tellVisitor(result);
+  }
+
+  private tellVisitor(result: string) {
+    const outcome = this.body.querySelector(".outcome");
+    if (outcome && this.isLedByVisitor) {
+      outcome.textContent = result;
+    }
   }
 
   private widenButton() {
@@ -102,6 +110,7 @@ export class Card {
     }
     const { offsetWidth: width, offsetHeight: height } = yes;
     yes.classList.add("is-status");
+    yes.ariaDisabled = "true";
     growFrom(yes, { width, height });
     glideFrom(
       yes.firstElementChild as HTMLElement,

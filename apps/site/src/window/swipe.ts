@@ -78,7 +78,7 @@ export const onSwipe = (
         isDragging = true;
         startX += Math.sign(across) * intent;
       }
-      if (isDragging) {
+      if (isDragging && !isStill) {
         follow(caughtAt + touches[0].clientX - startX);
       }
     },

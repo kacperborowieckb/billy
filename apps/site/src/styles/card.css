@@ -249,6 +249,7 @@
 }
 
 .ask .is-status {
+  pointer-events: none;
   background: var(--color-paper-fill);
   color: var(--color-paper-ink);
 }
@@ -257,6 +258,14 @@
   position: absolute;
   inset: 0 0 auto auto;
   opacity: 0;
+}
+
+.outcome {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .tick {
@@ -275,6 +284,12 @@
 @starting-style {
   .tick {
     stroke-dashoffset: 11;
+  }
+}
+
+@media (pointer: coarse) {
+  .card {
+    --row: var(--size-touch);
   }
 }
 

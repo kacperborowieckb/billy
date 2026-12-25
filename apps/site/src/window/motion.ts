@@ -1,14 +1,24 @@
 const tokens = getComputedStyle(document.documentElement);
 const curveOf = (name: string) => tokens.getPropertyValue(name).trim();
 
+const millisecondsOf = (name: string) => {
+  const time = tokens.getPropertyValue(name).trim();
+  return time.endsWith("ms")
+    ? Number(time.slice(0, -2))
+    : Number(time.slice(0, -1)) * 1000;
+};
+
 const entering = curveOf("--easing-standard");
 
 export const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const leavingMilliseconds = 180;
+export const leavingMilliseconds = millisecondsOf("--duration-leave");
 export const gliding = {
-  duration: 480,
+  duration: millisecondsOf("--duration-glide"),
   easing: curveOf("--easing-drawer"),
 };
+
+const standard = millisecondsOf("--duration-standard");
+export const recoloring = { duration: standard, easing: "ease" };
 
 const haze = "blur(4px)";
 
@@ -22,19 +32,22 @@ export const arrive = (element: HTMLElement) => {
       },
       {},
     ],
-    { duration: 280, easing: entering }
+    { duration: millisecondsOf("--duration-unfold"), easing: entering }
   );
 };
 
 export const sharpen = (element: HTMLElement, shift = 0) => {
   element.animate([{ opacity: 0, filter: haze, translate: `${shift}px` }, {}], {
-    duration: 260,
+    duration: standard,
     easing: entering,
   });
 };
 
 export const fadeIn = (element: HTMLElement) => {
-  element.animate([{ opacity: 0 }, {}], { duration: 200, easing: "ease" });
+  element.animate([{ opacity: 0 }, {}], {
+    duration: millisecondsOf("--duration-fade"),
+    easing: "ease",
+  });
 };
 
 export const shiftOf = (translate: string) =>
@@ -85,7 +98,7 @@ export const stopMotionOf = (element: HTMLElement) => {
 export const springBack = (element: HTMLElement) => {
   const { translate } = getComputedStyle(element);
   return element.animate([{ translate }, { translate: "none" }], {
-    duration: 220,
+    duration: standard,
     easing: entering,
   });
 };

@@ -8,6 +8,7 @@ import {
   growFrom,
   leave,
   leaveForGood,
+  recoloring,
   sharpen,
   shrinkPaperFrom,
   stopMotionOf,
@@ -63,10 +64,7 @@ const flyFrom = (
 ) => {
   const end = wordsBoxOf(bubble);
   glideFrom(bubble, box.left - end.left, box.top - end.top);
-  bubble.animate([{ backgroundColor, color }, {}], {
-    duration: 240,
-    easing: "ease",
-  });
+  bubble.animate([{ backgroundColor, color }, {}], recoloring);
 };
 
 export class Thread {
@@ -162,10 +160,10 @@ export class Thread {
       card = addCard(bubble, content);
       return card.body;
     });
-    bubble.animate([{ backgroundColor: "var(--color-paper-fill)" }, {}], {
-      duration: 240,
-      easing: "ease",
-    });
+    bubble.animate(
+      [{ backgroundColor: "var(--color-paper-fill)" }, {}],
+      recoloring
+    );
     sharpen(body);
     return card as unknown as Card;
   }

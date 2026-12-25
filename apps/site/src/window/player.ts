@@ -101,7 +101,7 @@ const yesByItself = async (card: Card, wait: Wait) => {
   card.press(true);
   await wait(130);
   card.press(false);
-  return true;
+  return card.isLedByVisitor ? card.answer : true;
 };
 
 const show = async (content: CardContent, wait: Wait) => {
