@@ -1235,8 +1235,8 @@ export const telegramScript = [
   "    \"  --easing-float: cubic-bezier(0.37, 0, 0.63, 1);\",",
   "    \"  --easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);\",",
   "    \"  --duration-typing: 1200ms;\",",
-  "    \"  --duration-unfold: 520ms;\",",
-  "    \"  --duration-point: 440ms;\",",
+  "    \"  --duration-unfold: 280ms;\",",
+  "    \"  --duration-appear: 600ms;\",",
   "    \"}\",",
   "    \"\",",
   "    ':root[data-theme=\"light\"] {',",
@@ -1301,7 +1301,7 @@ export const telegramScript = [
   "    \"    --duration-greet: 0ms;\",",
   "    \"    --duration-typing: 0ms;\",",
   "    \"    --duration-unfold: 0ms;\",",
-  "    \"    --duration-point: 0ms;\",",
+  "    \"    --duration-appear: 0ms;\",",
   "    \"  }\",",
   "    \"}\",",
   "    \"\",",
@@ -2325,7 +2325,7 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-g0h+7ZpK66oK6JrFTvzOexdlpsrpvV0pH0LZ22zDUrU=",
+  "sha256-HaJmL570C2XrFaPfq/58nZu20K8iL/1vOhsQdQqbciI=",
 ].join("\n");
 
 export const telegramStyle = [
@@ -2434,8 +2434,8 @@ export const telegramStyle = [
   "  --easing-float: cubic-bezier(0.37, 0, 0.63, 1);",
   "  --easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);",
   "  --duration-typing: 1200ms;",
-  "  --duration-unfold: 520ms;",
-  "  --duration-point: 440ms;",
+  "  --duration-unfold: 280ms;",
+  "  --duration-appear: 600ms;",
   "}",
   "",
   ":root[data-theme=\"light\"] {",
@@ -2500,7 +2500,7 @@ export const telegramStyle = [
   "    --duration-greet: 0ms;",
   "    --duration-typing: 0ms;",
   "    --duration-unfold: 0ms;",
-  "    --duration-point: 0ms;",
+  "    --duration-appear: 0ms;",
   "  }",
   "}",
   "",

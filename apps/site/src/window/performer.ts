@@ -59,7 +59,8 @@ export const performerOn = (
     const isTurning = Math.abs(turned - facing) > 0.01;
     const center = onPixel(billy.side / 2);
     const flip = isTurning ? width : facing;
-    const left = onPixel(x - center - (footX - center) * flip);
+    const exactLeft = x - center - (footX - center) * flip;
+    const left = isWalking || isTurning ? exactLeft : onPixel(exactLeft);
     canvas.style.transformOrigin = `${center}px 0`;
     canvas.style.transform = `translate(${left}px, ${onPixel(-footY)}px) scaleX(${flip})`;
     billy.paint();
@@ -80,7 +81,7 @@ export const performerOn = (
 
   const walk = (seconds: number) => {
     const away = placeOf(share) - x;
-    if (Math.abs(away) < 1) {
+    if (Math.abs(away) < 0.01) {
       isWalking = false;
       speed = 0;
       faceTheMiddle();

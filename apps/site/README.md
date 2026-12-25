@@ -10,21 +10,23 @@ pnpm --filter @repo/site verify   # astro check, build, and tests
 
 ## The page
 
-One headline, a short list of things that Billy does, and one chat window. A click on a name plays its conversation in the window. Billy, drawn in blue pen, walks on the top edge of the window and acts with the conversation: he thinks while he types, gnaws a log while he works on a page, and jumps when it is done.
+One headline, a short list of things that Billy does, and one chat window. A click on a name plays its conversation in the window. Billy, drawn in blue pen, walks on the top edge of the window and acts with the conversation: he thinks while he types, gnaws a log while he makes a card or does the work, and jumps when it is done.
 
-- It must stay minimal. The font, the size, and the space show what is important. Do not add sections, cards, or pictures.
+- It must stay minimal. The font, the size, and the space show what is important. Do not add sections, cards, or pictures around the chat window.
 - The chat must look like a real one. Words type into the composer, a message flies into the thread, and dots become the reply.
-- When Billy works on a web page, a page card shows his pointer that picks rows and presses the button. The person never sees a form to fill in.
-- Billy asks before he spends money. The answer of the person is in the chat before the button is pressed.
-- The examples show where Billy goes, not only what he can do today. The line under "Get Billy" says where he is available now.
+- Billy answers with a card when a card is easier than words. He builds each card from the same four general blocks (`blocks.ts`): rows, a choice, facts, and bars. Do not make a block or a drawing for one example: a new need is a new combination.
+- The card is the thing that the person uses. A pick changes the words of its button, and one press answers. Nothing is asked two times, and there is no second set of buttons in the chat.
+- Billy asks before he spends money or changes a plan. The button says exactly what happens, with the price, and a quiet second answer always exists and gets a reply.
+- The visitor can press everything in a card. With no press, the card answers yes by itself. It waits while a pointer or the keyboard is on it, but not forever, and it waits for the visitor after the first press.
+- Each example shows one value of the [vision](../../docs/product/vision.md): he writes first, does the work, remembers, keeps habits going, keeps looking, and shows what you need. The examples show where Billy goes, not only what he can do today. The line under "Get Billy" says where he is available now.
 
 ## Layout
 
 - `src/pages`: `index.astro` and `404.astro`.
 - `src/components`: the list of `examples`, the `pager` that takes its place on a phone, and the `chat-window`.
-- `src/window`: `conversations.ts` holds the examples, and is the only file to change for new words. `player.ts` plays them, `thread.ts` puts messages in the chat, `page-card.ts` is the web page, `performer.ts` moves Billy along the edge, `swipe.ts` turns a swipe into the next example, and `timing.ts` stops the waits of a conversation when another one starts.
+- `src/window`: `conversations.ts` holds the examples, and is the only file to change for new words. `player.ts` plays them, `thread.ts` puts messages in the chat, `card.ts` is the card that he answers with, `blocks.ts` holds its general blocks, `motion.ts` holds each movement that the chat uses, `performer.ts` moves Billy along the edge, `swipe.ts` turns a swipe into the next example, and `timing.ts` stops the waits of a conversation when another one starts.
 - `src/billy`: the drawn beaver. `pen-billy.ts` puts him on a canvas, `rig.ts` gives each part of him a spring, `acts.ts` holds his poses, `gait.ts` his walk, and `paper-ink.ts` the pen lines and the hatching.
-- `src/styles`: `site.css` for both pages, `home.css` for the layout, and `chat.css` for the window.
+- `src/styles`: `site.css` for both pages, `home.css` for the layout, `chat.css` for the window, and `card.css` for the card.
 - `public/billy.png`: the icon, a picture of the same drawing.
 
 ## Where things come from
@@ -32,11 +34,20 @@ One headline, a short list of things that Billy does, and one chat window. A cli
 - Colors, type, radii, and durations come from `@repo/tokens/tokens.css`. The tokens with "Marketing site only" in their usage note belong to this page. The tests refuse a hand-written color. The measures of the layout are in the styles of this page.
 - The fonts are Newsreader for names and the headline, and Hanken Grotesk for the chat and notes. Fontsource packages hold the files, so the page loads nothing from another site.
 
+## Motion
+
+- What enters or leaves uses `easing-standard`. What moves between two places uses `easing-move`. The rows of the chat, a message in flight, and a reply that grows share one time and `easing-drawer`, so that they move as one piece.
+- A change of content goes through a short blur, so that two states never show one on top of the other. Leaving is faster than entering.
+- Animate `transform`, `translate`, `scale`, `opacity`, `filter`, and `clip-path`, and never a size, so that no frame waits for a new layout. The names below the chosen one make room for its note with a `transform`.
+- One entrance for each container: a card grows and its content comes with it. Never add a second entrance for its parts.
+- Each movement starts from the place where the thing is now, so that a person can interrupt it. A swipe follows the finger one to one.
+- Hover changes are only for a mouse. Each control that a person can press gets a little smaller under the press.
+
 ## Behavior
 
 - On a phone, Billy stands beside the headline. Arrows, or a swipe on the window, go to the next example. The page fits on one screen of 390 by 664 points.
-- After a conversation ends, the next one starts by itself. A pointer over the page waits, and the first choice of the visitor stops this.
-- Under reduced motion, Billy stands still and each conversation shows its finished state at once.
+- After a conversation ends, the next one starts by itself. A pointer over the page waits, and the first choice of the visitor stops this. A click on the chosen name plays a finished conversation again.
+- Under reduced motion, Billy stands still and each conversation shows its finished state. Nothing moves. New content only fades in.
 - Without script, the headline, the names, and the links are there, and the window is empty.
 
 ## Earlier sites

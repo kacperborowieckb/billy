@@ -342,10 +342,10 @@
       "milliseconds": 1200
     },
     "duration-unfold": {
-      "milliseconds": 520
+      "milliseconds": 280
     },
-    "duration-point": {
-      "milliseconds": 440
+    "duration-appear": {
+      "milliseconds": 600
     }
   }
 }

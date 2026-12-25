@@ -1,17 +1,24 @@
+import type { Card, CardContent } from "./card";
 import { conversations } from "./conversations";
-import type { Conversation, Line, Page } from "./conversations";
-import type { PageCard } from "./page-card";
+import type { Conversation, Line } from "./conversations";
+import { isStill, leavingMilliseconds, swap } from "./motion";
 import { performerOn } from "./performer";
 import { onSwipe } from "./swipe";
-import { finishTyping, Thread } from "./thread";
-import { hasStarted, inSequence, pause, waitsOfNewRun } from "./timing";
+import { Thread } from "./thread";
+import { hasStarted, inSequence, pause, stop, waitsOfNewRun } from "./timing";
 import type { Wait } from "./timing";
 
-const leavingMilliseconds = 280;
+const turnShift = 24;
+const untilNextStarts = 80;
 const readingSeconds = 8;
+const untilPageIsSharp = 600;
 const longestFontWait = 1200;
 const longestAct = 60;
-const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const composingMilliseconds = 1300;
+const workingMilliseconds = 1100;
+const decidingMilliseconds = 2600;
+const aimingMilliseconds = 400;
+const longestAim = 15;
 
 const find = <Found extends Element = HTMLElement>(selector: string) => {
   const found = document.querySelector<Found>(selector);
@@ -59,50 +66,80 @@ const typeAndSend = async (words: string, wait: Wait) => {
   thread.send(words);
 };
 
-let openCard: PageCard | undefined;
-
-const submit = async (card: PageCard, wait: Wait) => {
-  card.pointAtButton();
-  await wait(560);
-  card.press(true);
-  await wait(170);
-  card.finish();
+const answer = async (words: string, wait: Wait) => {
+  billy.act("think", longestAct);
+  const bubble = thread.startTyping();
+  await wait(answeringTime(words));
+  thread.finishTyping(bubble, words);
   billy.act("idle");
-  await wait(1300);
+  await wait(readingTime(words));
 };
 
-const workOn = async (page: Page, wait: Wait) => {
+const answerOfVisitor = async (card: Card) => {
+  const isYes = await card.answer;
+  isGuided = false;
+  return isYes;
+};
+
+const waitWhileAimed = async (
+  card: Card,
+  wait: Wait,
+  left = longestAim
+): Promise<void> => {
+  if (left > 0 && card.isAimedAt) {
+    await wait(aimingMilliseconds);
+    await waitWhileAimed(card, wait, left - 1);
+  }
+};
+
+const yesByItself = async (card: Card, wait: Wait) => {
+  await wait(decidingMilliseconds);
+  await waitWhileAimed(card, wait);
+  if (card.isLedByVisitor) {
+    return card.answer;
+  }
+  card.press(true);
+  await wait(130);
+  card.press(false);
+  return true;
+};
+
+const show = async (content: CardContent, wait: Wait) => {
   billy.act("gnaw", longestAct);
-  const card = thread.openPage(page);
-  openCard = card;
-  await wait(650);
-  await inSequence(page.items, async (_, index) => {
-    card.pointAtItem(index);
-    await wait(620);
-    if (page.chosen.includes(index)) {
-      card.choose(index);
-      await wait(420);
+  const bubble = thread.startTyping();
+  await wait(composingMilliseconds);
+  const card = thread.openCard(bubble, content);
+  billy.act("idle");
+  if (!content.ask) {
+    await wait(decidingMilliseconds);
+    if (!card.isLedByVisitor) {
+      card.explore();
     }
-  });
-  if (page.isApproved) {
-    await submit(card, wait);
+    await wait(700);
     return;
   }
-  card.pointAtButton();
+  const isYes = await Promise.race([
+    answerOfVisitor(card),
+    yesByItself(card, wait),
+  ]);
+  await wait(0);
+  if (!isYes) {
+    card.decline();
+    await wait(500);
+    await answer(content.ask.otherwise, wait);
+    return stop;
+  }
+  card.start();
+  billy.act("gnaw", longestAct);
+  await wait(workingMilliseconds);
+  card.finish();
   billy.act("idle");
-  await wait(700);
+  await wait(1200);
 };
 
 const perform = async (line: Line, wait: Wait) => {
-  if (line.from === "page") {
-    await workOn(line, wait);
-    return;
-  }
-  if (line.from === "approval") {
-    if (openCard) {
-      await submit(openCard, wait);
-    }
-    return;
+  if (line.from === "card") {
+    return show(line, wait);
   }
   if (line.from === "time") {
     thread.time(line.words);
@@ -114,32 +151,20 @@ const perform = async (line: Line, wait: Wait) => {
     await wait(650);
     return;
   }
-  if (line.from === "choices") {
-    const choices = thread.offer(line.words);
-    await wait(1500);
-    choices.children[line.picked].classList.add("is-pressed");
-    await wait(190);
-    thread.pick(choices, line.picked);
-    await wait(650);
-    return;
-  }
-  billy.act("think", longestAct);
-  const bubble = thread.startTyping();
-  await wait(answeringTime(line.words));
-  finishTyping(bubble, line.words);
-  billy.act("idle");
-  await wait(readingTime(line.words));
+  await answer(line.words, wait);
 };
 
 const play = async (conversation: Conversation, wait: Wait) => {
   isPlaying = true;
-  await inSequence(conversation.lines, (line) => perform(line, wait));
-  billy.act(conversation.ending);
+  const result = await inSequence(conversation.lines, (line) =>
+    perform(line, wait)
+  );
+  billy.act(result === stop ? "idle" : conversation.ending);
   isPlaying = false;
   restedFor = 0;
 };
 
-const mark = (index: number) => {
+const mark = (index: number, direction: number) => {
   chosen = index;
   for (const [other, button] of examples.entries()) {
     button.setAttribute("aria-pressed", String(other === index));
@@ -147,34 +172,39 @@ const mark = (index: number) => {
   for (const [other, dot] of pagerDots.entries()) {
     dot.classList.toggle("is-here", other === index);
   }
-  pagerName.textContent = conversations[index].name;
-  pagerNote.textContent = conversations[index].note;
+  swap(
+    pagerWords,
+    () => {
+      pagerName.textContent = conversations[index].name;
+      pagerNote.textContent = conversations[index].note;
+    },
+    direction * turnShift
+  );
 };
 
-const choose = async (index: number) => {
+const choose = async (index: number, direction = 0) => {
   const conversation = conversations[index];
-  mark(index);
+  mark(index, direction);
   if (isStill) {
     thread.fill(conversation.lines);
     return;
   }
   const wait = waitsOfNewRun();
   isPlaying = true;
-  room.classList.add("is-leaving");
+  thread.leave(-direction * turnShift);
   billy.act("idle");
   billy.goTo(conversation.place);
   await wait(leavingMilliseconds);
   thread.clear();
   thread.press(false);
-  room.classList.remove("is-leaving");
-  await wait(250);
+  await wait(untilNextStarts);
   await play(conversation, wait);
 };
 
-const pick = (index: number) => {
+const pick = (index: number, direction?: number) => {
   isGuided = false;
-  if (index !== chosen) {
-    choose(index);
+  if (index !== chosen || !isPlaying) {
+    choose(index, direction);
   }
 };
 
@@ -184,7 +214,10 @@ for (const [index, button] of examples.entries()) {
 
 const turn = (direction: number) => {
   pagerWords.setAttribute("aria-live", "polite");
-  pick((chosen + direction + conversations.length) % conversations.length);
+  pick(
+    (chosen + direction + conversations.length) % conversations.length,
+    direction
+  );
 };
 
 for (const button of turns) {
@@ -214,7 +247,9 @@ const begin = async () => {
   if (isStill) {
     thread.fill(conversations[chosen].lines);
   } else if (!hasStarted()) {
-    await play(conversations[0], waitsOfNewRun());
+    const wait = waitsOfNewRun();
+    await wait(untilPageIsSharp);
+    await play(conversations[0], wait);
   }
 };
 

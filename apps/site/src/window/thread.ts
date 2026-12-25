@@ -1,8 +1,18 @@
-import type { Line, Page } from "./conversations";
-import { PageCard } from "./page-card";
+import { Card } from "./card";
+import type { CardContent } from "./card";
+import type { Line } from "./conversations";
+import {
+  arrive,
+  fadeIn,
+  glideFrom,
+  growFrom,
+  leave,
+  leaveForGood,
+  sharpen,
+  shrinkPaperFrom,
+  stopMotionOf,
+} from "./motion";
 
-const scrolling = "cubic-bezier(0.25, 1, 0.5, 1)";
-const landing = "cubic-bezier(0.22, 1, 0.36, 1)";
 const dots = '<span class="dots"><i></i><i></i><i></i></span>';
 
 const elementOf = (className: string, html = "") => {
@@ -18,6 +28,8 @@ const wordsBoxOf = (body: Element) => {
   return words.getBoundingClientRect();
 };
 
+const bottomOf = (row: HTMLElement) => row.offsetTop + row.offsetHeight;
+
 const settle = (bubble: HTMLElement, words: string) => {
   const body = elementOf("body", "<p></p>");
   const text = body.firstElementChild as HTMLElement;
@@ -27,47 +39,32 @@ const settle = (bubble: HTMLElement, words: string) => {
   return body;
 };
 
-const arrive = (element: HTMLElement) => {
-  element.animate(
-    [{ opacity: 0, transform: "translateY(8px) scale(0.92)" }, {}],
-    { duration: 420, easing: landing }
-  );
+interface Start {
+  box: DOMRect;
+  color: string;
+  backgroundColor: string;
+}
+
+const startOf = (element: HTMLElement): Start => {
+  const { color, backgroundColor } = getComputedStyle(element);
+  return { box: wordsBoxOf(element), color, backgroundColor };
 };
 
-const flyFrom = (start: DOMRect, bubble: HTMLElement) => {
+const addCard = (bubble: HTMLElement, content: CardContent) => {
+  const card = new Card(content);
+  bubble.classList.add("is-card");
+  bubble.replaceChildren(card.body);
+  return card;
+};
+
+const flyFrom = (
+  { box, color, backgroundColor }: Start,
+  bubble: HTMLElement
+) => {
   const end = wordsBoxOf(bubble);
-  bubble.animate(
-    [
-      {
-        transform: `translate(${start.left - end.left}px, ${start.top - end.top}px)`,
-      },
-      { transform: "none" },
-    ],
-    { duration: 480, easing: landing }
-  );
-  bubble.animate(
-    [{ backgroundColor: "transparent", color: "var(--color-paper-ink)" }, {}],
-    { duration: 240, easing: "ease-out" }
-  );
-};
-
-export const finishTyping = (bubble: HTMLElement, words: string) => {
-  const { width, height } = bubble.getBoundingClientRect();
-  const body = settle(bubble, words);
-  const full = bubble.getBoundingClientRect();
-  bubble.animate(
-    [
-      { width: `${width}px`, height: `${height}px`, overflow: "hidden" },
-      {
-        width: `${full.width}px`,
-        height: `${full.height}px`,
-        overflow: "hidden",
-      },
-    ],
-    { duration: 380, easing: landing }
-  );
-  body.animate([{ opacity: 0 }, { opacity: 1 }], {
-    duration: 300,
+  glideFrom(bubble, box.left - end.left, box.top - end.top);
+  bubble.animate([{ backgroundColor, color }, {}], {
+    duration: 240,
     easing: "ease",
   });
 };
@@ -76,20 +73,36 @@ export class Thread {
   private readonly room: HTMLElement;
   private readonly typed: HTMLElement;
   private readonly composer: HTMLElement;
+  private readonly draft: HTMLElement;
 
   constructor(room: HTMLElement, composer: HTMLElement) {
     this.room = room;
     this.composer = composer;
     this.typed = composer.querySelector(".typed") as HTMLElement;
+    this.draft = this.typed.parentElement as HTMLElement;
+  }
+
+  leave(shift: number) {
+    leave(this.room, shift);
+    if (this.hasDraft) {
+      leave(this.draft);
+    }
   }
 
   clear() {
+    const hadDraft = this.hasDraft;
+    stopMotionOf(this.room);
+    stopMotionOf(this.draft);
     this.room.replaceChildren();
     this.write("");
+    if (hadDraft) {
+      sharpen(this.draft);
+    }
   }
 
   fill(lines: readonly Line[]) {
     this.clear();
+    fadeIn(this.room);
     for (const line of lines) {
       if (line.from === "time") {
         this.addTime(line.words);
@@ -97,16 +110,14 @@ export class Thread {
         this.addYours(line.words);
       } else if (line.from === "billy") {
         settle(this.addBubble("billy"), line.words);
-      } else if (line.from === "choices") {
-        this.addYours(line.words[line.picked]);
-      } else if (line.from === "page") {
-        this.addPage(line).complete();
+      } else if (line.from === "card") {
+        addCard(this.addBubble("billy"), line).finish();
       }
     }
   }
 
   write(words: string) {
-    this.glide(() => {
+    this.changeDraft(() => {
       this.typed.textContent = words;
       this.composer.classList.toggle("has-words", words !== "");
     });
@@ -121,13 +132,14 @@ export class Thread {
   }
 
   send(words: string) {
-    const start = wordsBoxOf(this.typed);
-    const bubble = this.glide(() => {
+    const start = startOf(this.typed);
+    const bubble = this.changeDraft(() => {
       this.typed.textContent = "";
       this.composer.classList.remove("has-words");
       return this.addYours(words);
     });
     flyFrom(start, bubble);
+    sharpen(this.draft);
   }
 
   startTyping() {
@@ -140,29 +152,51 @@ export class Thread {
     return bubble;
   }
 
-  openPage(page: Page) {
-    const card = this.glide(() => this.addPage(page));
-    arrive(card.body.parentElement as HTMLElement);
-    return card;
+  finishTyping(bubble: HTMLElement, words: string) {
+    sharpen(this.unfold(bubble, () => settle(bubble, words)));
   }
 
-  offer(words: readonly string[]) {
-    const row = this.glide(() => this.addChoices(words));
-    arrive(row);
-    return row;
+  openCard(bubble: HTMLElement, content: CardContent) {
+    let card: Card | undefined;
+    const body = this.unfold(bubble, () => {
+      card = addCard(bubble, content);
+      return card.body;
+    });
+    bubble.animate([{ backgroundColor: "var(--color-paper-fill)" }, {}], {
+      duration: 240,
+      easing: "ease",
+    });
+    sharpen(body);
+    return card as unknown as Card;
   }
 
-  pick(choices: HTMLElement, index: number) {
-    const chip = choices.children[index] as HTMLElement;
-    const start = wordsBoxOf(chip);
-    const words = chip.textContent ?? "";
-    flyFrom(
-      start,
-      this.glide(() => {
-        choices.remove();
-        return this.addYours(words);
-      })
-    );
+  private unfold(bubble: HTMLElement, fill: () => HTMLElement) {
+    const { offsetWidth: width, offsetHeight: height } = bubble;
+    const typing = bubble.firstElementChild as HTMLElement;
+    const body = this.glide(fill);
+    growFrom(bubble, { width, height });
+    glideFrom(body, 0, bubble.offsetHeight - height);
+    typing.classList.add("is-leaving");
+    bubble.append(typing);
+    leaveForGood(typing);
+    return body;
+  }
+
+  private get hasDraft() {
+    return this.typed.textContent !== "";
+  }
+
+  private changeDraft<Result>(change: () => Result): Result {
+    const { offsetWidth: width, offsetHeight: height } = this.composer;
+    const result = this.glide(change);
+    const grown = this.composer.offsetHeight - height;
+    if (grown > 0) {
+      growFrom(this.composer, { width, height });
+      glideFrom(this.draft, 0, grown);
+    } else if (grown < 0) {
+      shrinkPaperFrom(this.composer, -grown);
+    }
+    return result;
   }
 
   private addTime(words: string) {
@@ -186,47 +220,17 @@ export class Thread {
     return bubble;
   }
 
-  private addPage(page: Page) {
-    const card = new PageCard(page);
-    const bubble = this.addBubble("billy");
-    bubble.classList.add("is-page");
-    bubble.append(card.body);
-    return card;
-  }
-
-  private addChoices(words: readonly string[]) {
-    const row = elementOf("choices");
-    for (const word of words) {
-      const chip = document.createElement("span");
-      chip.textContent = word;
-      row.append(chip);
-    }
-    this.room.append(row);
-    return row;
-  }
-
   private glide<Result>(change: () => Result): Result {
-    const tops = new Map(
-      [...this.room.children].map((row) => [
-        row,
-        row.getBoundingClientRect().top,
-      ])
-    );
+    const places = ([...this.room.children] as HTMLElement[]).map((row) => ({
+      row,
+      restsAt: bottomOf(row),
+      seenAt: row.getBoundingClientRect().bottom,
+    }));
     const result = change();
-    for (const [row, top] of tops) {
-      if (!row.isConnected) {
-        continue;
-      }
-      const running = row.getAnimations();
-      for (const animation of running) {
-        animation.cancel();
-      }
-      const distance = top - row.getBoundingClientRect().top;
-      if (Math.abs(distance) > 0.5) {
-        row.animate(
-          [{ transform: `translateY(${distance}px)` }, { transform: "none" }],
-          { duration: 550, easing: scrolling }
-        );
+    for (const { row, restsAt, seenAt } of places) {
+      if (row.isConnected && bottomOf(row) !== restsAt) {
+        stopMotionOf(row);
+        glideFrom(row, 0, seenAt - row.getBoundingClientRect().bottom);
       }
     }
     return result;

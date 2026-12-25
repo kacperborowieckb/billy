@@ -24,14 +24,19 @@ export const waitsOfNewRun = (): Wait => {
   };
 };
 
+export const stop = Symbol("stop");
+
 export const inSequence = <Item>(
   items: readonly Item[],
   run: (item: Item, index: number) => Promise<unknown>
 ) => {
-  const step = async (index: number): Promise<void> => {
+  const step = async (index: number): Promise<unknown> => {
     if (index < items.length) {
-      await run(items[index], index);
-      await step(index + 1);
+      const result = await run(items[index], index);
+      if (result !== stop) {
+        return step(index + 1);
+      }
+      return stop;
     }
   };
   return step(0);
