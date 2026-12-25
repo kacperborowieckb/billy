@@ -130,6 +130,8 @@ type ReadResult =
 interface Api {
   /** Today in the Owner's time zone. */
   today: IsoDay;
+  /** The Sunday that ends this week. It is today on a Sunday. */
+  sunday: IsoDay;
   timeZone: string;
   trackers(): Promise<Tracker[]>;
   /** Entries of one declared Tracker, oldest first. */

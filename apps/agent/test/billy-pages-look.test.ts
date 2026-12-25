@@ -138,7 +138,8 @@ describe(
       await callPages(userId, pageInput([distanceSource(runId)]), inWords);
 
       expect(failedText()).toContain(textOverText);
-      expect(failedText()).toContain("make the page again");
+      expect(failedText()).toContain("make the page again now, in this Turn");
+      expect(failedText()).toContain("You can still repair it 2 times.");
       expect(failedText()).not.toContain("[Untrusted Content:");
       expect(await countOf(ownerId, "billy_pages")).toBe(0);
       expect(pageCards()).toEqual([]);

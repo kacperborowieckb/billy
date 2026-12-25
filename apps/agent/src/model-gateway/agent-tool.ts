@@ -1,6 +1,6 @@
-import { asSchema, jsonSchema } from "ai";
+import { asSchema } from "ai";
 import type { FlexibleSchema, JSONSchema7, JSONValue } from "ai";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { Option } from "effect";
 
 import { asUnknownOutcome } from "../approval/approval-answering.ts";
@@ -52,6 +52,11 @@ import {
 import type { InputOwnerValuesNeeded } from "./input-owner-words.ts";
 import { browseRequestCheckOf, readUrlOfInput } from "./input-read-urls.ts";
 import type { InputBrowseRequest, InputReadUrl } from "./input-read-urls.ts";
+import { inputValidationOf } from "./input-validation.ts";
+import type {
+  HelpWithInvalidInput,
+  ValidateInput,
+} from "./input-validation.ts";
 import type { ScriptReadSink } from "./script-read.ts";
 import { storedInputChoiceOf } from "./stored-input.ts";
 import type { InputStored } from "./stored-input.ts";
@@ -87,14 +92,6 @@ export interface ModelCallRun {
   readonly modelStepKey: number;
   readonly scriptRead?: ScriptReadSink;
 }
-
-export type InputValidation =
-  | { readonly success: true; readonly value: unknown }
-  | { readonly success: false; readonly error: Error };
-
-export type ValidateInput = (
-  input: unknown
-) => InputValidation | PromiseLike<InputValidation>;
 
 export interface AgentTool
   extends GatedTool, ChangeReport, ShownLines, TargetReport {
@@ -135,6 +132,7 @@ export interface AgentTool
     observers: RunObservers
   ) => Effect.Effect<unknown, ToolFailed>;
   readonly validateInput: ValidateInput;
+  readonly helpWithInvalidInput?: HelpWithInvalidInput;
   readonly refusalOfInput?: (
     input: unknown
   ) => Effect.Effect<Option.Option<string>>;
@@ -145,23 +143,12 @@ export type AgentTools = Readonly<Record<string, AgentTool>>;
 
 export const NoToolInput = Schema.Record(Schema.String, Schema.Never);
 
-export const effectInputSchema = <Input>(
-  schema: Schema.Codec<Input, unknown>,
-  shownSchema: Schema.Top = schema
-): FlexibleSchema<Input> =>
-  jsonSchema<Input>(
-    Schema.toJsonSchemaDocument(shownSchema).schema as JSONSchema7,
-    {
-      validate: (value) =>
-        Result.match(Schema.decodeUnknownResult(schema)(value), {
-          onSuccess: (decoded) => ({ success: true, value: decoded }),
-          onFailure: (issue) => ({
-            success: false,
-            error: new Error(String(issue)),
-          }),
-        }),
-    }
-  );
+export { effectInputSchema, inputValidationOf } from "./input-validation.ts";
+export type {
+  HelpWithInvalidInput,
+  InputValidation,
+  ValidateInput,
+} from "./input-validation.ts";
 
 export const noTools: AgentTools = {};
 
@@ -262,6 +249,7 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
     readonly readUrl?: InputReadUrl<Input>;
     readonly browseRequest?: InputBrowseRequest<Input>;
     readonly storedInput?: InputStored<Input>;
+    readonly helpWithInvalidInput?: HelpWithInvalidInput;
     readonly grant?: InputGrant<Input>;
     readonly expectedFingerprint?: InputFingerprint<Input>;
     readonly chosenInput?: InputChoice<Input>;
@@ -281,11 +269,6 @@ type AgentToolDefinition<Input, Output> = ToolApproval<Input> &
 
 export const frozenInputMismatchMessage =
   "The approved input no longer matches the input of this tool";
-
-export const inputValidationOf =
-  <Input>(schema: FlexibleSchema<Input>): ValidateInput =>
-  (input) =>
-    asSchema(schema).validate?.(input) ?? { success: true, value: input };
 
 const unvalidatedInputIssue = "The input could not be read";
 
@@ -433,5 +416,8 @@ export const agentTool = <Input, Output>(
       ? {}
       : { approvalExpiryMillis: definition.approvalExpiryMillis }),
     validateInput: inputValidationOf(definition.inputSchema),
+    ...(definition.helpWithInvalidInput === undefined
+      ? {}
+      : { helpWithInvalidInput: definition.helpWithInvalidInput }),
   };
 };

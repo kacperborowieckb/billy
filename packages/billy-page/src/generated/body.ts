@@ -43,6 +43,10 @@ export const bodyScript = [
   "      minute: \"2-digit\"",
   "    }",
   "  };",
+  "  var dayWithNoHour = {",
+  "    day: \"numeric\",",
+  "    month: \"short\"",
+  "  };",
   "  var isCalendarDay = (text) => /^\\d{4}-\\d{2}-\\d{2}$/u.test(text);",
   "  var valueFormatOf = (name) => valueFormats.find((format) => format === name);",
   "  var formatNumber = (value, format, locale) => new Intl.NumberFormat(locale, {",
@@ -56,6 +60,11 @@ export const bodyScript = [
   "      timeZone: isCalendarDay(text) ? \"UTC\" : timeZone",
   "    }).format(moment);",
   "  };",
+  "  var formatDay = (day, format, owner) => format === \"time\" ? \"\" : formatMoment(",
+  "    day,",
+  "    format === \"datetime\" ? dayWithNoHour : dateFormats[format] ?? {},",
+  "    owner",
+  "  );",
   "  var formatValue = (data, format, owner) => {",
   "    if (data === null) {",
   "      return noValueText;",
@@ -67,11 +76,14 @@ export const bodyScript = [
   "      return format !== void 0 && format in dateFormats ? void 0 : formatNumber(data, format ?? \"number\", owner.locale);",
   "    }",
   "    if (typeof data === \"string\") {",
-  "      const options = format === void 0 ? void 0 : dateFormats[format];",
-  "      if (options !== void 0) {",
-  "        return formatMoment(data, options, owner);",
+  "      if (format === void 0) {",
+  "        return data;",
   "      }",
-  "      return format === void 0 ? data : void 0;",
+  "      const options = dateFormats[format];",
+  "      if (options === void 0) {",
+  "        return void 0;",
+  "      }",
+  "      return isCalendarDay(data) ? formatDay(data, format, owner) : formatMoment(data, options, owner);",
   "    }",
   "    return typeof data === \"boolean\" && format === void 0 ? String(data) : void 0;",
   "  };",
@@ -1109,7 +1121,7 @@ export const bodyScript = [
 ].join("\n");
 
 export const bodyScriptHash = [
-  "sha256-DN4J2xVPiPMXx2eYJIvF/XeD9RTLmAgoziFhW/IkO6k=",
+  "sha256-TJWEopxwn/5OtxTulJd6+K51E9iTmjyewnpUUBwr1zQ=",
 ].join("\n");
 
 export const bodyStyle = [

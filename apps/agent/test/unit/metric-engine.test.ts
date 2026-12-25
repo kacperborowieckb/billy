@@ -681,6 +681,15 @@ describe("limits and refusals", () => {
     expect(run(metric)).toMatchObject({ _tag: "Unsupported", kind });
   });
 
+  it("says that a streak needs done, for a Routine that logs only numbers", () => {
+    const fields = gymFields.filter(({ type }) => type !== "done");
+
+    expect(run({ aggregate: "streak" }, { fields })).toEqual({
+      _tag: "Invalid",
+      problems: [expect.stringContaining("needs a Routine that logs done")],
+    });
+  });
+
   it.each([
     { when: "sum of a text", metric: { aggregate: "sum", field: "exercise" } },
     { when: "best with no field", metric: { aggregate: "best" } },

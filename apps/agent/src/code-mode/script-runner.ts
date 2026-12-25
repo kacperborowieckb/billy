@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect";
 
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
+import { weekEndOf } from "../routine/routine-period.ts";
 import type { HandedOutRecords } from "./handed-out-records.ts";
 import { NoDataSchema } from "./no-data.ts";
 import { failureKindOfMessage, ScriptFailed } from "./script-failure.ts";
@@ -77,6 +78,7 @@ export interface ScriptSandbox {
 interface ScriptCallData {
   readonly sourceSnapshot: unknown;
   readonly today: string;
+  readonly sunday: string;
   readonly timeZone: string;
   readonly readResult?: ServiceReadResult | undefined;
   readonly fire?: FiredMatch | undefined;
@@ -91,9 +93,10 @@ export const scriptEntrypointModule = `import { WorkerEntrypoint } from "cloudfl
 import run from "./script.js";
 
 export default class ScriptEntrypoint extends WorkerEntrypoint {
-  async run({ sourceSnapshot, today, timeZone, readResult, fire, reads }) {
+  async run({ sourceSnapshot, today, sunday, timeZone, readResult, fire, reads }) {
     const api = Object.freeze({
       today,
+      sunday,
       timeZone,
       readResult,
       fire,
@@ -152,6 +155,7 @@ const callScript = (sandbox: ScriptSandbox, run: ScriptRun) => {
   return entrypoint.run({
     sourceSnapshot: sandbox.sourceSnapshotOf(rows, run.handedOut),
     today,
+    sunday: weekEndOf(today),
     timeZone,
     readResult,
     fire,

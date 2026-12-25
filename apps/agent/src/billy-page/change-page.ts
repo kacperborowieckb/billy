@@ -46,7 +46,7 @@ export interface ChangingTurn extends MakingTurn {
 
 const notChanged = (reason: string) =>
   new ToolFailed({
-    message: `The page is not changed. ${reason} Correct it and change the page again.`,
+    message: `The page is not changed. ${reason} Correct all of it and change the page again now, in this Turn.`,
   });
 
 export const pageChangedMeanwhileMessage =

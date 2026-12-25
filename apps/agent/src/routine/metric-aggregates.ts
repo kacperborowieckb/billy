@@ -247,6 +247,11 @@ export const aggregateOfMetric = (
     if (key !== undefined) {
       return invalid(`${aggregate} counts done days and takes no field`);
     }
+    if (!columns.has(doneFieldKey)) {
+      return invalid(
+        `${aggregate} needs a Routine that logs ${doneFieldKey}, and this one does not; leave it out, or count the entries`
+      );
+    }
     return Result.map(columnNamed(columns, doneFieldKey), (done): AggregateOf =>
       aggregate === "streak"
         ? (scope) => ({

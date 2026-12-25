@@ -164,6 +164,10 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
       text: "Cut the roses",
       at: "2027-03-27T09:00:00Z",
     });
+    await remind(ownerId, {
+      text: "Water the roses",
+      at: "2027-03-29T09:00:00Z",
+    });
     fakeMcpServer.answerWith((name) =>
       name === "list_events"
         ? textResult(
@@ -173,6 +177,7 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
                   summary: "Dentist",
                   start: { dateTime: "2027-03-25T09:00:00+01:00" },
                 },
+                { summary: "Spring fair", start: { date: "2027-03-27" } },
               ],
             })
           )
@@ -201,6 +206,7 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
       data: {
         events: [
           { at: "2027-03-25T09:00:00+01:00", title: "Dentist", place: "" },
+          { at: "2027-03-27", title: "Spring fair", place: "" },
         ],
       },
     });

@@ -219,6 +219,17 @@ describe("a layout", () => {
     assert.equal(text, "24 Dec 2026, 25 Dec, 00:30, 42%");
   });
 
+  it("shows no time for a day with no time, such as an all-day event", async () => {
+    const { text, problems } = await textOf(
+      pageOf(
+        "<p>{{day | day}}|{{day | time}}|{{day | datetime}}|{{day | date}}</p>",
+        { day: "2026-12-24" }
+      )
+    );
+    assert.equal(text, "Thu 24 Dec||24 Dec|24 Dec 2026");
+    assert.deepEqual(problems, []);
+  });
+
   it("tells which names, types, and parts are wrong", async () => {
     const { problems } = await textOf(
       pageOf(
