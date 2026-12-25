@@ -12,6 +12,7 @@ import {
   ProactiveMutesSchema,
 } from "../proactive/proactive-mutes.ts";
 import { routineIdsOfEntryChanges } from "../routine/entry-state.ts";
+import { cancelledSetNameOf } from "../schedule/cancelled-kinds.ts";
 import { actionOfColumns } from "../schedule/schedule-action.ts";
 import type { ScheduleFields } from "../schedule/schedule-edits.ts";
 import { scheduleTargetText } from "../schedule/schedule-target-label.ts";
@@ -22,6 +23,8 @@ import {
   earlierPreferenceText,
   earlierTimeZoneText,
 } from "./reversed-change.ts";
+import { isSetInverse, recordCountOf, reversesSeveral } from "./set-inverse.ts";
+import type { SetInverse } from "./set-inverse.ts";
 import { targetTitle, targetTitles } from "./target-label.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
@@ -151,6 +154,25 @@ const namesNoTarget = (
   inverse._tag === "RestorePlannedJob" ||
   inverse._tag === "RestoreWorkLogEntries";
 
+const setLabelOf = (inverse: SetInverse) => {
+  const count = recordCountOf(inverse);
+  switch (inverse._tag) {
+    case "RestoreSchedule": {
+      const { kind, more = [] } = inverse;
+      return `${count} ${cancelledSetNameOf([kind, ...more.map((part) => part.kind)])}`;
+    }
+    case "ReopenOpenLoop": {
+      return `${count} Open Loops`;
+    }
+    case "RestoreProfileEntry": {
+      return `${count} facts`;
+    }
+    default: {
+      return inverse satisfies never;
+    }
+  }
+};
+
 const pageLabelOf = ({ billyPages }: UndoLabelServices, inverse: PageInverse) =>
   inverse._tag === "RestorePage" && deletedSeveralPages(inverse)
     ? Effect.succeed(`${pageIdsOfDelete(inverse).length} pages`)
@@ -252,11 +274,22 @@ const labelOfInverse = (
   }
 };
 
+const labelOf = (
+  services: UndoLabelServices,
+  inverse: UndoInverse
+): Effect.Effect<string | undefined, unknown> => {
+  if (isPageInverse(inverse)) {
+    return pageLabelOf(services, inverse);
+  }
+  return isSetInverse(inverse) && reversesSeveral(inverse)
+    ? Effect.succeed(setLabelOf(inverse))
+    : labelOfInverse(services, inverse);
+};
+
 export const undoTargetLabelOf = (
   services: UndoLabelServices,
   inverse: UndoInverse
 ): Effect.Effect<string | undefined> =>
-  (isPageInverse(inverse)
-    ? pageLabelOf(services, inverse)
-    : labelOfInverse(services, inverse)
-  ).pipe(Effect.orElseSucceed((): string | undefined => undefined));
+  labelOf(services, inverse).pipe(
+    Effect.orElseSucceed((): string | undefined => undefined)
+  );

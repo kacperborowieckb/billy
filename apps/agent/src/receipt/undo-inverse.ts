@@ -16,6 +16,7 @@ import {
   profileEntrySources,
 } from "../personal-agent/storage-values.ts";
 import { EntryChangeSchema } from "../routine/entry-state.ts";
+import { cancelledKinds } from "../schedule/cancelled-kinds.ts";
 import { ScheduleFieldsSchema } from "../schedule/schedule-edits.ts";
 import { MovedScheduleSchema } from "../schedule/schedule-moves.ts";
 import { WorkLogChangeSchema } from "../work-log/work-log-row-state.ts";
@@ -50,16 +51,41 @@ const StoredProfileEntrySchema = Schema.Struct({
   addedAt: Schema.String,
 });
 
+const cancelledScheduleFields = {
+  scheduleId: Schema.String,
+  cancelledAt: Schema.String,
+  kind: Schema.Literals(cancelledKinds),
+};
+
+const profileEntryFields = {
+  change: Schema.Literals(["added", "removed"]),
+  entry: Schema.Struct({
+    ...StoredProfileEntrySchema.fields,
+    sourceEventId: Schema.String,
+  }),
+};
+
+const closedOpenLoopFields = {
+  noteId: Schema.String,
+  earlier: Schema.Struct(StoredOpenLoopFields),
+  closed: Schema.Struct({
+    ...StoredOpenLoopFields,
+    reason: OpenLoopClosedReasonSchema,
+    checkedAt: Schema.String,
+  }),
+};
+
+const oneOrMore = <Fields extends Schema.Struct.Fields>(fields: Fields) => ({
+  ...fields,
+  more: Schema.optionalKey(Schema.Array(Schema.Struct(fields))),
+});
+
 export const UndoInverseSchema = Schema.Union([
   Schema.TaggedStruct("CancelSchedule", {
     scheduleId: Schema.String,
     changedAt: Schema.String,
   }),
-  Schema.TaggedStruct("RestoreSchedule", {
-    scheduleId: Schema.String,
-    cancelledAt: Schema.String,
-    kind: Schema.Literals(["Reminder", "Scheduled Task"]),
-  }),
+  Schema.TaggedStruct("RestoreSchedule", oneOrMore(cancelledScheduleFields)),
   Schema.TaggedStruct("RestoreScheduleEdit", {
     scheduleId: Schema.String,
     earlier: ScheduleFieldsSchema,
@@ -75,22 +101,8 @@ export const UndoInverseSchema = Schema.Union([
     timeZone: Schema.String,
     movedSchedules: Schema.Array(MovedScheduleSchema),
   }),
-  Schema.TaggedStruct("RestoreProfileEntry", {
-    change: Schema.Literals(["added", "removed"]),
-    entry: Schema.Struct({
-      ...StoredProfileEntrySchema.fields,
-      sourceEventId: Schema.String,
-    }),
-  }),
-  Schema.TaggedStruct("ReopenOpenLoop", {
-    noteId: Schema.String,
-    earlier: Schema.Struct(StoredOpenLoopFields),
-    closed: Schema.Struct({
-      ...StoredOpenLoopFields,
-      reason: OpenLoopClosedReasonSchema,
-      checkedAt: Schema.String,
-    }),
-  }),
+  Schema.TaggedStruct("RestoreProfileEntry", oneOrMore(profileEntryFields)),
+  Schema.TaggedStruct("ReopenOpenLoop", oneOrMore(closedOpenLoopFields)),
   Schema.TaggedStruct("RestoreNote", NoteEditSchema.fields),
   Schema.TaggedStruct("RemoveNote", NoteCaptureSchema.fields),
   Schema.TaggedStruct("RestoreReplacedNote", NoteReplacementSchema.fields),

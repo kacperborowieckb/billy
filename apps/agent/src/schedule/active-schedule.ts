@@ -6,11 +6,12 @@ import {
   noActiveScheduleMessage,
   noActiveScheduleReasonForOwner,
 } from "./schedule-presentation.ts";
+import type { Schedule } from "./schedule.ts";
 import type { Schedules } from "./schedules.ts";
 
-export const noActiveScheduleFailure = (scheduleId: string) =>
+export const noActiveScheduleFailure = (...scheduleIds: readonly string[]) =>
   new ToolFailed({
-    message: noActiveScheduleMessage(scheduleId),
+    message: noActiveScheduleMessage(...scheduleIds),
     reasonForOwner: noActiveScheduleReasonForOwner,
   });
 
@@ -75,6 +76,20 @@ const isCodeSchedule = (
 ): tag is keyof typeof codeScheduleFailures =>
   Object.hasOwn(codeScheduleFailures, tag);
 
+const refusedInSet = (
+  { scheduleId }: Schedule,
+  { message, reasonForOwner }: ToolFailed
+) =>
+  new ToolFailed({
+    message: `${message} This is the Schedule with the id ${scheduleId}. To cancel the others, call again without it.`,
+    ...(reasonForOwner === undefined ? {} : { reasonForOwner }),
+  });
+
+const codeScheduleFailureOf = ({ action: { _tag } }: Schedule) =>
+  isCodeSchedule(_tag) ? codeScheduleFailures[_tag] : undefined;
+
+const isActive = ({ state }: Schedule) => state === "active";
+
 export const activeScheduleOf = (
   schedules: Schedules["Service"],
   scheduleId: string,
@@ -83,12 +98,40 @@ export const activeScheduleOf = (
   schedules.byId(scheduleId).pipe(
     Effect.mapError(() => new ToolFailed({ message: readFailedMessage })),
     Effect.flatMap((stored) => {
-      if (Option.isNone(stored) || stored.value.state !== "active") {
+      if (Option.isNone(stored) || !isActive(stored.value)) {
         return Effect.fail(noActiveScheduleFailure(scheduleId));
       }
-      const { _tag } = stored.value.action;
-      return isCodeSchedule(_tag)
-        ? Effect.fail(codeScheduleFailures[_tag])
-        : Effect.succeed(stored.value);
+      const refusal = codeScheduleFailureOf(stored.value);
+      return refusal === undefined
+        ? Effect.succeed(stored.value)
+        : Effect.fail(refusal);
     })
   );
+
+export const activeSchedulesOf = Effect.fnUntraced(function* activeSchedulesOf(
+  schedules: Schedules["Service"],
+  scheduleIds: readonly string[],
+  readFailedMessage: string
+) {
+  const active = (yield* Effect.forEach(scheduleIds, schedules.byId).pipe(
+    Effect.mapError(() => new ToolFailed({ message: readFailedMessage }))
+  ))
+    .flatMap(Option.toArray)
+    .filter(isActive);
+  const missing = scheduleIds.filter(
+    (scheduleId) =>
+      !active.some((schedule) => schedule.scheduleId === scheduleId)
+  );
+  if (missing.length > 0) {
+    return yield* noActiveScheduleFailure(...missing);
+  }
+  for (const schedule of active) {
+    const refusal = codeScheduleFailureOf(schedule);
+    if (refusal !== undefined) {
+      return yield* scheduleIds.length === 1
+        ? refusal
+        : refusedInSet(schedule, refusal);
+    }
+  }
+  return active;
+});

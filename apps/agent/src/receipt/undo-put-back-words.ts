@@ -1,15 +1,21 @@
 import { deletedSeveralPages } from "../billy-page/page-delete.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
+import { cancelledSetNameOf } from "../schedule/cancelled-kinds.ts";
 import type { RecordedUndo } from "./change-undos.ts";
+import { reversesSeveral } from "./set-inverse.ts";
 
 export const undoPutBackWords = [
   "Schedule cancelled",
   "Reminder put back",
   "Scheduled Task put back",
+  "Reminders put back",
+  "Scheduled Tasks put back",
+  "Schedules put back",
   "Schedule put back",
   "Time zone put back",
   "Profile put back",
   "Open Loop opened again",
+  "Open Loops opened again",
   "Note put back",
   "Note removed",
   "Follow-up Habit removed",
@@ -58,7 +64,6 @@ const fixedPutBackWords = {
   RestoreScheduleEdit: "Schedule put back",
   RestoreTimeZone: "Time zone put back",
   RestoreProfileEntry: "Profile put back",
-  ReopenOpenLoop: "Open Loop opened again",
   RestoreNote: "Note put back",
   RemoveNote: "Note removed",
   RestoreReplacedNote: "Note put back",
@@ -77,7 +82,15 @@ export const putBackWordsOf = ({
 }: RecordedUndo): (typeof undoPutBackWords)[number] => {
   switch (inverse._tag) {
     case "RestoreSchedule": {
-      return `${inverse.kind} put back`;
+      const { kind, more = [] } = inverse;
+      return more.length === 0
+        ? `${kind} put back`
+        : `${cancelledSetNameOf([kind, ...more.map((part) => part.kind)])} put back`;
+    }
+    case "ReopenOpenLoop": {
+      return reversesSeveral(inverse)
+        ? "Open Loops opened again"
+        : "Open Loop opened again";
     }
     case "RestoreEntries": {
       return putBackWordsOfEntryChange[entryChangeKindOf(inverse.changes)];

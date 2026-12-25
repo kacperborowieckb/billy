@@ -77,10 +77,10 @@ import {
   isFakeRoutineMessage,
 } from "./fake-routine.ts";
 import {
-  fakeCancelReminderMessage,
-  fakeCancelReminderPrefix,
+  fakeCancelMessage,
   fakeEditReminderMessage,
   fakeEditReminderPrefix,
+  isFakeCancel,
 } from "./fake-schedule-cancel.ts";
 import {
   fakeScheduleMessage,
@@ -235,7 +235,7 @@ const fakeScheduleOrFollowUpMessage = (
     : fakeScheduleMessage(ownerText, toolResult, systemText);
 
 const isFakeCancelOrUndo = (ownerText: string) =>
-  ownerText.startsWith(fakeCancelReminderPrefix) ||
+  isFakeCancel(ownerText) ||
   ownerText.startsWith(fakeEditReminderPrefix) ||
   isFakeUndoRequest(ownerText) ||
   isFakeChangesListRequest(ownerText) ||
@@ -255,8 +255,8 @@ const fakeCancelOrUndoMessage = (
   if (isFakeListGrantsRequest(ownerText)) {
     return fakeListGrantsMessage(toolResult);
   }
-  return ownerText.startsWith(fakeCancelReminderPrefix)
-    ? fakeCancelReminderMessage(ownerText, toolResult)
+  return isFakeCancel(ownerText)
+    ? fakeCancelMessage(ownerText, toolResult)
     : fakeUndoMessage(toolResult, systemText);
 };
 

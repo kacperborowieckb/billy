@@ -21,6 +21,7 @@ import { systemPrompt } from "../src/personal-agent/system-prompt.ts";
 import { undoItemsRule } from "../src/personal-agent/undo-items-section.ts";
 import { updateProfileToolName } from "../src/profile/update-profile-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
+import { cancelScheduleToolName } from "../src/schedule/cancel-schedule-tool.ts";
 import {
   settingOps,
   settingsToolName,
@@ -259,6 +260,7 @@ describe("The Deferred tools of the main Conversation", () => {
     expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
       "action",
       "entryId",
+      "entryIds",
       "kind",
       "text",
     ]);
@@ -266,7 +268,19 @@ describe("The Deferred tools of the main Conversation", () => {
       `call ${updateProfileToolName} with action add and kind fact, and give as text exactly the words of the Owner.`
     );
     expect(mainSystemText()).toContain(
-      `call ${updateProfileToolName} with action remove and the entry id from the Profile as entryId.`
+      `call ${updateProfileToolName} with action remove and the entry id from the Profile as entryId, or several as entryIds.`
+    );
+  });
+
+  it("have each input of cancel_schedule named in the system text, because the model can call it with no load", async () => {
+    const schema = await offered[cancelScheduleToolName]?.inputJsonSchema();
+
+    expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
+      "scheduleId",
+      "scheduleIds",
+    ]);
+    expect(mainSystemText()).toContain(
+      `call ${cancelScheduleToolName} with its id from list_schedules as scheduleId, or several as scheduleIds.`
     );
   });
 
@@ -284,10 +298,6 @@ describe("The Deferred tools of the main Conversation", () => {
     },
     { tool: "read_page", named: "with its URL as url" },
     { tool: "withdraw_proposal", named: "with its id as pendingApprovalId" },
-    {
-      tool: "cancel_schedule",
-      named: "with its id from list_schedules as scheduleId",
-    },
   ])(
     "have each required input of $tool named in the system text, because the model can call it with no load",
     async ({ tool, named }) => {

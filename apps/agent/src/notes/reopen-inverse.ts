@@ -11,19 +11,35 @@ const storedOpenLoopFields = ({ kind, dueAt }: OpenLoop) => ({
   ...(dueAt === undefined ? {} : { dueAt: DateTime.formatIso(dueAt) }),
 });
 
-export const reopenInverseOf = ({
+type ReopenPart = Omit<ReopenInverse, "_tag" | "more">;
+
+const partsOfClose = ({
   note: { noteId, openLoop, lastCheckedAt },
   openedAs,
-}: OpenLoopClose): ReopenInverse | undefined =>
+}: OpenLoopClose): readonly ReopenPart[] =>
   openedAs === undefined || openLoop?._tag !== "Closed"
+    ? []
+    : [
+        {
+          noteId,
+          earlier: storedOpenLoopFields(openedAs),
+          closed: {
+            ...storedOpenLoopFields(openLoop),
+            reason: openLoop.reason,
+            checkedAt: lastCheckedAt,
+          },
+        },
+      ];
+
+export const reopenInverseOf = (
+  closes: readonly OpenLoopClose[]
+): ReopenInverse | undefined => {
+  const [first, ...more] = closes.flatMap(partsOfClose);
+  return first === undefined
     ? undefined
     : {
         _tag: "ReopenOpenLoop",
-        noteId,
-        earlier: storedOpenLoopFields(openedAs),
-        closed: {
-          ...storedOpenLoopFields(openLoop),
-          reason: openLoop.reason,
-          checkedAt: lastCheckedAt,
-        },
+        ...first,
+        ...(more.length === 0 ? {} : { more }),
       };
+};

@@ -16,6 +16,7 @@ import {
   unsupportedInputReason,
 } from "../mcp/mcp-server-question-call.ts";
 import { frozenInputMismatchMessage } from "../model-gateway/agent-tool.ts";
+import type { ModelToolCall } from "../model-gateway/model-step.ts";
 import {
   untrustedContentClosing,
   untrustedContentOpening,
@@ -94,6 +95,12 @@ export const traceFailureCodeOf = (text: string): TraceFailureCode => {
   }
   return codeText === text ? "other" : "service_error";
 };
+
+export const hadInvalidInput = ({
+  failed,
+  output,
+}: Pick<ModelToolCall, "failed" | "output">) =>
+  failed && traceFailureCodeOf(output) === "invalid_tool_input";
 
 export const waitsForApproval = (output: string) =>
   pendingApprovalIdOfOutput(output) !== undefined;

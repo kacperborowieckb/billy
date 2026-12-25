@@ -3,6 +3,7 @@ import { Effect, Option, Schema } from "effect";
 import type { DateTime } from "effect";
 
 import { noDecidingValues } from "../approval/deciding-values.ts";
+import { namesSeveral } from "../approval/distinct-ids.ts";
 import { ownWordsOf } from "../background-job/job-start.ts";
 import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
@@ -131,8 +132,10 @@ const targetLabelOfCall = (call: WorkLogCall): TargetLabel => {
   }
 };
 
-const isInOwnWords = (burst: Burst, text: string) =>
-  Option.exists(ownWordsOf(burst), (words) => textFoundInWords(text, words));
+const isInOwnWords = (burst: Option.Option<Burst>, text: string) =>
+  Option.exists(Option.flatMap(burst, ownWordsOf), (words) =>
+    textFoundInWords(text, words)
+  );
 
 export const workLogChatTool = (
   {
@@ -144,7 +147,7 @@ export const workLogChatTool = (
     progress,
     redactor,
   }: WorkLogChatServices,
-  burst: Burst
+  burst: Option.Option<Burst>
 ) => {
   const ensureEntries = Effect.fnUntraced(function* ensureEntries(
     entryIds: readonly string[]
@@ -234,6 +237,8 @@ export const workLogChatTool = (
       change: ({ op }) =>
         op === "list" ? changingNothing() : changing("change to a Work Log"),
       undoable: ({ op }) => op !== "list",
+      changesSeveralRecords: (call) =>
+        call.op === "delete" && namesSeveral(undefined, call.entryIds),
       resolve: checkedCall,
       targetLabel: targetLabelOfCall,
       approvalSummary: summaryOfCall,

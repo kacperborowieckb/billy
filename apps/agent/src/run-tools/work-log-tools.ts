@@ -7,7 +7,7 @@ import {
   workLogToolName,
 } from "../work-log/work-log-values.ts";
 import { ownerTimeZoneOf } from "./run-services.ts";
-import { justWrittenBurstOf, workLogRunOf } from "./tool-declaration.ts";
+import { workLogRunOf } from "./tool-declaration.ts";
 import type { ToolDeclaration, ToolRun } from "./tool-declaration.ts";
 
 const workLogServicesOf = ({ services, eventId }: ToolRun) => ({
@@ -15,6 +15,9 @@ const workLogServicesOf = ({ services, eventId }: ToolRun) => ({
   eventId,
   ownerTimeZone: ownerTimeZoneOf(services),
 });
+
+const chatToolOf = (run: ToolRun) =>
+  workLogChatTool(workLogServicesOf(run), run.burst);
 
 export const workLogTools: readonly ToolDeclaration[] = [
   {
@@ -24,8 +27,16 @@ export const workLogTools: readonly ToolDeclaration[] = [
       changes: ["Work Logs"],
       needsOwner: "wrote a message",
     },
-    make: (run) =>
-      workLogChatTool(workLogServicesOf(run), justWrittenBurstOf(run)),
+    make: chatToolOf,
+  },
+  {
+    name: workLogToolName,
+    facts: {
+      reads: ["Work Logs"],
+      changes: ["Work Logs"],
+      needsOwner: "tapped a card",
+    },
+    make: chatToolOf,
   },
   {
     name: readWorkLogToolName,

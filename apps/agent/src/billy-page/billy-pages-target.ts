@@ -6,6 +6,7 @@ import {
   targetArguments,
   textArgument,
 } from "../approval/deciding-values.ts";
+import { distinctIdsOf } from "../approval/distinct-ids.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { sameTarget, targetTitle } from "../receipt/target-label.ts";
@@ -63,10 +64,9 @@ export const pageNamed = Effect.fnUntraced(function* pageNamed(
 
 const pageIdsToDelete = ({
   pageId,
-  pageIds = [],
-}: Pick<BillyPagesCall, "pageId" | "pageIds">) => [
-  ...new Set([...(pageId === undefined ? [] : [pageId]), ...pageIds]),
-];
+  pageIds,
+}: Pick<BillyPagesCall, "pageId" | "pageIds">) =>
+  distinctIdsOf(pageId, pageIds);
 
 export const deletesSeveralPages = (call: BillyPagesCall) =>
   call.op === "delete" && pageIdsToDelete(call).length > 1;
