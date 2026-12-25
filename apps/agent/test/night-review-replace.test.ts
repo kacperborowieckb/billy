@@ -41,8 +41,8 @@ import { ownerInWarsaw } from "./owner-with-data.ts";
 
 const { maxUnaskedChangesPerRun } = defaultBehaviorConfig;
 
-const oldCode = "The door code of the office is 4471";
-const newCode = "The door code of the office is 8823 since May";
+const oldCode = "The door code of the office is K4471";
+const newCode = "The door code of the office is K8823 since May";
 
 const idOfText = (request: MemoryReviewRequest, text: string) =>
   request.notes.find((note) => note.text === text)?.id ?? `no ${text}`;
@@ -424,7 +424,7 @@ describe("the Notes that a night compares", { timeout: 60_000 }, () => {
         row
       )
     );
-    for (const gone of [...noteIds, "4471", "8823"]) {
+    for (const gone of [...noteIds, "K4471", "K8823"]) {
       expect(stored.join("\n")).not.toContain(gone);
     }
     expect(await night(ownerId)).toMatchObject({
