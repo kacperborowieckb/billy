@@ -384,7 +384,7 @@ export const undoReceiptItemTool = (
         hint: 'Undo one change when the Owner asks for it in words, such as "undo that".',
       },
       description:
-        "Undo one change: code puts back the state from before that change and nothing else. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired.",
+        "Undo one change: code puts back the state from before that change and nothing else. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. For a change of several records, it puts back each one that did not change since, and says how many stayed.",
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,

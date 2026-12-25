@@ -95,7 +95,8 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 | --- | --- |
 | `close_open_loop` | The Note id, or "several" for a set |
 | `update_note` | The Note id |
-| `cancel_schedule`, `change_schedule` | The Schedule id, or "several" for a set |
+| `cancel_schedule` | The Schedule id, or "several" for a set |
+| `change_schedule` | The Schedule id |
 | `update_profile` | The action, and the text or the entry id, or "several" for a set |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `settings` with op `mutes` | The whole input: op, action, scope, kind, the set of Open Loops, and the set of Goal Plans |

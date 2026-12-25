@@ -320,7 +320,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
   - `update_note` stores the Note as `untrusted` when the new text or a changed Open Loop kind is `untrusted`. A kind that stays the same, for example in a due-date edit, is not checked again. A change in the Owner words keeps the level. So a later Turn reads outside text as Untrusted Content.
   - A change of links only keeps the Trust Level. The undo puts back the earlier Trust Level.
 - A call whose input holds an Operator secret does not run and makes no Pending Approval.
-- A cancel of an active Schedule runs with no tap. Its Receipt line is in [receipts-and-undo.md](receipts-and-undo.md).
+- A cancel of one active Schedule runs with no tap. A cancel of several with no Owner words waits for it (see below). Its Receipt line is in [receipts-and-undo.md](receipts-and-undo.md).
 
 ### Several records in one call
 
