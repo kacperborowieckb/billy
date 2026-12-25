@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   fakeCancelReminderMessage,
+  fakeCancelRemindersMessage,
   fakeEditReminderMessage,
 } from "./fake-schedule-cancel.ts";
 
@@ -99,6 +100,25 @@ describe("fakeCancelReminderMessage", () => {
       role: "assistant",
       content: "No Reminder matches: ferry",
     });
+  });
+});
+
+describe("fakeCancelRemindersMessage", () => {
+  it("cancels each matching Reminder in one call, and answers with the count", () => {
+    expect(
+      calledTool(
+        fakeCancelRemindersMessage("cancel reminders: gift", listResult)
+      )
+    ).toStrictEqual({
+      name: "cancel_schedule",
+      input: { scheduleIds: [reminderId] },
+    });
+    expect(
+      fakeCancelRemindersMessage(
+        "cancel reminders: gift",
+        JSON.stringify({ state: "cancelled", cancelledCount: 5 })
+      )
+    ).toStrictEqual({ role: "assistant", content: "Cancelled Reminders: 5" });
   });
 });
 

@@ -103,7 +103,7 @@ Each preset is fixed text in code: a title, a voice, and a one-line sample.
 ### Who writes a style rule
 
 - Only the style writer adds, replaces, or removes a style rule.
-- `update_profile` writes facts only. It refuses each add and each removal of a `style_rule` entry, in every Turn and as an action of a Choice. The reason names `learn_style`. Its input has no source. Each entry that it adds has the source `owner`.
+- `update_profile` writes facts only. `remove` takes one entry (`entryId`), or [several in one call](approvals-and-trust.md#several-records-in-one-call) (`entryIds`). It refuses each add and each removal of a `style_rule` entry, in every Turn and as an action of a Choice. The reason names `learn_style`. Its input has no source. Each entry that it adds has the source `owner`.
 - A change of a style rule is never an action of a Choice ([proposals.md](proposals.md)).
 
 ### The signal tool learn_style

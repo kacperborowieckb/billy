@@ -58,13 +58,13 @@ export const closeLoop = Effect.fnUntraced(function* closeLoop(
   ) {
     return Option.none<MadeChange>();
   }
-  const inverse = reopenInverseOf(
+  const inverse = reopenInverseOf([
     yield* notes.closeOpenLoop({
       noteId: read.noteId,
       eventId: runEventId,
       reason: change.reason,
-    })
-  );
+    }),
+  ]);
   return inverse === undefined
     ? Option.none<MadeChange>()
     : Option.some<MadeChange>({

@@ -48,7 +48,7 @@ The step that [plans the next job](goals.md#the-planning-step) of a goal sees a 
 
 ## In the chat
 
-- **`work_log`** is a tool of the Owner message Turn, in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries.
+- **`work_log`** is a tool of the Owner message Turn, in the tool group "Work Logs". `list` gives the newest entries of all subjects or of one, also of a subject that ended. `correct` changes the text of one entry. `delete` deletes entries. A delete of two or more is one change with one undo, and it waits for a tap with no Owner words ([Several records in one call](approvals-and-trust.md#several-records-in-one-call)). The tool also exists for the tap on that card.
 - **A correction** must be in the words that the Owner typed in this message. The entry then has the trust of the Owner words. Its Finding key and its mark stay.
 - **Undo.** A correction and a deletion are `Undoable`, with a Receipt item and an undo in words ([Receipts and undo](receipts-and-undo.md)).
 

@@ -380,7 +380,11 @@ export const workLogEntriesOf = (database: Database) => {
           return false;
         }
         yield* remove(change.earlier.map(({ entryId }) => entryId));
-        yield* database.insert(workLogEntries).values([...change.earlier]);
+        yield* Effect.forEach(
+          change.earlier,
+          (row) => database.insert(workLogEntries).values(row),
+          { discard: true }
+        );
         return true;
       })
     );

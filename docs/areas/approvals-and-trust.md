@@ -324,10 +324,21 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 
 ### Several records in one call
 
-A tool can say that a call changes several records at once (`changesSeveralRecords`). Today only `billy_pages` does, for a `delete` of two or more [pages](billy-pages.md#change-a-page) ([#1204](https://github.com/kacperborowieckb/billy/issues/1204)).
+A tool can say that a call changes several records at once (`changesSeveralRecords`). The declaration is for two or more different records ([#1204](https://github.com/kacperborowieckb/billy/issues/1204), [#1208](https://github.com/kacperborowieckb/billy/issues/1208)):
+
+| Tool | Set |
+| --- | --- |
+| `billy_pages` with `delete` | [Pages](billy-pages.md#change-a-page) in `pageIds` |
+| `work_log` with `delete` | [Work Log](work-log.md#in-the-chat) entries in `entryIds` |
+| `cancel_schedule` | Reminders and Scheduled Tasks in `scheduleIds` |
+| `close_open_loop` | Notes with an open Open Loop in `noteIds`, all with the same reason |
+| `update_profile` with `remove` | Profile facts in `entryIds` |
+
+A set changes each of its records or none of them: one unknown id refuses the whole call.
 
 - **With Owner words**, the call is one undoable change with one undo, and it counts one time toward the limit. The Owner asked for the set, so "remove all of them" does not stop after three records. This holds also after outside text in the run, as for each other undoable change. The Receipt names the number of records, and one undo in words brings all of them back.
 - **With no Owner words**, the call waits for the tap of the Owner: a card, or a Proposal in a run that can only propose. A run that cannot ask denies it. This holds in a job, a watch, a Scheduled Task, a Proactive Turn, the reply after a tap, and a Burst with a forward. So outside text cannot use a set to change more records than the change limit lets through.
+- `close_open_loop` refuses a set with `onYourOwnInitiative`, because the Owner words of the run do not ask for that close. Billy closes one Open Loop for each call, up to the change limit, or offers the set.
 - The gate reads only the declaration, not a tool name.
 
 ### Runs without Owner words

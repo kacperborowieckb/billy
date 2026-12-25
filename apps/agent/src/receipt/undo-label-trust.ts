@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import { routineIdsOfEntryChanges } from "../routine/entry-state.ts";
+import { openLoopParts } from "./set-inverse.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 import { changedMutesOf } from "./undo-target-label.ts";
@@ -91,7 +92,10 @@ export const isUndoLabelUntrusted = (
       return Effect.succeed(inverse.earlier.trustLevel === "untrusted");
     }
     case "ReopenOpenLoop": {
-      return hasUntrustedNote(services, [inverse.noteId]);
+      return hasUntrustedNote(
+        services,
+        openLoopParts(inverse).map(({ noteId }) => noteId)
+      );
     }
     case "RestoreReplacedNote": {
       return hasUntrustedNote(services, [

@@ -7,12 +7,12 @@ type UndoableChangeKind =
 export const undoableChangeWords = {
   CancelSchedule: "a new Schedule",
   RestoreScheduleEdit: "a changed Schedule",
-  RestoreSchedule: "a cancelled Reminder or Scheduled Task",
+  RestoreSchedule: "cancelled Reminders or Scheduled Tasks",
   RemoveNote: "a new Note",
   RestoreNote: "an edit of a Note",
   RestoreReplacedNote: "a replaced Note",
   RemoveFollowUpHabit: "a Follow-up Habit",
-  ReopenOpenLoop: "a closed Open Loop",
+  ReopenOpenLoop: "closed Open Loops",
   DeleteRoutine: "a new Routine",
   RestoreRoutine: "a changed, paused, held, or resumed Routine",
   RestoreGoalPlan:
@@ -23,7 +23,7 @@ export const undoableChangeWords = {
   RestoreEntries: "a log, correction, delete, or confirm of a Routine entry",
   RestoreWorkLogEntries: "a correction or a delete in a Work Log",
   RestoreCoaching: "a coaching change",
-  RestoreProfileEntry: "a Profile fact",
+  RestoreProfileEntry: "Profile facts",
   RestoreStyleRules: "a change of the Learned Style Rules",
   RestoreTimeZone: "the time zone",
   quiet_hours: "Quiet Hours",
