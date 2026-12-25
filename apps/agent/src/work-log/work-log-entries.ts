@@ -16,6 +16,7 @@ import { backgroundJobs } from "../background-job/background-job-schema.ts";
 import type { JobTrust } from "../background-job/job-trust.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { trustOfOwnerWords, workLogEntryOf } from "./work-log-entry.ts";
+import { handOverRecordIdsOf } from "./work-log-hand-over.ts";
 import type { WorkLogChange } from "./work-log-row-state.ts";
 import { workLogEntries } from "./work-log-schema.ts";
 import { kindOfEnding, maxEntryTextCharacters } from "./work-log-values.ts";
@@ -353,15 +354,19 @@ export const workLogEntriesOf = (database: Database) => {
     return { earlier, correctedAt } satisfies WorkLogChange;
   });
 
-  const remove = Effect.fnUntraced(function* remove(
-    entryIds: readonly string[]
-  ) {
-    const earlier = yield* rowsOf(entryIds);
-    yield* database
-      .delete(workLogEntries)
-      .where(inArray(workLogEntries.entryId, [...entryIds]));
-    return { earlier } satisfies WorkLogChange;
-  });
+  const remove = (entryIds: readonly string[]) =>
+    database.transaction(() =>
+      Effect.gen(function* removeEffect() {
+        const earlier = yield* rowsOf(entryIds);
+        for (const { entryId } of earlier) {
+          yield* handOverRecordIdsOf(database, entryId);
+          yield* database
+            .delete(workLogEntries)
+            .where(eq(workLogEntries.entryId, entryId));
+        }
+        return { earlier } satisfies WorkLogChange;
+      })
+    );
 
   const isUnchangedSince = ({ earlier, correctedAt }: WorkLogChange) =>
     rowsOf(earlier.map(({ entryId }) => entryId)).pipe(
