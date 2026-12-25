@@ -80,6 +80,10 @@ describe(
       await setting(userId, { op: "brief", brief: "off" });
       expect(await waysOf(ownerId)).toEqual(["quiet_look"]);
 
+      await setting(userId, { op: "own_work", ownWork: "paused" });
+      expect(await waysOf(ownerId)).toEqual(["paused"]);
+      await setting(userId, { op: "own_work", ownWork: "on" });
+
       const plan = await planRow(ownerId);
       await setting(userId, {
         op: "mutes",

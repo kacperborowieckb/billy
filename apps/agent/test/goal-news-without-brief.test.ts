@@ -1,9 +1,10 @@
+import { runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { settingsToolName } from "../src/settings/settings-names.ts";
 import { useFakeClock } from "./fake-clock.ts";
 import { fakeTelegram } from "./fakes.ts";
-import { execute, rowsOf } from "./forget-test-agent.ts";
+import { agentOf, execute, rowsOf } from "./forget-test-agent.ts";
 import {
   brings,
   goal,
@@ -16,7 +17,7 @@ import {
   planRow,
   resultsOf,
 } from "./goal-looks.ts";
-import { brief, says, startMorning } from "./nights-and-briefs.ts";
+import { brief, briefEnds, says, startMorning } from "./nights-and-briefs.ts";
 
 const plan = "I made a training plan for the first week.";
 
@@ -111,6 +112,13 @@ describe("goal news while the Brief is off", { timeout: 60_000 }, () => {
       "SELECT shown_at FROM goal_plans"
     );
     expect(row?.shown_at).not.toBeNull();
+
+    await setting(userId, "less of this", { op: "mutes", action: "mute" });
+    const [mutes] = await rowsOf<{ value: string }>(
+      ownerId,
+      "SELECT value FROM owner_preferences WHERE key = 'muted_proactive_messages'"
+    );
+    expect(mutes?.value).toContain(goalPlanId);
   });
 
   it("waits in the Quiet Hours, and comes after them", async () => {
@@ -146,6 +154,25 @@ describe("goal news while the Brief is off", { timeout: 60_000 }, () => {
 
     expect(await toldHelps(ownerId)).toEqual([]);
     expect(await resultsOf(ownerId)).toHaveLength(2);
+  });
+
+  it("sends nothing again after a reset that follows the send, and still records it", async () => {
+    const ownerId = await ownerWithWaitingHelp(123_108);
+    await look(ownerId, "second");
+    const sent = fakeTelegram.sent.length;
+    await execute(ownerId, [
+      "UPDATE inbox_events SET state = 'pending' WHERE event_id = (SELECT message_event_id FROM goal_helps)",
+      "UPDATE goal_helps SET told_at = NULL",
+      "UPDATE schedules SET state = 'active', next_due_at = (SELECT due_at FROM inbox_events WHERE event_id = (SELECT message_event_id FROM goal_helps)) WHERE action = 'quiet_look' AND text = 'second'",
+    ]);
+
+    await runInDurableObject(await agentOf(ownerId), (instance) =>
+      instance.fireDueSchedules()
+    );
+    await briefEnds(ownerId);
+
+    expect(fakeTelegram.sent).toHaveLength(sent);
+    expect(await toldHelps(ownerId)).toEqual([plan]);
   });
 
   it("sends nothing about a muted goal", async () => {

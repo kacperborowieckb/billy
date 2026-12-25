@@ -62,8 +62,9 @@ const isListed =
 
 const wayNow = Effect.gen(function* wayNowEffect() {
   const schedules = yield* Schedules;
-  const { goalPlanIds: muted } = yield* (yield* OwnerPreferences)
-    .proactiveMutes;
+  const preferences = yield* OwnerPreferences;
+  const { goalPlanIds: muted } = yield* preferences.proactiveMutes;
+  const { mode } = yield* preferences.ownWork;
   const hasBrief = Option.isSome(
     yield* activeBriefScheduleId({ schedules, journal: yield* Journal })
   );
@@ -76,6 +77,9 @@ const wayNow = Effect.gen(function* wayNowEffect() {
     }
     if (planState !== "active") {
       return "goal_not_active";
+    }
+    if (mode === "paused") {
+      return "paused";
     }
     if (hasBrief) {
       return "brief";

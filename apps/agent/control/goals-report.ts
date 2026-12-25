@@ -158,6 +158,7 @@ const messageVerdicts: Readonly<Record<MessagesADay["result"], string>> = {
 const wayTexts: Readonly<Record<WayToOwner, string>> = {
   brief: "waits for the next Brief",
   quiet_look: "the Brief is off, so it waits for a Quiet Look that may send",
+  paused: "no way: the Owner paused all own work",
   muted: "no way: the Brief is off and the goal is muted",
   goal_not_active: "no way: the goal is paused or ended",
   dropped: "no way: it waited 7 days, so it was dropped",

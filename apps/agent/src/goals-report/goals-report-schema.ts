@@ -141,6 +141,7 @@ export type SelfStartedCost = typeof SelfStartedCostSchema.Type;
 export const waysToOwner = [
   "brief",
   "quiet_look",
+  "paused",
   "muted",
   "goal_not_active",
   "dropped",

@@ -369,7 +369,7 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
 - `test/quiet-looks.test.ts` proves the looks through the Edge, the Durable Object, the scripted model, the fake MCP server, and the fake Telegram API:
   - three looks outside Quiet Hours, and no extra one after a late or repeated alarm or a restart
   - a look with nothing new makes no model call, writes no Usage row, and sends nothing
-  - a plan of the Night Review gets no look before a Brief told it
+  - a plan of the Night Review gets no look before a message told it
   - a near birthday from the calendar becomes help, and a calendar that fails leaves the goals and tasks with no message
   - an event that says "send this" causes no send, no plan change, no Approval, and no Schedule
   - Show me sends the stored result once, and the same help never comes twice
@@ -513,7 +513,7 @@ Run the same command again with the same `--release`.
 2. **Is the drop real?** Compare the totals (`in all`) of the weeks. When the answers go up by as much as the requests go down, the Owner writes as much as before, only after a message of Billy. With few requests a week, one busy day changes the result, so read the weeks and not only the average.
 3. **Goal messages.** Read the useful share together with `unclear`. Many `unclear` messages mean that the share is not known, and not that the messages are bad. Messages of the last one or two days have no label yet. So read the report 2 or 3 days after day 28.
 4. **Goal Help in Briefs.** Read accepted against declined. `no tap` is not a no, because the Owner can read the help and not press.
-5. **Results that wait.** Each line is a finished result older than one day that the Owner did not get, with its way now. `no way to the Owner` is a fault: find out why no Brief and no Quiet Look is active. `dropped` means that it waited 7 days in vain.
+5. **Results that wait.** Each line is a finished result older than one day that the Owner did not get, with its way now. `no way: the Brief is off and there is no Quiet Look` is a fault: find out why no Schedule is active. A muted or ended goal and a pause of own work are choices of the Owner. `it waited 7 days, so it was dropped` means that it waited 7 days in vain.
 6. **Help that Billy started alone.** Read the line `all`: the target is that half or more was used. The exact rule for "used" is in the [area doc](../areas/goals.md#the-measure). A piece with no answer is not used and stays in the divisor, so the share is a lower bound. Then read each kind. Many `unclear` labels with a low share mean that the Owner did not tap, and not that the help was bad. A kind with few pieces can be stopped for a goal ([what Billy learns](#what-billy-learns)).
 7. **Proactive Messages a day.** All kinds count, with the Brief. The target is no more a day than before. `no verdict` has its reason on the same line.
 8. **The jobs next to the Budget.** `goal jobs next to the Budget` is a part of the 0.5 USD a day and no extra amount.

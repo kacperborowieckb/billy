@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
 import {
@@ -154,13 +154,17 @@ export const mutesSetting = (
       if (yield* isBriefMessage({ journal }, messageEventId)) {
         return [];
       }
+      const newPlans = yield* goalPlans.newPlansOfBrief(messageEventId);
+      const question = yield* goalPlans.questions.ofBrief(messageEventId);
       const helps = yield* goalHelps.ofMessage(messageEventId);
       return [
-        ...new Set(
-          helps.flatMap(({ kind, goalPlanId }) =>
+        ...new Set([
+          ...newPlans.map(({ goalPlanId }) => goalPlanId),
+          ...Option.toArray(question).map(({ plan }) => plan.goalPlanId),
+          ...helps.flatMap(({ kind, goalPlanId }) =>
             kind === "plan_paused" ? [] : [goalPlanId]
-          )
-        ),
+          ),
+        ]),
       ];
     }
   );

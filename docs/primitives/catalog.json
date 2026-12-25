@@ -306,7 +306,7 @@
       "purpose": [
         "The append-only Journal in the Personal Agent SQLite.",
         "The interface has append, read, and read for one Event, with no update or delete, and storage triggers refuse updates and deletes.",
-        "BriefCreated records the creation of the Brief.",
+        "BriefCreated records the creation of the Brief, and ExtraBriefSet records an extra Brief.",
         "ProactiveMessageHeld records a hold of a Proactive Message in Quiet Hours.",
         "ProactiveMuteChanged records a mute or an undo, ProactiveMessageFolded records a folded follow-up, and ProactiveMessagePlanned orders the Open Loops that a Proactive Message lists against the folds.",
         "ApprovalAnswered records the Owner's answer to a Pending Approval, and ApprovalRun records the result of an approved call (executed or failed with its reason), ApprovalExpired records that a Pending Approval expired, and ApprovalWithdrawn records that Billy withdrew a Proposal (decision 0063).",
@@ -537,7 +537,10 @@
         "Each change appends a ScheduleChanged Journal Entry and each cancel a ScheduleCancelled entry, with the Schedule id, in the same transaction as the write, and the store arms the alarm again after each.",
         "set_schedule refuses a new RunPrompt Schedule, and change_schedule refuses a change of a SendText Schedule into one, when the Owner has maxActiveScheduledTasks active Scheduled Tasks (an Owner request counts against maxActiveScheduledTasks; an agent follow-up, a RunPrompt Schedule with set by agent, counts against maxActiveAgentSchedules instead).",
         "A SendText Schedule is not limited.",
-        "The Brief (schedule/brief.ts): the first settings call with op time_zone creates one Daily RunPrompt Schedule with setBy agent at the end of the default Quiet Hours and a BriefCreated Journal Entry; later changes create no second one. The daily Brief always repeats, and the Schedule tools refuse to change or cancel it: settings with op brief (settings/brief-setting.ts) turns it off and on, moves it, sets its content in the words of the Owner, and sets one extra Brief (setExtraBrief, an ExtraBriefSet Journal Entry), decision 0152. isBriefMessage and everyBriefScheduleIdOf cover the daily and each extra Brief.",
+        "The Brief (schedule/brief.ts): the first settings call with op time_zone creates one Daily RunPrompt Schedule with setBy agent at the end of the default Quiet Hours and a BriefCreated Journal Entry; later changes create no second one.",
+        "The daily Brief always repeats, and the Schedule tools refuse to change or cancel it (decision 0152).",
+        "settings with op brief (settings/brief-setting.ts, settings/brief-changes.ts) turns the Brief off and on, moves it, sets its content in the words of the Owner, and sets one extra Brief (setExtraBrief, an ExtraBriefSet Journal Entry).",
+        "isBriefMessage and everyBriefScheduleIdOf cover the daily and each extra Brief.",
         "The active limit counts only Schedules that the Owner set.",
         "maxActiveAgentSchedules (20) limits active Schedules with set by agent, the Brief included, and is checked after the exactly-once lookup.",
         "set_schedule refuses a Note id in openLoopIds that has no open Open Loop; the standalone noteId may still name any owned Note.",
@@ -554,6 +557,7 @@
       ],
       "roots": ["apps/agent/src/schedule"],
       "docs": [
+        "docs/decisions/0152-the-brief-is-permanent.md",
         "docs/decisions/0003-runtime-and-model-stack.md",
         "docs/decisions/0007-typed-queries-and-migrations.md",
         "docs/areas/schedules-and-proactivity.md",
@@ -1764,7 +1768,7 @@
         "GoalPlans is the store: list, byId, start (no second plan for the same goal), edit, end, the undo with a version check, the links to Profile facts, the lines of the Brief, and the questions about a reached goal.",
         "goalReview is the goals step of the Night Review: it plans the goals in Profile facts and new Owner messages that have no plan, and opens a question when the evidence shows that a goal is reached.",
         "goal_plan is the Deferred tool of the main Conversation; a start or a change needs a message that the Owner wrote or a tap of the Owner, and after outside text a change needs the goal in that message, except a change that only stops or starts a kind of help (decision 0123).",
-        "brief-goals.ts gives the Brief its code lines and buttons: a sentence for each new plan of the night, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
+        "brief-goals.ts gives the Brief, and with no active Brief the message of a Quiet Look, its code lines and buttons: a sentence for each new plan of the night, Done and Keep going for one question, and the Goal Help that waits; goal-press.ts handles the taps.",
         "A plan is data: never a Standing Instruction. An active one permits a Planned Job (decision 0137), and no change in a service.",
         "goal-plan-notes-trust.ts applies trustLevelOfSavedValues to the goal and the notes that a start or a change of a Goal Plan writes.",
         "An untrusted plan becomes owner only by a change of all four notes.",
@@ -1780,6 +1784,7 @@
         "apps/agent/control/fake-goal-review.ts"
       ],
       "docs": [
+        "docs/decisions/0152-the-brief-is-permanent.md",
         "docs/decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
@@ -1830,6 +1835,7 @@
         "apps/agent/control/goals-report-seed.ts"
       ],
       "docs": [
+        "docs/decisions/0152-the-brief-is-permanent.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
         "docs/areas/goals.md",
         "docs/decisions/0118-goal-plans-and-one-self-started-budget.md",
@@ -1842,7 +1848,9 @@
         "Quiet Looks (decision 0119): three silent runs a day that bring finished help for an active Goal Plan.",
         "runQuietLook handles the fired Schedule: at most three looks in a local day, none in Quiet Hours, and no second model call after a restart.",
         "look-news compares the plans, the Google Calendar events, and the Open Loops with what an earlier look saw, so a look with nothing new makes no model call.",
-        "A look does not use a plan of the Night Review before a Brief told it (decision 0146).",
+        "A look does not use a plan of the Night Review before a Brief, or the message that takes its place, told it (decisions 0146 and 0152).",
+        "With no active daily Brief, tellGoalNewsWithoutBrief sends the waiting new plan lines, one question, and the Goal Help in one message, before the look starts (decision 0152).",
+        "goal-message.ts checks the gate, sends, and remembers each message about a goal.",
         "look-tools gives the work call the tools that the facts of a Quiet Look permit, and code refuses each call that does not read.",
         "GoalHelps is the store of Goal Help: it plans help into its message, marks it as told once, records the answer, and settles the Outcome.",
         "goal-back-off.ts is the one Outcome stop rule: two ignored messages, a quiet week, a smaller try, then a paused plan.",
@@ -1854,6 +1862,8 @@
         "apps/agent/src/quiet-look",
         "apps/agent/src/goal-plan/goal-web-search.ts",
         "apps/agent/src/personal-agent/fired-quiet-look.ts",
+        "apps/agent/src/personal-agent/goal-news-without-brief.ts",
+        "apps/agent/src/personal-agent/goal-message.ts",
         "apps/agent/src/personal-agent/goal-help-press.ts",
         "apps/agent/src/personal-agent/self-started-call.ts",
         "apps/agent/look-steps",
@@ -1861,6 +1871,7 @@
         "apps/agent/control/look-step.ts"
       ],
       "docs": [
+        "docs/decisions/0152-the-brief-is-permanent.md",
         "docs/decisions/0146-messages-show-no-receipt-lines-and-no-control-buttons.md",
         "docs/decisions/0137-planned-jobs.md",
         "docs/decisions/0123-lessons-from-self-started-help.md",
