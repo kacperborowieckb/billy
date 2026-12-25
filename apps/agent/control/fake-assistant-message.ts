@@ -302,7 +302,7 @@ const fakeRoutineRecallOrForgetMessage = (
     return fakeWatchMessage(request, toolResult, systemText);
   }
   if (isFakeWorkLogMessage(request)) {
-    return fakeWorkLogMessage(toolResult);
+    return fakeWorkLogMessage(request, toolResult);
   }
   if (isFakeGoalMessage(request)) {
     return fakeGoalMessage(request, toolResult);

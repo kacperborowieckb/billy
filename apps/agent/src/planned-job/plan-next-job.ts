@@ -38,6 +38,7 @@ import {
 import type { PlanningFacts } from "./planning-request.ts";
 import { goalToPlanOf } from "./planning-sources.ts";
 import type { GoalToPlan } from "./planning-sources.ts";
+import { shownRecordsAreStored } from "./shown-records.ts";
 
 type PlanningRun = QuietLookRun;
 
@@ -134,9 +135,8 @@ const factsOf = Effect.fnUntraced(function* factsOf(
 const askForJob = Effect.fnUntraced(function* askForJob(
   run: PlanningRun,
   services: OwnerMessageToolServices,
-  goal: GoalToPlan
+  facts: PlanningFacts
 ) {
-  const facts = yield* factsOf(run, services, goal);
   const answer = yield* askWithoutTools(
     run,
     planningInstructions,
@@ -158,10 +158,15 @@ const askForJob = Effect.fnUntraced(function* askForJob(
     : Option.none<PlannedWork>();
 });
 
+interface PlanningResult {
+  readonly facts: PlanningFacts;
+  readonly work: Option.Option<PlannedWork>;
+}
+
 const keepPlannedJob = Effect.fnUntraced(function* keepPlannedJob(
   { event: { eventId } }: PlanningRun,
   { plan, subject }: GoalToPlan,
-  work: Option.Option<PlannedWork>
+  { facts, work }: PlanningResult
 ) {
   const { database } = yield* AgentStorage;
   const goalPlans = yield* GoalPlans;
@@ -173,6 +178,7 @@ const keepPlannedJob = Effect.fnUntraced(function* keepPlannedJob(
     Effect.gen(function* keepPlannedJobEffect() {
       if (
         !(yield* goalPlans.isUnchangedSince({ goalPlanId, version })) ||
+        !(yield* shownRecordsAreStored(facts)) ||
         Option.isSome(yield* plannedJobs.openOf(goalPlanId))
       ) {
         return;
@@ -215,8 +221,9 @@ const planFor = Effect.fnUntraced(function* planFor(
       reason
     );
   });
-  yield* askForJob(run, services, goal).pipe(
-    Effect.flatMap((work) => keepPlannedJob(run, goal, work)),
+  const facts = yield* factsOf(run, services, goal);
+  yield* askForJob(run, services, facts).pipe(
+    Effect.flatMap((work) => keepPlannedJob(run, goal, { facts, work })),
     Effect.catchTag("SelfStartedCallEnded", (ended) =>
       wakeReasonOfEarlyEnd(ended).pipe(Effect.flatMap(endWith))
     )
