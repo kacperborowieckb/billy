@@ -147,6 +147,7 @@ A change makes the next version, and its undo brings the version before it back 
 ## The card
 
 - `sendPageCards` sends the Page cards after the reply of the Turn is confirmed. `card_event_id` of a page names the Event whose reply it follows. When the reply does not arrive, there is no card.
+- **A waiting card needs a text** ([#1181](https://github.com/kacperborowieckb/billy/issues/1181), `page-message-waits.ts`). A Turn with a card or a [copy](#copies) to send cannot end with silence, with a reaction only, or with a hand-over to a Background Job. Billy gets a refusal and writes one sentence ([Refusals](conversation-and-turns.md#refusals)).
 - Telegram shows the picture, the name, and the button "Open" (`web_app`). When the picture of the card is not kept, the card is a text message with the button.
 - The app shows the picture, the name, and the button "Open". The item of the card in the Display transcript has the `pageId`, also for a card in Telegram. An app from before the page screen ignores it and shows the picture as a file.
 - A job sends the card as the last item of its result message (`pageItemsOf`). When the job fails after it made a page, the card follows the failure message.

@@ -14,6 +14,7 @@ import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { say } from "./mcp-approval-flow.ts";
 import { lastToolResult, sqlIn } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
+import { sentTexts } from "./trigger-flow.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
 
@@ -265,10 +266,10 @@ describe("the cards of one reply", multiTurnTimeout, () => {
 });
 
 describe(
-  "a page that Billy sends with only a reaction",
+  "a page that Billy wants to send with only a reaction",
   multiTurnTimeout,
   () => {
-    it("still comes as a card", async () => {
+    it("comes as a card after a sentence", async () => {
       const { userId, heartId } = await ownerWithPages(1_205_005, []);
       scriptModel([
         {
@@ -276,6 +277,7 @@ describe(
           input: { op: "send", pageId: heartId },
         },
         { callTool: reactToolName, input: { emoji: "👍" } },
+        { say: "This page shows your heart rate." },
       ]);
 
       await telegramWebhook(
@@ -284,7 +286,8 @@ describe(
 
       const cards = await cardsShown(2);
       expect(cards.at(-1)?.buttons?.[0]?.web_app?.url).toContain(heartId);
-      expect(fakeTelegram.reactions).toHaveLength(1);
+      expect(sentTexts().at(-1)).toBe("This page shows your heart rate.");
+      expect(fakeTelegram.reactions).toEqual([]);
     });
   }
 );

@@ -1,6 +1,7 @@
 import { hostilePageOnItsRoute } from "@repo/billy-page/bench/hostile-page";
 
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
+import { pageMessageNeedsTextMessage } from "../src/billy-page/billy-pages-messages.ts";
 import { requestSeenAsBroken } from "./fake-page-look.ts";
 import { routineIdOf, toolCall } from "./fake-routine.ts";
 
@@ -10,10 +11,13 @@ const fakeBrokenPagePrefix = "broken page: ";
 
 const fakeHopelessPagePrefix = "hopeless page: ";
 
+const fakeSilentPagePrefix = "silent page: ";
+
 const recordPagePrefixes = [
   fakePagePrefix,
   fakeBrokenPagePrefix,
   fakeHopelessPagePrefix,
+  fakeSilentPagePrefix,
 ];
 
 const fakePageCallPrefix = "page call: ";
@@ -175,8 +179,12 @@ export const fakeBillyPageMessage = (
   if (toolResult === undefined || isRepair) {
     return callWithPrefix(request, systemText, isRepair);
   }
+  const isStored = toolResult.includes('"stored"');
+  if (isStored && request.startsWith(fakeSilentPagePrefix)) {
+    return toolCall("stay_silent", {}, "call-page-silent");
+  }
   return say(
-    toolResult.includes('"stored"')
+    isStored || toolResult.includes(pageMessageNeedsTextMessage)
       ? "The page shows your records."
       : `Sorry, no page: ${toolResult}`
   );
