@@ -3198,7 +3198,8 @@ These commands prove an extra Brief, the Brief off and on, and the goal news wit
 ```sh
 pnpm control request --message "zone: Europe/Warsaw" --message "brief now" --contains "Brief: 0 open Open Loops" --wait-for-later-message
 pnpm control request --message "zone: Europe/Warsaw" --message "brief off" --message "brief on" --contains "Brief moved to"
-pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "onboarding skip: goals_habits" --message "onboarding skip: services" --message "brief off" --message "fact: I want to run a marathon" --after-press night --after-press look --after-press "wait-message: I made a plan for your goal"
+pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "onboarding skip: goals_habits" --message "onboarding skip: services" --message "brief off" --message "fact: I want to run a marathon" --after-press "night after days: 1" --after-press look --after-press "wait-message: I made a plan for your goal"
+pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "onboarding skip: goals_habits" --message "onboarding skip: services" --message "goal: find a swim club" --message "brief off" --after-press look --after-press look --after-press "wait-message: i found one"
 ```
 
 This command proves that the Brief names an expired Approval on the real Worker (decision [0074](../decisions/archive/0074-brief-names-expired-approvals.md)): the destructive call waits for Approval, expires before the next message, and the fake Telegram records the "Expired" edit before the Brief.
