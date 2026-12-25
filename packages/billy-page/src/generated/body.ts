@@ -1158,6 +1158,7 @@ export const bodyStyle = [
   "  --color-paper: #ffffff;",
   "  --color-paper-fill: #f3f3f4;",
   "  --color-paper-picked: #f0f1f8;",
+  "  --color-paper-bar: #8e8e95;",
   "  --color-paper-ink: #131316;",
   "  --color-paper-ink-muted: #6b6b71;",
   "  --color-paper-line: #e7e7e9;",

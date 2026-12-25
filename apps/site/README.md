@@ -36,9 +36,9 @@ One headline, a short list of things that Billy does, and one chat window. A cli
 
 ## Motion
 
-- What enters or leaves uses `easing-standard`. What moves between two places uses `easing-move`. The rows of the chat, a message in flight, and a reply that grows share one time and `easing-drawer`, so that they move as one piece.
+- What enters or leaves uses `easing-standard`. What moves between two places uses `easing-move`. The rows of the chat, a message in flight, and a reply that grows share one time and `easing-drawer`, so that they move as one piece. The names that make room for a note use `easing-drawer` too, and a chat that slides back after a swipe uses `easing-standard`.
 - A change of content goes through a short blur, so that two states never show one on top of the other. Leaving is faster than entering.
-- Animate `transform`, `translate`, `scale`, `opacity`, `filter`, and `clip-path`, and never a size, so that no frame waits for a new layout. The names below the chosen one make room for its note with a `transform`.
+- For movement, animate `transform`, `translate`, `scale`, `opacity`, `filter`, and `clip-path`, and never a size, so that no frame waits for a new layout. A change of state can also change a color or a corner. The names below the chosen one make room for its note with a `transform`.
 - One entrance for each container: a card grows and its content comes with it. Never add a second entrance for its parts.
 - Each movement starts from the place where the thing is now, so that a person can interrupt it. A swipe follows the finger one to one.
 - Hover changes are only for a mouse. Each control that a person can press gets a little smaller under the press.

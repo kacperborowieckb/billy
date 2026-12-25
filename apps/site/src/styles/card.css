@@ -71,9 +71,9 @@
   position: absolute;
   inset: 0 0 auto;
   block-size: var(--row);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--color-paper-picked);
-  transition: transform var(--duration-standard) var(--easing-standard);
+  transition: transform var(--duration-standard) var(--easing-move);
 }
 
 .choice button {
@@ -84,7 +84,7 @@
   inline-size: 100%;
   block-size: var(--row);
   padding-inline: var(--space-2);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-variant-numeric: tabular-nums;
   transition: scale var(--duration-quick) var(--easing-standard);
 }
@@ -180,8 +180,8 @@
 }
 
 .room i {
-  border-radius: 5px;
-  background: var(--color-paper-mark);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-bar);
   transform-origin: 50% 100%;
   transition:
     transform var(--duration-unfold) var(--easing-standard),
@@ -276,14 +276,14 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 11;
-  transition: stroke-dashoffset var(--duration-standard) var(--easing-standard)
+  clip-path: inset(0);
+  transition: clip-path var(--duration-standard) var(--easing-standard)
     var(--duration-quick);
 }
 
 @starting-style {
   .tick {
-    stroke-dashoffset: 11;
+    clip-path: inset(0 100% 0 0);
   }
 }
 

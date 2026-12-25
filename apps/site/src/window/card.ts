@@ -40,6 +40,9 @@ export class Card {
     this.body.addEventListener("click", ({ isTrusted }) => {
       this.isLedByVisitor ||= isTrusted;
     });
+    this.body.addEventListener("focusin", ({ target }) => {
+      this.isLedByVisitor ||= (target as Element).matches(":focus-visible");
+    });
     const { promise, resolve } = Promise.withResolvers<boolean>();
     this.answer = promise;
     if (ask) {
@@ -57,7 +60,7 @@ export class Card {
   }
 
   get isAimedAt() {
-    return this.body.querySelector("button:hover, :focus-visible") !== null;
+    return this.body.querySelector("button:hover") !== null;
   }
 
   explore() {
