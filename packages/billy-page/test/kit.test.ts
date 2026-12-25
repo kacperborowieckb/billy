@@ -107,6 +107,8 @@ describe("the page with each kit part", () => {
   }
 });
 
+const fontAsWideAsOnPhones = '"Liberation Sans"';
+
 it("fits a table of four short columns on a phone, with headers that wrap", async () => {
   const lift = { exercise: "Wyciskanie na ławce", weight: 82.5, reps: 8 };
   const { body, close } = await bench.draw(
@@ -120,6 +122,9 @@ it("fits a table of four short columns on a phone, with headers that wrap", asyn
       { lifts: [{ ...lift, workouts: 12 }] }
     )
   );
+  await body.evaluate((font) => {
+    document.documentElement.style.setProperty("--font-sans", font);
+  }, fontAsWideAsOnPhones);
   const widths = await body.locator("billy-table .scroll").evaluate((area) => ({
     needed: area.scrollWidth,
     given: area.clientWidth,
