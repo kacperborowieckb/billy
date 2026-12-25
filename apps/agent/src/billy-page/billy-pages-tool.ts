@@ -197,9 +197,10 @@ const runCall = (
   });
 
   const deleteStored = Effect.fnUntraced(function* deleteStored(
-    [first, ...more]: Extract<PagesTarget, { op: "delete" }>["pages"],
+    pages: Extract<PagesTarget, { op: "delete" }>["pages"],
     workCall: WorkCall
   ) {
+    const [first, ...more] = pages;
     const isDeleted = yield* services.pages.deletePages(
       [first.pageId, ...more.map(({ pageId }) => pageId)],
       (inverse) => recordUndo(workCall)({ _tag: "RestorePage", ...inverse })
@@ -210,7 +211,7 @@ const runCall = (
     const left = yield* services.pages.list;
     return {
       status: "deleted",
-      pagesDeleted: more.length + 1,
+      pagesDeleted: pages.length,
       pagesLeft: left.length,
       next: more.length === 0 ? deletedNext : setDeletedNext,
     };

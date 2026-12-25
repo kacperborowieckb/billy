@@ -13,3 +13,7 @@ export const pageIdsOfDelete = ({
   pageId,
   ...morePageIds,
 ];
+
+export const deletedSeveralPages = (
+  deleted: Pick<PageDelete, "pageId" | "morePageIds">
+) => pageIdsOfDelete(deleted).length > 1;

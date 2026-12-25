@@ -1,7 +1,10 @@
 import { Option, Schema } from "effect";
 
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
-import { pageIdsOfDelete } from "../billy-page/page-delete.ts";
+import {
+  deletedSeveralPages,
+  pageIdsOfDelete,
+} from "../billy-page/page-delete.ts";
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
@@ -263,16 +266,16 @@ const pageDeleteWordsOf = (
   inverse: Extract<UndoInverse, { readonly _tag: "RestorePage" }>
 ): ReversedChangeWords => {
   const { length } = pageIdsOfDelete(inverse);
-  return length === 1
+  return deletedSeveralPages(inverse)
     ? {
-        tool: billyPagesToolName,
-        change: "A page was deleted",
-        undo: "put the deleted page back",
-      }
-    : {
         tool: billyPagesToolName,
         change: `${length} pages were deleted`,
         undo: `put the ${length} deleted pages back`,
+      }
+    : {
+        tool: billyPagesToolName,
+        change: "A page was deleted",
+        undo: "put the deleted page back",
       };
 };
 

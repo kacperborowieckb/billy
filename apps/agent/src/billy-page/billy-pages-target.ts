@@ -193,13 +193,13 @@ const labelOfPage = (op: ChangeOp, { name }: StoredPage) =>
     spokenChange(op, `the page ${targetTitle(name)}`, [spokenNameOf(name)])
   );
 
-const labelOfDelete = ([first, ...more]: DeletedPages) => {
-  if (more.length === 0) {
-    return labelOfPage("delete", first);
+const labelOfDelete = (pages: DeletedPages) => {
+  const { length } = pages;
+  if (length === 1) {
+    return labelOfPage("delete", pages[0]);
   }
-  const count = more.length + 1;
-  const pages = `${count} pages`;
-  return sameTarget(pages, spokenChange("delete", pages, [String(count)]));
+  const label = `${length} pages`;
+  return sameTarget(label, spokenChange("delete", label, [String(length)]));
 };
 
 export const targetLabelOf = (target: PagesTarget): TargetLabel => {
