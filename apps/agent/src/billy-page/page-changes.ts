@@ -8,6 +8,8 @@ import type {
   ReadPageVersion,
   StoredPage,
 } from "./billy-pages.ts";
+import { pageIdsOfDelete } from "./page-delete.ts";
+import type { PageDelete, PageIdsToDelete } from "./page-delete.ts";
 import type { PageVersion } from "./page-update.ts";
 import type { PageValue } from "./page-value.ts";
 import { writePageVersion } from "./page-version-rows.ts";
@@ -16,11 +18,6 @@ type Database = AgentStorage["Service"]["database"];
 
 export interface PageChange extends PageVersion {
   readonly earlierVersion: number;
-}
-
-export interface PageDelete {
-  readonly pageId: string;
-  readonly deletedAt: string;
 }
 
 export interface PageBeforeChange extends ReadPageVersion {
@@ -146,37 +143,57 @@ export const pageChangesOf = <Failure>(
       })
     );
 
-  const deletePage = (pageId: string, recordUndo: RecordUndo<PageDelete>) =>
+  const deletePages = (
+    pageIds: PageIdsToDelete,
+    recordUndo: RecordUndo<PageDelete>
+  ) =>
     database.transaction(() =>
-      Effect.gen(function* deletePageEffect() {
-        const deletedAt = yield* now;
-        const deleted = yield* database
-          .update(billyPages)
-          .set({ deletedAt })
-          .where(
-            and(eq(billyPages.pageId, pageId), isNull(billyPages.deletedAt))
-          )
-          .returning({ pageId: billyPages.pageId });
-        if (deleted.length === 0) {
+      Effect.gen(function* deletePagesEffect() {
+        const rows = yield* Effect.forEach(pageIds, pageRowOf);
+        if (!rows.every((row) => row?.deletedAt === null)) {
           return false;
         }
-        yield* recordUndo({ pageId, deletedAt });
+        const deletedAt = yield* now;
+        yield* Effect.forEach(pageIds, (deletedId) =>
+          database
+            .update(billyPages)
+            .set({ deletedAt })
+            .where(eq(billyPages.pageId, deletedId))
+        );
+        const [pageId, ...morePageIds] = pageIds;
+        yield* recordUndo({
+          pageId,
+          deletedAt,
+          ...(morePageIds.length === 0 ? {} : { morePageIds }),
+        });
         return true;
       })
     );
 
-  const isUnchangedSinceDelete = ({ pageId, deletedAt }: PageDelete) =>
-    Effect.map(pageRowOf(pageId), (row) => row?.deletedAt === deletedAt);
-
-  const putBackIfDeleted = ({ pageId, deletedAt }: PageDelete) =>
-    database
-      .update(billyPages)
-      .set({ deletedAt: null })
-      .where(
-        and(eq(billyPages.pageId, pageId), eq(billyPages.deletedAt, deletedAt))
+  const pagesStillDeletedBy = (deleted: PageDelete) =>
+    Effect.filter(pageIdsOfDelete(deleted), (pageId) =>
+      Effect.map(
+        pageRowOf(pageId),
+        (row) => row?.deletedAt === deleted.deletedAt
       )
-      .returning({ pageId: billyPages.pageId })
-      .pipe(Effect.map((restored) => restored.length > 0));
+    );
+
+  const isUnchangedSinceDelete = (deleted: PageDelete) =>
+    Effect.map(pagesStillDeletedBy(deleted), (pageIds) => pageIds.length > 0);
+
+  const putBackIfDeleted = (deleted: PageDelete) =>
+    database.transaction(() =>
+      Effect.gen(function* putBackEffect() {
+        const pageIds = yield* pagesStillDeletedBy(deleted);
+        yield* Effect.forEach(pageIds, (pageId) =>
+          database
+            .update(billyPages)
+            .set({ deletedAt: null })
+            .where(eq(billyPages.pageId, pageId))
+        );
+        return pageIds.length > 0;
+      })
+    );
 
   const currentNameOf = (pageId: string) =>
     database
@@ -199,7 +216,7 @@ export const pageChangesOf = <Failure>(
     change,
     isUnchangedSinceChange,
     undoChangeIfUnchanged,
-    deletePage,
+    deletePages,
     isUnchangedSinceDelete,
     putBackIfDeleted,
     currentNameOf,

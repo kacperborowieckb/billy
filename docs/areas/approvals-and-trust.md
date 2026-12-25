@@ -140,7 +140,7 @@ The gate is one function of code. It decides each call from the call class of th
    1. A follow-up has its own path, in every approval mode. A Focus that the Owner words hold is stored. Code drops each other Focus ([schedules-and-proactivity.md](schedules-and-proactivity.md)).
    2. A call that needs the Owner words follows "Changes that need the Owner words".
    3. A call that stores a Standing Instruction whose text the Owner words do not hold is denied (see "Standing Instructions").
-   4. Each other `Undoable` call runs, also one that writes to a service (see "Undoable changes"). It gets no review.
+   4. Each other `Undoable` call runs, also one that writes to a service (see "Undoable changes"). It gets no review. The exception is a change of [several records in one call](#several-records-in-one-call) with no Owner words.
    5. A [private addition](#private-additions) in `AskOwner` mode with Owner words runs, or goes to its Auto-review job first when the run read outside text.
    6. Each other call is `Lasting`. In `AskOwner` mode it goes to the Lasting card job of Auto-review, and then it waits for the Owner or is refused. In `Propose` mode it becomes a Proposal. In `Unavailable` mode it is denied.
 
@@ -312,7 +312,7 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 
 ## Undoable changes
 
-- An undoable change of rule 6.4 runs. It never becomes a Pending Approval and gets no review. The source rule of an outside destination still comes first.
+- An undoable change of rule 6.4 runs and gets no review. It becomes no Pending Approval, except a change of [several records in one call](#several-records-in-one-call) with no Owner words. The source rule of an outside destination still comes first.
 - A call that is `OwnerWords` gives no Receipt item and does not count.
 - A call that is `Outside` gives a `done` Receipt item that names its target, with an undo ([receipts-and-undo.md](receipts-and-undo.md)). It counts toward the limit of the run.
 - The Note writers take the Trust Level of saved text from its value source, with the shared rule `trustLevelOfSavedValues` (`approval/saved-value-trust.ts`, [#1033](https://github.com/kacperborowieckb/billy/issues/1033)). In a run marked `untrusted`, text in the Owner words is `owner`, and other text is `untrusted`. A direct call reads the Owner words of its own Turn; the reply after a tap has none. A tapped call reads the Owner words of the question Turn. In a run that is not marked, text is `owner`.
@@ -322,12 +322,20 @@ Accepted in [decision 0113](../decisions/0113-standing-permission-over-typed-eff
 - A call whose input holds an Operator secret does not run and makes no Pending Approval.
 - A cancel of an active Schedule runs with no tap. Its Receipt line is in [receipts-and-undo.md](receipts-and-undo.md).
 
+### Several records in one call
+
+A tool can say that a call changes several records at once (`changesSeveralRecords`). Today only `billy_pages` does, for a `delete` of two or more [pages](billy-pages.md#change-a-page) ([#1204](https://github.com/kacperborowieckb/billy/issues/1204)).
+
+- **With Owner words**, the call is one undoable change with one undo, and it counts one time toward the limit. The Owner asked for the set, so "remove all of them" does not stop after three records. This holds also after outside text in the run, as for each other undoable change. The Receipt names the number of records, and one undo in words brings all of them back.
+- **With no Owner words**, the call waits for the tap of the Owner: a card, or a Proposal in a run that can only propose. A run that cannot ask denies it. This holds in a job, a watch, a Scheduled Task, a Proactive Turn, the reply after a tap, and a Burst with a forward. So outside text cannot use a set to change more records than the change limit lets through.
+- The gate reads only the declaration, not a tool name.
+
 ### Runs without Owner words
 
 A Job Turn, a Trigger Turn, and a Scheduled Task Turn have no Owner words ([0113](../decisions/0113-standing-permission-over-typed-effects.md) section 8, [#911](https://github.com/kacperborowieckb/billy/issues/911)). The run sets one fact of its Turn gate, `runWithoutOwnerWords`, and the gate reads only that fact, not a tool name. A Proactive Turn is a Side Session too, but it is not a run without Owner words in [0113](../decisions/0113-standing-permission-over-typed-effects.md): it does not set the fact, so its writes to a service stay Proposals.
 
 - **Each change is `Outside`**, also a call with no deciding values, because no value of the run can come from the Owner. So each `Undoable` change counts toward the change limit and gets its `done` Receipt item.
-- **An `Undoable` change runs with no tap** up to the change limit, as in a message run of the Owner. The refusals of the gate and the source rule come first. A call that stores a Standing Instruction stays refused.
+- **An `Undoable` change of one record runs with no tap** up to the change limit, as in a message run of the Owner. A change of [several records in one call](#several-records-in-one-call) waits for the tap. The refusals of the gate and the source rule come first. A call that stores a Standing Instruction stays refused.
 - **In a Trigger Turn or a Scheduled Task Turn**, an `Undoable` call to an outside destination (an MCP write with a reviewed inverse) runs in place of a Proposal when the source rule lets it. A `Lasting` call and a call that the source rule stops stay Proposals.
 - **In a Job Turn**, `call_mcp_tool` keeps the call class of each call. A call that is not `Undoable` waits for a tap as before.
 - **A Grant covers a call** under the rule of a run without Owner words ([Grants](#grants)): only values that code checks count. The covered call waits in the [Outbox](#outbox), its item is in the Receipt of the run. A send that nobody can take back shows its `Sends in 20 s` line with an Undo button under the message of a Side Session, or in a job message of its own after a Job Turn ([Background Jobs](background-jobs.md#calls-that-wait-for-the-owner)). The call does not count toward the change limit.

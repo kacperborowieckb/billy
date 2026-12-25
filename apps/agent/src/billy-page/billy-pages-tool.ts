@@ -30,12 +30,14 @@ import {
   pageNotReadyMessage,
   prepareNeedsRequestMessage,
   prepareNext,
+  setDeletedNext,
   updateComesNext,
 } from "./billy-pages-messages.ts";
 import { ownAccountsOutputOf } from "./billy-pages-result-sources.ts";
 import {
   changeWordsOf,
   decidingValuesOf,
+  deletesSeveralPages,
   isChangeOfPage,
   pageNamed,
   summaryOf,
@@ -195,15 +197,24 @@ const runCall = (
   });
 
   const deleteStored = Effect.fnUntraced(function* deleteStored(
-    { pageId }: StoredPage,
+    pages: Extract<PagesTarget, { op: "delete" }>["pages"],
     workCall: WorkCall
   ) {
-    const isDeleted = yield* services.pages.deletePage(pageId, (inverse) =>
-      recordUndo(workCall)({ _tag: "RestorePage", ...inverse })
+    const [first, ...more] = pages;
+    const isDeleted = yield* services.pages.deletePages(
+      [first.pageId, ...more.map(({ pageId }) => pageId)],
+      (inverse) => recordUndo(workCall)({ _tag: "RestorePage", ...inverse })
     );
-    return isDeleted
-      ? { pageId, status: "deleted", next: deletedNext }
-      : yield* new ToolFailed({ message: unknownPageMessage });
+    if (!isDeleted) {
+      return yield* new ToolFailed({ message: unknownPageMessage });
+    }
+    const left = yield* services.pages.list;
+    return {
+      status: "deleted",
+      pagesDeleted: pages.length,
+      pagesLeft: left.length,
+      next: more.length === 0 ? deletedNext : setDeletedNext,
+    };
   });
 
   const other = Effect.fnUntraced(function* other(
@@ -301,7 +312,7 @@ const runCall = (
         return change(target.page, target.call, workCall);
       }
       case "delete": {
-        return deleteStored(target.page, workCall);
+        return deleteStored(target.pages, workCall);
       }
       default: {
         return other(target.call, target.otherOp, workCall);
@@ -338,6 +349,7 @@ const billyPagesToolWith = <Call extends BillyPagesCall & JSONValue>(
       callClass: "Read",
       callClassOfInput: (call) => (isChangeOfPage(call) ? "Undoable" : "Read"),
       undoable: isChangeOfPage,
+      changesSeveralRecords: deletesSeveralPages,
       change: changeWordsOf,
       resolve: (call) =>
         targetOfCall(services.pages, call).pipe(

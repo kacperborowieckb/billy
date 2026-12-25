@@ -19,7 +19,7 @@ export const undoableChangeWords = {
     "a new, changed, paused, continued, or ended Goal Plan of a chat",
   RestorePlannedJob: "a change of a Planned Job",
   RestorePageVersion: "a change of a page",
-  RestorePage: "a deleted page",
+  RestorePage: "deleted pages",
   RestoreEntries: "a log, correction, delete, or confirm of a Routine entry",
   RestoreWorkLogEntries: "a correction or a delete in a Work Log",
   RestoreCoaching: "a coaching change",

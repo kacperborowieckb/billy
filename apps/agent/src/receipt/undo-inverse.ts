@@ -155,6 +155,7 @@ export const UndoInverseSchema = Schema.Union([
   Schema.TaggedStruct("RestorePage", {
     pageId: Schema.String,
     deletedAt: Schema.String,
+    morePageIds: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   Schema.TaggedStruct("RestoreWorkLogEntries", WorkLogChangeSchema.fields),
   Schema.TaggedStruct("ReverseServiceChange", {

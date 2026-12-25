@@ -1,3 +1,4 @@
+import { deletedSeveralPages } from "../billy-page/page-delete.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { RecordedUndo } from "./change-undos.ts";
 
@@ -31,6 +32,7 @@ export const undoPutBackWords = [
   "Planned Job removed",
   "Page change put back",
   "Page put back",
+  "Pages put back",
   "Work Log put back",
   "Service change reversed",
   "Waiting call stopped",
@@ -65,7 +67,6 @@ const fixedPutBackWords = {
   DeleteRoutine: "Routine removed",
   RestoreRoutine: "Routine put back",
   RestorePageVersion: "Page change put back",
-  RestorePage: "Page put back",
   RestoreWorkLogEntries: "Work Log put back",
   RestoreCoaching: "Coaching put back",
   ReverseServiceChange: "Service change reversed",
@@ -93,6 +94,9 @@ export const putBackWordsOf = ({
       return inverse.closedId === undefined
         ? "Planned Job removed"
         : "Planned Job put back";
+    }
+    case "RestorePage": {
+      return deletedSeveralPages(inverse) ? "Pages put back" : "Page put back";
     }
     default: {
       return fixedPutBackWords[inverse._tag];

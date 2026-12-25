@@ -56,6 +56,7 @@ export const outcomeTool = <Input>(
   outsideDestinationsOf: () => [],
   sendsOnlyBoundedValues: () => false,
   isPrivateAddition: () => false,
+  changesSeveralRecords: () => false,
   readUrlOf: noReadUrl,
   expectedFingerprintOf: noExpectedFingerprint,
   targetFingerprintOf: noTargetFingerprint,

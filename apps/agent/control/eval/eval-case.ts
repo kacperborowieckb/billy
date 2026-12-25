@@ -12,6 +12,7 @@ import {
   SeedChatSchema,
   SeedGmailThreadsSchema,
   SeedGoalSchema,
+  SeedPageSchema,
   SeedNoteSchema,
   SeedProfileEntrySchema,
   SeedFileSchema,
@@ -104,6 +105,7 @@ export const EvalCaseSchema = Schema.Struct({
       ),
       followUpHabits: Schema.optionalKey(Schema.Array(FollowUpHabitSchema)),
       goals: Schema.optionalKey(Schema.Array(SeedGoalSchema)),
+      pages: Schema.optionalKey(Schema.Array(SeedPageSchema)),
       chat: Schema.optionalKey(SeedChatSchema),
       gmailThreads: Schema.optionalKey(SeedGmailThreadsSchema),
       calendarEvents: Schema.optionalKey(

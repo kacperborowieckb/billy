@@ -12,6 +12,10 @@ import { sameTarget, targetTitle } from "../receipt/target-label.ts";
 import type { TargetLabel } from "../receipt/target-label.ts";
 import { changing } from "../receipt/tool-change.ts";
 import type { BillyPagesCall } from "./billy-pages-input.ts";
+import {
+  deleteNeedsPagesMessage,
+  unknownPagesOfDeleteMessage,
+} from "./billy-pages-messages.ts";
 import type { BillyPages, StoredPage } from "./billy-pages.ts";
 
 type Pages = Pick<BillyPages["Service"], "byId" | "list">;
@@ -21,11 +25,17 @@ export const unknownPageMessage =
 
 type ChangeOp = "change" | "delete";
 
+type DeletedPages = readonly [StoredPage, ...StoredPage[]];
+
 export type PagesTarget =
   | {
-      readonly op: ChangeOp;
+      readonly op: "change";
       readonly call: BillyPagesCall;
       readonly page: StoredPage;
+    }
+  | {
+      readonly op: "delete";
+      readonly pages: DeletedPages;
     }
   | {
       readonly op: "other";
@@ -51,19 +61,57 @@ export const pageNamed = Effect.fnUntraced(function* pageNamed(
     : page.value;
 });
 
-export const targetOfCall = (
+const pageIdsToDelete = ({
+  pageId,
+  pageIds = [],
+}: Pick<BillyPagesCall, "pageId" | "pageIds">) => [
+  ...new Set([...(pageId === undefined ? [] : [pageId]), ...pageIds]),
+];
+
+export const deletesSeveralPages = (call: BillyPagesCall) =>
+  call.op === "delete" && pageIdsToDelete(call).length > 1;
+
+const pagesToDelete = Effect.fnUntraced(function* pagesToDelete(
   pages: Pick<Pages, "byId">,
   call: BillyPagesCall
-) => {
+) {
+  const pageIds = pageIdsToDelete(call);
+  const found = (yield* Effect.forEach(pageIds, pages.byId)).flatMap(
+    Option.toArray
+  );
+  const unknownIds = pageIds.filter(
+    (pageId) => !found.some((page) => page.pageId === pageId)
+  );
+  if (unknownIds.length > 0) {
+    return yield* new ToolFailed({
+      message: unknownPagesOfDeleteMessage(unknownIds),
+    });
+  }
+  const [first, ...rest] = found;
+  return first === undefined
+    ? yield* new ToolFailed({ message: deleteNeedsPagesMessage })
+    : ([first, ...rest] satisfies DeletedPages);
+});
+
+export const targetOfCall = Effect.fnUntraced(function* targetOfCall(
+  pages: Pick<Pages, "byId">,
+  call: BillyPagesCall
+) {
   const { op } = call;
-  return changesStoredPage(op)
-    ? Effect.map(pageNamed(pages, call), (page): PagesTarget => ({
-        op,
-        call,
-        page,
-      }))
-    : Effect.succeed<PagesTarget>({ op: "other", otherOp: op, call });
-};
+  switch (op) {
+    case "change": {
+      const page = yield* pageNamed(pages, call);
+      return { op, call, page } satisfies PagesTarget;
+    }
+    case "delete": {
+      const deleted = yield* pagesToDelete(pages, call);
+      return { op, pages: deleted } satisfies PagesTarget;
+    }
+    default: {
+      return { op: "other", otherOp: op, call } satisfies PagesTarget;
+    }
+  }
+});
 
 export const decidingValuesOf = (
   pages: Pick<Pages, "list">,
@@ -73,8 +121,8 @@ export const decidingValuesOf = (
     ? pages.list.pipe(
         Effect.map((stored) => [
           ...targetArguments(
-            "pageId",
-            [call.pageId],
+            call.pageIds === undefined ? "pageId" : "pageIds",
+            call.op === "delete" ? pageIdsToDelete(call) : [call.pageId],
             stored.map(({ pageId, name }) => ({
               recordId: pageId,
               labels: [name],
@@ -99,7 +147,13 @@ export const summaryOf = (target: PagesTarget) => {
       ].join("\n");
     }
     case "delete": {
-      return `Delete the page ${targetTitle(target.page.name)}`;
+      const [{ name }, ...more] = target.pages;
+      return more.length === 0
+        ? `Delete the page ${targetTitle(name)}`
+        : [
+            `Delete ${target.pages.length} pages:`,
+            ...target.pages.map((page) => `- ${targetTitle(page.name)}`),
+          ].join("\n");
     }
     case "other": {
       return "Work with the pages";
@@ -110,26 +164,59 @@ export const summaryOf = (target: PagesTarget) => {
   }
 };
 
-export const targetStateOf = (target: PagesTarget) =>
-  target.op === "other"
-    ? undefined
-    : {
-        pageId: target.page.pageId,
-        version: target.page.version,
-        forgetCount: target.page.forgetCount,
-      };
+const stateOfPage = ({ pageId, version, forgetCount }: StoredPage) => ({
+  pageId,
+  version,
+  forgetCount,
+});
+
+export const targetStateOf = (target: PagesTarget) => {
+  switch (target.op) {
+    case "change": {
+      return stateOfPage(target.page);
+    }
+    case "delete": {
+      return { pages: target.pages.map(stateOfPage) };
+    }
+    case "other": {
+      return;
+    }
+    default: {
+      return target satisfies never;
+    }
+  }
+};
+
+const labelOfPage = (op: ChangeOp, { name }: StoredPage) =>
+  sameTarget(
+    `page ${targetTitle(name)}`,
+    spokenChange(op, `the page ${targetTitle(name)}`, [spokenNameOf(name)])
+  );
+
+const labelOfDelete = (pages: DeletedPages) => {
+  const { length } = pages;
+  if (length === 1) {
+    return labelOfPage("delete", pages[0]);
+  }
+  const label = `${length} pages`;
+  return sameTarget(label, spokenChange("delete", label, [String(length)]));
+};
 
 export const targetLabelOf = (target: PagesTarget): TargetLabel => {
-  if (target.op === "other") {
-    return {};
+  switch (target.op) {
+    case "change": {
+      return labelOfPage("change", target.page);
+    }
+    case "delete": {
+      return labelOfDelete(target.pages);
+    }
+    case "other": {
+      return {};
+    }
+    default: {
+      return target satisfies never;
+    }
   }
-  const { name } = target.page;
-  return sameTarget(
-    `page ${targetTitle(name)}`,
-    spokenChange(target.op, `the page ${targetTitle(name)}`, [
-      spokenNameOf(name),
-    ])
-  );
 };
 
 export const changeWordsOf = ({ op }: BillyPagesCall) => {

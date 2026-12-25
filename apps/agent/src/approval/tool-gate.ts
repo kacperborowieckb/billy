@@ -25,6 +25,7 @@ export interface GatedTool extends CallClassified {
   readonly outsideDestinationsOf: (input: unknown) => readonly string[];
   readonly sendsOnlyBoundedValues: (input: unknown) => boolean;
   readonly isPrivateAddition: (input: unknown) => boolean;
+  readonly changesSeveralRecords: (input: unknown) => boolean;
   readonly readUrlOf: (input: unknown) => ReadUrl | undefined;
   readonly browseRequestOf?: (input: unknown) => BrowseRequest | undefined;
   readonly storesStandingInstruction: (
@@ -178,15 +179,19 @@ const lastingChangeWithoutOwner: SettledGateDecision = {
   code: "review_asked_without_owner",
 };
 
-const ownerWordsNeededDecision = ({
-  ownerWords,
+const tapWithoutOwnerWords = ({
   approvalMode,
-}: GatedCall): GateDecision => {
-  if (ownerWords !== undefined) {
-    return { _tag: "CheckOwnerWords", ownerWords };
-  }
-  return approvalMode === "Unavailable" ? changeWithoutOwnerWords : askOwner;
-};
+}: Pick<GatedCall, "approvalMode">): SettledGateDecision =>
+  approvalMode === "Unavailable" ? changeWithoutOwnerWords : askOwner;
+
+const ownerWordsNeededDecision = (call: GatedCall): GateDecision =>
+  call.ownerWords === undefined
+    ? tapWithoutOwnerWords(call)
+    : { _tag: "CheckOwnerWords", ownerWords: call.ownerWords };
+
+const isSetWithoutOwnerWords = (call: GatedCall) =>
+  (call.ownerWords === undefined || call.runWithoutOwnerWords === true) &&
+  call.tool.changesSeveralRecords(call.input);
 
 const callToAnotherConnectionWithoutOwner: SettledGateDecision = {
   _tag: "Deny",
@@ -229,9 +234,12 @@ const changeDecision = (call: GatedCall): GateDecision => {
   ) {
     return outsideStandingInstruction;
   }
-  return tool.callClassOf(input) === "Undoable"
-    ? runUndoableChange(call)
-    : lastingChangeDecision(call);
+  if (tool.callClassOf(input) !== "Undoable") {
+    return lastingChangeDecision(call);
+  }
+  return isSetWithoutOwnerWords(call)
+    ? tapWithoutOwnerWords(call)
+    : runUndoableChange(call);
 };
 
 const isInOwnerWordsAlone = ({

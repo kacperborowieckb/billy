@@ -15,6 +15,10 @@ const recordsOf = (caseSeed: EvalCase["seed"]) => ({
   goals: caseSeed?.goals ?? [],
 });
 
+const pagesOf = (caseSeed: EvalCase["seed"]) => ({
+  pages: caseSeed?.pages ?? [],
+});
+
 export const evalSeedOf = (
   { seed, identityNotPicked }: EvalCase,
   label: OwnerLabel
@@ -36,6 +40,7 @@ export const evalSeedOf = (
       ? {}
       : { onboardingDone: caseSeed.onboardingDone }),
     ...recordsOf(caseSeed),
+    ...pagesOf(caseSeed),
     ...(caseSeed?.chat === undefined ? {} : { chat: caseSeed.chat }),
     ...(caseSeed?.notionPages === undefined
       ? {}
