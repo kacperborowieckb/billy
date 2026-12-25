@@ -18,7 +18,7 @@ export const gliding = {
 };
 
 const standard = millisecondsOf("--duration-standard");
-export const recoloring = { duration: standard, easing: "ease" };
+export const recoloring = { duration: standard, easing: entering };
 
 const haze = "blur(4px)";
 
@@ -46,7 +46,7 @@ export const sharpen = (element: HTMLElement, shift = 0) => {
 export const fadeIn = (element: HTMLElement) => {
   element.animate([{ opacity: 0 }, {}], {
     duration: millisecondsOf("--duration-fade"),
-    easing: "ease",
+    easing: entering,
   });
 };
 

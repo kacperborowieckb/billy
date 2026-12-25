@@ -75,12 +75,6 @@ const answer = async (words: string, wait: Wait) => {
   await wait(readingTime(words));
 };
 
-const answerOfVisitor = async (card: Card) => {
-  const isYes = await card.answer;
-  isGuided = false;
-  return isYes;
-};
-
 const waitWhileAimed = async (
   card: Card,
   wait: Wait,
@@ -118,10 +112,7 @@ const show = async (content: CardContent, wait: Wait) => {
     await wait(700);
     return;
   }
-  const isYes = await Promise.race([
-    answerOfVisitor(card),
-    yesByItself(card, wait),
-  ]);
+  const isYes = await Promise.race([card.answer, yesByItself(card, wait)]);
   await wait(0);
   if (!isYes) {
     card.decline();
@@ -224,6 +215,11 @@ for (const button of turns) {
   button.addEventListener("click", () => turn(Number(button.dataset.turn)));
 }
 onSwipe(frame, room, turn);
+room.addEventListener("click", ({ isTrusted, target }) => {
+  if (isTrusted && (target as Element).closest("button")) {
+    isGuided = false;
+  }
+});
 
 const isBeingRead = () =>
   document.querySelector(

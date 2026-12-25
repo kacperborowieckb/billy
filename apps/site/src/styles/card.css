@@ -50,7 +50,7 @@
 
 .rows b,
 .lead {
-  transition: color var(--duration-standard) ease;
+  transition: color var(--duration-standard) var(--easing-standard);
 }
 
 .rows .is-new {
@@ -150,7 +150,7 @@
   justify-items: center;
   font: var(--text-site-caption);
   transition:
-    color var(--duration-quick) ease,
+    color var(--duration-quick) var(--easing-standard),
     scale var(--duration-quick) var(--easing-standard);
 }
 
@@ -162,8 +162,8 @@
   opacity: 0;
   filter: blur(3px);
   transition:
-    opacity var(--duration-quick) ease,
-    filter var(--duration-quick) ease;
+    opacity var(--duration-quick) var(--easing-standard),
+    filter var(--duration-quick) var(--easing-standard);
 }
 
 [aria-pressed="true"] .amount {
@@ -185,7 +185,7 @@
   transform-origin: 50% 100%;
   transition:
     transform var(--duration-unfold) var(--easing-standard),
-    background-color var(--duration-standard) ease;
+    background-color var(--duration-standard) var(--easing-standard);
 }
 
 .is-coming .room i {
@@ -210,9 +210,9 @@
   font-weight: 500;
   transition:
     scale var(--duration-quick) var(--easing-standard),
-    background-color var(--duration-standard) ease,
-    color var(--duration-standard) ease,
-    opacity var(--duration-quick) ease;
+    background-color var(--duration-standard) var(--easing-standard),
+    color var(--duration-standard) var(--easing-standard),
+    opacity var(--duration-quick) var(--easing-standard);
 }
 
 .ask button::after {
@@ -287,7 +287,7 @@
   }
 }
 
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .card {
     --row: var(--size-touch);
   }

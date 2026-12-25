@@ -72,7 +72,7 @@ main {
   letter-spacing: var(--text-site-name-tracking);
   transform-origin: 0 50%;
   transition:
-    color var(--duration-quick) ease,
+    color var(--duration-quick) var(--easing-standard),
     scale var(--duration-quick) var(--easing-standard),
     transform var(--duration-unfold) var(--easing-drawer);
 }
@@ -108,8 +108,8 @@ footer a:active {
   filter: blur(3px);
   pointer-events: none;
   transition:
-    opacity calc(var(--duration-quick) / 2) ease,
-    filter calc(var(--duration-quick) / 2) ease;
+    opacity calc(var(--duration-quick) / 2) var(--easing-standard),
+    filter calc(var(--duration-quick) / 2) var(--easing-standard);
 }
 
 [aria-pressed="true"] .note {
@@ -144,7 +144,7 @@ footer a {
   letter-spacing: var(--text-site-name-tracking);
   transition:
     scale var(--duration-quick) var(--easing-standard),
-    text-decoration-color var(--duration-quick) ease;
+    text-decoration-color var(--duration-quick) var(--easing-standard);
 }
 
 @media (max-width: 700px) {
@@ -228,7 +228,7 @@ footer a {
     block-size: 5px;
     border-radius: var(--radius-round);
     background: var(--color-paper-mark);
-    transition: background-color var(--duration-standard) ease;
+    transition: background-color var(--duration-standard) var(--easing-standard);
   }
 
   .dots-of-pager .is-here {

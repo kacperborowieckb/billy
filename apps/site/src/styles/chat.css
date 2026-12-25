@@ -86,7 +86,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-paper-fill);
   transform-origin: 0 100%;
-  transition: border-radius var(--duration-standard) ease;
+  transition: border-radius var(--duration-standard) var(--easing-standard);
 }
 
 .you .bubble {
@@ -216,7 +216,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   transition:
-    background-color var(--duration-quick) ease,
+    background-color var(--duration-quick) var(--easing-standard),
     transform var(--duration-quick) var(--easing-standard);
 }
 

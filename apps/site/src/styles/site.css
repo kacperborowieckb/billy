@@ -35,7 +35,7 @@ a {
   color: inherit;
   text-decoration: underline 1px transparent;
   text-underline-offset: 3px;
-  transition: text-decoration-color var(--duration-quick) ease;
+  transition: text-decoration-color var(--duration-quick) var(--easing-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
