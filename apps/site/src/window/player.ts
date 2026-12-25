@@ -223,7 +223,7 @@ room.addEventListener("click", ({ isTrusted, target }) => {
 
 const isBeingRead = () =>
   document.querySelector(
-    ".words:hover, .window:hover, .examples :focus-visible"
+    ".words:hover, .window:hover, .examples :focus-visible, .window :focus-visible"
   ) !== null;
 
 let before = performance.now();
