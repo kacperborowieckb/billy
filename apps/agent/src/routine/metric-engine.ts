@@ -1,7 +1,11 @@
 import { Result } from "effect";
 
-import { aggregateOfMetric, daysOf } from "./metric-aggregates.ts";
-import type { AggregateOf, Scope } from "./metric-aggregates.ts";
+import {
+  aggregateOfMetric,
+  daysOf,
+  inPickedEntry,
+} from "./metric-aggregates.ts";
+import type { AggregateOf, PickedEntry, Scope } from "./metric-aggregates.ts";
 import { invalid, overLimit, unsupported } from "./metric-answer.ts";
 import type {
   AggregateValue,
@@ -29,6 +33,7 @@ export interface MetricInput {
   readonly rows: readonly MetricRow[];
   readonly today: string;
   readonly routineDays?: RoutineDays | undefined;
+  readonly ofEntry?: PickedEntry | undefined;
 }
 
 const supportCheck = (metric: Metric): Checked<void> => {
@@ -136,7 +141,10 @@ const prepared = (input: MetricInput): Checked<Prepared> =>
     const rows = yield* rowsMatching(columns, metric, input.rows);
     return {
       columns,
-      aggregateOf,
+      aggregateOf:
+        input.ofEntry === undefined
+          ? aggregateOf
+          : yield* inPickedEntry(columns, input.ofEntry, aggregateOf),
       rows,
       fieldColumn:
         metric.field === undefined ? undefined : columns.get(metric.field),

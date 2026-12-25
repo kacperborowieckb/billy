@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { samePageMessage } from "../src/billy-page/change-page.ts";
 import {
   alsoKeysMessageOf,
+  alsoNeedsEntryMessageOf,
   alsoNeedsGroupsMessageOf,
   typedDaysMessageOf,
 } from "../src/billy-page/page-query.ts";
@@ -113,6 +114,11 @@ describe("a second value for each row of a page", multiTurnTimeout, () => {
         })
       )
     ).toContain(asShown(alsoKeysMessageOf("runs", ["longest", "value"])));
+    expect(
+      await refusalOf(
+        byMonth(runId, { also: [{ key: "longest", field: "distance" }] })
+      )
+    ).toContain(asShown(alsoNeedsEntryMessageOf("runs", ["longest"])));
     expect(
       await refusalOf(
         byMonth(runId, { also: [{ ...longest, from: "2026-12-01" }] })

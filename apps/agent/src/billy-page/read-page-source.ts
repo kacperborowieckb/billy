@@ -20,11 +20,12 @@ import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
 import type { FrozenRead } from "../mcp/frozen-read.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
+import type { PickedEntry } from "../routine/metric-aggregates.ts";
 import { routineTodayOf } from "../routine/routine-today.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { withMoreInEachGroup } from "./groups-with-more.ts";
 import type { MoreValues } from "./groups-with-more.ts";
-import { metricOnDay, queryOfMore } from "./page-query.ts";
+import { metricOnDay, pickedEntryOf, queryOfMore } from "./page-query.ts";
 import type { PageQuery } from "./page-query.ts";
 import type {
   FrozenQuery,
@@ -160,11 +161,12 @@ const resultOfQuery = Effect.fnUntraced(function* resultOfQuery(
   { routineId, query }: FrozenQuery
 ) {
   const today = yield* routineTodayOf(ownerTimeZone);
-  const resultOf = (one: PageQuery) =>
+  const resultOf = (one: PageQuery, ofEntry?: PickedEntry) =>
     routines.answerMetric({
       routineId,
       metric: metricOnDay(one, today),
       today,
+      ofEntry,
     });
   const first = yield* resultOf(query);
   const { also = [], groupBy } = query;
@@ -178,7 +180,10 @@ const resultOfQuery = Effect.fnUntraced(function* resultOfQuery(
   }
   const more: MoreValues[] = [];
   for (const one of also) {
-    const result = yield* resultOf(queryOfMore(query, one));
+    const result = yield* resultOf(
+      queryOfMore(query, one),
+      pickedEntryOf(query, one)
+    );
     if (result._tag === "RoutineGone" || result.outcome._tag !== "Answered") {
       return result;
     }

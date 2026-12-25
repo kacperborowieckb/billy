@@ -112,7 +112,7 @@ const bestWeight = {
   },
 };
 
-const mostReps = { key: "reps", aggregate: "max", field: "reps" };
+const repsOfBestSet = { key: "reps", field: "reps" };
 
 const bestWeightTable =
   '<billy-table of="lifts.result.groups" label="Best lifts"><billy-column of="group" label="Exercise"></billy-column><billy-column of="value" label="Weight, kg"></billy-column></billy-table>';
@@ -128,7 +128,7 @@ const withRepsInTheRow = fakePageChangeCall({
     '<billy-column of="reps" label="Reps"></billy-column></billy-table>'
   ),
   sources: [
-    { ...bestWeight, query: { ...bestWeight.query, also: [mostReps] } },
+    { ...bestWeight, query: { ...bestWeight.query, also: [repsOfBestSet] } },
   ],
 });
 

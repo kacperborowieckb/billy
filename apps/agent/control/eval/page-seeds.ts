@@ -166,7 +166,7 @@ export const liftingTracker = {
   fields: [
     { key: "exercise", type: "text" },
     { key: "weight", type: "number", unit: "kg" },
-    { key: "reps", type: "number" },
+    { key: "reps", type: "count" },
   ],
   entries: lifts.map(({ daysAgo, ...values }) => ({ daysAgo, values })),
 } satisfies NonNullable<CaseSeed["trackers"]>[number];

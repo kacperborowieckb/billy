@@ -473,6 +473,32 @@ describe("groups", () => {
     ]);
   });
 
+  it.each([
+    { aggregate: "max" as const, reps: [3, 2, 5] },
+    { aggregate: "min" as const, reps: [5, 2, 5] },
+    { aggregate: "last" as const, reps: [3, 2, 5] },
+  ])(
+    "gives another field of the entry that $aggregate takes, in each group",
+    ({ aggregate, reps }) => {
+      const outcome = runMetric({
+        metric: {
+          aggregate: "last",
+          field: "reps",
+          from: "2026-01-01",
+          groupBy: { field: "exercise" },
+        },
+        fields: gymFields,
+        rows: gymRows,
+        today,
+        ofEntry: { aggregate, field: "weight" },
+      });
+
+      expect(outcome).toMatchObject({
+        answer: { result: { groups: reps.map((value) => ({ value })) } },
+      });
+    }
+  );
+
   it("do I read less on gym days: groups by the days of another Routine", () => {
     const readFields: readonly TrackerField[] = [
       { key: "done", type: "done" },

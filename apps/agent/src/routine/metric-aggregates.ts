@@ -163,6 +163,57 @@ const lastOf = (rows: readonly MetricRow[], column: Column) =>
     )
     .at(-1);
 
+const entryPickers = ["max", "min", "best", "last"] as const;
+
+type EntryPicker = (typeof entryPickers)[number];
+
+export interface PickedEntry {
+  readonly aggregate: EntryPicker;
+  readonly field: string;
+}
+
+export const picksOneEntry = (aggregate: Aggregate): aggregate is EntryPicker =>
+  entryPickers.some((picker) => picker === aggregate);
+
+const isPickedOver = (
+  aggregate: EntryPicker,
+  candidate: Cell,
+  picked: Cell
+) => {
+  if (aggregate === "last") {
+    return true;
+  }
+  return aggregate === "min" ? candidate < picked : candidate > picked;
+};
+
+const pickedRowOf = (
+  rows: readonly MetricRow[],
+  aggregate: EntryPicker,
+  column: Column
+) => {
+  let picked: { readonly row: MetricRow; readonly cell: Cell } | undefined;
+  for (const row of rows.toSorted(byTime)) {
+    const cell = Option.getOrUndefined(column.cellOf(row));
+    if (
+      cell !== undefined &&
+      (picked === undefined || isPickedOver(aggregate, cell, picked.cell))
+    ) {
+      picked = { row, cell };
+    }
+  }
+  return picked?.row;
+};
+
+export const inPickedEntry = (
+  columns: Columns,
+  { aggregate, field }: PickedEntry,
+  aggregateOf: AggregateOf
+): Checked<AggregateOf> =>
+  Result.map(columnNamed(columns, field), (column) => (scope) => {
+    const row = pickedRowOf(scope.rows, aggregate, column);
+    return aggregateOf({ ...scope, rows: row === undefined ? [] : [row] });
+  });
+
 const distinctCountOf = (rows: readonly MetricRow[], column: Column) =>
   new Set(
     rows.flatMap((row) =>

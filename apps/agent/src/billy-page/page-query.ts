@@ -1,5 +1,7 @@
 import { Effect, Schema } from "effect";
 
+import { picksOneEntry } from "../routine/metric-aggregates.ts";
+import type { PickedEntry } from "../routine/metric-aggregates.ts";
 import { MetricSchema } from "../routine/metric.ts";
 import type { Metric } from "../routine/metric.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
@@ -21,7 +23,7 @@ const pagePeriod = {
 
 const MoreOfGroupSchema = Schema.Struct({
   key: FieldKeySchema,
-  aggregate: MetricSchema.fields.aggregate,
+  aggregate: Schema.optionalKey(MetricSchema.fields.aggregate),
   field: MetricSchema.fields.field,
   where: MetricSchema.fields.where,
   ...pagePeriod,
@@ -39,7 +41,7 @@ export const PageQuerySchema = Schema.Struct({
     Schema.Array(MoreOfGroupSchema).pipe(
       Schema.annotate({
         description:
-          "Only with groupBy: more values for each group, so that one table row or one place of a chart has them all. Each item of result.groups gets the value under its key. An entry with no where, from, or to takes the one of the query.",
+          "Only with groupBy: more values for each group, so that one table row or one place of a chart has them all. Each item of result.groups gets the value under its key. An entry with a field and no aggregate shows this field of the one entry that gave value, such as the reps of the set with the best weight. An entry with no where, from, or to takes the one of the query.",
       })
     )
   ),
@@ -85,11 +87,21 @@ export const metricOnDay = (
 
 export const queryOfMore = (
   { also: _others, compareTo: _oneValueOnly, ...query }: PageQuery,
-  { key: _name, ...more }: MoreOfGroup
+  { key: _name, aggregate = "last", ...more }: MoreOfGroup
 ): PageQuery => {
   const { field: _fieldOfFirst, ...shared } = query;
-  return { ...shared, ...more };
+  return { ...shared, ...more, aggregate };
 };
+
+export const pickedEntryOf = (
+  { aggregate, field }: PageQuery,
+  more: MoreOfGroup
+): PickedEntry | undefined =>
+  more.aggregate === undefined &&
+  field !== undefined &&
+  picksOneEntry(aggregate)
+    ? { aggregate, field }
+    : undefined;
 
 const daysOf = ({ from, to, compareTo, also = [] }: PageQuery) =>
   [
@@ -112,6 +124,12 @@ export const alsoNeedsGroupsMessageOf = (name: string) =>
 export const alsoKeysMessageOf = (name: string, keys: readonly string[]) =>
   `In also of the source ${name}, these keys are used two times or are a field of each group already: ${keys.join(", ")}. Give each value its own key.`;
 
+export const alsoNeedsEntryMessageOf = (
+  name: string,
+  keys: readonly string[]
+) =>
+  `In also of the source ${name}, these keys have no aggregate: ${keys.join(", ")}. With no aggregate, the value comes from the one entry that gave value, so the query needs max, min, best, or last with a field, and the entry of also needs a field. Else give it an aggregate.`;
+
 const keysOfEachGroup = [
   "group",
   "value",
@@ -130,10 +148,26 @@ const takenKeysIn = (also: readonly MoreOfGroup[]) => {
 
 export const refuseUnusableAlso = ({
   name,
-  query: { also = [], groupBy },
+  query,
 }: Pick<QueryAtMaking, "name" | "query">): Effect.Effect<void, PageRefused> => {
+  const { also = [], groupBy } = query;
   if (also.length > 0 && groupBy === undefined) {
     return Effect.fail(refused(alsoNeedsGroupsMessageOf(name)));
+  }
+  const ofNoEntry = also.filter(
+    (more) =>
+      more.aggregate === undefined &&
+      (more.field === undefined || pickedEntryOf(query, more) === undefined)
+  );
+  if (ofNoEntry.length > 0) {
+    return Effect.fail(
+      refused(
+        alsoNeedsEntryMessageOf(
+          name,
+          ofNoEntry.map(({ key }) => key)
+        )
+      )
+    );
   }
   const taken = takenKeysIn(also);
   return taken.length > 0
