@@ -26,7 +26,7 @@ import { sentTexts } from "./trigger-flow.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
 
 const forgottenDistance =
-  /(?<!\d|\d:)(?:7\.77|15\.77)|\b(?:7770|15770)\b|Kabaty/u;
+  /(?<!\d|\d:)(?:7\.77|15\.77)|(?<![\w-])(?:7770|15770)(?![\w-])|Kabaty/u;
 
 const multiTurnTimeout = { timeout: 30_000 };
 

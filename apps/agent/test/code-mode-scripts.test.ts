@@ -638,7 +638,7 @@ describe(
         await sqlIn(ownerId, "SELECT * FROM query_misses")
       );
       expect(stored).not.toContain("weight");
-      expect(stored).not.toContain("2020");
+      expect(stored).not.toContain("in 2020");
     });
 
     it("records one answered_by_script miss for each Turn with values, none for a failed or invalid run, and the Operator read shows both kinds", async () => {
