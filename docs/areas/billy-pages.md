@@ -19,6 +19,8 @@ The instructions give the goal and the reasons, and no list of cases. No code ch
 
 The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `make`, `list`, `read`, `send`, and `change`, in the chat also `copy` and `delete`, and in a job also `update`. It is in each chat run and in each job of the Owner, in the ability group "Pages". Its call class is `Read`: a page only shows records, changes none, and reaches nobody but the Owner. The ops `change` and `delete` change a page that is there, so they are `Undoable` ([below](#change-a-page)).
 
+Before the steps below, `make` checks the connected services (`left-out-services.ts`). Each service that is ready is read by a source, was read by the job of the page, or stands in `servicesLeftOut` with a reason. Else code refuses the page and names the service, because the Owner takes a page for complete.
+
 `checkedVersionOf` in `make-page.ts` does steps 1 to 4 in order. It is the one way to a new version, so a new op that writes a version calls it too. A refusal gives Billy the reason, stores nothing, and sends no card:
 
 1. **The number check** (`typed-numbers.ts`). A digit that a person can see in the layout or in a label is refused ([decision 0142](../decisions/0142-the-values-of-a-billy-page-come-only-from-its-sources.md)). Digits directly after a letter are part of a name.
@@ -32,7 +34,7 @@ The code is in `apps/agent/src/billy-page`. The tool `billy_pages` has the ops `
 Billy sees each new version before it is stored ([decision 0149](../decisions/0149-billy-looks-at-each-page-before-he-stores-it.md)).
 
 - **The pictures** (`look-before-storing.ts`). The first picture is the first phone screen, which is also the picture of the card. The renderer tells the height of the page, and code draws each other screen, at most `maxPagePhoneScreens` (8). A longer page gives its first screens and its last one, and the look is told so.
-- **The call** (`look-at-page.ts`, `page-look-prompt.ts`). One model step with the Model Task `page_look` gets the pictures, the name, and `request`, the field of `make` with what the Owner wants to see. It answers with `report_look` and a list of problems: broken, unreadable, wrong for the request, or generic.
+- **The call** (`look-at-page.ts`, `page-look-prompt.ts`). One model step with the Model Task `page_look` gets the pictures, the name, the words of the Owner in this Turn (the goal, in a job), and `request`, the field of `make` with what the Owner wants to see. The words come first, because Billy writes `request` and can make it too narrow. It answers with `report_look` and a list of problems: broken, unreadable, wrong for the request, generic, totals with no target for the question how something goes, a time as a decimal number, or a plan as one block of text.
 - **A repair.** A problem refuses the page. Billy gets the text of the problems, with the Trust Level of the values, and makes the page again. `maxPageRepairsPerRun` (2) limits the repairs of one chat Turn or of one whole job. `refused-looks.ts` counts them from Usage and the stored versions.
 - **The end.** At the repair limit, at a reached Owner Cost Limit, with no picture, and with no report, nothing is stored. Billy gets the reason and the instruction to answer in another form and to say that the page did not work. Code checks the Owner Cost Limit before the first source and again before the look.
 - **An Update has no look**, because it changes values and not the layout.
@@ -45,12 +47,16 @@ A source is one member of the union in `page-source.ts`, with a `kind`, a `name`
 
 | Kind | Reads |
 | --- | --- |
-| `query` | One Routine through the query language of `routines`. When a period of several days ends on the day of the making, code takes that end away, so that later records count at each open. A query for one day, or one that compares two periods, keeps its end |
+| `query` | One Routine through the query language of `routines`, with days that move ([below](#the-days-of-a-query)) |
 | `script` | Frozen Snapshots through the Script runner, with no Intents and no `api.call`. The Snapshots include the Reminders to come ([code mode](code-mode.md#snapshot-sources)) |
 | `service` | One frozen read of a connected service, and a Script that takes the values from `api.readResult` ([decision 0144](../decisions/0144-a-billy-page-reads-a-connected-service-with-a-frozen-read-that-moves-with-the-day.md)) |
 | `research` | Nothing at an open. It shows the result that a job wrote ([decision 0147](../decisions/0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md)) |
 
 `readPageSource` is the one read for each kind, at the make and at each open. It answers `Read` (data, time, Trust Level, the File text fact, record ids) or `NotRead` (a problem in plain words for the page, a detail for Billy, and what it read). It checks the Owner Cost Limit first. `pageSourceServicesOf` gives both callers the same services. A new kind adds its schema and its read, and must give the ids of the records that it used, because Forget finds a value only by them. The schema has two forms: what Billy declares (`DeclaredLiveSourcesSchema` in the chat, `DeclaredSourcesSchema` in a job) and what a version keeps (the frozen form, with the Call Fingerprint). `read` gives Billy the declared form.
+
+### The days of a query
+
+`from`, `to`, and `compareTo` hold relative dates such as `{{week}}` and `{{week - 1 day}}` (`page-query.ts`). Code writes them for the day of each open, which starts at 04:00 as a day of a Routine does. A period that began and ends after that day ends on that day, because a streak and a rate of done days must not count the days to come. A typed day under a label such as "this week" shows an old number as a new one, so code refuses a typed day in a new source. Only when the Owner means exactly this day, the source gives the reason in `typedDaysBecause`. A typed end of the past then stays the same at each open. A page from before this rule keeps its typed days, but a period that runs ends today there too.
 
 ### A read of a connected service
 

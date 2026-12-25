@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { textResult } from "../control/fake-mcp-options.ts";
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
+import { forgottenServicesMessageOf } from "../src/billy-page/left-out-services.ts";
 import {
   notAPageReadMessage,
   unknownRelativeDateMessage,
@@ -11,6 +12,7 @@ import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   callPages,
   currentSourceOf,
+  distanceSource,
   openPage,
   pageCards,
   pageInput,
@@ -25,6 +27,7 @@ import {
   weekSource,
 } from "./billy-page-service-flow.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
+import { fakePagePictures } from "./fake-page-pictures.ts";
 import {
   fakeMcpServer,
   fakeModel,
@@ -80,6 +83,31 @@ const failures = [
 ];
 
 beforeEach(resetFakes);
+
+describe("a page that reads no connected service", multiTurnTimeout, () => {
+  it("is refused until Billy says why each connected service is left out", async () => {
+    const userId = 1_173_140;
+    const { ownerId, runId } = await ownerWithCalendar(userId);
+    const page = pageInput([distanceSource(runId)]);
+
+    await callPages(userId, page);
+
+    expect(refusalText()).toContain(
+      forgottenServicesMessageOf([testMcpCatalogId])
+    );
+    expect(await countOf(ownerId, "billy_pages")).toBe(0);
+    expect(fakePagePictures.documents).toHaveLength(0);
+
+    await callPages(userId, {
+      ...page,
+      servicesLeftOut: [
+        { connection: testMcpCatalogId, because: "It holds no runs." },
+      ],
+    });
+
+    expect(await countOf(ownerId, "billy_pages")).toBe(1);
+  });
+});
 
 describe("a page with one failed source", multiTurnTimeout, () => {
   it.each(failures.map((given, index) => ({ ...given, index })))(

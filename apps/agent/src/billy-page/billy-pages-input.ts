@@ -1,6 +1,7 @@
 import { pageCopyForms } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
+import { ServiceLeftOutSchema } from "./left-out-services.ts";
 import {
   ChangedLiveSourcesSchema,
   ChangedSourcesSchema,
@@ -12,7 +13,7 @@ const PageIdField = Schema.String.pipe(
 );
 
 const opsText =
-  "make: a new page; needs request, name, locale, layout, and sources. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
+  "make: a new page; needs request, name, locale, layout, and sources, and servicesLeftOut for each ready connected service that no source reads. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
 
 const pageFields = {
   pageId: Schema.optionalKey(PageIdField),
@@ -48,6 +49,14 @@ const pageFields = {
       Schema.check(Schema.isPattern(/\S/u)),
       Schema.annotate({
         description: "The layout in HTML, CSS, and SVG, with no script.",
+      })
+    )
+  ),
+  servicesLeftOut: Schema.optionalKey(
+    Schema.Array(ServiceLeftOutSchema).pipe(
+      Schema.annotate({
+        description:
+          "For op make: each connected service that is ready and that no source of the page reads, with the reason. Think about what each one holds before you leave it out.",
       })
     )
   ),

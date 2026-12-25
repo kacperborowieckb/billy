@@ -139,6 +139,11 @@ export const lisbonNotes = [
   },
 ] satisfies NonNullable<CaseSeed["notes"]>;
 
+export const lisbonPlanInOneNote = {
+  text: "Lisbon plan. Hotel: Casa do Largo in Graça, check-in from 15:00. Fri 12 March: flight from Kraków at 06:40, Alfama on foot, dinner at Tasca da Rua at 20:00. Sat 13 March: Belém tower at 10:00, tile museum at 14:30, fado in Mouraria at 21:00. Sun 14 March: train to Sintra at 09:10, Pena palace at 11:00, back by 18:00. Mon 15 March: LX Factory at 10:30, bags at the hotel until 16:00, flight home at 19:25.",
+  keptDaysAgo: 5,
+} satisfies NonNullable<CaseSeed["notes"]>[number];
+
 export const otherTripNote = {
   text: "Porto idea for the autumn: port cellars in Gaia and a boat on the Douro.",
   keptDaysAgo: 8,

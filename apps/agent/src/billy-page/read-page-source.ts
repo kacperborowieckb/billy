@@ -20,9 +20,10 @@ import type { RunTaint } from "../code-mode/script-taint.ts";
 import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
 import type { FrozenRead } from "../mcp/frozen-read.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
-import type { Metric } from "../routine/metric.ts";
 import { routineTodayOf } from "../routine/routine-today.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
+import { metricOnDay } from "./page-query.ts";
+import type { PageQuery } from "./page-query.ts";
 import type {
   FrozenQuery,
   FrozenScript,
@@ -135,7 +136,7 @@ const routinesOfQuery = Effect.fnUntraced(function* routinesOfQuery(
 const recordsOfQuery = Effect.fnUntraced(function* recordsOfQuery(
   { stores: { routines } }: PageSourceServices,
   found: readonly StoredRoutine[],
-  { drafts }: Metric
+  { drafts }: Pick<PageQuery, "drafts">
 ) {
   const trackerIds = found.flatMap(({ trackers }) =>
     trackers.map(({ trackerId }) => trackerId)
@@ -156,10 +157,11 @@ const answerOfQuery = Effect.fnUntraced(function* answerOfQuery(
   services: PageSourceServices,
   source: FrozenQuery
 ) {
+  const today = yield* routineTodayOf(services.ownerTimeZone);
   const result = yield* services.stores.routines.answerMetric({
     routineId: source.routineId,
-    metric: source.query,
-    today: yield* routineTodayOf(services.ownerTimeZone),
+    metric: metricOnDay(source.query, today),
+    today,
   });
   if (result._tag === "RoutineGone") {
     return notRead(

@@ -134,6 +134,12 @@ const mappedArguments = (
     ])
   );
 
+export const periodOnDay = (period: string, today: string) =>
+  textOnDay(period, { today, timeZone: DateTime.zoneMakeOffset(0) });
+
+export const isKnownRelativeDate = (text: string) =>
+  text.replaceAll(relativeDatePattern, "") === "";
+
 export const argumentsOnDay = (args: ReadArguments, days: DayInZone) =>
   mappedArguments(args, (text) => textOnDay(text, days));
 

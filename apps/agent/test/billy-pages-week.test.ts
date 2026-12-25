@@ -207,11 +207,11 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
   });
 });
 
-describe("a query that ends on the day of the making", multiTurnTimeout, () => {
+describe("a query with a period", multiTurnTimeout, () => {
   beforeEach(resetFakes);
   useFakeClock();
 
-  it("counts the logs of later days at a later open, and keeps the end of one day or of the past", async () => {
+  it("keeps the days that the Owner named, and moves the relative days to the day of the open", async () => {
     vi.setSystemTime(new Date("2027-03-24T10:00:00Z"));
     const { userId, runId } = await advanceWhile(ownerWithRuns(1_172_101));
     await advanceWhile(logRun(userId, runId, "8 km"));
@@ -220,6 +220,7 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
       ...source,
       name,
       query: { ...source.query, from, to },
+      typedDaysBecause: "The Owner named these days",
     });
     const pageId = await advanceWhile(
       makePageCard(
@@ -228,6 +229,15 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
           endingOn("runs", "2027-03-24"),
           endingOn("before", "2027-03-23"),
           endingOn("day", "2027-03-24", "2027-03-24"),
+          {
+            ...source,
+            name: "moving",
+            query: {
+              ...source.query,
+              from: "{{today}}",
+              to: "{{today + 6 days}}",
+            },
+          },
         ])
       )
     );
@@ -237,8 +247,14 @@ describe("a query that ends on the day of the making", multiTurnTimeout, () => {
     const { last, current } = await advanceWhile(openPage(userId, pageId));
 
     expect(last["runs"]).toMatchObject({ data: { result: { value: 8 } } });
-    expect(current["runs"]).toMatchObject({ data: { result: { value: 13 } } });
+    expect(current["runs"]).toMatchObject({
+      data: { to: "2027-03-24", result: { value: 8 } },
+    });
     expect(current["before"]).toMatchObject({ data: { to: "2027-03-23" } });
     expect(current["day"]).toMatchObject({ data: { result: { value: 8 } } });
+    expect(last["moving"]).toMatchObject({ data: { result: { value: 8 } } });
+    expect(current["moving"]).toMatchObject({
+      data: { from: "2027-03-25", to: "2027-03-25", result: { value: 5 } },
+    });
   });
 });
