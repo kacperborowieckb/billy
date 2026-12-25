@@ -3,13 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unaskedChangeLimitReason } from "../src/approval/tool-gate.ts";
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { undoesLast } from "./billy-page-change-flow.ts";
-import {
-  callPages,
-  distanceSource,
-  makePageCard,
-  ownerWithRuns,
-  pageInput,
-} from "./billy-page-flow.ts";
+import { callPages } from "./billy-page-flow.ts";
+import { ownerWithPages, shownIdsOf } from "./billy-page-set-flow.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import {
   approvalsOf,
@@ -17,7 +12,7 @@ import {
   say,
   waitForSentAfter,
 } from "./mcp-approval-flow.ts";
-import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
+import { countOf, lastToolResult } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { sentTexts } from "./trigger-flow.ts";
 
@@ -30,51 +25,6 @@ const namesOfOthers = [
   "Week",
   ...Array.from({ length: pageCount - 3 }, (_, index) => `Page ${index + 1}`),
 ];
-
-const copyColumns = {
-  billy_pages:
-    "owner_id, version, created_at, last_opened_at, NULL, forget_count, last_version, deleted_at",
-  billy_page_versions:
-    "version, ?, locale, layout, sources, 'untrusted', read_untrusted_file_text, source_event_id, created_at, undone_at",
-} as const;
-
-const copyPage = async (ownerId: string, fromId: string, name: string) => {
-  const pageId = crypto.randomUUID();
-  await sqlIn(
-    ownerId,
-    `INSERT INTO billy_pages (page_id, owner_id, version, created_at, last_opened_at, card_event_id, forget_count, last_version, deleted_at) SELECT ?, ${copyColumns.billy_pages} FROM billy_pages WHERE page_id = ?`,
-    pageId,
-    fromId
-  );
-  await sqlIn(
-    ownerId,
-    `INSERT INTO billy_page_versions (page_id, version, name, locale, layout, sources, trust_level, read_untrusted_file_text, source_event_id, created_at, undone_at) SELECT ?, ${copyColumns.billy_page_versions} FROM billy_page_versions WHERE page_id = ?`,
-    pageId,
-    name,
-    fromId
-  );
-  return pageId;
-};
-
-const ownerWithManyPages = async (userId: number) => {
-  const { ownerId, runId } = await ownerWithRuns(userId);
-  const heartId = await makePageCard(userId, {
-    ...pageInput([distanceSource(runId)]),
-    name: "Heart",
-  });
-  const otherIds = await Promise.all(
-    namesOfOthers.map((name) => copyPage(ownerId, heartId, name))
-  );
-  return { userId, ownerId, heartId, otherIds };
-};
-
-const shownIdsOf = async (ownerId: string) => {
-  const rows = await sqlIn<{ page_id: string }>(
-    ownerId,
-    "SELECT page_id FROM billy_pages WHERE deleted_at IS NULL"
-  );
-  return rows.map(({ page_id }) => page_id).toSorted();
-};
 
 const deleteSet = (pageIds: readonly string[]) => ({
   callTool: billyPagesToolName,
@@ -112,8 +62,10 @@ beforeEach(resetFakes);
 
 describe("a delete of a set of pages", multiTurnTimeout, () => {
   it("deletes 11 of 12 pages in one call that counts one time, and one undo brings all of them back", async () => {
-    const { userId, ownerId, heartId, otherIds } =
-      await ownerWithManyPages(1_204_001);
+    const { userId, ownerId, heartId, otherIds } = await ownerWithPages(
+      1_204_001,
+      namesOfOthers
+    );
     const reply = "I deleted 11 pages and kept Heart.";
     scriptModel([listPages, deleteSet(otherIds), { say: reply }]);
 
@@ -135,7 +87,10 @@ describe("a delete of a set of pages", multiTurnTimeout, () => {
   });
 
   it("counts one time toward the limit of changes with no named target", async () => {
-    const { userId, ownerId, otherIds } = await ownerWithManyPages(1_204_004);
+    const { userId, ownerId, otherIds } = await ownerWithPages(
+      1_204_004,
+      namesOfOthers
+    );
     const [first = "", second = "", third = "", ...rest] = otherIds;
     scriptModel([
       deleteSet(rest),
@@ -153,7 +108,7 @@ describe("a delete of a set of pages", multiTurnTimeout, () => {
   });
 
   it("says the count in one sentence of code when the reply does not", async () => {
-    const { userId, otherIds } = await ownerWithManyPages(1_204_002);
+    const { userId, otherIds } = await ownerWithPages(1_204_002, namesOfOthers);
     scriptModel([listPages, deleteSet(otherIds), { say: "Only Heart stays." }]);
 
     await say(userId, removeAllButOne, fakeTelegram.sent.length);
@@ -162,7 +117,10 @@ describe("a delete of a set of pages", multiTurnTimeout, () => {
   });
 
   it("deletes nothing when one id is unknown", async () => {
-    const { userId, ownerId, otherIds } = await ownerWithManyPages(1_204_003);
+    const { userId, ownerId, otherIds } = await ownerWithPages(
+      1_204_003,
+      namesOfOthers
+    );
 
     await callPages(userId, {
       op: "delete",
@@ -180,7 +138,10 @@ describe(
   multiTurnTimeout,
   () => {
     it("deletes no page of the set, and single deletes stop at the limit", async () => {
-      const { userId, ownerId, otherIds } = await ownerWithManyPages(1_204_010);
+      const { userId, ownerId, otherIds } = await ownerWithPages(
+        1_204_010,
+        namesOfOthers
+      );
       const [first = "", second = "", third = "", fourth = "", ...rest] =
         otherIds;
       scriptModel([
@@ -200,8 +161,10 @@ describe(
     });
 
     it("waits for one tap, and the tap deletes the set with one undo", async () => {
-      const { userId, ownerId, heartId, otherIds } =
-        await ownerWithManyPages(1_204_011);
+      const { userId, ownerId, heartId, otherIds } = await ownerWithPages(
+        1_204_011,
+        namesOfOthers
+      );
       scriptModel([
         listPages,
         deleteSet(otherIds),

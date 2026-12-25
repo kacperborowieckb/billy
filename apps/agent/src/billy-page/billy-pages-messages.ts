@@ -1,3 +1,5 @@
+import { allPagesListLimit } from "./page-list-limits.ts";
+
 export const pageNotReadyMessage =
   "The page could not be made or read. Tell the Owner that it did not work.";
 
@@ -18,6 +20,17 @@ export const deletedNext =
 
 export const setDeletedNext =
   "These pages left the list, and their earlier cards open nothing. pagesLeft is the number of pages that stay: when it is more than the Owner wants to keep, call op list and delete the rest now. Say it in one short sentence, with the number of deleted pages in digits and what stays. Do not list the deleted pages, and do not offer an undo.";
+
+export const otherPagesInFacts = (others: number) =>
+  `- ${others} more pages are there. When the subject can have a page that is not in this list, find it by words with op list before you make a new one.`;
+
+export const moreFoundNext = (reached: number, total: number) =>
+  `${total - reached} more pages have these words. When the Owner means them too, get them with the same words and offset ${reached}.`;
+
+export const morePagesNext = (reached: number, total: number) =>
+  `${total - reached} more pages are there. When you look for one page, find it by words. When the Owner asked for their pages in general, send only the pages of this list, and say in one short sentence how many more there are and that the Pages list in the app shows all of them. When they asked for all pages, or for a set such as all but one, get the rest first: op list with all true and offset ${reached}, which gives up to ${allPagesListLimit}, and more calls in the same step when that is not enough.`;
+
+export const noPageFoundNext = `No page has one of these words in its name. The name can say it in another way or in another language, so call op list with all true and no words, and look at the names before you say that there is no such page.`;
 
 export const deleteNeedsPagesMessage =
   "Nothing is deleted. op delete needs pageIds: the id of each page that goes.";

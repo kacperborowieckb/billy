@@ -2,7 +2,7 @@ import { Effect } from "effect";
 
 import { forModelOf } from "../code-mode/script-taint.ts";
 import { ownAccountsOutputOf } from "./billy-pages-result-sources.ts";
-import type { StoredPage } from "./billy-pages.ts";
+import type { ListedPage, StoredPage } from "./billy-pages.ts";
 import type { MakePageServices } from "./make-page.ts";
 import { connectionsReadBy, shownDeclarationOf } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
@@ -10,7 +10,11 @@ import type { PageValue } from "./page-value.ts";
 
 type ReadPageServices = Pick<MakePageServices, "pages" | "recordReads">;
 
-export const listedPageOf = (page: StoredPage) => ({
+export const listedPageOf = (
+  page: Omit<ListedPage, "lastOpenedAt" | "lastUsedAt"> & {
+    readonly lastOpenedAt: string | null | undefined;
+  }
+) => ({
   pageId: page.pageId,
   name: textForModel(page.name, page),
   version: page.version,

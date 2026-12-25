@@ -11,6 +11,7 @@ import { noNewResultProblem } from "../src/billy-page/update-page.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { stoppedJobPressNotice } from "../src/personal-agent/job-press.ts";
 import {
+  callPages,
   cardsShown,
   distanceSource,
   lastValuesOf,
@@ -36,6 +37,7 @@ import {
   tapUpdate,
 } from "./billy-page-research-flow.ts";
 import { ownerWithCalendar } from "./billy-page-service-flow.ts";
+import { copyPage } from "./billy-page-set-flow.ts";
 import {
   fakeJobModel,
   holdJobModel,
@@ -54,7 +56,7 @@ import {
 import { agentOf } from "./forget-test-agent.ts";
 import { finishJob, jobsOf, sentTexts, waitFor } from "./job-start-flow.ts";
 import { mcpCallOf, say } from "./mcp-approval-flow.ts";
-import { countOf, lastToolResult } from "./routine-flow.ts";
+import { countOf, lastToolResult, sqlIn } from "./routine-flow.ts";
 import { addOwner, pressUpdate, telegramWebhook } from "./telegram-requests.ts";
 
 const multiTurnTimeout = { timeout: 60_000 };
@@ -187,7 +189,7 @@ describe(
   () => {
     it("is named when the chat reads the page later, so the private account rule holds", async () => {
       const userId = 1_169_005;
-      await ownerWithCalendar(userId);
+      const { ownerId } = await ownerWithCalendar(userId);
       const pageId = await pageOfJob(userId, [
         searches,
         mcpCallOf(testMcpCatalogId, "list_events", {
@@ -207,6 +209,20 @@ describe(
       expect(lastToolResult()).toMatchObject({
         value: { ownAccounts: [testMcpCatalogId] },
       });
+
+      const gardenId = await copyPage(ownerId, pageId, "Garden");
+      await sqlIn(
+        ownerId,
+        "UPDATE billy_page_versions SET sources = '[]' WHERE page_id = ?",
+        gardenId
+      );
+      await callPages(userId, { op: "list" });
+      expect(lastToolResult()).toMatchObject({
+        value: { total: 2, ownAccounts: [testMcpCatalogId] },
+      });
+      await callPages(userId, { op: "list", words: "garden" });
+      expect(lastToolResult()).toMatchObject({ value: { total: 1 } });
+      expect(lastToolResult()).not.toHaveProperty("value.ownAccounts");
     });
   }
 );

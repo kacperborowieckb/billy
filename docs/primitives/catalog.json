@@ -1480,7 +1480,7 @@
         "The Devices screen lists the Devices of the Owner, revokes another Device, and unpairs this iPhone. The app ends its pairing on the DeviceRevoked frame, a close with code 4403, or a 401 from the device list after a failed connect: it deletes the Keychain pairing, every row of the phone cache, and the opened document.",
         "The Allowed without asking screen (app/grants.tsx) opens from the ... menu: it reads the live Grants over the device socket on focus, shows each with its use count and last use, and revokes one with RevokeGrant.",
         "The Progress screen (app/progress.tsx, src/progress) is the first entry of the Pages screen: it shows each Routine with its pinned Metrics as metric tiles, with choice chips to pick one Routine. It shows the cached list at once and reads a new Progress frame on focus, after each connect, and after each TranscriptChanged; the phone cache keeps only the newest list, so a forgotten Routine leaves the screen and the cache.",
-        "The Pages screen (app/pages, src/pages) opens from the ... menu and lists Progress and each Billy Page, the last used first. One page screen shows any page in a web view: the values that the phone keeps, then the current ones, also offline. A Page card in the chat opens it, and a new transcript revision removes the kept pages.",
+        "The Pages screen (app/pages, src/pages) opens from the ... menu and lists Progress and each Billy Page, the last used first, with a search field. One page screen shows any page in a web view: the values that the phone keeps, then the current ones, also offline. A Page card in the chat opens it, and a new transcript revision removes the kept pages.",
         "The paperclip menu and the voice memo button send a File: the app keeps a copy and an outbox row, uploads it with a client message id to POST /app/files while the socket is connected, tries again until it is stored, and shows a stored File by its name and kind."
       ],
       "roots": ["apps/mobile"],
@@ -1517,7 +1517,8 @@
         "The approval contract defines the PressApproval and ShowApprovalDetails frames of the app, the PressStored and PressAnswered frames of the server, the answers of a press, and the button labels (approvalButtonLabels) that Telegram and the app show; the transcript contract defines the shown fields of an Approval in the BillyApprovals and ApprovalsEdited items, with optional answerLabels that replace Approve and Reject for that Approval (a Routine card shows Start and No).",
         "The routine-progress contract defines the ReadProgress frame of the app and the Progress frame of the server: each Routine with its state and its pinned Metrics, each with windows of at least 2 numbers and a delta line.",
         "The upload contract (upload.ts) holds the upload route, the 20 MB limit, the upload metadata, and its answer.",
-        "The page contract (billy-page.ts) holds the routes that open, update, and list Billy Pages, their requests, and their answers."
+        "The page contract (billy-page.ts) holds the routes that open, update, and list Billy Pages, their requests, and their answers.",
+        "withMostWords (word-search.ts) searches named items by words with no regard to accents, in the app and in the agent; wordsOf gives the folded words of a text."
       ],
       "roots": ["packages/contracts"],
       "docs": [
@@ -2099,11 +2100,12 @@
       "purpose": [
         "Makes, stores, sends, and opens the pages of the Owner (apps/agent/src/billy-page).",
         "BillyPages is the store: a page, its versions, the last value of each source, and its files.",
+        "listPages finds pages by words, with a limit; the list of BillyPages has only the fields of a row, and not the layout.",
         "readPageSource reads one frozen live Page Source (query, script, or service), with its Trust Level, the records that it came from, and the Owner Cost Limit check.",
         "A service source is one frozen MCP read whose relative dates (argumentsOnDay) move with the day of the open. The days of a query move in the same way (metricOnDay), and refuseTypedDays refuses a typed day with no reason.",
         "The query of a page source takes also: more values for each group, each with its own aggregate and filter, or with no aggregate the field of the entry that gave the first value. withMoreInEachGroup puts them into the same list, so one table row has them all.",
         "refuseChangeOfNothing refuses a change that shows the same page (showsSamePage) before the gate, so it makes no look and uses no repair and no change of the limit.",
-        "pageFactsText gives the facts for a new page before its layout: the Notes of the request, the fields of the Routines, what each connected service holds with its tools that read, and the pages that the Owner has, so that more on the same subject becomes a change. op prepare returns them, and factsOfRun puts them one time in the first refusal of a chat run.",
+        "pageFactsText gives the facts for a new page before its layout: the Notes of the request, the fields of the Routines, what each connected service holds with its tools that read, and a few pages that the Owner has (pagesForRequest), so that more on the same subject becomes a change. op prepare returns them, and factsOfRun puts them one time in the first refusal of a chat run.",
         "refuseForgottenServices refuses a new page until each ready connected service is read or left out with a reason.",
         "A research source holds the result that a Background Job wrote, with a date of code. researchValueOf checks its links, pictures, and size, and updatePage starts the job of an Update.",
         "checkedVersionOf is the one way to a new version: it refuses typed numbers, sources that do not answer, layout problems, and each problem that Billy sees in the pictures of the page (lookOrRefuse, with a limit of repairs). makePage stores its result with the picture.",

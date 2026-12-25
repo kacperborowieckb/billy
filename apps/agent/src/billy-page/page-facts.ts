@@ -8,9 +8,12 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import type { Note } from "../notes/notes.ts";
 import { defaultSearchLimit } from "../notes/search-notes-tool.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
-import type { StoredPage } from "./billy-pages.ts";
+import { otherPagesInFacts } from "./billy-pages-messages.ts";
+import type { ListedPage } from "./billy-pages.ts";
 import type { MakePageServices } from "./make-page.ts";
+import { pageListLimit } from "./page-list-limits.ts";
 import { taintOfParts, textForModel } from "./page-taint.ts";
+import { pagesForRequest } from "./pages-for-request.ts";
 import type { RecordSourceServices } from "./read-page-source.ts";
 
 export interface PageFactsServices extends Pick<
@@ -31,7 +34,7 @@ const routineLineOf = ({ routineId, name, trackers }: StoredRoutine) => {
   return `- ${name}, routineId ${routineId}, fields: ${fields.join(", ")}`;
 };
 
-const pageLineOf = ({ pageId, name, trustLevel }: StoredPage) =>
+const pageLineOf = ({ pageId, name, trustLevel }: ListedPage) =>
   trustLevel === "untrusted"
     ? `- pageId ${pageId}, with a name from outside text that op list shows`
     : `- ${JSON.stringify(name)}, pageId ${pageId}`;
@@ -56,6 +59,15 @@ const serviceLinesOf = (services: ConnectedServices) =>
         reads.length === 0 ? "" : ` It reads with ${reads.join(", ")}.`;
       return `- ${entry.catalogId}: ${entry.description}${readWith}`;
     });
+
+const pageLinesOf = (pages: readonly ListedPage[], request: string) => {
+  const shown = pagesForRequest(pages, request).slice(0, pageListLimit);
+  const others = pages.length - shown.length;
+  return [
+    ...shown.map(pageLineOf),
+    ...(others === 0 ? [] : [otherPagesInFacts(others)]),
+  ];
+};
 
 const partOf = (heading: string, lines: readonly string[]) =>
   lines.length === 0 ? [] : [`${heading}\n${lines.join("\n")}`];
@@ -104,7 +116,7 @@ export const pageFactsText = Effect.fnUntraced(function* pageFactsText(
         ]),
     ...partOf(
       "Pages that the Owner has. When the request is about the subject of one of them, change that page with op change and make no second one, except when the Owner asks for a new page:",
-      storedPages.map(pageLineOf)
+      pageLinesOf(storedPages, request)
     ),
     ...partOf(
       `Connected services. When one holds a part of the answer, such as the events of the days that the page is about, get the input of its read tool with ${findMcpToolsToolName}, read it now, and add a source of the kind service. Name each other one in servicesLeftOut:`,

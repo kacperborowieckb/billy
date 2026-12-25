@@ -2,6 +2,7 @@ import { pageCopyForms } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
 import { ServiceLeftOutSchema } from "./left-out-services.ts";
+import { allPagesListLimit, pageListLimit } from "./page-list-limits.ts";
 import {
   ChangedLiveSourcesSchema,
   ChangedSourcesSchema,
@@ -13,7 +14,7 @@ const PageIdField = Schema.String.pipe(
 );
 
 const opsText =
-  "make: a new page; needs request, name, locale, layout, and sources, and servicesLeftOut for each ready connected service that no source reads. list: every page of the Owner. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
+  "make: a new page; needs request, name, locale, layout, and sources, and servicesLeftOut for each ready connected service that no source reads. list: finds pages, with the last used first, and gives total, the number of all that match; takes words, all, and offset. Send only the pages that the Owner means, and all of them only when they ask for all. read: the layout, the sources, and the last values of one page; needs pageId. send: the card of one page again; needs pageId. change: the next version of one page; needs pageId, request, and only what changes of name, locale, layout, and sources.";
 
 const pageFields = {
   pageId: Schema.optionalKey(PageIdField),
@@ -52,6 +53,30 @@ const pageFields = {
       })
     )
   ),
+  words: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          "For op list: the words of the name or the subject that the Owner said. Make one call for each page or subject. A word also finds a longer word that starts with it. Leave it out for a general request, such as my pages, or for a set of all pages.",
+      })
+    )
+  ),
+  all: Schema.optionalKey(
+    Schema.Boolean.pipe(
+      Schema.annotate({
+        description: `For op list: true only when the Owner wants each of their pages, or a set such as all but one. Then one call gives up to ${allPagesListLimit} pages. Without it, a call gives ${pageListLimit}, which is enough for a general request such as my pages.`,
+      })
+    )
+  ),
+  offset: Schema.optionalKey(
+    Schema.Int.pipe(
+      Schema.check(Schema.isGreaterThanOrEqualTo(0)),
+      Schema.annotate({
+        description:
+          "For op list: how many pages to skip. Use the number of pages that you already have to get the next ones.",
+      })
+    )
+  ),
   servicesLeftOut: Schema.optionalKey(
     Schema.Array(ServiceLeftOutSchema).pipe(
       Schema.annotate({
@@ -76,7 +101,7 @@ export const ChatPagesInput = Schema.Struct({
       Schema.check(Schema.isMinLength(1)),
       Schema.annotate({
         description:
-          "For op delete: the id of each page that goes, all in one call, so that one undo brings all of them back. When the Owner wants to keep only some pages, call op list first and give the id of each other page.",
+          "For op delete: the id of each page that goes, all in one call, so that one undo brings all of them back. When the Owner wants to keep only some pages, call op list first, until you have all of them, and give the id of each other page.",
       })
     )
   ),

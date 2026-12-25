@@ -4,6 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { clearPhoneCache } from "../src/chat/phone-cache.ts";
 import { replyTargetOfPage } from "../src/pages/ask-about-page.ts";
+import { foundPages } from "../src/pages/found-pages.ts";
 import { openPage, openPageList, refreshPage } from "../src/pages/open-page.ts";
 import { startPageUpdate } from "../src/pages/page-update.ts";
 import { sharePage } from "../src/pages/share-page.ts";
@@ -519,4 +520,44 @@ test("Share says why there is no copy", async () => {
       reason: expected,
     });
   }
+});
+
+const pageOfNumber = (number) => ({
+  pageId: `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`,
+  name: `Report ${number}`,
+  lastUsedAt: "2026-12-24T08:00:00Z",
+});
+
+test("a search in 200 pages gives only the pages with its words, also offline", async () => {
+  const oldPage = { ...pageOfNumber(0), name: "Wycieczka do Łodzi" };
+  const manyPages = [
+    ...Array.from({ length: 199 }, (_, index) => pageOfNumber(index + 1)),
+    oldPage,
+  ];
+  const { cache, open } = await phoneWithCache();
+  await viewsOf(openPageList, {
+    cache,
+    requests: { ...offline, list: () => done({ pages: manyPages }) },
+  });
+  const reopened = await open("device-1");
+  const views = await viewsOf(openPageList, {
+    cache: reopened,
+    requests: offline,
+  });
+  const { pages } = views.at(-1);
+
+  assert.deepEqual(foundPages(pages, " "), {
+    pages: manyPages,
+    hasProgress: true,
+  });
+  assert.deepEqual(foundPages(pages, "lodz"), {
+    pages: [oldPage],
+    hasProgress: false,
+  });
+  assert.deepEqual(foundPages(pages, "report 199").pages, [manyPages[198]]);
+  assert.deepEqual(foundPages(pages, "prog"), { pages: [], hasProgress: true });
+  assert.deepEqual(foundPages(pages, "garden"), {
+    pages: [],
+    hasProgress: false,
+  });
 });
