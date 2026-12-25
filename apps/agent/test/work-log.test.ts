@@ -3,9 +3,11 @@ import { Effect, Option } from "effect";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { BackgroundJobs } from "../src/background-job/background-jobs.ts";
+import { endedWithInvalidCallOutput } from "../src/background-job/run-job-turn.ts";
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
+import { readFileToolName } from "../src/file/file-tool-names.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { undoReceiptItemToolName } from "../src/receipt/undo-output.ts";
 import { correctionNeedsOwnerWordsMessage } from "../src/work-log/work-log-chat-tool.ts";
@@ -31,6 +33,7 @@ import {
   handsOver,
   jobsOf,
   jobToolResults,
+  keepWorking,
   ownerWhoWrote,
   sentTexts,
   setsDueTask,
@@ -97,6 +100,29 @@ const pageForOwnerText = async (ownerId: string) =>
       )
     )
   );
+
+const invalidLog = {
+  callTool: logWorkToolName,
+  input: { entries: "Flat A for 2800 zł" },
+};
+
+const failedJobCallsOf = async (ownerId: string) => {
+  const traces = await rowsOf<{ record: string }>(
+    ownerId,
+    "SELECT record FROM turn_traces ORDER BY sequence"
+  );
+  return traces
+    .map(
+      ({ record }) =>
+        JSON.parse(record) as {
+          task: string;
+          steps: { toolCalls: { name: string; failed: boolean }[] }[];
+        }
+    )
+    .filter(({ task }) => task === "job_turn")
+    .flatMap(({ steps }) => steps.flatMap(({ toolCalls }) => toolCalls))
+    .flatMap(({ name, failed }) => (failed ? [name] : []));
+};
 
 const loadsWorkLog = {
   callTool: loadToolsToolName,
@@ -200,6 +226,87 @@ describe("The Work Log of a Scheduled Task", slow, () => {
     const written = await writtenEntriesOf(ownerId);
     expect(written.map(({ is_new }) => is_new)).toEqual([1, 0]);
     expect(written.map((entry) => entry.knows_private_text)).toEqual([0, 0]);
+  });
+
+  it("keeps the Finding when the job ends in the same step as an invalid log_work and then corrects it", async () => {
+    const ownerId = await ownerWhoWrote(1_161_001);
+    scriptModel([handsOver]);
+    scriptJobModel([
+      { callTogether: [invalidLog, finishJob("Flat A, too early.")] },
+      {
+        callTogether: [
+          logs(flatAt(flatA, "Flat A for 2800 zł")),
+          finishJob("Flat A is free."),
+        ],
+      },
+    ]);
+
+    await firesTask(ownerId, "Look for a flat");
+
+    await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
+    expect(await writtenEntriesOf(ownerId)).toMatchObject([
+      { kind: "found", text: "Flat A for 2800 zł", finding_key: flatA },
+    ]);
+    expect(await outcomesOf(ownerId)).toEqual(["job_finished"]);
+    expect(JSON.stringify(fakeJobModel.doGenerateCalls[1]?.prompt)).toContain(
+      endedWithInvalidCallOutput
+    );
+  });
+
+  it("does not go to the next step when keep_working comes with an invalid log_work", async () => {
+    const ownerId = await ownerWhoWrote(1_161_002);
+    scriptModel([handsOver]);
+    scriptJobModel([
+      { callTogether: [invalidLog, keepWorking("Too early.")] },
+      logs(flatAt(flatA, "Flat A for 2800 zł")),
+      keepWorking("Flat A is logged."),
+      finishJob("Flat A is free."),
+    ]);
+
+    await firesTask(ownerId, "Look for a flat");
+
+    await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
+    expect(await writtenEntriesOf(ownerId)).toHaveLength(1);
+    expect(await jobsOf(ownerId)).toMatchObject([
+      { status: "done", steps_done: 2 },
+    ]);
+  });
+
+  it("ends the job at once when the other call of the step was refused for a reason that is not its input", async () => {
+    const ownerId = await ownerWhoWrote(1_161_003);
+    scriptModel([handsOver]);
+    scriptJobModel([
+      {
+        callTogether: [
+          { callTool: readFileToolName, input: { fileId: "no-such-file" } },
+          finishJob("Flat A is free."),
+        ],
+      },
+    ]);
+
+    await firesTask(ownerId, "Look for a flat");
+
+    await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
+    expect(fakeJobModel.doGenerateCalls).toHaveLength(1);
+    expect(await failedJobCallsOf(ownerId)).toEqual([readFileToolName]);
+  });
+
+  it("still sends the result when each call up to the step limit is invalid", async () => {
+    const ownerId = await ownerWhoWrote(1_161_004);
+    scriptModel([handsOver]);
+    scriptJobModel(
+      Array.from({ length: defaultBehaviorConfig.jobTurnMaxToolSteps }, () => ({
+        callTogether: [invalidLog, finishJob("Flat A is free.")],
+      }))
+    );
+
+    await firesTask(ownerId, "Look for a flat");
+
+    await waitFor(() => expect(sentTexts()).toEqual(["Flat A is free."]));
+    expect(fakeJobModel.doGenerateCalls).toHaveLength(
+      defaultBehaviorConfig.jobTurnMaxToolSteps
+    );
+    expect(await writtenEntriesOf(ownerId)).toEqual([]);
   });
 
   it("knows private text after a job read a Note of the Owner, and the next job that gets the entry knows it too", async () => {

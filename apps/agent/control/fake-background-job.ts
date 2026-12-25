@@ -4,6 +4,7 @@ import { stopBackgroundJobToolName } from "../src/background-job/stop-background
 import { maxPdfPages } from "../src/file/file-limits.ts";
 import { findFilesToolName } from "../src/file/file-tool-names.ts";
 import { readFilePagesToolName } from "../src/file/read-file-pages-tool-name.ts";
+import { logWorkToolName } from "../src/work-log/work-log-values.ts";
 import {
   fakeBrowseJobMessage,
   fakeShowJobMessage,
@@ -51,23 +52,30 @@ const fakeJobModes = [
   "wait",
   "part",
   "page",
+  "log",
 ] as const;
 
 type FakeJobMode = (typeof fakeJobModes)[number];
 
 type Messages = (typeof ChatCompletionBodySchema.Type)["messages"];
 
-const callOf = (step: number, name: string, input: object) => ({
+interface FakeCall {
+  readonly name: string;
+  readonly input: object;
+}
+
+const callsOf = (step: number, calls: readonly FakeCall[]) => ({
   role: "assistant",
   content: null,
-  tool_calls: [
-    {
-      id: `call-job-${step}`,
-      type: "function",
-      function: { name, arguments: JSON.stringify(input) },
-    },
-  ],
+  tool_calls: calls.map(({ name, input }, index) => ({
+    id: `call-job-${step + index}`,
+    type: "function",
+    function: { name, arguments: JSON.stringify(input) },
+  })),
 });
+
+const callOf = (step: number, name: string, input: object) =>
+  callsOf(step, [{ name, input }]);
 
 export const fakeHandOverMessage = () =>
   callOf(0, startBackgroundJobToolName, {});
@@ -216,6 +224,25 @@ const noteJobTurnMessage = (text: string, results: readonly string[]) =>
     ? callOf(1, captureNoteToolName, { text })
     : callOf(2, finishJobToolName, { result: "I saved your Note." });
 
+const logJobTurnMessage = (finding: string, results: readonly string[]) =>
+  callsOf(results.length + 1, [
+    {
+      name: logWorkToolName,
+      input: {
+        entries:
+          results.length === 0
+            ? finding
+            : [{ kind: "found", text: finding, findingKey: finding }],
+      },
+    },
+    {
+      name: finishJobToolName,
+      input: {
+        result: `I logged: ${finding}`,
+      },
+    },
+  ]);
+
 const notepadOf = (jobContext: string) => {
   const lines = jobContext.split("\n");
   return lines[lines.indexOf(notepadLabel) + 1] ?? "";
@@ -246,6 +273,9 @@ const fakeJobTurnMessage = (messages: Messages) => {
   }
   if (mode === "note") {
     return noteJobTurnMessage(fileWords, results);
+  }
+  if (mode === "log") {
+    return logJobTurnMessage(fileWords, results);
   }
   if (mode === "wait") {
     return waitJobTurnMessage(jobContext, fileWords);
