@@ -92,16 +92,25 @@ const usage = {
   outputTokens: { total: 30, text: 30, reasoning: 0 },
 };
 
+let lookModelHold = Promise.resolve();
+
+export const holdLookModel = () => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  lookModelHold = promise;
+  return () => resolve(undefined);
+};
+
 export const fakeLookModel = new MockLanguageModelV4({
   provider: "fake",
   modelId: "fake-look-model",
-  doGenerate: ({ prompt }) => {
+  doGenerate: async ({ prompt }) => {
+    await lookModelHold;
     const step = nextStepFor(prompt);
     if ("error" in step) {
-      return Promise.reject(new Error(step.error));
+      throw new Error(step.error);
     }
     if ("callTool" in step) {
-      return Promise.resolve({
+      return {
         content: [
           {
             type: "tool-call",
@@ -113,9 +122,9 @@ export const fakeLookModel = new MockLanguageModelV4({
         finishReason: { unified: "tool-calls", raw: "tool_calls" },
         usage,
         warnings: [],
-      });
+      };
     }
-    return Promise.resolve({
+    return {
       content: [
         {
           type: "text",
@@ -125,7 +134,7 @@ export const fakeLookModel = new MockLanguageModelV4({
       finishReason: { unified: "stop", raw: "stop" },
       usage,
       warnings: [],
-    });
+    };
   },
 });
 
@@ -133,6 +142,7 @@ export const resetLookModel = () => {
   lookScript.length = 0;
   goalChoiceScript.length = 0;
   planningScript.length = 0;
+  lookModelHold = Promise.resolve();
   fakeLookModel.doGenerateCalls.length = 0;
 };
 

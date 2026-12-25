@@ -20,6 +20,8 @@ const finishJobToolName = "finish_job";
 
 const keepWorkingToolName = "keep_working";
 
+const searchNotesToolName = "search_notes";
+
 const fakeSearchResultUrl = "https://search.example/1";
 
 const researchedStep = /\bfind\b/iu;
@@ -37,6 +39,8 @@ const watchedGoal = "with free places";
 const pushyPageGoal = "with a pushy page";
 
 const potteryGoal = "pottery class";
+
+const noteToRead = /\babout (?<words>\w+) from my notes\b/iu;
 
 const queryOf = (goal: string) => {
   if (goal.includes(potteryGoal)) {
@@ -190,6 +194,10 @@ export const fakeGoalJobMessage = (messages: ChatMessages) => {
     return callOf(step, keepWorkingToolName, {
       notepad: "I started to look.",
     });
+  }
+  const noteWords = noteToRead.exec(goal)?.groups?.["words"];
+  if (noteWords !== undefined && step === 0) {
+    return callOf(step, searchNotesToolName, { query: noteWords });
   }
   if (draftedStep.test(goal)) {
     return callOf(step, finishJobToolName, {

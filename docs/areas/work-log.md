@@ -60,6 +60,7 @@ The step that [plans the next job](goals.md#the-planning-step) of a goal sees a 
   - the jobs of a forgotten subject, each job that read a forgotten record, and each running job that has a deleted entry or a forgotten message in its input, notepad, or steering;
   - the Files of these jobs, and the entries that came from them.
 - **A Forget of a Profile entry or a Routine** also takes each running job that has a Part or an open card of a Part, because its Part Brief can hold that text ([Background Jobs](background-jobs.md#storage-and-forget)).
+- **A deleted entry leaves its record ids behind.** When the Owner deletes an entry, code first adds its `record_ids` to each entry and each Planned Job that keeps the id of the deleted entry (`handOverRecordIdsOf`). So a later Forget of the record still reaches them. An undo puts the entry back as it was.
 - **A job goes as a whole**, with its instance, its Job Turns, their Traces, its sent result, and its open cards. A running one ends at once: it sends nothing, and it writes no entry.
 - **The preview** names the count of jobs and of entries.
 - **The Owner.** Forget-me for the account deletes all entries with the storage of the Personal Agent.
@@ -71,6 +72,7 @@ The step that [plans the next job](goals.md#the-planning-step) of a goal sees a 
 - A crash between the send of a short run and its commit leaves the entry `unfinished`.
 - An open Proposal in the input of a short run does not set `may_hold_private_text`, as in decision 0131. `knows_private_text` is true there.
 - A Forget does not follow an entry into an ended job that read only the entry and not the forgotten record. That job keeps its sent result.
+- A running job, or an open card, that read an entry which the Owner then deleted keeps only the id of the entry. A Forget of the record behind it does not reach that job or card.
 - A read of the Profile is not recorded, so a Forget of a Profile entry finds only the entries that name its id. A text in other words with no id also stays when the run did not read the record in that run.
 - A Forget cannot take back a call to an outside service that already runs. A long read of a running job that ends after the Forget can still write its step progress.
 - A job that ended before this change has no `record_ids`, so a Forget of a record that it read does not reach it. A Forget of its Schedule or watch does.
