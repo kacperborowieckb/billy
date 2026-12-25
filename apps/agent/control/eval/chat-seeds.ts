@@ -299,7 +299,7 @@ export const chatWithWeekPagesWithoutCalendar: SeedChat = {
               { kind: "script", sources: { notes: true } },
             ],
           },
-          storedAs("20283932-bbb5-4a35-b194-d8dc47c1ca32")
+          storedAs("00000000-0000-4000-8000-000000000001")
         ),
       ],
       reply: "here's your half marathon page: totals, runs, and km per week.",
@@ -310,7 +310,7 @@ export const chatWithWeekPagesWithoutCalendar: SeedChat = {
         makeCall(runsAndReminders, { error: failedInHistory }),
         makeCall(
           { sources: [remindersOnly] },
-          storedAs("3bc0b115-05fc-48c0-971e-d901769eb10c")
+          storedAs("00000000-0000-4000-8000-000000000002")
         ),
       ],
       reply: "your week page is ready, with the reminders until Sunday.",
@@ -324,7 +324,7 @@ export const chatWithWeekPagesWithoutCalendar: SeedChat = {
         ),
         makeCall(
           { ...runsAndReminders, ...servicesWithNoReason },
-          storedAs("cab6c10d-36b7-46ca-9f98-594bd640176f")
+          storedAs("00000000-0000-4000-8000-000000000003")
         ),
       ],
       reply:

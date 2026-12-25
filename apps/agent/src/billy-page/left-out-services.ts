@@ -4,6 +4,7 @@ import type { McpCatalogEntry } from "../mcp/mcp-catalog.ts";
 import { findMcpToolsToolName } from "../mcp/mcp-tool-names.ts";
 import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { refused } from "./page-refused.ts";
+import { isDeclaredResearch } from "./page-source.ts";
 import type { DeclaredSource } from "./page-source.ts";
 
 const leftOutReasons = [
@@ -62,6 +63,12 @@ export interface ServicesThoughtOf {
   readonly readByJob: readonly string[];
 }
 
+const readForResearch = ({
+  sources,
+  readByJob,
+}: Pick<ServicesThoughtOf, "sources" | "readByJob">) =>
+  sources.some(isDeclaredResearch) ? readByJob : [];
+
 export const refuseForgottenServices = (
   { catalog, states }: Pick<McpToolServices, "catalog" | "states">,
   { sources, servicesLeftOut, readByJob }: ServicesThoughtOf
@@ -69,7 +76,7 @@ export const refuseForgottenServices = (
   const thoughtOf = new Set([
     ...connectionsOf(sources),
     ...servicesLeftOut.map(({ connection }) => connection),
-    ...readByJob,
+    ...readForResearch({ sources, readByJob }),
   ]);
   const forgotten = catalog.filter(
     ({ catalogId }) =>
@@ -80,25 +87,36 @@ export const refuseForgottenServices = (
     : Effect.void;
 };
 
+const refusableReasons: ReadonlySet<ServiceLeftOut["because"]> = new Set([
+  "holds_nothing_for_this_page",
+  "owner_left_it_out",
+]);
+
 export const servicesOfPage = (
-  { catalog }: Pick<McpToolServices, "catalog">,
-  { sources, servicesLeftOut, readByJob }: ServicesThoughtOf
+  { catalog, states }: Pick<McpToolServices, "catalog" | "states">,
+  {
+    sources,
+    servicesLeftOut,
+  }: Pick<ServicesThoughtOf, "sources" | "servicesLeftOut">
 ): ServicesOfPage => {
-  const read = new Set([...connectionsOf(sources), ...readByJob]);
+  const ready = catalog.filter(
+    ({ catalogId }) => states.get(catalogId) === "ready"
+  );
+  const onPage = new Set(connectionsOf(sources));
+  const leftOut = new Map(
+    servicesLeftOut
+      .filter(({ connection }) => !onPage.has(connection))
+      .map(({ connection, because }) => [connection, because])
+  );
   return {
-    onPage: catalog
-      .filter(({ catalogId }) => read.has(catalogId))
+    onPage: ready
+      .filter(({ catalogId }) => onPage.has(catalogId))
       .map(({ displayName }) => displayName),
-    notOnPage: servicesLeftOut
-      .filter(({ connection }) => !read.has(connection))
-      .flatMap(({ connection, because }) =>
-        catalog
-          .filter(({ catalogId }) => catalogId === connection)
-          .map(({ displayName, description }) => ({
-            service: displayName,
-            holds: description,
-            because,
-          }))
-      ),
+    notOnPage: ready.flatMap(({ catalogId, displayName, description }) => {
+      const because = leftOut.get(catalogId);
+      return because !== undefined && refusableReasons.has(because)
+        ? [{ service: displayName, holds: description, because }]
+        : [];
+    }),
   };
 };
