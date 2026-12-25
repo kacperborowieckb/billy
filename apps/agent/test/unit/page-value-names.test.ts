@@ -13,12 +13,16 @@ describe("the names of the values that the sources gave", () => {
       valueOf("runs", {
         result: { value: 21, groups: [{ group: "2026-W51", value: 8 }] },
       }),
+      valueOf("best", {
+        rows: [{ exercise: "Squat", reps: { amount: 8, unit: "" } }],
+      }),
       valueOf("race", { day: "2027-03-07", plan: null, notes: ["a secret"] }),
     ]);
 
     expect(names).toEqual([
       "runs.result.value",
       "runs.result.groups (a list with group, value)",
+      "best.rows (a list with exercise, reps.amount, reps.unit)",
       "race.day",
       "race.plan",
       "race.notes (a list)",
