@@ -17,7 +17,7 @@ One headline, a short list of things that Billy does, and one chat window. A cli
 - Billy answers with a card when a card is easier than words. He builds each card from the same four general blocks (`blocks.ts`): rows, a choice, facts, and bars. Do not make a block or a drawing for one example: a new need is a new combination.
 - The card is the thing that the person uses. A pick changes the words of its button, and one press answers. Nothing is asked two times, and there is no second set of buttons in the chat.
 - Billy asks before he spends money or changes a plan. The button says exactly what happens, with the price, and a quiet second answer always exists and gets a reply.
-- The visitor can press everything in a card. With no press, the card answers yes by itself. It waits while a pointer or the keyboard is on it, but not forever, and it waits for the visitor after the first press.
+- The visitor can press everything in a card. With no press, the card answers yes by itself. It waits for a short time while a pointer is on it. After the first press, or when the keyboard focus comes to it, it waits for the visitor.
 - Each example shows one value of the [vision](../../docs/product/vision.md): he writes first, does the work, remembers, keeps habits going, keeps looking, and shows what you need. The examples show where Billy goes, not only what he can do today. The line under "Get Billy" says where he is available now.
 
 ## Layout
