@@ -214,7 +214,7 @@ const applicationTables: readonly StorageEntry[] = [
   personalAgentTable("turn_progress", {
     scope: perOwnerObject,
     content: ownerContent("message"),
-    forget: deleteRows("message", "event_id"),
+    forget: redactRows("message", "event_id"),
     export: exportNone("Working state of a Turn, which a finished Turn drops"),
   }),
   personalAgentTable("turn_stored_inputs", {
