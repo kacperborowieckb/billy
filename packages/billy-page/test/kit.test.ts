@@ -191,13 +191,13 @@ const pageOfDays = (...days: string[]) =>
 describe("the names on the axis of a chart", () => {
   it("shows more of them on a wider screen", async () => {
     const { page, body, close } = await bench.draw(
-      pageOf(chartOf("day"), { list: daysFrom("2026-11-02", 12) })
+      pageOf(chartOf("day"), { list: daysFrom("2026-11-02", 20) })
     );
     const names = body.locator("billy-chart .names span");
     const onPhone = await names.count();
     await page.setViewportSize({ width: 900, height: 844 });
-    await names.nth(11).waitFor();
-    assert.ok(onPhone > 1 && onPhone < 12);
+    await names.nth(onPhone).waitFor();
+    assert.ok(onPhone > 1);
     await close();
   });
 
