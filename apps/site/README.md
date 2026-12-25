@@ -41,9 +41,10 @@ One headline, a short list of things that Billy does, and one chat window. A cli
 
 ## Earlier sites
 
-Two earlier sites are kept as Git tags. To see one, run `git worktree add --detach <folder> <tag>`, then `pnpm install` and `pnpm --filter @repo/site dev` in that folder.
+Three other sites are kept as Git tags, because the owner can still choose one of them. To see one, run `git worktree add --detach <folder> <tag>`, then `pnpm install` and `pnpm --filter @repo/site dev` in that folder.
 
 - `site-planet-world`: the painted planet that turns with the scroll (PR #1090, not merged).
+- `site-planet-ghost`: the same planet with the ghost in place of the beaver (PR #1077, not merged).
 - `site-river-valley`: the paintings, the phone, and the ghost over the river. It was the last site on `main` before this one.
 
 Verification is described in [docs/verification/site.md](../../docs/verification/site.md).
