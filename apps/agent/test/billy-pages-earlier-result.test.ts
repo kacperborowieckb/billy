@@ -41,16 +41,19 @@ const readsCalendar = mcpCallOf(testMcpCatalogId, "list_events", {
 const jobPrompts = () =>
   fakeJobModel.doGenerateCalls.map(({ prompt }) => JSON.stringify(prompt));
 
+const listsSent = () => sentTexts().filter((text) => text === list).length;
+
 const resultFileAfter = async (
   userId: number,
   ownerId: string,
   steps: readonly ScriptedJobStep[]
 ) => {
+  const sentBefore = listsSent();
   await startsJob(userId, [...steps, finishJob(list)], findRequest);
-  await waitFor(() => expect(sentTexts()).toContain(list));
+  await waitFor(() => expect(listsSent()).toBe(sentBefore + 1));
   const [file] = await rowsOf<{ file_id: string }>(
     ownerId,
-    "SELECT file_id FROM files WHERE source_event_id LIKE '%:result'"
+    "SELECT file_id FROM files WHERE source_event_id LIKE '%:result' ORDER BY rowid DESC LIMIT 1"
   );
   return file?.file_id ?? "";
 };
@@ -101,7 +104,7 @@ describe(
       ]);
     });
 
-    it("gets the File again at an Update of its page", async () => {
+    it("gets the File that it read again at an Update of its page, and no other one", async () => {
       const userId = 1_173_302;
       const ownerId = await addOwner(userId);
       const fileId = await resultFileAfter(userId, ownerId, [searches]);

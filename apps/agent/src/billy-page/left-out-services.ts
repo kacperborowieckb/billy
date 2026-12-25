@@ -37,7 +37,7 @@ export const unreadServicesNoteOf = (
     .map(({ connection }) => connection);
   return unread.length === 0
     ? undefined
-    : `Tell the Owner in your reply that the page has nothing from ${unread.join(", ")}, because you could not read it now.`;
+    : `Tell the Owner in your reply that the page has nothing from ${unread.join(", ")}, because the read failed.`;
 };
 
 const connectionsOf = (sources: readonly DeclaredSource[]) =>

@@ -162,7 +162,7 @@ const publicReads = {
     readFileToolName,
     {
       madeByJob: true,
-      webJob: { sources: ["web-search"], links: [siteUrl] },
+      webJob: { sources: ["web-search"], links: siteUrl },
       text: outsideText,
     }
   ),

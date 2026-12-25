@@ -39,7 +39,7 @@ export const foundUrlsOfResults = (
     if (toolName === readFileToolName) {
       return Option.match(webJobTextIn(output), {
         onNone: () => [],
-        onSome: ({ links }) => links,
+        onSome: ({ links }) => urlsInText(links),
       });
     }
     return urlFindingTools.has(toolName)

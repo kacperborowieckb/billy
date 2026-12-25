@@ -22,4 +22,7 @@ export const resultFileNameOf = (
   });
 };
 
-export const resultFileSourceEventIdOf = (jobId: string) => `${jobId}:result`;
+export const resultFileSourceSuffix = ":result";
+
+export const resultFileSourceEventIdOf = (jobId: string) =>
+  `${jobId}${resultFileSourceSuffix}`;

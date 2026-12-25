@@ -115,7 +115,10 @@ describe("a found URL", () => {
   it("comes from the links of the File of a web job, and not from the text of a File", () => {
     const found = foundUrlsOfResults([
       fileOf({
-        webJob: { sources: ["web-search"], links: ["https://found.example/1"] },
+        webJob: {
+          sources: ["web-search"],
+          links: markUntrustedContent("https://found.example/1"),
+        },
       }),
       fileOf({}),
     ]);

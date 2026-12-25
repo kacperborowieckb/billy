@@ -10,7 +10,8 @@ import { findFilesToolName, readFileToolName } from "./file-tool-names.ts";
 import type { FileToolServices } from "./file-tool-services.ts";
 import type { StoredFile } from "./files.ts";
 import { foundFile } from "./found-file.ts";
-import type { WebJobText } from "./web-job-text.ts";
+import { webJobText } from "./web-job-text.ts";
+import type { WebJob } from "./web-job-text.ts";
 
 export const fileNotReadMessage =
   "The File could not be read. Tell the Owner that you could not look in their file.";
@@ -36,13 +37,13 @@ const ReadFileInput = Schema.Struct({
 });
 
 export interface ReadFileServices extends FileToolServices {
-  readonly backgroundJobs: Pick<BackgroundJobs["Service"], "webTextOf">;
+  readonly backgroundJobs: Pick<BackgroundJobs["Service"], "webJobOf">;
 }
 
 const textOfPart = (
   { trustLevel }: StoredFile,
   text: string,
-  webJob: Option.Option<WebJobText>
+  webJob: Option.Option<WebJob>
 ) => {
   if (trustLevel !== "untrusted") {
     return text;
@@ -96,11 +97,13 @@ export const readFileTool = (
           yield* files.recordTextRead(file.fileId, eventId);
           const webJob =
             file.jobId === null
-              ? Option.none<WebJobText>()
-              : yield* backgroundJobs.webTextOf(file.jobId);
+              ? Option.none<WebJob>()
+              : yield* backgroundJobs.webJobOf(file.jobId);
           return {
             ...facts,
-            ...(Option.isSome(webJob) ? { webJob: webJob.value } : {}),
+            ...(Option.isSome(webJob)
+              ? { webJob: webJobText(webJob.value) }
+              : {}),
             part: wanted,
             text: textOfPart(file, text, webJob),
           };

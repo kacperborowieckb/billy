@@ -21,8 +21,8 @@ A job could not read the first list without a loss: code did not know the source
 
 1. **The start names the earlier results.** Code gives a job that the Owner asked for the File id and the name of each result since the oldest of the earlier Owner messages, at most `jobEarlierOwnerMessages` of the newest. It gives no text. The job reads a File only when the goal is about it.
 2. **The job works with exactly those things.** It keeps their links and looks up only the missing facts. It says when a thing is gone, and it puts no other thing in its place. With no earlier result, it looks again and says that the list can differ.
-3. **An Update of a page gets the same list**, because its goal is the same.
-4. **A result from the web keeps its sources.** `read_file` gives the Source Connections and the links of the job that made the File, when that job ended as done and read outside text only from the web: it read no text that can be private, no `untrusted` File text, and no own account. Then the search and the browser stay open, and its links are Found URLs. The text stays Untrusted Content.
+3. **An Update of a page gets the results that the job of the page read**, because its goal is the same ([0147](0147-a-page-from-research-keeps-its-result-and-update-is-a-job-with-the-same-goal.md) point 3 keeps the rest of the request). The page does not keep the other names, so a Forget of an unrelated result does not take the page.
+4. **A result from the web keeps its sources.** `read_file` gives the Source Connections and the links of the job that made the File, when that job ended as done and read outside text only from the web: `mayHoldPrivateText` is false ([0131](0131-the-browser-closes-for-private-text-not-for-text-with-no-source.md)), and it got no `untrusted` File text and read no own account. The new job then has the reach of the first job and no more: the Owner's own Notes and a forward do not change this, as in one job. Then the search and the browser stay open, and its links are Found URLs. The text stays Untrusted Content.
 5. **The job row keeps the links of the result after the end.** Code keeps only links that the job found and that stand in the result. A Forget of the job deletes them.
 
 ## Reasons
@@ -40,6 +40,7 @@ A job could not read the first list without a loss: code did not know the source
 ## Known limits
 
 - A job that ended before this rule has no kept links. A new job reads its result and finds the links again.
+- A Forget of a named result also stops a running job that did not read it, because its start names the File.
 - A File that a running job saved still closes the browser for that job.
 
 ## Rollback

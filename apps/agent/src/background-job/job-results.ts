@@ -2,12 +2,12 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { files } from "../file/file-schema.ts";
-import type { WebJobText } from "../file/web-job-text.ts";
+import type { WebJob } from "../file/web-job-text.ts";
 import type { OwnerId } from "../owner-id.ts";
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { jobOfRow } from "./background-job-row.ts";
 import { backgroundJobs } from "./background-job-schema.ts";
-import { resultFileSourceEventIdOf } from "./job-result-file.ts";
+import { resultFileSourceSuffix } from "./job-result-file.ts";
 import type { EarlierResult } from "./job-start-context.ts";
 import type { JobTrust } from "./job-trust.ts";
 
@@ -30,7 +30,7 @@ export const jobResultQueriesOf = (
         files,
         eq(
           files.sourceEventId,
-          sql`${backgroundJobs.jobId} || ${resultFileSourceEventIdOf("")}`
+          sql`${backgroundJobs.jobId} || ${resultFileSourceSuffix}`
         )
       )
       .where(
@@ -44,7 +44,7 @@ export const jobResultQueriesOf = (
       .limit(count)
       .pipe(Effect.map((rows): readonly EarlierResult[] => rows.toReversed()));
 
-  const webTextOf = (jobId: string) =>
+  const webJobOf = (jobId: string) =>
     database
       .select()
       .from(backgroundJobs)
@@ -56,7 +56,7 @@ export const jobResultQueriesOf = (
           Option.fromUndefinedOr(row).pipe(
             Option.map(jobOfRow),
             Option.filter(({ trust }) => readOutsideTextOnlyFromTheWeb(trust)),
-            Option.map(({ trust, foundUrls }): WebJobText => ({
+            Option.map(({ trust, foundUrls }): WebJob => ({
               sources: trust.sourceConnections,
               links: foundUrls,
             }))
@@ -64,5 +64,5 @@ export const jobResultQueriesOf = (
         )
       );
 
-  return { newestResultsSince, webTextOf };
+  return { newestResultsSince, webJobOf };
 };

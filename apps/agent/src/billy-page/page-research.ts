@@ -115,12 +115,30 @@ export const researchValueOf = Effect.fnUntraced(function* researchValueOf(
   } satisfies PageValue;
 });
 
-export const frozenResearchOf = (
-  { request, trust }: PageResearch,
+const requestWithResultsRead = Effect.fnUntraced(
+  function* requestWithResultsRead({ request, recordIdsRead }: PageResearch) {
+    const { earlierResults, ...asked } = request;
+    if (earlierResults === undefined) {
+      return request;
+    }
+    const read = yield* recordIdsRead;
+    return {
+      ...asked,
+      earlierResults: earlierResults.filter(({ fileId }) =>
+        read.includes(fileId)
+      ),
+    };
+  }
+);
+
+export const frozenResearchOf = Effect.fnUntraced(function* frozenResearchOf(
+  research: PageResearch,
   { data, ...source }: DeclaredResearch
-): FrozenResearch => ({
-  ...source,
-  fields: fieldsOf(data),
-  request,
-  madeWith: trust(),
+) {
+  return {
+    ...source,
+    fields: fieldsOf(data),
+    request: yield* requestWithResultsRead(research),
+    madeWith: research.trust(),
+  } satisfies FrozenResearch;
 });

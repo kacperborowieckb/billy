@@ -242,7 +242,7 @@ const madeFromResearch = Effect.fnUntraced(function* madeFromResearch(
     return yield* refused(researchNeedsJobReason);
   }
   return {
-    source: frozenResearchOf(research, declared),
+    source: yield* frozenResearchOf(research, declared),
     value: yield* researchValueOf(research, declared, {
       maxBytes: behavior.scriptResultMaxBytes,
       taint: { trustLevel, readUntrustedFileText },
