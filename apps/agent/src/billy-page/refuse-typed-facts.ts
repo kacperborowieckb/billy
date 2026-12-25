@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 
-import { routineTodayOf } from "../routine/routine-today.ts";
 import type { DeclaredPage, MakePageServices } from "./make-page.ts";
+import { pageDaysOf } from "./page-days.ts";
 import { refuseTypedDays, refuseUnusableAlso } from "./page-query.ts";
 import { refused } from "./page-refused.ts";
 import type { PageRefused } from "./page-refused.ts";
@@ -55,10 +55,10 @@ const refuseTypedFactsIn = (
   );
 
 const refuseFutureDays = Effect.fnUntraced(function* refuseFutureDays(
-  { sources: { ownerTimeZone } }: Pick<MakePageServices, "sources">,
+  services: Pick<MakePageServices, "sources">,
   { sources }: Pick<DeclaredPage, "sources">
 ) {
-  const today = yield* routineTodayOf(ownerTimeZone);
+  const { today } = yield* pageDaysOf(services.sources);
   yield* refuseTypedFactsIn(sources, (script) =>
     futureDaysTypedIn(script, today)
   );
