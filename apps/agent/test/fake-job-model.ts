@@ -2,8 +2,14 @@ import { MockLanguageModelV4 } from "ai/test";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
 
+export interface ScriptedCall {
+  readonly callTool: string;
+  readonly input: unknown;
+}
+
 export type ScriptedJobStep =
-  | { readonly callTool: string; readonly input: unknown }
+  | ScriptedCall
+  | { readonly callTogether: readonly ScriptedCall[] }
   | { readonly say: string }
   | { readonly waitsFor: Promise<unknown> }
   | { readonly error: string };
@@ -112,15 +118,15 @@ export const fakeJobModel = new MockLanguageModelV4({
         warnings: [],
       };
     }
+    const calls =
+      "callTogether" in scripted ? scripted.callTogether : [scripted];
     return {
-      content: [
-        {
-          type: "tool-call",
-          toolCallId: `job-call-${callNumber}`,
-          toolName: scripted.callTool,
-          input: JSON.stringify(scripted.input),
-        },
-      ],
+      content: calls.map(({ callTool, input }, index) => ({
+        type: "tool-call",
+        toolCallId: `job-call-${callNumber}${index === 0 ? "" : `-${index}`}`,
+        toolName: callTool,
+        input: JSON.stringify(input),
+      })),
       finishReason: { unified: "tool-calls", raw: "tool_calls" },
       usage: jobStepUsage,
       warnings: [],

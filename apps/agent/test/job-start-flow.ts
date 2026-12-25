@@ -17,7 +17,7 @@ import type { Schedule } from "../src/schedule/schedule.ts";
 import { Schedules } from "../src/schedule/schedules.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { fakeJobModel } from "./fake-job-model.ts";
-import type { ScriptedJobStep } from "./fake-job-model.ts";
+import type { ScriptedCall, ScriptedJobStep } from "./fake-job-model.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
 import { rowsOf } from "./forget-test-agent.ts";
 import {
@@ -30,12 +30,12 @@ import { ringAlarm } from "./trigger-flow.ts";
 
 export const handsOver = { callTool: startBackgroundJobToolName, input: {} };
 
-export const finishJob = (result: string): ScriptedJobStep => ({
+export const finishJob = (result: string): ScriptedCall => ({
   callTool: finishJobToolName,
   input: { result },
 });
 
-export const keepWorking = (notepad: string): ScriptedJobStep => ({
+export const keepWorking = (notepad: string): ScriptedCall => ({
   callTool: keepWorkingToolName,
   input: { notepad },
 });
