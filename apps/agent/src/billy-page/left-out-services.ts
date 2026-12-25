@@ -121,9 +121,12 @@ const whyNothingFrom = (
     readForResearch({ sources, readByJob }).includes(catalogId) &&
     reads.failed.has(catalogId) &&
     !inResearch;
-  return because === "read_failed" || failedInJob
-    ? "the read failed"
-    : undefined;
+  if (because === "read_failed" || failedInJob) {
+    return "the read failed";
+  }
+  return because === undefined
+    ? undefined
+    : "you judged that it holds nothing for this page";
 };
 
 export const missingServicesNoteOf = (
