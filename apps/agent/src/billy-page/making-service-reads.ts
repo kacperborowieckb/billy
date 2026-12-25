@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 
-import { sourceDaysOf } from "../code-mode/run-script-tool.ts";
 import { resultOfOutcome } from "../code-mode/script-reads.ts";
 import { maxReadResultCharacters } from "../code-mode/script-runner.ts";
 import { freezeMcpRead } from "../mcp/freeze-mcp-read.ts";
@@ -11,6 +10,7 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
+import { pageDaysOf } from "./page-days.ts";
 import type {
   DeclaredResearch,
   DeclaredServiceSource,
@@ -54,7 +54,7 @@ const frozenServiceSourceOf = Effect.fnUntraced(function* frozenServiceSourceOf(
       ...source.read,
       arguments: argumentsOnDay(
         source.read.arguments,
-        yield* sourceDaysOf(sources)
+        yield* pageDaysOf(sources)
       ),
     },
     eventId,

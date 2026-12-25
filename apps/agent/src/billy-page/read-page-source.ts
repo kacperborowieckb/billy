@@ -3,7 +3,7 @@ import type { Schema } from "effect";
 
 import { declaredOutcomeOf } from "../code-mode/declared-outcome.ts";
 import { HandedOutRecords } from "../code-mode/handed-out-records.ts";
-import { scriptLimitsOf, sourceDaysOf } from "../code-mode/run-script-tool.ts";
+import { scriptLimitsOf } from "../code-mode/run-script-tool.ts";
 import type { ScriptLimitsConfig } from "../code-mode/run-script-tool.ts";
 import { failureMessageOf } from "../code-mode/script-failure.ts";
 import type {
@@ -21,10 +21,10 @@ import type { WindowStatus } from "../cost-limit/cost-limit-status.ts";
 import type { FrozenRead } from "../mcp/frozen-read.ts";
 import { trustLevelOfParts } from "../notes/note.ts";
 import type { PickedEntry } from "../routine/metric-aggregates.ts";
-import { routineTodayOf } from "../routine/routine-today.ts";
 import type { StoredRoutine } from "../routine/routines.ts";
 import { withMoreInEachGroup } from "./groups-with-more.ts";
 import type { MoreValues } from "./groups-with-more.ts";
+import { pageDaysOf } from "./page-days.ts";
 import { metricOnDay, pickedEntryOf, queryOfMore } from "./page-query.ts";
 import type { PageQuery } from "./page-query.ts";
 import type {
@@ -157,10 +157,11 @@ const recordsOfQuery = Effect.fnUntraced(function* recordsOfQuery(
 });
 
 const resultOfQuery = Effect.fnUntraced(function* resultOfQuery(
-  { ownerTimeZone, stores: { routines } }: PageSourceServices,
+  services: PageSourceServices,
   { routineId, query }: FrozenQuery
 ) {
-  const today = yield* routineTodayOf(ownerTimeZone);
+  const { routines } = services.stores;
+  const { today } = yield* pageDaysOf(services);
   const resultOf = (one: PageQuery, ofEntry?: PickedEntry) =>
     routines.answerMetric({
       routineId,
@@ -290,7 +291,7 @@ const answerOfScript = Effect.fnUntraced(function* answerOfScript(
   source: FrozenScript,
   eventId: string
 ) {
-  const days = yield* sourceDaysOf(services);
+  const days = yield* pageDaysOf(services);
   const read = yield* freezeSources(services.stores, {
     sources: source.sources,
     days,
@@ -327,7 +328,7 @@ const answerOfService = Effect.fnUntraced(function* answerOfService(
   { name, read, script }: FrozenServiceSource,
   eventId: string
 ) {
-  const days = yield* sourceDaysOf(services);
+  const days = yield* pageDaysOf(services);
   const answer = yield* services.readService({
     read: { ...read, arguments: argumentsOnDay(read.arguments, days) },
     source: name,

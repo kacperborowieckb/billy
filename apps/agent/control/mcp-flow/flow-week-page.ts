@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { DateTime, Console, Effect, Option } from "effect";
 
 import { argumentsOnDay } from "../../src/billy-page/relative-dates.ts";
-import { localPeriodOf } from "../../src/routine/routine-period.ts";
+import { loggedPeriodOf } from "../../src/routine/routine-period.ts";
 import { fakeTwoStepReminderPrefix } from "../fake-schedule.ts";
 import type { FakeTelegramMessage } from "../local-fakes.ts";
 import { openPageLines } from "../open-page.ts";
@@ -26,7 +26,7 @@ const thisWeek = Effect.map(DateTime.now, (now) =>
       startTime: "{{week | instant}}",
       endTime: "{{week + 1 week | instant}}",
     },
-    { today: localPeriodOf(now, warsaw), timeZone: warsaw }
+    { today: loggedPeriodOf(now, warsaw), timeZone: warsaw }
   )
 );
 

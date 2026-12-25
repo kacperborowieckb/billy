@@ -108,7 +108,7 @@ const refusedOutput = (reason: string) => ({
   next: "Tell the Owner the reason, and give no number of your own.",
 });
 
-export const sourceDaysOf = Effect.fnUntraced(function* sourceDaysOf({
+const sourceDaysOf = Effect.fnUntraced(function* sourceDaysOf({
   ownerTimeZone,
 }: Pick<RunScriptServices, "ownerTimeZone">) {
   const timeZone = Option.getOrElse(

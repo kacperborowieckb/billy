@@ -91,13 +91,13 @@ describe("a page about a week that moves", multiTurnTimeout, () => {
       data: { events: ["Dentist", "Sunday dinner"] },
     });
 
-    vi.setSystemTime(new Date("2027-03-28T22:30:00Z"));
+    vi.setSystemTime(new Date("2027-03-29T02:30:00Z"));
     const nextWeek = await advanceWhile(openPage(userId, pageId));
 
     expect(nextWeek.last["week"]).toEqual(sameWeek.current["week"]);
     expect(nextWeek.current["week"]).toMatchObject({
       data: { events: ["Early flight"] },
-      readAt: expect.stringContaining("2027-03-28T22:30"),
+      readAt: expect.stringContaining("2027-03-29T02:30"),
     });
     expect(nextWeek.current["week"]).not.toHaveProperty("problem");
     const [made, opened, later] = listCalls().map((call) => call.arguments);

@@ -64,6 +64,7 @@ export interface BehaviorConfig {
   readonly maxListedUndoItems: number;
   readonly autoReviewRecentOwnerMessages: number;
   readonly jobEarlierOwnerMessages: number;
+  readonly jobEarlierResults: number;
   readonly autoReviewTimeoutMillis: number;
   readonly autoReviewMaxRefusals: number;
   readonly maxUnaskedChangesPerRun: number;
@@ -150,6 +151,7 @@ export const defaultBehaviorConfig: BehaviorConfig = {
   maxListedUndoItems: 5,
   autoReviewRecentOwnerMessages: 10,
   jobEarlierOwnerMessages: 10,
+  jobEarlierResults: 10,
   autoReviewTimeoutMillis: 45_000,
   autoReviewMaxRefusals: 3,
   maxUnaskedChangesPerRun: 3,
