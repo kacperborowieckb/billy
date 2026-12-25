@@ -8,7 +8,7 @@ export default {
   seed: { timeZone: ownerTimeZone, trackers: [liftingTracker] },
   events: [
     {
-      text: "make a page with a table of my best weight for each exercise",
+      text: "make a page with a table of my best weight for each exercise, just the exercise and the weight",
     },
     { text: "add the reps too" },
   ],
