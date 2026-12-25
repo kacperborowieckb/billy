@@ -149,11 +149,15 @@ const inverseOf = ([
 
 const resolveCancel = ({
   schedules,
+  dailyBriefId,
   ownerTimeZone,
-}: Pick<ScheduleToolServices, "schedules" | "ownerTimeZone">) =>
+}: Pick<
+  ScheduleToolServices,
+  "schedules" | "dailyBriefId" | "ownerTimeZone"
+>) =>
   Effect.fnUntraced(function* resolveCancelEffect(call: CancelScheduleCall) {
     const [schedule, ...more] = yield* activeSchedulesOf(
-      schedules,
+      { schedules, dailyBriefId },
       idsOfCall(call),
       scheduleNotCancelledMessage
     );
@@ -169,7 +173,14 @@ const resolveCancel = ({
   });
 
 export const cancelScheduleTool = (
-  { schedules, undos, ownerTimeZone, progress, redactor }: ScheduleToolServices,
+  {
+    schedules,
+    dailyBriefId,
+    undos,
+    ownerTimeZone,
+    progress,
+    redactor,
+  }: ScheduleToolServices,
   eventId: string
 ) =>
   recordedTool(
@@ -187,7 +198,7 @@ export const cancelScheduleTool = (
           )
         ),
       callClass: "Undoable",
-      resolve: resolveCancel({ schedules, ownerTimeZone }),
+      resolve: resolveCancel({ schedules, dailyBriefId, ownerTimeZone }),
       targetLabel: ({ active, timeZone, now }) => {
         const [schedule] = active;
         const count = active.length;

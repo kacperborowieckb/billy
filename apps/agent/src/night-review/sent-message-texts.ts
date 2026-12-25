@@ -1,5 +1,6 @@
 import { DateTime, Effect } from "effect";
 
+import { briefGoalLinesOf } from "../goal-plan/brief-goals.ts";
 import { markUntrustedContent } from "../notes/note.ts";
 import { deliveryStateOf } from "../personal-agent/delivery.ts";
 import { trustLevelOfEvent } from "../personal-agent/event-trust.ts";
@@ -13,9 +14,14 @@ export const sentTextOf = Effect.fnUntraced(function* sentTextOf(
 ) {
   const { redact } = yield* Redactor;
   const delivery = yield* deliveryStateOf(eventId);
-  return delivery._tag === "Sent" && delivery.text !== undefined
-    ? { text: markUntrustedContent(redact(delivery.text)) }
-    : {};
+  if (delivery._tag !== "Sent" || delivery.text === undefined) {
+    return {};
+  }
+  const text =
+    delivery.text === ""
+      ? (yield* briefGoalLinesOf(eventId)).lines.join("\n\n")
+      : delivery.text;
+  return { text: markUntrustedContent(redact(text)) };
 });
 
 interface MessagesAfter {

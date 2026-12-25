@@ -1,6 +1,6 @@
 import type { Schedule } from "./schedule.ts";
 
-export const cancelledKinds = ["Reminder", "Scheduled Task"] as const;
+export const cancelledKinds = ["Reminder", "Scheduled Task", "Brief"] as const;
 
 export type CancelledKind = (typeof cancelledKinds)[number];
 
@@ -14,7 +14,7 @@ export type CancelledSetName = (typeof cancelledSetNames)[number];
 
 export const cancelledKindOf = ({
   action,
-}: Pick<Schedule, "action">): CancelledKind =>
+}: Pick<Schedule, "action">): Exclude<CancelledKind, "Brief"> =>
   action._tag === "SendText" ? "Reminder" : "Scheduled Task";
 
 export const cancelledSetNameOf = (

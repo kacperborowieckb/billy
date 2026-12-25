@@ -22,6 +22,7 @@ export const spokenChangeOfWords: Readonly<Record<ChangeWords, SpokenChange>> =
       "change",
       "what I do by myself"
     ),
+    "change to the Brief": spokenChange("change", "your morning brief"),
     "change to a setting": spokenChange("change", "a setting"),
     "new Schedule": spokenChange("set", "that reminder"),
     "change to a Schedule": spokenChange("change", "that reminder"),

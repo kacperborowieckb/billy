@@ -131,12 +131,13 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`, before any model call. An Owner-set Schedule never reaches it, except a Check-in and the urgent help of a [Quiet Look](goals.md#goal-help), which gets the two checks of a Check-in. A Check-in gets only two checks: Quiet Hours (`Hold`) and the send Budget (`FoldIntoBrief` with no Open Loops, reason `message_budget`). It makes no model call, so the cost Budget and the Owner Cost Limit do not apply to it ([Routines](routines.md)). A coaching message with something to send gets Quiet Hours (`Hold`), then the send Budget and the cost Budget (`FoldIntoBrief` with no Open Loops), and then the Owner Cost Limit before its model call ([Routines](routines.md#coaching)). The result is `Send`, `Hold`, or `FoldIntoBrief`. Code checks in this order:
 
 1. **Muted.** When every open linked Open Loop is muted, by id or by kind: `FoldIntoBrief`, reason `muted`.
-2. **Quiet Hours.** When the time zone is known and now is in Quiet Hours: `Hold`, reason `quiet_hours`. With no known time zone, code skips this check.
-3. **The Brief.** The Brief gets `Send`.
-4. **Brief soon.** A Schedule with linked Open Loops, while the active Brief is due within the merge window: `FoldIntoBrief`, reason `brief_soon`.
-5. **Send Budget.** When the Proactive Messages sent since the start of the local day are at or over the Budget: `FoldIntoBrief`, reason `message_budget`.
-6. **Cost Budget.** When the cost of the work that Billy started since the start of the local day is at or over `selfStartedDailyCostBudgetUsd` (0.5 USD, [Budgets](#budgets)): `FoldIntoBrief`, reason `cost_budget` (`token_budget` in records from before decision 0084).
-7. Else `Send`.
+2. **An extra Brief** gets `Send`.
+3. **Quiet Hours.** When the time zone is known and now is in Quiet Hours: `Hold`, reason `quiet_hours`. With no known time zone, code skips this check.
+4. **The Brief.** The daily Brief gets `Send`.
+5. **Brief soon.** A Schedule with linked Open Loops, while the active Brief is due within the merge window: `FoldIntoBrief`, reason `brief_soon`.
+6. **Send Budget.** When the Proactive Messages sent since the start of the local day are at or over the Budget: `FoldIntoBrief`, reason `message_budget`.
+7. **Cost Budget.** When the cost of the work that Billy started since the start of the local day is at or over `selfStartedDailyCostBudgetUsd` (0.5 USD, [Budgets](#budgets)): `FoldIntoBrief`, reason `cost_budget` (`token_budget` in records from before decision 0084).
+8. Else `Send`.
 
 ### Hold
 
@@ -149,7 +150,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 - A fold completes the Schedule, appends `ProactiveMessageFolded` (Schedule id, Open Loop ids, reason), and writes a Trace `proactive_message_folded` with the Budget and the used amount for a Budget fold, in one transaction. A second run for the same Event writes nothing.
 - Open Loops of a fold: for `muted`, the open linked Open Loops. For the other reasons, the open linked Open Loops, or the first 20 open Open Loops when the Schedule links none.
 - The next Brief reads the folded Open Loops from the Journal. Only a sent message counts as having listed them, so a failed Brief lists them again.
-- **No active Brief.** When the Brief is cancelled or does not exist, each fold is a skip: code appends `ProactiveMessageSkipped` and writes a Trace `proactive_message_skipped`, and completes the Schedule.
+- **No active Brief.** When the Brief is off or does not exist, each fold is a skip: code appends `ProactiveMessageSkipped` and writes a Trace `proactive_message_skipped`, and completes the Schedule.
 
 ### Merge
 
@@ -195,23 +196,30 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
 ## Onboarding
 
 - Onboarding saves the first answers of the Owner, so that the Brief and the Proactive Messages can start. It adds no table. The answers go to the stores that already fit them: the time zone and Quiet Hours to Owner Preferences, the time of the Brief to its Schedule, goals, habits, wake time, and work hours to Profile facts, and how strict Billy should be to the Send Budget and a Profile fact. The voice stays with the Identity Preset offer ([identity-and-voice.md](identity-and-voice.md)).
-- **Topics.** A closed union: `rhythm` (time zone and Quiet Hours; the Brief runs at the end of the Quiet Hours, so they set its time, and the Owner moves it with the Schedule tools only for another time; wake time and work hours are optional Profile facts), `goals_habits` (goals, habits to start or stop, strictness; a habit to do each day also becomes a Routine, [Routines](routines.md)), and `services` (Google Calendar, Gmail, Notion). `rhythm` is asked in the conversation. `goals_habits` and then `services` are asked by the Brief.
+- **Topics.** A closed union: `rhythm` (time zone and Quiet Hours; the Brief runs at the end of the Quiet Hours, so they set its time, and the Owner moves it with `settings` op `brief` only for another time; wake time and work hours are optional Profile facts), `goals_habits` (goals, habits to start or stop, strictness; a habit to do each day also becomes a Routine, [Routines](routines.md)), and `services` (Google Calendar, Gmail, Notion). `rhythm` is asked in the conversation. `goals_habits` and then `services` are asked by the Brief.
 - **State.** A topic is open until it ends. Code reads the state from the Journal and the stores, so there is no onboarding table. `rhythm` also counts as ended when the Owner has a stored time zone and stored Quiet Hours, so an Owner who set them earlier gets no question that repeats them.
 - **Journal Entries.** `OnboardingTopicEnded` (topic, outcome `answered` or `skipped`) and `OnboardingTopicAsked` (topic, the Brief event that asked).
 - **Tool `end_onboarding_topic`.** The model calls it with a topic and an outcome after it saved the answers or the Owner declined. Its call class is `Read`, because it appends only a Journal Entry. It is not offered as an action of a Choice. A skipped topic writes no other store and is never asked again.
 - **In the conversation.** While `rhythm` is open, the Owner Context Block of an Owner message Turn holds a line that names the open topics and tells the model to ask one short question at a time, once. A Side Session never gets the line. When `rhythm` ends, the model says once that the Owner can change any answer by saying so. There is no flow to start the setup again.
 - **In the Brief.** Only the Brief asks, and only when `rhythm` is no longer open. Its Run block names the first open follow-up topic that no earlier Brief asked, and tells the model to end the Brief with that one question. Code appends `OnboardingTopicAsked` for that topic with the id of the Brief event only after the Brief is sent, so a failed or silent Brief asks the same topic again and a later Brief asks the next topic. So the Owner gets at most one follow-up question for each Brief, and the Brief keeps its rules for Quiet Hours. A Brief with no follow-up topic can have the [goal question](goals.md#the-question-about-a-reached-goal), and else the [Profile question](#the-profile-question). The question adds no message, so the Send Budget does not apply to it.
-- When rhythm has ended and the Owner has no active Brief (no time zone, or a cancelled Brief), the Owner Context Block of an Owner message Turn names the follow-up topics instead, so one skipped topic never blocks the rest.
+- When rhythm has ended and the Owner has no active Brief (no time zone, or the Brief is off), the Owner Context Block of an Owner message Turn names the follow-up topics instead, so one skipped topic never blocks the rest.
 - An Owner who ignores a follow-up question is not asked about that topic by a Brief again. The topic stays open in the conversation.
 
 ## The Brief
 
 - The Brief is a Daily `RunPrompt` Schedule with `setBy: agent`, at the end of the Quiet Hours that apply to the Owner, in the time zone of the Owner. Its prompt is the Brief prompt of the code version that created it, so its origin is `code`. A run of the Brief always uses the current Brief prompt, and not the stored text, so a change to the Brief prompt needs no data migration.
 - `settings` with op `time_zone` creates it once, and appends `BriefCreated`. The identity of the Brief is its `BriefCreated` entry, and no code matches the text of a prompt to find the Brief. The Write-back marker `Brief`, the gate, the merge, and the Run block all use that entry.
-- A second time zone change creates no second Brief. A cancelled Brief is not created again.
-- The Owner moves, changes, and cancels the Brief with the Schedule tools.
+- A second time zone change creates no second Brief, and it does not turn on a Brief that is off.
+- **A fixed part of Billy** ([0152](../decisions/0152-the-brief-is-permanent.md)). The daily Brief always repeats, each day or on named weekdays, and never becomes a one-time Schedule. The Schedule tools refuse a change and a cancel of it.
+- **`settings` with op `brief`** is the one way to change it, one change in each call, each with an undo in words. With no field it shows the Brief.
+  - `brief: off` turns it off. `brief: on` starts it again with its earlier time and content, also when it ended as `done` or was cancelled.
+  - `briefRepeat` sets the time and the days, and also turns it on.
+  - `briefContent` keeps the wish of the Owner for each Brief. Code refuses text that is not in the Owner messages. The Run block gives the wish after the usual instructions. `null` gives the usual content again.
+  - `extraBriefAt` with `now` or a local time sends one extra Brief. The daily Brief does not change.
+- **An extra Brief** is a one-time Schedule with the content of the daily one and an `ExtraBriefSet` Journal Entry. It works as the daily Brief in each rule of this section. It also comes in Quiet Hours, because the Owner asked for its time. It also works when the daily Brief is off. In a pause of all [own work](own-work.md), code refuses it.
+- A wish for a morning summary changes the content of the Brief and makes no Scheduled Task. The instructions and the text of `set_schedule` say this. The model decides; code has no check of the words.
 - **Goals.** Code adds one sentence with no button for each new Goal Plan that the Owner did not start, and at most one question about a goal that looks reached ([goals.md](goals.md#in-the-brief)). It also adds the [Goal Help](goals.md#goal-help) that waits, with its buttons. One kind is the question to start a [suggested watch](goals.md#the-suggested-watch).
-- The Brief is never folded or budgeted. It gets `Send` once Quiet Hours allow it.
+- The Brief is never folded or budgeted. The daily Brief gets `Send` once Quiet Hours allow it.
 - **Expired Approvals.** Only the Run block of the Brief lists the cards that expired with no answer in its period: each kind of Pending Approval, Proposals and Server Questions included, but no Check-in card.
   - An entry is the line of the Summary open items: id, tool, and local expiry time. It holds no summary, input, or service text, so it adds no Untrusted Content.
   - The period runs from the plan time of the last earlier Brief that can have reached the Owner to the plan time of this Brief, both from `proactive_messages`. An earlier Brief counts when its Delivery is sent or unconfirmed, or its failed send has the mark `mayBeInChat`. A Pending Approval past its expiry counts, also before the alarm marks it.
@@ -259,7 +267,7 @@ One module decides each `ScheduleFired` Event of a Schedule with `setBy: agent`,
   - With no `openLoopIds`, no `kind`, and no `goalPlanIds`, code uses the goal of a goal message (below), or the Open Loops of the Proactive Message that a message of the Burst is connected to, and their kinds for scope `kind`. With no target, it fails with a message for the model. An unknown Open Loop id fails it.
   - Each `mute` and `undo` appends `ProactiveMuteChanged` in the transaction of the write, also when the stored value did not change. `list` shows the muted ids with their text, the muted kinds, and the muted goals, and appends nothing.
   - An `undo` with scope `kind` also removes the id mutes of the Open Loops of those kinds. An `undo` of an id does not remove a mute of its kind.
-- **A goal.** After a goal message of a [Quiet Look](goals.md#less-of-this-goal), `mute` with no target takes the goal of that message. `goalPlanIds` names goals directly. Help for a muted goal comes only in the Brief.
+- **A goal.** After a goal message of a [Quiet Look](goals.md#less-of-this-goal), `mute` with no target takes the goal of that message. `goalPlanIds` names goals directly. Help for a muted goal comes only in the Brief. After the message that [replaces the Brief for goals](goals.md#with-no-brief), `mute` with no target takes each goal of that message.
 - **Which scope.** When it is not clear if the Owner means the Open Loops of the message or their kind, the model saves the default in the same Turn and offers the whole kind with a button ([proposals.md](proposals.md)). It asks no yes or no question. It calls the kind scope itself only when the Owner asks for the whole kind in words.
 - **Mixed follow-up.** A follow-up with some muted and some unmuted Open Loops is sent. Its Run block lists only the unmuted ones and names the muted ids.
 
@@ -389,7 +397,9 @@ A Follow-up Habit is a preference for how Billy sets its own follow-ups. The cod
 
 - Code proves that the done words of a skipped Reminder are from the Owner. The model decides if they are about this Reminder. The line in the Brief shows a wrong skip.
 - A reset after `SendStarted` and before the confirmation can lose a Reminder or a Scheduled Task result. Telegram has no idempotency key, so code does not send again.
-- Only `settings` with op `time_zone` creates the Brief. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
+- Without an active Brief, no Reminder is skipped as done, the Night Review closes no Open Loop, and each fold is a skip. Only the goal news has another way to the Owner ([goals.md](goals.md#with-no-brief)).
+- No code stops the model from setting a Scheduled Task for a morning summary. Only the instructions do.
+- `settings` with op `time_zone` creates the Brief, and op `brief` needs a known time zone. An Owner who has only the Instance `defaultTimeZone` gets no Brief.
 - An Owner message that arrives between the real send of a Proactive Message and the write of its sent instant is not connected to it.
 - The model can set `ownerAskedForSchedule` wrongly. The Schedule then is an Owner Schedule: Owner limit, no Quiet Hours, no send Budget.
 - `change_schedule` can give an Owner Schedule a prompt that the model wrote. The origin stays `owner_asked`.

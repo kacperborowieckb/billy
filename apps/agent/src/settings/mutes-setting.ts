@@ -9,6 +9,7 @@ import {
 import { goalPlanRecordsOf } from "../goal-plan/goal-plan-records.ts";
 import type { GoalPlan } from "../goal-plan/goal-plan.ts";
 import type { GoalPlans } from "../goal-plan/goal-plans.ts";
+import type { Journal } from "../journal/journal.ts";
 import { ToolFailed } from "../model-gateway/tool-failed.ts";
 import { noteRecordsOf } from "../notes/note-records.ts";
 import { noteText } from "../notes/note-summary.ts";
@@ -21,11 +22,11 @@ import {
   sameMutes,
 } from "../proactive/proactive-mutes.ts";
 import type { ProactiveMutes } from "../proactive/proactive-mutes.ts";
-import { isOwnMessage } from "../quiet-look/goal-help.ts";
 import type { GoalHelps } from "../quiet-look/goal-helps.ts";
 import { withPreferenceUndo } from "../receipt/preference-undo.ts";
 import { spokenChange, spokenNameOf } from "../receipt/spoken-change.ts";
 import { targetTitle } from "../receipt/target-label.ts";
+import { isBriefMessage } from "../schedule/brief.ts";
 import { failingWith } from "./setting.ts";
 import type { Setting, SettingServices, SettingTarget } from "./setting.ts";
 import { settingsWith } from "./settings-names.ts";
@@ -45,6 +46,7 @@ export interface MutesServices extends SettingServices {
   readonly notes: Notes["Service"];
   readonly goalPlans: GoalPlans["Service"];
   readonly goalHelps: GoalHelps["Service"];
+  readonly journal: Journal["Service"];
   readonly proactiveMessages: ProactiveMessages["Service"];
   readonly ownerMessageEventIds: readonly string[];
 }
@@ -122,6 +124,7 @@ export const mutesSetting = (
     notes,
     goalPlans,
     goalHelps,
+    journal,
     proactiveMessages,
     eventId,
     ownerMessageEventIds,
@@ -148,8 +151,17 @@ export const mutesSetting = (
       if (messageEventId === undefined || namesOpenLoops) {
         return [];
       }
+      if (yield* isBriefMessage({ journal }, messageEventId)) {
+        return [];
+      }
       const helps = yield* goalHelps.ofMessage(messageEventId);
-      return helps.filter(isOwnMessage).map(({ goalPlanId }) => goalPlanId);
+      return [
+        ...new Set(
+          helps.flatMap(({ kind, goalPlanId }) =>
+            kind === "plan_paused" ? [] : [goalPlanId]
+          )
+        ),
+      ];
     }
   );
 

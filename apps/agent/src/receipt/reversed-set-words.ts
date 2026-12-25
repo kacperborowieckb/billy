@@ -1,6 +1,7 @@
 import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { cancelledSetNameOf } from "../schedule/cancelled-kinds.ts";
+import { meteredSettingOf } from "../settings/settings-names.ts";
 import type { ReversedChangeWords } from "./reversed-change.ts";
 import { recordCountOf, reversesSeveral } from "./set-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
@@ -30,6 +31,13 @@ export const cancelWordsOf = (
   inverse: Extract<UndoInverse, { readonly _tag: "RestoreSchedule" }>
 ): ReversedChangeWords => {
   const { kind, more = [] } = inverse;
+  if (kind === "Brief") {
+    return {
+      tool: meteredSettingOf("brief"),
+      change: "The Brief was turned off",
+      undo: "turn the Brief on again",
+    };
+  }
   if (more.length === 0) {
     return {
       tool: cancelScheduleToolName,

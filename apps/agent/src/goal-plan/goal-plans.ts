@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { kindsStoppedBy } from "../goal-lesson/help-rule.ts";
@@ -348,7 +348,8 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
   });
 
   const planForBrief = Effect.fnUntraced(function* planForBrief(
-    briefEventId: string
+    briefEventId: string,
+    exceptGoalPlanIds: readonly string[]
   ) {
     const rows = yield* database
       .update(goalPlans)
@@ -357,7 +358,8 @@ const makeGoalPlans = Effect.fnUntraced(function* makeGoalPlans(
         and(
           eq(goalPlans.startedBy, "night_review"),
           isNull(goalPlans.shownAt),
-          ne(goalPlans.state, "ended")
+          ne(goalPlans.state, "ended"),
+          notInArray(goalPlans.goalPlanId, [...exceptGoalPlanIds])
         )
       )
       .returning({ goalPlanId: goalPlans.goalPlanId });

@@ -138,6 +138,26 @@ const SelfStartedCostSchema = Schema.Struct({
 
 export type SelfStartedCost = typeof SelfStartedCostSchema.Type;
 
+export const waysToOwner = [
+  "brief",
+  "quiet_look",
+  "muted",
+  "goal_not_active",
+  "dropped",
+  "none",
+] as const;
+
+export type WayToOwner = (typeof waysToOwner)[number];
+
+const WaitingResultSchema = Schema.Struct({
+  helpId: Schema.String,
+  goalPlanId: Schema.String,
+  readyAt: Schema.String,
+  way: Schema.Literals(waysToOwner),
+});
+
+export type WaitingResult = typeof WaitingResultSchema.Type;
+
 export const GoalsReportSchema = Schema.Struct({
   release: Schema.String,
   readAt: Schema.String,
@@ -146,6 +166,7 @@ export const GoalsReportSchema = Schema.Struct({
   comparison: RequestComparisonSchema,
   goalMessages: GoalMessageCountsSchema,
   helpInBriefs: BriefHelpCountsSchema,
+  waitingResults: Schema.Array(WaitingResultSchema),
   selfStartedHelp: SelfStartedHelpSchema,
   messagesADay: MessagesADaySchema,
   cost: SelfStartedCostSchema,

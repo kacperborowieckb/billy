@@ -1,4 +1,14 @@
-import { and, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  gte,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+} from "drizzle-orm";
 import { Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { Journal } from "../journal/journal.ts";
@@ -126,7 +136,7 @@ const makeProactiveMessages = Effect.gen(
       return row?.sent ?? 0;
     });
 
-    const plansOf = (scheduleId: string) =>
+    const plansOf = (scheduleIds: ReadonlySet<string>) =>
       database
         .select({
           eventId: proactiveMessages.eventId,
@@ -137,7 +147,7 @@ const makeProactiveMessages = Effect.gen(
           inboxEvents,
           eq(inboxEvents.eventId, proactiveMessages.eventId)
         )
-        .where(eq(inboxEvents.scheduleId, scheduleId))
+        .where(inArray(inboxEvents.scheduleId, [...scheduleIds]))
         .orderBy(desc(proactiveMessages.plannedAt));
 
     return {

@@ -32,16 +32,32 @@ export const asksOwnerAboutGoal = ({
   asksAboutHelp,
 }: BriefGoals) => asksIfReached || asksAboutHelp;
 
-export const planGoalsForBrief = Effect.fnUntraced(function* planGoalsForBrief(
-  briefEventId: string,
-  { hasAnotherQuestion }: { readonly hasAnotherQuestion: boolean }
+export const hasGoalNews = ({
+  newPlanCount,
+  asksIfReached,
+  helpCount,
+}: BriefGoals) => newPlanCount > 0 || asksIfReached || helpCount > 0;
+
+interface GoalNewsRequest {
+  readonly hasAnotherQuestion?: boolean;
+  readonly exceptGoalPlanIds?: readonly string[];
+}
+
+export const planGoalNews = Effect.fnUntraced(function* planGoalNews(
+  messageEventId: string,
+  { hasAnotherQuestion = false, exceptGoalPlanIds = [] }: GoalNewsRequest
 ) {
   const plans = yield* GoalPlans;
-  const newPlanCount = yield* plans.planForBrief(briefEventId);
+  const newPlanCount = yield* plans.planForBrief(
+    messageEventId,
+    exceptGoalPlanIds
+  );
   const asksIfReached =
-    !hasAnotherQuestion && (yield* plans.questions.planForBrief(briefEventId));
-  const told = yield* (yield* GoalHelps).planForBrief(briefEventId, {
+    !hasAnotherQuestion &&
+    (yield* plans.questions.planForBrief(messageEventId, exceptGoalPlanIds));
+  const told = yield* (yield* GoalHelps).planForBrief(messageEventId, {
     mayAsk: !hasAnotherQuestion && !asksIfReached,
+    exceptGoalPlanIds,
   });
   return {
     newPlanCount,
@@ -117,6 +133,22 @@ export const briefGoalLinesOf = Effect.fnUntraced(function* briefGoalLinesOf(
     ],
   } satisfies BriefGoalLines;
 });
+
+export const goalPlanIdsInMessage = Effect.fnUntraced(
+  function* goalPlanIdsInMessage(eventId: string) {
+    const plans = yield* GoalPlans;
+    const newPlans = yield* plans.newPlansOfBrief(eventId);
+    const question = yield* plans.questions.ofBrief(eventId);
+    const helps = yield* (yield* GoalHelps).ofMessage(eventId);
+    return [
+      ...new Set([
+        ...newPlans.map(({ goalPlanId }) => goalPlanId),
+        ...Option.toArray(question).map(({ plan }) => plan.goalPlanId),
+        ...helps.map(({ goalPlanId }) => goalPlanId),
+      ]),
+    ];
+  }
+);
 
 export const briefGoalsTextForModel = Effect.fnUntraced(
   function* briefGoalsTextForModel(eventId: string) {

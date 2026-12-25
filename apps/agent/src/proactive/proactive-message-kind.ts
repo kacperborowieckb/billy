@@ -1,5 +1,3 @@
-import { Option } from "effect";
-
 import type { ProactiveMessageKind } from "../personal-agent/storage-values.ts";
 import type { Schedule } from "../schedule/schedule.ts";
 
@@ -9,7 +7,7 @@ export const proactiveMessageKindOf = (
     setBy,
     scheduleId,
   }: Pick<Schedule, "action" | "setBy" | "scheduleId">,
-  briefId: Option.Option<string>
+  briefIds: ReadonlySet<string>
 ): ProactiveMessageKind | undefined => {
   if (action._tag === "CheckIn") {
     return "check_in";
@@ -23,5 +21,5 @@ export const proactiveMessageKindOf = (
   if (action._tag !== "RunPrompt" || setBy !== "agent") {
     return undefined;
   }
-  return Option.contains(briefId, scheduleId) ? "brief" : "follow_up";
+  return briefIds.has(scheduleId) ? "brief" : "follow_up";
 };

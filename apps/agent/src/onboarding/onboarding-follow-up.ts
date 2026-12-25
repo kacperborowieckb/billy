@@ -1,6 +1,6 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import {
   briefFollowUpTopicOf,
   readOnboardingFacts,
@@ -13,8 +13,8 @@ export const briefFollowUpTopicFor = Effect.fnUntraced(
     services: OnboardingServices,
     scheduleId: string
   ) {
-    const briefId = yield* briefScheduleIdOf(services);
-    return Option.contains(briefId, scheduleId)
+    const briefIds = yield* everyBriefScheduleIdOf(services);
+    return briefIds.has(scheduleId)
       ? briefFollowUpTopicOf(yield* readOnboardingFacts(services))
       : undefined;
   }

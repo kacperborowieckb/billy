@@ -9,6 +9,7 @@ export const settingOps = [
   "identity_preset",
   "mutes",
   "own_work",
+  "brief",
 ] as const;
 
 export type SettingOp = (typeof settingOps)[number];

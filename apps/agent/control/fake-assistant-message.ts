@@ -367,7 +367,7 @@ const fakeConversationMessage = (
     return fakeReactionMessage(request, toolResult);
   }
   if (isFakeBriefMove(request)) {
-    return fakeBriefMoveMessage(toolResult, systemText);
+    return fakeBriefMoveMessage(request, toolResult, systemText);
   }
   if (isFakePreferenceMessage(request)) {
     return fakePreferenceMessage(request, toolResult, systemText);

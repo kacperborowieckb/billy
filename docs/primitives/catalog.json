@@ -537,7 +537,7 @@
         "Each change appends a ScheduleChanged Journal Entry and each cancel a ScheduleCancelled entry, with the Schedule id, in the same transaction as the write, and the store arms the alarm again after each.",
         "set_schedule refuses a new RunPrompt Schedule, and change_schedule refuses a change of a SendText Schedule into one, when the Owner has maxActiveScheduledTasks active Scheduled Tasks (an Owner request counts against maxActiveScheduledTasks; an agent follow-up, a RunPrompt Schedule with set by agent, counts against maxActiveAgentSchedules instead).",
         "A SendText Schedule is not limited.",
-        "The Brief (schedule/brief.ts): the first settings call with op time_zone creates one Daily RunPrompt Schedule with setBy agent at the end of the default Quiet Hours and a BriefCreated Journal Entry; later changes create no second one, and a cancelled Brief is not created again.",
+        "The Brief (schedule/brief.ts): the first settings call with op time_zone creates one Daily RunPrompt Schedule with setBy agent at the end of the default Quiet Hours and a BriefCreated Journal Entry; later changes create no second one. The daily Brief always repeats, and the Schedule tools refuse to change or cancel it: settings with op brief (settings/brief-setting.ts) turns it off and on, moves it, sets its content in the words of the Owner, and sets one extra Brief (setExtraBrief, an ExtraBriefSet Journal Entry), decision 0152. isBriefMessage and everyBriefScheduleIdOf cover the daily and each extra Brief.",
         "The active limit counts only Schedules that the Owner set.",
         "maxActiveAgentSchedules (20) limits active Schedules with set by agent, the Brief included, and is checked after the exactly-once lookup.",
         "set_schedule refuses a Note id in openLoopIds that has no open Open Loop; the standalone noteId may still name any owned Note.",
@@ -1814,7 +1814,7 @@
     {
       "id": "goals-report",
       "purpose": [
-        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, the used share of self-started help by kind, the Proactive Messages a day before and after, and the cost a day of the work that Billy starts, with the Goal Jobs next to the Budget.",
+        "The report of the goals feature for one Owner, in counts, costs, and times only: goalsReportOf takes a release time and gives the requests of each week, the 25% comparison, the useful share of goal messages, the Goal Help in Briefs, the used share of self-started help by kind, the Proactive Messages a day before and after, the cost a day of the work that Billy starts, with the Goal Jobs next to the Budget, and each finished result that waits more than one day with its way to the Owner (waiting-results.ts).",
         "owner-requests.ts has the one rule of an Owner-started request: one Burst that is not an answer to a message that Billy started.",
         "selfStartedUsageIn gives the Usage rows that count toward the Self-started Budget, with the same condition as the Budget check.",
         "OperatorReportsPort is the RPC object of the Personal Agent for the Operator reports: traces, failed Turns, query misses, and the goals report. A new report is a method there.",

@@ -9,6 +9,7 @@ import type { Schedules } from "./schedules.ts";
 
 export interface ScheduleToolServices {
   readonly schedules: Schedules["Service"];
+  readonly dailyBriefId: Effect.Effect<Option.Option<string>, unknown>;
   readonly notes: Notes["Service"];
   readonly ownerTimeZone: Effect.Effect<Option.Option<DateTime.TimeZone.Named>>;
   readonly mutedAmong: (

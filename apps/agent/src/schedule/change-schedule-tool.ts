@@ -90,6 +90,7 @@ const ChangeScheduleInput = Schema.Struct({
 
 const resolveChange = ({
   schedules,
+  dailyBriefId,
   ownerTimeZone,
   maxActiveScheduledTasks,
 }: ScheduleToolServices) =>
@@ -122,7 +123,7 @@ const resolveChange = ({
       }
     );
     const schedule = yield* activeScheduleOf(
-      schedules,
+      { schedules, dailyBriefId },
       scheduleId,
       scheduleNotChangedMessage
     );

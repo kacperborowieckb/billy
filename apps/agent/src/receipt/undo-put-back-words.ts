@@ -8,6 +8,7 @@ export const undoPutBackWords = [
   "Schedule cancelled",
   "Reminder put back",
   "Scheduled Task put back",
+  "Brief put back",
   "Reminders put back",
   "Scheduled Tasks put back",
   "Schedules put back",

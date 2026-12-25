@@ -56,7 +56,7 @@ const toolsThatNeedAMessage: ReadonlySet<string> = new Set([
   showCurrentScreenToolName,
 ]);
 
-const systemTextCharacterLimit = 36_750;
+const systemTextCharacterLimit = 37_200;
 
 const loadRulePhrase = `Load each other tool first with ${loadToolsToolName}`;
 
@@ -328,12 +328,20 @@ describe("The Deferred tools of the main Conversation", () => {
       "settings with op mutes, action mute, scope kind, and the openLoopIds",
       "a goal goes in goalPlanIds",
       "and paused as ownWork, or on to start it again",
+      "off or on as brief",
+      "as briefRepeat",
+      "as briefContent",
+      "as extraBriefAt",
     ]) {
       expect(text).toContain(named);
     }
     expect(Object.keys(schema?.properties ?? {}).toSorted()).toStrictEqual([
       "action",
+      "brief",
+      "briefContent",
+      "briefRepeat",
       "end",
+      "extraBriefAt",
       "goalPlanIds",
       "kind",
       "op",

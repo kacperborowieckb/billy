@@ -9,7 +9,7 @@ import type {
   WindowEndRange,
 } from "../proactive/proactive-labels.ts";
 import { ProactiveMessages } from "../proactive/proactive-messages.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import { localTimeOf } from "../time/local-time.ts";
 import type { ReviewedProactiveMessage } from "./outcome-review-request.ts";
 import { nextOwnerMessagesOf, sentTextOf } from "./sent-message-texts.ts";
@@ -36,7 +36,7 @@ export const outcomeInputOf = Effect.fnUntraced(function* outcomeInputOf(
   limits: InputLimits
 ) {
   const proactiveMessages = yield* ProactiveMessages;
-  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
+  const briefIds = yield* everyBriefScheduleIdOf({ journal: yield* Journal });
   const messages: MessageToLabel[] = [];
   let end = limits.range.after;
   let tokens = 0;
@@ -44,7 +44,7 @@ export const outcomeInputOf = Effect.fnUntraced(function* outcomeInputOf(
     limits.range
   )) {
     const { eventId, windowEndsAt, outcome, sentAt } = message;
-    const kind = yield* kindOfFiredSchedule(message.scheduleId, briefId);
+    const kind = yield* kindOfFiredSchedule(message.scheduleId, briefIds);
     const reviewed: ReviewedProactiveMessage = {
       id: `p${messages.length + 1}`,
       ...(kind === undefined ? {} : { kind }),

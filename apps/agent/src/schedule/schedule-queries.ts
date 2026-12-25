@@ -44,6 +44,9 @@ export const makeScheduleQueries = Effect.fnUntraced(
     const cancelledRow = (scheduleId: string) =>
       and(ownRow(scheduleId), eq(schedules.state, "cancelled"));
 
+    const inactiveRow = (scheduleId: string) =>
+      and(ownRow(scheduleId), ne(schedules.state, "active"));
+
     const dueRow = (scheduleId: string, dueAt: string) =>
       and(activeRow(scheduleId), eq(schedules.nextDueAt, dueAt));
 
@@ -253,6 +256,14 @@ export const makeScheduleQueries = Effect.fnUntraced(
         .returning()
         .pipe(Effect.map(firstOf));
 
+    const updateInactive = (scheduleId: string, values: ScheduleRowValues) =>
+      database
+        .update(schedules)
+        .set(values)
+        .where(inactiveRow(scheduleId))
+        .returning()
+        .pipe(Effect.map(firstOf));
+
     const updateDue = (
       scheduleId: string,
       dueAt: string,
@@ -283,6 +294,7 @@ export const makeScheduleQueries = Effect.fnUntraced(
       insert,
       updateActive,
       updateCancelled,
+      updateInactive,
       updateDue,
     };
   }

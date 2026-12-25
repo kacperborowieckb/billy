@@ -6,7 +6,7 @@ import { proactiveMessageKindOf } from "./proactive-message-kind.ts";
 export const kindOfFiredSchedule = Effect.fnUntraced(
   function* kindOfFiredSchedule(
     scheduleId: string | null,
-    briefId: Option.Option<string>
+    briefIds: ReadonlySet<string>
   ) {
     if (scheduleId === null) {
       return;
@@ -15,6 +15,6 @@ export const kindOfFiredSchedule = Effect.fnUntraced(
     const schedule = yield* schedules.byId(scheduleId);
     return Option.isNone(schedule)
       ? undefined
-      : proactiveMessageKindOf(schedule.value, briefId);
+      : proactiveMessageKindOf(schedule.value, briefIds);
   }
 );

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import { OwnerPreferences } from "../preferences/owner-preferences.ts";
 import { mutedAmong } from "../proactive/muted-open-loops.ts";
+import { briefScheduleIdOf } from "../schedule/brief.ts";
 import type { ScheduleToolServices } from "../schedule/schedule-tool-services.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts";
@@ -9,6 +10,7 @@ import type { OwnerMessageToolServices } from "./owner-message-tool-services.ts"
 export const scheduleToolServicesOf = (
   {
     schedules,
+    journal,
     preferences,
     notes,
     behavior,
@@ -18,6 +20,7 @@ export const scheduleToolServicesOf = (
   }: Pick<
     OwnerMessageToolServices,
     | "behavior"
+    | "journal"
     | "notes"
     | "preferences"
     | "progress"
@@ -28,6 +31,7 @@ export const scheduleToolServicesOf = (
   turnOrigin: ScheduleToolServices["turnOrigin"]
 ): ScheduleToolServices => ({
   schedules,
+  dailyBriefId: briefScheduleIdOf({ journal }),
   notes,
   ownerTimeZone: ownerTimeZone(behavior).pipe(
     Effect.provideService(OwnerPreferences, preferences),

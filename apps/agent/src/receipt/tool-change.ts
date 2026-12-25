@@ -15,6 +15,7 @@ export type ChangeWords =
   | "change to coaching"
   | "change to a mute"
   | "change to the pause of your own work"
+  | "change to the Brief"
   | "change to a setting"
   | "new Schedule"
   | "change to a Schedule"

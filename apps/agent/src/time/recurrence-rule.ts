@@ -45,6 +45,13 @@ const MonthlySchema = Schema.Struct({
   time: LocalClockTimeSchema,
 }).annotate({ description: "Once each month at the local time." });
 
+export const DailyOrWeeklyRuleSchema = Schema.Union([
+  DailySchema,
+  WeeklySchema,
+]);
+
+export type DailyOrWeeklyRule = typeof DailyOrWeeklyRuleSchema.Type;
+
 export const RecurrenceRuleSchema = Schema.Union([
   DailySchema,
   WeeklySchema,

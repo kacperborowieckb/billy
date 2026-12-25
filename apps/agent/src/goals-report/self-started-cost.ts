@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import { backgroundJobs } from "../background-job/background-job-schema.ts";
@@ -8,7 +8,7 @@ import { selfStartedUsageIn } from "../model-gateway/self-started-usage.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import type { SelfStartedBudgetBehavior } from "../personal-agent/self-started-budget.ts";
 import { inboxEvents } from "../personal-agent/storage-schema.ts";
-import { briefScheduleIdOf } from "../schedule/brief.ts";
+import { everyBriefScheduleIdOf } from "../schedule/brief.ts";
 import { ownerTimeZone } from "../time/owner-current-time.ts";
 import { selfStartedWorkKinds } from "./goals-report-schema.ts";
 import type {
@@ -38,14 +38,11 @@ const isTaskOfOneWork = (task: string): task is keyof typeof workOfTask =>
 
 const briefEventIds = Effect.fnUntraced(function* briefEventIds() {
   const { database } = yield* AgentStorage;
-  const briefId = yield* briefScheduleIdOf({ journal: yield* Journal });
-  if (Option.isNone(briefId)) {
-    return new Set<string | null>();
-  }
+  const briefIds = yield* everyBriefScheduleIdOf({ journal: yield* Journal });
   const rows = yield* database
     .select({ eventId: inboxEvents.eventId })
     .from(inboxEvents)
-    .where(eq(inboxEvents.scheduleId, briefId.value));
+    .where(inArray(inboxEvents.scheduleId, [...briefIds]));
   return new Set<string | null>(rows.map(({ eventId }) => eventId));
 });
 

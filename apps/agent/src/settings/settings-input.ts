@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { briefFields } from "./brief-setting.ts";
 import { identityPresetFields } from "./identity-preset-setting.ts";
 import { messageBudgetFields } from "./message-budget-setting.ts";
 import { mutesFields } from "./mutes-setting.ts";
@@ -15,6 +16,7 @@ const valueFields = {
   ...identityPresetFields,
   ...mutesFields,
   ...ownWorkFields,
+  ...briefFields,
 };
 
 const refused = Schema.optionalKey(Schema.Never);
@@ -31,6 +33,10 @@ const everyFieldRefused = {
   kind: refused,
   goalPlanIds: refused,
   ownWork: refused,
+  brief: refused,
+  briefRepeat: refused,
+  briefContent: refused,
+  extraBriefAt: refused,
 } satisfies Record<keyof typeof valueFields, typeof refused>;
 
 export const SettingsInputSchema = Schema.Union([
@@ -63,6 +69,11 @@ export const SettingsInputSchema = Schema.Union([
     op: Schema.Literal("own_work"),
     ...everyFieldRefused,
     ...ownWorkFields,
+  }),
+  Schema.Struct({
+    op: Schema.Literal("brief"),
+    ...everyFieldRefused,
+    ...briefFields,
   }),
 ]);
 
