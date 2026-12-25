@@ -1,239 +1,55 @@
 @import "@repo/tokens/tokens.css";
-@import "@repo/mascot/web.css";
 
-/* Element defaults sit in the base layer so Tailwind utilities on shadcn
-   components win over them. */
-@layer base {
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-  html {
-    --masthead-gap: 12px;
-    --header-height: 80px;
-    --page-gutter: var(--space-6);
-    --safe-gutter: max(
-      env(safe-area-inset-left, 0px),
-      env(safe-area-inset-right, 0px)
-    );
-    --bleed-above: 0px;
-    --bleed-below: 0px;
-    --night-rise: clamp(64px, 11vw, 150px);
-    --hero-inset: max(6vw, (100% - 1120px) / 2, var(--safe-gutter));
-    background: var(--color-sky);
-    scroll-padding-block-start: var(--header-height);
-    scroll-behavior: smooth;
-    -webkit-text-size-adjust: 100%;
-  }
-
-  html:has(.masthead.is-night) {
-    background: var(--color-night);
-  }
-
-  @media (hover: none) and (pointer: coarse) {
-    html {
-      --bleed-above: 100px;
-      --bleed-below: 200px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-  }
-
-  img {
-    display: block;
-    max-inline-size: 100%;
-  }
-
-  h1,
-  h2,
-  h3,
-  p {
-    margin: 0;
-    text-wrap: balance;
-  }
-
-  a {
-    color: var(--color-forest);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
+html {
+  color-scheme: only light;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  margin: 0;
-  color: var(--color-ink);
-  font: var(--text-body-lg);
+  background: var(--color-paper);
+  color: var(--color-paper-ink);
+  font: var(--text-site-note);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Pixel art keeps hard edges at every scale. */
-.px {
-  image-rendering: pixelated;
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.wrap {
-  inline-size: 100%;
-  max-inline-size: calc(var(--size-page) + 2 * var(--space-6));
-  margin-inline: auto;
-  padding-inline: max(var(--page-gutter), var(--safe-gutter));
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
-@media (max-width: 760px) {
-  html {
-    --hero-inset: max(var(--space-4), var(--safe-gutter));
-  }
+a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
-@media (max-width: 640px) {
-  html {
-    --page-gutter: var(--space-4);
-  }
+:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--color-pen);
+  outline-offset: 3px;
 }
 
-.section {
-  padding-block: clamp(var(--space-7), 6vw, var(--space-9));
-}
-
-@media (max-width: 720px) {
-  .section {
-    padding-block: var(--space-8);
-  }
-}
-
-.display-hero {
-  font: var(--text-display-hero);
-  letter-spacing: var(--text-display-hero-tracking);
-}
-
-main:has(.hero) {
-  padding-block-end: var(--night-rise);
-  background: linear-gradient(
-    var(--color-surface-sunken),
-    var(--color-surface) 48%,
-    var(--color-sky)
-  );
-}
-
-.section-intro {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: var(--space-4);
-  margin-block-end: var(--space-7);
-}
-
-.section-intro h2 {
-  max-inline-size: 24ch;
-}
-
-.section-intro .lede {
-  font: var(--text-body-lg);
-  max-inline-size: 54ch;
-}
-
-.display-section {
-  color: var(--color-forest-ink);
-  font: var(--text-display-section);
-  letter-spacing: var(--text-display-section-tracking);
-}
-
-@media (max-width: 720px) {
-  .display-hero {
-    font: var(--text-display-section);
-    letter-spacing: var(--text-display-section-tracking);
-  }
-
-  .display-section {
-    font: var(--text-display);
-    letter-spacing: var(--text-display-tracking);
-  }
-}
-
-.heading {
-  font: var(--text-heading);
-  letter-spacing: var(--text-heading-tracking);
-}
-
-.lede {
-  font: var(--text-lede);
-  color: var(--color-ink-muted);
-  max-inline-size: var(--size-measure);
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: var(--text-body-strong);
-  color: var(--color-bark);
-}
-
-.visually-hidden {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* A section that is off screen, in a hidden tab, or under reduced motion is
-   marked is-paused (src/scripts/watch.ts): its loops hold still. */
-.is-paused,
-.is-paused *,
-.is-paused *::before {
-  animation-play-state: paused !important;
-}
-
-.landscape {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  view-timeline: --landscape block;
-  view-timeline-inset: 0;
-}
-
-.landscape::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--landscape) var(--framing, center) / cover no-repeat;
-}
-
-@keyframes landscape-scroll {
-  from {
-    translate: 0 calc(-1 * var(--drift));
-  }
-
-  to {
-    translate: 0 var(--drift);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .landscape::before {
-    --drift: var(--parallax-mid);
-    inset-block: calc(-1 * var(--drift));
-    translate: 0 calc(var(--drift) * var(--landscape-offset, 0));
-  }
-
-  @supports (animation-timeline: view()) and
-    (animation-range: exit-crossing 0% exit-crossing 100%) {
-    .landscape::before {
-      animation: landscape-scroll linear both;
-      animation-timeline: --landscape;
-      animation-range: cover 15% cover 85%;
-    }
-  }
+h1 {
+  font: var(--text-site-headline);
+  letter-spacing: var(--text-site-headline-tracking);
+  text-wrap: balance;
 }

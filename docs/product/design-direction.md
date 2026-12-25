@@ -46,7 +46,7 @@ The marketing site is mostly plain, fast HTML that search engines can read. Inte
 
 ### 5. Billy is the character, not decoration
 
-Billy is the agent's face: the avatar beside the latest reply and the figure in empty states and onboarding. He is pixel art, so he is never redrawn, recolored, or approximated. New poses come from the source artwork. His animations (idle, listening, typing, greeting) express the agent's real state and never play just for show.
+Billy is the agent's face: the avatar beside the latest reply and the figure in empty states and onboarding. In the app he is pixel art, so he is never redrawn, recolored, or approximated there. The marketing site draws him in blue pen ([decision 0026](../decisions/0026-marketing-site-stack.md)): he walks on the chat window and acts with the conversation. New poses come from the source artwork. His animations (idle, listening, typing, greeting) express the agent's real state and never play just for show.
 
 ### 6. iOS first, Android not ruled out
 
@@ -62,4 +62,4 @@ The interface reports only what the agent can confirm. There are no exclamation 
 - Hand-drawn imitations of iOS glass, menus, or sheets.
 - Colors, sizes, or fonts hard-coded outside the tokens.
 - Full app-style component libraries on the marketing site.
-- Decorative motion, and motion that ignores the reduced-motion setting. The one exception is the marketing site's scenery: clouds drift, water flows, plants sway, and stars twinkle slowly, the scenery answers the pointer and the scroll, and all of it stops under reduced motion ([apps/site](../../apps/site/README.md)).
+- Decorative motion, and motion that ignores the reduced-motion setting. The one exception is Billy on the marketing site: he does a short act when nothing happens, and he stops under reduced motion ([apps/site](../../apps/site/README.md)).

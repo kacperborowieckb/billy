@@ -48,18 +48,24 @@ test("every image has an alt attribute and a file in the build", () => {
   }
 });
 
-test("every painting the landscape shader loads has its picture and its map", () => {
-  const source = readFileSync(
-    new URL("../src/landscape/paintings.ts", import.meta.url),
-    "utf-8"
-  );
-  const names = [...source.matchAll(/\bname: "(?<name>\w+)"/gu)].map(
-    (match) => match.groups.name
-  );
-  assert.ok(names.length > 0);
-  for (const name of names) {
-    assert.ok(existsSync(new URL(`${name}.webp`, dist)), name);
-    assert.ok(existsSync(new URL(`maps/${name}.webp`, dist)), `maps/${name}`);
+test("the home page names every example before any script runs", () => {
+  const html = read("index.html");
+  const examples = [
+    ...html.matchAll(/<button[^>]*\bdata-example\b[^>]*>(?<name>[^<]+)/gu),
+  ].map(({ groups }) => groups.name.trim());
+  assert.ok(examples.length > 1);
+  assert.equal(new Set(examples).size, examples.length);
+  assert.equal(html.match(/aria-pressed="true"/gu)?.length, 1);
+});
+
+test("the pages load nothing from another site", () => {
+  const files = walk(dist).filter((path) => /\.(?:css|html)$/u.test(path));
+  for (const file of files) {
+    assert.doesNotMatch(
+      read(file),
+      /(?:\bsrc="|<link\b[^>]*\bhref="|url\(["']?|@import\s*["'])(?:https?:)?\/\//u,
+      file
+    );
   }
 });
 
@@ -112,10 +118,6 @@ test("every custom property the CSS reads without a fallback is defined", () => 
     )
   );
   for (const name of used) {
-    if (name.startsWith("--tw")) {
-      // Tailwind's own internals, registered with @property.
-      continue;
-    }
     assert.ok(defined.has(name), `undefined custom property ${name}`);
   }
 });
