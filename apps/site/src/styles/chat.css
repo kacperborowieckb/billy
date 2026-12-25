@@ -1,3 +1,5 @@
+@import "./card.css";
+
 .window {
   position: relative;
   display: flex;
@@ -37,6 +39,7 @@
 }
 
 .chat {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -46,11 +49,10 @@
   padding: 0 var(--space-3) 10px;
   clip-path: inset(0 0 -160px);
   font: var(--text-site-chat);
-  transition: opacity var(--duration-standard) ease;
 }
 
-.chat.is-leaving {
-  opacity: 0;
+.chat:focus-visible {
+  outline: none;
 }
 
 .chat > * {
@@ -78,12 +80,13 @@
 }
 
 .bubble {
+  position: relative;
   max-inline-size: 82%;
   padding: var(--space-2) 13px;
   border-radius: var(--radius-lg);
   background: var(--color-paper-fill);
   transform-origin: 0 100%;
-  transition: border-radius var(--duration-standard) ease;
+  transition: border-radius var(--duration-standard) var(--easing-standard);
 }
 
 .you .bubble {
@@ -104,122 +107,16 @@
   text-wrap: balance;
 }
 
-.bubble.is-page {
-  inline-size: 252px;
-  padding: 6px;
-  background: var(--color-paper);
-  box-shadow: inset 0 0 0 1px var(--color-paper-line);
-}
-
-.page {
-  position: relative;
-  font: var(--text-site-note);
-}
-
-.address {
-  margin-block-end: 5px;
-  padding-block: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-fill);
-  color: var(--color-paper-ink-muted);
-  font: var(--text-site-caption);
-  text-align: center;
-}
-
-.item {
-  display: grid;
-  grid-template-columns: 12px 1fr auto;
-  align-items: center;
-  gap: 7px;
-  padding: 5px var(--space-2);
-  border-radius: 9px;
-  white-space: nowrap;
-  transition: background-color var(--duration-standard) ease;
-}
-
-.item-note {
-  color: var(--color-paper-ink-muted);
-}
-
-.item.is-chosen {
-  background: color-mix(in srgb, var(--color-pen) 7%, transparent);
-}
-
-.tick {
-  inline-size: 12px;
-  block-size: 12px;
-  fill: none;
-  stroke: var(--color-pen);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.item .tick {
-  border-radius: var(--radius-round);
-  box-shadow: inset 0 0 0 1px var(--color-paper-mark);
-  stroke-dasharray: 11;
-  stroke-dashoffset: 11;
-  transition:
-    stroke-dashoffset var(--duration-standard) ease,
-    box-shadow var(--duration-standard) ease;
-}
-
-.item.is-chosen .tick {
-  box-shadow: none;
-  stroke-dashoffset: 0;
-}
-
-.submit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  block-size: 30px;
-  margin-block-start: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-pen);
-  color: var(--color-on-pen);
-  font-weight: 500;
-  transition:
-    transform var(--duration-quick) ease,
-    background-color var(--duration-standard) ease,
-    color var(--duration-standard) ease;
-}
-
-.submit.is-pressed {
-  transform: scale(0.97);
-}
-
-.submit.is-done {
-  background: var(--color-paper-fill);
-  color: var(--color-paper-ink);
-}
-
-.pointer {
-  position: absolute;
-  inset: 0 auto auto 0;
-  inline-size: 17px;
-  block-size: 17px;
-  fill: var(--color-paper-ink);
-  stroke: var(--color-paper);
-  stroke-width: 1.2;
-  stroke-linejoin: round;
-  transform: translate(190px, 130px);
-  transition:
-    transform var(--duration-point) var(--easing-drawer),
-    opacity var(--duration-standard) ease;
-}
-
-.pointer.is-away {
-  opacity: 0;
-}
-
 .dots {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   block-size: 20px;
+}
+
+.dots.is-leaving {
+  position: absolute;
+  inset: auto auto var(--space-2) 13px;
 }
 
 .dots i {
@@ -257,34 +154,9 @@
   }
 }
 
-.choices {
-  display: flex;
-  gap: 6px;
-  padding-block-start: 5px;
-  transform-origin: 0 100%;
-}
-
-.choices span {
-  display: flex;
-  align-items: center;
-  block-size: 32px;
-  padding-inline: 14px;
-  border-radius: var(--radius-pill);
-  box-shadow: inset 0 0 0 1px var(--color-paper-line);
-  color: var(--color-pen);
-  font: var(--text-site-note);
-  font-weight: 500;
-  transition:
-    transform var(--duration-quick) ease,
-    background-color var(--duration-quick) ease;
-}
-
-.choices .is-pressed {
-  background: var(--color-paper-fill);
-  transform: scale(0.96);
-}
-
 .write {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
@@ -292,8 +164,18 @@
   margin: 0 var(--space-3) var(--space-3);
   padding: var(--space-1) var(--space-1) var(--space-1) 14px;
   border-radius: var(--radius-lg);
-  background: var(--color-paper-fill);
   font: var(--text-site-chat);
+}
+
+.write::before {
+  --spare: 40px;
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--spare)) 0 0;
+  border-radius: inherit;
+  background: var(--color-paper-fill);
+  clip-path: inset(var(--spare) 0 0 round var(--radius-lg));
 }
 
 .write p {
@@ -334,8 +216,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   transition:
-    background-color var(--duration-quick) ease,
-    transform var(--duration-quick) ease;
+    background-color var(--duration-quick) var(--easing-standard),
+    transform var(--duration-quick) var(--easing-standard);
 }
 
 .has-words svg {
@@ -343,5 +225,5 @@
 }
 
 .is-pressed svg {
-  transform: scale(0.88);
+  transform: scale(0.92);
 }

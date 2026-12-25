@@ -19,12 +19,13 @@ The tests use only the checked-in files and need no credentials or network acces
 
 Run `pnpm --filter @repo/site dev` and open the printed local address, or `pnpm --filter @repo/site build && pnpm --filter @repo/site preview` for the production build. Check the page at 1440px, 1000px, 390px, and 360px wide, with no sideways scroll.
 
-- Each example plays to its end: the words type into the composer, the page card fills with ticks, Billy asks before he pays, and no message shows two times.
+- Each example plays to its end: the words type into the composer, the card grows out of the typing dots, Billy asks before he pays, and no message shows two times.
+- In a card, pick another option: the button gets its price. Then wait: the card waits for you. Press the second answer: Billy replies and the conversation ends. Press a bar: its value shows.
 - Press names quickly, one after another. Only the last conversation plays.
 - Wait for the end of a conversation without a pointer on the page. The next one starts. After a click on a name, it does not.
 - Billy walks to a new place for each example, looks at the pointer, and jumps when you click him. His lines are sharp.
 - On a phone, use the arrows and swipe on the window. Billy does not cover the headline.
-- Turn on reduced motion. Nothing moves, and each example shows its finished conversation.
+- Turn on reduced motion. Nothing moves, new content only fades in, and each example shows its finished conversation.
 - Use only the keyboard. Each name, arrow, and link shows a focus ring.
 - Open an address that does not exist. Billy thinks above "Billy looked everywhere."
 

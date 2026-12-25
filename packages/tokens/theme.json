@@ -32,6 +32,8 @@
       "pen-accent": "#d8402b",
       "paper": "#ffffff",
       "paper-fill": "#f3f3f4",
+      "paper-picked": "#f0f1f8",
+      "paper-bar": "#8e8e95",
       "paper-ink": "#131316",
       "paper-ink-muted": "#6b6b71",
       "paper-line": "#e7e7e9",
@@ -66,6 +68,8 @@
       "pen-accent": "#d8402b",
       "paper": "#ffffff",
       "paper-fill": "#f3f3f4",
+      "paper-picked": "#f0f1f8",
+      "paper-bar": "#8e8e95",
       "paper-ink": "#131316",
       "paper-ink-muted": "#6b6b71",
       "paper-line": "#e7e7e9",
@@ -342,10 +346,19 @@
       "milliseconds": 1200
     },
     "duration-unfold": {
-      "milliseconds": 520
+      "milliseconds": 280
     },
-    "duration-point": {
-      "milliseconds": 440
+    "duration-appear": {
+      "milliseconds": 600
+    },
+    "duration-glide": {
+      "milliseconds": 480
+    },
+    "duration-leave": {
+      "milliseconds": 180
+    },
+    "duration-fade": {
+      "milliseconds": 200
     }
   }
 }
