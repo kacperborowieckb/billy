@@ -1,4 +1,5 @@
 import type { SourceData } from "../../page-drawing.ts";
+import { drawWhenPlaced } from "../draw-when-placed.ts";
 import type { DrawingContext } from "../drawing-context.ts";
 import {
   formatOfPart,
@@ -13,9 +14,12 @@ import {
 } from "../drawing-context.ts";
 import { drawingElement, element } from "../element.ts";
 import { noteNumber } from "../page-tables.ts";
+import type { AxisNames } from "./axis-names.ts";
+import { axisNamesOf } from "./axis-names.ts";
 import type { ChartScale } from "./chart-scale.ts";
 import { chartScale } from "./chart-scale.ts";
 import type { DrawPart } from "./draw-part.ts";
+import { placeNames } from "./place-names.ts";
 
 interface ChartSeries {
   readonly name: string;
@@ -26,8 +30,6 @@ const chartKinds = ["bar", "line"] as const;
 
 type ChartKind = (typeof chartKinds)[number];
 
-const letterWidthInText = 0.5;
-const lettersBetweenNames = 2;
 const usedPartOfGroup = 0.7;
 
 const seriesOf = (
@@ -41,6 +43,9 @@ const seriesOf = (
       readNumber(withNames(context, { item }), `item.${pathOfPart(series)}`)
     ),
   }));
+
+const valuesIn = (series: readonly ChartSeries[]) =>
+  series.flatMap(({ values }) => values.filter((value) => value !== null));
 
 const centerOf = (index: number, count: number) =>
   ((index + 0.5) / count) * 100;
@@ -65,6 +70,51 @@ const drawBars = (series: readonly ChartSeries[], scale: ChartScale) =>
       ];
     });
   });
+
+interface ChartRows {
+  readonly names: readonly string[];
+  readonly series: readonly ChartSeries[];
+  readonly textOf: (value: number | null) => string;
+}
+
+const drawRows = (plot: HTMLElement, { names, series, textOf }: ChartRows) => {
+  const values = valuesIn(series);
+  const scale = chartScale(values, true);
+  const zero = scale.heightOf(0);
+  const drawLane = (value: number | null, seriesIndex: number) => {
+    const end = value === null ? zero : scale.heightOf(value);
+    return element("div", { class: "lane" }, [
+      element(
+        "div",
+        { class: "track" },
+        value === null
+          ? []
+          : [
+              element("div", {
+                class: `bar ${seriesClass(seriesIndex)}`,
+                style: `left: ${Math.min(zero, end)}%; width: ${Math.abs(end - zero)}%`,
+              }),
+            ]
+      ),
+      element("span", { class: "value" }, [textOf(value)]),
+    ]);
+  };
+  plot.className = "rows";
+  plot.style.setProperty(
+    "--value-width",
+    `${Math.max(...values.map((value) => textOf(value).length), 1)}ch`
+  );
+  plot.replaceChildren(
+    ...names.map((name, index) =>
+      element("div", { class: "row" }, [
+        element("div", { class: "name" }, [name]),
+        ...series.map((line, seriesIndex) =>
+          drawLane(line.values[index] ?? null, seriesIndex)
+        ),
+      ])
+    )
+  );
+};
 
 const segmentsOf = ({ values }: ChartSeries, scale: ChartScale) => {
   const segments: string[][] = [[]];
@@ -109,35 +159,33 @@ const drawLines = (series: readonly ChartSeries[], scale: ChartScale) => [
   ),
 ];
 
-const nameStep = (names: readonly string[]) => {
-  const textSize = Number(
-    getComputedStyle(document.documentElement).fontSize.replace("px", "")
-  );
-  const letters =
-    Math.max(...names.map((name) => name.length)) + lettersBetweenNames;
-  const room =
-    document.documentElement.clientWidth /
-    (textSize * letterWidthInText * letters);
-  return Math.ceil(names.length / Math.max(1, Math.floor(room)));
-};
-
-const drawAxisNames = (names: readonly string[]) => {
-  const step = nameStep(names);
-  return element(
+const drawAxisNames = (names: readonly string[]) =>
+  element(
     "div",
     { class: "names" },
-    names.flatMap((name, index) =>
-      index % step === 0
-        ? [
-            element(
-              "span",
-              { style: `left: ${centerOf(index, names.length)}%` },
-              [name]
-            ),
-          ]
-        : []
-    )
+    names.map((name) => element("span", {}, [name]))
   );
+
+const spaceBetweenNames = (axis: Element) =>
+  Number(getComputedStyle(axis).columnGap.replace("px", ""));
+
+const placeAxisNames = (plot: Element, axis: Element) => {
+  const labels = [...axis.children];
+  const plotBox = plot.getBoundingClientRect();
+  const axisBox = axis.getBoundingClientRect();
+  const placed = placeNames(
+    labels.map((label) => label.getBoundingClientRect().width),
+    { start: plotBox.left - axisBox.left, end: axisBox.width },
+    spaceBetweenNames(axis)
+  );
+  axis.replaceChildren(
+    ...placed.flatMap(({ index, left }) => {
+      const label = labels[index];
+      label?.setAttribute("style", `left: ${left}px`);
+      return label === undefined ? [] : [label];
+    })
+  );
+  return placed.length === labels.length;
 };
 
 const drawValueCell = (
@@ -147,6 +195,47 @@ const drawValueCell = (
   const cell = element("td", {}, [textOf(value)]);
   noteNumber(cell, value);
   return cell;
+};
+
+interface DrawnChart {
+  readonly kind: ChartKind;
+  readonly names: AxisNames;
+  readonly series: readonly ChartSeries[];
+  readonly textOf: (value: number | null) => string;
+}
+
+const drawPlot = (
+  plot: HTMLElement,
+  { kind, names, series, textOf }: DrawnChart
+) => {
+  const scale = chartScale(valuesIn(series), kind === "bar");
+  const ticks = scale.ticks.map((tick) => ({ tick, text: textOf(tick) }));
+  const axis = drawAxisNames(names.short);
+  plot.className = "plot";
+  plot.style.setProperty(
+    "--tick-width",
+    `${Math.max(...ticks.map(({ text }) => text.length))}ch`
+  );
+  plot.replaceChildren(
+    element("div", { class: "area" }, [
+      ...ticks.map(({ tick, text }) =>
+        element(
+          "div",
+          {
+            class: tick === 0 ? "tick zero" : "tick",
+            style: `bottom: ${scale.heightOf(tick)}%`,
+          },
+          [element("span", {}, [text])]
+        )
+      ),
+      ...(kind === "bar" ? drawBars(series, scale) : drawLines(series, scale)),
+    ]),
+    axis
+  );
+  const showsEachName = placeAxisNames(plot, axis);
+  if (kind === "bar" && names.areThings && !showsEachName) {
+    drawRows(plot, { names: names.short, series, textOf });
+  }
 };
 
 interface SpokenTable {
@@ -197,24 +286,15 @@ export const drawChart: DrawPart = (context, part) => {
     return;
   }
   const namePath = `item.${part.getAttribute("x") ?? ""}`;
-  const nameFormat = formatOfPart(context, part);
-  const names = items.map((item) => {
-    const itemContext = withNames(context, { item });
-    return showData(itemContext, readData(itemContext, namePath), {
-      format: nameFormat,
-      at: namePath,
-    });
-  });
+  const names = axisNamesOf(
+    context,
+    items.map((item) => readData(withNames(context, { item }), namePath)),
+    { format: formatOfPart(context, part), at: namePath }
+  );
   const textOf = (value: number | null) =>
     showData(context, value, { format: "number", at: label });
   const kind = kindOf(context, part);
-  const scale = chartScale(
-    series.flatMap(({ values }) => values.filter((value) => value !== null)),
-    kind === "bar"
-  );
-  const longestTick = Math.max(
-    ...scale.ticks.map((tick) => textOf(tick).length)
-  );
+  const plot = element("div", { "aria-hidden": "true" });
   part.replaceChildren(
     element("figure", {}, [
       element("figcaption", {}, [
@@ -234,38 +314,14 @@ export const drawChart: DrawPart = (context, part) => {
               )
             ),
           ]),
-      element(
-        "div",
-        {
-          "aria-hidden": "true",
-          class: "plot",
-          style: `--tick-width: ${longestTick}ch`,
-        },
-        [
-          element("div", { class: "area" }, [
-            ...scale.ticks.map((tick) =>
-              element(
-                "div",
-                {
-                  class: tick === 0 ? "tick zero" : "tick",
-                  style: `bottom: ${scale.heightOf(tick)}%`,
-                },
-                [element("span", {}, [textOf(tick)])]
-              )
-            ),
-            ...(kind === "bar"
-              ? drawBars(series, scale)
-              : drawLines(series, scale)),
-          ]),
-          drawAxisNames(names),
-        ]
-      ),
+      plot,
       drawSpokenTable({
         label: unit === null ? label : `${label}, ${unit}`,
-        names,
+        names: names.full,
         series,
         textOf,
       }),
     ])
   );
+  drawWhenPlaced(plot, () => drawPlot(plot, { kind, names, series, textOf }));
 };

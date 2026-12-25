@@ -229,6 +229,9 @@ A copy is a File with the values and the times of one moment, and it never chang
 - The layout is HTML, CSS, and SVG. It refers to values by name, and it can use the kit. The markup and the kit are in the [renderer guide](../../packages/billy-page/README.md).
 - A value is always text and never markup. Numbers, days, and times follow the locale and the time zone of the Owner.
 - A name that no source has, a wrong type, an unknown part, and a part with no name for a screen reader are problems that the renderer reports.
+- **A comparison** of 2 to 4 things has its own part, `billy-comparison`. The things stand next to each other at phone width. When a word does not fit, for example with large text, the things stand below each fact.
+- **Short dates on an axis** ([#1200](https://github.com/kacperborowieckb/billy/issues/1200)). Code writes a day, a week, or a month in the names of a chart short and in the locale of the Owner, such as "30 Nov". No name leaves the page, and each bar of a chart with long names has its name.
+- **No heading two times.** Code hides the label of a part, and the first text below a heading, when it only repeats the heading above it.
 - The foot of the page names each source with its time and its problem. Code draws it, not the layout.
 
 ## Safety

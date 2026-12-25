@@ -5,7 +5,7 @@ import { firstFoundUrl } from "./fake-web-search.ts";
 const updateLabel = "The Owner tapped Update on a page";
 
 const flatsLayout = `<h1>Flats near the park</h1>
-<billy-table of="found.flats" label="Flats" sort><billy-column of="name" label="Flat"></billy-column><billy-column of="price" label="Price"></billy-column></billy-table>
+<billy-comparison of="found.flats" name="name" label="Flats"><billy-fact of="price" label="Price"></billy-fact></billy-comparison>
 <ul><li data-each="flat in found.flats"><a href="{{flat.url}}">{{flat.name}}</a></li></ul>`;
 
 const callOf = (id: string, name: string, input: object) => ({

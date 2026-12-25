@@ -1,53 +1,15 @@
-import type { SourceData } from "../../page-drawing.ts";
 import { isCopy } from "../copy-mode.ts";
-import type { DrawingContext } from "../drawing-context.ts";
 import {
-  formatOfPart,
   nameOfPart,
   pathOfPart,
-  readData,
   readList,
   reportPart,
-  showData,
-  withNames,
 } from "../drawing-context.ts";
 import { element } from "../element.ts";
-import type { ValueFormat } from "../format-value.ts";
-import { holdLinks } from "../page-links-on-tap.ts";
-import { noteNumber } from "../page-tables.ts";
-import type { TableCell, TableOrder, TableRow } from "./arrange-rows.ts";
+import type { TableOrder, TableRow } from "./arrange-rows.ts";
 import { filterRows, sortRows } from "./arrange-rows.ts";
-import type { DrawPart, FillNodes } from "./draw-part.ts";
-
-interface TableColumn {
-  readonly name: string;
-  readonly path: string;
-  readonly format: ValueFormat | undefined;
-  readonly template: readonly ChildNode[];
-}
-
-const columnsOf = (
-  context: DrawingContext,
-  part: Element
-): readonly TableColumn[] =>
-  [...part.querySelectorAll(":scope > billy-column")].map((column) => ({
-    name: nameOfPart(context, column),
-    path: `item.${pathOfPart(column)}`,
-    format: formatOfPart(context, column),
-    template: [...column.childNodes].filter(
-      (node) => node instanceof Element || node.textContent?.trim() !== ""
-    ),
-  }));
-
-const cellOf = (
-  context: DrawingContext,
-  item: SourceData,
-  { path, format }: TableColumn
-): TableCell => {
-  const itemContext = withNames(context, { item });
-  const data = readData(itemContext, path);
-  return { data, text: showData(itemContext, data, { format, at: path }) };
-};
+import type { DrawPart } from "./draw-part.ts";
+import { drawFieldValue, fieldValueOf, itemFieldsOf } from "./item-field.ts";
 
 const isNumberColumn = (rows: readonly TableRow[], column: number) =>
   rows.some(({ cells }) => typeof cells[column]?.data === "number") &&
@@ -67,34 +29,9 @@ const nextOrder = (
       : "ascending",
 });
 
-interface CellDrawing {
-  readonly context: DrawingContext;
-  readonly fillNodes: FillNodes;
-  readonly columns: readonly TableColumn[];
-}
-
-const drawCell = (
-  { context, fillNodes, columns }: CellDrawing,
-  cell: Element,
-  { row, index }: { readonly row: TableRow; readonly index: number }
-) => {
-  const template = columns[index]?.template ?? [];
-  if (template.length === 0) {
-    cell.append(row.cells[index]?.text ?? "");
-    noteNumber(cell, row.cells[index]?.data);
-    return cell;
-  }
-  const holder = document.createDocumentFragment();
-  holder.append(...template.map((node) => node.cloneNode(true)));
-  fillNodes(withNames(context, { item: row.item }), holder);
-  holdLinks(holder);
-  cell.append(holder);
-  return cell;
-};
-
 export const drawTable: DrawPart = (context, part, fillNodes) => {
   const label = nameOfPart(context, part);
-  const columns = columnsOf(context, part);
+  const columns = itemFieldsOf(context, part, "billy-column");
   if (columns.length === 0) {
     reportPart(context, part, "wrong_type");
     return;
@@ -102,7 +39,7 @@ export const drawTable: DrawPart = (context, part, fillNodes) => {
   const { locale } = context.owner;
   const rows = readList(context, pathOfPart(part)).map((item): TableRow => ({
     item,
-    cells: columns.map((column) => cellOf(context, item, column)),
+    cells: columns.map((column) => fieldValueOf(context, item, column)),
   }));
   const order = context.memory.remember<TableOrder | undefined>(
     `order ${label}`,
@@ -140,14 +77,14 @@ export const drawTable: DrawPart = (context, part, fillNodes) => {
         element(
           "tr",
           {},
-          columns.map((_, index) =>
-            drawCell(
-              { context, fillNodes, columns },
+          columns.map((column, index) =>
+            drawFieldValue(
+              { context, fillNodes },
               element(index === 0 ? "th" : "td", {
                 class: numberClass[index],
                 scope: index === 0 ? "row" : undefined,
               }),
-              { row, index }
+              { field: column, item: row.item, value: row.cells[index] }
             )
           )
         )

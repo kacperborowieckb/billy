@@ -48,13 +48,24 @@ The colors, type, and spaces are the custom properties of [@repo/tokens](../toke
 | --- | --- |
 | `<billy-number>` | `of`, `label`, `unit`, `format` |
 | `<billy-progress>` | `of`, `target`, `label`, `unit`, `format` |
-| `<billy-chart>` with `<billy-series of label>` | `of` (a list), `x`, `kind` (`bar` or `line`), `label`, `unit`, `format` (of `x`) |
+| `<billy-chart>` with `<billy-series of label>` | `of` (a list), `x`, `kind` (`bar` or `line`), `label`, `unit`, `format` (of `x`). [Names on the axis](#names-on-the-axis-of-a-chart). |
 | `<billy-table>` with `<billy-column of label format>` | `of` (a list), `label`, `sort`, `filter` (the label of the search field). A column can hold its own markup with `item`. A long column label goes over more lines, so four short columns fit a phone. |
+| `<billy-comparison>` with `<billy-fact of label format>` | `of` (a list of 2 to 4 things), `name` (the field with the name of a thing), `label`. The things stand next to each other, with one fact in each row. When a word does not fit its column, for example with large text, the things stand one below the other under each fact. A fact can hold its own markup with `item`. |
 | `<billy-timeline>` | `of` (a list), `time`, `label`, `format`. Its content is the markup of one `item`. |
 | `<billy-picture>` | `of` (a `data:image/` value), `alt`, `caption` |
 | `<billy-tabs>` with `<billy-tab label>` | `label` |
 
 `label` and `alt` are the names for a screen reader, so a part with no name is a problem. The renderer also reports an unknown value, a wrong type, and an unknown part. It draws "–" for a value that is not there.
+
+### Names on the axis of a chart
+
+- A day, `week of <day>`, a month (`2026-11`), and a moment in `x` are short on the axis and in the locale of the Owner: "30 Nov", "Nov". The formats `date` and `day` give the same short name. When two places would then have one name, the names tell more, such as the year. The table for a screen reader and the CSV have the full day.
+- No name leaves the chart. When the names do not fit next to each other, only some of the dates and numbers show.
+- When other names do not fit, a bar chart puts its bars one below the other, each with its full name and its value.
+
+### No heading two times
+
+When the nearest heading above a part has the same words as the label of the part, the page does not show the label. A screen reader and the CSV still get it. The first text below a heading, such as the first line of a Note, is hidden too when it only says the heading again. A text with a link always shows.
 
 ## The Telegram document
 
@@ -82,10 +93,12 @@ A page folder holds `layout.html` and `drawing.json`. Code calls the same bench 
 
 `@repo/billy-page/bench/telegram-login` makes signed login data of a Telegram Mini App: valid, old, changed, and of another account.
 
-`openBench()` draws a copy with `surface: "copy"` and `copyForm`, and gives its PDF (`print`) and its tables (`tables`). `bench/pages/long-report` is a page of more than three paper pages. `@repo/billy-page/bench/local-browser-run` answers the Browser Run actions of `apps/agent` with Google Chrome on this machine. The local Worker uses it.
+`openBench()` draws a copy with `surface: "copy"` and `copyForm`, and gives its PDF (`print`) and its tables (`tables`). `bench/pages/flats` compares three things and has long names, weeks, and repeated headings. `bench/pages/long-report` is a page of more than three paper pages. `@repo/billy-page/bench/local-browser-run` answers the Browser Run actions of `apps/agent` with Google Chrome on this machine. The local Worker uses it.
 
 The bench needs Google Chrome on the machine. It sends each request to a recorder on this machine, so nothing reaches the internet.
 
 ## Change the renderer
+
+A part that must know its width draws with `drawWhenPlaced` (`src/body/draw-when-placed.ts`). It draws when the part has a width, also when a tab opens later, and again when the width changes.
 
 `src/body` runs inside the sandbox, and `src/live` runs around it. `pnpm --filter @repo/billy-page build` writes both, with the hashes that the network block permits, to `src/generated`. Commit these files and never edit them by hand.

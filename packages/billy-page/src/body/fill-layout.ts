@@ -12,9 +12,9 @@ const eachPattern = /^\s*(?<name>\w+)\s+in\s+(?<path>\S+)\s*$/u;
 const eachAttribute = "data-each";
 const ifAttribute = "data-if";
 
-const partsOfItems = "billy-table, billy-chart";
+const partsOfItems = "billy-table, billy-chart, billy-comparison";
 const partsWithItemContent =
-  ":is(billy-table, billy-chart) > :is(billy-column, billy-series)";
+  ":is(billy-table, billy-chart, billy-comparison) > :is(billy-column, billy-series, billy-fact)";
 
 const fillText = (
   context: DrawingContext,
