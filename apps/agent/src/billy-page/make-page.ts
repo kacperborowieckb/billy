@@ -13,8 +13,11 @@ import type {
   ReadPageVersion,
 } from "./billy-pages.ts";
 import { drawnOnPhone } from "./draw-page.ts";
-import { refuseForgottenServices } from "./left-out-services.ts";
-import type { ServiceLeftOut } from "./left-out-services.ts";
+import {
+  refuseForgottenServices,
+  servicesOfPage,
+} from "./left-out-services.ts";
+import type { ServiceLeftOut, ServicesOfPage } from "./left-out-services.ts";
 import { lookOrRefuse, refuseWhenLooksEnded } from "./look-before-storing.ts";
 import type { LookServices } from "./look-before-storing.ts";
 import { frozenLiveSourceOf } from "./making-service-reads.ts";
@@ -50,6 +53,7 @@ type SourceOfVersion = DeclaredSource | KeptSource;
 export interface DeclaredPage extends Omit<PageContent, "sources"> {
   readonly sources: readonly SourceOfVersion[];
   readonly request: string;
+  readonly connectedServices?: ServicesOfPage;
 }
 
 export interface MakePageServices extends LookServices {
@@ -284,7 +288,7 @@ const atMakingOf = (
 
 export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   services: MakePageServices,
-  { request, ...declared }: DeclaredPage,
+  { request, connectedServices, ...declared }: DeclaredPage,
   turn: MakingTurn
 ) {
   yield* refuseWhenLooksEnded(services, turn);
@@ -314,7 +318,7 @@ export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   );
   const picture = yield* lookOrRefuse(
     services,
-    { name: content.name, request, values, drawn },
+    { name: content.name, request, connectedServices, values, drawn },
     turn
   );
   return {
@@ -367,14 +371,25 @@ export const makePage = (
   services: MakePageServices,
   { servicesLeftOut, ...declared }: NewPage,
   turn: MakingTurn
-) =>
-  refuseForgottenServices(services.mcp, {
+) => {
+  const thoughtOf = {
     sources: declared.sources,
     servicesLeftOut,
     readByJob: turn.research?.trust().ownAccountsRead ?? [],
-  }).pipe(
-    Effect.andThen(makeCheckedPage(services, declared, turn)),
+  };
+  return refuseForgottenServices(services.mcp, thoughtOf).pipe(
+    Effect.andThen(
+      makeCheckedPage(
+        services,
+        {
+          ...declared,
+          connectedServices: servicesOfPage(services.mcp, thoughtOf),
+        },
+        turn
+      )
+    ),
     Effect.mapError((failure) =>
       failure instanceof PageRefused ? notStored(failure.reason) : failure
     )
   );
+};

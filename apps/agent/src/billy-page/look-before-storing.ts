@@ -5,6 +5,7 @@ import type { RunTaint } from "../code-mode/script-taint.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { drawPicture } from "./draw-page.ts";
 import type { DrawPageServices, PageOnPhone } from "./draw-page.ts";
+import type { ServicesOfPage } from "./left-out-services.ts";
 import type { LookAtPage } from "./look-at-page.ts";
 import { phoneScreen } from "./page-pictures.ts";
 import type { PageScreen } from "./page-pictures.ts";
@@ -119,12 +120,18 @@ const picturesOf = Effect.fnUntraced(function* picturesOf(
 interface PageToSee {
   readonly name: string;
   readonly request: string;
+  readonly connectedServices: ServicesOfPage | undefined;
   readonly values: readonly PageValue[];
 }
 
 const problemsSeen = Effect.fnUntraced(function* problemsSeen(
   services: LookServices,
-  { drawn, name, request }: PageToSee & { readonly drawn: PageOnPhone },
+  {
+    drawn,
+    name,
+    request,
+    connectedServices,
+  }: PageToSee & { readonly drawn: PageOnPhone },
   run: LookingRun
 ) {
   const pictures = yield* picturesOf(services, drawn, run.eventId);
@@ -134,6 +141,7 @@ const problemsSeen = Effect.fnUntraced(function* problemsSeen(
       {
         name,
         request,
+        connectedServices,
         ownerWords: run.ownerWords,
         taint: run,
         pictures,

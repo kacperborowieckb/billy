@@ -30,6 +30,7 @@ import {
   weekSource,
 } from "./billy-page-service-flow.ts";
 import { advanceUntil, advanceWhile, useFakeClock } from "./fake-clock.ts";
+import { pageLooks, scriptPageLooks } from "./fake-page-look-model.ts";
 import { fakePagePictures } from "./fake-page-pictures.ts";
 import {
   fakeMcpServer,
@@ -85,6 +86,20 @@ const failures = [
   },
 ];
 
+const leavesCalendarOut = async (userId: number) => {
+  const { ownerId, runId } = await ownerWithCalendar(userId);
+  await callPages(userId, {
+    ...pageInput([distanceSource(runId)]),
+    servicesLeftOut: [
+      {
+        connection: testMcpCatalogId,
+        because: "holds_nothing_for_this_page",
+      },
+    ],
+  });
+  return ownerId;
+};
+
 beforeEach(resetFakes);
 
 describe("a page that reads no connected service", multiTurnTimeout, () => {
@@ -112,6 +127,37 @@ describe("a page that reads no connected service", multiTurnTimeout, () => {
     });
 
     expect(await countOf(ownerId, "billy_pages")).toBe(1);
+  });
+});
+
+describe("a page that leaves out a connected service", multiTurnTimeout, () => {
+  it("tells the look which service is not on the page, what it holds, and the reason that Billy gave", async () => {
+    const ownerId = await leavesCalendarOut(1_173_141);
+
+    const { displayName, description } = testMcpCatalogEntry("");
+    expect(pageLooks()[0]?.text).toContain(
+      `connectedServices: ${JSON.stringify({
+        onPage: [],
+        notOnPage: [
+          {
+            service: displayName,
+            holds: description,
+            because: "holds_nothing_for_this_page",
+          },
+        ],
+      })}`
+    );
+    expect(await countOf(ownerId, "billy_pages")).toBe(1);
+  });
+
+  it("is not stored when the look finds that the reason is false", async () => {
+    const missing = "The page has no events of the week. Read the calendar.";
+    scriptPageLooks([{ problems: [missing] }]);
+
+    const ownerId = await leavesCalendarOut(1_173_142);
+
+    expect(refusalText()).toContain(missing);
+    expect(await countOf(ownerId, "billy_pages")).toBe(0);
   });
 });
 

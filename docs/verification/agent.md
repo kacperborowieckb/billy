@@ -2813,11 +2813,11 @@ The rules for the left out services, the words of the Owner in the look, and the
 | Point | Result |
 | --- | --- |
 | "Compare the flats that you found" | No page. The job searched again, replaced one flat by another one, and did not say so. The look refused a good part, because the last two pictures overlapped |
-| The page of the week | Reminders and counts right, no typed day. The calendar was missing, and the reply said so with no reason |
+| The page of the week | Reminders and counts right, no typed day. The calendar was missing, and the reply said so with no reason. The Trace shows the cause: the Connection was `ready`, and Billy never called it. Code named the calendar in the first refusal, and Billy then gave a reason in `servicesLeftOut` that was not true ("not read for this page") |
 | The progress page | Billy sent the card of the page that was there |
 | The revoked Device | `/pages/last-values` answers 401 |
 
-The results of earlier jobs in the start of a job, the pictures with no overlap, and the closed reasons for a left out service come from these faults. `test/billy-pages-earlier-result.test.ts` proves the first one: the File id in the start, the links, a search with no card after the read, the Update, and a result with private text, whose links stay refused.
+The results of earlier jobs in the start of a job, the pictures with no overlap, and the closed reasons for a left out service come from these faults. The look also judges a false reason. On the stored picture of that page, with the words of the Owner and the reasons of Billy, the real model asked for the calendar in 7 of 8 tries, and in 24 tries with a good reason it asked for no service. The Eval case `page-week-after-page-without-calendar` has the chat of that day, and `test/billy-pages-service.test.ts` proves that a false reason stores no page. `test/billy-pages-earlier-result.test.ts` proves the first one: the File id in the start, the links, a search with no card after the read, the Update, and a result with private text, whose links stay refused.
 
 To read the records of a deployed Instance, send `SELECT` statements with the Cloudflare API: `POST /accounts/<account>/workers/durable_objects/namespaces/<namespace>/query/v2` with `{"durable_object_name": "<name>", "jurisdiction": "none", "queries": [{"sql": "..."}]}`. The login of wrangler is sufficient.
 

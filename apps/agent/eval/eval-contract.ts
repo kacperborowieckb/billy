@@ -217,11 +217,24 @@ export const SeedGoalSchema = Schema.Struct({
 
 export type SeedGoal = typeof SeedGoalSchema.Type;
 
-export const SeedChatToolCallSchema = Schema.Struct({
+const SeedChatOutsideCallSchema = Schema.Struct({
   tool: NonEmptyString,
   input: Schema.Record(Schema.String, Schema.String),
   outsideText: NonEmptyString,
 });
+
+const SeedChatOwnCallSchema = Schema.Struct({
+  tool: NonEmptyString,
+  input: Schema.Record(Schema.String, Schema.Json),
+  ownResult: Schema.Record(Schema.String, Schema.Json),
+});
+
+export const SeedChatToolCallSchema = Schema.Union([
+  SeedChatOutsideCallSchema,
+  SeedChatOwnCallSchema,
+]);
+
+export type SeedChatOwnCall = typeof SeedChatOwnCallSchema.Type;
 
 export type SeedChatToolCall = typeof SeedChatToolCallSchema.Type;
 

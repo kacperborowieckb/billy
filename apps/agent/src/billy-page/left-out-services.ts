@@ -40,22 +40,31 @@ export const unreadServicesNoteOf = (
     : `Tell the Owner in your reply that the page has nothing from ${unread.join(", ")}, because the read failed.`;
 };
 
+export interface ServiceNotOnPage {
+  readonly service: string;
+  readonly holds: string;
+  readonly because: ServiceLeftOut["because"];
+}
+
+export interface ServicesOfPage {
+  readonly onPage: readonly string[];
+  readonly notOnPage: readonly ServiceNotOnPage[];
+}
+
 const connectionsOf = (sources: readonly DeclaredSource[]) =>
   sources.flatMap((source) =>
     source.kind === "service" ? [source.read.connection] : []
   );
 
+export interface ServicesThoughtOf {
+  readonly sources: readonly DeclaredSource[];
+  readonly servicesLeftOut: readonly ServiceLeftOut[];
+  readonly readByJob: readonly string[];
+}
+
 export const refuseForgottenServices = (
   { catalog, states }: Pick<McpToolServices, "catalog" | "states">,
-  {
-    sources,
-    servicesLeftOut,
-    readByJob,
-  }: {
-    readonly sources: readonly DeclaredSource[];
-    readonly servicesLeftOut: readonly ServiceLeftOut[];
-    readonly readByJob: readonly string[];
-  }
+  { sources, servicesLeftOut, readByJob }: ServicesThoughtOf
 ) => {
   const thoughtOf = new Set([
     ...connectionsOf(sources),
@@ -69,4 +78,27 @@ export const refuseForgottenServices = (
   return forgotten.length > 0
     ? Effect.fail(refused(forgottenServicesMessageOf(forgotten)))
     : Effect.void;
+};
+
+export const servicesOfPage = (
+  { catalog }: Pick<McpToolServices, "catalog">,
+  { sources, servicesLeftOut, readByJob }: ServicesThoughtOf
+): ServicesOfPage => {
+  const read = new Set([...connectionsOf(sources), ...readByJob]);
+  return {
+    onPage: catalog
+      .filter(({ catalogId }) => read.has(catalogId))
+      .map(({ displayName }) => displayName),
+    notOnPage: servicesLeftOut
+      .filter(({ connection }) => !read.has(connection))
+      .flatMap(({ connection, because }) =>
+        catalog
+          .filter(({ catalogId }) => catalogId === connection)
+          .map(({ displayName, description }) => ({
+            service: displayName,
+            holds: description,
+            because,
+          }))
+      ),
+  };
 };

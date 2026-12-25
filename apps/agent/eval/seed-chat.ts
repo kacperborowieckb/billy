@@ -1,4 +1,4 @@
-import type { ModelMessage } from "ai";
+import type { ModelMessage, ToolResultPart } from "ai";
 import { DateTime, Effect } from "effect";
 
 import { defaultBehaviorConfig } from "../src/behavior/behavior-config.ts";
@@ -29,13 +29,25 @@ import type {
 
 const beforeEveryRow = 0;
 
+const outputOfCall = (call: SeedChatToolCall): ToolResultPart["output"] =>
+  "ownResult" in call
+    ? { type: "json", value: call.ownResult }
+    : { type: "text", value: markUntrustedContent(call.outsideText) };
+
 const stepsOfCall = (
-  { tool, input, outsideText }: SeedChatToolCall,
+  call: SeedChatToolCall,
   toolCallId: string
 ): readonly ModelMessage[] => [
   {
     role: "assistant",
-    content: [{ type: "tool-call", toolCallId, toolName: tool, input }],
+    content: [
+      {
+        type: "tool-call",
+        toolCallId,
+        toolName: call.tool,
+        input: call.input,
+      },
+    ],
   },
   {
     role: "tool",
@@ -43,8 +55,8 @@ const stepsOfCall = (
       {
         type: "tool-result",
         toolCallId,
-        toolName: tool,
-        output: { type: "text", value: markUntrustedContent(outsideText) },
+        toolName: call.tool,
+        output: outputOfCall(call),
       },
     ],
   },
