@@ -12,6 +12,8 @@ export const UndoOutput = Schema.Struct({
   itemId: Schema.String,
   putBack: Schema.Literals(undoPutBackWords),
   undoneTool: Schema.String,
+  notPutBack: Schema.optionalKey(Schema.Int),
+  next: Schema.optionalKey(Schema.String),
 });
 
 const decodeOutput = Schema.decodeUnknownOption(UndoOutput);

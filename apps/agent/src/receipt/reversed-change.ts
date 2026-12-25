@@ -16,11 +16,9 @@ import { plannedJobsToolName } from "../planned-job/planned-job-values.ts";
 import { IdentityPresetSchema } from "../preferences/identity-preset.ts";
 import { ProactiveMessageBudgetSchema } from "../preferences/proactive-message-budget.ts";
 import { ProactiveMutesSchema } from "../proactive/proactive-mutes.ts";
-import { updateProfileToolName } from "../profile/update-profile-tool.ts";
 import { entryChangeKindOf } from "../routine/entry-state.ts";
 import type { EntryChange } from "../routine/entry-state.ts";
 import { changeRoutineToolName } from "../routine/routine-tool-names.ts";
-import { cancelScheduleToolName } from "../schedule/cancel-schedule-tool.ts";
 import { changeScheduleToolName } from "../schedule/change-schedule-tool.ts";
 import { meteredSettingOf } from "../settings/settings-names.ts";
 import type { SettingOp } from "../settings/settings-names.ts";
@@ -28,6 +26,11 @@ import { learnStyleToolName } from "../style-writer/learn-style-tool-name.ts";
 import { QuietHoursSchema, quietHoursText } from "../time/quiet-hours.ts";
 import { TimeZoneNameSchema } from "../time/time-zone.ts";
 import { workLogToolName } from "../work-log/work-log-values.ts";
+import {
+  cancelWordsOf,
+  closeWordsOf,
+  profileWordsOf,
+} from "./reversed-set-words.ts";
 import { serviceChangeText, spokenName } from "./service-change-text.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
@@ -199,17 +202,6 @@ const entryWordsOf = (changes: readonly EntryChange[]): ReversedChangeWords => {
   return { tool: changeRoutineToolName, ...words };
 };
 
-const profileWordsOf = (
-  inverse: Extract<UndoInverse, { readonly _tag: "RestoreProfileEntry" }>
-): ReversedChangeWords => ({
-  tool: updateProfileToolName,
-  change: `A fact was ${inverse.change === "added" ? "added to" : "removed from"} the Profile`,
-  undo:
-    inverse.change === "added"
-      ? "remove the added fact from the Profile"
-      : "put the removed fact back into the Profile",
-});
-
 const goalPlanWordsOf = (
   inverse: Extract<UndoInverse, { readonly _tag: "RestoreGoalPlan" }>
 ): ReversedChangeWords => ({
@@ -250,10 +242,18 @@ const plannedJobWordsOf = ({
 
 const workLogWordsOf = ({
   correctedAt,
+  earlier,
 }: Extract<
   UndoInverse,
   { readonly _tag: "RestoreWorkLogEntries" }
 >): ReversedChangeWords => {
+  if (earlier.length > 1) {
+    return {
+      tool: workLogToolName,
+      change: `${earlier.length} entries of a Work Log were deleted`,
+      undo: `put the ${earlier.length} deleted entries of the Work Log back`,
+    };
+  }
   const done = correctedAt === undefined ? "deleted" : "corrected";
   return {
     tool: workLogToolName,
@@ -317,11 +317,7 @@ export const reversedChangeWordsOf = (
 ): ReversedChangeWords => {
   switch (inverse._tag) {
     case "RestoreSchedule": {
-      return {
-        tool: cancelScheduleToolName,
-        change: `A ${inverse.kind} was cancelled`,
-        undo: `put the ${inverse.kind} back`,
-      };
+      return cancelWordsOf(inverse);
     }
     case "RestoreTimeZone": {
       const earlierText = earlierTimeZoneText(inverse);
@@ -335,11 +331,7 @@ export const reversedChangeWordsOf = (
       return profileWordsOf(inverse);
     }
     case "ReopenOpenLoop": {
-      return {
-        tool: "close_open_loop",
-        change: `An Open Loop was closed with the reason ${inverse.closed.reason}`,
-        undo: "open the Open Loop again",
-      };
+      return closeWordsOf(inverse);
     }
     case "RestoreNote": {
       return noteWordsOf(inverse);

@@ -93,10 +93,11 @@ A failed call gets no `not_done` item when a later call of the same run fixed it
 
 | Tool | Target |
 | --- | --- |
-| `close_open_loop` | The Note id |
+| `close_open_loop` | The Note id, or "several" for a set |
 | `update_note` | The Note id |
-| `cancel_schedule`, `change_schedule` | The Schedule id |
-| `update_profile` | The action, and the text or the entry id |
+| `cancel_schedule` | The Schedule id, or "several" for a set |
+| `change_schedule` | The Schedule id |
+| `update_profile` | The action, and the text or the entry id, or "several" for a set |
 | `set_schedule` | The Action (kind, and text or prompt), the Note, and the set of Open Loops |
 | `settings` with op `mutes` | The whole input: op, action, scope, kind, the set of Open Loops, and the set of Goal Plans |
 | `settings` with each other op | The op, because each has a single stored value |
@@ -216,13 +217,13 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 | Change | Inverse | What was put back | Journal Entry of the undo |
 | --- | --- | --- | --- |
 | A new Schedule (`set_schedule`) | `CancelSchedule`: Schedule id, `changedAt` | "Schedule cancelled" | `ScheduleCancelled` |
-| A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`) | "Reminder put back", "Scheduled Task put back" | `ScheduleChanged` |
+| A cancelled Schedule (`cancel_schedule`) | `RestoreSchedule`: Schedule id, `cancelledAt`, kind (`Reminder` for a `SendText` Action, else `Scheduled Task`), and `more` for the others of a set | "Reminder put back", "Scheduled Task put back", and for a set "Reminders put back", "Scheduled Tasks put back", or "Schedules put back" | `ScheduleChanged` |
 | A changed Schedule (`change_schedule`) | `RestoreScheduleEdit`: Schedule id, the Action, Prompt Origin, due time, and repeat rule before and after the change, and `changedAt` | "Schedule put back" | `ScheduleChanged` |
 | The time zone (`settings` with op `time_zone`) | `RestoreTimeZone`: the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, the new zone, and for each repeating Schedule that the change moved its id, rule, earlier zone, earlier due time, and `changedAt` | "Time zone put back" | `OwnerPreferenceChanged` with the value `restored`, `ScheduleChanged` for each Schedule that moves back |
-| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it | "Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
+| A Profile fact, added or removed (`update_profile`) | `RestoreProfileEntry`: the entry (id, source, text, `addedAt`, source Event id) and whether the call added or removed it, and `more` for the others of a set | "Profile put back" | `ProfileEntryRemoved`, `ProfileEntryAdded` |
 | A new Note (`capture_note`) | `RemoveNote`: Note id, the stored text, Trust Level, Open Loop, `lastCheckedAt` time, and links (Note id and link date) | "Note removed" | `NoteUpdated` with the change `removed` |
 | A log, a correction, a delete, or a confirm of Routine entries (`change_routine` with `log`, `correct`, `delete_entry`, or `confirm`) | `RestoreEntries`: for each entry, the stored entry with its revisions and Check-in answers before the change and after it (absent when no entry existed) | "Log removed", "Correction removed", "Entry put back", "Log back to draft" | None |
-| A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote) | "Open Loop opened again" | `OpenLoopOpened` |
+| A closed Open Loop (`close_open_loop`) | `ReopenOpenLoop`: Note id, the earlier fields (kind, due time), and the closed fields (kind, due time, reason, the `lastCheckedAt` time that the close wrote), and `more` for the others of a set | "Open Loop opened again", "Open Loops opened again" | `OpenLoopOpened` |
 | An edit of a Note (`update_note`) | `RestoreNote`: Note id, the text, Trust Level, and Open Loop before the edit, the same fields after the edit with the `lastCheckedAt` time that the edit wrote, and the links that the edit added and removed (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored`, and `OpenLoopOpened`, `OpenLoopChanged`, or `OpenLoopClosed` when an Open Loop comes back in another state |
 | A replace of a Note by another Note (only the Night Review makes one, see [Replaced Notes](conversation-and-turns.md#replaced-notes)) | `RestoreReplacedNote`: the id and the text of the Replaced Note, the id, the text, and the `lastCheckedAt` time of the replacing Note, and the links that the replace added (Note id and link date) | "Note put back" | `NoteUpdated` with the change `restored` |
 | Quiet Hours, the Budget, the Identity Preset, a mute or an unmute, a pause or a resume of own work | `RestorePreference`: the key, the earlier stored value with its source (absent when no value was stored), the stored value after the change with its `changedAt` time, and `briefMoved` | "Quiet Hours put back", "Own work put back", "Budget put back", "Identity Preset put back", "Mute put back" | `OwnerPreferenceChanged` with the value `restored` |
@@ -237,6 +238,7 @@ The Owner undoes a change in words, for example "undo that". A message has no Un
 | A new, changed, or stopped Planned Job (`planned_jobs`) | `RestorePlannedJob`: the Goal Plan id, the id of the job that the call opened, and the id of the one that it closed. It runs only while nothing changed since and the time of the earlier job is not over | "Planned Job removed" for a first one, else "Planned Job put back" | `ScheduleCancelled` and `ScheduleSet` |
 | A corrected or deleted entry of a Work Log (`work_log`) | `RestoreWorkLogEntries`: the rows before the change, and the time of a correction. It runs only while no later change touched them | "Work Log put back" | None |
 
+- A [set of records](approvals-and-trust.md#several-records-in-one-call) in one call has one inverse and one item, so one undo puts back all of them.
 - A mute and an unmute change the one stored value `muted_proactive_messages`, so an unmute is undone like a mute.
 - A call of `learn_style` is one undoable change, so a call that made several rule changes is undone as a whole. Its items share one id.
 - A follow-up that Billy set by itself is a new Schedule, so the Owner can undo it like any new Schedule, or cancel it with `cancel_schedule`.
@@ -321,6 +323,7 @@ Code refuses, with a reason for the model, and changes nothing:
   - A new Routine changed when it has an entry, a version other than 1, or a `changedAt` time that is not the stored one.
   - A changed, paused, held, or resumed Routine changed when its version is not the version that the change made. Entries logged after the change do not refuse the undo, because each entry keeps its Tracker version.
   - A changed Billy Page changed when its version is not the one that the change made, or when it is deleted. A deleted page changed when it is there again. A deleted set changed when no page of it is still deleted by that call.
+  - A set of cancelled Schedules, closed Open Loops, or removed Profile facts changed when each record of it changed. When only some changed, the undo puts back the others, and its result says how many stayed (`notPutBack`), so Billy tells the Owner. A record that cannot come back for another reason, such as a limit, refuses the undo of the whole set.
   - A coaching op changed when the value or the `changedAt` time of either coaching preference that it changed is not the stored one.
   - The style rules changed when their ids are not exactly the stored ids after the call. So any later change to a style rule refuses the undo, also of an unrelated rule, because a rule that is put back could then break the limits of the Profile.
 - A put back Schedule would go over `maxActiveScheduledTasks` (for a Scheduled Task) or `maxActiveAgentSchedules` (for a Schedule of `setBy: agent`). The reason says that code could not undo it. The same holds for a changed Schedule that would become a Scheduled Task again.

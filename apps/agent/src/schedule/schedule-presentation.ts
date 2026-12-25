@@ -47,5 +47,5 @@ export const isNoActiveScheduleMessage = (message: string) =>
 export const noActiveScheduleReasonForOwner =
   "The Schedule is already done or cancelled";
 
-export const noActiveScheduleMessage = (scheduleId: string) =>
-  `${noActiveScheduleStart}${scheduleId}. It is unknown, or it is already done or cancelled. Nothing was changed. Tell the Owner this, and call list_schedules when you need the ids of the active Schedules.`;
+export const noActiveScheduleMessage = (...scheduleIds: readonly string[]) =>
+  `${noActiveScheduleStart}${scheduleIds.join(", ")}. It is unknown, or it is already done or cancelled. Nothing was changed. Tell the Owner this, and call list_schedules when you need the ids of the active Schedules.`;

@@ -11,6 +11,7 @@ import type { Schedules } from "../schedule/schedules.ts";
 import type { WorkLog } from "../work-log/work-log.ts";
 import { isPageInverse, isPageUnchangedSince } from "./page-inverse.ts";
 import type { PagesOfUndo } from "./page-inverse.ts";
+import { isSetInverse, partsOfSet } from "./set-inverse.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 
 export interface InverseServices {
@@ -100,7 +101,7 @@ const isNoteUnchangedSince = (
   }
 };
 
-export const isInverseStillValid = (
+const isPartStillValid = (
   {
     schedules,
     notes,
@@ -181,3 +182,13 @@ export const isInverseStillValid = (
     }
   }
 };
+
+export const isInverseStillValid = (
+  services: InverseServices & ServiceToolPins,
+  inverse: UndoInverse
+): Effect.Effect<boolean, unknown> =>
+  isSetInverse(inverse)
+    ? Effect.forEach(partsOfSet(inverse), (part) =>
+        isPartStillValid(services, part)
+      ).pipe(Effect.map((valid) => valid.includes(true)))
+    : isPartStillValid(services, inverse);

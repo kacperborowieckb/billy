@@ -45,8 +45,8 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 - `set_schedule` refuses a Note id or Open Loop id that is not a Note, and an Open Loop id whose Note has no open Open Loop.
 - `list_schedules` lists the active Schedules, the earliest first, with id, Action, Note id, `setBy`, `openLoopIds`, the local due time, and the recurrence rule. A prompt with the origin `model_text` is inside the Untrusted Content marker.
 - `change_schedule` changes the Action, the time, or both. A local due time makes a repeating Schedule one-time. A rule makes a one-time Schedule repeating. It works only on an active Schedule.
-- `cancel_schedule` cancels an active Schedule. A cancelled Schedule never fires.
-- `change_schedule` and `cancel_schedule` refuse a `CheckIn`, a `Coach`, a `NightReview`, or a `QuietLook` Schedule with a message for the model, and change nothing.
+- `cancel_schedule` cancels one active Schedule (`scheduleId`), or [several in one call](approvals-and-trust.md#several-records-in-one-call) (`scheduleIds`). A cancelled Schedule never fires.
+- `change_schedule` and `cancel_schedule` refuse a `CheckIn`, a `Coach`, a `NightReview`, or a `QuietLook` Schedule with a message for the model, and change nothing. One such Schedule in a set refuses the whole set.
 - **Exactly once.** Tool calls follow the tool-call and step recording, so a repeated call after a reset writes nothing new. A stored Schedule has a request key, unique for each source Event. The key holds the text or prompt of the Action, the Note id, the due instant (or the rule and its time zone), the sorted, unique Open Loop ids, and `agent` for a Schedule with `setBy: agent`. A repeated call that finds its stored Schedule returns it before the open Open Loop check and the limit checks.
 - The call classes, the undoable calls, and the Standing Instructions of these tools and of the preference tools below are in [approvals-and-trust.md](approvals-and-trust.md). Undo is in [receipts-and-undo.md](receipts-and-undo.md).
 - **Active limits.**

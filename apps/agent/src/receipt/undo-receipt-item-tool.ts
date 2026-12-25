@@ -22,17 +22,15 @@ import { isPageInverse, putPageBack } from "./page-inverse.ts";
 import type { PageInverse } from "./page-inverse.ts";
 import { moveBriefBackWithQuietHours } from "./quiet-hours-brief-undo.ts";
 import type { QuietHoursBriefServices } from "./quiet-hours-brief-undo.ts";
-import {
-  reversedChangeWordsOf,
-  undoApprovalSummaryOf,
-} from "./reversed-change.ts";
+import { undoApprovalSummaryOf } from "./reversed-change.ts";
+import { isSetInverse, partsOfSet } from "./set-inverse.ts";
 import { changing } from "./tool-change.ts";
 import { closedOpenLoopOf, openOpenLoopOf } from "./undo-inverse-state.ts";
 import type { InverseServices } from "./undo-inverse-state.ts";
 import type { UndoInverse } from "./undo-inverse.ts";
 import type { UndoOutput } from "./undo-output.ts";
 import { undoneItemsOf, undoReceiptItemToolName } from "./undo-output.ts";
-import { putBackWordsOf } from "./undo-put-back-words.ts";
+import { putBackOf } from "./undo-put-back.ts";
 import { undoTargetLabelOf } from "./undo-target-label.ts";
 import type { UndoLabelServices } from "./undo-target-label.ts";
 
@@ -75,11 +73,6 @@ export interface UndoToolServices
   readonly progress: TurnProgress["Service"];
   readonly redactor: Redactor["Service"];
 }
-
-const putBackOf = (recorded: RecordedUndo) => ({
-  putBack: putBackWordsOf(recorded),
-  undoneTool: reversedChangeWordsOf(recorded.inverse).tool,
-});
 
 const restoreCoaching = (
   { preferences }: InverseServices,
@@ -249,6 +242,15 @@ const runLocalInverse = (
   }
 };
 
+const putBackPart = (
+  services: UndoToolServices,
+  eventId: string,
+  inverse: LocalInverse | PageInverse
+): Effect.Effect<boolean, unknown> =>
+  isPageInverse(inverse)
+    ? putPageBack(services.billyPages, inverse)
+    : runLocalInverse(services, eventId, inverse);
+
 const reversesServiceChange = (recorded: Option.Option<RecordedUndo>) =>
   Option.isSome(recorded) &&
   recorded.value.inverse._tag === "ReverseServiceChange";
@@ -259,20 +261,22 @@ const runInverse = Effect.fnUntraced(function* runInverse(
   { inverse }: RecordedUndo
 ) {
   if (inverse._tag === "ReverseServiceChange") {
-    return yield* reverseServiceChange(services.mcp, eventId, inverse);
+    yield* reverseServiceChange(services.mcp, eventId, inverse);
+    return 0;
   }
-  const putBack: Effect.Effect<boolean, unknown> = isPageInverse(inverse)
-    ? putPageBack(services.billyPages, inverse)
-    : runLocalInverse(services, eventId, inverse);
-  const done = yield* putBack.pipe(
+  const parts = isSetInverse(inverse) ? partsOfSet(inverse) : [inverse];
+  const putBack = yield* Effect.forEach(parts, (part) =>
+    putBackPart(services, eventId, part)
+  ).pipe(
     Effect.mapError(() => new ToolFailed({ message: undoNotCompletedMessage }))
   );
-  if (!done) {
+  if (!putBack.includes(true)) {
     return yield* new ToolFailed({
       message: changedSinceMessage,
       reasonForOwner: "The change was changed again after it was made",
     });
   }
+  return putBack.filter((done) => !done).length;
 });
 
 interface ResolvedUndo {
@@ -380,7 +384,7 @@ export const undoReceiptItemTool = (
         hint: 'Undo one change when the Owner asks for it in words, such as "undo that".',
       },
       description:
-        "Undo one change: code puts back the state from before that change and nothing else. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired.",
+        "Undo one change: code puts back the state from before that change and nothing else. Fails with a message, and changes nothing, when the id is unknown, the item was already undone, or the state changed after the change, for example when the Schedule already fired. For a change of several records, it puts back each one that did not change since, and says how many stayed.",
       inputSchema: UndoInput,
       undoneItemsOf,
       failureMessage: undoNotCompletedMessage,
@@ -398,14 +402,14 @@ export const undoReceiptItemTool = (
         if (recorded.value.undone) {
           return yield* new ToolFailed({ message: alreadyUndoneMessage });
         }
-        yield* runInverse(services, eventId, recorded.value);
+        const stays = yield* runInverse(services, eventId, recorded.value);
         yield* services.undos
           .markUndone(recorded.value.itemSequence)
           .pipe(Effect.orDie);
         return {
           undone: true as const,
           itemId,
-          ...putBackOf(recorded.value),
+          ...putBackOf(recorded.value, stays),
         };
       }),
     }

@@ -2,6 +2,7 @@ import { Cause, Effect, Option, Schema } from "effect";
 
 import { quoted } from "../approval/approval-summary.ts";
 import { targetArguments, textArgument } from "../approval/deciding-values.ts";
+import { distinctIdsOf, namesSeveral } from "../approval/distinct-ids.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import { recordedTool } from "../personal-agent/recorded-tool.ts";
 import { profileEntryKinds } from "../personal-agent/storage-values.ts";
@@ -25,7 +26,7 @@ export const profileNotChangedMessage =
 export const profileEntryMissingFieldMessage = {
   add: "The Profile was not changed. To add an entry, give its kind and its text.",
   remove:
-    "The Profile was not changed. To remove an entry, give its entry id from the Profile.",
+    "The Profile was not changed. To remove an entry, give its entry id from the Profile, or entryIds with the id of each entry to remove.",
 } as const;
 
 export const styleRuleWriteMessage = `The Profile was not changed. You cannot add, change, or remove a style rule with this tool. In the reply to a message of the Owner, call ${learnStyleToolName}: code writes the style rules from the Owner's own messages.`;
@@ -55,11 +56,31 @@ const UpdateProfileInput = Schema.Struct({
     NonBlank.pipe(
       Schema.annotate({
         description:
-          "For remove: the entry id of the entry, as the Profile in the system prompt shows it.",
+          "For remove: the entry id of the entry, as the Profile in the system prompt shows it. For more than one, use entryIds.",
+      })
+    )
+  ),
+  entryIds: Schema.optionalKey(
+    Schema.Array(NonBlank).pipe(
+      Schema.check(Schema.isMinLength(1)),
+      Schema.annotate({
+        description:
+          "For remove: the entry id of each entry that goes, all in one call, so that one undo brings all of them back.",
       })
     )
   ),
 });
+
+type UpdateProfileCall = typeof UpdateProfileInput.Type;
+
+const idsToRemove = ({ entryId, entryIds }: UpdateProfileCall) =>
+  distinctIdsOf(entryId, entryIds);
+
+const removesSeveral = ({ action, entryId, entryIds }: UpdateProfileCall) =>
+  action === "remove" && namesSeveral(entryId, entryIds);
+
+export const setRemovedNext =
+  "Say it in one short sentence, with the number of removed facts in digits. Do not list them, and do not offer an undo.";
 
 const profileFullMessage = ({
   charactersUsed,
@@ -67,20 +88,40 @@ const profileFullMessage = ({
 }: Pick<ProfileFull, "charactersUsed" | "characterLimit">) =>
   `The Profile is full: it has ${charactersUsed} of ${characterLimit} characters. Nothing was added. Tell the Owner that the Profile is full and that they can ask you to remove an entry first.`;
 
-const unknownProfileEntryMessage = (entryId: string) =>
-  `The Profile has no entry with the id ${entryId}. Nothing was removed. Use an entry id from the Profile.`;
+const unknownProfileEntryMessage = (...entryIds: readonly string[]) =>
+  `The Profile has no entry with the id ${entryIds.join(", ")}. Nothing was removed. Use an entry id from the Profile.`;
+
+type ProfileEntries = readonly [ProfileEntry, ...ProfileEntry[]];
+
+const entriesToRemove = Effect.fnUntraced(function* entriesToRemove(
+  current: readonly ProfileEntry[],
+  entryIds: readonly string[]
+) {
+  const found = current.filter(({ entryId }) => entryIds.includes(entryId));
+  const unknown = entryIds.filter(
+    (entryId) => !found.some((entry) => entry.entryId === entryId)
+  );
+  if (unknown.length > 0) {
+    return yield* new ToolFailed({
+      message: unknownProfileEntryMessage(...unknown),
+    });
+  }
+  if (found.some(isStyleRule)) {
+    return yield* new ToolFailed({ message: styleRuleWriteMessage });
+  }
+  const [first, ...more] = found;
+  return first === undefined
+    ? yield* new ToolFailed({ message: profileEntryMissingFieldMessage.remove })
+    : ([first, ...more] satisfies ProfileEntries);
+});
 
 type ProfileChange =
   | { readonly _tag: "Add"; readonly text: string }
-  | { readonly _tag: "Remove"; readonly entry: ProfileEntry };
+  | { readonly _tag: "Remove"; readonly entries: ProfileEntries };
 
 const resolveChange = ({ profile, limits }: ProfileToolServices) =>
-  Effect.fnUntraced(function* resolveChangeEffect({
-    action,
-    kind,
-    text,
-    entryId,
-  }: typeof UpdateProfileInput.Type) {
+  Effect.fnUntraced(function* resolveChangeEffect(call: UpdateProfileCall) {
+    const { action, kind, text } = call;
     const current = yield* profile.read.pipe(
       Effect.mapError(
         () => new ToolFailed({ message: profileNotChangedMessage })
@@ -110,21 +151,10 @@ const resolveChange = ({ profile, limits }: ProfileToolServices) =>
       }
       return { _tag: "Add", text: trimmed } satisfies ProfileChange;
     }
-    if (entryId === undefined) {
-      return yield* new ToolFailed({
-        message: profileEntryMissingFieldMessage.remove,
-      });
-    }
-    const entry = current.find((candidate) => candidate.entryId === entryId);
-    if (entry === undefined) {
-      return yield* new ToolFailed({
-        message: unknownProfileEntryMessage(entryId),
-      });
-    }
-    if (isStyleRule(entry)) {
-      return yield* new ToolFailed({ message: styleRuleWriteMessage });
-    }
-    return { _tag: "Remove", entry } satisfies ProfileChange;
+    return {
+      _tag: "Remove",
+      entries: yield* entriesToRemove(current, idsToRemove(call)),
+    } satisfies ProfileChange;
   });
 
 const failureMessageOf = (cause: Cause.Cause<unknown>) => {
@@ -141,11 +171,51 @@ const failureMessageOf = (cause: Cause.Cause<unknown>) => {
   return profileNotChangedMessage;
 };
 
+const removalLabelOf = (entries: ProfileEntries) => {
+  const [{ text }] = entries;
+  const count = entries.length;
+  return count === 1
+    ? sameTarget(
+        `removal from the Profile of ${targetTitle(text)}`,
+        spokenChange(
+          "remove",
+          `this from what I know about you: ${targetTitle(text)}`,
+          [spokenNameOf(text)]
+        )
+      )
+    : sameTarget(
+        `removal of ${count} facts from the Profile`,
+        spokenChange("remove", `${count} facts from what I know about you`, [
+          String(count),
+        ])
+      );
+};
+
+const removalSummaryOf = (entries: ProfileEntries) =>
+  entries.length === 1
+    ? `Remove from the Profile: ${quoted(entries[0].text)}`
+    : [
+        `Remove ${entries.length} facts from the Profile:`,
+        ...entries.map(({ text }) => `- ${quoted(text)}`),
+      ].join("\n");
+
+const storedPartOf = (
+  change: "added" | "removed",
+  { entryId, source, text, addedAt, sourceEventId }: ProfileEntry
+) => ({ change, entry: { entryId, source, text, addedAt, sourceEventId } });
+
+const severalEntries = "several";
+
+const removalKeyOf = (call: UpdateProfileCall) =>
+  removesSeveral(call) ? severalEntries : idsToRemove(call).join(",");
+
 export const updateProfileTool = (
   services: ProfileToolServices,
   eventId: string
 ) => {
   const { profile, undos, progress, redactor, limits } = services;
+  const removeOne = ({ entryId }: ProfileEntry) =>
+    profile.remove({ entryId, eventId });
   return recordedTool(
     { eventId, progress, redactor },
     {
@@ -156,18 +226,27 @@ export const updateProfileTool = (
         texts: action === "add" && text !== undefined ? [text.trim()] : [],
       }),
       undoable: () => true,
+      changesSeveralRecords: removesSeveral,
       fixTarget: {
-        keyOf: ({ action, text, entryId }) =>
-          JSON.stringify([action, text?.trim() ?? null, entryId ?? null]),
+        keyOf: (call) =>
+          JSON.stringify([
+            call.action,
+            call.text?.trim() ?? null,
+            removalKeyOf(call),
+          ]),
         isMiss: () => false,
       },
       resolve: resolveChange(services),
-      decidingValues: ({ action, text, entryId }) =>
+      decidingValues: (call) =>
         profileRecordsOf(profile).pipe(
           Effect.map((records) =>
-            action === "add"
-              ? textArgument("text", text?.trim())
-              : targetArguments("entryId", [entryId], records)
+            call.action === "add"
+              ? textArgument("text", call.text?.trim())
+              : targetArguments(
+                  call.entryIds === undefined ? "entryId" : "entryIds",
+                  idsToRemove(call),
+                  records
+                )
           )
         ),
       targetLabel: (change) =>
@@ -183,23 +262,16 @@ export const updateProfileTool = (
                 notRun: spokenChange("remember", "that about you"),
               },
             }
-          : sameTarget(
-              `removal from the Profile of ${targetTitle(change.entry.text)}`,
-              spokenChange(
-                "remove",
-                `this from what I know about you: ${targetTitle(change.entry.text)}`,
-                [spokenNameOf(change.entry.text)]
-              )
-            ),
+          : removalLabelOf(change.entries),
       approvalSummary: (change) =>
         change._tag === "Add"
           ? `Add to the Profile: ${quoted(change.text)}`
-          : `Remove from the Profile: ${quoted(change.entry.text)}`,
+          : removalSummaryOf(change.entries),
       ability: {
         group: "Profile",
-        hint: "Remember a core fact about the Owner, or remove an entry of the Profile.",
+        hint: "Remember a core fact about the Owner, or remove entries of the Profile.",
       },
-      description: `Add or remove one core fact of the Profile about the Owner. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room, or when the text of an add has words that the Owner's message does not have. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
+      description: `Add one core fact about the Owner to the Profile, remove one, or remove several in one call with entryIds. The Profile is in every Turn, so keep only what the Owner states about themselves or asks you to keep, and keep it short. Fails when the Profile has no room, or when the text of an add has words that the Owner's message does not have. It refuses each add and removal of a style rule: ${learnStyleToolName} does that.`,
       inputSchema: UpdateProfileInput,
       failureMessage: failureMessageOf,
       work: Effect.fnUntraced(function* updateProfileEffect(
@@ -208,7 +280,7 @@ export const updateProfileTool = (
       ) {
         const recordUndo = (
           done: "added" | "removed",
-          { entryId, source, text, addedAt, sourceEventId }: ProfileEntry
+          [first, ...more]: ProfileEntries
         ) =>
           undos
             .record({
@@ -216,8 +288,10 @@ export const updateProfileTool = (
               toolCallId,
               inverse: {
                 _tag: "RestoreProfileEntry",
-                change: done,
-                entry: { entryId, source, text, addedAt, sourceEventId },
+                ...storedPartOf(done, first),
+                ...(more.length === 0
+                  ? {}
+                  : { more: more.map((entry) => storedPartOf(done, entry)) }),
               },
             })
             .pipe(Effect.orDie);
@@ -230,7 +304,7 @@ export const updateProfileTool = (
             limits,
           });
           if (!alreadyKept) {
-            yield* recordUndo("added", entry);
+            yield* recordUndo("added", [entry]);
           }
           return {
             entryId: entry.entryId,
@@ -242,12 +316,17 @@ export const updateProfileTool = (
             characterLimit: limits.characters,
           };
         }
-        const entry = yield* profile.remove({
-          entryId: change.entry.entryId,
-          eventId,
-        });
-        yield* recordUndo("removed", entry);
-        return { entryId: entry.entryId, removed: true };
+        const [first, ...others] = change.entries;
+        const entry = yield* removeOne(first);
+        const more = yield* Effect.forEach(others, removeOne);
+        yield* recordUndo("removed", [entry, ...more]);
+        return more.length === 0
+          ? { entryId: entry.entryId, removed: true }
+          : {
+              removed: true,
+              removedCount: more.length + 1,
+              next: setRemovedNext,
+            };
       }),
     }
   );
