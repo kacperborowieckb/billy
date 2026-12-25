@@ -1665,7 +1665,8 @@ export const telegramScript = [
   "    \"    border-color: var(--color-control-line);\",",
   "    \"    color: var(--color-ink-muted);\",",
   "    \"    font: var(--text-body-strong);\",",
-  "    \"    white-space: nowrap;\",",
+  "    \"    vertical-align: bottom;\",",
+  "    \"    hyphens: auto;\",",
   "    \"  }\",",
   "    \"\",",
   "    \"  billy-table tbody th {\",",
@@ -1675,6 +1676,9 @@ export const telegramScript = [
   "    \"  billy-table .number {\",",
   "    \"    font-variant-numeric: tabular-nums;\",",
   "    \"    text-align: end;\",",
+  "    \"  }\",",
+  "    \"\",",
+  "    \"  billy-table td.number {\",",
   "    \"    white-space: nowrap;\",",
   "    \"  }\",",
   "    \"\",",
@@ -2321,7 +2325,7 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-UbKtNaW1yQz1Yb8T5Ue0qadirF3KxKqHy1wnKWmXnrk=",
+  "sha256-g0h+7ZpK66oK6JrFTvzOexdlpsrpvV0pH0LZ22zDUrU=",
 ].join("\n");
 
 export const telegramStyle = [

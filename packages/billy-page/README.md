@@ -49,7 +49,7 @@ The colors, type, and spaces are the custom properties of [@repo/tokens](../toke
 | `<billy-number>` | `of`, `label`, `unit`, `format` |
 | `<billy-progress>` | `of`, `target`, `label`, `unit`, `format` |
 | `<billy-chart>` with `<billy-series of label>` | `of` (a list), `x`, `kind` (`bar` or `line`), `label`, `unit`, `format` (of `x`) |
-| `<billy-table>` with `<billy-column of label format>` | `of` (a list), `label`, `sort`, `filter` (the label of the search field). A column can hold its own markup with `item`. |
+| `<billy-table>` with `<billy-column of label format>` | `of` (a list), `label`, `sort`, `filter` (the label of the search field). A column can hold its own markup with `item`. A long column label goes over more lines, so four short columns fit a phone. |
 | `<billy-timeline>` | `of` (a list), `time`, `label`, `format`. Its content is the markup of one `item`. |
 | `<billy-picture>` | `of` (a `data:image/` value), `alt`, `caption` |
 | `<billy-tabs>` with `<billy-tab label>` | `label` |

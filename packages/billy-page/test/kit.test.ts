@@ -107,6 +107,35 @@ describe("the page with each kit part", () => {
   }
 });
 
+it("fits a table of four short columns on a phone, with headers that wrap", async () => {
+  const lift = { exercise: "Wyciskanie na ławce", weight: 82.5, reps: 8 };
+  const { body, close } = await bench.draw(
+    pageOf(
+      `<billy-table of="lifts" label="Rekordy" sort>
+        <billy-column of="exercise" label="Ćwiczenie"></billy-column>
+        <billy-column of="weight" label="Największy ciężar, kg"></billy-column>
+        <billy-column of="reps" label="Najwięcej powtórzeń"></billy-column>
+        <billy-column of="workouts" label="Liczba treningów"></billy-column>
+      </billy-table>`,
+      { lifts: [{ ...lift, workouts: 12 }] }
+    )
+  );
+  const widths = await body.locator("billy-table .scroll").evaluate((area) => ({
+    needed: area.scrollWidth,
+    given: area.clientWidth,
+  }));
+  const lines = await body
+    .getByRole("button", { name: "Największy ciężar, kg" })
+    .evaluate((name) => {
+      const text = document.createRange();
+      text.selectNodeContents(name);
+      return new Set([...text.getClientRects()].map(({ top }) => top)).size;
+    });
+  await close();
+  assert.equal(widths.needed, widths.given);
+  assert.equal(lines, 2);
+});
+
 it("shows more names of a chart on a wider screen", async () => {
   const { page, body, close } = await bench.draw(everyPart);
   const names = body.locator("billy-chart .names").first().locator("span");

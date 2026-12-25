@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { MetricSchema } from "../routine/metric.ts";
 import type { Metric } from "../routine/metric.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
+import { FieldKeySchema } from "../routine/tracker-fields.ts";
 import { refused } from "./page-refused.ts";
 import type { PageRefused } from "./page-refused.ts";
 import { isKnownRelativeDate, periodOnDay } from "./relative-dates.ts";
@@ -13,12 +14,34 @@ const RelativePeriodSchema = Schema.String.pipe(
 
 const PagePeriodSchema = Schema.Union([RelativePeriodSchema, PeriodSchema]);
 
-export const PageQuerySchema = Schema.Struct({
-  ...MetricSchema.fields,
+const pagePeriod = {
   from: Schema.optionalKey(PagePeriodSchema),
   to: Schema.optionalKey(PagePeriodSchema),
+};
+
+const MoreOfGroupSchema = Schema.Struct({
+  key: FieldKeySchema,
+  aggregate: MetricSchema.fields.aggregate,
+  field: MetricSchema.fields.field,
+  where: MetricSchema.fields.where,
+  ...pagePeriod,
+});
+
+type MoreOfGroup = typeof MoreOfGroupSchema.Type;
+
+export const PageQuerySchema = Schema.Struct({
+  ...MetricSchema.fields,
+  ...pagePeriod,
   compareTo: Schema.optionalKey(
     Schema.Struct({ from: PagePeriodSchema, to: PagePeriodSchema })
+  ),
+  also: Schema.optionalKey(
+    Schema.Array(MoreOfGroupSchema).pipe(
+      Schema.annotate({
+        description:
+          "Only with groupBy: more values for each group, so that one table row or one place of a chart has them all. Each item of result.groups gets the value under its key. An entry with no where, from, or to takes the one of the query.",
+      })
+    )
   ),
 });
 
@@ -44,7 +67,7 @@ const endOnDay = (
 };
 
 export const metricOnDay = (
-  { from, to, compareTo, ...rest }: PageQuery,
+  { from, to, compareTo, also: _asItsOwnMetric, ...rest }: PageQuery,
   today: string
 ): Metric => ({
   ...rest,
@@ -60,14 +83,63 @@ export const metricOnDay = (
       }),
 });
 
-const daysOf = ({ from, to, compareTo }: PageQuery) =>
-  [from, to, compareTo?.from, compareTo?.to].filter((day) => day !== undefined);
+export const queryOfMore = (
+  { also: _others, compareTo: _oneValueOnly, ...query }: PageQuery,
+  { key: _name, ...more }: MoreOfGroup
+): PageQuery => {
+  const { field: _fieldOfFirst, ...shared } = query;
+  return { ...shared, ...more };
+};
+
+const daysOf = ({ from, to, compareTo, also = [] }: PageQuery) =>
+  [
+    from,
+    to,
+    compareTo?.from,
+    compareTo?.to,
+    ...also.flatMap((more) => [more.from, more.to]),
+  ].filter((day) => day !== undefined);
 
 export const typedDaysMessageOf = (name: string, days: readonly string[]) =>
   `The query of the source ${name} holds typed days: ${days.join(", ")}. A typed day stays the same at each open, so under a word such as this week the page shows an old number as a new one. Write a relative date, such as from {{week}} with no to for this week, or leave both out for all the time. Only when the Owner means exactly this day, say why in typedDaysBecause of the source.`;
 
 export const unknownDaysMessageOf = (name: string, days: readonly string[]) =>
   `The query of the source ${name} holds dates that code does not know: ${days.join(", ")}. Use {{today}}, {{week}}, or {{month}}, with a shift such as {{week - 3 weeks}}, and with no form.`;
+
+export const alsoNeedsGroupsMessageOf = (name: string) =>
+  `The query of the source ${name} has also with no groupBy. also gives more values for each group. For one more total, add one more source.`;
+
+export const alsoKeysMessageOf = (name: string, keys: readonly string[]) =>
+  `In also of the source ${name}, these keys are used two times or are a field of each group already: ${keys.join(", ")}. Give each value its own key.`;
+
+const keysOfEachGroup = [
+  "group",
+  "value",
+  "rows",
+  "period",
+  "doneDays",
+  "days",
+];
+
+const takenKeysIn = (also: readonly MoreOfGroup[]) => {
+  const keys = also.map(({ key }) => key);
+  return keys.filter(
+    (key, index) => keysOfEachGroup.includes(key) || keys.indexOf(key) < index
+  );
+};
+
+export const refuseUnusableAlso = ({
+  name,
+  query: { also = [], groupBy },
+}: Pick<QueryAtMaking, "name" | "query">): Effect.Effect<void, PageRefused> => {
+  if (also.length > 0 && groupBy === undefined) {
+    return Effect.fail(refused(alsoNeedsGroupsMessageOf(name)));
+  }
+  const taken = takenKeysIn(also);
+  return taken.length > 0
+    ? Effect.fail(refused(alsoKeysMessageOf(name, taken)))
+    : Effect.void;
+};
 
 interface QueryAtMaking {
   readonly name: string;

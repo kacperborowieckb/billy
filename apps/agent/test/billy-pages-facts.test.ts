@@ -5,8 +5,10 @@ import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import {
   callPages,
   distanceSource,
+  makePageCard,
   ownerWithRuns,
   pageInput,
+  pageName,
 } from "./billy-page-flow.ts";
 import { ownerWithCalendar } from "./billy-page-service-flow.ts";
 import { fakeModel, fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
@@ -122,6 +124,22 @@ describe("the facts for a new page", multiTurnTimeout, () => {
       expect(stored.filter((row) => row.includes("4711"))).toEqual([]);
     }
   );
+
+  it("name the pages that the Owner has, so that Billy changes one in place of a second one", async () => {
+    const { userId, runId } = await ownerWithRuns(1_173_108);
+    const pageId = await makePageCard(
+      userId,
+      pageInput([distanceSource(runId)])
+    );
+
+    await callPages(userId, prepare);
+
+    expect(lastToolResult()).toMatchObject({
+      value: {
+        facts: expect.stringContaining(`- "${pageName}", pageId ${pageId}`),
+      },
+    });
+  });
 
   it("need the words of the request", async () => {
     const { userId } = await ownerWithRuns(1_173_106);

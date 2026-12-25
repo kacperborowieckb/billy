@@ -37,7 +37,7 @@ export interface LookingRun extends RunTaint {
 
 const noPage = (reason: string) =>
   new ToolFailed({
-    message: `Nothing is stored, and the Owner gets no card. ${reason} Do not make the page again now. Give the answer in another form, such as text, and say in one short sentence that the page did not work and why.`,
+    message: `Nothing is stored, and the Owner gets no card. ${reason} Do not make the page again now. Give the answer in another form, such as text, and say in one short sentence that this try of the page did not work and why. Do not say that a page cannot show it.`,
   });
 
 const repairsEnded = noPage(
@@ -71,8 +71,8 @@ const repairsLeft = (
 
 const repairsLeftText = (left: number) =>
   left === 1
-    ? "This is the last repair that is allowed."
-    : `You can still repair it ${left} times.`;
+    ? "This is the last repair that is allowed. Use it before you answer."
+    : `You can still repair it ${left} times. Use them before you answer.`;
 
 export const refuseWhenLooksEnded = Effect.fnUntraced(
   function* refuseWhenLooksEnded(services: LookServices, run: LookingRun) {
