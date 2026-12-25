@@ -423,10 +423,11 @@ What repeated work did and found is built for a Scheduled Task and a watch ([Wor
   - at the Self-started Budget the job moves to the next local day
   - a detail that only the task holds puts a Part Brief on a card
   - the Owner lists, plans, changes, stops, and undoes one; the end, a pause, and a change of the goal remove it
-  - a Forget of the goal or of a Note that it holds removes the row, its Schedule, and its text, also after its job started
+  - a Forget of the goal or of a Note that it holds removes the row, its Schedule, and its text, also after its job started, and also after the Owner deleted the Work Log entry that named the Note; a Forget during the planning call after a job keeps its answer out
 - `test/planned-jobs-migration.test.ts` proves on seeded rows that the migration keeps the Schedules with their Open Loop links, and marks the plans that the Night Review started.
 - `test/owner-removal.test.ts` covers the Owner, and `test/storage-manifest.test.ts` the entry of the table.
 - Control CLI proof: a goal `with a next job` that has the word `find`. After the step `look`, the job plans the next one. `planned jobs` lists them, `planned job: change|<goal>|<json>` and `planned job: stop|<goal>` change and stop one, and the step `run planned job` makes its time due and waits for the job. The full command is in the [feature map](agent-feature-map.md#planned-jobs).
+- Control CLI proof that a Forget reaches a Planned Job after its Work Log entry was deleted ([#1147](https://github.com/kacperborowieckb/billy/issues/1147)): `pnpm control request --message "zone: Europe/Warsaw" --message "onboarding skip: rhythm" --message "onboarding skip: goals_habits" --message "onboarding skip: services" --message "keep: the lease ends in May" --message "goal: draft a letter about lease from my notes with a next job" --after-press look --after-press "wait-seconds: 3" --after-press "planned jobs" --after-press "work log: delete all" --after-press "forget: lease" --after-press "press: Approve" --after-press "wait-seconds: 3" --after-press "planned jobs"`. The first `planned jobs` lists one job, and the last one answers "I plan no job." In a goal, the words `about <word> from my notes` make the fake job search the Notes for the word. `work log: delete all` deletes each entry that the list gives.
 
 ## Suggested watches
 

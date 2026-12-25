@@ -7,6 +7,10 @@ export const fakeLogWatchPrefix = "watch with log: ";
 
 const fakeWorkLogRequest = "work log";
 
+const fakeDeleteWorkLogRequest = "work log: delete all";
+
+const listedEntryId = /, id (?<entryId>[0-9a-f-]{36})/gu;
+
 const callOf = (name: string, input: object) => ({
   role: "assistant",
   content: null,
@@ -47,9 +51,19 @@ export const fakeLogWorkMessage = (
 };
 
 export const isFakeWorkLogMessage = (request: string) =>
-  request === fakeWorkLogRequest;
+  request === fakeWorkLogRequest || request === fakeDeleteWorkLogRequest;
 
-export const fakeWorkLogMessage = (toolResult: string | undefined) =>
-  toolResult === undefined
-    ? callOf(workLogToolName, { op: "list" })
+export const fakeWorkLogMessage = (
+  request: string,
+  toolResult: string | undefined
+) => {
+  if (toolResult === undefined) {
+    return callOf(workLogToolName, { op: "list" });
+  }
+  const entryIds = [...toolResult.matchAll(listedEntryId)].map(
+    ({ groups }) => groups?.["entryId"] ?? ""
+  );
+  return request === fakeDeleteWorkLogRequest && entryIds.length > 0
+    ? callOf(workLogToolName, { op: "delete", entryIds })
     : { role: "assistant", content: `Work Log: ${toolResult}` };
+};

@@ -2,18 +2,21 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeCalendarTools } from "../control/mcp-flow/fake-calendar-tools.ts";
 import { answerCalendarTool } from "../control/mcp-flow/fake-calendar.ts";
+import { loadToolsToolName } from "../src/deferred-tools/load-tools-names.ts";
 import { goalPlanToolName } from "../src/goal-plan/goal-plan-tool-name.ts";
 import { searchNotesToolName } from "../src/notes/search-notes-tool.ts";
 import { reasonOfOwnerTask } from "../src/planned-job/planned-jobs-tool.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import { workLogToolName } from "../src/work-log/work-log-values.ts";
-import { advanceUntil, useFakeClock } from "./fake-clock.ts";
+import { advanceUntil, passTime, useFakeClock } from "./fake-clock.ts";
 import {
   fakeJobModel,
+  holdJobModel,
   resetJobModel,
   scriptJobModel,
 } from "./fake-job-model.ts";
 import {
+  holdLookModel,
   pickNoGoal,
   planningPromptsOf,
   planningRequestsOf,
@@ -42,6 +45,7 @@ import {
   jobsOf,
   runsJob,
   searches,
+  startsJob,
 } from "./goal-job-flow.ts";
 import {
   changesGoal,
@@ -75,7 +79,7 @@ import {
 } from "./planned-job-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 import { approveForget, askToForget } from "./trigger-forget-flow.ts";
-import { lastPromptText, seedEntry } from "./work-log-flow.ts";
+import { entriesOf, lastPromptText, seedEntry } from "./work-log-flow.ts";
 
 const jobPrompt = () =>
   JSON.stringify(fakeJobModel.doGenerateCalls.at(-1)?.prompt ?? []);
@@ -167,6 +171,37 @@ const plansAfterOutsideTextAndNote = async (userId: number) => {
   expect(await partCardsOf(ownerId)).toHaveLength(1);
   return { ownerId, noteId, card: lastSent() };
 };
+
+const lookCallsEndedOf = async (ownerId: string) => {
+  const calls = await rowsOf(
+    ownerId,
+    "SELECT task FROM model_usage WHERE task = 'quiet_look'"
+  );
+  return calls.length;
+};
+
+const seedLeaseFinding = async (
+  ownerId: string,
+  recordIds: readonly string[],
+  runId = "earlier-run"
+) =>
+  seedEntry(ownerId, await goalSubject(ownerId), {
+    kind: "found",
+    text: "the lease ends in May",
+    findingKey: `lease ${runId}`,
+    recordIds,
+    runId,
+  });
+
+const deletesEntries = (userId: number, entryIds: readonly string[]) =>
+  says(userId, "Delete that from your work notes", [
+    {
+      callTool: loadToolsToolName,
+      input: { names: [workLogToolName] },
+    },
+    { callTool: workLogToolName, input: { op: "delete", entryIds } },
+    { say: "Deleted." },
+  ]);
 
 const undoesLast = async (userId: number, ownerId: string) => {
   await pressOldUndoOfLastChange(userId, ownerId);
@@ -865,5 +900,79 @@ describe("a Forget", { timeout: 60_000 }, () => {
     expect(await partCardsOf(ownerId)).toEqual([]);
     expect(await plannedRowsOf(ownerId)).toEqual([]);
     expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
+  });
+
+  it("of a Note that a planning call read keeps the answer of the call out", async () => {
+    const userId = 1_118_056;
+    const ownerId = await ownerWithGoal(userId);
+    const releaseJob = holdJobModel();
+    await startsJob(ownerId, [findsNothing]);
+    await keepNote(ownerId, "Falcon lease", "turn-note");
+    const noteId = await noteIdOf(ownerId, "Falcon lease");
+    await seedLeaseFinding(ownerId, [noteId]);
+    const card = await askToForget(userId, ownerId, { noteIds: [noteId] });
+    scriptPlanning([plans({ task: leaseTask, findings: [] })]);
+    const releasePlanning = holdLookModel();
+    releaseJob();
+    await advanceUntil(() => expect(planningRequestsOf()).toHaveLength(1));
+
+    await approveForget(userId, card);
+    const endedBefore = await lookCallsEndedOf(ownerId);
+    releasePlanning();
+    await advanceUntil(async () =>
+      expect(await lookCallsEndedOf(ownerId)).toBe(endedBefore + 1)
+    );
+    await passTime(1000);
+
+    expect(planningRequestsOf().at(-1)?.findings).toHaveLength(1);
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await activePlannedSchedules(ownerId)).toBe(0);
+    expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
+  });
+
+  it("of a Note removes the Planned Job of entries that the Owner deleted before", async () => {
+    const userId = 1_118_057;
+    const ownerId = await ownerWithGoal(userId);
+    await keepNote(ownerId, "Falcon lease", "turn-note");
+    const noteId = await noteIdOf(ownerId, "Falcon lease");
+    const read = await seedLeaseFinding(ownerId, [noteId], "first-run");
+    const later = await seedLeaseFinding(ownerId, [read], "second-run");
+    scriptPlanning([plans({ task: leaseTask })]);
+    await look(ownerId, "first", [pickNoGoal, otherTopic]);
+    expect(await plannedStatesOf(ownerId)).toEqual(["open"]);
+
+    await deletesEntries(userId, [later, read]);
+    expect(await entriesOf(ownerId)).toEqual([]);
+    expect(await activePlannedSchedules(ownerId)).toBe(1);
+    await approveForget(
+      userId,
+      await askToForget(userId, ownerId, { noteIds: [noteId] })
+    );
+
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await plannedSchedules(ownerId)).toEqual([]);
+    expect(await everyStoreText(ownerId)).not.toContain(leaseTask);
+  });
+
+  it("of a Note removes a Planned Job and an entry that know the Note only through a deleted entry", async () => {
+    const userId = 1_118_058;
+    const ownerId = await ownerWithGoal(userId);
+    await keepNote(ownerId, "Falcon lease", "turn-note");
+    const noteId = await noteIdOf(ownerId, "Falcon lease");
+    const read = await seedLeaseFinding(ownerId, [noteId], "first-run");
+    await seedLeaseFinding(ownerId, [read], "second-run");
+    await deletesEntries(userId, [read]);
+    scriptPlanning([plans({ task: leaseTask })]);
+    await look(ownerId, "first", [pickNoGoal, otherTopic]);
+    expect(await plannedStatesOf(ownerId)).toEqual(["open"]);
+
+    await approveForget(
+      userId,
+      await askToForget(userId, ownerId, { noteIds: [noteId] })
+    );
+
+    expect(await entriesOf(ownerId)).toEqual([]);
+    expect(await plannedRowsOf(ownerId)).toEqual([]);
+    expect(await plannedSchedules(ownerId)).toEqual([]);
   });
 });
