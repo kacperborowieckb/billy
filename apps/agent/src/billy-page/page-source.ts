@@ -43,6 +43,7 @@ const serviceSourceSchemaOf = <Read extends Schema.Struct.Fields>(
     ...NameAndLabel,
     read,
     script: ScriptText,
+    typedDaysBecause: Schema.optionalKey(TypedDaysReasonSchema),
   });
 
 const DeclaredServiceSourceSchema = serviceSourceSchemaOf(
