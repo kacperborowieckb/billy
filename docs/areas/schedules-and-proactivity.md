@@ -99,10 +99,10 @@ The current rules for work at a time: Reminders, Scheduled Tasks, the Brief, fol
 ## Prompt Origin and start Trust Level
 
 - Each Schedule stores `prompt_origin`:
-  - `owner_asked`: `setBy: owner`.
+  - `owner_asked`: `setBy: owner`, and the Brief with content in the words of the Owner (`settings` op `brief`).
   - `code`: an agent Schedule whose prompt is the Brief prompt, or the fixed follow-up template that names each linked Open Loop and holds no other text.
   - `model_text`: each other agent Schedule.
-- Code computes the value from `setBy`, the Action, and the linked Open Loop ids when it stores a Schedule, and again when `change_schedule` stores a new Action. A change of the time alone keeps the value. The model never sets it. The column default is `model_text`.
+- Code computes the value from `setBy`, the Action, and the linked Open Loop ids when it stores a Schedule, and again when `change_schedule` stores a new Action. `settings` op `brief` gives the value itself, because code found the text in the Owner messages. A change of the time alone keeps the value. The model never sets it. The column default is `model_text`.
 - A database trigger sets `model_text` when the text of a `code` Schedule changes and the write keeps `code`.
 - A run starts `untrusted` when its prompt has the origin `model_text`. A run that merges Schedules starts `untrusted` when one of its prompts has that origin. A run also starts `untrusted` when its Run block holds Untrusted Content ([approvals-and-trust.md](approvals-and-trust.md)).
 - Turn progress keeps the start Trust Level of a run with its Run block, in `turn_context_blocks.start_trust_level`. A resumed run and recovery use it, so a later change of a Schedule cannot raise it. A resumed run whose prompt holds text of a model lowers the kept value to `untrusted`.
