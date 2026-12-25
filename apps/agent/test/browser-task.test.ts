@@ -837,7 +837,7 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
       9443,
       [
         browse("flats", "Flats with the word zebra"),
-        typeText(1, "2999"),
+        typeText(1, "2999.5"),
         click(3),
         finish("found", ["Flat by the park"]),
       ],
@@ -856,7 +856,12 @@ describe("A Browser Task", { timeout: 60_000 }, () => {
     const kept = JSON.stringify([traces, journal]);
     expect(kept).toContain("site.test");
     expect(kept).toContain("found");
-    for (const removed of ["2999", "zebra", testSitePath, "Flat by the park"]) {
+    for (const removed of [
+      "2999.5",
+      "zebra",
+      testSitePath,
+      "Flat by the park",
+    ]) {
       expect(kept).not.toContain(removed);
     }
   });
