@@ -1,0 +1,103 @@
+import { Effect } from "effect";
+
+import { isPinnedMcpTool } from "../mcp/mcp-catalog.ts";
+import type { McpCatalogEntry } from "../mcp/mcp-catalog.ts";
+import { mcpToolKindOf } from "../mcp/mcp-tool-kind.ts";
+import { findMcpToolsToolName } from "../mcp/mcp-tool-names.ts";
+import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
+import type { Note } from "../notes/notes.ts";
+import { defaultSearchLimit } from "../notes/search-notes-tool.ts";
+import type { StoredRoutine } from "../routine/routines.ts";
+import type { MakePageServices } from "./make-page.ts";
+import { taintOfParts, textForModel } from "./page-taint.ts";
+import type { RecordSourceServices } from "./read-page-source.ts";
+
+export interface PageFactsServices extends Pick<
+  MakePageServices,
+  "mcp" | "recordReads"
+> {
+  readonly sources: Pick<RecordSourceServices, "stores">;
+}
+
+const noteLineOf = ({ text }: Note) => `- ${text}`;
+
+const routineLineOf = ({ routineId, name, trackers }: StoredRoutine) => {
+  const fields = trackers.flatMap((tracker) =>
+    tracker.fields.map(({ key, unit }) =>
+      unit === undefined ? key : `${key} (in ${unit})`
+    )
+  );
+  return `- ${name}, routineId ${routineId}, fields: ${fields.join(", ")}`;
+};
+
+type ConnectedServices = Pick<McpToolServices, "catalog" | "copies" | "states">;
+
+const readToolNamesOf = (
+  entry: McpCatalogEntry,
+  { copies }: ConnectedServices
+) =>
+  (copies.get(entry.catalogId) ?? [])
+    .filter((tool) => isPinnedMcpTool(entry, tool))
+    .filter((tool) => mcpToolKindOf(entry, { tool, args: {} }) === "read")
+    .map(({ name }) => name);
+
+const serviceLinesOf = (services: ConnectedServices) =>
+  services.catalog
+    .filter(({ catalogId }) => services.states.get(catalogId) === "ready")
+    .map((entry) => {
+      const reads = readToolNamesOf(entry, services);
+      const readWith =
+        reads.length === 0 ? "" : ` It reads with ${reads.join(", ")}.`;
+      return `- ${entry.catalogId}: ${entry.description}${readWith}`;
+    });
+
+const partOf = (heading: string, lines: readonly string[]) =>
+  lines.length === 0 ? [] : [`${heading}\n${lines.join("\n")}`];
+
+export const pageFactsText = Effect.fnUntraced(function* pageFactsText(
+  { mcp, recordReads, sources: { stores } }: PageFactsServices,
+  request: string,
+  eventId: string
+) {
+  const notes = yield* stores.notes.search({
+    query: request,
+    limit: defaultSearchLimit,
+  });
+  const routines = yield* stores.routines.list;
+  yield* recordReads(
+    [
+      ...notes.map(({ noteId }) => noteId),
+      ...routines.map(({ routineId }) => routineId),
+    ],
+    eventId
+  );
+  const records = [
+    ...partOf(
+      "Notes with words of the request. A target or a day in one of them belongs on the page. Read it from the Note with a Script, and leave out a Note about another subject:",
+      notes.map(noteLineOf)
+    ),
+    ...partOf(
+      "Routines. In a query, write the field without its unit. With the source name runs, one value is {{runs.result.value}}. With groupBy, runs.result.groups is a list, and each item has group and value:",
+      routines.map(routineLineOf)
+    ),
+  ].join("\n");
+  return [
+    ...(records === ""
+      ? []
+      : [
+          textForModel(
+            records,
+            taintOfParts(
+              [...notes, ...routines].map(({ trustLevel }) => ({
+                trustLevel,
+                readUntrustedFileText: false,
+              }))
+            )
+          ),
+        ]),
+    ...partOf(
+      `Connected services. When one holds a part of the answer, such as the events of the days that the page is about, get the input of its read tool with ${findMcpToolsToolName}, read it now, and add a source of the kind service. Name each other one in servicesLeftOut:`,
+      serviceLinesOf(mcp)
+    ),
+  ].join("\n");
+});

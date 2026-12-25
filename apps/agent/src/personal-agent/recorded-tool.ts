@@ -18,7 +18,11 @@ import {
   effectInputSchema,
   ToolFailed,
 } from "../model-gateway/agent-tool.ts";
-import type { AgentTool, ToolCall } from "../model-gateway/agent-tool.ts";
+import type {
+  AgentTool,
+  HelpWithInvalidInput,
+  ToolCall,
+} from "../model-gateway/agent-tool.ts";
 import type { InputFollowUp } from "../model-gateway/input-follow-up.ts";
 import { abilityOf } from "../model-gateway/tool-ability.ts";
 import type { ToolAbility } from "../model-gateway/tool-ability.ts";
@@ -76,6 +80,7 @@ export type RecordedToolDefinition<
     readonly ability?: ToolAbility;
     readonly inputSchema: Schema.Codec<Input, unknown>;
     readonly shownInputSchema?: Schema.Top;
+    readonly helpWithInvalidInput?: HelpWithInvalidInput;
     readonly failureMessage: string | ((cause: Cause.Cause<unknown>) => string);
     readonly afterFailure?: (
       cause: Cause.Cause<unknown>
@@ -319,6 +324,9 @@ export const recordedTool = <
       definition.inputSchema,
       definition.shownInputSchema
     ),
+    ...(definition.helpWithInvalidInput === undefined
+      ? {}
+      : { helpWithInvalidInput: definition.helpWithInvalidInput }),
     execute: Effect.fnUntraced(
       function* recordedToolEffect(
         input,

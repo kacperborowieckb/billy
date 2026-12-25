@@ -60,19 +60,24 @@ const stopAtCostLimit = Effect.fnUntraced(function* stopAtCostLimit({
   }
 });
 
-const hasRepairLeft = (
+const repairsLeft = (
   { behavior, refusedLooks }: LookServices,
   { eventId, research }: LookingRun
 ) =>
   Effect.map(
     refusedLooks({ eventId, jobId: research?.jobId }),
-    (looks) => looks <= behavior.maxPageRepairsPerRun
+    (looks) => behavior.maxPageRepairsPerRun - looks + 1
   );
+
+const repairsLeftText = (left: number) =>
+  left === 1
+    ? "This is the last repair that is allowed."
+    : `You can still repair it ${left} times.`;
 
 export const refuseWhenLooksEnded = Effect.fnUntraced(
   function* refuseWhenLooksEnded(services: LookServices, run: LookingRun) {
     yield* stopAtCostLimit(services);
-    if (!(yield* hasRepairLeft(services, run))) {
+    if ((yield* repairsLeft(services, run)) < 1) {
       return yield* repairsEnded;
     }
   }
@@ -170,7 +175,8 @@ export const lookOrRefuse = Effect.fnUntraced(function* lookOrRefuse(
   if (problems.length === 0) {
     return drawn.picture;
   }
-  if (!(yield* hasRepairLeft(services, run))) {
+  const left = yield* repairsLeft(services, run);
+  if (left < 1) {
     return yield* repairsEnded;
   }
   yield* services.recordReads(recordIdsOfParts(page.values), run.eventId);
@@ -179,6 +185,6 @@ export const lookOrRefuse = Effect.fnUntraced(function* lookOrRefuse(
     taintOfParts([run, ...page.values])
   );
   return yield* refused(
-    `The picture of the page shows problems:\n${seen}\nRepair the layout and keep what is good. Give the same request again: what you take out of it, the Owner does not get.`
+    `The picture of the page shows problems:\n${seen}\nRepair the layout and keep what is good. Give the same request again: what you take out of it, the Owner does not get. ${repairsLeftText(left)}`
   );
 });

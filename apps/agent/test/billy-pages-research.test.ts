@@ -6,7 +6,7 @@ import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import {
   jobUpdatesOnePageMessage,
   noPageToUpdateMessage,
-} from "../src/billy-page/billy-pages-tool.ts";
+} from "../src/billy-page/billy-pages-messages.ts";
 import { noNewResultProblem } from "../src/billy-page/update-page.ts";
 import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
 import { stoppedJobPressNotice } from "../src/personal-agent/job-press.ts";

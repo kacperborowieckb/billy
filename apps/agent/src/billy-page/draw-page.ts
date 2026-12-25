@@ -16,6 +16,7 @@ import type {
 } from "./page-pictures.ts";
 import { refused } from "./page-refused.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
+import { valueNamesOf } from "./page-value-names.ts";
 import type { PageValue } from "./page-value.ts";
 import type { PageSourceServices } from "./read-page-source.ts";
 import { withPicturesOfResearch } from "./research-pictures.ts";
@@ -46,6 +47,16 @@ const problemWords: Readonly<Record<PageProblem["kind"], string>> = {
   missing_name: "the part needs a label or an alt",
 };
 
+const itemWithNoField = "item.";
+
+export const missingFieldNameText =
+  'a part names no field of its item. A chart needs x, and each column and series needs of, with the name of a field. For the groups of a query: <billy-chart of="runs.result.groups" x="group"> with <billy-series of="value">';
+
+const problemText = ({ kind, at }: PageProblem) =>
+  at === itemWithNoField
+    ? missingFieldNameText
+    : `${problemWords[kind]} (${JSON.stringify(at)})`;
+
 export interface ReadPage {
   readonly content: PageContent;
   readonly values: readonly PageValue[];
@@ -60,11 +71,12 @@ const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
     return;
   }
   yield* services.recordReads(recordIdsOfParts(values), eventId);
-  const found = problems
-    .map(({ kind, at }) => `${problemWords[kind]} (${JSON.stringify(at)})`)
-    .join("; ");
+  const found = [...new Set(problems.map(problemText))].join("; ");
+  const given = problems.some(({ kind }) => kind === "unknown_value")
+    ? `. The sources give: ${valueNamesOf(values).join(", ")}`
+    : "";
   return yield* refused(
-    `The layout has problems: ${textForModel(found, taintOfParts(values))}.`
+    `The layout has problems: ${textForModel(`${found}${given}`, taintOfParts(values))}.`
   );
 });
 

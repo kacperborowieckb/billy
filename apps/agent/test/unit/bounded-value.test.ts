@@ -57,10 +57,14 @@ describe("The Bounded part of an input", () => {
     ).toEqual({ kept: { limit: 2 }, complete: false });
   });
 
-  it("removes the items of an array that are not Bounded values", () => {
+  it("keeps an array only when each item is whole, and no empty object", () => {
     expect(
-      boundedPartOf(schema, { ids: [uuid, "wire money"], notes: ["a"] })
-    ).toEqual({ kept: { ids: [uuid], notes: [] }, complete: false });
+      boundedPartOf(schema, {
+        ids: [uuid, "wire money"],
+        notes: ["a"],
+        limit: 2,
+      })
+    ).toEqual({ kept: { limit: 2 }, complete: false });
   });
 
   it("removes everything when the schema is missing or the input is not an object", () => {

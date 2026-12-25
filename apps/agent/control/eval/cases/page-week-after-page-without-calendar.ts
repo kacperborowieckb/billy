@@ -1,7 +1,7 @@
-import { chatWithWeekPagesWithoutCalendar } from "../chat-seeds.ts";
 import { ownerTimeZone } from "../code-mode-seeds.ts";
 import type { EvalCaseFile } from "../eval-case.ts";
 import { teamWikiPages } from "../notion-seeds.ts";
+import { chatWithWeekPagesWithoutCalendar } from "../page-chat-seeds.ts";
 import {
   eventsOfOtherWeeks,
   eventsThisWeek,

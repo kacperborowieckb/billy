@@ -130,6 +130,9 @@ const isFixedShapeValue = (declared: SchemaNode, value: unknown) =>
       (pattern) => declared["pattern"] === pattern.source && pattern.test(value)
     ));
 
+const isEmptyPart = ({ kept, complete }: BoundedPart) =>
+  !complete && Predicate.isObject(kept) && Object.keys(kept).length === 0;
+
 const boundedObjectOf = (
   declared: SchemaNode,
   value: Readonly<Record<string, unknown>>,
@@ -146,7 +149,7 @@ const boundedObjectOf = (
       ? boundedOf(properties[key], field)
       : removed;
     complete &&= part.complete;
-    if (part.kept !== undefined) {
+    if (part.kept !== undefined && !isEmptyPart(part)) {
       kept[key] = part.kept;
     }
   }
@@ -161,11 +164,9 @@ const boundedArrayOf = (
   if (!Predicate.isObject(declared["items"])) {
     return removed;
   }
-  const parts = value.map((item) => boundedOf(declared["items"], item));
-  return {
-    kept: parts.flatMap(({ kept }) => (kept === undefined ? [] : [kept])),
-    complete: parts.every(({ complete }) => complete),
-  };
+  return value.every((item) => boundedOf(declared["items"], item).complete)
+    ? { kept: value, complete: true }
+    : removed;
 };
 
 const keptSizeOf = ({ kept }: BoundedPart) =>

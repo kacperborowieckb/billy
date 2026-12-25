@@ -13,6 +13,7 @@ import type { AgentTool, AgentTools } from "./agent-tool.ts";
 import { callRunnerOf } from "./call-runner.ts";
 import type { TurnCalls, TypedCall } from "./call-runner.ts";
 import { deferredMarkOf } from "./deferred-mark.ts";
+import { invalidInputTextOf } from "./invalid-input-text.ts";
 import { alwaysAskReview } from "./tool-approval.ts";
 import type { ReviewedCall } from "./tool-approval.ts";
 import { askingRefused } from "./tool-host.ts";
@@ -91,7 +92,11 @@ const decodedInputWith =
           ? unlessRefused(tool, validation.value)
           : Effect.succeed<DecodedInput>({
               success: false,
-              error: String(validation.error),
+              error: invalidInputTextOf(
+                tool,
+                { toolName, input },
+                validation.error
+              ),
             })
       )
     );

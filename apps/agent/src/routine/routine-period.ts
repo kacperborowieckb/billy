@@ -87,6 +87,8 @@ export const weekdayIndexOf = (period: string) =>
 export const weekStartOf = (period: string) =>
   addDays(period, -((weekdayIndexOf(period) - mondayIndex + 7) % 7));
 
+export const weekEndOf = (period: string) => addDays(weekStartOf(period), 6);
+
 export const monthStartOf = (period: string) => `${period.slice(0, -2)}01`;
 
 const millisInDay = 86_400_000;

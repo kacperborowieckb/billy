@@ -2819,6 +2819,33 @@ The rules for the left out services, the words of the Owner in the look, and the
 
 The results of earlier jobs in the start of a job, the pictures with no overlap, and the closed reasons for a left out service come from these faults. The look also judges a false reason. On the stored picture of that page, with the words of the Owner and the reasons of Billy, the real model asked for the calendar in 7 of 8 tries, and in 24 tries with a good reason it asked for no service. The Eval case `page-week-after-page-without-calendar` has the chat of that day and passed 4 of 4 runs. The old code passes it too, so it does not show the fault each time: the check with the stored picture does. `test/billy-pages-service.test.ts` proves, with a scripted look, that a reason which the look refuses stores no page. `test/billy-pages-earlier-result.test.ts` proves the first one: the File id in the start, the links, a search with no card after the read, the Update, and a result with private text, whose links stay refused.
 
+**Third pass** (2026-12-25, commit 9de8bd25 from `running-version`), with the week, the comparison, the progress page, and a plan as a PDF one time each.
+
+| Point | Result |
+| --- | --- |
+| The page of the week | No page at the first request: three refused calls and a false reason for the calendar, and then Billy asked the Owner if it may try again. After one "yes" the page was right: 3 of 3 events and 5 of 5 Reminders |
+| "Compare the flats that you found" | Right: the same three flats, with their numbers and links, and no new search |
+| The progress page | No page. 5 of 8 steps were invalid inputs, because the definition of `billy_pages` was not loaded |
+| The plan as a PDF | All facts are right. The section "Hotel and flights" shows only the hotel |
+| The revoked Device | `/pages/last-values` answers 401 |
+
+The causes, from the Traces: the stored form of an `untrusted` Turn cut the text values of old calls and left lists of half items, which Billy copied; and a Compaction removed the load of `billy_pages`, but the kept Turns still held old calls of it. The Eval cases `page-week-after-cut-calls` and `page-race-after-compaction` have that history with invented data. Each number is the count of passed runs of 4 with the real model. "Old rows" means that the history has the cut form that the earlier code stored.
+
+| Code                                              | Week | Race |
+| ------------------------------------------------- | ---- | ---- |
+| Commit 9de8bd25                                   | 3    | 2    |
+| The load, whole lists, and clear refusals         | 4    | 4    |
+| The same, old rows                                | 4    | 2    |
+| With `prepare` and the facts in the first refusal | 4    | 4    |
+| The same, old rows                                | 4    | 4    |
+
+Commit 9de8bd25 fails the race as the real chat did, with the reply that it needed too many steps. It read the calendar in each run of the week, so the case does not show the missing calendar. Not proven here: the two requests in the real chat with the new code.
+
+- `test/billy-pages-facts.test.ts` proves the facts: in `prepare`, one time in the first refusal of a run, with the mark of an untrusted Note, and with a Forget that reaches the Turn.
+- `test/unit/anthropic-tool-references.test.ts` proves the load in front of an old call, and that the start of the request stays the same at each step.
+- `test/unit/billy-pages-input-help.test.ts` proves that the answer to an invalid input names each field, and that its example is valid.
+- `packages/billy-page/test/kit.test.ts` proves that a day with no time shows no time, and `test/billy-pages-week.test.ts` reads an all-day event through the example page.
+
 To read the records of a deployed Instance, send `SELECT` statements with the Cloudflare API: `POST /accounts/<account>/workers/durable_objects/namespaces/<namespace>/query/v2` with `{"durable_object_name": "<name>", "jurisdiction": "none", "queries": [{"sql": "..."}]}`. The login of wrangler is sufficient.
 
 `pnpm control mcp-flow --part week-page` makes the page "My week" with the fake Google Calendar and a Reminder, and opens it two times. The calendar gets this Monday and the next Monday in the time of Warsaw. After the calendar changes the tool, the open prints the last events with the reason, and the current Reminders.

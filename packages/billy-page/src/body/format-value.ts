@@ -26,6 +26,11 @@ const dateFormats: Partial<Record<ValueFormat, Intl.DateTimeFormatOptions>> = {
   },
 };
 
+const dayWithNoHour: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  month: "short",
+};
+
 const isCalendarDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/u.test(text);
 
 export interface OwnerFormat {
@@ -56,6 +61,15 @@ const formatMoment = (
       }).format(moment);
 };
 
+const formatDay = (day: string, format: ValueFormat, owner: OwnerFormat) =>
+  format === "time"
+    ? ""
+    : formatMoment(
+        day,
+        format === "datetime" ? dayWithNoHour : (dateFormats[format] ?? {}),
+        owner
+      );
+
 export const formatValue = (
   data: SourceData,
   format: ValueFormat | undefined,
@@ -73,11 +87,16 @@ export const formatValue = (
       : formatNumber(data, format ?? "number", owner.locale);
   }
   if (typeof data === "string") {
-    const options = format === undefined ? undefined : dateFormats[format];
-    if (options !== undefined) {
-      return formatMoment(data, options, owner);
+    if (format === undefined) {
+      return data;
     }
-    return format === undefined ? data : undefined;
+    const options = dateFormats[format];
+    if (options === undefined) {
+      return undefined;
+    }
+    return isCalendarDay(data)
+      ? formatDay(data, format, owner)
+      : formatMoment(data, options, owner);
   }
   return typeof data === "boolean" && format === undefined
     ? String(data)

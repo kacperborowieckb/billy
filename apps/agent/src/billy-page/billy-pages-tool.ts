@@ -15,8 +15,23 @@ import {
   chatPagesDescription,
   jobPagesDescription,
 } from "./billy-pages-description.ts";
+import { helpWithPagesInput } from "./billy-pages-input-help.ts";
 import { ChatPagesInput, JobPagesInput } from "./billy-pages-input.ts";
 import type { BillyPagesCall } from "./billy-pages-input.ts";
+import {
+  cardComesNext,
+  changeNeedsRequestMessage,
+  deletedNext,
+  fileComesNext,
+  incompleteCopyMessage,
+  jobUpdatesOnePageMessage,
+  noPageToUpdateMessage,
+  noUpdateDataMessage,
+  pageNotReadyMessage,
+  prepareNeedsRequestMessage,
+  prepareNext,
+  updateComesNext,
+} from "./billy-pages-messages.ts";
 import { ownAccountsOutputOf } from "./billy-pages-result-sources.ts";
 import {
   changeWordsOf,
@@ -33,16 +48,17 @@ import type { PagesTarget } from "./billy-pages-target.ts";
 import type { StoredPage } from "./billy-pages.ts";
 import { changePage } from "./change-page.ts";
 import type { ChangePageServices } from "./change-page.ts";
+import { contentOfMake } from "./content-of-make.ts";
 import { copyCurrentPage } from "./copy-current-page.ts";
 import type { CurrentCopyRequest } from "./copy-current-page.ts";
+import { factsOfRun } from "./facts-of-run.ts";
 import type { LaterWords } from "./later-words.ts";
 import { unreadServicesNoteOf } from "./left-out-services.ts";
 import { makePage } from "./make-page.ts";
-import type { MakePageServices, NewPage } from "./make-page.ts";
+import type { MakePageServices } from "./make-page.ts";
 import { serviceReadOfTurn } from "./making-service-reads.ts";
 import type { PageResearch } from "./page-research.ts";
 import { connectionsReadBy } from "./page-source.ts";
-import type { ChangedSource, DeclaredSource } from "./page-source.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import type { RecordSourceServices } from "./read-page-source.ts";
 import {
@@ -53,33 +69,6 @@ import {
 import { stagePageUpdate } from "./stage-page-update.ts";
 import type { StagePageUpdateServices } from "./stage-page-update.ts";
 
-export const pageNotReadyMessage =
-  "The page could not be made or read. Tell the Owner that it did not work.";
-
-export const incompletePageMessage =
-  "The page is not stored. op make needs request, name, locale, layout, and sources.";
-
-export const keptSourceInMakeMessage =
-  "The page is not stored. A source of the kind kept is only for op change. Declare each source of a new page.";
-
-export const changeNeedsRequestMessage =
-  "Nothing changed. op change needs request: all that the page must show after the change.";
-
-export const deletedNext =
-  "The page left the list, and its earlier cards open nothing. Say it in one short sentence.";
-
-export const cardComesNext =
-  "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.";
-
-export const updateComesNext =
-  "The page gets this result when the job finishes, and code sends its card. Now finish the job with one short sentence.";
-
-export const fileComesNext =
-  "Code sends the file after your reply. Say in one short sentence that the file comes, with no number and no link.";
-
-export const incompleteCopyMessage =
-  "No file is made. op copy needs pageId and form.";
-
 type PageWorkServices = ChangePageServices & StagePageUpdateServices;
 
 export interface BillyPagesToolServices
@@ -89,47 +78,6 @@ export interface BillyPagesToolServices
   readonly sources: RecordSourceServices;
   readonly undos: Pick<ChangeUndos["Service"], "record">;
 }
-
-const isDeclared = (source: ChangedSource): source is DeclaredSource =>
-  source.kind !== "kept";
-
-const contentOf = Effect.fnUntraced(function* contentOf({
-  request,
-  name,
-  locale,
-  layout,
-  sources,
-  servicesLeftOut = [],
-}: BillyPagesCall) {
-  if (
-    request === undefined ||
-    name === undefined ||
-    locale === undefined ||
-    layout === undefined ||
-    sources === undefined
-  ) {
-    return yield* new ToolFailed({ message: incompletePageMessage });
-  }
-  return sources.every(isDeclared)
-    ? ({
-        request,
-        name,
-        locale,
-        layout,
-        sources,
-        servicesLeftOut,
-      } satisfies NewPage)
-    : yield* new ToolFailed({ message: keptSourceInMakeMessage });
-});
-
-export const jobUpdatesOnePageMessage =
-  "This job updates one page, so it makes and changes no page. Give the new result with op update.";
-
-export const noPageToUpdateMessage =
-  "This job updates no page. Only the Update button on a page starts the job that gives it a new result. Make a new page, or send the card of the page with op send.";
-
-export const noUpdateDataMessage =
-  "op update needs data with the new result. The page keeps its old result.";
 
 interface PagesRun {
   readonly eventId: string;
@@ -159,16 +107,21 @@ const runCall = (
   services: BillyPagesToolServices,
   { eventId, jobId, research, laterWords }: PagesRun
 ) => {
-  const turnOf = ({ nestedCalls, ownerApproval, turnTrust }: WorkCall) => ({
+  const { factsFor, factsNotGivenYet } = factsOfRun(services, {
     eventId,
-    deadlineAtMillis: nestedCalls?.deadlineAtMillis,
+    isJob: research !== undefined,
+  });
+  const turnOf = (workCall: WorkCall) => ({
+    eventId,
+    deadlineAtMillis: workCall.nestedCalls?.deadlineAtMillis,
     research,
+    factsNotGivenYet: factsNotGivenYet(workCall),
     ownerWords: laterWords?.text ?? research?.request.goal,
     trustLevel:
-      turnTrust?.current() ??
-      ownerApproval?.questionTurn.trustLevel ??
+      workCall.turnTrust?.current() ??
+      workCall.ownerApproval?.questionTurn.trustLevel ??
       ("untrusted" as const),
-    readUntrustedFileText: turnTrust?.gotUntrustedFileText() ?? true,
+    readUntrustedFileText: workCall.turnTrust?.gotUntrustedFileText() ?? true,
   });
   const makingWith = (workCall: WorkCall): PageWorkServices => ({
     ...services,
@@ -259,8 +212,17 @@ const runCall = (
     workCall: WorkCall
   ) {
     switch (op) {
+      case "prepare": {
+        if (call.request === undefined) {
+          return yield* new ToolFailed({ message: prepareNeedsRequestMessage });
+        }
+        return {
+          facts: yield* factsFor(call.request, workCall),
+          next: prepareNext,
+        };
+      }
       case "make": {
-        const content = yield* contentOf(call);
+        const content = yield* contentOfMake(call, turnOf(workCall));
         if (research?.updates !== undefined) {
           return yield* new ToolFailed({ message: jobUpdatesOnePageMessage });
         }
@@ -372,6 +334,7 @@ const billyPagesToolWith = <Call extends BillyPagesCall & JSONValue>(
       },
       description,
       inputSchema,
+      helpWithInvalidInput: helpWithPagesInput,
       callClass: "Read",
       callClassOfInput: (call) => (isChangeOfPage(call) ? "Undoable" : "Read"),
       undoable: isChangeOfPage,

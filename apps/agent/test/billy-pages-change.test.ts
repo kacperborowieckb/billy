@@ -4,7 +4,7 @@ import { keepWorkingToolName } from "../src/background-job/job-turn-tools.ts";
 import {
   keptSourceInMakeMessage,
   cardComesNext,
-} from "../src/billy-page/billy-pages-tool.ts";
+} from "../src/billy-page/billy-pages-messages.ts";
 import {
   nothingToChangeMessage,
   pageChangedMeanwhileMessage,

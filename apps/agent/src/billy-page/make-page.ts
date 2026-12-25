@@ -54,6 +54,7 @@ export interface DeclaredPage extends Omit<PageContent, "sources"> {
   readonly sources: readonly SourceOfVersion[];
   readonly request: string;
   readonly connectedServices?: ServicesOfPage;
+  readonly checkServices?: Effect.Effect<void, PageRefused>;
 }
 
 export interface MakePageServices extends LookServices {
@@ -70,11 +71,15 @@ export interface MakingTurn extends RunTaint {
   readonly deadlineAtMillis: number | undefined;
   readonly research: PageResearch | undefined;
   readonly ownerWords: string | undefined;
+  readonly factsNotGivenYet?: (request: string) => Effect.Effect<string>;
 }
+
+export const repairNowText =
+  "Correct all of it and make the page again now, in this Turn. The Owner already asked for the page, so do not reply first and do not ask them if you may try again.";
 
 const notStored = (reason: string) =>
   new ToolFailed({
-    message: `The page is not stored, and the Owner gets no card. ${reason} Correct it and make the page again.`,
+    message: `The page is not stored, and the Owner gets no card. ${reason} ${repairNowText}`,
   });
 
 const quoted = (texts: readonly string[]) =>
@@ -134,6 +139,15 @@ const refuseReturnedConstants = (
       values.find(({ source }) => source === name)?.data
     )
   );
+
+const refuseAllAtOnce = Effect.fnUntraced(function* refuseAllAtOnce(
+  checks: readonly Effect.Effect<void, PageRefused>[]
+) {
+  const [, refusals] = yield* Effect.partition(checks, (check) => check);
+  if (refusals.length > 0) {
+    return yield* refused(refusals.map(({ reason }) => reason).join("\n"));
+  }
+});
 
 const hasScript = (source: SourceOfVersion) =>
   "script" in (source.kind === "kept" ? source.source : source);
@@ -288,13 +302,21 @@ const atMakingOf = (
 
 export const checkedVersionOf = Effect.fnUntraced(function* checkedVersionOf(
   services: MakePageServices,
-  { request, connectedServices, ...declared }: DeclaredPage,
+  {
+    request,
+    connectedServices,
+    checkServices = Effect.void,
+    ...declared
+  }: DeclaredPage,
   turn: MakingTurn
 ) {
   yield* refuseWhenLooksEnded(services, turn);
-  yield* refuseTypedNumbers(declared);
-  yield* refuseFutureDays(services, declared);
-  yield* refuseManyScripts(declared, services.behavior);
+  yield* refuseAllAtOnce([
+    checkServices,
+    refuseTypedNumbers(declared),
+    refuseFutureDays(services, declared),
+    refuseManyScripts(declared, services.behavior),
+  ]);
   const frozen = yield* Effect.forEach(declared.sources, (source) =>
     atMakingOf(services, source, turn)
   );
@@ -367,6 +389,23 @@ export interface NewPage extends DeclaredPage {
   readonly servicesLeftOut: readonly ServiceLeftOut[];
 }
 
+export const factsForRefusal = (
+  { factsNotGivenYet }: MakingTurn,
+  request: string
+) =>
+  factsNotGivenYet === undefined
+    ? Effect.succeed("")
+    : factsNotGivenYet(request);
+
+const refusedWithFacts = Effect.fnUntraced(function* refusedWithFacts(
+  { reason }: PageRefused,
+  request: string,
+  turn: MakingTurn
+) {
+  const facts = yield* factsForRefusal(turn, request);
+  return yield* notStored(`${reason}\n${facts}`.trim());
+});
+
 export const makePage = (
   services: MakePageServices,
   { servicesLeftOut, ...declared }: NewPage,
@@ -377,19 +416,18 @@ export const makePage = (
     servicesLeftOut,
     readByJob: turn.research?.trust().ownAccountsRead ?? [],
   };
-  return refuseForgottenServices(services.mcp, thoughtOf).pipe(
-    Effect.andThen(
-      makeCheckedPage(
-        services,
-        {
-          ...declared,
-          connectedServices: servicesOfPage(services.mcp, thoughtOf),
-        },
-        turn
-      )
-    ),
-    Effect.mapError((failure) =>
-      failure instanceof PageRefused ? notStored(failure.reason) : failure
+  return makeCheckedPage(
+    services,
+    {
+      ...declared,
+      connectedServices: servicesOfPage(services.mcp, thoughtOf),
+      checkServices: refuseForgottenServices(services.mcp, thoughtOf),
+    },
+    turn
+  ).pipe(
+    Effect.catchIf(
+      (failure) => failure instanceof PageRefused,
+      (refusal) => refusedWithFacts(refusal, declared.request, turn)
     )
   );
 };

@@ -120,6 +120,23 @@ describe("a Script run by a stable id", () => {
     ]);
   });
 
+  it("gives the last day of the week of today, also on that day", async () => {
+    const outcomes = await runInAgent(
+      ["2026-12-07", "2026-12-12", "2026-12-13", "2026-12-28"].map((today) => ({
+        script:
+          "async function run(api) { return { values: { sunday: api.sunday } }; }",
+        snapshot: snapshotOf(today, "Europe/Warsaw", "a note"),
+        limits,
+      }))
+    );
+
+    expect(outcomes).toMatchObject(
+      ["2026-12-13", "2026-12-13", "2026-12-13", "2027-01-03"].map((sunday) =>
+        outcomeWith({ sunday })
+      )
+    );
+  });
+
   it("starts a new worker for each run with no stable id", async () => {
     const outcomes = await runInAgent(
       [monday, tuesday].map((snapshot) => ({
