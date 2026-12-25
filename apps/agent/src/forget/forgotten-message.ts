@@ -3,7 +3,12 @@ import { Option, Schema } from "effect";
 
 import { ModelMessageJsonSchema } from "../model-gateway/model-message-schema.ts";
 import { removedInputStub } from "../model-gateway/stored-input.ts";
-import { assistantPartsOf, isToolCall } from "../personal-agent/tool-steps.ts";
+import {
+  assistantPartsOf,
+  isToolCall,
+  storedToolNameOf,
+  toolCallStatusOf,
+} from "../personal-agent/tool-steps.ts";
 import { forgottenText } from "./forget-stub.ts";
 
 const decodeMessage = Schema.decodeUnknownOption(ModelMessageJsonSchema);
@@ -20,18 +25,22 @@ const forgottenCall = ({
 }: ToolCallPart): ToolCallPart => ({
   type: "tool-call",
   toolCallId,
-  toolName,
+  toolName: storedToolNameOf(toolName),
   input: removedInputStub,
 });
 
 const forgottenResult = ({
   toolCallId,
   toolName,
+  output,
 }: ToolResultPart): ToolResultPart => ({
   type: "tool-result",
   toolCallId,
-  toolName,
-  output: { type: "text", value: forgottenText },
+  toolName: storedToolNameOf(toolName),
+  output: {
+    type: toolCallStatusOf(output) === "failed" ? "error-text" : "text",
+    value: forgottenText,
+  },
 });
 
 export const forgottenMessageOf = (message: ModelMessage): ModelMessage => {

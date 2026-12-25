@@ -67,6 +67,32 @@ describe("a forgotten message", () => {
     }
   );
 
+  it("of a failed call stays failed, and an invented tool name goes", () => {
+    expect(
+      forgottenMessageOf({
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call-1",
+            toolName: "Secret lease 2026",
+            output: { type: "error-text", value: "secret text" },
+          },
+        ],
+      })
+    ).toEqual({
+      role: "tool",
+      content: [
+        {
+          type: "tool-result",
+          toolCallId: "call-1",
+          toolName: "unknown_tool",
+          output: { type: "error-text", value: "Forgotten" },
+        },
+      ],
+    });
+  });
+
   it("that cannot be read is the Stub text, so it does not stop the Forget", () => {
     expect(forgottenStoredMessageOf("secret text")).toBe(
       '{"role":"assistant","content":"Forgotten"}'

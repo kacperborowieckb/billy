@@ -285,9 +285,10 @@ const makeForgetExecutor = Effect.gen(function* makeForgetExecutorEffect() {
       yield* openForgetGuard({ forgetId: request.forgetId, approvalId });
       yield* releaseCancelledFires(scope.pendingEventIds);
       yield* cancelOpenWork(scope);
-      yield* turnProgress.forgetSettled(
-        yield* forgetJobs(database, request.forgetId, scope.jobIds)
-      );
+      yield* turnProgress.forgetSettled([
+        ...scope.pendingEventIds,
+        ...(yield* forgetJobs(database, request.forgetId, scope.jobIds)),
+      ]);
       const usesBefore = yield* countOfTraceUses();
       const treated = yield* applyTreatments(plan, {
         scope,
