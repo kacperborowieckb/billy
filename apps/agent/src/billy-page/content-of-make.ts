@@ -36,9 +36,13 @@ export const contentOfMake = Effect.fnUntraced(function* contentOfMake(
       turn,
       request ?? turn.ownerWords ?? ""
     );
+    const loadHint =
+      turn.research === undefined
+        ? loadBeforeNextCallText(billyPagesToolName)
+        : "";
     return yield* new ToolFailed({
       message:
-        `The page is not stored. ${missingFieldsText({ ...call, request, name, locale, layout, sources })}Take the form of each field from the definition of this tool. ${loadBeforeNextCallText(billyPagesToolName)}\n${facts}`.trim(),
+        `The page is not stored. ${missingFieldsText({ ...call, request, name, locale, layout, sources })}Take the form of each field from the definition of this tool. ${loadHint}\n${facts}`.trim(),
     });
   }
   return sources.every(isDeclared)
