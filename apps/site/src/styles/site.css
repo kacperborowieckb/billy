@@ -47,7 +47,7 @@ a {
 :focus-visible {
   border-radius: 3px;
   outline: 2px solid var(--color-pen);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 h1 {
