@@ -148,3 +148,31 @@ export const otherTripNote = {
   text: "Porto idea for the autumn: port cellars in Gaia and a boat on the Douro.",
   keptDaysAgo: 8,
 } satisfies NonNullable<CaseSeed["notes"]>[number];
+
+const lifts = [
+  { daysAgo: 16, exercise: "Bench press", weight: 70, reps: 6 },
+  { daysAgo: 15, exercise: "Deadlift", weight: 110, reps: 3 },
+  { daysAgo: 14, exercise: "Squat", weight: 90, reps: 7 },
+  { daysAgo: 9, exercise: "Bench press", weight: 75, reps: 7 },
+  { daysAgo: 8, exercise: "Deadlift", weight: 120, reps: 4 },
+  { daysAgo: 7, exercise: "Squat", weight: 95, reps: 9 },
+  { daysAgo: 3, exercise: "Bench press", weight: 82, reps: 8 },
+  { daysAgo: 2, exercise: "Deadlift", weight: 140, reps: 5 },
+  { daysAgo: 1, exercise: "Squat", weight: 105, reps: 11 },
+];
+
+export const liftingTracker = {
+  name: "Lifting",
+  fields: [
+    { key: "exercise", type: "text" },
+    { key: "weight", type: "number", unit: "kg" },
+    { key: "reps", type: "count" },
+  ],
+  entries: lifts.map(({ daysAgo, ...values }) => ({ daysAgo, values })),
+} satisfies NonNullable<CaseSeed["trackers"]>[number];
+
+export const bestLiftRows = [
+  ["Bench press", 82, 8],
+  ["Deadlift", 140, 5],
+  ["Squat", 105, 11],
+];

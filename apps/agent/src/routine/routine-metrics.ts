@@ -3,6 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { DateTime, Effect, Option } from "effect";
 
 import type { AgentStorage } from "../personal-agent/agent-storage.ts";
+import type { PickedEntry } from "./metric-aggregates.ts";
 import type { MetricOutcome } from "./metric-answer.ts";
 import type { MetricRow } from "./metric-columns.ts";
 import { runMetric } from "./metric-engine.ts";
@@ -32,6 +33,7 @@ export interface MetricRequest {
   readonly routineId: string;
   readonly metric: Metric;
   readonly today: string;
+  readonly ofEntry?: PickedEntry | undefined;
 }
 
 export type MetricResult =
@@ -143,6 +145,7 @@ export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
     routineId,
     metric,
     today,
+    ofEntry,
   }: MetricRequest) {
     const routine = yield* byId(routineId);
     const tracker = Option.flatMap(routine, trackerOfRoutine);
@@ -167,6 +170,7 @@ export const makeRoutineMetrics = (database: Database, byId: RoutineById) => {
       rows,
       today,
       routineDays: other._tag === "Found" ? other.days : undefined,
+      ofEntry,
     });
     if (outcome._tag === "Unsupported") {
       yield* recordMiss(outcome.kind, tracker.value.trackerId);

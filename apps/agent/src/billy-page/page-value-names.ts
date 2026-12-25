@@ -4,6 +4,18 @@ import type { PageValue } from "./page-value.ts";
 
 const maxDepth = 3;
 
+const isObject = (
+  data: SourceData | undefined
+): data is Readonly<Record<string, SourceData>> =>
+  typeof data === "object" && data !== null && !Array.isArray(data);
+
+const fieldsOfItem = (item: Readonly<Record<string, SourceData>>) =>
+  Object.entries(item).flatMap(([field, value]) =>
+    isObject(value)
+      ? Object.keys(value).map((part) => `${field}.${part}`)
+      : [field]
+  );
+
 const namesIn = (
   name: string,
   data: SourceData,
@@ -11,13 +23,12 @@ const namesIn = (
 ): readonly string[] => {
   if (Array.isArray(data)) {
     const [first] = data;
-    const fields =
-      typeof first === "object" && first !== null && !Array.isArray(first)
-        ? ` with ${Object.keys(first).join(", ")}`
-        : "";
+    const fields = isObject(first)
+      ? ` with ${fieldsOfItem(first).join(", ")}`
+      : "";
     return [`${name} (a list${fields})`];
   }
-  if (typeof data !== "object" || data === null || depth === 0) {
+  if (!isObject(data) || depth === 0) {
     return [name];
   }
   return Object.entries(data).flatMap(([key, value]) =>

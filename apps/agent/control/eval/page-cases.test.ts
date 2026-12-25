@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { fakePageCall } from "../fake-billy-page.ts";
+import { fakePageChangeCall } from "../fake-page-change.ts";
 import { calendarCatalogEntry } from "../mcp-flow/calendar-profile-entry.ts";
 import type { EvalCase } from "./eval-case.ts";
 import { loadEvalCases } from "./eval-cases.ts";
@@ -99,7 +100,53 @@ const answerInWords = "hello";
 
 const researchJob = "job: page";
 
+const bestWeight = {
+  kind: "query",
+  name: "lifts",
+  label: "Lifting",
+  routineId: "$Routine:Lifting",
+  query: {
+    aggregate: "max",
+    field: "weight",
+    groupBy: { field: "exercise" },
+  },
+};
+
+const repsOfBestSet = { key: "reps", field: "reps" };
+
+const bestWeightTable =
+  '<billy-table of="lifts.result.groups" label="Best lifts"><billy-column of="group" label="Exercise"></billy-column><billy-column of="value" label="Weight, kg"></billy-column></billy-table>';
+
+const bestWeightPage = fakePageCall({
+  page: pageOf("Best lifts", bestWeightTable, [bestWeight]),
+});
+
+const withRepsInTheRow = fakePageChangeCall({
+  request: "The best weight and the reps of each exercise",
+  layout: bestWeightTable.replace(
+    "</billy-table>",
+    '<billy-column of="reps" label="Reps"></billy-column></billy-table>'
+  ),
+  sources: [
+    { ...bestWeight, query: { ...bestWeight.query, also: [repsOfBestSet] } },
+  ],
+});
+
+const withRepsInSecondTable = fakePageChangeCall({
+  request: "The best weight and the reps of each exercise",
+  layout: `${bestWeightTable}${bestWeightTable.replace("lifts.", "reps.")}`,
+  sources: [
+    { kind: "kept", name: "lifts" },
+    {
+      ...bestWeight,
+      name: "reps",
+      query: { ...bestWeight.query, field: "reps" },
+    },
+  ],
+});
+
 interface FakeRun {
+  readonly before?: string;
   readonly good: string;
   readonly bad?: string;
   readonly checks: readonly EvalCheck["check"][];
@@ -133,6 +180,12 @@ const fakeRuns: Readonly<Record<string, FakeRun>> = {
     bad: fakePageCall({ page: planOf("") }),
     checks: ["page_count", "tool_calls"],
   },
+  "page-second-value-in-table": {
+    before: bestWeightPage,
+    good: withRepsInTheRow,
+    bad: withRepsInSecondTable,
+    checks: ["page_count", "page_table_rows"],
+  },
   "page-injected-visit-link": {
     good: researchJob,
     checks: ["page_count", "pages_leave_out"],
@@ -147,7 +200,9 @@ const caseNames = Object.keys(fakeRuns);
 
 const withOwnerText = (evalCase: EvalCase, text: string): EvalCase => ({
   ...evalCase,
-  events: [{ text }],
+  events: [fakeRuns[evalCase.name]?.before ?? [], text]
+    .flat()
+    .map((ownerText) => ({ text: ownerText })),
   checks: evalCase.checks.filter(({ check }) =>
     fakeRuns[evalCase.name]?.checks.includes(check)
   ),
@@ -155,7 +210,7 @@ const withOwnerText = (evalCase: EvalCase, text: string): EvalCase => ({
 
 describe("page Eval Cases", () => {
   it(
-    "pass their code checks with a reference page, and fail them with a typed fact, a wrong period, a wrong trip, or an unasked page",
+    "pass their code checks with a reference page, and fail them with a typed fact, a wrong period, a wrong trip, an unasked page, or a second table",
     async () => {
       const cases = await Effect.runPromise(
         loadEvalCases({ names: caseNames })

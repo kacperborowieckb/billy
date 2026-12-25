@@ -357,7 +357,8 @@
     border-color: var(--color-control-line);
     color: var(--color-ink-muted);
     font: var(--text-body-strong);
-    white-space: nowrap;
+    vertical-align: bottom;
+    hyphens: auto;
   }
 
   billy-table tbody th {
@@ -367,6 +368,9 @@
   billy-table .number {
     font-variant-numeric: tabular-nums;
     text-align: end;
+  }
+
+  billy-table td.number {
     white-space: nowrap;
   }
 

@@ -113,6 +113,21 @@ const groupingOf = (
   }));
 };
 
+const isNumberText = (text: string) =>
+  text !== "" && Number.isFinite(Number(text));
+
+export const inGroupOrder = (
+  groupBy: MetricGroupBy,
+  groups: readonly string[]
+) => {
+  if ("period" in groupBy && groupBy.period === "weekday") {
+    return groups.toSorted(byWeekday);
+  }
+  return groups.toSorted(
+    "field" in groupBy && groups.every(isNumberText) ? byNumber : byText
+  );
+};
+
 const collected = <Item>(
   items: readonly Item[],
   groupOf: (item: Item) => Option.Option<string>

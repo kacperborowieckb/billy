@@ -48,7 +48,7 @@ import {
 } from "./billy-pages-target.ts";
 import type { PagesTarget } from "./billy-pages-target.ts";
 import type { StoredPage } from "./billy-pages.ts";
-import { changePage } from "./change-page.ts";
+import { changePage, refuseChangeOfNothing } from "./change-page.ts";
 import type { ChangePageServices } from "./change-page.ts";
 import { contentOfMake } from "./content-of-make.ts";
 import { copyCurrentPage } from "./copy-current-page.ts";
@@ -321,6 +321,11 @@ const runCall = (
   };
 };
 
+const asPagesFailure = (failure: unknown) =>
+  failure instanceof ToolFailed
+    ? failure
+    : new ToolFailed({ message: pageNotReadyMessage });
+
 interface PagesSurface<Call extends BillyPagesCall> {
   readonly description: string;
   readonly inputSchema: Schema.Codec<Call, unknown>;
@@ -351,13 +356,14 @@ const billyPagesToolWith = <Call extends BillyPagesCall & JSONValue>(
       undoable: isChangeOfPage,
       changesSeveralRecords: deletesSeveralPages,
       change: changeWordsOf,
+      chosenInputOf: (call) =>
+        refuseChangeOfNothing(services.pages, call).pipe(
+          Effect.mapError(asPagesFailure),
+          Effect.as(call)
+        ),
       resolve: (call) =>
         targetOfCall(services.pages, call).pipe(
-          Effect.mapError((failure) =>
-            failure instanceof ToolFailed
-              ? failure
-              : new ToolFailed({ message: pageNotReadyMessage })
-          )
+          Effect.mapError(asPagesFailure)
         ),
       decidingValues: (call) => decidingValuesOf(services.pages, call),
       approvalSummary: summaryOf,

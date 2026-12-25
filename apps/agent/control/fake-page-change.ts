@@ -1,12 +1,33 @@
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
+import { withRoutineIds } from "./fake-billy-page.ts";
 import { toolCall } from "./fake-routine.ts";
 
 const fakeRemoveSecondRequest = "remove the second one";
 
 const fakeDeletePageRequest = "delete that page";
 
+const fakeChangeCallPrefix = "change page: ";
+
+export const fakePageChangeCall = (change: Record<string, unknown>) =>
+  `${fakeChangeCallPrefix}${JSON.stringify(change)}`;
+
 export const isFakePageChange = (request: string) =>
-  request === fakeRemoveSecondRequest || request === fakeDeletePageRequest;
+  request === fakeRemoveSecondRequest ||
+  request === fakeDeletePageRequest ||
+  request.startsWith(fakeChangeCallPrefix);
+
+const withoutSecondFlat = {
+  request: "Compare the flats near the park, without the second one",
+  sources: [{ kind: "kept", name: "found", leaveOut: ["flats.1"] }],
+};
+
+const changeAskedIn = (request: string, systemText: string) =>
+  request.startsWith(fakeChangeCallPrefix)
+    ? withRoutineIds(
+        JSON.parse(request.slice(fakeChangeCallPrefix.length)),
+        systemText
+      )
+    : withoutSecondFlat;
 
 const shownPageIdPattern = /pageId (?<pageId>[\da-f-]{36})/gu;
 
@@ -39,11 +60,6 @@ export const fakePageChangeMessage = (
     billyPagesToolName,
     request === fakeDeletePageRequest
       ? { op: "delete", pageId }
-      : {
-          op: "change",
-          pageId,
-          request: "Compare the flats near the park, without the second one",
-          sources: [{ kind: "kept", name: "found", leaveOut: ["flats.1"] }],
-        }
+      : { op: "change", pageId, ...changeAskedIn(request, systemText) }
   );
 };

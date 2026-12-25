@@ -105,8 +105,8 @@ export const fakePageCall = (written: WrittenPage) =>
 const writtenPageOf = (request: string): WrittenPage =>
   JSON.parse(request.slice(fakePageCallPrefix.length));
 
-const withRoutineIds = (
-  { page }: WrittenPage,
+export const withRoutineIds = (
+  page: Record<string, unknown>,
   systemText: string
 ): Record<string, unknown> =>
   JSON.parse(
@@ -127,7 +127,7 @@ const fakePageCallMessage = (
   if (toolResult === undefined) {
     return toolCall(
       billyPagesToolName,
-      { op: "make", ...withRoutineIds(written, systemText) },
+      { op: "make", ...withRoutineIds(written.page, systemText) },
       "call-page-make"
     );
   }

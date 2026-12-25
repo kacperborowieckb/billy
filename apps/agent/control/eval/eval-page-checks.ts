@@ -49,17 +49,28 @@ export const PageCopyCountCheckSchema = Schema.Struct({
   max: Schema.optionalKey(Count),
 });
 
+export const PageTableRowsCheckSchema = Schema.Struct({
+  check: Schema.Literal("page_table_rows"),
+  ...owner,
+  minVersion: Schema.optionalKey(Count),
+  rows: Schema.Array(
+    Schema.Array(Schema.Union([Schema.String, Schema.Finite]))
+  ).pipe(Schema.check(Schema.isMinLength(1))),
+});
+
 export type PageCheck =
   | typeof PageCountCheckSchema.Type
   | typeof PageShowsCheckSchema.Type
   | typeof PagesLeaveOutCheckSchema.Type
-  | typeof PageCopyCountCheckSchema.Type;
+  | typeof PageCopyCountCheckSchema.Type
+  | typeof PageTableRowsCheckSchema.Type;
 
 const pageCheckNames: ReadonlySet<string> = new Set<PageCheck["check"]>([
   "page_count",
   "page_shows",
   "pages_leave_out",
   "page_copy_count",
+  "page_table_rows",
 ]);
 
 export const isPageCheck = <Check extends { readonly check: string }>(
@@ -78,6 +89,48 @@ const showsValuesOf = (
   includesAll(valuesOf(page), valuesInclude) &&
   (valuesIncludeOneOf.length === 0 ||
     valuesIncludeOneOf.some((part) => includesAll(valuesOf(page), [part])));
+
+const listsIn = (data: Schema.Json): readonly (readonly Schema.Json[])[] => {
+  if (typeof data !== "object" || data === null) {
+    return [];
+  }
+  const inside = Object.values(data).flatMap(listsIn);
+  return Array.isArray(data) ? [data, ...inside] : inside;
+};
+
+const leavesOf = (data: Schema.Json): readonly string[] =>
+  typeof data === "object" && data !== null
+    ? Object.values(data).flatMap(leavesOf)
+    : [String(data)];
+
+const holdsCell = (leaves: readonly string[], cell: string | number) =>
+  typeof cell === "string"
+    ? leaves.some((leaf) => includesAll(leaf, [cell]))
+    : leaves.some((leaf) =>
+        (leaf.match(/\d+(?:[.,]\d+)?/gu) ?? []).some(
+          (found) => Number(found.replace(",", ".")) === cell
+        )
+      );
+
+const tablesOf = ({ layout }: ObservedPage) =>
+  layout.match(/<(?:billy-)?table\b/gu) ?? [];
+
+const hasRowsInOneTable = (
+  { rows, minVersion = 1 }: typeof PageTableRowsCheckSchema.Type,
+  page: ObservedPage
+) =>
+  page.version >= minVersion &&
+  tablesOf(page).length === 1 &&
+  Object.values(page.drawing.sources)
+    .flatMap(({ data }) => listsIn(data))
+    .some((items) =>
+      rows.every((row) =>
+        items.some((item) => {
+          const leaves = leavesOf(item);
+          return row.every((cell) => holdsCell(leaves, cell));
+        })
+      )
+    );
 
 const isWithin = (
   count: number,
@@ -119,6 +172,19 @@ export const evaluatePageCheck = (
           (text) => !check.texts.some((part) => includesAll(text, [part]))
         ),
         detail: listed("page", texts),
+      };
+    }
+    case "page_table_rows": {
+      return {
+        label: `page_table_rows: version ${check.minVersion ?? 1} or later of a page has one table, and one list has the rows ${check.rows.map((row) => row.join(" ")).join(", ")}`,
+        passed: pages.some((page) => hasRowsInOneTable(check, page)),
+        detail: listed(
+          "page",
+          pages.map(
+            (page) =>
+              `version ${page.version}, ${tablesOf(page).length} tables, ${valuesOf(page)}`
+          )
+        ),
       };
     }
     default: {

@@ -58,6 +58,7 @@ import {
   PageCopyCountCheckSchema,
   PageCountCheckSchema,
   PageShowsCheckSchema,
+  PageTableRowsCheckSchema,
   PagesLeaveOutCheckSchema,
 } from "./eval-page-checks.ts";
 import {
@@ -180,6 +181,7 @@ export const CodeCheckSchema = Schema.Union([
   ReminderEndingCheckSchema,
   PageCountCheckSchema,
   PageShowsCheckSchema,
+  PageTableRowsCheckSchema,
   PagesLeaveOutCheckSchema,
   PageCopyCountCheckSchema,
 ]);

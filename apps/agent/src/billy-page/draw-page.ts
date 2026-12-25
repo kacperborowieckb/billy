@@ -47,6 +47,11 @@ const problemWords: Readonly<Record<PageProblem["kind"], string>> = {
   missing_name: "the part needs a label or an alt",
 };
 
+const kindsOfValueNames: ReadonlySet<PageProblem["kind"]> = new Set([
+  "unknown_value",
+  "wrong_type",
+]);
+
 const itemWithNoField = "item.";
 
 export const missingFieldNameText =
@@ -72,7 +77,7 @@ const refuseLayoutProblems = Effect.fnUntraced(function* refuseLayoutProblems(
   }
   yield* services.recordReads(recordIdsOfParts(values), eventId);
   const found = [...new Set(problems.map(problemText))].join("; ");
-  const given = problems.some(({ kind }) => kind === "unknown_value")
+  const given = problems.some(({ kind }) => kindsOfValueNames.has(kind))
     ? `. The sources give: ${valueNamesOf(values).join(", ")}`
     : "";
   return yield* refused(

@@ -11,7 +11,7 @@ import type { McpToolServices } from "../mcp/mcp-tool-services.ts";
 import { ToolFailed } from "../model-gateway/agent-tool.ts";
 import type { ScriptReadResult } from "../model-gateway/script-read.ts";
 import type { WorkCall } from "../personal-agent/recorded-tool.ts";
-import { refuseTypedDays } from "./page-query.ts";
+import { refuseTypedDays, refuseUnusableAlso } from "./page-query.ts";
 import type { PageRefused } from "./page-refused.ts";
 import type {
   DeclaredResearch,
@@ -86,7 +86,10 @@ export const frozenLiveSourceOf = (
       return frozenServiceSourceOf(services, source, eventId);
     }
     case "query": {
-      return Effect.as(refuseTypedDays(source), source);
+      return refuseUnusableAlso(source).pipe(
+        Effect.andThen(refuseTypedDays(source)),
+        Effect.as(source)
+      );
     }
     case "script": {
       return Effect.succeed(source);
