@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 
 import type { ResultSources } from "../approval/result-sources.ts";
 import { markUntrustedContent } from "../notes/note.ts";
+import type { TrustLevel } from "../notes/note.ts";
 import { readFileToolName } from "./file-tool-names.ts";
 
 const WebJobTextSchema = Schema.Struct({
@@ -14,13 +15,19 @@ export interface WebJob {
   readonly links: readonly string[];
 }
 
-export const webJobText = ({
-  sources,
-  links,
-}: WebJob): typeof WebJobTextSchema.Type => ({
-  sources,
-  links: links.length === 0 ? "" : markUntrustedContent(links.join("\n")),
-});
+export const webJobText = (
+  { sources, links }: WebJob,
+  trustLevel: TrustLevel
+): typeof WebJobTextSchema.Type => {
+  const text = links.join("\n");
+  return {
+    sources,
+    links:
+      trustLevel === "untrusted" && text !== ""
+        ? markUntrustedContent(text)
+        : text,
+  };
+};
 
 const decodeTextOfWebJob = Schema.decodeUnknownOption(
   Schema.Struct({ webJob: WebJobTextSchema })

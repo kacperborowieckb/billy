@@ -107,6 +107,7 @@ describe(
     it("gets the File that it read again at an Update of its page, and no other one", async () => {
       const userId = 1_173_302;
       const ownerId = await addOwner(userId);
+      const unreadFileId = await resultFileAfter(userId, ownerId, [searches]);
       const fileId = await resultFileAfter(userId, ownerId, [searches]);
       await startsJob(
         userId,
@@ -114,6 +115,7 @@ describe(
         compareRequest
       );
       await waitFor(() => expect(pageCards()).toHaveLength(1));
+      expect(jobPrompts().at(-1)).toContain(`File ${unreadFileId}:`);
       const before = jobPrompts().length;
       const pageId =
         new URL(
@@ -126,6 +128,7 @@ describe(
       await waitFor(() =>
         expect(jobPrompts().slice(before).join("")).toContain(`File ${fileId}:`)
       );
+      expect(jobPrompts().slice(before).join("")).not.toContain(unreadFileId);
       const { data } = await shownResult(userId, pageId);
       expect(data).toEqual(oldFlats);
     });
