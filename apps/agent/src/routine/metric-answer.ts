@@ -15,7 +15,7 @@ const AggregateValueSchema = Schema.Struct({
 
 export type AggregateValue = typeof AggregateValueSchema.Type;
 
-const GroupValueSchema = Schema.Struct({
+export const GroupValueSchema = Schema.Struct({
   group: Schema.String,
   ...AggregateValueSchema.fields,
 });

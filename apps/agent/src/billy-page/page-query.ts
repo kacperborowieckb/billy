@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 
 import { picksOneEntry } from "../routine/metric-aggregates.ts";
 import type { PickedEntry } from "../routine/metric-aggregates.ts";
+import { GroupValueSchema } from "../routine/metric-answer.ts";
 import { MetricSchema } from "../routine/metric.ts";
 import type { Metric } from "../routine/metric.ts";
 import { PeriodSchema } from "../routine/routine-period.ts";
@@ -41,7 +42,7 @@ export const PageQuerySchema = Schema.Struct({
     Schema.Array(MoreOfGroupSchema).pipe(
       Schema.annotate({
         description:
-          "Only with groupBy: more values for each group, so that one table row or one place of a chart has them all. Each item of result.groups gets the value under its key. An entry with a field and no aggregate shows this field of the one entry that gave value, such as the reps of the set with the best weight. An entry with no where, from, or to takes the one of the query.",
+          "Only with groupBy: more values for each group, so that one table row or one place of a chart has them all. Each item of result.groups gets the value under its key. An entry with a field and no aggregate shows this field of the one entry that gave value, such as the reps of the set with the best weight, and takes no where, from, or to. Another entry with no where, from, or to takes the one of the query.",
       })
     )
   ),
@@ -128,16 +129,12 @@ export const alsoNeedsEntryMessageOf = (
   name: string,
   keys: readonly string[]
 ) =>
-  `In also of the source ${name}, these keys have no aggregate: ${keys.join(", ")}. With no aggregate, the value comes from the one entry that gave value, so the query needs max, min, best, or last with a field, and the entry of also needs a field. Else give it an aggregate.`;
+  `In also of the source ${name}, these keys have no aggregate: ${keys.join(", ")}. With no aggregate, the value comes from the one entry that gave value, so the query needs max, min, best, or last with a field, and the entry of also needs a field and no where, from, or to of its own. Else give it an aggregate.`;
 
-const keysOfEachGroup = [
-  "group",
-  "value",
-  "rows",
-  "period",
-  "doneDays",
-  "days",
-];
+const keysOfEachGroup = Object.keys(GroupValueSchema.fields);
+
+const hasOwnRows = ({ where, from, to }: MoreOfGroup) =>
+  [where, from, to].some((own) => own !== undefined);
 
 const takenKeysIn = (also: readonly MoreOfGroup[]) => {
   const keys = also.map(({ key }) => key);
@@ -157,7 +154,9 @@ export const refuseUnusableAlso = ({
   const ofNoEntry = also.filter(
     (more) =>
       more.aggregate === undefined &&
-      (more.field === undefined || pickedEntryOf(query, more) === undefined)
+      (more.field === undefined ||
+        hasOwnRows(more) ||
+        pickedEntryOf(query, more) === undefined)
   );
   if (ofNoEntry.length > 0) {
     return Effect.fail(

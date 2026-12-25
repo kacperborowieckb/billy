@@ -121,6 +121,14 @@ describe("a second value for each row of a page", multiTurnTimeout, () => {
     ).toContain(asShown(alsoNeedsEntryMessageOf("runs", ["longest"])));
     expect(
       await refusalOf(
+        byMonth(runId, {
+          aggregate: "max",
+          also: [{ key: "longest", field: "distance", from: "{{week}}" }],
+        })
+      )
+    ).toContain(asShown(alsoNeedsEntryMessageOf("runs", ["longest"])));
+    expect(
+      await refusalOf(
         byMonth(runId, { also: [{ ...longest, from: "2026-12-01" }] })
       )
     ).toContain(asShown(typedDaysMessageOf("runs", ["2026-12-01"])));
