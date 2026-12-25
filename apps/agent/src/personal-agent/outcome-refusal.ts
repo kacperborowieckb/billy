@@ -8,6 +8,8 @@ import {
   handOverAfterWorkMessage,
 } from "../background-job/hand-over-tool.ts";
 import { startBackgroundJobToolName } from "../background-job/start-background-job-tool-name.ts";
+import { pageMessageNeedsTextMessage } from "../billy-page/billy-pages-messages.ts";
+import { pageMessageWaits } from "../billy-page/page-message-waits.ts";
 import { Journal } from "../journal/journal.ts";
 import type { JournalRecord } from "../journal/journal.ts";
 import { toolNamed } from "../model-gateway/agent-tool.ts";
@@ -197,6 +199,9 @@ const refusalOfAnswerTool = Effect.fnUntraced(function* refusalOfAnswerTool({
       ? reactionBesideUnnamedChangeMessage
       : silenceBesideUnnamedChangeMessage;
   }
+  if (yield* pageMessageWaits(eventId)) {
+    return pageMessageNeedsTextMessage;
+  }
   if (
     name === reactToolName ||
     (runWithoutOwnerWords && changedOnlyHousekeeping(tools, turnMessages))
@@ -241,19 +246,28 @@ export const refusalOfOutcomeTool = Effect.fnUntraced(
   }
 );
 
-export const defaultReactionAllowed = Effect.fnUntraced(
-  function* defaultReactionAllowed(call: Omit<OutcomeToolCall, "name">) {
-    const silenceRefusal = yield* refusalOfOutcomeTool({
-      ...call,
-      name: staySilentToolName,
-    });
-    const reactionRefusal = yield* refusalOfOutcomeTool({
-      ...call,
-      name: reactToolName,
-    });
-    return (
-      silenceRefusal === silenceAfterChangeMessage &&
-      reactionRefusal === undefined
-    );
+export type EndWithoutCall = "reply" | "reaction" | "text_needed";
+
+export const endWithoutCallOf = Effect.fnUntraced(function* endWithoutCallOf(
+  text: string,
+  call: Omit<OutcomeToolCall, "name">
+) {
+  if (text.trim().length > 0) {
+    return "reply" satisfies EndWithoutCall;
   }
-);
+  const silenceRefusal = yield* refusalOfOutcomeTool({
+    ...call,
+    name: staySilentToolName,
+  });
+  if (silenceRefusal === pageMessageNeedsTextMessage) {
+    return "text_needed" satisfies EndWithoutCall;
+  }
+  const reactionRefusal = yield* refusalOfOutcomeTool({
+    ...call,
+    name: reactToolName,
+  });
+  const reactionAllowed =
+    silenceRefusal === silenceAfterChangeMessage &&
+    reactionRefusal === undefined;
+  return (reactionAllowed ? "reaction" : "reply") satisfies EndWithoutCall;
+});

@@ -217,7 +217,10 @@ export const toCss = (tokens) => {
     ),
   ];
   const durations = tokens.motion.tokens
-    .filter(({ value }) => durationPattern.test(value))
+    .filter(
+      ({ value, staysUnderReducedMotion }) =>
+        durationPattern.test(value) && !staysUnderReducedMotion
+    )
     .map(({ name }) => `--${name}: 0ms;`);
   const themed = others.flatMap((theme) => {
     const lines = colorLines(theme);

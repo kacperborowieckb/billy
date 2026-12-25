@@ -105,9 +105,12 @@ test("the stylesheet themes colors and stills motion through the package interfa
   assert.match(css, /:root\[data-theme="dark"\] \{\n {2}color-scheme: dark;/u);
   assert.match(css, /--text-body: 400 15px\/22px var\(--font-sans\);/u);
   const reduced = css.slice(css.indexOf("prefers-reduced-motion: reduce"));
-  for (const { name, value } of tokens.motion.tokens) {
+  for (const { name, value, staysUnderReducedMotion } of tokens.motion.tokens) {
     if (value.endsWith("ms")) {
-      assert.match(reduced, new RegExp(`--${name}: 0ms;`, "u"));
+      assert.equal(
+        reduced.includes(`--${name}: 0ms;`),
+        !staysUnderReducedMotion
+      );
     }
   }
 });

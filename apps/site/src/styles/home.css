@@ -10,6 +10,45 @@ main {
   padding: 96px var(--space-5) 56px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  h1,
+  .examples,
+  .pager,
+  .window,
+  footer {
+    animation: appear var(--duration-appear) var(--easing-standard) backwards;
+  }
+
+  h1 {
+    --rise: 12px;
+    --haze: blur(4px);
+  }
+
+  .examples,
+  .pager {
+    --rise: 8px;
+    --haze: blur(4px);
+    animation-delay: 90ms;
+  }
+
+  .window {
+    --rise: 8px;
+    animation-delay: 150ms;
+  }
+
+  footer {
+    animation-delay: 190ms;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    filter: var(--haze, none);
+    transform: translateY(var(--rise, 0));
+  }
+}
+
 .words {
   display: flex;
   flex-direction: column;
@@ -18,50 +57,74 @@ main {
 }
 
 .examples {
+  --note-room: 25px;
   margin-block-start: 28px;
+  padding-block-end: var(--note-room);
 }
 
 .examples button {
+  position: relative;
   display: block;
   inline-size: fit-content;
   padding-block: 3px;
   color: var(--color-paper-ink-muted);
   font: var(--text-site-name);
   letter-spacing: var(--text-site-name-tracking);
-  transition: color var(--duration-standard) ease;
+  transform-origin: 0 50%;
+  transition:
+    color var(--duration-quick) var(--easing-standard),
+    scale var(--duration-quick) var(--easing-standard),
+    transform var(--duration-unfold) var(--easing-drawer);
 }
 
-.examples button:hover,
 .examples [aria-pressed="true"] {
   color: var(--color-paper-ink);
 }
 
+.examples [aria-pressed="true"] ~ button {
+  transform: translateY(var(--note-room));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .examples button:hover {
+    color: var(--color-paper-ink);
+  }
+}
+
+.examples button:active,
+footer a:active {
+  scale: 0.97;
+}
+
 .note {
-  display: grid;
-  grid-template-rows: 0fr;
+  position: absolute;
+  inset: calc(100% - 3px) auto auto 0;
+  padding-block-end: 7px;
   color: var(--color-paper-ink-muted);
   font: var(--text-site-note);
   letter-spacing: normal;
-  opacity: 0;
-  transition:
-    grid-template-rows var(--duration-unfold) var(--easing-drawer),
-    opacity var(--duration-unfold) ease;
-}
-
-.note > span {
-  overflow: hidden;
   white-space: nowrap;
-}
-
-.note > span::after {
-  content: "";
-  display: block;
-  block-size: 7px;
+  opacity: 0;
+  filter: blur(3px);
+  pointer-events: none;
+  transition:
+    opacity calc(var(--duration-quick) / 2) var(--easing-standard),
+    filter calc(var(--duration-quick) / 2) var(--easing-standard);
 }
 
 [aria-pressed="true"] .note {
-  grid-template-rows: 1fr;
   opacity: 1;
+  filter: none;
+  pointer-events: auto;
+  transition-duration: var(--duration-unfold);
+}
+
+.pager-stage {
+  display: grid;
+}
+
+.pager-words {
+  grid-area: 1 / 1;
 }
 
 .pager {
@@ -74,9 +137,14 @@ footer {
 }
 
 footer a {
+  display: inline-block;
+  transform-origin: 0 50%;
   color: var(--color-paper-ink);
   font: var(--text-site-name);
   letter-spacing: var(--text-site-name-tracking);
+  transition:
+    scale var(--duration-quick) var(--easing-standard),
+    text-decoration-color var(--duration-quick) var(--easing-standard);
 }
 
 @media (max-width: 700px) {
@@ -122,11 +190,11 @@ footer a {
     block-size: var(--size-touch);
     border-radius: var(--radius-round);
     background: var(--color-paper-fill);
-    transition: transform var(--duration-quick) ease;
+    transition: transform var(--duration-quick) var(--easing-standard);
   }
 
   .pager button:active {
-    transform: scale(0.94);
+    transform: scale(0.95);
   }
 
   .pager svg {
@@ -160,7 +228,7 @@ footer a {
     block-size: 5px;
     border-radius: var(--radius-round);
     background: var(--color-paper-mark);
-    transition: background-color var(--duration-standard) ease;
+    transition: background-color var(--duration-standard) var(--easing-standard);
   }
 
   .dots-of-pager .is-here {
@@ -174,7 +242,7 @@ footer a {
   }
 
   footer a {
-    display: inline-block;
+    transform-origin: center;
     padding: 10px var(--space-5) 0;
     color: var(--color-pen);
     font: var(--text-site-name-lg);
