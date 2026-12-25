@@ -1,4 +1,4 @@
-import { allPagesListLimit } from "./page-list-limits.ts";
+import { allPagesListLimit, cardsWithoutAskLimit } from "./page-list-limits.ts";
 
 export const pageNotReadyMessage =
   "The page could not be made or read. Tell the Owner that it did not work.";
@@ -29,6 +29,9 @@ export const moreFoundNext = (reached: number, total: number) =>
 
 export const morePagesNext = (reached: number, total: number) =>
   `${total - reached} more pages are there. When you look for one page, find it by words. When the Owner asked for their pages in general, send only the pages of this list, and say in one short sentence how many more there are and that the Pages list in the app shows all of them. When they asked for all pages, or for a set such as all but one, get the rest first: op list with all true and offset ${reached}, which gives up to ${allPagesListLimit}, and more calls in the same step when that is not enough.`;
+
+export const cardNotAskedForMessage = (others: number) =>
+  `This card is not sent, because one reply brings at most ${cardsWithoutAskLimit} cards when the Owner did not ask for all of the pages or name this one. ${others} more pages are there: say in one short sentence that some pages come, how many more there are, and that the Pages list in the app shows all of them. Write nothing else: no names, no offer to send the others, and no word about this limit or about an earlier reply. Only when a word of the Owner's message means all or the rest, or names this page, call op send for it again with that word in askedWith.`;
 
 export const noPageFoundNext = `No page has one of these words in its name. The name can say it in another way or in another language, so call op list with all true and no words, and look at the names before you say that there is no such page.`;
 

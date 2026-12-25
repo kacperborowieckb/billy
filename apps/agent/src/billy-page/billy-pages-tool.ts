@@ -20,6 +20,7 @@ import { ChatPagesInput, JobPagesInput } from "./billy-pages-input.ts";
 import type { BillyPagesCall } from "./billy-pages-input.ts";
 import {
   cardComesNext,
+  cardNotAskedForMessage,
   changeNeedsRequestMessage,
   deletedNext,
   fileComesNext,
@@ -47,6 +48,7 @@ import {
 } from "./billy-pages-target.ts";
 import type { PagesTarget } from "./billy-pages-target.ts";
 import type { StoredPage } from "./billy-pages.ts";
+import { isCardAskedFor } from "./card-asked-for.ts";
 import { changePage, refuseChangeOfNothing } from "./change-page.ts";
 import type { ChangePageServices } from "./change-page.ts";
 import { contentOfMake } from "./content-of-make.ts";
@@ -59,6 +61,7 @@ import { listPages } from "./list-pages.ts";
 import { makePage } from "./make-page.ts";
 import type { MakePageServices } from "./make-page.ts";
 import { serviceReadOfTurn } from "./making-service-reads.ts";
+import { cardsWithoutAskLimit } from "./page-list-limits.ts";
 import type { PageResearch } from "./page-research.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import type { RecordSourceServices } from "./read-page-source.ts";
@@ -104,6 +107,7 @@ const runCall = (
   services: BillyPagesToolServices,
   { eventId, jobId, research, laterWords }: PagesRun
 ) => {
+  const ownerWordsOfRun = () => laterWords?.text ?? research?.request.goal;
   const { factsFor, factsNotGivenYet } = factsOfRun(services, {
     eventId,
     isJob: research !== undefined,
@@ -113,7 +117,7 @@ const runCall = (
     deadlineAtMillis: workCall.nestedCalls?.deadlineAtMillis,
     research,
     factsNotGivenYet: factsNotGivenYet(workCall),
-    ownerWords: laterWords?.text ?? research?.request.goal,
+    ownerWords: ownerWordsOfRun(),
     trustLevel:
       workCall.turnTrust?.current() ??
       workCall.ownerApproval?.questionTurn.trustLevel ??
@@ -129,6 +133,33 @@ const runCall = (
   });
   const cardEventIdOf = ({ ownerApproval }: WorkCall) =>
     jobId ?? ownerApproval?.questionTurn.turnEventId ?? eventId;
+
+  const sendCard = Effect.fnUntraced(function* sendCard(
+    page: StoredPage,
+    call: BillyPagesCall,
+    workCall: WorkCall
+  ) {
+    const { pageId, version } = page;
+    const cardEventId = cardEventIdOf(workCall);
+    if (isCardAskedFor(page, call, ownerWordsOfRun())) {
+      yield* services.pages.requestCard(pageId, cardEventId);
+    } else if (
+      !(yield* services.pages.requestCardWithin(
+        pageId,
+        cardEventId,
+        cardsWithoutAskLimit
+      ))
+    ) {
+      const [stored, requested] = yield* Effect.all([
+        services.pages.list,
+        services.pages.cardRequestsOf(cardEventId),
+      ]);
+      return yield* new ToolFailed({
+        message: cardNotAskedForMessage(stored.length - requested.length),
+      });
+    }
+    return { pageId, version, status: "sent_next", next: cardComesNext };
+  });
 
   const recordUndo =
     ({ toolCallId }: WorkCall) =>
@@ -256,9 +287,8 @@ const runCall = (
         );
       }
       case "send": {
-        const { pageId, version } = yield* pageNamed(services.pages, call);
-        yield* services.pages.requestCard(pageId, cardEventIdOf(workCall));
-        return { pageId, version, status: "sent_next", next: cardComesNext };
+        const page = yield* pageNamed(services.pages, call);
+        return yield* sendCard(page, call, workCall);
       }
       case "update": {
         if (research?.updates === undefined) {

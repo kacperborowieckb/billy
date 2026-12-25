@@ -2,7 +2,11 @@ import { pageCopyForms } from "@repo/contracts/billy-page";
 import { Schema } from "effect";
 
 import { ServiceLeftOutSchema } from "./left-out-services.ts";
-import { allPagesListLimit, pageListLimit } from "./page-list-limits.ts";
+import {
+  allPagesListLimit,
+  cardsWithoutAskLimit,
+  pageListLimit,
+} from "./page-list-limits.ts";
 import {
   ChangedLiveSourcesSchema,
   ChangedSourcesSchema,
@@ -74,6 +78,14 @@ const pageFields = {
       Schema.annotate({
         description:
           "For op list: how many pages to skip. Use the number of pages that you already have to get the next ones.",
+      })
+    )
+  ),
+  askedWith: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.check(Schema.isPattern(/^\S+$/u)),
+      Schema.annotate({
+        description: `For op send: one reply brings at most ${cardsWithoutAskLimit} cards. For more, give the one word of the Owner's message that asks for them, exactly as they wrote it: the word that means all or the rest, such as all, or the word that names this page. Words such as my and pages do not ask for all. Leave it out when no such word is there.`,
       })
     )
   ),

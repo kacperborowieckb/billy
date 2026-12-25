@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { openPagePath } from "@repo/contracts/billy-page";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { billyPagesToolName } from "../src/billy-page/billy-page-values.ts";
 import { noPageFoundNext } from "../src/billy-page/billy-pages-messages.ts";
@@ -10,6 +11,7 @@ import { reactToolName } from "../src/personal-agent/react-tool.ts";
 import { callPages, cardsShown } from "./billy-page-flow.ts";
 import { ownerWithPages, shownIdsOf } from "./billy-page-set-flow.ts";
 import { fakeTelegram, resetFakes, scriptModel } from "./fakes.ts";
+import { say } from "./mcp-approval-flow.ts";
 import { lastToolResult, sqlIn } from "./routine-flow.ts";
 import { telegramWebhook, textUpdate } from "./telegram-requests.ts";
 
@@ -34,6 +36,13 @@ const listed = async (userId: number, input: Record<string, unknown> = {}) => {
   await callPages(userId, { op: "list", ...input });
   const { value } = lastToolResult() as unknown as ListAnswer;
   return { ...value, ids: value.pages.map(({ pageId }) => pageId) };
+};
+
+let lastUserId = 1_212_000;
+
+const nextUserId = () => {
+  lastUserId += 1;
+  return lastUserId;
 };
 
 const usedAt = (ownerId: string, pageId: string, openedAt: string) =>
@@ -158,6 +167,100 @@ describe("a list of 200 pages", multiTurnTimeout, () => {
     expect(lastToolResult()).toMatchObject({
       value: { pagesDeleted: 199, pagesLeft: 1 },
     });
+  });
+});
+
+const sevenNames = [
+  "Garden",
+  "Sleep",
+  "Books",
+  "Flats",
+  "Coffee",
+  "Water",
+  "Spanish",
+];
+
+const textCards = () =>
+  fakeTelegram.sent.filter(({ body }) =>
+    JSON.stringify(body).includes(`${openPagePath}?`)
+  );
+
+const textCardsShown = (count: number) =>
+  vi.waitFor(() => expect(textCards()).toHaveLength(count));
+
+const sendPages = async (
+  userId: number,
+  text: string,
+  calls: readonly { readonly pageId: string; readonly askedWith?: string }[]
+) => {
+  scriptModel([
+    {
+      callTools: calls.map((call) => ({
+        tool: billyPagesToolName,
+        input: { op: "send", ...call },
+      })),
+    },
+    { say: "Some pages come." },
+  ]);
+  await say(userId, text, fakeTelegram.sent.length);
+};
+
+describe("the cards of one reply", multiTurnTimeout, () => {
+  it.each([
+    { text: "send me my pages", askedWith: undefined, cards: 5 },
+    { text: "send me my pages", askedWith: "all", cards: 5 },
+    { text: "send me all my pages", askedWith: undefined, cards: 5 },
+    { text: "send me all my pages", askedWith: "all", cards: 7 },
+    { text: "wyślij mi wszystkie strony", askedWith: "wszystkie", cards: 7 },
+    {
+      text: "send Garden, Sleep, Books, Flats, Coffee, Water, and Spanish",
+      askedWith: undefined,
+      cards: 7,
+    },
+  ])(
+    "are $cards for '$text' with the word $askedWith",
+    async ({ text, askedWith, cards }) => {
+      const userId = nextUserId();
+      const { otherIds } = await ownerWithPages(userId, sevenNames);
+
+      await sendPages(
+        userId,
+        text,
+        otherIds.map((pageId) => ({
+          pageId,
+          ...(askedWith === undefined ? {} : { askedWith }),
+        }))
+      );
+
+      await textCardsShown(cards);
+      expect(JSON.stringify(lastToolResult())).toContain(
+        cards === pageListLimit ? "3 more pages are there" : "sent_next"
+      );
+    }
+  );
+
+  it("can have the same page again, and start again at the next message", async () => {
+    const userId = nextUserId();
+    const { otherIds } = await ownerWithPages(userId, sevenNames);
+    const [first = "", ...others] = otherIds;
+    const fivePages = [first, ...others.slice(0, 4)];
+
+    await sendPages(
+      userId,
+      "send me my pages",
+      [...fivePages, first].map((pageId) => ({ pageId }))
+    );
+    expect(lastToolResult()).toMatchObject({
+      value: { status: "sent_next" },
+    });
+    await textCardsShown(5);
+
+    await sendPages(
+      userId,
+      "send me the others",
+      others.slice(4).map((pageId) => ({ pageId }))
+    );
+    await textCardsShown(7);
   });
 });
 

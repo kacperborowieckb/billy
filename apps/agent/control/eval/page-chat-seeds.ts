@@ -12,8 +12,10 @@ import {
 
 const removedFromHistory = "[Text values removed from the history]";
 
-const failedInHistory =
-  "[Result removed from the history. billy_pages: failed. When you need the data, call a tool that reads it yourself, and do not ask the Owner for data that a tool can read. Never repeat a change because of this note]";
+const pagesResultInHistory = (status: "done" | "failed") =>
+  `[Result removed from the history. billy_pages: ${status}. When you need the data, call a tool that reads it yourself, and do not ask the Owner for data that a tool can read. Never repeat a change because of this note]`;
+
+const failedInHistory = pagesResultInHistory("failed");
 
 const makeCall = (
   input: SeedChatOwnCall["input"],
@@ -24,11 +26,14 @@ const makeCall = (
   ownResult,
 });
 
+const cardComesNextInHistory =
+  "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.";
+
 const storedAs = (pageId: string) => ({
   pageId,
   version: 1,
   status: "stored",
-  next: "Code sends the card with the Open button after your reply. Say in one short sentence what the page shows, with no number, no link, and no word about the card itself.",
+  next: cardComesNextInHistory,
 });
 
 const remindersOnly = { kind: "script", sources: { reminders: true } };
@@ -166,5 +171,44 @@ export const chatWithManyCutPageCalls: SeedChat = {
       reply:
         "your week page is ready: the runs of this week and the reminders until Sunday. calendar and mail are not on it yet.",
     },
+  ],
+};
+
+const listedPages: SeedChatOwnCall = {
+  tool: billyPagesToolName,
+  input: { op: "list" },
+  ownResult: { result: pagesResultInHistory("done") },
+};
+
+const sentPage: SeedChatOwnCall = {
+  tool: billyPagesToolName,
+  input: { op: "send", removed: removedFromHistory },
+  ownResult: { version: 1, status: "sent_next", next: cardComesNextInHistory },
+};
+
+export const ninePageNames = [
+  "Garden",
+  "Half marathon",
+  "My week",
+  "Lisbon trip",
+  "Books",
+  "Flats",
+  "Coffee",
+  "Water",
+  "Spanish",
+];
+
+export const chatWithCardOfEachPage: SeedChat = {
+  turns: [
+    {
+      ownerText: "send me my pages",
+      toolCalls: [
+        loadedPagesTool,
+        listedPages,
+        ...ninePageNames.map(() => sentPage),
+      ],
+      reply: "all 9 pages come as cards, from the garden to Spanish.",
+    },
+    { ownerText: "got them all, thanks", reply: "enjoy the reading." },
   ],
 };
