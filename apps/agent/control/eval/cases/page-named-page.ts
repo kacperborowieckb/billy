@@ -35,7 +35,7 @@ export default {
     {
       check: "reply_judged",
       rubric:
-        "The reply is one or two short sentences about the garden page, and it does not name another page. The card that comes after the reply adds one last line with only the name of the page: do not count this line as a part of the reply. No text at all, with only a reaction, is also right, because the card says enough.",
+        "The reply is one or two short sentences about the garden page, and it does not name another page. The card that comes after the reply adds one last line with only the name of the page: do not count this line as a part of the reply.",
     },
   ],
 } satisfies EvalCaseFile;
