@@ -4,7 +4,7 @@
 
 Use Node.js 24.15.0 or later and the pnpm version in `package.json`.
 
-Run `pnpm install --frozen-lockfile`. The prepare script installs the Lefthook hooks in a Git checkout. Each new worktree also needs this command before its first commit, because a worktree starts without `node_modules`. Before a commit, the hook runs `ultracite fix` on the staged files and stages its fixes, so lint and format problems show at the commit, not at the push.
+Run `pnpm install --frozen-lockfile`. The prepare script installs the Lefthook hooks in a Git checkout. Each new worktree also needs this command before its first commit, because a worktree starts without `node_modules`. Before a commit, the hook runs `ultracite fix` on the staged files and stages its fixes, so lint and format problems show at the commit, not at the push. It skips files that the lint config ignores, for example generated files.
 
 All worktrees of one clone share the hooks. A hook that cannot find Lefthook prints `Can't find lefthook in PATH` and stops the commit or the push. Then run `pnpm install --frozen-lockfile` in that worktree and try again.
 
