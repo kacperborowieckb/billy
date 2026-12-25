@@ -18,6 +18,13 @@ const PlannedTaskSchema = Schema.Struct({
 
 export type PlannedTask = typeof PlannedTaskSchema.Type;
 
+const EarlierResultSchema = Schema.Struct({
+  fileId: Schema.String,
+  name: Schema.String,
+});
+
+export type EarlierResult = typeof EarlierResultSchema.Type;
+
 const PageUpdateGoalSchema = Schema.Struct({
   pageId: Schema.String,
   source: Schema.String,
@@ -30,6 +37,7 @@ export const JobStartContextSchema = Schema.Struct({
   goal: Schema.String,
   earlierOwnerMessages: Schema.optionalKey(Schema.Array(Schema.String)),
   messageEventIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  earlierResults: Schema.optionalKey(Schema.Array(EarlierResultSchema)),
   forwards: Schema.Array(Schema.String),
   fileIds: Schema.Array(Schema.String),
   wakeData: Schema.optionalKey(Schema.Array(JobWakeDataSchema)),

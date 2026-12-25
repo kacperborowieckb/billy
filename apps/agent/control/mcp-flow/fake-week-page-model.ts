@@ -16,7 +16,7 @@ const weekPage = {
   name: fakeWeekPageName,
   locale: "en-GB",
   servicesLeftOut: [clientTestMcpCatalogId, apiKeyTestMcpCatalogId].map(
-    (connection) => ({ connection, because: "It holds no events." })
+    (connection) => ({ connection, because: "holds_nothing_for_this_page" })
   ),
   layout: `<h1>{{week.from | day}}</h1>
 <ul><li data-each="event in week.events">{{event}}</li></ul>

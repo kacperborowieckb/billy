@@ -7,7 +7,10 @@ import {
   notAPageReadMessage,
   unknownRelativeDateMessage,
 } from "../src/billy-page/making-service-reads.ts";
-import { testMcpCatalogId } from "../src/mcp/mcp-test-catalog.ts";
+import {
+  testMcpCatalogEntry,
+  testMcpCatalogId,
+} from "../src/mcp/mcp-test-catalog.ts";
 import { searchWebToolName } from "../src/web-search/web-search-names.ts";
 import {
   callPages,
@@ -93,7 +96,7 @@ describe("a page that reads no connected service", multiTurnTimeout, () => {
     await callPages(userId, page);
 
     expect(refusalText()).toContain(
-      forgottenServicesMessageOf([testMcpCatalogId])
+      forgottenServicesMessageOf([testMcpCatalogEntry("")])
     );
     expect(await countOf(ownerId, "billy_pages")).toBe(0);
     expect(fakePagePictures.documents).toHaveLength(0);
@@ -101,7 +104,10 @@ describe("a page that reads no connected service", multiTurnTimeout, () => {
     await callPages(userId, {
       ...page,
       servicesLeftOut: [
-        { connection: testMcpCatalogId, because: "It holds no runs." },
+        {
+          connection: testMcpCatalogId,
+          because: "holds_nothing_for_this_page",
+        },
       ],
     });
 

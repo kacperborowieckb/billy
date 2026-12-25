@@ -88,3 +88,4 @@ A record gives the reason for a choice. The current rules of an area are in [doc
 - [0148: A file is a dated copy of a Billy Page](0148-a-file-is-a-dated-copy-of-a-billy-page.md)
 - [0149: Billy looks at each page before he stores it](0149-billy-looks-at-each-page-before-he-stores-it.md)
 - [0150: A change of a Billy Page is the next version, and its undo brings the old one back](0150-a-change-of-a-billy-page-is-the-next-version-and-its-undo-brings-the-old-one-back.md)
+- [0151: A job gets the results of earlier jobs, and a result from the web keeps its sources](0151-a-job-gets-the-results-of-earlier-jobs-and-a-web-result-keeps-its-sources.md)

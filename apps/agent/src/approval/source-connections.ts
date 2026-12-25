@@ -2,6 +2,7 @@ import type { ModelMessage, ToolResultPart } from "ai";
 
 import { billyPagesResultSources } from "../billy-page/billy-pages-result-sources.ts";
 import { browserTaskResultSources } from "../browser-task/browser-task-tool.ts";
+import { readFileResultSources } from "../file/web-job-text.ts";
 import { callMcpToolResultSources } from "../mcp/call-mcp-tool-input.ts";
 import { findMcpToolsResultSources } from "../mcp/find-mcp-tools-tool.ts";
 import { holdsUntrustedContent } from "../notes/note.ts";
@@ -55,6 +56,7 @@ const declaredResultSources: ReadonlyMap<string, ResultSources> = new Map(
     findMcpToolsResultSources,
     searchWebResultSources,
     readPageResultSources,
+    readFileResultSources,
     browserTaskResultSources,
     billyPagesResultSources,
     ...workLogResultSources,

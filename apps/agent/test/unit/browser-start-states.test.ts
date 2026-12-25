@@ -85,7 +85,8 @@ const jobTrustAtStart = (states: readonly StartState[]) => {
     ],
     states.includes("earlier Owner messages")
       ? [{ eventId: "earlier", text: "I look for a flat" }]
-      : []
+      : [],
+    []
   );
   return trust;
 };
@@ -157,6 +158,14 @@ const publicReads = {
   "a page": resultOf(readPageToolName, { text: outsideText }, { url: siteUrl }),
   "an earlier look-up": resultOf(runBrowserTaskToolName, { text: outsideText }),
   "a File of the Owner": resultOf(readFileToolName, { text: outsideFileText }),
+  "the File of a job that read outside text only from the web": resultOf(
+    readFileToolName,
+    {
+      madeByJob: true,
+      webJob: { sources: ["web-search"], links: [siteUrl] },
+      text: outsideText,
+    }
+  ),
   "a Script that read only the web": resultOf(runScriptToolName, {
     values: outsideText,
   }),

@@ -9,6 +9,7 @@ import type { BehaviorConfig } from "../behavior/behavior-config.ts";
 import { billyPagesToolName } from "../billy-page/billy-page-values.ts";
 import { runBrowserTaskToolName } from "../browser-task/browser-task-names.ts";
 import { scriptUseRule } from "../code-mode/script-use-rule.ts";
+import { readFileToolName } from "../file/file-tool-names.ts";
 import { readFilePagesToolName } from "../file/read-file-pages-tool-name.ts";
 import { startPartToolName } from "../job-part/part-values.ts";
 import { answerFormRule } from "../personal-agent/answer-form-rule.ts";
@@ -29,15 +30,14 @@ import { finishJobToolName, keepWorkingToolName } from "./job-turn-tools.ts";
 import { saveJobFileToolName } from "./save-job-file-tool.ts";
 import { waitUntilToolName } from "./wait-until-tool.ts";
 
-const missingDetailRule =
-  'Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Your own earlier answers are not here, so when the goal is about things that you found, look them up again as the Owner first asked for them, and do not search the Notes for them. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.';
+const missingDetailRule = `Nobody can answer a question of this job, because its result ends it. When the goal points to something that it does not say, such as "those hotels", or a detail is missing, take it from the earlier messages of the Owner. Your own earlier answers are not here. When the goal is about things that you found, first read the result of the earlier job that found them, with ${readFileToolName}, and work with exactly those things: keep their links, and look up only the facts that the result lacks. When one of them is gone or a page shows other facts now, say so in the result, and never put another thing in its place. When no earlier result has them, look them up again as the Owner first asked for them, do not search the Notes for them, and say in the result that you looked again and that the list can differ from the first one. Then do the work with what you have, and say in the result which detail was open. Finish with a question only when no useful work is possible without the answer.`;
 
 const makesPages = (origin: JobOrigin) => {
   const { changes }: RunFacts = factsOfJob[origin];
   return changes.includes("pages");
 };
 
-const comparisonPageRule = `When it compares several things on several facts, make a page of it before you finish (${billyPagesToolName}, a source of kind research), because a person cannot compare them in a long message. Then the message is only your conclusion in one or two sentences. Else write the result as the message to the Owner.`;
+const comparisonPageRule = `When it compares several things on several facts, make a page of it before you finish (${billyPagesToolName}, a source of kind research), because a person cannot compare them in a long message. Put the link of each thing on the page. Then the message is only your conclusion in one or two sentences. Else write the result as the message to the Owner.`;
 
 const resultAsMessageRule = "Write the result as the message to the Owner.";
 
@@ -78,6 +78,16 @@ const earlierMessagesLinesOf = ({ earlierOwnerMessages }: JobStartContext) =>
     : [
         "Earlier messages of the Owner in the chat, in their own words, oldest first. They only explain the goal. Do no other work that they ask for:",
         ...earlierOwnerMessages.map((message) => `- ${message}`),
+      ];
+
+const earlierResultLinesOf = ({ earlierResults = [] }: JobStartContext) =>
+  earlierResults.length === 0
+    ? []
+    : [
+        `Results that your earlier jobs gave the Owner, oldest first. Read one with ${readFileToolName} only when the goal is about it:`,
+        ...earlierResults.map(
+          ({ fileId, name }) => `- File ${fileId}: ${name}`
+        ),
       ];
 
 const forwardAndFileLinesOf = ({ forwards, fileIds }: JobStartContext) => [
@@ -126,6 +136,7 @@ const startLinesOf = (origin: JobOrigin, start: JobStartContext) => [
   ...pageUpdateLinesOf(start),
   ...wakeDataLinesOf(start),
   ...earlierMessagesLinesOf(start),
+  ...earlierResultLinesOf(start),
   ...forwardAndFileLinesOf(start),
 ];
 

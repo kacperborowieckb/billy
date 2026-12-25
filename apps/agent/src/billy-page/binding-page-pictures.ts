@@ -10,7 +10,7 @@ import { browserMillisHeader } from "../page-read/binding-page-reader.ts";
 import { PageNotDrawn } from "./page-not-drawn.ts";
 import type { PageNotDrawnReason } from "./page-not-drawn.ts";
 import { PagePictures, phoneScreen } from "./page-pictures.ts";
-import type { PagePictureRequest } from "./page-pictures.ts";
+import type { PagePictureRequest, PageScreen } from "./page-pictures.ts";
 
 interface PageActions {
   (action: "snapshot", options: BrowserRunSnapshotOptions): Promise<Response>;
@@ -103,11 +103,19 @@ const rootAttribute = (content: string, name: string) => {
 const notDrawn = (reason: PageNotDrawnReason, browserMillis = 0) =>
   new PageNotDrawn({ reason, browserMillis });
 
-const pictureOptionsOf = (top: number | undefined) => ({
+const pictureOptionsOf = (screen: PageScreen | undefined) => ({
   type: "jpeg" as const,
-  ...(top === undefined
+  ...(screen === undefined
     ? {}
-    : { captureBeyondViewport: true, clip: { x: 0, y: top, ...phoneScreen } }),
+    : {
+        captureBeyondViewport: true,
+        clip: {
+          x: 0,
+          y: screen.top,
+          width: phoneScreen.width,
+          height: screen.height,
+        },
+      }),
 });
 
 const drawnPageOptions = (
@@ -203,7 +211,7 @@ export const bindingPagePictures = (binding: PagePictureBinding | undefined) =>
         browser.quickAction("snapshot", {
           ...drawnPageOptions(request, phone),
           formats: ["content", "screenshot"],
-          screenshotOptions: pictureOptionsOf(request.top),
+          screenshotOptions: pictureOptionsOf(request.screen),
         }),
       readSnapshot
     ),

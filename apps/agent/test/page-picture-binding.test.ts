@@ -5,12 +5,13 @@ import { bindingPagePictures } from "../src/billy-page/binding-page-pictures.ts"
 import type { PagePictureBinding } from "../src/billy-page/binding-page-pictures.ts";
 import type { PageNotDrawn } from "../src/billy-page/page-not-drawn.ts";
 import { PagePictures } from "../src/billy-page/page-pictures.ts";
+import type { PageScreen } from "../src/billy-page/page-pictures.ts";
 
 const picture = Uint8Array.of(0xff, 0xd8, 0xff);
 
 const drawThrough = (
   binding: PagePictureBinding | undefined,
-  request: { readonly top?: number } = {}
+  request: { readonly screen?: PageScreen } = {}
 ) =>
   Effect.runPromise(
     PagePictures.pipe(
@@ -93,7 +94,7 @@ describe("the page picture binding", () => {
     expect(requests[0]).not.toHaveProperty("options.url");
   });
 
-  it("draws one screen of the page from its top", async () => {
+  it("draws one part of the page from its top", async () => {
     const requests: unknown[] = [];
 
     await drawThrough(
@@ -103,14 +104,14 @@ describe("the page picture binding", () => {
           return Promise.resolve(snapshot("[]"));
         },
       },
-      { top: 844 }
+      { screen: { top: 844, height: 312 } }
     );
 
     expect(requests).toMatchObject([
       {
         screenshotOptions: {
           captureBeyondViewport: true,
-          clip: { x: 0, y: 844, width: 390, height: 844 },
+          clip: { x: 0, y: 844, width: 390, height: 312 },
         },
       },
     ]);

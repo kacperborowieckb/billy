@@ -2793,7 +2793,7 @@ pnpm control request --message "zone: Europe/Warsaw" --message "job: page" --ope
 
 The first command prints 8 as the last value and 13 as the current value, with 0 model calls. The report of the second has an empty `reached` list. The local Worker draws with Google Chrome in place of Browser Run. The default layout has no table, so its CSV is refused with the reason; a layout with a `billy-table` gives one. Not proven here: the look inside Telegram on a phone, and the share sheet of an iPhone.
 
-The real look costs money. `pnpm control eval --k 1 --case page-with-text-over-text --case page-of-sleep` gives the real model a layout that is broken on purpose and a normal request. Keep the pictures with `LOCAL_BROWSER_PICTURES`. `page-week-after-another-page` asks for the week after a page of the Owner's own records, and `page-plan-in-one-note` asks for a PDF of a plan that is one long Note.
+The real look costs money. `pnpm control eval --k 1 --case page-with-text-over-text --case page-of-sleep` gives the real model a layout that is broken on purpose and a normal request. Keep the pictures with `LOCAL_BROWSER_PICTURES`. `page-week-after-another-page` asks for the week after a page of the Owner's own records, and `page-plan-in-one-note` asks for a PDF of a plan that is one long Note. `page-comparison-of-job-result` compares the things that an earlier job found, and `page-week-after-page-without-calendar` asks for the week with three connected services after a page with no calendar.
 
 **Proof on the real Instance** ([#1173](https://github.com/kacperborowieckb/billy/issues/1173), 2026-12-24, commit 61faa951 from `running-version`). A paired Device sent the requests in the real chat with test records, and opened the pages as the app does. No private data is in this record.
 
@@ -2807,6 +2807,17 @@ The real look costs money. `pnpm control eval --k 1 --case page-with-text-over-t
 | Login | With no login, a false Telegram login, and a wrong Device secret, `/pages/last-values`, `/pages/source`, and `/pages/share` answer 401. `/pages/open` holds no data |
 
 The rules for the left out services, the words of the Owner in the look, and the days of a query come from these faults and from the Eval. Not proven here: a real iPhone, the card in Telegram, and the open with no network.
+
+**Second pass** (2026-12-25, commit 94d1f592 from `running-version`), with the comparison, the week, and the progress page one time each.
+
+| Point | Result |
+| --- | --- |
+| "Compare the flats that you found" | No page. The job searched again, replaced one flat by another one, and did not say so. The look refused a good part, because the last two pictures overlapped |
+| The page of the week | Reminders and counts right, no typed day. The calendar was missing, and the reply said so with no reason |
+| The progress page | Billy sent the card of the page that was there |
+| The revoked Device | `/pages/last-values` answers 401 |
+
+The results of earlier jobs in the start of a job, the pictures with no overlap, and the closed reasons for a left out service come from these faults. `test/billy-pages-earlier-result.test.ts` proves the first one: the File id in the start, the links, a search with no card after the read, the Update, and a result with private text, whose links stay refused.
 
 To read the records of a deployed Instance, send `SELECT` statements with the Cloudflare API: `POST /accounts/<account>/workers/durable_objects/namespaces/<namespace>/query/v2` with `{"durable_object_name": "<name>", "jurisdiction": "none", "queries": [{"sql": "..."}]}`. The login of wrangler is sufficient.
 

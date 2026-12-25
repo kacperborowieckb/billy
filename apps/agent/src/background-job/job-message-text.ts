@@ -7,6 +7,7 @@ import {
 import type { backgroundJobMessages } from "./background-job-schema.ts";
 import { isTextItem } from "./job-message-items.ts";
 import type { JobMessageItem } from "./job-message-items.ts";
+import { startBackgroundJobToolName } from "./start-background-job-tool-name.ts";
 import type { UntoldJobChanges } from "./untold-job-changes.ts";
 
 export type JobMessageRow = typeof backgroundJobMessages.$inferSelect;
@@ -15,7 +16,7 @@ const resultFileLineOf = (fileId: string) =>
   `[The full result is the File ${fileId}. Read it with ${readFileToolName}.]`;
 
 export const untrustedResultStubOf = (fileId: string) =>
-  `[Result of a Background Job that read Untrusted Content, removed from the history. The full result is the File ${fileId}. Read it with ${readFileToolName} when the Owner asks about it.]`;
+  `[Result of a Background Job that read Untrusted Content, removed from the history. The full result is the File ${fileId}. When the Owner wants work on it, such as a comparison or more facts, call ${startBackgroundJobToolName}: the job gets this File. Read it with ${readFileToolName} when they only ask what it says.]`;
 
 const writeBackBodyOf = ({ text, trustLevel, fileId }: JobMessageRow) => {
   if (fileId === null) {

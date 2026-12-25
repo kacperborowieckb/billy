@@ -7,11 +7,14 @@ import { Effect, Layer } from "effect";
 
 import { PageNotDrawn } from "../src/billy-page/page-not-drawn.ts";
 import { PagePictures, phoneScreen } from "../src/billy-page/page-pictures.ts";
-import type { PagePictureRequest } from "../src/billy-page/page-pictures.ts";
+import type {
+  PagePictureRequest,
+  PageScreen,
+} from "../src/billy-page/page-pictures.ts";
 
 const freshState = () => ({
   documents: [] as string[],
-  tops: [] as number[],
+  screens: [] as PageScreen[],
   height: phoneScreen.height as number,
   problems: [] as readonly PageProblem[],
   hasNoTable: false,
@@ -26,8 +29,8 @@ export const fakePagePictures = {
   get documents(): readonly string[] {
     return state.documents;
   },
-  get tops(): readonly number[] {
-    return state.tops;
+  get screens(): readonly PageScreen[] {
+    return state.screens;
   },
   beTall: (height: number) => {
     state.height = height;
@@ -75,12 +78,12 @@ const tablesShowing = (document: string): { tables: readonly PageTable[] } => ({
 
 const drawnAs =
   <Drawn extends object>(drawn: (document: string) => Drawn) =>
-  ({ document, top }: PagePictureRequest) =>
+  ({ document, screen }: PagePictureRequest) =>
     Effect.gen(function* drawnAsEffect() {
-      if (top === undefined) {
+      if (screen === undefined) {
         state.documents.push(document);
       } else {
-        state.tops.push(top);
+        state.screens.push(screen);
       }
       if (state.fails) {
         return yield* new PageNotDrawn({

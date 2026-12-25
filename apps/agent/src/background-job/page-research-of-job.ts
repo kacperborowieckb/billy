@@ -33,6 +33,9 @@ const requestOf = (
       ? {}
       : { earlierOwnerMessages: start.earlierOwnerMessages }),
     messageEventIds: [...(start?.messageEventIds ?? []), ...steeringEventIds],
+    ...(start?.earlierResults === undefined
+      ? {}
+      : { earlierResults: start.earlierResults }),
     forwards: start?.forwards ?? [],
     fileIds: start?.fileIds ?? [],
     askedInEventId: askedInEventId ?? startEventId,

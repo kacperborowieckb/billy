@@ -7,6 +7,7 @@ import { drawPicture } from "./draw-page.ts";
 import type { DrawPageServices, PageOnPhone } from "./draw-page.ts";
 import type { LookAtPage } from "./look-at-page.ts";
 import { phoneScreen } from "./page-pictures.ts";
+import type { PageScreen } from "./page-pictures.ts";
 import { refused } from "./page-refused.ts";
 import { recordIdsOfParts, taintOfParts, textForModel } from "./page-taint.ts";
 import type { PageValue } from "./page-value.ts";
@@ -76,15 +77,22 @@ export const refuseWhenLooksEnded = Effect.fnUntraced(
   }
 );
 
-const topsAfterFirstScreen = (pageHeight: number, maxScreens: number) => {
+const screensAfterFirst = (
+  pageHeight: number,
+  maxScreens: number
+): readonly PageScreen[] => {
   const { height } = phoneScreen;
-  const lastTop = pageHeight - height;
-  const count = Math.min(Math.ceil(pageHeight / height), maxScreens) - 1;
-  return count <= 0
-    ? []
-    : Arr.makeBy(count, (index) =>
-        index === count - 1 ? lastTop : (index + 1) * height
-      );
+  const screens = Math.ceil(pageHeight / height);
+  const count = Math.min(screens, maxScreens) - 1;
+  if (count <= 0) {
+    return [];
+  }
+  const endTop =
+    screens > maxScreens ? pageHeight - height : (screens - 1) * height;
+  return Arr.makeBy(count, (index) => {
+    const top = index === count - 1 ? endTop : (index + 1) * height;
+    return { top, height: Math.min(height, pageHeight - top) };
+  });
 };
 
 const picturesOf = Effect.fnUntraced(function* picturesOf(
@@ -93,9 +101,9 @@ const picturesOf = Effect.fnUntraced(function* picturesOf(
   eventId: string
 ) {
   const others = yield* Effect.forEach(
-    topsAfterFirstScreen(height, services.behavior.maxPagePhoneScreens),
-    (top) =>
-      drawPicture(services, { document, top }, eventId).pipe(
+    screensAfterFirst(height, services.behavior.maxPagePhoneScreens),
+    (screen) =>
+      drawPicture(services, { document, screen }, eventId).pipe(
         Effect.flatMap(
           Option.match({
             onNone: () => Effect.fail(notSeen),

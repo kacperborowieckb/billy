@@ -36,6 +36,7 @@ import type { ChangePageServices } from "./change-page.ts";
 import { copyCurrentPage } from "./copy-current-page.ts";
 import type { CurrentCopyRequest } from "./copy-current-page.ts";
 import type { LaterWords } from "./later-words.ts";
+import { unreadServicesNoteOf } from "./left-out-services.ts";
 import { makePage } from "./make-page.ts";
 import type { MakePageServices, NewPage } from "./make-page.ts";
 import { serviceReadOfTurn } from "./making-service-reads.ts";
@@ -268,7 +269,13 @@ const runCall = (
           content,
           turnOf(workCall)
         );
-        return { ...page, status: "stored", next: cardComesNext };
+        const unread = unreadServicesNoteOf(content.servicesLeftOut);
+        return {
+          ...page,
+          status: "stored",
+          next: cardComesNext,
+          ...(unread === undefined ? {} : { unread }),
+        };
       }
       case "list": {
         const pages = yield* services.pages.list;

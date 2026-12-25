@@ -247,11 +247,11 @@ const cardsMessageOf = Effect.fnUntraced(function* cardsMessageOf(
 });
 
 const foundUrlsIn = (
-  notepad: string,
+  text: string,
   { trust, urlsOfJob }: Pick<JobTurnCommit, "trust" | "urlsOfJob">
 ) => [
   ...new Set(
-    urlsInText(notepad).filter(
+    urlsInText(text).filter(
       (url) => trust.isFoundUrl(url) || isFoundAmong(url, urlsOfJob)
     )
   ),
@@ -275,6 +275,7 @@ const recordEnding = Effect.fnUntraced(function* recordEnding(
     return yield* jobs.recordFinished(job.jobId, stepNumber, {
       ending: "job_finished",
       text: message.text,
+      foundUrls: foundUrlsIn(message.text, turn),
       message,
     });
   }
