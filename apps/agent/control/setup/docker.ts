@@ -1,15 +1,10 @@
 import { Effect } from "effect";
 import { ChildProcess } from "effect/process";
 
-import { runQuietly } from "../quiet-command.ts";
+import { endOf, runQuietly } from "../quiet-command.ts";
 import { SetupFailed } from "./setup-failed.ts";
 
 const dockerProgram = () => process.env["WRANGLER_DOCKER_BIN"] || "docker";
-
-const linesOfFailure = 20;
-
-const endOf = (output: string) =>
-  output.trim().split("\n").slice(-linesOfFailure).join("\n");
 
 const runDocker = Effect.fnUntraced(function* runDocker(
   args: readonly string[]

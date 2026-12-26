@@ -1,8 +1,9 @@
 import { writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
-import { Effect, Redacted } from "effect";
+import { Effect, Redacted, Schedule } from "effect";
 
+import { endOf } from "../quiet-command.ts";
 import { withWorkDirectory } from "../work-directory.ts";
 import {
   runWranglerQuietly,
@@ -72,7 +73,12 @@ export const deployTriggers = (config: InstanceConfig) =>
   runWithConfig(["triggers", "deploy"], config);
 
 export const pushImage = (config: InstanceConfig, image: string) =>
-  runWithConfig(["containers", "push", image], config);
+  runWithConfig(["containers", "push", image], config).pipe(
+    Effect.retry({ times: 2, schedule: Schedule.spaced("5 seconds") }),
+    Effect.mapError(
+      ({ message }) => new SetupFailed({ message: endOf(message) })
+    )
+  );
 
 const keepDeployedContainer = ["--containers-rollout", "none"];
 

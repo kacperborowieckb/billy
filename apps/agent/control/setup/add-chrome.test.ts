@@ -218,6 +218,21 @@ describe("A Chrome step that fails", () => {
     }
   );
 
+  it("sends the image again when the network fails one time", async () => {
+    const world = await worldWithoutChrome();
+    let pushes = 0;
+    world.refuseWrangler("containers", "The network failed.", () => {
+      pushes += 1;
+      return pushes === 1;
+    });
+
+    const { failure } = await world.setUp({ folder });
+
+    expect(failure).toBeUndefined();
+    expect(engineOf(world)).toBe("computer");
+    expect(world.docker.localImages.size).toBe(0);
+  });
+
   it("needs no Docker again when the image is at Cloudflare", async () => {
     const world = await worldWithoutChrome();
     world.refuseWrangler("deploy", "It broke.", isChromeDeploy);
