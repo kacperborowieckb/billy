@@ -46,7 +46,7 @@ export const readChromeImage = Effect.fnUntraced(function* readChromeImage(
   return { folder, tag: tagOf(folder) } satisfies ChromeImage;
 });
 
-export const imageReferenceOf = (
+export const taggedImageOf = (
   accountId: string,
   repository: string,
   tag: string

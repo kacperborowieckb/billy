@@ -60,6 +60,36 @@ const nextPageOf = Effect.fnUntraced(function* nextPageOf(
   return next;
 });
 
+const isGone = (status: number) => status === 404;
+
+const manifestUrlOf = (api: AccountApi, { repository, tag }: RegistryImage) =>
+  new URL(`/v2/${api.account.id}/${repository}/manifests/${tag}`, registryUrl);
+
+const manifestTypes = [
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+].join(", ");
+
+export const findImageReference = Effect.fnUntraced(
+  function* findImageReference(api: AccountApi, image: RegistryImage) {
+    const login = yield* logInToRegistry(api, "pull");
+    const { status, headers } = yield* fetchText(manifestUrlOf(api, image), {
+      method: "HEAD",
+      headers: { ...login, Accept: manifestTypes },
+    });
+    if (isGone(status)) {
+      return;
+    }
+    const digest = headers.get("Docker-Content-Digest");
+    if (status !== 200 || digest === null) {
+      return yield* refusalOf(status, "the digest of the image");
+    }
+    return `${registryHost}/${api.account.id}/${image.repository}@${digest}`;
+  }
+);
+
 export const listImages = Effect.fnUntraced(function* listImages(
   api: AccountApi,
   repository: string
@@ -81,22 +111,17 @@ export const listImages = Effect.fnUntraced(function* listImages(
   return images;
 });
 
-const isGone = (status: number) => status === 404;
-
 const isDeleted = (status: number) => status >= 200 && status < 300;
 
 export const deleteImage = Effect.fnUntraced(function* deleteImage(
   api: AccountApi,
-  { repository, tag }: RegistryImage
+  image: RegistryImage
 ) {
   const headers = yield* logInToRegistry(api, "push");
-  const { status } = yield* fetchText(
-    new URL(
-      `/v2/${api.account.id}/${repository}/manifests/${tag}`,
-      registryUrl
-    ),
-    { method: "DELETE", headers }
-  );
+  const { status } = yield* fetchText(manifestUrlOf(api, image), {
+    method: "DELETE",
+    headers,
+  });
   if (!isDeleted(status) && !isGone(status)) {
     return yield* refusalOf(status, "the delete of the image");
   }

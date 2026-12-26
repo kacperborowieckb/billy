@@ -1,7 +1,7 @@
 import type { FakeImage } from "../fake-cloudflare/account-contents.ts";
 import type { WranglerAnswer } from "./fake-wrangler.ts";
 
-export const fakeImageOf = (reference: string): FakeImage => {
+export const taggedFakeImageOf = (reference: string): FakeImage => {
   const [repository = "", tag = ""] =
     reference.split("/").at(-1)?.split(":") ?? [];
   return { repository, tag };

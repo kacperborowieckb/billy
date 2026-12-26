@@ -1,12 +1,11 @@
 import { Clock, Console, Effect, Option } from "effect";
 
 import type { AccountApi } from "../cloudflare/cloudflare-api.ts";
-import { listImages } from "../cloudflare/container-registry.ts";
+import { findImageReference } from "../cloudflare/container-registry.ts";
 import { isLinkedToContainer } from "../instance/container-application.ts";
 import { instanceNamesOf } from "../instance/instance-names.ts";
-import type { InstanceNames } from "../instance/instance-names.ts";
 import { readInstanceWorker } from "../instance/instance-worker.ts";
-import { imageReferenceOf, readChromeImage } from "./chrome-image.ts";
+import { readChromeImage, taggedImageOf } from "./chrome-image.ts";
 import type { ChromeImage } from "./chrome-image.ts";
 import { adviseOnFailure, deployWorker, pushImage } from "./deploy-instance.ts";
 import { buildImage, isDockerRunning, removeLocalImage } from "./docker.ts";
@@ -61,31 +60,41 @@ const needsChrome = Effect.fnUntraced(function* needsChrome(
   );
 });
 
-const isInRegistry = (
-  api: AccountApi,
-  { imageRepository }: InstanceNames,
+const findPushedImage = (
+  { api, names }: DeployedInstance,
   { tag }: ChromeImage
-) =>
-  listImages(api, imageRepository).pipe(
-    Effect.map((images) => images.some((image) => image.tag === tag))
-  );
+) => findImageReference(api, { repository: names.imageRepository, tag });
 
 const buildAndPush = Effect.fnUntraced(function* buildAndPush(
   deployed: DeployedInstance,
-  { folder }: ChromeImage,
-  reference: string
+  image: ChromeImage
 ) {
+  const { api, names, worker } = deployed;
+  const taggedImage = taggedImageOf(
+    api.account.id,
+    names.imageRepository,
+    image.tag
+  );
   yield* Console.log("Building the image. This can take 5 minutes...");
-  yield* buildImage(folder, reference);
-  yield* Console.log("Sending the image to Cloudflare...");
-  const { vars } = deployed.worker;
-  yield* pushImage(yield* configOfWorker(deployed, { vars }), reference);
+  const config = yield* configOfWorker(deployed, { vars: worker.vars });
+  yield* buildImage(image.folder, taggedImage).pipe(
+    Effect.andThen(Console.log("Sending the image to Cloudflare...")),
+    Effect.andThen(pushImage(config, taggedImage)),
+    Effect.ensuring(removeLocalImage(taggedImage))
+  );
+  const pushedImage = yield* findPushedImage(deployed, image);
+  return (
+    pushedImage ??
+    (yield* new SetupFailed({
+      message: "Cloudflare does not show the image that setup sent.",
+    }))
+  );
 });
 
 const deployChrome = Effect.fnUntraced(function* deployChrome(
   step: ChromeStep,
   tag: string,
-  reference: string
+  chromeImage: string
 ) {
   yield* Console.log("Deploying Billy with his Chrome...");
   const deployed = yield* readDeployedInstance(step);
@@ -95,7 +104,7 @@ const deployChrome = Effect.fnUntraced(function* deployChrome(
   yield* deployWorker({
     config: yield* configOfWorker(deployed, {
       vars: hasEngine ? ready : vars,
-      chromeImage: reference,
+      chromeImage,
     }),
     secrets: {},
   });
@@ -112,15 +121,14 @@ const asSetupFailed = ({ message }: { readonly message: string }) =>
 
 export const addChrome = Effect.fnUntraced(
   function* addChrome(step: ChromeStep) {
-    const { api, instance, release } = step;
+    const { instance, release } = step;
     const deployed = yield* readDeployedInstance(step);
     const image = yield* readChromeImage(release.shipped);
     if (!(yield* needsChrome(deployed, image))) {
       return;
     }
-    const { names } = deployed;
-    const isPushed = yield* isInRegistry(api, names, image);
-    if (!isPushed && !(yield* isDockerRunning)) {
+    const pushedImage = yield* findPushedImage(deployed, image);
+    if (pushedImage === undefined && !(yield* isDockerRunning)) {
       yield* Console.log(
         dockerMissingText(instance, chromeImageOf(deployed) !== undefined)
       );
@@ -128,17 +136,11 @@ export const addChrome = Effect.fnUntraced(
     }
     const startedAt = yield* Clock.currentTimeMillis;
     yield* Console.log(chromeStartsText);
-    const reference = imageReferenceOf(
-      api.account.id,
-      names.imageRepository,
-      image.tag
+    yield* deployChrome(
+      step,
+      image.tag,
+      pushedImage ?? (yield* buildAndPush(deployed, image))
     );
-    if (!isPushed) {
-      yield* buildAndPush(deployed, image, reference).pipe(
-        Effect.ensuring(removeLocalImage(reference))
-      );
-    }
-    yield* deployChrome(step, image.tag, reference);
     yield* Console.log(
       chromeReadyText((yield* Clock.currentTimeMillis) - startedAt)
     );

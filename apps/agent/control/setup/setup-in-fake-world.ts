@@ -12,7 +12,7 @@ import { createFakeCloudflare } from "../fake-cloudflare/fake-cloudflare.ts";
 import { instanceNamesOf } from "../instance/instance-names.ts";
 import { createFakeBilly } from "./fake-billy.ts";
 import type { FakeBilly, FakeBillyBehavior } from "./fake-billy.ts";
-import { createFakeDocker, fakeImageOf } from "./fake-docker.ts";
+import { createFakeDocker, taggedFakeImageOf } from "./fake-docker.ts";
 import { fakeRelease } from "./fake-release.ts";
 import { createFakeTelegram } from "./fake-telegram.ts";
 import type { FakeBot } from "./fake-telegram.ts";
@@ -144,7 +144,11 @@ export const createFakeWorld = ({
   const deploy = (run: WranglerRun) => {
     const { name, vars } = run.config;
     const earlier = cloudflare.workerOf(accountName, name);
-    const worker = workerAfterDeploy(run, earlier);
+    const worker = workerAfterDeploy(
+      run,
+      earlier,
+      cloudflare.imagesOf(accountName)
+    );
     cloudflare.putWorker(accountName, worker);
     makeContainerApplication(worker);
     if (!stopsAfterUpload) {
@@ -171,7 +175,7 @@ export const createFakeWorld = ({
         : { exitCode: 0, output: "" };
     }
     if (command === "containers") {
-      const image = fakeImageOf(run.args[2] ?? "");
+      const image = taggedFakeImageOf(run.args[2] ?? "");
       cloudflare.changeContents(accountName, (contents) => ({
         ...contents,
         images: [...contents.images, image],
