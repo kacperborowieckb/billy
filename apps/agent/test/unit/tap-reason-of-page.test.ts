@@ -131,7 +131,41 @@ describe("the tap reason of an element", () => {
     expect(tapReasonIn("Accept", part("div", {}, offer, bar))).toBe(
       "unknown_effect"
     );
+    expect(
+      tapReasonIn(
+        "Accept",
+        part(
+          "div",
+          {},
+          part("h1", {}, words("Quote 1042")),
+          part("div", {}, button("Accept")),
+          bar
+        )
+      )
+    ).toBe("unknown_effect");
   });
+
+  it("looks at the answer of a banner with a title, a text, and its buttons", () => {
+    const banner = part(
+      "div",
+      {},
+      part("h2", {}, words("Twoja prywatność")),
+      part("p", {}, words("Używamy plików cookies.")),
+      part("div", {}, button("Akceptuję"), button("Odrzuć"))
+    );
+
+    expect(tapReasonIn("Akceptuję", part("div", {}, banner))).toBeUndefined();
+  });
+
+  it.each(["Termin absagen", "Zrezygnuj z wizyty"])(
+    "stops the link %s with and without personal fields on the page",
+    (name) => {
+      expect(tapReasonIn(name, link(name, "/x"))).toBe("unknown_effect");
+      expect(tapReasonIn(name, link(name, "/x"), field("Email"))).toBe(
+        "sends_form"
+      );
+    }
+  );
 
   it("looks at each answer of a dialog about cookies that has more than one", () => {
     const text = part("p", {}, words("Cookies you can turn off."));

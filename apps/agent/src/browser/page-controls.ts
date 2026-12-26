@@ -2,6 +2,7 @@ import type { ElementKind } from "./browser-look.ts";
 import {
   answersCookies,
   isAboutCookies,
+  isAboutPrivacy,
   isAboutVote,
 } from "./control-words.ts";
 import { attributeIs, isOptionRole } from "./page-node-traits.ts";
@@ -213,12 +214,14 @@ export class PageControls {
   }
 
   #answersPartOf(banner: PageNode, node: PageNode) {
-    return banner.children.every((part) =>
-      holdsNode(part, node)
-        ? this.#speaksOfCookies(part) ||
-          this.#textApartFromControls(part) === ""
-        : !this.#speaksOfCookies(part) || !this.#holdsCookieAnswer(part)
-    );
+    return banner.children.every((part) => {
+      const text = this.#textApartFromControls(part);
+      return (
+        text === "" ||
+        (isAboutPrivacy(text) &&
+          (holdsNode(part, node) || !this.#holdsCookieAnswer(part)))
+      );
+    });
   }
 
   #holdsCookieAnswer(node: PageNode): boolean {

@@ -167,4 +167,10 @@ export const namesFilter = (names: readonly string[]) =>
 export const isAboutCookies = (text: string) =>
   /\bcookies?\b|\bciastecz/u.test(plainWordsOf(text));
 
+export const isAboutPrivacy = (text: string) =>
+  isAboutCookies(text) ||
+  /\b(?:privacy|consent|prywatnosc\w*|zgod\w*|datenschutz\w*|privatsphare|einwilligung)\b/u.test(
+    plainWordsOf(text)
+  );
+
 export const isAboutVote = (text: string) => vote.test(plainWordsOf(text));

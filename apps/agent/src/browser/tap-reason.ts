@@ -65,8 +65,11 @@ const buttonIsHarmless = ({
 };
 
 const linkIsHarmless = ({ names, personalFields }: ControlTraits) => {
+  if (linkHasLastingEffect(names)) {
+    return false;
+  }
   if (personalFields === "none") {
-    return !linkHasLastingEffect(names);
+    return true;
   }
   const meaning = buttonMeaningOf(names);
   return meaning !== "has_lasting_effect" && meaning !== "goes_on";
