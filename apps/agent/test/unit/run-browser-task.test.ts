@@ -14,6 +14,7 @@ import type { BrowserFailureReason } from "../../src/browser/browser-failed.ts";
 const startUrl = `https://site.test${testSitePath}/`;
 const linkThatDrops = 9;
 const linkToBlockedPage = 6;
+const linkToFlats = 1;
 
 const clickThatDrops: BrowserMove = {
   _tag: "Step",
@@ -23,7 +24,7 @@ const clickThatDrops: BrowserMove = {
 const controlOfRunningJob: BrowserTaskControl = {
   turn: Effect.void,
   untilEnded: Effect.never,
-  reachedCostLimit: Effect.succeed(false),
+  reachedMoneyLimit: Effect.succeedNone,
   isJobRunning: Effect.succeed(true),
   whileOpen: () => Effect.void,
   recordMachineTime: () => Effect.void,
@@ -47,7 +48,7 @@ const requestWith = (
     },
     knownUrls: [startUrl],
     limits: {
-      maxSteps: 3,
+      maxMovesWithNothingNew: 3,
       deadlineAtMillis: Number.MAX_SAFE_INTEGER,
       latePageWaitMillis: 0,
     },
@@ -100,7 +101,7 @@ describe(runBrowserTask, () => {
     });
   });
 
-  it("connects again only one time, and the moves before the drop count for the limit", async () => {
+  it("connects again only one time, and the count of moves with nothing new starts again", async () => {
     const scroll: BrowserMove = {
       _tag: "Step",
       step: { _tag: "Scroll", direction: "down" },
@@ -119,12 +120,23 @@ describe(runBrowserTask, () => {
       scroll,
       clickThatDrops,
       scroll,
+      scroll,
+      scroll,
+      scroll,
     ]);
     expect(steps).toMatchObject({
       opened: 2,
       result: {
-        reason: "step_limit",
-        steps: ["open", "scroll", "scroll", "open", "scroll"],
+        reason: "no_progress",
+        steps: [
+          "open",
+          "scroll",
+          "scroll",
+          "open",
+          "scroll",
+          "scroll",
+          "scroll",
+        ],
       },
     });
   });
@@ -154,8 +166,78 @@ describe(runBrowserTask, () => {
       `open ${startUrl} - done`,
       "your note: The filter is above.",
       "scroll down - done",
+      "The text and the elements of the page stayed the same.",
     ]);
   });
+
+  it("warns the model after half of the moves with nothing new, and ends a click that goes in a circle", async () => {
+    const histories: (readonly string[])[] = [];
+    const openFlats: BrowserMove = {
+      _tag: "Step",
+      step: { _tag: "Click", element: linkToFlats },
+    };
+    const goBack: BrowserMove = { _tag: "Step", step: { _tag: "Back" } };
+    const run = Effect.gen(function* goesInCircle() {
+      const engine = yield* BrowserEngine;
+      const request = requestWith(engine, [
+        openFlats,
+        goBack,
+        openFlats,
+        goBack,
+        openFlats,
+        goBack,
+        openFlats,
+      ]);
+      return yield* runBrowserTask({
+        ...request,
+        limits: { ...request.limits, maxMovesWithNothingNew: 4 },
+        nextMove: (view) => {
+          histories.push([...view.history]);
+          return request.nextMove(view);
+        },
+      });
+    }).pipe(Effect.provide(fakeBrowserEngine()));
+
+    expect(await Effect.runPromise(run)).toMatchObject({
+      outcome: "failed",
+      reason: "no_progress",
+      page: { url: startUrl },
+      steps: ["open", "click", "back", "click", "back", "click", "back"],
+    });
+    const hint =
+      "Your last 2 moves brought nothing new. Try a different way, or finish. After 2 more such moves the task ends.";
+    expect(histories.at(-2)?.at(-1)).toBe(hint);
+    expect(histories.at(-1)?.filter((line) => line === hint)).toHaveLength(1);
+  });
+
+  it.each(["cost_limit", "job_cost_limit"] as const)(
+    "ends before the next move when the money reaches %s",
+    async (reason) => {
+      const run = Effect.gen(function* spendsMoney() {
+        const engine = yield* BrowserEngine;
+        const checks = [Option.none(), Option.none(), Option.some(reason)];
+        return yield* runBrowserTask({
+          ...requestWith(engine, [
+            { _tag: "Step", step: { _tag: "Click", element: linkToFlats } },
+            clickThatDrops,
+          ]),
+          control: {
+            ...controlOfRunningJob,
+            reachedMoneyLimit: Effect.sync(() =>
+              Option.flatten(Option.fromNullishOr(checks.shift()))
+            ),
+          },
+        });
+      }).pipe(Effect.provide(fakeBrowserEngine()));
+
+      expect(await Effect.runPromise(run)).toMatchObject({
+        outcome: "failed",
+        reason,
+        page: { url: `${startUrl}flats` },
+        steps: ["open", "click"],
+      });
+    }
+  );
 
   it.each([
     { isKept: true, outcome: "found" },

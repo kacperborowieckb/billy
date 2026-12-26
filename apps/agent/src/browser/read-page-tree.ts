@@ -18,7 +18,19 @@ export interface PageContent {
   readonly found: readonly FoundElement[];
   readonly isInside: (backendNodeId: number, holderId: number) => boolean;
   readonly elementHolding: (backendNodeId: number) => FoundElement | null;
+  readonly elementsCovering: (
+    backendNodeId: number,
+    coveredId: number
+  ) => readonly BrowserElement[];
 }
+
+const isWithin = (node: PageNode, holder: PageNode) => {
+  let around: PageNode | undefined = node;
+  while (around !== undefined && around !== holder) {
+    around = around.parent;
+  }
+  return around === holder;
+};
 
 class PageReading {
   readonly #page: SeenPage;
@@ -57,7 +69,31 @@ class PageReading {
         );
         return (node === undefined ? undefined : found.get(node)) ?? null;
       },
+      elementsCovering: (backendNodeId, coveredId) => {
+        const cover = this.#coverOf(backendNodeId, coveredId);
+        return cover === undefined
+          ? []
+          : [...found]
+              .filter(([node]) => isWithin(node, cover))
+              .map(([, { element }]) => element);
+      },
     };
+  }
+
+  #coverOf(backendNodeId: number, coveredId: number) {
+    const holdsCovered = new Set(this.#nodesAround(coveredId));
+    return this.#nodesAround(backendNodeId).findLast(
+      (node) => !holdsCovered.has(node)
+    );
+  }
+
+  #nodesAround(backendNodeId: number) {
+    const around: PageNode[] = [];
+    this.#nodeAround(backendNodeId, (node) => {
+      around.push(node);
+      return false;
+    });
+    return around;
   }
 
   #nodeAround(backendNodeId: number, matches: (node: PageNode) => boolean) {
@@ -231,5 +267,6 @@ export const readPageTree = (root: PageNode | undefined): PageContent =>
         found: [],
         isInside: () => false,
         elementHolding: () => null,
+        elementsCovering: () => [],
       }
     : new PageReading(root).content(root);

@@ -5,7 +5,7 @@ import { UsageLedger } from "../model-gateway/usage-ledger.ts";
 import { BackgroundJobs } from "./background-jobs.ts";
 import type { BackgroundJob } from "./background-jobs.ts";
 import type { JobUse } from "./job-allowances.ts";
-import { hasDailyBudget } from "./job-budget.ts";
+import { hasDailyBudget, isBudgetSpent } from "./job-budget.ts";
 import { alertPartsOf, quotedGoalOf } from "./job-goal-quote.ts";
 import { jobTurnEventIdPrefixOf } from "./job-turn-event-id.ts";
 import type { OwnerWait } from "./run-job-turn.ts";
@@ -44,12 +44,18 @@ const jobCostUsd = Effect.fnUntraced(function* jobCostUsd(
   );
 });
 
+const isCostCapReached = (
+  allowanceFrom: Pick<JobUse, "costUsd">,
+  costUsd: number,
+  { jobCostCapUsd }: Pick<BehaviorConfig, "jobCostCapUsd">
+) => costUsd - allowanceFrom.costUsd >= jobCostCapUsd;
+
 export const reachedLimitOf = (
   allowanceFrom: JobUse,
   use: JobUse,
   behavior: AllowanceBehavior
 ): Option.Option<JobLimit> => {
-  if (use.costUsd - allowanceFrom.costUsd >= behavior.jobCostCapUsd) {
+  if (isCostCapReached(allowanceFrom, use.costUsd, behavior)) {
     return Option.some("cost");
   }
   if (use.jobTurns - allowanceFrom.jobTurns >= behavior.jobMaxJobTurns) {
@@ -91,6 +97,39 @@ export const reachedJobLimit = Effect.fnUntraced(function* reachedJobLimit(
     job.allowance.from,
     yield* useOf(job, behavior),
     limitsOf(job, behavior)
+  );
+});
+
+const isJobMoneySpent = Effect.fnUntraced(function* isJobMoneySpent(
+  jobId: string,
+  behavior: BehaviorConfig
+) {
+  const found = yield* (yield* BackgroundJobs).byId(jobId);
+  if (Option.isNone(found)) {
+    return false;
+  }
+  const { origin, allowance } = found.value;
+  if (hasDailyBudget(origin)) {
+    return yield* isBudgetSpent(origin, behavior);
+  }
+  return isCostCapReached(
+    allowance.from,
+    yield* jobCostUsd(jobId, behavior),
+    behavior
+  );
+});
+
+export const jobMoneyCheckOf = Effect.fnUntraced(function* jobMoneyCheckOf(
+  jobId: string,
+  behavior: BehaviorConfig
+) {
+  const context =
+    yield* Effect.context<
+      Effect.Services<ReturnType<typeof isJobMoneySpent>>
+    >();
+  return isJobMoneySpent(jobId, behavior).pipe(
+    Effect.orDie,
+    Effect.provideContext(context)
   );
 });
 

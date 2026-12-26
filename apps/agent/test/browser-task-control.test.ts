@@ -3,7 +3,11 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { testSitePath } from "../browser-trial/test-site/test-site.ts";
-import { finishJobToolName } from "../src/background-job/job-turn-tools.ts";
+import { keepGoingQuestionText } from "../src/background-job/job-limits.ts";
+import {
+  finishJobToolName,
+  keepWorkingToolName,
+} from "../src/background-job/job-turn-tools.ts";
 import { startBackgroundJobToolName } from "../src/background-job/start-background-job-tool-name.ts";
 import { runBrowserTaskToolName } from "../src/browser-task/browser-task-names.ts";
 import { ownerComputerStepName } from "../src/browser/owner-computer-forget-step.ts";
@@ -301,6 +305,29 @@ describe("The control of a Browser Task", { timeout: 60_000 }, () => {
       { outcome: "failed", reason: "cost_limit", steps: [] },
     ]);
     expect(fakeOwnerBrowser.starts).toBe(1);
+  });
+
+  it("ends during the task when the money of its job is used up, and the job then asks to keep going", async () => {
+    const ownerId = await addOwner(9512);
+    fakeJobLimits.jobCostCapUsd = 0.0000001;
+    scriptJobModel([
+      browse,
+      move("scroll", { direction: "down" }),
+      move("scroll", { direction: "down" }),
+      move(keepWorkingToolName, { notepad: "The money is used up." }),
+    ]);
+    await startJob(9512, ownerId);
+
+    await waitFor(async () =>
+      expect(await tasksOf(ownerId)).toEqual([
+        {
+          outcome: "failed",
+          reason: "job_cost_limit",
+          steps: ["open", "scroll"],
+        },
+      ])
+    );
+    await waitFor(() => expect(sentTexts()).toContain(keepGoingQuestionText));
   });
 
   it("leaves no running machine after two dropped connections, and keeps the time of both sessions in Usage", async () => {

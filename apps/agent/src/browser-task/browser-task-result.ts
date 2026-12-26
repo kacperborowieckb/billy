@@ -29,11 +29,14 @@ const blockReasons = ["block_page", "challenge", "excluded_site"] as const;
 
 export type BrowserTaskBlockReason = (typeof blockReasons)[number];
 
+const retiredFailureReasons = ["step_limit"] as const;
+
 const ownFailureReasons = [
   "page_error",
-  "step_limit",
+  "no_progress",
   "time_limit",
   "cost_limit",
+  "job_cost_limit",
   "stopped",
   "model_failed",
 ] as const;
@@ -48,6 +51,7 @@ export const browserTaskReasons = [
     ...blockReasons,
     ...browserFailureReasons,
     ...ownFailureReasons,
+    ...retiredFailureReasons,
   ]),
 ];
 
@@ -123,6 +127,7 @@ export const failureReasonTexts: Readonly<
 > = {
   stopped: "The task was stopped.",
   cost_limit: "The cost limit of the Owner is reached.",
+  job_cost_limit: "The money for this work is used up.",
   engine_unavailable: "The browser did not start.",
   rate_limited: "The browser service is at its limit now.",
   connection_dropped: "The connection to the browser dropped.",
@@ -133,7 +138,7 @@ export const failureReasonTexts: Readonly<
   no_earlier_page: "The browser could not use the page.",
   command_refused: "The browser could not use the page.",
   page_error: "The site showed an error page.",
-  step_limit: "The look-up needed too many steps.",
+  no_progress: "The last steps brought nothing new on the site.",
   time_limit: "The look-up took too long.",
   model_failed: "The next step could not be chosen.",
 };

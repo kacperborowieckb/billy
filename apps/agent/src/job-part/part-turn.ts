@@ -6,7 +6,10 @@ import type { TurnTrustSource } from "../approval/turn-trust.ts";
 import { BackgroundJobs } from "../background-job/background-jobs.ts";
 import type { BackgroundJob } from "../background-job/background-jobs.ts";
 import { budgetResetAtStepOf } from "../background-job/job-budget-wait.ts";
-import { pausedAtJobLimit } from "../background-job/job-limits.ts";
+import {
+  jobMoneyCheckOf,
+  pausedAtJobLimit,
+} from "../background-job/job-limits.ts";
 import { isJobHeld } from "../background-job/job-own-work-wait.ts";
 import { jobTurnEventIdOf } from "../background-job/job-turn-event-id.ts";
 import { jobTurnHost } from "../background-job/job-turn-host.ts";
@@ -200,6 +203,7 @@ const runOfPart = Effect.fnUntraced(function* runOfPart(
         trustLevel: () => trust.current(),
         ownerWords: brief,
         isJobRunning: isRunning,
+        isJobMoneySpent: yield* jobMoneyCheckOf(jobId, behavior),
         onMessageWaits,
       },
     },

@@ -7,6 +7,7 @@ import type { BrowserLook } from "./browser-look.ts";
 import { textWithoutControlKeys } from "./browser-step.ts";
 import type { BrowserStep } from "./browser-step.ts";
 import type { CdpConnection } from "./cdp-connection.ts";
+import { coveredDetailOf } from "./covered-element.ts";
 import { ExcludedSiteGuard } from "./excluded-site-guard.ts";
 import type { ExcludedSites } from "./excluded-sites.ts";
 import { PageActivity } from "./page-activity.ts";
@@ -307,7 +308,7 @@ export class BrowserTab {
     if (!page.isInside(hitNodeId, backendNodeId)) {
       throw elementFailed(
         "element_not_usable",
-        "another part of the page covers this element, for example a dialog. Close that part first"
+        coveredDetailOf(page.elementsCovering(hitNodeId, backendNodeId))
       );
     }
     const hit = page.elementHolding(hitNodeId);

@@ -61,6 +61,7 @@ const longWork = {
       ownerWords: "hello",
       trustLevel: () => "owner" as const,
       isJobRunning: Effect.succeed(true),
+      isJobMoneySpent: Effect.succeed(false),
       onMessageWaits: vi.fn<() => void>(),
     },
   },
