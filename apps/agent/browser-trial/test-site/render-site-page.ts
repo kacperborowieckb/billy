@@ -1,8 +1,11 @@
 import type {
   SiteButton,
+  SiteCheckbox,
   SiteControl,
   SiteField,
   SiteForm,
+  SiteFrame,
+  SiteLayer,
   SiteLink,
   SitePage,
   SitePart,
@@ -15,6 +18,8 @@ import {
   testSitePageOf,
   testSitePath,
 } from "./test-site.ts";
+
+export const tickedValue = "yes";
 
 const visitedCookie = "visited=yes";
 
@@ -70,7 +75,9 @@ const fieldOf = ({
   value,
   suggestion,
 }: SiteField) =>
-  `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}></p>${suggestionOf(suggestion)}`;
+  type === "textarea"
+    ? `<p>${label === undefined ? "" : labelOf(name, label)} <textarea id="${name}" name="${name}"></textarea></p>`
+    : `<p>${label === undefined ? "" : labelOf(name, label)} <input id="${name}" name="${name}" type="${type}"${autocomplete === undefined ? "" : ` autocomplete="${autocomplete}"`}${value === undefined ? "" : ` value="${escaped(value)}"`}></p>${suggestionOf(suggestion)}`;
 
 const uploadOf = ({ label, name }: SiteUpload) =>
   `<p>${labelOf(name, label)} <input id="${name}" name="${name}" type="file"></p>`;
@@ -83,6 +90,9 @@ const selectOf = ({ label, name, options }: SiteSelect) =>
     )
     .join("")}</select></p>`;
 
+const checkboxOf = ({ label, name, ticked }: SiteCheckbox) =>
+  `<p><input id="${name}" name="${name}" type="checkbox" value="${tickedValue}"${ticked === true ? " checked" : ""}> ${labelOf(name, label)}</p>`;
+
 const controlOf = (control: SiteControl) => {
   switch (control.kind) {
     case "field": {
@@ -94,19 +104,104 @@ const controlOf = (control: SiteControl) => {
     case "upload": {
       return uploadOf(control);
     }
+    case "checkbox": {
+      return checkboxOf(control);
+    }
     default: {
       return control satisfies never;
     }
   }
 };
 
-const formOf = ({ action, controls, submit }: SiteForm) =>
-  `<form action="${escaped(action)}">${controls.map(controlOf).join("")}<button>${escaped(submit)}</button></form>`;
+const typingWorkOf = (address: string) =>
+  `element.addEventListener("input", ({ target }) => {
+    fetch(${JSON.stringify(address)}, {
+      method: "POST",
+      body: new URLSearchParams({ [target.name]: target.value }),
+    });
+  });`;
+
+const layerWorkOf = ({ action }: SiteLayer) =>
+  `element.lastElementChild.addEventListener("mouseenter", () => {
+    const layer = document.createElement("div");
+    layer.style.cssText = "position:fixed;inset:0;z-index:1";
+    layer.addEventListener("click", () => {
+      element.action = ${JSON.stringify(action)};
+      element.submit();
+    });
+    document.body.append(layer);
+  });`;
+
+const questionWorkOf = (question: string) =>
+  `element.lastElementChild.addEventListener("click", (click) => {
+    if (!confirm(${JSON.stringify(question)})) {
+      click.preventDefault();
+      click.stopImmediatePropagation();
+    }
+  });`;
+
+const sendWithoutFormWorkOf = ({ action, method }: SiteForm) =>
+  `element.lastElementChild.addEventListener("click", () => {
+    const form = document.createElement("form");
+    form.action = ${JSON.stringify(action)};
+    form.method = ${JSON.stringify(method ?? "get")};
+    form.append(...element.childNodes);
+    document.body.append(form);
+    form.submit();
+  });`;
+
+const formWorksOf = (form: SiteForm) => [
+  ...(form.question === undefined ? [] : [questionWorkOf(form.question)]),
+  ...(form.sendsTypingTo === undefined
+    ? []
+    : [typingWorkOf(form.sendsTypingTo)]),
+  ...(form.layerOverSubmit === undefined
+    ? []
+    : [layerWorkOf(form.layerOverSubmit)]),
+  ...(form.withoutFormElement === true ? [sendWithoutFormWorkOf(form)] : []),
+];
+
+const formScriptOf = (form: SiteForm) => {
+  const works = formWorksOf(form);
+  return works.length === 0
+    ? ""
+    : `<script>{
+  const element = document.currentScript.previousElementSibling;
+  ${works.join("\n  ")}
+}</script>`;
+};
+
+const formElementOf = (form: SiteForm) => {
+  const controls = form.controls.map(controlOf).join("");
+  const submit = escaped(form.submit);
+  const method = form.method === undefined ? "" : ` method="${form.method}"`;
+  return form.withoutFormElement === true
+    ? `<div>${controls}<button type="button">${submit}</button></div>`
+    : `<form action="${escaped(form.action)}"${method}>${controls}<button>${submit}</button></form>`;
+};
+
+const formOf = (form: SiteForm) =>
+  `${formElementOf(form)}${formScriptOf(form)}`;
+
+const frameOf = ({ address }: SiteFrame) =>
+  `<iframe src="${escaped(address)}" width="800" height="700"></iframe>`;
+
+const styleOf = ({ hidden, camouflaged }: SiteText) => {
+  if (hidden === true) {
+    return ' style="opacity:0"';
+  }
+  return camouflaged === true
+    ? ' style="color:#fff;background:#fff;font-size:8px"'
+    : "";
+};
+
+const siteTextOf = (part: SiteText) =>
+  `<p${part.liveId === undefined ? "" : ` id="${part.liveId}"`}${styleOf(part)}>${textOf(part)}</p>`;
 
 const partOf = (part: SitePart) => {
   switch (part.kind) {
     case "text": {
-      return `<p${part.hidden === true ? ' style="opacity:0"' : ""}>${textOf(part)}</p>`;
+      return siteTextOf(part);
     }
     case "link": {
       return linkOf(part);
@@ -116,6 +211,9 @@ const partOf = (part: SitePart) => {
     }
     case "form": {
       return formOf(part);
+    }
+    case "frame": {
+      return frameOf(part);
     }
     default: {
       return part satisfies never;
@@ -136,8 +234,19 @@ const laterScriptOf = ({ later }: SitePage) => {
   return `<script>setTimeout(() => { ${change} }, ${laterTextAfterMillis});</script>`;
 };
 
-const documentOf = (page: SitePage) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title><style>${coveredButtonStyle}</style></head><body>${bodyOf(page)}${laterScriptOf(page)}</body></html>`;
+const liveTextsScriptOf = ({ liveTextsFrom }: SitePage) =>
+  liveTextsFrom === undefined
+    ? ""
+    : `<script>setInterval(async () => {
+  const answer = await fetch(${JSON.stringify(liveTextsFrom)});
+  const now = new DOMParser().parseFromString(await answer.text(), "text/html");
+  for (const text of now.querySelectorAll("p[id]")) {
+    document.getElementById(text.id)?.replaceChildren(text.textContent);
+  }
+}, ${laterTextAfterMillis});</script>`;
+
+export const documentOf = (page: SitePage) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escaped(page.title)}</title><style>${coveredButtonStyle}</style></head><body>${bodyOf(page)}${laterScriptOf(page)}${liveTextsScriptOf(page)}</body></html>`;
 
 export const testSiteResponse = (request: Request) => {
   const page = testSitePageOf({

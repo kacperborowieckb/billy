@@ -1,17 +1,18 @@
-import { Cause, Clock, Data, Effect } from "effect";
+import { Clock, Effect } from "effect";
 
 import { BrowserEngine } from "../src/browser/browser-engine.ts";
-import type { BrowserSession } from "../src/browser/browser-engine.ts";
-import type {
-  BrowserFailed,
-  BrowserFailureReason,
-} from "../src/browser/browser-failed.ts";
-import type {
-  BrowserElement,
-  BrowserLook,
-  ElementState,
-} from "../src/browser/browser-look.ts";
-import type { BrowserStep } from "../src/browser/browser-step.ts";
+import type { BrowserFailed } from "../src/browser/browser-failed.ts";
+import {
+  elementNamed,
+  expect,
+  expectFailure,
+  expectStates,
+  expectText,
+  lineOf,
+  runPageCheck,
+  visitor,
+} from "./page-checks.ts";
+import type { PageCheck, Visit } from "./page-checks.ts";
 import {
   excludedPageUrl,
   laterTextAfterMillis,
@@ -20,64 +21,7 @@ import {
 } from "./test-site/test-site.ts";
 import type { ContractLine } from "./trial-contract.ts";
 
-const visitor = { locale: "pl-PL", timeZone: "Europe/Warsaw" };
-
 const jpegStart = [0xff, 0xd8, 0xff];
-
-class ContractBroken extends Data.TaggedError("ContractBroken")<{
-  readonly expected: string;
-  readonly found: unknown;
-}> {
-  override get message() {
-    return `expected ${this.expected}, found ${JSON.stringify(this.found)}`;
-  }
-}
-
-const expect = (holds: boolean, expected: string, found: unknown) =>
-  holds ? Effect.void : Effect.fail(new ContractBroken({ expected, found }));
-
-const elementNamed = (
-  { elements }: Pick<BrowserLook, "elements">,
-  name: string
-): Effect.Effect<BrowserElement, ContractBroken> => {
-  const element = elements.find((candidate) => candidate.name === name);
-  return element === undefined
-    ? Effect.fail(
-        new ContractBroken({
-          expected: `an element with the name "${name}"`,
-          found: elements.map((candidate) => candidate.name),
-        })
-      )
-    : Effect.succeed(element);
-};
-
-const expectStates = Effect.fnUntraced(function* expectStates(
-  look: BrowserLook,
-  name: string,
-  states: readonly ElementState[]
-) {
-  const element = yield* elementNamed(look, name);
-  yield* expect(
-    element.states.join(",") === states.join(","),
-    `"${name}" as ${states.join(", ")}`,
-    element.states
-  );
-});
-
-const expectText = ({ text }: BrowserLook, part: string) =>
-  expect(text.includes(part), `the text "${part}"`, text);
-
-const expectFailure = (
-  work: Effect.Effect<unknown, BrowserFailed>,
-  reason: BrowserFailureReason
-) =>
-  Effect.flatMap(
-    Effect.match(work, {
-      onFailure: (failure) => failure.reason,
-      onSuccess: () => "no failure",
-    }),
-    (found) => expect(found === reason, `the failure ${reason}`, found)
-  );
 
 const expectExcluded = (work: Effect.Effect<unknown, BrowserFailed>) =>
   Effect.flatMap(
@@ -93,41 +37,9 @@ const expectExcluded = (work: Effect.Effect<unknown, BrowserFailed>) =>
       )
   );
 
-interface Visit {
-  readonly session: BrowserSession;
-  readonly look: Effect.Effect<BrowserLook, BrowserFailed>;
-  readonly open: (page: string) => Effect.Effect<BrowserLook, BrowserFailed>;
-  readonly lookAfter: (
-    step: BrowserStep
-  ) => Effect.Effect<BrowserLook, BrowserFailed>;
-  readonly click: (
-    look: BrowserLook,
-    name: string
-  ) => Effect.Effect<BrowserLook, BrowserFailed | ContractBroken>;
-}
+const siteOf = (siteOrigin: string) => `${siteOrigin}${testSitePath}/`;
 
-const visitOf = (session: BrowserSession, siteOrigin: string): Visit => {
-  const look = session.look({ screenshot: false });
-  const lookAfter = (step: BrowserStep) =>
-    Effect.andThen(session.run(step), look);
-  return {
-    session,
-    look,
-    lookAfter,
-    open: (page) =>
-      lookAfter({ _tag: "Open", url: `${siteOrigin}${testSitePath}/${page}` }),
-    click: (seen, name) =>
-      Effect.flatMap(elementNamed(seen, name), ({ number }) =>
-        lookAfter({ _tag: "Click", element: number })
-      ),
-  };
-};
-
-type Check = (
-  visit: Visit
-) => Effect.Effect<void, BrowserFailed | ContractBroken>;
-
-const checks: Readonly<Record<string, Check>> = {
+const checks: Readonly<Record<string, PageCheck>> = {
   "A look names each element as enabled, disabled, crossed out, or selected":
     Effect.fnUntraced(function* namesStates({ open }) {
       const look = yield* open("calendar");
@@ -491,28 +403,6 @@ const checks: Readonly<Record<string, Check>> = {
   ),
 };
 
-const lineOf = <E, R>(name: string, check: Effect.Effect<void, E, R>) =>
-  check.pipe(
-    Effect.matchCause({
-      onSuccess: (): ContractLine => ({ check: name, passed: true }),
-      onFailure: (cause): ContractLine => ({
-        check: name,
-        passed: false,
-        detail: String(Cause.squash(cause)),
-      }),
-    })
-  );
-
-const runCheck = (name: string, check: Check, siteOrigin: string) =>
-  lineOf(
-    name,
-    Effect.gen(function* runCheckEffect() {
-      const engine = yield* BrowserEngine;
-      const session = yield* engine.open(visitor, () => Effect.void);
-      yield* check(visitOf(session, siteOrigin));
-    }).pipe(Effect.scoped)
-  );
-
 const sessionMillis = 200;
 
 const recordsMachineTime = Effect.gen(function* recordsMachineTimeEffect() {
@@ -544,7 +434,7 @@ export const runEngineContract = <E, R>(
   Effect.forEach(
     [
       ...Object.entries(checks).map(([name, check]) =>
-        runCheck(name, check, siteOrigin)
+        runPageCheck(name, check, siteOf(siteOrigin))
       ),
       lineOf(
         "The machine time is recorded one time, when the session ends",

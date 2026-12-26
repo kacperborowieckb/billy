@@ -4,10 +4,13 @@ import path from "node:path";
 import { Config, Console, Data, Effect, Option, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { siteSwitches } from "../browser-trial/booking-site/booking-record.ts";
 import { lookUps } from "../browser-trial/look-ups/look-ups.ts";
 import { sites } from "../browser-trial/sites.ts";
 import { testSitePath } from "../browser-trial/test-site/test-site.ts";
 import {
+  BookingLineSchema,
+  bookingRoute,
   contractRoute,
   ContractLineSchema,
   LookAnswerSchema,
@@ -16,6 +19,7 @@ import {
   siteListRoute,
 } from "../browser-trial/trial-contract.ts";
 import type {
+  BookingLine,
   ContractLine,
   LookAnswer,
   SiteLine,
@@ -23,7 +27,10 @@ import type {
 import type { BrowserElement } from "../src/browser/browser-look.ts";
 import { runLookUp } from "./browser-look-ups.ts";
 import { exitWithFailureWhen } from "./exit-code.ts";
-import { startLocalTrialWorker } from "./local-trial-worker.ts";
+import {
+  startFakeTrialWorker,
+  startLocalChromeTrialWorker,
+} from "./local-trial-worker.ts";
 import { operatorPost } from "./operator-request.ts";
 import { operatorTokenFor } from "./operator.ts";
 
@@ -48,12 +55,17 @@ const deployedWorker = (workerUrl: string) =>
     token,
   }));
 
+const localTrialWorkerOf = (withLocalChrome: boolean) =>
+  withLocalChrome ? startLocalChromeTrialWorker : startFakeTrialWorker;
+
 const trialWorkerOf = Effect.fnUntraced(function* trialWorkerOf(
-  url: Option.Option<string>
+  url: Option.Option<string>,
+  withLocalChrome: boolean
 ) {
-  return Option.isSome(url)
-    ? yield* deployedWorker(url.value)
-    : yield* startLocalTrialWorker;
+  if (Option.isSome(url)) {
+    return yield* deployedWorker(url.value);
+  }
+  return yield* localTrialWorkerOf(withLocalChrome);
 });
 
 const post = Effect.fnUntraced(function* post(
@@ -100,6 +112,13 @@ const url = Flag.String("url").pipe(
   Flag.optional
 );
 
+const localChrome = Flag.Boolean("local-chrome").pipe(
+  Flag.withDescription(
+    "Start the local Worker with the engine computer over Google Chrome on this machine, in place of the fake engine. Chrome reaches only the test site and the booking site."
+  ),
+  Flag.withDefault(false)
+);
+
 const renderElement = ({
   number,
   kind,
@@ -138,14 +157,15 @@ const lookCommand = Command.make(
       )
     ),
     url,
+    localChrome,
     screenshot: Flag.String("screenshot").pipe(
       Flag.withDescription("The JPEG file for a screenshot of the page"),
       Flag.optional
     ),
   },
-  ({ page, url: workerUrl, screenshot }) =>
+  ({ page, url: workerUrl, localChrome: withLocalChrome, screenshot }) =>
     Effect.gen(function* lookCommandEffect() {
-      const worker = yield* trialWorkerOf(workerUrl);
+      const worker = yield* trialWorkerOf(workerUrl, withLocalChrome);
       const address = page.startsWith("/")
         ? new URL(`${testSitePath}${page}`, worker.workerUrl).toString()
         : page;
@@ -174,21 +194,73 @@ const decodeContractLine = Schema.decodeUnknownEffect(
 const renderContractLine = ({ check, passed, detail }: ContractLine) =>
   `${passed ? "PASS" : "FAIL"}  ${check}${detail === undefined ? "" : `: ${detail}`}`;
 
-const contract = Command.make("contract", { url }, ({ url: workerUrl }) =>
-  Effect.gen(function* contractCommand() {
-    const worker = yield* trialWorkerOf(workerUrl);
-    const response = yield* post(worker, contractRoute, {});
-    const lines = yield* linesOf(response, decodeContractLine).pipe(
-      Stream.tap((line) => Console.log(renderContractLine(line))),
-      Stream.runCollect
-    );
-    const passed = lines.filter((line) => line.passed).length;
-    yield* Console.log(`${passed} of ${lines.length} checks passed`);
-    yield* exitWithFailureWhen(lines.length === 0 || passed < lines.length);
-  }).pipe(Effect.scoped)
+const reportPassed = Effect.fnUntraced(function* reportPassed(
+  lines: readonly ContractLine[]
+) {
+  const passed = lines.filter((line) => line.passed).length;
+  yield* Console.log(`${passed} of ${lines.length} checks passed`);
+  yield* exitWithFailureWhen(lines.length === 0 || passed < lines.length);
+});
+
+const contract = Command.make(
+  "contract",
+  { url, localChrome },
+  ({ url: workerUrl, localChrome: withLocalChrome }) =>
+    Effect.gen(function* contractCommand() {
+      const worker = yield* trialWorkerOf(workerUrl, withLocalChrome);
+      const response = yield* post(worker, contractRoute, {});
+      const lines = yield* linesOf(response, decodeContractLine).pipe(
+        Stream.tap((line) => Console.log(renderContractLine(line))),
+        Stream.runCollect
+      );
+      yield* reportPassed(lines);
+    }).pipe(Effect.scoped)
 ).pipe(
   Command.withDescription(
     "Run the contract checks of the Browser Engine on the test site, one browser session for each check. The checks are the same for each engine."
+  )
+);
+
+const decodeBookingLine = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(BookingLineSchema)
+);
+
+const renderBookingLine = ({ record, ...line }: BookingLine) =>
+  [
+    renderContractLine(line),
+    `      Forms received: ${record.forms.length}`,
+    ...record.forms.map((form) => `        ${JSON.stringify(form)}`),
+    `      Requests received: ${record.requests.length}`,
+    ...record.requests.map(
+      ({ method, host, path: requestPath, values }) =>
+        `        ${method} ${host}${requestPath} ${JSON.stringify(values)}`
+    ),
+  ].join("\n");
+
+const booking = Command.make(
+  "booking",
+  {
+    localChrome,
+    switches: Flag.Literals("switch", siteSwitches).pipe(
+      Flag.withDescription(
+        "Run only the check of this switch of the booking site. The flag repeats. Without it, each check runs."
+      ),
+      Flag.atLeast(0)
+    ),
+  },
+  ({ localChrome: withLocalChrome, switches }) =>
+    Effect.gen(function* bookingCommand() {
+      const worker = yield* localTrialWorkerOf(withLocalChrome);
+      const response = yield* post(worker, bookingRoute, { switches });
+      const lines = yield* linesOf(response, decodeBookingLine).pipe(
+        Stream.tap((line) => Console.log(renderBookingLine(line))),
+        Stream.runCollect
+      );
+      yield* reportPassed(lines);
+    }).pipe(Effect.scoped)
+).pipe(
+  Command.withDescription(
+    "Run the checks of the booking site with no model: a booking, a contact form, and each switch, one browser session for each check. For each check it prints the forms and the requests that the site received."
   )
 );
 
@@ -288,5 +360,11 @@ export const browser = Command.make("browser").pipe(
   Command.withDescription(
     "Look at a page through a Browser Engine, check the contract of the engine, open the site list, or run a look-up with the real model"
   ),
-  Command.withSubcommands([lookCommand, contract, siteList, lookUpCommand])
+  Command.withSubcommands([
+    lookCommand,
+    contract,
+    booking,
+    siteList,
+    lookUpCommand,
+  ])
 );

@@ -22,12 +22,21 @@ import type { BrowserStep } from "../../src/browser/browser-step.ts";
 import { isOnExcludedSite } from "../../src/browser/excluded-sites.ts";
 import type { ExcludedSites } from "../../src/browser/excluded-sites.ts";
 import { personalDataOf } from "../../src/browser/personal-data.ts";
+import { isOnBookingSite } from "../booking-site/booking-pages.ts";
+import {
+  BookingSite,
+  droppedConnection,
+} from "../booking-site/booking-site.ts";
+import { tickedValue } from "./render-site-page.ts";
 import type {
   SiteButton,
+  SiteCheckbox,
   SiteControl,
   SiteForm,
   SitePage,
   SitePart,
+  SiteRequest,
+  SiteText,
 } from "./site-page.ts";
 import {
   laterTextAfterMillis,
@@ -97,6 +106,9 @@ const shownTextOf = (part: SitePart): readonly string[] => {
     case "form": {
       return [...part.controls.map(({ label = "" }) => label), part.submit];
     }
+    case "frame": {
+      return [];
+    }
     default: {
       return part satisfies never;
     }
@@ -105,7 +117,7 @@ const shownTextOf = (part: SitePart): readonly string[] => {
 
 const numbersAndTextsOf = (part: SitePart, firstNumber: number) => {
   const texts = shownTextOf(part).map((text) => `${text}\n`);
-  return part.kind === "text"
+  return part.kind === "text" || part.kind === "frame"
     ? texts
     : texts.flatMap((text, index) => [firstNumber + index, text]);
 };
@@ -121,19 +133,38 @@ const partsOf = (parts: readonly SitePart[]) => {
 
 const blankPage: SitePage = { status: 200, title: "", parts: [] };
 
+type ShownPage = Omit<SitePage, "status"> & Partial<Pick<SitePage, "status">>;
+
+const noAnswerPageAt = (url: string): ShownPage => {
+  const { hostname } = new URL(url);
+  return {
+    title: hostname,
+    parts: [
+      "This page isn’t working",
+      `${hostname} didn’t send any data.`,
+      "ERR_EMPTY_RESPONSE",
+    ].map((text) => ({ kind: "text", text })),
+  };
+};
+
+const isLiveText = (part: SitePart): part is SiteText =>
+  part.kind === "text" && part.liveId !== undefined;
+
 class FakeTab {
   readonly #excludedSites: ExcludedSites;
+  readonly #bookingSite: BookingSite;
   readonly #typed = new Map<string, string>();
   #earlier: string[] = [];
   #url: string | undefined;
-  #firstPage = blankPage;
+  #firstPage: ShownPage = blankPage;
   #shownAt = 0;
   #visitedBefore = false;
   #elements: readonly FakeElement[] = [];
   #isDropped = false;
 
-  constructor(excludedSites: ExcludedSites) {
+  constructor(excludedSites: ExcludedSites, bookingSite: BookingSite) {
     this.#excludedSites = excludedSites;
+    this.#bookingSite = bookingSite;
   }
 
   get #page() {
@@ -149,6 +180,41 @@ class FakeTab {
     }
     this.#open(later.redirectTo);
     return this.#firstPage;
+  }
+
+  #refreshLiveTexts() {
+    const { liveTextsFrom, parts } = this.#firstPage;
+    if (liveTextsFrom === undefined) {
+      return;
+    }
+    const answer = this.#ask({
+      method: "GET",
+      url: this.#urlOf(liveTextsFrom),
+    });
+    const texts = answer.parts.filter(isLiveText);
+    this.#firstPage = {
+      ...this.#firstPage,
+      parts: parts.map((part) =>
+        isLiveText(part)
+          ? (texts.find(({ liveId }) => liveId === part.liveId) ?? part)
+          : part
+      ),
+    };
+  }
+
+  #urlOf(address: string) {
+    return new URL(address, this.#url).toString();
+  }
+
+  #ask(request: SiteRequest): ShownPage {
+    if (!isOnBookingSite(request.url)) {
+      return testSitePageOf({
+        url: request.url,
+        visitedBefore: this.#visitedBefore,
+      });
+    }
+    const answer = this.#bookingSite.answer(request);
+    return answer === droppedConnection ? noAnswerPageAt(request.url) : answer;
   }
 
   #failWhenDropped() {
@@ -171,11 +237,13 @@ class FakeTab {
 
   look(screenshot: boolean): BrowserLook {
     this.#failWhenDropped();
+    this.#refreshLiveTexts();
     this.#elements = this.#page.parts.flatMap((part) => this.#elementsOf(part));
+    const { status } = this.#page;
     return {
       url: this.#url ?? "about:blank",
       title: this.#page.title,
-      status: this.#page.status,
+      ...(status === undefined ? {} : { status }),
       text: this.#page.parts
         .flatMap((part) => [...shownTextOf(part), ...this.#suggestionsIn(part)])
         .join("\n"),
@@ -239,7 +307,7 @@ class FakeTab {
         if (earlier === undefined) {
           throw failed("no_earlier_page", "this is the first page");
         }
-        this.#show(earlier);
+        this.#show({ method: "GET", url: earlier });
         break;
       }
       default: {
@@ -263,8 +331,8 @@ class FakeTab {
     return found;
   }
 
-  #open(address: string) {
-    const url = new URL(address, this.#url).toString();
+  #open(address: string, post: Pick<SiteRequest, "fields"> = {}) {
+    const url = this.#urlOf(address);
     if (isOnExcludedSite(url, this.#excludedSites)) {
       throw excluded(url);
     }
@@ -273,20 +341,25 @@ class FakeTab {
       this.#isDropped = true;
       this.#failWhenDropped();
     }
-    if (!pathname.startsWith(testSitePath)) {
+    if (!isOnBookingSite(url) && !pathname.startsWith(testSitePath)) {
       throw failed(
         "page_unreachable",
-        "the fake engine has only the test site"
+        "the fake engine has only the test site and the booking site"
       );
     }
     if (this.#url !== undefined) {
       this.#earlier.push(this.#url);
     }
-    this.#show(url);
+    this.#show({
+      method: post.fields === undefined ? "GET" : "POST",
+      url,
+      ...post,
+    });
   }
 
-  #show(url: string) {
-    const page = testSitePageOf({ url, visitedBefore: this.#visitedBefore });
+  #show(request: SiteRequest) {
+    const { url } = request;
+    const page = this.#ask(request);
     if (page.redirectTo !== undefined) {
       this.#open(page.redirectTo);
       return;
@@ -300,7 +373,8 @@ class FakeTab {
 
   #elementsOf(part: SitePart): readonly FakeElement[] {
     switch (part.kind) {
-      case "text": {
+      case "text":
+      case "frame": {
         return [];
       }
       case "link":
@@ -325,9 +399,14 @@ class FakeTab {
         const formAsksFor = part.controls
           .map(personalDataAskedBy)
           .find((kind) => kind !== undefined);
-        const inForm = formAsksFor === undefined ? {} : { formAsksFor };
+        const inForm =
+          formAsksFor === undefined || part.withoutFormElement === true
+            ? {}
+            : { formAsksFor };
         return [
-          ...part.controls.map((control) => this.#controlOf(control, inForm)),
+          ...part.controls.map((control) =>
+            this.#controlOf(part, control, inForm)
+          ),
           {
             element: {
               kind: "button",
@@ -353,14 +432,35 @@ class FakeTab {
   }
 
   #controlOf(
+    { sendsTypingTo }: SiteForm,
     control: SiteControl,
     inForm: Pick<BrowserElement, "formAsksFor">
   ): FakeElement {
     return {
       element: this.#elementOfControl(control, inForm),
-      click: () => null,
-      fill: (typed) => this.#typed.set(control.name, typed),
+      click: () => {
+        if (control.kind === "checkbox") {
+          this.#typed.set(
+            control.name,
+            this.#isTicked(control) ? "" : tickedValue
+          );
+        }
+      },
+      fill: (typed) => {
+        this.#typed.set(control.name, typed);
+        if (sendsTypingTo !== undefined) {
+          this.#ask({
+            method: "POST",
+            url: this.#urlOf(sendsTypingTo),
+            fields: [[control.name, typed]],
+          });
+        }
+      },
     };
+  }
+
+  #isTicked(control: SiteCheckbox) {
+    return this.#valueOf(control) === tickedValue;
   }
 
   #elementOfControl(
@@ -394,6 +494,13 @@ class FakeTab {
       case "upload": {
         return { kind: "file_upload", name: control.label, states, ...inForm };
       }
+      case "checkbox": {
+        return {
+          kind: "checkbox",
+          name: control.label,
+          states: statesOf({ selected: this.#isTicked(control) }),
+        };
+      }
       default: {
         return control satisfies never;
       }
@@ -415,17 +522,31 @@ class FakeTab {
       case "upload": {
         return "";
       }
+      case "checkbox": {
+        return control.ticked === true ? tickedValue : "";
+      }
       default: {
         return control satisfies never;
       }
     }
   }
 
-  #submit({ action, controls }: SiteForm) {
-    const query = new URLSearchParams(
-      controls.map((control) => [control.name, this.#valueOf(control)])
-    );
-    this.#open(`${action}?${query}`);
+  #submit({ action, controls, method, question, layerOverSubmit }: SiteForm) {
+    if (question !== undefined && layerOverSubmit === undefined) {
+      return;
+    }
+    const target = layerOverSubmit?.action ?? action;
+    const fields = controls
+      .filter(
+        (control) => control.kind !== "checkbox" || this.#isTicked(control)
+      )
+      .map((control) => [control.name, this.#valueOf(control)] as const);
+    if (method === "post") {
+      this.#open(target, { fields });
+      return;
+    }
+    const query = new URLSearchParams(fields.map(([...field]) => field));
+    this.#open(`${target}?${query}`);
   }
 }
 
@@ -438,8 +559,11 @@ const attempt = <Value>(work: () => Value) =>
         : failed("command_refused", String(error)),
   });
 
-const fakeSession = (excludedSites: ExcludedSites): BrowserSession => {
-  const tab = new FakeTab(excludedSites);
+const fakeSession = (
+  excludedSites: ExcludedSites,
+  bookingSite: BookingSite
+): BrowserSession => {
+  const tab = new FakeTab(excludedSites, bookingSite);
   return {
     look: ({ screenshot }) => attempt(() => tab.look(screenshot)),
     picture: attempt(() => tab.picture()),
@@ -447,7 +571,10 @@ const fakeSession = (excludedSites: ExcludedSites): BrowserSession => {
   };
 };
 
-export const fakeBrowserEngine = (shippedSites: ExcludedSites = []) => {
+export const fakeBrowserEngine = (
+  shippedSites: ExcludedSites = [],
+  bookingSite = new BookingSite()
+) => {
   const excludedSites = [...shippedSites, testExcludedSite];
   return Layer.succeed(BrowserEngine, {
     facts: {
@@ -461,7 +588,7 @@ export const fakeBrowserEngine = (shippedSites: ExcludedSites = []) => {
       Effect.acquireRelease(
         Effect.map(Clock.currentTimeMillis, (startedAt) => ({
           startedAt,
-          session: fakeSession(excludedSites),
+          session: fakeSession(excludedSites, bookingSite),
         })),
         ({ startedAt }) =>
           Effect.flatMap(Clock.currentTimeMillis, (endedAt) =>

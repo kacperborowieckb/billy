@@ -233,7 +233,7 @@ const changingPage = () =>
 const blockedPage = () =>
   page("Access denied", [text("Your request was blocked.")], 403);
 
-const challengePage = () =>
+export const challengePage = () =>
   page("Just a moment...", [
     text("Verify you are human by completing the action below."),
     { kind: "button", text: "I am human" },

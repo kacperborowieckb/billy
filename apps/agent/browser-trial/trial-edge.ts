@@ -5,12 +5,21 @@ import { BrowserEngineInvalid } from "../src/browser/browser-engine-name.ts";
 import type { BrowserEngine } from "../src/browser/browser-engine.ts";
 import { ExcludedSitesInvalid } from "../src/browser/excluded-sites.ts";
 import { bearerToken, matchesSecret } from "../src/edge/secret.ts";
+import {
+  bookingChecks,
+  checksOfSwitches,
+  runBookingChecks,
+} from "./booking-site/booking-checks.ts";
+import type { BookingDesk } from "./booking-site/booking-desk.ts";
 import { runEngineContract } from "./engine-contract.ts";
 import {
   isTestSiteRequest,
   testSiteResponse,
 } from "./test-site/render-site-page.ts";
 import {
+  BookingLineSchema,
+  BookingRequestSchema,
+  bookingRoute,
   contractRoute,
   ContractLineSchema,
   LookAnswerSchema,
@@ -96,6 +105,36 @@ const answerSiteList = async (
   );
 };
 
+const answerBooking = async (
+  request: Request,
+  {
+    engine,
+    desk,
+    context,
+  }: {
+    readonly engine: Engine;
+    readonly desk: BookingDesk | undefined;
+    readonly context: ExecutionContext;
+  }
+) => {
+  if (desk === undefined) {
+    return new Response("This Worker has no booking site", { status: 404 });
+  }
+  const { switches } = Schema.decodeUnknownSync(BookingRequestSchema)(
+    await request.json()
+  );
+  return lineStreamOf(
+    Schema.encodeSync(BookingLineSchema),
+    (report) =>
+      runBookingChecks(
+        desk,
+        switches.length === 0 ? bookingChecks : checksOfSwitches(switches),
+        report
+      ).pipe(Effect.provide(engine)),
+    context
+  );
+};
+
 const engineOrRefusal = (engineOf: () => Engine) => {
   try {
     return engineOf();
@@ -111,7 +150,8 @@ const engineOrRefusal = (engineOf: () => Engine) => {
 };
 
 export const trialEdge = <TrialEnv extends { readonly TRIAL_KEY: string }>(
-  engineOf: (env: TrialEnv) => Engine
+  engineOf: (env: TrialEnv) => Engine,
+  deskOf?: (env: TrialEnv) => BookingDesk
 ): ExportedHandler<TrialEnv> => ({
   fetch: (request, env, context) => {
     if (isTestSiteRequest(request)) {
@@ -133,6 +173,13 @@ export const trialEdge = <TrialEnv extends { readonly TRIAL_KEY: string }>(
       }
       case `POST ${siteListRoute}`: {
         return answerSiteList(request, engine, context);
+      }
+      case `POST ${bookingRoute}`: {
+        return answerBooking(request, {
+          engine,
+          desk: deskOf?.(env),
+          context,
+        });
       }
       default: {
         return new Response("Not found", { status: 404 });
