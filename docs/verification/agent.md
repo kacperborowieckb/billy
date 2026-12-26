@@ -1050,8 +1050,8 @@ The root lint rules let only `src/personal-agent` and the MCP Hub (`src/mcp/mcp-
 Vitest runs three projects.
 
 - `worker`: tests in `test/` (not `test/unit/`) run inside workerd with `@cloudflare/vitest-plugin`. They use real Durable Objects with SQLite storage and a real local D1 database. The `worker` project runs with `isolate: false`: files that run in the same Vitest worker share one workerd instance and the module state of the fakes.
-- Test runtime version. The `worker` project runs on the `workerd` version that `@cloudflare/vitest-plugin` installs. This version can be newer than the `workerd` version of `wrangler`.
-- Type version pin. `apps/agent` pins `@cloudflare/workers-types` to the version that agrees with `worker-configuration.d.ts`. Then `drizzle-orm` and the Worker code use the same Durable Object types. After a `wrangler` upgrade, run `pnpm typecheck` and change the pin if it fails.
+- Test runtime version. `@cloudflare/vitest-plugin` depends on a specific `miniflare` version. An override in `pnpm.overrides` of the root `package.json` replaces it with the `miniflare` version of `wrangler`. Then the `worker` tests run on the same `workerd` as `wrangler`.
+- Upgrade of `wrangler` or the plugin. Set the override to the `miniflare` version of the new `wrangler`. Then set `isolate: true` for a short time and run `npx vitest run --project worker --maxWorkers=1 test/agent-storage.test.ts test/capabilities.test.ts test/delivery.test.ts test/directory.test.ts`. All 4 files must pass with no `Message is too large`.
 - Fresh storage for each file. Before each `worker` file, `test/fresh-storage-per-file.ts` calls `reset()` of `cloudflare:test`. It deletes the Directory database and the storage and alarms of each Personal Agent and MCP Hub, and it stops each Durable Object.
 - Fresh fakes for each file. After the reset, the setup resets the fakes of `test/fakes.ts`.
 - Why the storage is fresh. Before #600, an expired Pending Approval or a running Turn of an earlier file sent Telegram messages and wrote metric points while a later file ran. The later file then failed.

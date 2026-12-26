@@ -64,11 +64,13 @@ export const jobTurnCalls = () =>
     isJobTurnPrompt(JSON.stringify(prompt))
   );
 
-let jobModelHold = Promise.resolve();
+const noHold = { callsBeforeHold: 0, released: Promise.resolve() };
 
-export const holdJobModel = () => {
+let jobModelHold = noHold;
+
+export const holdJobModel = (callsBeforeHold = 0) => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
-  jobModelHold = promise;
+  jobModelHold = { callsBeforeHold, released: promise };
   return () => resolve(undefined);
 };
 
@@ -85,7 +87,7 @@ export const resetJobModel = () => {
   jobScript.length = 0;
   partScripts.clear();
   fakeJobModel.doGenerateCalls.length = 0;
-  jobModelHold = Promise.resolve();
+  jobModelHold = noHold;
   Object.assign(fakeJobLimits, defaultJobLimits);
 };
 
@@ -98,7 +100,10 @@ export const fakeJobModel = new MockLanguageModelV4({
   provider: "fake",
   modelId: "fake-job-model",
   doGenerate: async (options) => {
-    await jobModelHold;
+    const hold = jobModelHold;
+    if (fakeJobModel.doGenerateCalls.length > hold.callsBeforeHold) {
+      await hold.released;
+    }
     const callNumber = fakeJobModel.doGenerateCalls.length;
     const scripted = await nextStepOf(
       scriptOfPrompt(JSON.stringify(options.prompt))
