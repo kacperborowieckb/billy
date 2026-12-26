@@ -544,6 +544,7 @@ describe("a stop in the words of the Owner", { timeout: 60_000 }, () => {
     expect(await approvalsOf(ownerId)).toEqual([]);
     releaseJob();
     await jobWithStatus(ownerId, job.job_id, "done");
+    await waitFor(() => expect(sentTexts()).toContain("Too late."));
   });
 
   it("waits for a tap after text from outside in the same Turn, and the tap stops the job", async () => {

@@ -200,10 +200,10 @@ describe("A job of the version before the Wait", { timeout: 60_000 }, () => {
     await workflows.modifyAll(async (modifier) => {
       await modifier.disableRetryDelays();
     });
+    const release = holdJobModel(1);
     await startsChatJob(userId, "Look for a flat", [
       keepWorking("one flat so far"),
     ]);
-    const release = holdJobModel();
     await advanceUntil(() =>
       expect(fakeJobModel.doGenerateCalls).toHaveLength(2)
     );

@@ -31,10 +31,8 @@
       "core-js-pure",
       "lefthook"
     ],
-    "patchedDependencies": {
-      "@cloudflare/vitest-plugin@1.8.2": "patches/@cloudflare__vitest-plugin@1.8.2.patch"
-    },
     "overrides": {
+      "@cloudflare/vitest-plugin>miniflare": "5.20261113.0-beta",
       "drizzle-orm>expo-sqlite": "-",
       "@rolldown/plugin-babel>@babel/plugin-transform-runtime": "-"
     }
