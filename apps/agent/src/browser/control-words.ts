@@ -27,19 +27,19 @@ const lastingLink = wordsOf(
 );
 
 const goingAway = wordsOf(
-  "back|wstecz|wroc|powrot|cofnij|zuruck|close|zamknij|schliessen|skip|pomin|uberspringen|menu",
+  "back|wstecz|wroc|powrot|cofnij|zuruck|close|zamknij|schliessen|skip|pomin|uberspringen|menus?|(?:toggle|open) navigation|to top|nach oben",
   String.raw`(?:previous|poprzedni\w*|vorherig\w*|prev)`,
   String.raw`(?:next|nastepn\w*|nachst\w*) (?:day|week|month|year|slide|image|photo|dzien|tydzien|miesiac|rok|slajd|zdjecie|tag|woche|monat|jahr|bild)`,
   "^(?:en|pl|de|es|fr|it|uk)$|preferencje co do zgod|consent (?:preferences|settings)",
   "language|jezyk|sprache|english|polski|deutsch|zoom|scroll|przewin|mute|unmute|full ?screen|pelny ekran|keyboard shortcuts|map camera controls",
   "country code|kierunkowy|change country|(?:przelacz na|switch to) (?:widok|view)|today|dzisiaj",
   String.raw`(?:add|dodaj) (?:a )?(?:guest|guests|gosci|goscia|person|osobe)`,
-  "terms|privacy|regulamin|polityka|polityke|impressum|datenschutz|accessibility statement|help|pomoc|hilfe\\w*",
+  "terms|privacy|policy|regulamin|polityka|polityke|impressum|datenschutz|accessibility statement|help|pomoc|hilfe\\w*",
   String.raw`cookies?|ciastecz\w*|(?:accept|allow|reject|decline|akceptuj|zezwol na|zezwalaj na|odrzuc) (?:all|wszystk\w*)|alle (?:akzeptieren|ablehnen)`
 );
 
 const finding = wordsOf(
-  String.raw`search|szukaj|wyszukaj|suchen?|find|znajdz|finden|filters?|filtr\w*|sort|sortuj|sortieren|sort by|show|hide|view|see|pokaz|ukryj|zobacz|wyswietl|przegladaj|browse|anzeigen|zwin|rozwin|expand|collapse`,
+  String.raw`search|szukaj|wyszukaj|wyszukiwark\w*|suchen?|find|znajdz|finden|filters?|filtr\w*|sort|sortuj|sortieren|sort by|show|hide|view|see|pokaz|ukryj|zobacz|wyswietl|przegladaj|browse|anzeigen|zwin|rozwin|expand|collapse`,
   String.raw`more|less|wiecej|mniej|mehr|weniger|details|szczegoly|info|information|informacje|informationen|galer\w*|gallery|photos|zdjecia|maps?|mapa|karte|list|lista|clear|wyczysc|reset`,
   String.raw`settings|ustawienia|preferences|preferencje|einstellungen|customi[sz]e|spersonalizuj`,
   String.raw`check availability|sprawdz|verfugbar\w*|available|dostepn\w*|wolne terminy|freie termine|(?:next|nastepna|nachste) (?:page|strona|seite)|go to (?:venue|page|website|restaurant|results)|otworz galerie`,
@@ -55,7 +55,7 @@ const booking = wordsOf(
 );
 
 const cookieAnswer = wordsOf(
-  String.raw`accept|allow|agree|reject|decline|deny|refuse|necessary|got it|ok|okay|akceptuj\w*|zezwol\w*|zgadzam|zgoda|zgode|odrzuc\w*|odmow\w*|odmawiam|niezbedne|rozumiem|akzeptier\w*|zustimmen|ablehnen|notwendige|verstanden`,
+  String.raw`accept|allow|agree|reject|decline|deny|refuse|necessary|got it|ok|okay|akceptuj\w*|zezwol\w*|zgadzam|zgoda|zgode|odrzuc\w*|zabron\w*|odmow\w*|odmawiam|niezbedne|rozumiem|akzeptier\w*|zustimmen|ablehnen|notwendige|verstanden`,
   String.raw`(?:save|confirm|zapisz|potwierdz|speichern)(?: \w+)* (?:choices?|preferences|settings|selection|wybor|wybrane|ustawienia|preferencje|auswahl)`
 );
 

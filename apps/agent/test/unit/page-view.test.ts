@@ -63,6 +63,27 @@ describe(pageViewOf, () => {
     );
   });
 
+  it("marks an element that a step would stop at", () => {
+    const elements = [
+      element(1, "Send", { tapReason: "sends_form" }),
+      element(2, "Your email", { kind: "field", asksFor: "email" }),
+      element(3, "Close"),
+    ];
+
+    expect(
+      pageViewOf(
+        { parts: [1, "Send\n", 2, "\n", 3, "Close"], elements },
+        enough
+      )
+    ).toBe(
+      [
+        "[1 stops] Send",
+        '[2 field "Your email"; asks for personal data: email] ',
+        "[3] Close",
+      ].join("\n")
+    );
+  });
+
   it("keeps the end of a long page, where a dialog can stand", () => {
     const view = pageViewOf(
       { parts: [`Start ${"line ".repeat(500)}Accept cookies`], elements: [] },

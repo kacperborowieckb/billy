@@ -1,8 +1,9 @@
 import { classOfStep } from "../../src/browser-task/step-class.ts";
 import type { BrowserElement } from "../../src/browser/browser-look.ts";
 import type { BrowserStep } from "../../src/browser/browser-step.ts";
-import type { PageNode } from "../../src/browser/page-snapshot.ts";
 import { readPageTree } from "../../src/browser/read-page-tree.ts";
+import { nodeOf } from "./page-nodes.ts";
+import type { NodePlan } from "./page-nodes.ts";
 
 export interface StructureElement {
   readonly tag: string;
@@ -30,55 +31,12 @@ export interface PageStructure {
   readonly elements: readonly StructureElement[];
 }
 
-interface NodePlan {
-  readonly name: string;
-  readonly text?: string;
-  readonly attributes?: Readonly<Record<string, string | undefined>>;
-  readonly children?: readonly NodePlan[];
-}
-
 const hrefs: Readonly<Record<string, string>> = {
   "same page": "#",
   "same site": "/page",
   "other site": "https://other.test/page",
   "tel:": "tel:",
   "mailto:": "mailto:",
-};
-
-let lastNodeId = 0;
-
-const nodeOf = (
-  { name, text = "", attributes = {}, children = [] }: NodePlan,
-  parent?: PageNode
-): PageNode => {
-  lastNodeId += 1;
-  const node: PageNode = {
-    name,
-    isText: name === "#text",
-    backendNodeId: lastNodeId,
-    parent,
-    children: [],
-    attributes: new Map(
-      Object.entries(attributes).flatMap(([key, value]) =>
-        value === undefined ? [] : [[key, value] as const]
-      )
-    ),
-    value: undefined,
-    checked: false,
-    optionSelected: false,
-    listensToClicks: false,
-    source: text,
-    layout: {
-      styles: { display: "block", visibility: "visible" },
-      width: 200,
-      height: 20,
-      right: 200,
-      bottom: 20,
-      text,
-    },
-  };
-  node.children.push(...children.map((child) => nodeOf(child, node)));
-  return node;
 };
 
 const controlTags: ReadonlySet<string> = new Set([

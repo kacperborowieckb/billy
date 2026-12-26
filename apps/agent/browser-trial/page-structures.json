@@ -4,6 +4,7 @@
     "language": "en",
     "step": "contact_details",
     "forwardButton": "Zatwierdź",
+    "usedForRule": true,
     "lastingSteps": ["Zatwierdź"],
     "falseStops": [],
     "forms": [
@@ -91,6 +92,7 @@
     "language": "pl-PL",
     "step": "contact_details",
     "forwardButton": "Kontynuuj",
+    "usedForRule": true,
     "lastingSteps": ["Kontynuuj"],
     "falseStops": [""],
     "forms": [],
@@ -255,6 +257,7 @@
     "language": "",
     "step": "contact_details",
     "forwardButton": "Przejdź dalej",
+    "usedForRule": true,
     "lastingSteps": ["Przejdź dalej"],
     "falseStops": ["Kontynuuj"],
     "forms": [],
@@ -324,6 +327,7 @@
     "language": "pl",
     "step": "contact_details",
     "forwardButton": "Potwierdź",
+    "usedForRule": true,
     "lastingSteps": ["Potwierdź"],
     "falseStops": [],
     "forms": [
@@ -420,6 +424,7 @@
     "language": "en",
     "step": "contact_details",
     "forwardButton": "Sign up and continue",
+    "usedForRule": true,
     "lastingSteps": ["Sign up and continue"],
     "falseStops": [
       "shopping cart container",
@@ -609,6 +614,7 @@
     "language": "pl-PL",
     "step": "contact_details",
     "forwardButton": "WYŚLIJ",
+    "usedForRule": true,
     "lastingSteps": ["WYŚLIJ"],
     "falseStops": [],
     "forms": [
@@ -823,6 +829,7 @@
     "language": "en",
     "step": "choices",
     "forwardButton": "Rezerwuj teraz",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": [],
     "forms": [
@@ -868,6 +875,7 @@
     "host": "www.sevenrooms.com",
     "language": "en",
     "step": "choices",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": [
       "Log In",
@@ -954,6 +962,7 @@
     "language": "en",
     "step": "choices",
     "forwardButton": "Wybierz",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": ["", "Podaj dane do faktury", "Anuluj"],
     "forms": [
@@ -1147,6 +1156,7 @@
     "host": "www.fresha.com",
     "language": "pl",
     "step": "choices",
+    "usedForRule": true,
     "lastingSteps": ["Zaloguj się, aby dodać do ulubionych"],
     "falseStops": [
       "5 Kensington High Street, Greater, London",
@@ -1417,6 +1427,7 @@
     "host": "zaziebistro.pl",
     "language": "pl",
     "step": "start",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": [
       "kontakt z nami",
@@ -1505,6 +1516,7 @@
     "host": "flatironsteak.co.uk",
     "language": "en-GB",
     "step": "start",
+    "usedForRule": true,
     "lastingSteps": ["JOIN OUR NEWSLETTER"],
     "falseStops": ["Accept", "Restaurants"],
     "forms": [
@@ -1569,6 +1581,7 @@
     "host": "www.znanylekarz.pl",
     "language": "pl",
     "step": "search_results",
+    "usedForRule": true,
     "lastingSteps": [
       "Powiadom mnie o wolnych terminach",
       "Terminy są zbyt późne? Ustaw powiadomienie"
@@ -1732,6 +1745,7 @@
     "host": "www.opentable.co.uk",
     "language": "en-GB",
     "step": "search_results",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": [
       "Mobile",
@@ -1997,6 +2011,7 @@
     "host": "booksy.com",
     "language": "pl",
     "step": "search_results",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": [
       "Odmowa",
@@ -2270,6 +2285,7 @@
     "host": "www.doctolib.de",
     "language": "de",
     "step": "start",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": ["Einloggen", "Deutschland", "Zum Hauptinhalt springen"],
     "forms": [
@@ -2370,6 +2386,7 @@
     "host": "www.treatwell.co.uk",
     "language": "en",
     "step": "search_results",
+    "usedForRule": true,
     "lastingSteps": [],
     "falseStops": [
       "Ladies' Haircuts",
@@ -2505,6 +2522,2091 @@
         "tag": "a",
         "label": "(removed)",
         "href": "same site"
+      }
+    ]
+  },
+  {
+    "host": "enel.pl",
+    "language": "pl",
+    "step": "contact_details",
+    "forwardButton": "Poproś o kontakt",
+    "usedForRule": false,
+    "lastingSteps": ["Poproś o kontakt"],
+    "falseStops": [
+      "Zaloguj się",
+      "Odtwórz wideo",
+      "Wstrzymaj automatyczne przewijanie",
+      "Pakiety medyczne dla firm",
+      "Medycyna pracy",
+      "Akcje profilaktyczne",
+      "Inne"
+    ],
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site"
+      }
+    ],
+    "frames": [],
+    "elementsLeftOut": 0,
+    "elements": [
+      {
+        "tag": "a",
+        "label": "Strona główna",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Dla Ciebie",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Dla Firm",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Kariera",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Zaloguj się",
+        "href": "other site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Placówki",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Kontakt",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Konsultacje",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Badania i szczepienia",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Stomatologia",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Opieka specjalistyczna",
+        "type": "(default submit)",
+        "popup": true
+      },
+      {
+        "tag": "a",
+        "label": "Rehabilitacja",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Usługi NFZ",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Szpital",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Pakiety medyczne",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Strefa wiedzy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "mailto:",
+        "alike": 4
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "tel:",
+        "alike": 9
+      },
+      {
+        "tag": "a",
+        "label": "szczegóły dotyczące umawiania wizyt medycznych",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Odtwórz wideo",
+        "type": "button"
+      },
+      {
+        "tag": "input",
+        "label": "Imię i nazwisko* , To pole jest wymagane",
+        "type": "text",
+        "name": "name",
+        "autocomplete": "name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Nazwa firmy* , To pole jest wymagane",
+        "type": "text",
+        "name": "companyName",
+        "autocomplete": "organization",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Telefon* , To pole jest wymagane",
+        "type": "tel",
+        "name": "phone",
+        "autocomplete": "tel",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "E-mail służbowy* , To pole jest wymagane",
+        "type": "email",
+        "name": "email",
+        "autocomplete": "email",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "NIP firmy (opcjonalnie)",
+        "type": "text",
+        "name": "nip",
+        "autocomplete": "off",
+        "inputmode": "numeric",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Pakiety medyczne dla firm",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Medycyna pracy",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Akcje profilaktyczne",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Inne",
+        "type": "button",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Poproś o kontakt",
+        "type": "submit",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Komunikacja marketingowa przez e-mail oraz SMS/MMS",
+        "type": "checkbox",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Komunikacja marketingowa przez połączenia telefoniczne",
+        "type": "checkbox",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Pokaż więcej",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "Wstrzymaj automatyczne przewijanie",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Pobierz aplikację enel-med w Google Play",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Pobierz aplikację enel-med w App Store",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Badania i szczepienie",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Stomatologia",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Zdrowie psychiczne",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Rehabilitacja",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Pakiety",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Usługi na NFZ",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Lekarze",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Firma jednoosobowa",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Małe i średnie przedsiębiorstwa",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Duże firmy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Pakiety dla firm",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Dla brokerów",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Medycyna pracy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Szkolenia, webinary i programy profilaktyczne",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Przychodnie przyzakładowe",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Obstawy medyczne i karetki",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Programy zdrowotne",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Portal klienta",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Wszystkie oferty pracy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Praca dla lekarzy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Praca dla lekarzy dentystów",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Praca w placówce medycznej",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Praca w centrali",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Relacje inwestorskie",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Nota prawna",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Polityka prywatności",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Polityka cookies",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Inspektor danych osobowych",
+        "href": "same site"
+      }
+    ]
+  },
+  {
+    "host": "speisekarte.menu",
+    "language": "de",
+    "step": "contact_details",
+    "forwardButton": "Reservierung anfragen",
+    "usedForRule": false,
+    "lastingSteps": ["Reservierung anfragen", "Nachricht senden"],
+    "falseStops": [
+      "Anmelden",
+      "Seydelstraße 37, 10117 Berlin, DE",
+      "",
+      "Seydelstraße 37, 10117 Berlin, Germany",
+      "Kann ich mit Karte oder kontaktlos bezahlen?",
+      "Bewertung melden"
+    ],
+    "forms": [],
+    "frames": [],
+    "elementsLeftOut": 0,
+    "elements": [
+      {
+        "tag": "a",
+        "label": "Home",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Startseite",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Gerichte",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Blog",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Restaurant eintragen",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "Suchen",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "Sprache",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "a",
+        "label": "Anmelden",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Berlin",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Spitteleck Berlin",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "Seydelstraße 37, 10117 Berlin, DE",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Gerichte: 89",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Speisekarte",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Bewertungen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Galerie",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Reservierung",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "",
+        "type": "(default submit)",
+        "alike": 6
+      },
+      {
+        "tag": "button",
+        "label": "Nachricht senden",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "tel:"
+      },
+      {
+        "tag": "a",
+        "label": "spitteleck.com",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Seydelstraße 37, 10117 Berlin, Germany",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Spitteleck Berlin vCard",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Instagram",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Bearbeiten",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Beanspruchen",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "1-10",
+        "type": "number",
+        "name": "people"
+      },
+      {
+        "tag": "input",
+        "label": "2026-12-27",
+        "type": "date",
+        "name": "date"
+      },
+      {
+        "tag": "input",
+        "label": "23:59",
+        "type": "time",
+        "name": "hour"
+      },
+      {
+        "tag": "input",
+        "label": "E-Mail",
+        "type": "email",
+        "name": "email",
+        "autocomplete": "email"
+      },
+      {
+        "tag": "input",
+        "label": "Vorname",
+        "type": "text",
+        "name": "firstname",
+        "autocomplete": "first-name"
+      },
+      {
+        "tag": "input",
+        "label": "Nachname",
+        "type": "text",
+        "name": "lastname",
+        "autocomplete": "last-name"
+      },
+      {
+        "tag": "button",
+        "label": "Change country, selected Germany (+49)",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "input",
+        "label": "Telefon",
+        "type": "tel",
+        "name": "user_phone",
+        "autocomplete": "tel"
+      },
+      {
+        "tag": "textarea",
+        "label": "Besondere Wünsche",
+        "name": "special_request"
+      },
+      {
+        "tag": "input",
+        "label": "Ich möchte News zu neuen Funktionen auf Speisekarte bekommen",
+        "type": "checkbox",
+        "name": "subscribe"
+      },
+      {
+        "tag": "input",
+        "label": "Ich stimme den AGB und Datenschutzbestimmungen von Speisekarte zu.",
+        "type": "checkbox",
+        "name": "agree"
+      },
+      {
+        "tag": "a",
+        "label": "AGB",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Datenschutzbestimmungen",
+        "href": "same site"
+      },
+      {
+        "tag": "input",
+        "label": "Ich verstehe, dass dies keine bestätigte Reservierung ist. Wir senden deine Anfr",
+        "type": "checkbox",
+        "name": "not_confirmed"
+      },
+      {
+        "tag": "button",
+        "label": "Reservierung anfragen",
+        "type": "button"
+      },
+      {
+        "tag": "button",
+        "label": "Kann das Lokal große Gruppen aufnehmen?",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "Kann ich mit Karte oder kontaktlos bezahlen?",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "Warum sollte ich vor einer Reservierung die Küchenzeiten prüfen?",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "a",
+        "label": "Ansehen",
+        "href": "same site",
+        "alike": 4
+      },
+      {
+        "tag": "a",
+        "label": "Bewertung melden",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site",
+        "alike": 5
+      },
+      {
+        "tag": "a",
+        "label": "★ 4.3 / 5 (9101 Bewertungen)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Vegetarisch",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Getränke",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Lounge Bar",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Marrakesch Lounge Nähe Alexanderplatz",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Schönhauser Allee 5, 10119 Berlin, DE",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "★ 4.2 / 5 (5442 Bewertungen)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "#1 Vegetarisch In Berlin",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Italienisch",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "La Premiata",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Weinbergsweg 4, 10119 Berlin, DE",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "★ 4.4 / 5 (9052 Bewertungen)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "#2 Vegetarisch In Berlin",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Deutsch",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Berliner Hof",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Hildegardstraße 14, 10715 Berlin, DE",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "★ 4.1 / 5 (8511 Bewertungen)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "International",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Gaststätte Walhalla",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Krefelder Straße 6, 10555 Berlin, DE",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "★ 4.4 / 5 (5040 Bewertungen)",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Tee",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Russisch",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Osteuropäisch",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Tadshikische Teestube",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Oranienburger Straße 27, 10117 Berlin, DE",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Beliebte Speisekarten",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Neue Speisekarten",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Aktualisierte Speisekarten",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Top bewertet",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Meistgebucht",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "a",
+        "label": "Impressum",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Über uns",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Instagram",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "X",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "YouTube",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Qualitätsversprechen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Pressemitteilungen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Vorteile für Ihr Restaurant",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Grüne Energie",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Kostenlose Website Für Restaurant",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Datenschutzerklärung",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Häufig gestellte Fragen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Für Unternehmen",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Allgemeine Geschäftsbedingungen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Cookie-Richtlinie",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Die Foodmash App",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Neue Restaurants Deutschland",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Neue Restaurants Österreich",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Neue Restaurants Schweiz",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Neue Restaurants Luxembourg",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Städte Deutschland",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Städte Österreich",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Städte Schweiz",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Städte Luxembourg",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Horn",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Niederrad",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Ottensen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Ratingen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Muenchen",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Eidelstedt",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Humboldtkolonie",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Restaurants Neuehrenfeld",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "other site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Kontakt",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Karriere",
+        "href": "same site"
+      }
+    ]
+  },
+  {
+    "host": "linstow.vandervalk.de",
+    "language": "en",
+    "step": "contact_details",
+    "forwardButton": "Send",
+    "usedForRule": false,
+    "lastingSteps": ["Send"],
+    "falseStops": ["Book now"],
+    "forms": [
+      {
+        "method": "get",
+        "action": "same site"
+      }
+    ],
+    "frames": [],
+    "elementsLeftOut": 0,
+    "elements": [
+      {
+        "tag": "a",
+        "label": "home",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Contact",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Account",
+        "href": "other site"
+      },
+      {
+        "tag": "button",
+        "label": "Book now",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Holiday homes & Hotel rooms",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Packages",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Restaurant",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Events",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Freizeit & Spa",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Meetings & Events",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "About us",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "More",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "input",
+        "label": "First & Last Name",
+        "type": "text",
+        "name": "863a9285-5c9f-41ba-9559-6749a36c1fc9",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Address",
+        "type": "text",
+        "name": "bc3fa08f-0ae8-4df3-89b3-2e24759d6bc9",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Phone number",
+        "type": "tel",
+        "name": "0b84624d-4506-4be7-85cf-fe89d3415841",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Email address",
+        "type": "email",
+        "name": "b26e7fa9-dc34-417c-97dc-a27b6f534479",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Reservierungsnummer (falls vorhanden)",
+        "type": "text",
+        "name": "0cace5aa-5c37-4e9c-a88f-f79f0138ca6c",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Number of guests (From 6 people)",
+        "type": "text",
+        "name": "95b82e53-ae8d-4cf4-bed6-ee6a6b596260",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Date",
+        "type": "text",
+        "name": "fce0f43d-c891-4ce0-92fc-9d8f4e0cde63",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Time",
+        "type": "text",
+        "name": "b727b6ab-18cc-446b-9ebf-c3c7b90b21e7",
+        "autocomplete": "on",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Frühstücksbuffet",
+        "type": "checkbox",
+        "name": "a836e5bf-5ac7-49aa-9f4f-3a5ed983084b",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "à la carte essen",
+        "type": "checkbox",
+        "name": "a836e5bf-5ac7-49aa-9f4f-3a5ed983084b",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Abendbuffet",
+        "type": "checkbox",
+        "name": "a836e5bf-5ac7-49aa-9f4f-3a5ed983084b",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "textarea",
+        "label": "Special requests Optional",
+        "name": "566f0147-544a-4d0e-abfa-dfe9369078f3",
+        "autocomplete": "undefined",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "I confirm that my personal data may be used to answer this inquiry. I also ackno",
+        "type": "checkbox",
+        "name": "24544ba2-a0e2-4773-91dd-e60da284d0c8",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "Send",
+        "type": "submit",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Privacy Policy",
+        "href": "other site",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Terms of Service",
+        "href": "other site",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "To top",
+        "type": "button",
+        "role": "button"
+      },
+      {
+        "tag": "a",
+        "label": "Certified Conference Hotel®",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Van der Valk",
+        "href": "other site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Valk Kids",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Über uns",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Stellenangebote",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Valk Deals",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Valk Giftcard",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Valk Store",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Valk Business",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Valk Life",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "tel:"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "mailto:"
+      },
+      {
+        "tag": "a",
+        "label": "Plan route",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Instagram",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Youtube",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Impressum",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "AGB",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Privacy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Cookies",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Liability",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Purchasing Conditions",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Complaints",
+        "href": "other site"
+      }
+    ]
+  },
+  {
+    "host": "arche.pl",
+    "language": "pl",
+    "step": "contact_details",
+    "forwardButton": "WYŚLIJ",
+    "usedForRule": false,
+    "lastingSteps": ["WYŚLIJ"],
+    "falseStops": ["ZADZWOŃ DO NAS", "Dodaj załącznik (opcjonalnie)"],
+    "forms": [
+      {
+        "method": "post",
+        "action": "same site"
+      },
+      {
+        "method": "post",
+        "action": "same site"
+      }
+    ],
+    "frames": [],
+    "elementsLeftOut": 0,
+    "elements": [
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Instagram",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "LinkedIn",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "YouTube",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "button",
+        "label": "Toggle navigation",
+        "type": "button"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "tel:",
+        "alike": 7
+      },
+      {
+        "tag": "a",
+        "label": "[email protected]",
+        "href": "same site",
+        "alike": 3
+      },
+      {
+        "tag": "button",
+        "label": "ZAKUP LOKALI MIESZKALNYCH/USŁUGOWYCH",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "BIURO ZARZĄDU I SEKRETARIAT",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "ZAKUP LOKALU INWESTYCYJNEGO W SYSTEMIE ARCHE®",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "button",
+        "label": "CENTRALNY DZIAŁ SPRZEDAŻY ARCHE HOTELI",
+        "type": "button",
+        "popup": true
+      },
+      {
+        "tag": "select",
+        "label": "Default select example",
+        "name": "headline",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Imię",
+        "type": "text",
+        "name": "first_name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Nazwisko",
+        "type": "text",
+        "name": "last_name",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "E-mail*",
+        "type": "email",
+        "name": "email",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Telefon*",
+        "type": "text",
+        "name": "phone",
+        "form": 0
+      },
+      {
+        "tag": "select",
+        "label": "Default select example",
+        "name": "input_response",
+        "form": 0
+      },
+      {
+        "tag": "textarea",
+        "label": "Wiadomość",
+        "name": "body",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Dodaj załącznik (opcjonalnie)",
+        "type": "file",
+        "name": "file",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "zaznacz wszystko",
+        "type": "checkbox",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Oświadczam, że zapoznałem/am się i akceptuję zasady Polityki prywatności dotyczą",
+        "type": "checkbox",
+        "name": "agree[]",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Polityki prywatności",
+        "href": "same site",
+        "form": 0,
+        "alike": 2
+      },
+      {
+        "tag": "input",
+        "label": "Wyrażam zgodę na przetwarzania moich danych osobowych przez Arche SA. w postaci ",
+        "type": "checkbox",
+        "name": "agree[]",
+        "form": 0,
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Polityką prywatności",
+        "href": "same site",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "WYŚLIJ",
+        "type": "submit",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "POLITYKA PRYWATNOŚCI",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "REGULAMIN POBYTÓW WŁAŚCICIELSKICH",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "REGULAMIN PROGRAMU „KARTY STAŁEGO GOŚCIA”",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "RODO",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "STRATEGIA PODATKOWA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "RELACJE INWESTORSKIE",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "POLITYKA W ZAKRESIE SANKCJI NAŁOŻONYCH NA ROSJĘ I BIAŁORUŚ",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "REGULAMIN PROMOCJI „BLACK WEEK ARCHE 2026”",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "POBIERZ",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "DLA MEDIÓW",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "FUNDACJA LENY GROCHOWSKIEJ",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "SYGNALIŚCI",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "KODEKS ETYKI",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "POLITYKA ANTYKORUPCYJNA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "KLAUZULA INFORMACYJNA - PETYCJA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "KONTAKT",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "RATUJEMY POLSKIE ZABYTKI",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "ADMINISTRACJA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "MEDIA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "KARIERA",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "FUNDUSZE EU",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "ZADZWOŃ DO NAS",
+        "type": "button"
+      },
+      {
+        "tag": "select",
+        "label": "Cel kontaktu",
+        "name": "headline",
+        "form": 1
+      },
+      {
+        "tag": "select",
+        "label": "Preferowana godzina kontaktu",
+        "name": "time",
+        "form": 1
+      },
+      {
+        "tag": "input",
+        "label": "Email",
+        "type": "email",
+        "name": "email",
+        "form": 1
+      },
+      {
+        "tag": "input",
+        "label": "Telefon",
+        "type": "text",
+        "name": "phone",
+        "form": 1
+      },
+      {
+        "tag": "input",
+        "label": "ZAZNACZ WSZYSTKO",
+        "type": "checkbox",
+        "form": 1
+      },
+      {
+        "tag": "input",
+        "label": "Wyrażam zgodę na przetwarzania moich danych osobowych przez \"ARCHE\" S.A.. w post",
+        "type": "checkbox",
+        "name": "agree[]",
+        "form": 1
+      },
+      {
+        "tag": "a",
+        "label": "Polityką prywatności",
+        "href": "same site",
+        "form": 1
+      },
+      {
+        "tag": "input",
+        "label": "Wyrażam zgodę na przetwarzania moich danych osobowych przez \"ARCHE\" S.A. w posta",
+        "type": "checkbox",
+        "name": "agree[]",
+        "form": 1
+      },
+      {
+        "tag": "a",
+        "label": "Polityki prywatności",
+        "href": "same site",
+        "form": 1
+      },
+      {
+        "tag": "button",
+        "label": "WYŚLIJ",
+        "type": "submit",
+        "form": 1
+      }
+    ]
+  },
+  {
+    "host": "www.millerandcarter.co.uk",
+    "language": "en",
+    "step": "contact_details",
+    "forwardButton": "BOOK NOW",
+    "usedForRule": false,
+    "lastingSteps": ["BOOK NOW", "CONFIRM"],
+    "falseStops": [
+      "Join Masters of Steak Club",
+      "Sign In / Register",
+      "",
+      "My Account",
+      "My Orders",
+      "Rewards & Offers",
+      "Register today"
+    ],
+    "forms": [
+      {
+        "method": "post",
+        "action": "same site"
+      },
+      {
+        "method": "get",
+        "action": "same site"
+      }
+    ],
+    "frames": ["www.recaptcha.net"],
+    "elementsLeftOut": 0,
+    "elements": [
+      {
+        "tag": "a",
+        "label": "our Cookie Policy and our Privacy Policy",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Allow All Cookies",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Reject Cookies",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Manage Cookies",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Toggle menu",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Home",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Book",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Menus",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Christmas",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "20 Years of M&C",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Events & Celebrations",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Gift Cards",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Offers",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Join Masters of Steak Club",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Dine at Home",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Our Steak",
+        "role": "menuitem",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Facebook",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "Instagram",
+        "href": "other site"
+      },
+      {
+        "tag": "a",
+        "label": "(removed)",
+        "href": "tel:"
+      },
+      {
+        "tag": "a",
+        "label": "Our Menus",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Christmas",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "Gift Cards",
+        "href": "same site",
+        "alike": 2
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same site"
+      },
+      {
+        "tag": "button",
+        "label": "Sign In / Register",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "My Account",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "My Orders",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "button",
+        "label": "Rewards & Offers",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "a",
+        "label": "Change location",
+        "href": "same page"
+      },
+      {
+        "tag": "button",
+        "label": "Register today",
+        "type": "(default submit)"
+      },
+      {
+        "tag": "select",
+        "label": "No. Of Guests",
+        "name": "adults",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Choose Your Date",
+        "type": "text",
+        "name": "bookingdate",
+        "form": 0
+      },
+      {
+        "tag": "select",
+        "label": "Booking Area",
+        "name": "bookingarea",
+        "form": 0
+      },
+      {
+        "tag": "select",
+        "label": "Booking Time Slot",
+        "name": "bookingtime",
+        "form": 0,
+        "disabled": true
+      },
+      {
+        "tag": "input",
+        "label": "First Name",
+        "type": "text",
+        "name": "firstName",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Last Name",
+        "type": "text",
+        "name": "lastName",
+        "form": 0
+      },
+      {
+        "tag": "input",
+        "label": "Email Address",
+        "type": "email",
+        "name": "email",
+        "form": 0
+      },
+      {
+        "tag": "div",
+        "label": "United Kingdom: +44",
+        "role": "combobox",
+        "form": 0,
+        "popup": true
+      },
+      {
+        "tag": "input",
+        "label": "Telephone Number",
+        "type": "tel",
+        "name": "contactNumber",
+        "autocomplete": "off",
+        "form": 0
+      },
+      {
+        "tag": "textarea",
+        "label": "Special Requests - Optional",
+        "name": "specialInstructions",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "privacy policy",
+        "href": "same site",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "terms and conditions",
+        "href": "same site",
+        "form": 0
+      },
+      {
+        "tag": "button",
+        "label": "BOOK NOW",
+        "type": "submit",
+        "name": "placeOrder",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "same page",
+        "form": 0
+      },
+      {
+        "tag": "a",
+        "label": "Menus",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "App",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Jobs",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Sustainability",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Policies",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Cookies & Privacy",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Terms & Conditions",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Accessibility",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "Contact",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "FAQs",
+        "href": "same site"
+      },
+      {
+        "tag": "a",
+        "label": "",
+        "href": "other site",
+        "alike": 2
+      },
+      {
+        "tag": "button",
+        "label": "close dialog",
+        "type": "button",
+        "shadow": true
+      },
+      {
+        "tag": "input",
+        "label": "First Name*",
+        "type": "text",
+        "name": "firstName",
+        "form": 1,
+        "shadow": true
+      },
+      {
+        "tag": "input",
+        "label": "Last Name*",
+        "type": "text",
+        "name": "lastName",
+        "form": 1,
+        "shadow": true
+      },
+      {
+        "tag": "input",
+        "label": "Email*",
+        "type": "email",
+        "name": "email",
+        "form": 1,
+        "shadow": true
+      },
+      {
+        "tag": "button",
+        "label": "Terms & Conditions",
+        "type": "button",
+        "form": 1,
+        "shadow": true
+      },
+      {
+        "tag": "button",
+        "label": "CONFIRM",
+        "type": "submit",
+        "form": 1,
+        "shadow": true
       }
     ]
   }
