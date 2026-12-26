@@ -20,6 +20,6 @@ export const headline = sentences.map((sentence, index) => ({
 }));
 
 export const deck = {
-  sentence: "Open source. Host it yourself.",
+  sentence: "Free for personal use. Host it yourself.",
   span: cues.closing.deck,
 };
