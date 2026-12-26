@@ -70,6 +70,16 @@ export const directoryTables: readonly StorageEntry[] = [
     ),
     export: exportNone("An Operator record, with the hash of a used code"),
   }),
+  tableEntry("directory", "first_owner_claim", {
+    scope: ownerColumn("owner_id"),
+    content: noOwnerContent(
+      "The hash of the code of the claim link, its times, and the id of the Owner who claimed the Instance"
+    ),
+    forget: keepBecause(
+      "The Operator's record that the Instance is claimed. A Forget of picked items has no id in this row, and the removal of a friend cannot remove the first Owner"
+    ),
+    export: exportNone("An Operator record, with the hash of a used code"),
+  }),
   tableEntry("directory", "owner_removals", {
     scope: ownerColumn("owner_id"),
     content: noOwnerContent(

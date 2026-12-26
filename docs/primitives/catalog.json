@@ -42,7 +42,8 @@
         "It also serves the Owner proof token route (/app/owner-proof-token): it checks the device secret like the socket route and signs a token with OWNER_PROOF_TOKEN_KEY for the Device and one Owner proof page, valid for 2 minutes.",
         "The Owner proof pages (/mcp/connect and /app/connect) take a Telegram login or an app Owner proof token, never both, through one Owner proof check (owner-proof.ts); a token is refused when it is expired, signed for another Device or page, or of a Device that is no longer in the Directory, and the page uses up the token like a login.",
         "It serves device management (device-management.ts, your-devices-page.ts, operator-device-routes.ts): the app lists the Devices of its own Owner and revokes one with its device secret, the Your devices page (/app/your-devices) revokes one Device for each Owner proof, and the Operator lists and revokes Devices; each revoke deletes the Device only for its own Owner and asks the Personal Agent to close the sockets of that Device. forgetDevicesAndCloseSockets runs Directory.forgetDevices and closes every device socket of the Owner.",
-        "It serves invites (operator-invite-routes.ts, telegram-invite.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message.",
+        "It serves invites (operator-invite-routes.ts, telegram-owner-link.ts): the Operator makes, lists, and cancels an invite, and the Edge answers a Telegram start link and its Let's go button with fixed texts and no model; the press adds the Owner through the Directory and gives the Personal Agent its first Owner message.",
+        "It serves the claim of the first Owner (operator-claim-routes.ts, telegram-owner-link.ts): on an Instance with no Owner, the Operator makes a one-time Telegram link and reads if a person claimed the Instance and if Billy sent the first message.",
         "It serves the removal of a friend (operator-removal-routes.ts): the Operator ends the access of an Owner who joined with an invite and undoes it, and the hourly scheduled handler deletes the data of each Owner whose 30 days are over, in steps that can run again (owner-removal/, decision 0117)."
       ],
       "roots": [
@@ -86,6 +87,7 @@
         "It pairs a Device only with a stored, unexpired code of an active Owner.",
         "It finds the Owner of a Channel Identity in the primary database for the Owner proof check.",
         "It holds the invites with the hash of each code: it adds, lists, and cancels an invite, finds a usable one, and joins a friend in one batch that adds the Owner and the Channel Identity and uses the invite, so one invite adds at most one Owner (invite-directory.ts).",
+        "It holds the one claim of the first Owner with the hash of its code: a new claim replaces an unused one, and the join adds an Owner only while the Directory has none (claim-directory.ts). Invites and the claim share the join batch (owner-join.ts).",
         "It holds the removals of friends: it suspends and restores an Owner who joined with an invite, claims the one Telegram text, gives the removals that are due, records a failed deletion, and deletes the rows of the Owner at the end (removal-directory.ts)."
       ],
       "roots": ["apps/agent/src/directory"],
@@ -1330,6 +1332,7 @@
         "request --pair-phone follows the Connect your phone button through the real Edge: it signs a Telegram login, opens /app/connect, posts its form twice, and pairs a Device with the code twice, and fails on an unexpected answer.",
         "device show pairs a Device on a running Instance and prints the newest page of the Display transcript with no new Owner text; with --press, --details, or --approve it first presses a message button, shows the Approval details, or approves the newest card.",
         "device list and device revoke list the Devices of an Owner and revoke one through the Operator routes; a revoke closes the open socket of that Device.",
+        "claim link makes the link and the QR code for the first Owner, claim status shows the state, claim wait waits for the claim and the first message, and claim flow proves the whole path on local Workers with fakes. Setup code uses claim.ts (makeClaimLink, readClaim, waitForClaim, waitForFirstMessage).",
         "invite add makes the Telegram link of an invite through the Operator route, invite list shows each invite with its state, and invite cancel ends an unused invite (decision 0116); invite flow proves the whole path on a local Worker with fakes.",
         "invite remove asks for confirmation with the name of the friend and the deletion date and ends their access, and invite undo-removal gives it back (decision 0117); invite removal-flow proves the removal, the undo, and the deletion with a moved clock and a check of each store."
       ],

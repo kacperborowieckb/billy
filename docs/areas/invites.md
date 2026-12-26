@@ -1,14 +1,27 @@
 # Invites
 
-The current rules for how the Operator adds a friend as a new Owner, and removes them. The reasons are in [decision 0116](../decisions/0116-invited-friends-share-the-instance.md) and [decision 0117](../decisions/0117-removal-and-forget-me-for-the-account.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code is in `src/directory/invite-directory.ts`, `src/edge/operator-invite-routes.ts`, and `src/edge/telegram-invite.ts` of `apps/agent`. The code of the removal is in `src/directory/removal-directory.ts`, `src/edge/operator-removal-routes.ts`, and `src/owner-removal/`.
+The current rules for how an Instance gets its first Owner, and how the Operator adds a friend as a new Owner and removes them. The reasons are in [decision 0116](../decisions/0116-invited-friends-share-the-instance.md) and [decision 0117](../decisions/0117-removal-and-forget-me-for-the-account.md). Terms follow [CONTEXT.md](../../CONTEXT.md). The code of the claim is in `src/directory/claim-directory.ts` and `src/edge/operator-claim-routes.ts` of `apps/agent`. The code of the invites is in `src/directory/invite-directory.ts` and `src/edge/operator-invite-routes.ts`. Both share `src/directory/owner-join.ts` and `src/edge/telegram-owner-link.ts`. The code of the removal is in `src/directory/removal-directory.ts`, `src/edge/operator-removal-routes.ts`, and `src/owner-removal/`.
 
-Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)), and remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)).
+Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperborowieckb/billy/issues/1000)), and remove a friend, undo the removal, and delete the data ([#1001](https://github.com/kacperborowieckb/billy/issues/1001)). The claim of the first Owner ([#1238](https://github.com/kacperborowieckb/billy/issues/1238)). `./billy setup` ([#1239](https://github.com/kacperborowieckb/billy/issues/1239)) does not use it yet.
 
 ## Why
 
 - A friend shares the Instance of the Operator, so only the Operator can add one ([decision 0116](../decisions/0116-invited-friends-share-the-instance.md)). Billy's chat gets no such power.
 - The Operator pays for each new Owner, so each one starts with the default [Owner Cost Limit](../decisions/0090-owner-cost-limit.md).
+- The first Owner is not a friend, so the claim is not a flag on an invite. The removal finds an Owner only through an invite, and thus no removal can reach the first Owner.
 - A stranger can find the bot, so a person with no link gets no answer, and a link costs no model request before the tap.
+
+## The first Owner
+
+- **The claim link.** On an Instance with no Owner, `pnpm control claim link` prints a one-time Telegram link and a QR code. The first person who opens it and taps `Let's go` becomes the first Owner. So a new Operator does not look for their Telegram user id.
+- **The same safety as an invite.** The link is `https://t.me/<bot>?start=claim_<code>`. The code has 256 random bits, the Directory stores only its SHA-256 hash, and the link works once and expires after 7 days. The code never reaches a Personal Agent, the Journal, or the model.
+- **Not an invite.** The claim has its own table with one row, so `invite list` does not show it, and `invite remove` cannot remove the first Owner. The welcome is `hey, i'm billy` and names no inviter.
+- **A new link replaces an unused one.** The old link stops at once, so a lost link is no problem.
+- **Only with no Owner.** The Operator route answers 409 when the Instance has an Owner. An unused link adds nobody after an Owner came another way (`owner add` or an invite). The check and the join are one D1 batch, so two people who tap at the same time give one Owner.
+- **The rest is the same as for a friend**: the answers to a link that does not work, to an Owner, and to a person with no link, the rate limit, and [the start](#the-friend) of the onboarding, which a repeated update does not start again.
+- **The state.** `GET /operator/claim` and `claim status` give one state. `no_link`: no Owner and no link. `waiting` and `expired`: the state of the link. `claimed`: the Owner Id and the state of the first message. `owned_without_claim`: an Owner came another way.
+- **The first message** is `waiting`, `sent`, or `failed`. `waiting` is also the answer when the Personal Agent cannot be read, so the claim itself is never hidden. `sent` means that Billy sent this Owner a text that is not a failure notice. A reaction does not count. `failed` gives the failed Turn as `failures` shows it. After the Operator fixes the cause, the Owner writes to Billy, and the answer changes the state to `sent`.
+- **For setup code.** `control/claim.ts` has `makeClaimLink`, `readClaim`, `waitForClaim`, and `waitForFirstMessage`. A wait goes on while the Worker does not answer, and each failure is a `ClaimFailed` with a closed `reason`. `claim wait` runs both waits.
 
 ## The Operator
 
@@ -44,4 +57,4 @@ Built: make, open, join, list, and cancel ([#1000](https://github.com/kacperboro
 
 ## Deploy
 
-The Directory migration `20261216100521_invites` adds the table `invites`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of this change. The migration `20261216105428_owner_removals` adds the table `owner_removals`, and it must also be applied first: `invite list` and the cron trigger read it. The deploy adds the cron trigger of `wrangler.jsonc`.
+The Directory migration `20261226122217_first_owner_claim` adds the table `first_owner_claim`. The Directory migration `20261216100521_invites` adds the table `invites`. Apply the Directory migrations with `wrangler d1 migrations apply` before a deploy of these changes. The migration `20261216105428_owner_removals` adds the table `owner_removals`, and it must also be applied first: `invite list` and the cron trigger read it. The deploy adds the cron trigger of `wrangler.jsonc`.

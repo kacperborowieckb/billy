@@ -14,6 +14,7 @@ import type {
   RestoredFriend,
 } from "../src/edge/operator-contract.ts";
 import { operatorGet, operatorPost } from "./operator-request.ts";
+import type { OperatorInstance } from "./operator-request.ts";
 
 export class InviteRequestRefused extends Data.TaggedError(
   "InviteRequestRefused"
@@ -24,11 +25,6 @@ export class InviteRequestRefused extends Data.TaggedError(
   override get message() {
     return `The Worker refused the invite request (${this.status}): ${this.detail}`;
   }
-}
-
-export interface OperatorInstance {
-  readonly workerUrl: string;
-  readonly token: string;
 }
 
 const bodyOrRefusal = Effect.fnUntraced(function* bodyOrRefusal(

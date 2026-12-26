@@ -25,12 +25,12 @@ const operatorReasons: Readonly<Record<FailureKind, string>> = {
 export const unknownKindReason =
   "The Journal has no failure kind for this Turn, because an earlier version recorded it";
 
-const turnFailedEntries = (entries: readonly JournalEntry[]) =>
+export const turnFailedEntries = (entries: readonly JournalEntry[]) =>
   entries.flatMap(({ recordedAt, record }) =>
     record._tag === "TurnFailed" ? [{ recordedAt, record }] : []
   );
 
-const failedTurnOf = Effect.fnUntraced(function* failedTurnOf({
+export const failedTurnOf = Effect.fnUntraced(function* failedTurnOf({
   recordedAt,
   record: { eventId, failure },
 }: ReturnType<typeof turnFailedEntries>[number]) {

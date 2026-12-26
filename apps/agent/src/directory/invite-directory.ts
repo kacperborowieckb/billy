@@ -1,19 +1,14 @@
-import { and, asc, eq, exists, gt, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { Effect, Option } from "effect";
 
-import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
-import type { ChannelIdentity } from "./channel-identity.ts";
 import type { DeletionStep } from "./deletion-steps.ts";
-import {
-  channelIdentities,
-  invites,
-  ownerRemovals,
-  owners,
-} from "./directory-schema.ts";
-import { openDatabase, runBatch, unavailable } from "./directory-session.ts";
+import { invites, ownerRemovals } from "./directory-schema.ts";
+import { openDatabase, unavailable } from "./directory-session.ts";
 import { inviteStateAt } from "./invite-state.ts";
 import type { InviteState } from "./invite-state.ts";
+import { joinAsOwner } from "./owner-join.ts";
+import type { OwnerJoin } from "./owner-join.ts";
 
 export interface NewInvite {
   readonly inviteId: string;
@@ -40,17 +35,6 @@ export interface ListedInvite {
   readonly ownerId: OwnerId | null;
   readonly removal: ListedRemoval | null;
 }
-
-export interface InviteJoin {
-  readonly codeHash: string;
-  readonly channelIdentity: ChannelIdentity;
-  readonly now: string;
-}
-
-export type InviteJoinOutcome =
-  | { readonly _tag: "Joined"; readonly ownerId: OwnerId }
-  | { readonly _tag: "AlreadyOwner" }
-  | { readonly _tag: "NotUsable" };
 
 export type InviteCancel = "Cancelled" | "AlreadyUsed" | "NoSuchInvite";
 
@@ -83,80 +67,26 @@ export const inviteDirectory = (database: D1Database) => {
     return Option.fromNullishOr(rows.at(0));
   });
 
-  const joinWithInvite = Effect.fnUntraced(function* joinWithInvite({
-    codeHash,
-    channelIdentity,
-    now,
-  }: InviteJoin) {
+  const joinWithInvite = Effect.fnUntraced(function* joinWithInvite(
+    join: OwnerJoin
+  ) {
+    const { codeHash, now } = join;
     const db = yield* primary();
-    const newOwnerId = OwnerIdSchema.make(crypto.randomUUID());
-    const newOwner = db
-      .select({ ownerId: owners.ownerId })
-      .from(owners)
-      .where(eq(owners.ownerId, newOwnerId));
-    const insertOwner = db.insert(owners).select(
-      db
-        .select({
-          ownerId: sql<OwnerId>`${newOwnerId}`.as("owner_id"),
-          status: sql<"active">`'active'`.as("status"),
-          createdAt: sql<string>`${now}`.as("created_at"),
-        })
-        .from(invites)
-        .where(
-          and(
-            isUsableInvite(codeHash, now),
-            notExists(
-              db
-                .select({ ownerId: channelIdentities.ownerId })
-                .from(channelIdentities)
-                .where(eq(channelIdentities.channelIdentity, channelIdentity))
-            )
-          )
-        )
+    const isThisInvite = eq(invites.codeHash, codeHash);
+    return yield* joinAsOwner(
+      db,
+      {
+        table: invites,
+        isUsable: isUsableInvite(codeHash, now),
+        useFor: (ownerId, wasAdded) =>
+          db
+            .update(invites)
+            .set({ ownerId, joinedAt: now })
+            .where(and(isThisInvite, wasAdded)),
+        isUsedBy: (ownerId) => and(isThisInvite, eq(invites.ownerId, ownerId)),
+      },
+      join
     );
-    const insertIdentity = db.insert(channelIdentities).select(
-      db
-        .select({
-          channelIdentity: sql<ChannelIdentity>`${channelIdentity}`.as(
-            "channel_identity"
-          ),
-          ownerId: owners.ownerId,
-        })
-        .from(owners)
-        .where(eq(owners.ownerId, newOwnerId))
-    );
-    const useInvite = db
-      .update(invites)
-      .set({ ownerId: newOwnerId, joinedAt: now })
-      .where(and(eq(invites.codeHash, codeHash), exists(newOwner)));
-    yield* runBatch(db, [insertOwner, insertIdentity, useInvite]).pipe(
-      Effect.mapError(unavailable)
-    );
-    const rows = yield* db
-      .select({
-        ownerId: channelIdentities.ownerId,
-        inviteId: invites.inviteId,
-      })
-      .from(channelIdentities)
-      .leftJoin(
-        invites,
-        and(
-          eq(invites.ownerId, channelIdentities.ownerId),
-          eq(invites.codeHash, codeHash)
-        )
-      )
-      .where(eq(channelIdentities.channelIdentity, channelIdentity))
-      .pipe(Effect.mapError(unavailable));
-    const owner = rows.at(0);
-    if (owner === undefined) {
-      return { _tag: "NotUsable" } satisfies InviteJoinOutcome;
-    }
-    return owner.inviteId === null
-      ? ({ _tag: "AlreadyOwner" } satisfies InviteJoinOutcome)
-      : ({
-          _tag: "Joined",
-          ownerId: owner.ownerId,
-        } satisfies InviteJoinOutcome);
   });
 
   const listInvites = Effect.fnUntraced(function* listInvites(now: string) {

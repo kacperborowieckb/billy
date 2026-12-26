@@ -4,7 +4,7 @@ export const edgeRoutes = [
     path: "/telegram/webhook",
     access: "Telegram secret token in X-Telegram-Bot-Api-Secret-Token",
     purpose:
-      "Receives a Telegram update, finds the Owner through the Directory, and stores the Event in the Owner's Personal Agent before it answers 200. For an invite link, it sends a fixed text, and the press of Let's go adds the Owner and starts the first Turn.",
+      "Receives a Telegram update, finds the Owner through the Directory, and stores the Event in the Owner's Personal Agent before it answers 200. For the claim link or an invite link, it sends a fixed text, and the press of Let's go adds the Owner and starts the first Turn.",
   },
   {
     method: "POST",
@@ -12,6 +12,20 @@ export const edgeRoutes = [
     access: "Operator token as Authorization: Bearer",
     purpose:
       "Adds an Owner with a Telegram Channel Identity through the Directory. Registration stays closed.",
+  },
+  {
+    method: "POST",
+    path: "/operator/claim",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Makes the claim link of an Instance with no Owner and answers with the Telegram link and its expiry. The first person who opens it and taps Let's go becomes the first Owner. It works once for 7 days, and a new link replaces an unused one. The Directory stores only the hash of the code in the link. An Instance with an Owner answers 409.",
+  },
+  {
+    method: "GET",
+    path: "/operator/claim",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Reads the state of the claim: no_link, waiting, expired, claimed, or owned_without_claim (an Owner came another way). For a claimed Instance it gives the Owner Id and the state of the first message of Billy: waiting, sent, or failed with the failed Turn. It holds no code, no hash, and no text.",
   },
   {
     method: "POST",

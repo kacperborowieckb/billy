@@ -1,23 +1,26 @@
 import { DateTime, Effect, Option } from "effect";
 
-import { joinCallbackData } from "../channels/telegram/invite-link.ts";
 import {
   alreadyOwnerText,
-  inviteRefusedText,
+  claimWelcomeText,
   inviteWelcomeText,
   letsGoLabel,
-} from "../channels/telegram/invite-texts.ts";
+  linkRefusedText,
+} from "../channels/telegram/owner-link-texts.ts";
 import type {
-  InviteJoinPressed,
-  InviteOpened,
-  InviteUpdate,
-} from "../channels/telegram/invite-update.ts";
+  OwnerLinkOpened,
+  OwnerLinkPressed,
+  OwnerLinkUpdate,
+} from "../channels/telegram/owner-link-update.ts";
+import { ownerLinkCallbackData } from "../channels/telegram/owner-link.ts";
+import type { OwnerLinkKind } from "../channels/telegram/owner-link.ts";
 import { answerPress } from "../channels/telegram/telegram-approval-answer.ts";
 import { telegramChannelName } from "../channels/telegram/telegram-channel.ts";
 import { telegramIdentity } from "../channels/telegram/telegram-identity.ts";
 import { sendPart } from "../channels/telegram/telegram-send.ts";
 import type { TelegramPart } from "../channels/telegram/telegram-send.ts";
 import { Directory } from "../directory/directory.ts";
+import type { OwnerJoin } from "../directory/owner-join.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { personalAgentFor } from "../personal-agent/personal-agent.ts";
 import { sha256Hex } from "../sha256-hex.ts";
@@ -31,16 +34,43 @@ const sendFixedText = Effect.fnUntraced(function* sendFixedText(
 ) {
   const delivery = yield* sendPart(telegramConfigOf(env), message);
   if (delivery._tag === "Failed") {
-    yield* Effect.logWarning("An invite text was not sent").pipe(
+    yield* Effect.logWarning("The text of an Owner link was not sent").pipe(
       Effect.annotateLogs({ httpStatus: delivery.httpStatus })
     );
   }
 });
 
+const welcomeTextOf = Effect.fnUntraced(function* welcomeTextOf(
+  kind: OwnerLinkKind,
+  codeHash: string
+) {
+  const directory = yield* Directory;
+  const now = DateTime.formatIso(yield* DateTime.now);
+  if (kind === "claim") {
+    return (yield* directory.isClaimUsable(codeHash, now))
+      ? Option.some(claimWelcomeText)
+      : Option.none();
+  }
+  const invite = yield* directory.findUsableInvite(codeHash, now);
+  return Option.map(invite, ({ inviterName }) =>
+    inviteWelcomeText(inviterName)
+  );
+});
+
+const joinWith = Effect.fnUntraced(function* joinWith(
+  kind: OwnerLinkKind,
+  join: OwnerJoin
+) {
+  const directory = yield* Directory;
+  return yield* kind === "claim"
+    ? directory.joinWithClaim(join)
+    : directory.joinWithInvite(join);
+});
+
 const startOnboarding = Effect.fnUntraced(function* startOnboarding(
   env: Env,
   ownerId: OwnerId,
-  { codeHash, press }: { codeHash: string; press: InviteJoinPressed }
+  { codeHash, press }: { codeHash: string; press: OwnerLinkPressed }
 ) {
   const sentAt = DateTime.formatIso(yield* DateTime.now);
   yield* Effect.tryPromise(async () => {
@@ -48,7 +78,7 @@ const startOnboarding = Effect.fnUntraced(function* startOnboarding(
     await personalAgent.receive({
       _tag: "OwnerMessage",
       channel: telegramChannelName,
-      channelUpdateId: `invite:${codeHash}`,
+      channelUpdateId: `${press.link.kind}:${codeHash}`,
       conversationId: press.conversationId,
       channelMessageId: press.channelMessageId,
       text: letsGoLabel,
@@ -58,7 +88,7 @@ const startOnboarding = Effect.fnUntraced(function* startOnboarding(
 });
 
 const answerOpened = Effect.fnUntraced(function* answerOpened(
-  { code, conversationId }: InviteOpened,
+  { link, conversationId }: OwnerLinkOpened,
   env: Env,
   { isOwner, startedAt }: { isOwner: boolean; startedAt: number }
 ) {
@@ -66,32 +96,32 @@ const answerOpened = Effect.fnUntraced(function* answerOpened(
     yield* sendFixedText(env, { conversationId, text: alreadyOwnerText });
     return;
   }
-  const directory = yield* Directory;
-  const invite = yield* directory.findUsableInvite(
-    yield* sha256Hex(code),
-    DateTime.formatIso(yield* DateTime.now)
+  const welcomeText = yield* welcomeTextOf(
+    link.kind,
+    yield* sha256Hex(link.code)
   );
-  if (Option.isNone(invite)) {
+  if (Option.isNone(welcomeText)) {
     yield* recordRefusal("unknown_sender", undefined, startedAt);
-    yield* sendFixedText(env, { conversationId, text: inviteRefusedText });
+    yield* sendFixedText(env, { conversationId, text: linkRefusedText });
     return;
   }
   yield* sendFixedText(env, {
     conversationId,
-    text: inviteWelcomeText(invite.value.inviterName),
-    keyboard: [[{ text: letsGoLabel, callback_data: joinCallbackData(code) }]],
+    text: welcomeText.value,
+    keyboard: [
+      [{ text: letsGoLabel, callback_data: ownerLinkCallbackData(link) }],
+    ],
   });
 });
 
-const answerJoinPressed = Effect.fnUntraced(function* answerJoinPressed(
-  press: InviteJoinPressed,
+const answerPressed = Effect.fnUntraced(function* answerPressed(
+  press: OwnerLinkPressed,
   env: Env,
   startedAt: number
 ) {
-  const { code, conversationId, pressId, senderId } = press;
-  const codeHash = yield* sha256Hex(code);
-  const directory = yield* Directory;
-  const join = yield* directory.joinWithInvite({
+  const { link, conversationId, pressId, senderId } = press;
+  const codeHash = yield* sha256Hex(link.code);
+  const join = yield* joinWith(link.kind, {
     codeHash,
     channelIdentity: telegramIdentity(senderId),
     now: DateTime.formatIso(yield* DateTime.now),
@@ -102,13 +132,13 @@ const answerJoinPressed = Effect.fnUntraced(function* answerJoinPressed(
     yield* sendFixedText(env, { conversationId, text: alreadyOwnerText });
   } else {
     yield* recordRefusal("unknown_sender", undefined, startedAt);
-    yield* sendFixedText(env, { conversationId, text: inviteRefusedText });
+    yield* sendFixedText(env, { conversationId, text: linkRefusedText });
   }
   yield* answerPress(telegramConfigOf(env))({ pressId });
 });
 
-export const answerInvite = Effect.fnUntraced(function* answerInvite(
-  update: InviteUpdate,
+export const answerOwnerLink = Effect.fnUntraced(function* answerOwnerLink(
+  update: OwnerLinkUpdate,
   env: Env,
   startedAt: number
 ) {
@@ -132,5 +162,5 @@ export const answerInvite = Effect.fnUntraced(function* answerInvite(
   }
   yield* update._tag === "Opened"
     ? answerOpened(update, env, { isOwner: Option.isSome(owner), startedAt })
-    : answerJoinPressed(update, env, startedAt);
+    : answerPressed(update, env, startedAt);
 });

@@ -8,7 +8,7 @@ Closes the open MVP question "How the Directory is stored".
 
 ## Decision
 
-Store the Directory in D1. It holds Channel Identities, Owner Ids, Owner status, Registration state, Devices with their pairing codes, and [invites](../areas/invites.md). It holds no other Owner data; that stays in each Personal Agent ([0004](0004-owners-and-channels.md)).
+Store the Directory in D1. It holds Channel Identities, Owner Ids, Owner status, Registration state, Devices with their pairing codes, [invites](../areas/invites.md), and the [claim of the first Owner](../areas/invites.md#the-first-owner). It holds no other Owner data; that stays in each Personal Agent ([0004](0004-owners-and-channels.md)).
 
 - The Edge reads the Directory on each Channel request through the D1 Sessions API, so reads can use read replicas near the Edge.
 - Writes (Registration, status changes) go to the primary.

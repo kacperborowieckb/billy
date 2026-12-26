@@ -1,6 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import { accessEndedText } from "../channels/telegram/invite-texts.ts";
+import { accessEndedText } from "../channels/telegram/owner-link-texts.ts";
 import { privateChatOf } from "../channels/telegram/telegram-identity.ts";
 import { sendPart } from "../channels/telegram/telegram-send.ts";
 import { Directory } from "../directory/directory.ts";

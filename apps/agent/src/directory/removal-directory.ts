@@ -19,6 +19,7 @@ import {
   owners,
 } from "./directory-schema.ts";
 import { openDatabase, runBatch, unavailable } from "./directory-session.ts";
+import type { DirectoryDatabase } from "./directory-session.ts";
 
 export interface FriendRemovalRequest {
   readonly inviteId: string;
@@ -55,8 +56,6 @@ export interface FailedDeletion {
   readonly step: DeletionStep;
   readonly now: string;
 }
-
-type DirectoryDatabase = Effect.Success<ReturnType<typeof openDatabase>>;
 
 const joinedFriendOf = Effect.fnUntraced(function* joinedFriendOf(
   db: DirectoryDatabase,

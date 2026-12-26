@@ -6,6 +6,7 @@ import { goalsReportOf } from "../goals-report/goals-report.ts";
 import { queryMissCounts } from "../routine/query-miss-counts.ts";
 import { wakeReasonsOfDay } from "../wake-reason/wake-reasons-of-day.ts";
 import { failedTurnsSince } from "./failed-turns.ts";
+import { firstMessage } from "./first-message.ts";
 import type { SelfStartedBudgetBehavior } from "./self-started-budget.ts";
 import {
   newestTraceSkeletons,
@@ -14,6 +15,7 @@ import {
 
 type ReportEffect =
   | ReturnType<typeof failedTurnsSince>
+  | ReturnType<typeof firstMessage>
   | ReturnType<typeof goalsReportOf>
   | ReturnType<typeof newestTraceSkeletons>
   | ReturnType<typeof queryMissCounts>
@@ -46,6 +48,10 @@ export class OperatorReportsPort extends RpcTarget {
 
   async failedTurns(since: string | undefined) {
     return await this.host.run(failedTurnsSince(since));
+  }
+
+  async firstMessage() {
+    return await this.host.run(firstMessage());
   }
 
   async queryMissCounts() {

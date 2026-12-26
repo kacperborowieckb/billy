@@ -5,6 +5,7 @@ import { OwnerIdSchema } from "../owner-id.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { ChannelIdentityTaken } from "./channel-identity-taken.ts";
 import type { ChannelIdentity } from "./channel-identity.ts";
+import { claimDirectory } from "./claim-directory.ts";
 import { deviceDirectory } from "./device-directory.ts";
 import {
   channelIdentities,
@@ -150,6 +151,7 @@ const makeDirectory = (database: D1Database) => {
     registrationState,
     ...deviceDirectory(database),
     ...inviteDirectory(database),
+    ...claimDirectory(database),
     ...removalDirectory(database),
   };
 };

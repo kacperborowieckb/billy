@@ -163,6 +163,40 @@ export const QueryMissCountsResponseSchema = Schema.Struct({
 
 export type QueryMissCountsResponse = typeof QueryMissCountsResponseSchema.Type;
 
+export const FirstMessageSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("waiting") }),
+  Schema.Struct({ state: Schema.Literal("sent") }),
+  Schema.Struct({
+    state: Schema.Literal("failed"),
+    failure: Schema.NullOr(FailedTurnSchema),
+  }),
+]);
+
+export type FirstMessage = typeof FirstMessageSchema.Type;
+
+export const ClaimLinkSchema = Schema.Struct({
+  link: Schema.String,
+  expiresAt: Schema.String,
+});
+
+export type ClaimLink = typeof ClaimLinkSchema.Type;
+
+export const ClaimSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("no_link") }),
+  Schema.Struct({
+    state: Schema.Literals(["waiting", "expired"]),
+    expiresAt: Schema.String,
+  }),
+  Schema.Struct({
+    state: Schema.Literal("claimed"),
+    ownerId: Schema.String,
+    firstMessage: FirstMessageSchema,
+  }),
+  Schema.Struct({ state: Schema.Literal("owned_without_claim") }),
+]);
+
+export type Claim = typeof ClaimSchema.Type;
+
 export const OwnerListSchema = Schema.Struct({
   owners: Schema.Array(
     Schema.Struct({
