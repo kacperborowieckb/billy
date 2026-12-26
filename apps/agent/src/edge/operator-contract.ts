@@ -367,6 +367,12 @@ export const RunningVersionSchema = Schema.Struct({
 
 export type RunningVersion = typeof RunningVersionSchema.Type;
 
+export const TelegramWebhookRemovalSchema = Schema.Struct({
+  webhook: Schema.Literals(["removed", "not-set", "other-address"]),
+});
+
+export type TelegramWebhookRemoval = typeof TelegramWebhookRemovalSchema.Type;
+
 export const ListDevicesRequestSchema = Schema.Struct({
   ownerId: Schema.String.pipe(Schema.check(Schema.isMinLength(1))),
 });

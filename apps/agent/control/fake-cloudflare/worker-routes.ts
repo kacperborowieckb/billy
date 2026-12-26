@@ -44,6 +44,17 @@ const deleteWorker = withWorker(({ name }, { account, change }: ChangeCall) => {
   return accept({ id: fakeId(name) });
 });
 
+const secretNameIn = (body: unknown) =>
+  (body as { readonly name: string }).name;
+
+const setSecret = withWorker(
+  ({ name }, { account, body, change }: ChangeCall) => {
+    const secret = secretNameIn(body);
+    change(`${secret} of ${name}`, account.contents);
+    return accept({ name: secret, type: "secret_text" });
+  }
+);
+
 const namespacesOf = ({ contents }: FakeAccount) =>
   contents.workers.flatMap(({ name, durableClasses }) =>
     durableClasses.map(({ className, namespaceId }) => ({
@@ -108,6 +119,12 @@ export const workerRoutes: readonly Route[] = [
     path: /^workers\/scripts\/(?<reference>[^/]+)$/u,
     changes: "worker",
     answer: deleteWorker,
+  },
+  {
+    method: "PUT",
+    path: /^workers\/scripts\/(?<reference>[^/]+)\/secrets$/u,
+    changes: "worker-secret",
+    answer: setSecret,
   },
   {
     method: "GET",

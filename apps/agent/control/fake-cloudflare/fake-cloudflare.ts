@@ -88,7 +88,7 @@ export const createFakeCloudflare = (shapes: readonly FakeAccountShape[]) => {
       ),
       body: await bodyOf(request),
     };
-    if (route.method !== "DELETE") {
+    if (!("changes" in route)) {
       return route.answer(call);
     }
     if (refusedKinds.has(route.changes)) {

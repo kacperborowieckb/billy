@@ -55,6 +55,7 @@ import {
   handleRefreshMcpConnection,
 } from "./operator-routes.ts";
 import { handleReadRunningVersion } from "./operator-running-version-route.ts";
+import { handleRemoveTelegramWebhook } from "./operator-telegram-webhook-route.ts";
 import { handleReadWakeReasons } from "./operator-wake-reasons-route.ts";
 import { handleOwnerProofToken } from "./owner-proof-token-route.ts";
 import { handlePhonePairing } from "./phone-pairing.ts";
@@ -98,6 +99,7 @@ const handlers: Record<
   "GET /operator/goals-report": handleReadGoalsReport,
   "GET /operator/wake-reasons": handleReadWakeReasons,
   "GET /operator/running-version": handleReadRunningVersion,
+  "POST /operator/telegram-webhook/remove": handleRemoveTelegramWebhook,
   "GET /operator/deliveries": handleReadDelivery,
   "GET /operator/traces": handleReadTrace,
   "GET /operator/cost-limits": handleReadCostLimits,

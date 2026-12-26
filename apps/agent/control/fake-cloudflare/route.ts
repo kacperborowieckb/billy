@@ -2,6 +2,7 @@ import type { FakeAccount } from "./account.ts";
 
 export type ChangeKind =
   | "worker"
+  | "worker-secret"
   | "workflow"
   | "container-application"
   | "image"
@@ -30,7 +31,7 @@ interface ReadRoute {
 }
 
 interface ChangeRoute {
-  readonly method: "DELETE";
+  readonly method: "DELETE" | "PUT";
   readonly path: RegExp;
   readonly changes: ChangeKind;
   readonly answer: (call: ChangeCall) => Response;

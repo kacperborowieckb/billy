@@ -206,6 +206,13 @@ export const edgeRoutes = [
       "Answers with the Git commit that the running Worker was deployed from (commit), from the var DEPLOYED_COMMIT that the deploy command sets. A deploy without the var answers with a null commit. It reads no data of an Owner.",
   },
   {
+    method: "POST",
+    path: "/operator/telegram-webhook/remove",
+    access: "Operator token as Authorization: Bearer",
+    purpose:
+      "Removes the webhook of the Telegram bot of this Instance, before ./billy delete removes the Worker that holds the bot token. It answers with removed, not-set, or other-address: a webhook that points to a different address stays, because a different Instance can use the bot now. When Telegram does not answer, it answers 502. It reads no data of an Owner.",
+  },
+  {
     method: "GET",
     path: "/operator/deliveries",
     access: "Operator token as Authorization: Bearer",
