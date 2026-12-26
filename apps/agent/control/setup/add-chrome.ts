@@ -94,25 +94,29 @@ const buildAndPush = Effect.fnUntraced(function* buildAndPush(
   );
 });
 
-const deployChrome = Effect.fnUntraced(function* deployChrome(
+const deployContainer = Effect.fnUntraced(function* deployContainer(
   step: ChromeStep,
-  { tag }: ChromeImage,
   pinnedReference: string
 ) {
-  yield* Console.log(
-    "Deploying Billy with his Chrome. This can take 5 minutes..."
-  );
   const deployed = yield* readDeployedInstance(step);
-  const { vars } = deployed.worker;
   yield* deployWorker({
     config: yield* configOfWorker(deployed, {
-      vars,
+      vars: deployed.worker.vars,
       chromeImage: pinnedReference,
     }),
     secrets: {},
   });
+});
+
+const switchToOwnChrome = Effect.fnUntraced(function* switchToOwnChrome(
+  step: ChromeStep,
+  { tag }: ChromeImage
+) {
+  const deployed = yield* readDeployedInstance(step);
   yield* deployWorker({
-    config: yield* configOfWorker(deployed, { vars: withOwnChrome(vars, tag) }),
+    config: yield* configOfWorker(deployed, {
+      vars: withOwnChrome(deployed.worker.vars, tag),
+    }),
     secrets: {},
   });
 });
@@ -137,11 +141,13 @@ export const addChrome = Effect.fnUntraced(
     }
     const startedAt = yield* Clock.currentTimeMillis;
     yield* Console.log(chromeStartsText);
-    yield* deployChrome(
-      step,
-      image,
-      pushedImage ?? (yield* buildAndPush(deployed, image))
+    const pinnedReference =
+      pushedImage ?? (yield* buildAndPush(deployed, image));
+    yield* Console.log(
+      "Deploying Billy with his Chrome. This can take 5 minutes..."
     );
+    yield* deployContainer(step, pinnedReference);
+    yield* switchToOwnChrome(step, image);
     yield* Console.log(
       chromeReadyText((yield* Clock.currentTimeMillis) - startedAt)
     );

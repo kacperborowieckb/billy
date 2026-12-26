@@ -44,7 +44,7 @@ An Instance has a name, `billy` by default, and `--name` gives a different one. 
 
 After the last screen, setup gives Billy his own Chrome: the [Owner Computer](browser.md#the-owner-computer) with the engine `computer`. The person can chat in this time.
 
-- **The steps.** Setup builds the image with Docker, sends it to the registry of the account, and deploys the Worker with the container. Then a second deploy changes `BROWSER_ENGINE` to `computer` and keeps the tag of the image in `SETUP_RECORD`. Until this last step Billy works on `browser-run`, or on his earlier image.
+- **The steps.** Setup builds the image with Docker, sends it to the registry of the account, and deploys the Worker with the container. Then a second deploy changes `BROWSER_ENGINE` to `computer` and keeps the tag of the image in `SETUP_RECORD`. Until this last step a new Instance works on `browser-run`.
 - **No Docker.** Setup says that Docker is missing and ends with success. The next `./billy setup` adds Chrome. When the image is already in the registry, no Docker is necessary.
 - **A failure.** The last screen came already, and Billy works. Setup says that only the Chrome step did not finish, gives the command for the next run, and exits with 1. That run goes on from what is done.
 - **On the computer of the Operator.** The build runs in Docker and stops with setup, also after Ctrl+C. Setup removes the image after the push. The build cache of Docker and the login of `wrangler` to the registry, which is valid for 15 minutes, stay.
