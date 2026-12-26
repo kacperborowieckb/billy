@@ -1,6 +1,11 @@
 import { sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 
+import type { ContactDetailName } from "../contact-details/contact-detail-names.ts";
+import {
+  contactDetailsOfForget,
+  sourceTurnsOfContactDetails,
+} from "../contact-details/contact-details-forget.ts";
 import {
   goalPlanIdsOfProfileEntries,
   turnEventIdsOfGoalHelps,
@@ -30,6 +35,7 @@ export class ForgetScopeRefused extends Data.TaggedError("ForgetScopeRefused")<{
 export interface ForgetPick {
   readonly noteIds: readonly string[];
   readonly profileEntryIds: readonly string[];
+  readonly contactDetailNames: readonly ContactDetailName[];
   readonly routineIds: readonly string[];
   readonly fileIds: readonly string[];
   readonly triggerIds: readonly string[];
@@ -91,6 +97,7 @@ const trackerIdsOf = Effect.fnUntraced(function* trackerIdsOf(
 interface PickedSources {
   readonly noteIds: readonly string[];
   readonly profileEntryIds: readonly string[];
+  readonly contactDetailIds: readonly string[];
   readonly routineIds: readonly string[];
   readonly scheduleIds: readonly string[];
   readonly fileIds: readonly string[];
@@ -101,6 +108,7 @@ interface PickedSources {
 const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   noteIds,
   profileEntryIds,
+  contactDetailIds,
   routineIds,
   scheduleIds,
   fileIds,
@@ -124,6 +132,7 @@ const sourceTurnsOf = Effect.fnUntraced(function* sourceTurnsOf({
   const helpSourceIds = [...goalPlanIds, ...noteIds, ...triggerIds];
   return sortedUnique([
     ...idsOf([...rows, ...fileRows, ...answeringRows], "id"),
+    ...(yield* sourceTurnsOfContactDetails(contactDetailIds)),
     ...(yield* turnEventIdsOfGoalPlans(goalPlanIds)),
     ...(yield* turnEventIdsOfGoalHelps(helpSourceIds)),
   ]);
@@ -223,6 +232,7 @@ const reachWithCopiesOf = Effect.fnUntraced(function* reachWithCopiesOf(
 export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   noteIds: pickedNoteIds,
   profileEntryIds: pickedProfileEntryIds,
+  contactDetailNames: pickedContactDetailNames,
   routineIds: pickedRoutineIds,
   fileIds: pickedFileIds,
   triggerIds: pickedTriggerIds,
@@ -232,6 +242,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   if (
     pickedNoteIds.length +
       pickedProfileEntryIds.length +
+      pickedContactDetailNames.length +
       pickedRoutineIds.length +
       pickedFileIds.length +
       pickedTriggerIds.length +
@@ -241,7 +252,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     return yield* new ForgetScopeRefused({ reason: "nothing_picked" });
   }
   const storedNoteIds = yield* existingIds("notes", "note_id", pickedNoteIds);
-  const profileEntryIds = yield* existingIds(
+  const storedProfileEntryIds = yield* existingIds(
     "profile_entries",
     "entry_id",
     pickedProfileEntryIds
@@ -262,16 +273,27 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     "goal_plan_id",
     pickedGoalPlanIds
   );
+  const contactDetailsPicked = yield* contactDetailsOfForget({
+    names: pickedContactDetailNames,
+    profileEntryIds: storedProfileEntryIds,
+  });
+  const { contactDetailIds } = contactDetailsPicked;
   if (
+    !contactDetailsPicked.areAllKept ||
     storedGoalPlanIds.length !== sortedUnique(pickedGoalPlanIds).length ||
     storedTriggerIds.length !== sortedUnique(pickedTriggerIds).length ||
     storedNoteIds.length !== sortedUnique(pickedNoteIds).length ||
     fileIds.length !== sortedUnique(pickedFileIds).length ||
-    profileEntryIds.length !== sortedUnique(pickedProfileEntryIds).length ||
+    storedProfileEntryIds.length !==
+      sortedUnique(pickedProfileEntryIds).length ||
     routineIds.length !== sortedUnique(pickedRoutineIds).length
   ) {
     return yield* new ForgetScopeRefused({ reason: "unknown_ids" });
   }
+  const profileEntryIds = sortedUnique([
+    ...storedProfileEntryIds,
+    ...contactDetailsPicked.profileEntryIds,
+  ]);
   const derived = yield* fileDerivedRecordsOf(fileIds);
   const noteIds = yield* withReplacedNotes([
     ...storedNoteIds,
@@ -279,8 +301,15 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   ]);
   const { trackerEntryIds } = derived;
   const picksOneUnsplittableItem =
-    storedNoteIds.length + fileIds.length + storedTriggerIds.length === 1 &&
-    profileEntryIds.length + routineIds.length + storedGoalPlanIds.length === 0;
+    storedNoteIds.length +
+      fileIds.length +
+      storedTriggerIds.length +
+      pickedContactDetailNames.length ===
+      1 &&
+    storedProfileEntryIds.length +
+      routineIds.length +
+      storedGoalPlanIds.length ===
+      0;
   if (!picksOneUnsplittableItem && noteIds.length > maxPlannedNotes) {
     return yield* new ForgetScopeRefused({ reason: "too_many" });
   }
@@ -296,6 +325,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   const recordIds = [
     ...noteIds,
     ...profileEntryIds,
+    ...contactDetailIds,
     ...routineIds,
     ...(yield* trackerIdsOf(routineIds)),
     ...scheduleIds,
@@ -310,6 +340,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   const sourceTurns = yield* sourceTurnsOf({
     noteIds,
     profileEntryIds,
+    contactDetailIds,
     routineIds,
     scheduleIds,
     fileIds,
@@ -339,6 +370,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
   return {
     noteIds,
     profileEntryIds,
+    contactDetailIds,
     routineIds,
     fileIds,
     triggerIds,
@@ -359,6 +391,7 @@ export const forgetScopeOf = Effect.fnUntraced(function* forgetScopeOf({
     storeRows: yield* pickedStoreRows(rows, {
       noteIds,
       profileEntryIds,
+      contactDetailIds,
       scheduleIds,
       fileIds,
       pageIds: pages.pageIds,

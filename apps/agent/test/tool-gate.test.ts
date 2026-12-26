@@ -746,6 +746,16 @@ const localChanges: Readonly<Record<string, readonly LocalChange[]>> = {
       reversal: "RestorePreference",
     },
   ],
+  contact_details: [
+    {
+      input: { action: "set", name: "phone", value: "555 010 203" },
+      reversal: "RestoreContactDetail",
+    },
+    {
+      input: { action: "delete", name: "phone" },
+      reversal: "RestoreContactDetail",
+    },
+  ],
   update_profile: [
     {
       input: { action: "remove", entryId: "a" },

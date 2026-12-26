@@ -4,6 +4,8 @@ import {
   shortenedTo,
 } from "../approval/approval-summary.ts";
 import { channelChats } from "../channels/channel-chats.ts";
+import { contactDetailWords } from "../contact-details/contact-detail-names.ts";
+import type { ContactDetailName } from "../contact-details/contact-detail-names.ts";
 import type { ForgetScope } from "./forget-plan.ts";
 import { treatmentOfStore } from "./forget-treatments.ts";
 
@@ -35,6 +37,7 @@ export interface PreviewTexts {
   readonly noteTexts: readonly string[];
   readonly replacedNoteTexts: readonly string[];
   readonly profileTexts: readonly string[];
+  readonly contactDetailNames: readonly ContactDetailName[];
   readonly routineNames: readonly string[];
   readonly fileNames: readonly string[];
   readonly watchLabels: readonly string[];
@@ -58,6 +61,15 @@ export const forgetCountsLine = (scope: ForgetScope) =>
   [
     countOf(scope.noteIds.length, "Note", "Notes"),
     countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries"),
+    ...(scope.contactDetailIds.length === 0
+      ? []
+      : [
+          countOf(
+            scope.contactDetailIds.length,
+            "value of the Contact Details",
+            "values of the Contact Details"
+          ),
+        ]),
     ...(scope.routineIds.length === 0
       ? []
       : [countOf(scope.routineIds.length, "Routine", "Routines")]),
@@ -125,6 +137,7 @@ const previewWith = (
     noteTexts,
     replacedNoteTexts,
     profileTexts,
+    contactDetailNames,
     routineNames,
     fileNames,
     watchLabels,
@@ -163,6 +176,11 @@ const previewWith = (
       ? []
       : [
           `- ${countOf(scope.profileEntryIds.length, "Profile entry", "Profile entries")}: ${quotedTitles(profileTexts, titleCharacters)}`,
+        ]),
+    ...(contactDetailNames.length === 0
+      ? []
+      : [
+          `- ${countOf(contactDetailNames.length, "Contact Detail", "Contact Details")}: ${listText(contactDetailNames.map((name) => `your ${contactDetailWords[name]}`))}, with every earlier value.`,
         ]),
     ...(scope.routineIds.length === 0
       ? []

@@ -18,6 +18,7 @@ import { BrowserTaskQueue } from "../browser-task/browser-task-queue.ts";
 import { CoachingSignals } from "../coaching/coaching-signals.ts";
 import { recordScriptRunReads } from "../code-mode/script-run-reads.ts";
 import { ScriptRunner } from "../code-mode/script-runner.ts";
+import { ContactDetails } from "../contact-details/contact-details.ts";
 import { OwnerCostLimits } from "../cost-limit/owner-cost-limits.ts";
 import { Files } from "../file/files.ts";
 import { ForgetExecutor } from "../forget/forget-executor.ts";
@@ -214,6 +215,7 @@ export const agentToolServices = Effect.gen(
       files: yield* Files,
       notes: yield* Notes,
       profile: yield* Profile,
+      contactDetails: yield* ContactDetails,
       proactiveMessages: yield* ProactiveMessages,
       preferences: yield* OwnerPreferences,
       schedules: yield* Schedules,

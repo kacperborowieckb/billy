@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 
+import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
 import { sha256Hex } from "../sha256-hex.ts";
 
 const IdsSchema = Schema.Array(Schema.String);
@@ -12,6 +13,9 @@ const StoreRowsSchema = Schema.Struct({
 export const ForgetScopeSchema = Schema.Struct({
   noteIds: IdsSchema,
   profileEntryIds: IdsSchema,
+  contactDetailIds: IdsSchema.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
   routineIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   fileIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   triggerIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
@@ -42,6 +46,7 @@ export type ForgetScope = typeof ForgetScopeSchema.Type;
 export const recordIdsOf = (scope: ForgetScope) => [
   ...scope.noteIds,
   ...scope.profileEntryIds,
+  ...scope.contactDetailIds,
   ...scope.routineIds,
   ...scope.scheduleIds,
   ...scope.fileIds,
@@ -57,6 +62,9 @@ const ForgetPickedSchema = Schema.Struct({
   profileEntryIds: IdsSchema,
   routineIds: IdsSchema,
   fileIds: IdsSchema,
+  contactDetailNames: Schema.Array(Schema.Literals(contactDetailNames)).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([]))
+  ),
   triggerIds: IdsSchema.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   goalPlanIds: IdsSchema.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([]))
@@ -75,7 +83,7 @@ export const ForgetPlanSchema = Schema.Struct({
 export type ForgetPlan = typeof ForgetPlanSchema.Type;
 
 export const pickedOf = ({ picked, scope }: ForgetPlan): ForgetPicked =>
-  picked ?? scope;
+  picked ?? { ...scope, contactDetailNames: [] };
 
 export const encodeForgetPlan = Schema.encodeSync(
   Schema.fromJsonString(ForgetPlanSchema)

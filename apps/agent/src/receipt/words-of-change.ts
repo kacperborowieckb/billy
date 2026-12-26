@@ -8,6 +8,10 @@ export const spokenChangeOfWords: Readonly<Record<ChangeWords, SpokenChange>> =
     "change to a Note": spokenChange("change", "a note"),
     "change to an Open Loop": spokenChange("mark", "a note as done"),
     "change to the Profile": spokenChange("change", "what I know about you"),
+    "change to the Contact Details": spokenChange(
+      "change",
+      "your contact details"
+    ),
     "save of a habit": spokenChange("learn", "a new habit"),
     "change to the time zone": spokenChange("change", "your time zone"),
     "change to Quiet Hours": spokenChange("change", "your quiet hours"),

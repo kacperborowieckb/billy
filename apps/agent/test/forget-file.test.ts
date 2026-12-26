@@ -99,6 +99,7 @@ const planFor = async (ownerId: string, noteIds: string[], fileIds: string[]) =>
           plans.preview({
             noteIds,
             profileEntryIds: [],
+            contactDetailNames: [],
             routineIds: [],
             fileIds,
             triggerIds: [],

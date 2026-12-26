@@ -94,6 +94,11 @@ const localTable: Readonly<Record<string, readonly Row[]>> = {
   snooze_check_in: [row("Undoable")],
   answer_check_in: [row("Undoable")],
   update_profile: [row("Undoable", { action: "remove", entryId: "a" })],
+  contact_details: [
+    row("Read", { action: "read" }),
+    row("Undoable", { action: "set", name: "phone", value: "555 010 203" }),
+    row("Undoable", { action: "delete", name: "phone" }),
+  ],
   learn_style: [row("Undoable")],
   settings: [
     row("Undoable", { op: "time_zone", timeZone: "Europe/Warsaw" }),

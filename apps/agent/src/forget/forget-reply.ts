@@ -23,6 +23,7 @@ const recordsLine = ({
 export const forgetReplyText = ({
   notes,
   profileEntries,
+  contactDetailValues,
   routines,
   cancelledSchedules,
   cancelledApprovals,
@@ -47,9 +48,15 @@ export const forgetReplyText = ({
       : [
           `I deleted ${countOf(trackerEntries, "logged day", "logged days")} that came from ${files === 1 ? "the File" : "the Files"}.`,
         ]),
-    ...(watches + goalPlans > 0 && notes + profileEntries + routines === 0
+    ...(watches + goalPlans + contactDetailValues > 0 &&
+    notes + profileEntries + routines === 0
       ? []
       : [recordsLine({ notes, profileEntries, routines })]),
+    ...(contactDetailValues === 0
+      ? []
+      : [
+          `I deleted ${countOf(contactDetailValues, "value", "values")} from your Contact Details.`,
+        ]),
     ...(watches === 0
       ? []
       : [

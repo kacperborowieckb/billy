@@ -2,9 +2,11 @@ import { and, asc, desc, eq, gte, like, lt } from "drizzle-orm";
 import { Context, Effect, Layer, Schema } from "effect";
 
 import { jobTurnEventIdPrefixOf } from "../background-job/job-turn-event-id.ts";
+import { storedContactDetailMask } from "../contact-details/contact-detail-mask.ts";
 import type { OwnerId } from "../owner-id.ts";
 import { AgentStorage } from "../personal-agent/agent-storage.ts";
 import { journalEntries } from "../personal-agent/storage-schema.ts";
+import { journalRecordWithChangedContent } from "./journal-content.ts";
 import { JournalRecordSchema } from "./journal-record.ts";
 import type { JournalRecord } from "./journal-record.ts";
 
@@ -33,6 +35,8 @@ export const restartCountOf = (entries: readonly JournalEntry[]) =>
 
 const RecordJsonSchema = Schema.fromJsonString(JournalRecordSchema);
 
+const encodeRecord = Schema.encodeUnknownSync(RecordJsonSchema);
+
 const decodeRecord = Schema.decodeUnknownSync(RecordJsonSchema);
 
 const toJournalEntry = (
@@ -48,17 +52,20 @@ const makeJournal = (ownerId: OwnerId) =>
   Effect.gen(function* makeJournalEffect() {
     const { database } = yield* AgentStorage;
 
-    const append = (record: JournalRecord) =>
-      database
-        .insert(journalEntries)
-        .values({
-          ownerId,
-          recordedAt: new Date().toISOString(),
-          kind: record._tag,
-          eventId: record.eventId,
-          record: Schema.encodeSync(RecordJsonSchema)(record),
-        })
-        .pipe(Effect.asVoid);
+    const append = Effect.fnUntraced(function* append(record: JournalRecord) {
+      const mask = yield* storedContactDetailMask(database);
+      yield* database.insert(journalEntries).values({
+        ownerId,
+        recordedAt: new Date().toISOString(),
+        kind: record._tag,
+        eventId: record.eventId,
+        record: encodeRecord(
+          mask === undefined
+            ? record
+            : journalRecordWithChangedContent(record, mask)
+        ),
+      });
+    });
 
     const read = database
       .select()

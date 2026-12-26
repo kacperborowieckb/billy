@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { contactDetailNames } from "../contact-details/contact-detail-names.ts";
 import { GoalPlanContentSchema } from "../goal-plan/goal-plan.ts";
 import {
   followUpGroups,
@@ -102,6 +103,11 @@ export const UndoInverseSchema = Schema.Union([
     movedSchedules: Schema.Array(MovedScheduleSchema),
   }),
   Schema.TaggedStruct("RestoreProfileEntry", oneOrMore(profileEntryFields)),
+  Schema.TaggedStruct("RestoreContactDetail", {
+    name: Schema.Literals(contactDetailNames),
+    setId: Schema.optionalKey(Schema.String),
+    endedId: Schema.optionalKey(Schema.String),
+  }),
   Schema.TaggedStruct("ReopenOpenLoop", oneOrMore(closedOpenLoopFields)),
   Schema.TaggedStruct("RestoreNote", NoteEditSchema.fields),
   Schema.TaggedStruct("RemoveNote", NoteCaptureSchema.fields),

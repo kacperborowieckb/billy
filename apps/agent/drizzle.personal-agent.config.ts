@@ -23,6 +23,7 @@ export default defineConfig({
     "./src/pairing/pairing-schema.ts",
     "./src/display-transcript/display-transcript-schema.ts",
     "./src/routine/routine-schema.ts",
+    "./src/contact-details/contact-details-schema.ts",
     "./src/coaching/coaching-schema.ts",
     "./src/file/file-schema.ts",
     "./src/code-mode/script-run-reads-schema.ts",

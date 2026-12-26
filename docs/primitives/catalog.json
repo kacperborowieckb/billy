@@ -320,7 +320,8 @@
         "A McpToolCalled record from before the call class decodes with no class.",
         "WebSearched records one sent Web Search: the provider, the status ok, empty, or failed with a fixed reason, and the result count, with no query and no result text (decision 0051).",
         "TurnFailed records the reason of a failed Turn and its failure kind, Turn kind, HTTP status, and model id, and ReplyFailed records the HTTP status of the Channel when there is one (decision 0045).",
-        "Every string field of a Journal record is marked as an id, a code, a time, or content (journal-field.ts), and a test fails for an unmarked one."
+        "Every string field of a Journal record is marked as an id, a code, a time, or content (journal-field.ts), and a test fails for an unmarked one.",
+        "append masks the values of the Contact Details in the content fields of a record (decision 0159)."
       ],
       "roots": ["apps/agent/src/journal"],
       "docs": [
@@ -347,7 +348,8 @@
         "A plan also takes the Notes that a Note of the plan replaced, as a whole chain (with-replaced-notes.ts).",
         "The plan has a cap of 50 Notes and 200 Turns (not for a plan of one Note, one File, or one watch alone), expires after 10 minutes, and a new preview replaces an open plan with the same Forget id.",
         "forget_preview works only in an Owner message Turn that is not untrusted (it is refused elsewhere in the main Conversation and absent from Side Sessions), and its call class AlwaysAsk with the Owner tap InTheRun makes only the card that the Owner taps.",
-        "A picked Profile entry also takes the Goal Plans that link to it or whose goal is in its text, and a forgotten Routine only loses its links from Goal Plans."
+        "A picked Profile entry also takes the Goal Plans that link to it or whose goal is in its text, and a forgotten Routine only loses its links from Goal Plans.",
+        "A picked name of a Contact Detail takes each of its values and the Profile facts that hold one, and a picked Profile entry takes the Contact Details that came from it."
       ],
       "roots": ["apps/agent/src/forget"],
       "docs": [
@@ -486,6 +488,25 @@
         "docs/decisions/0009-agent-loop-and-client-boundaries.md",
         "docs/areas/identity-and-voice.md",
         "docs/areas/approvals-and-trust.md"
+      ]
+    },
+    {
+      "id": "contact-details",
+      "purpose": [
+        "The Contact Details of the Owner in the table contact_details: the exact full name, email address, phone number, and postal address, each with at most one current value (decision 0159).",
+        "ContactDetails.known(names) gives the current details and the names that are missing, for a form.",
+        "contactDetailNames is the list of the names, which are kinds of personal data of the browser.",
+        "The tool contact_details reads, sets, and deletes a detail only in a reply to a message of the Owner; code finds the value of a set in the words of the Owner or in the named Profile fact, and refuses a phone number or an email address that is cut short.",
+        "A change or a delete ends a row, and an undo in words reopens it.",
+        "contact-detail-mask replaces each kept or ended value when TurnTraces and Journal write; schema-text changes the text of a value by its Schema.",
+        "The errors of the store hold no value."
+      ],
+      "roots": ["apps/agent/src/contact-details"],
+      "docs": [
+        "docs/decisions/0159-contact-details-are-a-store-of-their-own.md",
+        "docs/areas/contact-details.md",
+        "docs/areas/receipts-and-undo.md",
+        "docs/areas/storage-and-forget.md"
       ]
     },
     {
@@ -1189,7 +1210,8 @@
         "A held Proactive Message has a Trace with the task proactive_hold, the result proactive_message_held, the Schedule id, the old and new due instant, and the reason, and no model fields.",
         "The seventh blob of a Turn data point is the failure kind, and the reminder data point of a failed Reminder has it too (decision 0045).",
         "The Worker logs are objects from the structured console logger of Effect (worker-logs): runLogged runs an Effect with it outside the Personal Agent runtime.",
-        "Each Receipt item of a sent message has an Operator metric of the kind receipt_item in the layout of the friction points: the case in blob2, the tool in blob4 (for a connected service the tool of the service), the Event id in blob5, and the catalog id of the Connection in blob6 (decision 0071)."
+        "Each Receipt item of a sent message has an Operator metric of the kind receipt_item in the layout of the friction points: the case in blob2, the tool in blob4 (for a connected service the tool of the service), the Event id in blob5, and the catalog id of the Connection in blob6 (decision 0071).",
+        "TurnTraces masks the values of the Contact Details in each Trace and request part, and a masked part replays as changed (decision 0159)."
       ],
       "roots": ["apps/agent/src/tracing"],
       "docs": [

@@ -5,6 +5,8 @@ import {
   deletedSeveralPages,
   pageIdsOfDelete,
 } from "../billy-page/page-delete.ts";
+import { contactDetailWords } from "../contact-details/contact-detail-names.ts";
+import { contactDetailsToolName } from "../contact-details/contact-details-tool-name.ts";
 import { goalPlanToolName } from "../goal-plan/goal-plan-tool-name.ts";
 import { callMcpToolToolName } from "../mcp/mcp-tool-names.ts";
 import { followUpHabitText } from "../night-review/follow-up-habit-words.ts";
@@ -240,6 +242,29 @@ const plannedJobWordsOf = ({
       };
 };
 
+const contactDetailWordsOf = ({
+  name,
+  setId,
+  endedId,
+}: Extract<
+  UndoInverse,
+  { readonly _tag: "RestoreContactDetail" }
+>): ReversedChangeWords => {
+  const words = contactDetailWords[name];
+  if (endedId === undefined) {
+    return {
+      tool: contactDetailsToolName,
+      change: `The ${words} of the Owner was saved as a Contact Detail`,
+      undo: `remove the saved ${words}`,
+    };
+  }
+  return {
+    tool: contactDetailsToolName,
+    change: `The ${words} of the Owner was ${setId === undefined ? "deleted from the Contact Details" : "changed"}`,
+    undo: `put the earlier ${words} back`,
+  };
+};
+
 const workLogWordsOf = ({
   correctedAt,
   earlier,
@@ -329,6 +354,9 @@ export const reversedChangeWordsOf = (
     }
     case "RestoreProfileEntry": {
       return profileWordsOf(inverse);
+    }
+    case "RestoreContactDetail": {
+      return contactDetailWordsOf(inverse);
     }
     case "ReopenOpenLoop": {
       return closeWordsOf(inverse);
