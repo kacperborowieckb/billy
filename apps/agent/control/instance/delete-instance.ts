@@ -14,6 +14,7 @@ import {
   webhookStartText,
   webhookText,
   webhookWithoutWorkerText,
+  workerStaysText,
   wrongNameText,
 } from "./delete-texts.ts";
 import { folderExists, removeFolder } from "./instance-folder.ts";
@@ -64,34 +65,46 @@ const removeAll = Effect.fnUntraced(function* removeAll(
   return notRemoved;
 });
 
-const removeWorkerFirst = Effect.fnUntraced(function* removeWorkerFirst(
+const isNamedOnlyByWorker = ({ namedOnlyByWorker = false }: InstancePart) =>
+  namedOnlyByWorker;
+
+const removeWithWorker = Effect.fnUntraced(function* removeWithWorker(
   api: AccountApi,
-  worker: Option.Option<InstanceWorker>,
+  worker: InstanceWorker,
   otherParts: readonly InstancePart[]
 ) {
-  if (Option.isNone(worker)) {
-    yield* Console.log(webhookWithoutWorkerText);
-    return yield* removeAll(otherParts);
-  }
   yield* Console.log(webhookStartText);
   yield* Console.log(
-    webhookText(yield* removeTelegramWebhook(api, worker.value.name))
+    webhookText(yield* removeTelegramWebhook(api, worker.name))
   );
-  const part = workerPart(api, worker.value);
-  const isWorkerGone = yield* removePart(part);
-  return isWorkerGone ? yield* removeAll(otherParts) : [part, ...otherParts];
+  const partsBeforeWorker = otherParts.filter(isNamedOnlyByWorker);
+  const partsAfterWorker = otherParts.filter(
+    (part) => !isNamedOnlyByWorker(part)
+  );
+  const part = workerPart(api, worker);
+  const stillThere = yield* removeAll(partsBeforeWorker);
+  if (stillThere.length === 0 && (yield* removePart(part))) {
+    return yield* removeAll(partsAfterWorker);
+  }
+  yield* Console.log(workerStaysText);
+  return [...stillThere, part, ...partsAfterWorker];
 });
+
+const removeWithoutWorker = (otherParts: readonly InstancePart[]) =>
+  Console.log(webhookWithoutWorkerText).pipe(
+    Effect.andThen(removeAll(otherParts))
+  );
 
 const findAll = Effect.fnUntraced(function* findAll(
   api: AccountApi,
   names: InstanceNames,
-  referencesFor: (worker: Option.Option<InstanceWorker>) => PartReferences
+  chooseReferences: (worker: Option.Option<InstanceWorker>) => PartReferences
 ) {
   const worker = yield* readInstanceWorker(api, names);
   const otherParts = yield* findPartsBesideWorker(
     api,
     names,
-    referencesFor(worker)
+    chooseReferences(worker)
   );
   return { worker, otherParts };
 });
@@ -120,12 +133,14 @@ const findLeftAfterLateLists = Effect.fnUntraced(
   }
 );
 
-const referencesFor =
-  (names: InstanceNames) => (worker: Option.Option<InstanceWorker>) =>
-    Option.match(worker, {
-      onNone: () => referencesByName(names),
-      onSome: (found) => referencesOfWorker(found, names),
-    });
+const referencesFor = (
+  names: InstanceNames,
+  worker: Option.Option<InstanceWorker>
+) =>
+  Option.match(worker, {
+    onNone: () => referencesByName(names),
+    onSome: (found) => referencesOfWorker(found, names),
+  });
 
 const reportWhatIsLeft = Effect.fnUntraced(function* reportWhatIsLeft(
   api: AccountApi,
@@ -165,10 +180,8 @@ export const deleteInstance = Effect.fnUntraced(function* deleteInstance<E, R>({
   askForName,
 }: DeleteInstanceOptions<E, R>) {
   const names = instanceNamesOf(instance);
-  const { worker, otherParts } = yield* findAll(
-    api,
-    names,
-    referencesFor(names)
+  const { worker, otherParts } = yield* findAll(api, names, (found) =>
+    referencesFor(names, found)
   );
   const localParts = (yield* folderExists(folder)) ? [folderPart(folder)] : [];
   const parts = [...workerParts(api, worker), ...otherParts, ...localParts];
@@ -191,11 +204,14 @@ export const deleteInstance = Effect.fnUntraced(function* deleteInstance<E, R>({
     return false;
   }
 
-  const notRemoved = yield* removeWorkerFirst(api, worker, otherParts);
+  const notRemoved = yield* Option.match(worker, {
+    onNone: () => removeWithoutWorker(otherParts),
+    onSome: (found) => removeWithWorker(api, found, otherParts),
+  });
   yield* Console.log(checkText);
   const nothingIsLeft = yield* reportWhatIsLeft(api, names, {
     references: allReferences(
-      referencesFor(names)(worker),
+      referencesFor(names, worker),
       referencesByName(names)
     ),
     notRemoved,

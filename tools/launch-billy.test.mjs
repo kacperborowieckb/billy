@@ -13,7 +13,7 @@ import nodePath from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { isVersionAtLeast } from "./launch-billy.mjs";
+import { isVersionAtLeast } from "./version-order.mjs";
 
 const launcher = fileURLToPath(new URL("../billy", import.meta.url));
 
@@ -24,7 +24,7 @@ const pathOfTool = (tool) =>
     encoding: "utf-8",
   }).stdout.trim();
 
-const runWith = (context, tools, args) => {
+const runWith = (context, tools, { args, command = launcher }) => {
   const directory = mkdtempSync(nodePath.join(tmpdir(), "launch-billy-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const bin = nodePath.join(directory, "bin");
@@ -37,7 +37,7 @@ const runWith = (context, tools, args) => {
     writeFileSync(file, script);
     chmodSync(file, 0o755);
   }
-  const { status, stdout, stderr } = spawnSync(launcher, args, {
+  const { status, stdout, stderr } = spawnSync(command, args, {
     encoding: "utf-8",
     env: { PATH: bin, HOME: directory },
   });
@@ -54,13 +54,17 @@ test("compares versions by number", () => {
 });
 
 test("says how to get Node.js when it is missing", (context) => {
-  const { status, output } = runWith(context, {}, ["delete"]);
+  const { status, output } = runWith(context, {}, { args: ["delete"] });
   assert.equal(status, 1);
   assert.match(output, /https:\/\/nodejs\.org/u);
 });
 
 test("says how to get pnpm when it is missing", (context) => {
-  const { status, output } = runWith(context, { node: realNode }, ["delete"]);
+  const { status, output } = runWith(
+    context,
+    { node: realNode },
+    { args: ["delete"] }
+  );
   assert.equal(status, 1);
   assert.match(output, /npm install --global pnpm/u);
 });
@@ -68,17 +72,40 @@ test("says how to get pnpm when it is missing", (context) => {
 test("shows the output of a failed install and stops", (context) => {
   const pnpm =
     '#!/bin/sh\n[ "$1" = "--version" ] && exit 0\necho "no space left on device"\nexit 1\n';
-  const { status, output } = runWith(context, { node: realNode, pnpm }, [
-    "delete",
-  ]);
+  const { status, output } = runWith(
+    context,
+    { node: realNode, pnpm },
+    {
+      args: ["delete"],
+    }
+  );
   assert.equal(status, 1);
   assert.match(output, /no space left on device/u);
   assert.match(output, /run the command again/u);
 });
 
 test("shows the commands for an unknown one", (context) => {
-  const { status, output } = runWith(context, { node: realNode }, ["remove"]);
+  const { status, output } = runWith(
+    context,
+    { node: realNode },
+    { args: ["remove"] }
+  );
   assert.equal(status, 1);
   assert.match(output, /Usage: \.\/billy <command>/u);
   assert.match(output, /delete/u);
+});
+
+test("works from a folder with a symbolic link in its path", (context) => {
+  const directory = mkdtempSync(nodePath.join(tmpdir(), "launch-billy-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const link = nodePath.join(directory, "billy-clone");
+  symlinkSync(nodePath.dirname(launcher), link);
+
+  const { status, output } = runWith(
+    context,
+    { node: realNode },
+    { args: [], command: nodePath.join(link, "billy") }
+  );
+  assert.equal(status, 1);
+  assert.match(output, /Usage: \.\/billy <command>/u);
 });

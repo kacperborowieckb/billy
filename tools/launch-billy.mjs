@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isVersionAtLeast } from "./version-order.mjs";
+
 const repository = fileURLToPath(new URL("../", import.meta.url));
 
 const agentRoot = nodePath.join(repository, "apps", "agent");
@@ -17,18 +19,6 @@ const usage = [
   "",
   ...Object.entries(commands).map(([name, text]) => `  ${name}  ${text}`),
 ].join("\n");
-
-const versionParts = (version) =>
-  version.replace(/^\D*/u, "").split(".").map(Number);
-
-export const isVersionAtLeast = (version, lowest) => {
-  const parts = versionParts(version);
-  const lowestParts = versionParts(lowest);
-  const different = lowestParts.findIndex(
-    (part, index) => part !== parts[index]
-  );
-  return different === -1 || parts[different] > lowestParts[different];
-};
 
 const stop = (message) => {
   console.error(message);
@@ -97,6 +87,4 @@ const launch = (args) => {
   process.exitCode = runControl(args);
 };
 
-if (process.argv[1] === import.meta.filename) {
-  launch(process.argv.slice(2));
-}
+launch(process.argv.slice(2));

@@ -2,6 +2,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -319,51 +321,79 @@ describe("the delete of an Instance", () => {
     expect(existsSync(folder)).toBe(true);
   });
 
-  it("reads the database and the bucket from the Worker when they have other names", async () => {
-    const [worker] = billy.workers;
-    const cloudflare = createFakeCloudflare([
-      {
-        name: "Home",
-        contents: [
-          foreignContents,
-          {
-            ...billy,
-            workers:
-              worker === undefined
-                ? []
-                : [
-                    {
-                      ...worker,
-                      bindings: worker.bindings.map((binding) =>
-                        binding.name === "FILES"
-                          ? { ...binding, bucket_name: "renamed-files" }
-                          : binding
-                      ),
-                    },
-                  ],
-            databases: billy.databases.map((database) => ({
-              ...database,
-              name: "renamed-directory",
-            })),
-            buckets: ["renamed-files"],
-            files: [],
-          },
-        ],
-      },
-    ]);
+  describe("with names that only the Worker knows", () => {
+    const renamedBilly: AccountContents = {
+      ...billy,
+      workers: billy.workers.map((worker) => ({
+        ...worker,
+        bindings: worker.bindings.map((binding) =>
+          binding.name === "FILES"
+            ? { ...binding, bucket_name: "renamed-files" }
+            : binding
+        ),
+      })),
+      databases: billy.databases.map((database) => ({
+        ...database,
+        name: "renamed-directory",
+      })),
+      buckets: ["renamed-files"],
+      files: [],
+    };
 
-    const { isDeleted } = await deleteInFakeAccount({
-      cloudflare,
-      instance: "billy",
-      folder,
-    });
+    it("deletes these parts before the Worker", async () => {
+      const cloudflare = accountWith(renamedBilly);
 
-    expect(isDeleted).toBe(true);
-    expect(cloudflare.changes).toEqual(
-      expect.arrayContaining([
+      const { isDeleted } = await deleteInFakeAccount({
+        cloudflare,
+        instance: "billy",
+        folder,
+      });
+
+      expect(isDeleted).toBe(true);
+      expect(cloudflare.changes.slice(0, 4)).toEqual([
+        "worker-secret OPERATOR_TOKEN of billy-agent",
         "d1-database renamed-directory",
         "r2-bucket renamed-files",
-      ])
+        "worker billy-agent",
+      ]);
+      expect(cloudflare.resourcesOf("Home")).toEqual(resourcesOfOthers);
+    });
+
+    it.each<ChangeKind>(["d1-database", "r2-bucket"])(
+      "keeps the Worker when the delete of %s is refused, so the next run finds it",
+      async (kind) => {
+        const cloudflare = accountWith(renamedBilly);
+        cloudflare.refuse(kind);
+        const run = () =>
+          deleteInFakeAccount({ cloudflare, instance: "billy", folder });
+
+        const refused = await run();
+        expect(refused.isDeleted).toBe(false);
+        expect(refused.output).toContain("The Worker stays");
+        expect(cloudflare.resourcesOf("Home")).toContain("worker billy-agent");
+
+        cloudflare.allow(kind);
+        const again = await run();
+        expect(again.isDeleted).toBe(true);
+        expect(cloudflare.resourcesOf("Home")).toEqual(resourcesOfOthers);
+      }
+    );
+
+    it.each([1, 2, 3, 4, 5])(
+      "finishes on the next run after a stop after %i changes",
+      async (stop) => {
+        const cloudflare = accountWith(renamedBilly);
+        cloudflare.stopAfterChanges(stop);
+        const run = () =>
+          deleteInFakeAccount({ cloudflare, instance: "billy", folder });
+
+        const stopped = await run();
+        expect(stopped.isDeleted).toBe(false);
+        cloudflare.continueAgain();
+        const continued = await run();
+        expect(continued.isDeleted).toBe(true);
+        expect(cloudflare.resourcesOf("Home")).toEqual(resourcesOfOthers);
+      }
     );
   });
 
@@ -456,5 +486,12 @@ describe("the delete of an Instance", () => {
       expect(output).not.toContain(secret);
       expect(sent.map(({ url }) => url).join("\n")).not.toContain(secret);
     }
+    expect(readdirSync(workFolder, { recursive: true }).toSorted()).toEqual([
+      "billy",
+      nodePath.join("billy", "operator-token"),
+    ]);
+    expect(readFileSync(nodePath.join(folder, "operator-token"), "utf-8")).toBe(
+      "marked-local-token"
+    );
   });
 });

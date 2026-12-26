@@ -60,6 +60,9 @@ export const webhookText = (result: WebhookResult) => webhookTexts[result];
 
 export const webhookWithoutWorkerText = `Only the Worker can remove the webhook of the Telegram bot, and it does not exist now. If an earlier run did not remove the webhook: ${botAdvice}`;
 
+export const workerStaysText =
+  "The Worker stays, and so does each part that comes after it. Billy does not work correctly now, because its Operator token is new and its webhook can be gone.";
+
 export const deletedText = ({ label }: InstancePart) => `Deleted: ${label}`;
 
 export const notDeletedText = ({ label }: InstancePart, reason: string) =>
@@ -104,7 +107,7 @@ export const onlyYouText = [
   "  An AI Gateway, a provider key in it, and credits: https://dash.cloudflare.com/?to=/:account/ai/ai-gateway",
   "  The Workers Paid plan, which costs money each month: https://dash.cloudflare.com/?to=/:account/workers/plans",
   "  Sign-ins that Billy got at Google: https://myaccount.google.com/connections",
-  "  Sign-ins that Billy got at Notion: open Notion, then Settings, then Connections",
+  "  Sign-ins that Billy got at Notion: https://www.notion.com/help/add-and-manage-connections-with-the-api",
   "",
   "The Telegram chat stays until you delete it in Telegram. The metrics of the Instance expire by themselves.",
   "Unused layers of the deleted images can stay in the image registry of the account. This command does not remove them, because Cloudflare can only clean the whole account.",

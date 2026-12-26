@@ -41,7 +41,10 @@ const logInToRegistry = (api: AccountApi, permission: "pull" | "push") =>
 const refusalOf = (status: number, detail: string) =>
   new CloudflareRefused({ status, code: undefined, detail });
 
-const nextPageOf = (headers: Headers, page: URL) => {
+const nextPageOf = Effect.fnUntraced(function* nextPageOf(
+  headers: Headers,
+  page: URL
+) {
   const link = headers.get("Link")?.match(/<(?<next>[^>]+)>/u)?.groups?.[
     "next"
   ];
@@ -49,8 +52,11 @@ const nextPageOf = (headers: Headers, page: URL) => {
     return;
   }
   const next = new URL(link, page);
-  return next.origin === registryUrl ? next : undefined;
-};
+  if (next.origin !== registryUrl) {
+    return yield* refusalOf(200, "the next page of the images is not there");
+  }
+  return next;
+});
 
 export const listImages = Effect.fnUntraced(function* listImages(
   api: AccountApi,
@@ -68,7 +74,7 @@ export const listImages = Effect.fnUntraced(function* listImages(
     const { repositories } = yield* decodeAnswerText(CatalogSchema, answer);
     const tags = repositories[`${api.account.id}/${repository}`] ?? [];
     images.push(...tags.map((tag) => ({ repository, tag })));
-    page = nextPageOf(answer.headers, page);
+    page = yield* nextPageOf(answer.headers, page);
   }
   return images;
 });

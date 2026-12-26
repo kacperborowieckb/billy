@@ -14,6 +14,7 @@ import { counted, sizeText } from "./part-text.ts";
 export interface InstancePart {
   readonly label: string;
   readonly details?: string;
+  readonly namedOnlyByWorker?: boolean;
   readonly remove: Effect.Effect<void, AccountFailure>;
 }
 
@@ -129,6 +130,7 @@ const containerApplicationParts = Effect.fnUntraced(
       .map(({ id, name }) => ({
         label: `Container application ${name}`,
         details: "with its machines",
+        namedOnlyByWorker: name !== containerApplication,
         remove: deleted(api, "containers/applications", id),
       }));
   }
@@ -161,6 +163,7 @@ const DatabaseSchema = Schema.Struct({
 
 const databaseParts = Effect.fnUntraced(function* databaseParts(
   api: AccountApi,
+  { database }: InstanceNames,
   { databaseIds, databaseNames }: PartReferences
 ) {
   const databases = yield* api.readPages("d1/database", DatabaseSchema);
@@ -171,6 +174,7 @@ const databaseParts = Effect.fnUntraced(function* databaseParts(
     )
     .map(({ uuid, name, file_size: size }) => ({
       label: `D1 database ${name}`,
+      namedOnlyByWorker: name !== database,
       ...(typeof size === "number" ? { details: sizeText(size) } : {}),
       remove: deleted(api, "d1/database", uuid),
     }));
@@ -178,6 +182,7 @@ const databaseParts = Effect.fnUntraced(function* databaseParts(
 
 const bucketParts = Effect.fnUntraced(function* bucketParts(
   api: AccountApi,
+  names: InstanceNames,
   { buckets }: PartReferences
 ) {
   const counts = yield* Effect.forEach(buckets, (bucket) =>
@@ -188,6 +193,7 @@ const bucketParts = Effect.fnUntraced(function* bucketParts(
   return counts.flatMap(Option.toArray).map(({ bucket, count, sizeBytes }) => ({
     label: `R2 bucket ${bucket}`,
     details: `${counted(count, "file")}, ${sizeText(sizeBytes)}`,
+    namedOnlyByWorker: bucket !== names.bucket,
     remove: deleteBucketWithFiles(api, bucket),
   }));
 });
@@ -213,8 +219,8 @@ export const findPartsBesideWorker = (
       durableObjectParts(api, names),
       containerApplicationParts(api, names, references),
       workflowParts(api, names),
-      databaseParts(api, references),
-      bucketParts(api, references),
+      databaseParts(api, names, references),
+      bucketParts(api, names, references),
       imageParts(api, names),
     ],
     { concurrency: 3 }

@@ -163,9 +163,15 @@ export const accountApiOf = (token: LoginToken, account: CloudflareAccount) => {
 
 export type AccountApi = ReturnType<typeof accountApiOf>;
 
-const missingCodes: ReadonlySet<number | undefined> = new Set([
-  10_007, 10_200, 1609, 7404, 10_006,
-]);
+const missingCodes: ReadonlySet<number | undefined> = new Set(
+  Object.values({
+    worker: 10_007,
+    workflow: 10_200,
+    containerApplication: 1609,
+    database: 7404,
+    bucket: 10_006,
+  })
+);
 
 const r2IsOffCode = 10_042;
 

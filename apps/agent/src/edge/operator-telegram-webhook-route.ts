@@ -6,6 +6,7 @@ import {
 } from "../channels/telegram/telegram-webhook-address.ts";
 import type { TelegramWebhookRemoval } from "./operator-contract.ts";
 import { bearerToken, matchesSecret } from "./secret.ts";
+import { telegramConfigOf } from "./telegram-config.ts";
 
 const originOf = (address: string) =>
   URL.canParse(address) ? new URL(address).origin : undefined;
@@ -22,10 +23,7 @@ const removeWebhook = Effect.fnUntraced(function* removeWebhook(
   request: Request,
   env: Env
 ): Effect.fn.Return<TelegramWebhookRemoval, unknown> {
-  const bot = {
-    apiUrl: env.TELEGRAM_API_URL,
-    botToken: env.TELEGRAM_BOT_TOKEN,
-  };
+  const bot = telegramConfigOf(env);
   const address = yield* telegramWebhookAddress(bot);
   if (address === "") {
     return { webhook: "not-set" };
