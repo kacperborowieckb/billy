@@ -42,7 +42,10 @@ export const setupCommand = Command.make(
           `\nSetup stopped. Run ${commandsOf(name).setup} again to go on.`
         )
       ),
-      Effect.catchTag("SetupFailed", ({ message }) => stopWith(`\n${message}`))
+      Effect.catchTag(
+        ["SetupFailed", "WorkerIsNotBilly", "CloudflareLoginFailed"],
+        ({ message }) => stopWith(`\n${message}`)
+      )
     )
 ).pipe(
   Command.withDescription(

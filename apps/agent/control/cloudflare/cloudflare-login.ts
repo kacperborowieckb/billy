@@ -53,7 +53,16 @@ export const logInToCloudflare = Effect.gen(function* logInToCloudflare() {
   );
   if (Option.isNone(hasLogin)) {
     yield* Console.log("Log in to Cloudflare in the browser.");
-    yield* runWranglerAttached(["login"], withoutSecretsInLogs);
+    yield* runWranglerAttached(["login"], withoutSecretsInLogs).pipe(
+      Effect.catchTag("WranglerFailed", () =>
+        Effect.fail(
+          new CloudflareLoginFailed({
+            message:
+              "The login at Cloudflare did not finish. Run the command again.",
+          })
+        )
+      )
+    );
   }
   const token: LoginToken = yield* Effect.cachedWithTTL(
     currentToken,
