@@ -18,7 +18,7 @@ export const coveredDetailOf = (cover: readonly BrowserElement[]) => {
     ),
   ];
   if (names.length === 0) {
-    return `${covered}, and that part has no element with a name. Do not try this element again: use a different way`;
+    return `${covered}, and that part has no element with a name. It can be the background of a dialog: answer or close each dialog of the page first, such as one about cookies, and do not try this element again before`;
   }
   const isCut = names.length > mostNamed;
   const shown = isCut

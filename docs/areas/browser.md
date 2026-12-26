@@ -10,7 +10,11 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - **Closed input.** The model gives the goal (at most 1,024 characters, and only things that one page of a site can show), an optional start URL, and a locale such as `pl-PL`. Code adds the time zone of the Owner and the current time. The model calls of the task get only this, the steps so far, and the last look. They get no Note, Profile, File, Connection text, or notepad. Code refuses a goal that holds an email address or a phone number.
 - **The loop.** Look, one move, look again. Each move is one model call of the Model Task `background_job` and writes its Usage row. The input of a move is written once and is in no prompt cache.
 - **What the model sees of a page.** One text in reading order, in which each element has its number at its place: `[12] text` for a link or a button, and `[19 field "Price"; value "x"]` for the others. So the model sees which price belongs to which button. A crossed-out or disabled link or button whose name is in the text has no number. At most `pageReadMaxCharacters` characters go to the model: of a longer page, the first 75% and the last 25%, because a cookie dialog often stands at the end. After a step on the same page, a line names the elements that are new, such as the suggestions under a search field. When more than 10 are new, there is no such line.
-- **What the model sees of its steps.** Each step with its result. A failed step has the reason, such as a dialog that covers the element. The model can add a short note to a step (at most 300 characters), and it reads the note at the next moves.
+- **What the model sees of its steps.** Each step with its result. A failed step has the reason. When a different part of the page covers the element, the reason names the elements of that part, at most 6, so the model knows which one closes it. After a step that changed nothing in the text and the elements, a line says so. The model can add a short note to a step (at most 300 characters), and it reads the note at the next moves.
+- **What ends a task that has no answer.** No count of moves does it ([#1105](https://github.com/kacperborowieckb/billy/issues/1105)). Before each move, code checks three things, and each ending is `failed` with its reason and the link:
+  - the deadline (`time_limit`);
+  - the money: the Owner Cost Limit (`cost_limit`), and the money of the job (`job_cost_limit`), which is its cost cap or its daily [Budget](schedules-and-proactivity.md#budgets);
+  - the progress (`no_progress`): `browserTaskMaxMovesWithNothingNew` moves in a row brought nothing new. A move brings something new when its step ran and the page then has an address, a text, and elements that the task did not see before, or when it kept a new picture. So a step that fails again and again, a refused move, and a click that goes in a circle count. After half of these moves, a line tells the model to try a different way or to finish. After a dropped connection, the count starts again.
 - **Closed moves:** open, click, type, choose, scroll, go back, and finish. The model writes no code for a page.
 - **A page cannot choose an address.** After the first page, the task opens only the start URL, a URL in the goal, and a page that it already saw. It reaches each other page through a link of the page.
 - **Code gives each step a class.** `step-class.ts` decides `look` or `commit` on the element of the last look, and the engine acts only on that same element. Only a `look` step runs. A `commit` step is:
@@ -26,7 +30,7 @@ This doc holds only the rules that are true in code. They come from the Browser 
 - **Pictures.** A task can keep pictures of the pages that matter ([Pictures](#pictures)). A failed task and a task that ended at an excluded site have no picture of the end: the Owner gets the reason and the link in the result of the job.
 - **One at a time.** One Browser Task runs at a time for each Owner, with each engine. A second task waits in the Personal Agent (`BrowserTaskQueue`), and starts no machine while it waits. The wait and the start of the machine end at the deadline of the task, as `failed` with the reason `time_limit`.
 - **Stop.** A Stop of the job ends the task as `failed` with the reason `stopped`: while it waits, while the machine starts, during a step, and before the next step. Code asks each second if the job still runs, and also after each model call. A model call that runs at the Stop ends first, so its Usage row is written, but its move does not run. The same is true for the wait for a late page and for the new browser after a dropped connection. The machine stops, and the Owner gets no result.
-- **Cost.** The time of the machine, from its start to its stop, writes one Usage row with the task `browser_task`, the Event id of the Job Turn, and the cost at the hour price of the engine. A failed or stopped task writes it too. After a dropped connection, each of the two sessions writes its own row. A task that only waited has no row. Code reads the [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) after the wait and before the first machine starts: a reached limit ends the task as `failed` with the reason `cost_limit`.
+- **Cost.** The time of the machine, from its start to its stop, writes one Usage row with the task `browser_task`, the Event id of the Job Turn, and the cost at the hour price of the engine. A failed or stopped task writes it too. After a dropped connection, each of the two sessions writes its own row. A task that only waited has no row. Code reads the [Owner Cost Limit](conversation-and-turns.md#owner-cost-limit) and the money of the job after the wait, before the first machine starts, and before each move. The time of a machine counts only after it stopped.
 - **Records.** The Trace and the `BrowserTaskRan` Journal Entry have the host, the step kinds, the outcome, and the reason. After a failure, the host is the host of the last address. It is empty only when the task had no address yet. No record has the goal, a typed value, a full URL, or page text.
 
 ## Pictures
@@ -54,17 +58,18 @@ Decided in [decision 0139](../decisions/0139-billy-picks-the-form-of-a-job-resul
 
 ## Limits
 
-The five look-ups of [#1086](https://github.com/kacperborowieckb/billy/issues/1086) with the real model set these limits. [The record](../verification/agent.md#look-ups-with-the-real-model) has each run.
+The look-ups with the real model of [#1086](https://github.com/kacperborowieckb/billy/issues/1086) and [#1105](https://github.com/kacperborowieckb/billy/issues/1105) set these limits. The records are [the first look-ups](../verification/agent.md#look-ups-with-the-real-model) and [the cost of a move](../verification/agent.md#the-cost-of-a-move).
 
 | Limit | Value | Numbers from the runs |
 | --- | --- | --- |
-| Moves of one task | `jobTurnMaxToolSteps`, 20 | The 15 look-ups needed 2 to 10 moves. Three first tries used all 20 moves, each because of a defect that is now corrected. So 20 is two times the longest good task, and more moves only cost more. |
+| Moves in a row with nothing new | `browserTaskMaxMovesWithNothingNew`, 10 | The longest such row in a task that then went on well had 7 moves: a late popup covered each button of the page. A usual look-up has 0 to 3. |
 | Time of one task | `jobTurnTimeLimitMillis` minus one model call timeout, 4.5 minutes | A task ran for 7 to 42 seconds from its first look. The Owner waited 37 to 72 seconds for the full answer. The slowest task with 20 moves ran for 210 seconds. |
-| Money of one job | `jobCostCapUsd`, 0.5 USD | A look-up cost 0.06 to 0.18 USD with its chat reply and its job, and 0.044 to 0.167 USD for the task alone. The machine was at most 0.003 USD of it. The most expensive task with 20 moves cost 0.39 USD. |
+| Money of one job | `jobCostCapUsd`, 0.5 USD, or the daily Budget | With Haiku 5.5 a move costs 0.0005 to 0.003 USD, and a task 0.003 to 0.035 USD. With Sonnet 5.5 a task cost 0.044 to 0.39 USD. The machine is at most 0.20 USD for an hour. |
 
-- **The task has no limit of its own.** Each limit is the limit of the job, because no good look-up came near it.
-- **The cost in a Goal Job.** Four of the 15 look-ups cost more than 0.15 USD, and one bad task can cost 0.39 USD, so one or two Browser Tasks can use the [Self-started Budget](schedules-and-proactivity.md#budgets) of a day. The job then [waits for the next local day](background-jobs.md#the-budget-wait).
-- **The cost comes from the page.** A move reads the full page view: 5,000 tokens on a small page and 14,000 on a page with many filters.
+- **Time and money are the limits of the job.** Only the count of moves with nothing new belongs to the task.
+- **The number of moves is a goal, not a limit.** A usual look-up needs at most 10 moves. A search from the home page of a site and a form need more.
+- **The cost in a Goal Job.** With Haiku 5.5, the [Self-started Budget](schedules-and-proactivity.md#budgets) of a day (0.15 USD) pays for some Browser Tasks. When it is used up during a task, the task ends, and the job [waits for the next local day](background-jobs.md#the-budget-wait).
+- **The cost comes from what the model reads.** A move reads 5,000 to 15,000 tokens: about 3,500 of fixed text, and else the page view and the steps so far. The page view is 17% to 66% of it. A picture goes to the model only when the page has no text.
 
 ## The Browser Engine
 
@@ -86,7 +91,7 @@ The five look-ups of [#1086](https://github.com/kacperborowieckb/billy/issues/10
 ## A step
 
 - **Steps.** `Open` (an `http` or `https` address), `Click`, `Type`, `Choose`, `Scroll`, and `Back`. After a step, also a failed one, the engine waits until the page is quiet for 1 second, for at most 8 seconds after the page is ready. A request that is still open after this wait does not hold the next step.
-- **Real input.** A click is a mouse press at the place of the element in the window, after the page scrolled to it and stopped. It fails when another part of the page covers the element. Typing empties the field and then sends one key press for each character, so a field with suggestions shows them. A line break or a tab in the text becomes a space, so typed text can never send a form or move to a different field.
+- **Real input.** A click is a mouse press at the place of the element in the window, after the page scrolled to it and stopped. It fails when another part of the page covers the element, and the failure names the elements of that part. Typing empties the field and then sends one key press for each character, so a field with suggestions shows them. A line break or a tab in the text becomes a space, so typed text can never send a form or move to a different field.
 - **Back** skips a page that did not open.
 - **Numbers belong to the last look.** They end after each step, so each step needs a new look. A step on a number that the last look does not have, or on an element that changed since the look, fails with `element_not_found`. A disabled element or option fails with `element_not_usable`.
 - **One tab.** A page that opens a new window opens in the same tab. Downloads and permission questions of the browser are refused. Code closes each dialog of a page with "Cancel". The one exception is the question if the browser can leave the page: code accepts it, because else the page can hold the task.
@@ -120,6 +125,7 @@ The five look-ups of [#1086](https://github.com/kacperborowieckb/billy/issues/10
 - The screenshot shows one window of the page. An answer from a lower part of the page is not in the picture.
 - A list that loads its details on a scroll can show only the first results. The notice of a `found` task tells the model never to say that there are no others.
 - With `browser-run`, some sites that open with `computer` give no answer, for example the ticket search of PKP Intercity. The task ends as `failed` with `timed_out`.
+- A page that changes by itself, such as one with a clock, looks new after each step that ran. There, only a failed step counts as a move with nothing new, and the time and the money end the task.
 - There is no step for the Enter key or for a file upload.
 - Local development runs with containers off, so there `computer` fails with `engine_unavailable`. Use `pnpm control browser` ([Browser](../verification/agent.md#browser)).
 

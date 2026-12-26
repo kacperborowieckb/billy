@@ -27,7 +27,7 @@ describe(coveredDetailOf, () => {
     expect(detail).not.toContain('"4"');
   });
 
-  it("tells to use a different way when the part has no named element", () => {
-    expect(coveredDetailOf([button("")])).toContain("use a different way");
+  it("tells to answer a dialog when the part has no named element", () => {
+    expect(coveredDetailOf([button("")])).toContain("background of a dialog");
   });
 });
