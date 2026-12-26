@@ -5,7 +5,7 @@ The launch film of Billy, 30 seconds at 60 frames a second, built with [Remotion
 ```sh
 pnpm --filter @repo/launch-video dev      # Remotion Studio, to look at each frame
 pnpm --filter @repo/launch-video render   # writes out/billy-launch.mp4 (1920 by 1080)
-pnpm --filter @repo/launch-video exec remotion render src/index.ts launch out/billy-launch-4k.mp4 --scale=2
+pnpm --filter @repo/launch-video render --scale=2   # the same file in 4K
 pnpm --filter @repo/launch-video verify   # types and tests
 ```
 

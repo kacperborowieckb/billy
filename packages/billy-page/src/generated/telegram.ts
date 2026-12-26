@@ -1437,7 +1437,7 @@ export const telegramScript = [
   "    \"  --color-paper-picked: #f0f1f8;\",",
   "    \"  --color-paper-bar: #8e8e95;\",",
   "    \"  --color-paper-ink: #131316;\",",
-  "    \"  --color-paper-ink-muted: #616167;\",",
+  "    \"  --color-paper-ink-muted: #5c5c62;\",",
   "    \"  --color-paper-line: #e7e7e9;\",",
   "    \"  --color-paper-mark: #c9c9ce;\",",
   "    '  --font-sans: system-ui, -apple-system, \"Segoe UI\", sans-serif;',",
@@ -2717,7 +2717,7 @@ export const telegramScript = [
 ].join("\n");
 
 export const telegramScriptHash = [
-  "sha256-B+FBE2P06rOhqHVC0b8UhrlI6fnpp+jsnSg3W2aJA1Y=",
+  "sha256-qbxsipEd2xNEGvBVscL8O7MW9Lu0pXllkHp+Qbu/mhA=",
 ].join("\n");
 
 export const telegramStyle = [
@@ -2758,7 +2758,7 @@ export const telegramStyle = [
   "  --color-paper-picked: #f0f1f8;",
   "  --color-paper-bar: #8e8e95;",
   "  --color-paper-ink: #131316;",
-  "  --color-paper-ink-muted: #616167;",
+  "  --color-paper-ink-muted: #5c5c62;",
   "  --color-paper-line: #e7e7e9;",
   "  --color-paper-mark: #c9c9ce;",
   "  --font-sans: system-ui, -apple-system, \"Segoe UI\", sans-serif;",

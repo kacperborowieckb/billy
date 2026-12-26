@@ -1389,8 +1389,12 @@
       "purpose": [
         "The static marketing site: an Astro project with one screen that has a headline, a list of examples, and one chat window that plays the chosen conversation, plus a 404 page.",
         "It builds plain HTML and CSS from @repo/tokens with self-hosted fonts, and has no UI or animation library.",
-        "One script plays the conversations: typing, messages, a page card where Billy's pointer picks and orders, and the answer of the person. Billy is drawn in pen with a spring rig: he walks on the window, thinks, gnaws a log, and jumps. On a phone, arrows and a swipe change the example. Reduced motion shows each finished conversation.",
-        "One canvas behind the page is a sheet of paper with a relief, and Billy is drawn on it. The words and the window are plain HTML above it."
+        "One script plays the conversations: typing, messages, a page card where Billy's pointer picks and orders, and the answer of the person.",
+        "Billy is drawn in pen with a spring rig: he walks on the window, thinks, gnaws a log, and jumps.",
+        "On a phone, arrows and a swipe change the example.",
+        "Reduced motion shows each finished conversation.",
+        "One canvas behind the page is a sheet of paper with a relief, and Billy is drawn on it.",
+        "The words and the window are plain HTML above it."
       ],
       "roots": ["apps/site"],
       "docs": [
@@ -2208,8 +2212,10 @@
       "id": "pen-paper",
       "purpose": [
         "Handwriting and paper: words as pen strokes with a time for each one, and the paper that the ink lies on.",
-        "The handwriting comes from a single-line font. A stroke becomes a line with a changing width, as from a real pen.",
-        "ReliefPaper is a WebGL 2 surface with waves, fine tooth, and window light. The caller gives it flat pictures as layers and its own shader scene, and the ink bends with the paper and misses its low places."
+        "The handwriting comes from a single-line font.",
+        "A stroke becomes a line with a changing width, as from a real pen.",
+        "ReliefPaper is a WebGL 2 surface with waves, fine tooth, and window light.",
+        "The caller gives it flat pictures as layers and its own shader scene, and the ink bends with the paper and misses its low places."
       ],
       "roots": ["packages/pen-paper"],
       "docs": ["docs/decisions/0026-marketing-site-stack.md"]

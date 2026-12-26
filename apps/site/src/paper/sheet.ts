@@ -11,6 +11,7 @@ export class Sheet {
   density = 1;
   private readonly room: HTMLElement;
   private surface?: Surface;
+  private figure?: Figure;
   private stained?: Box;
 
   constructor(room: HTMLElement) {
@@ -33,7 +34,7 @@ export class Sheet {
     surface.canvas.ariaHidden = "true";
     surface.canvas.addEventListener("webglcontextlost", () => {
       if (this.surface === surface) {
-        this.fit();
+        this.recover();
       }
     });
     surface.paint({ left: 0, top: 0, width, height });
@@ -47,6 +48,14 @@ export class Sheet {
     }
   }
 
+  private recover() {
+    const { figure } = this;
+    this.fit();
+    if (figure) {
+      this.show(figure);
+    }
+  }
+
   show(figure: Figure) {
     const { box } = figure;
     const seen: Box =
@@ -57,6 +66,7 @@ export class Sheet {
     this.surface?.paint(
       grown(this.stained ? around(this.stained, seen) : seen, reliefReach)
     );
+    this.figure = figure;
     this.stained = seen;
   }
 }
